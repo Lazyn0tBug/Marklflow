@@ -199,11 +199,8 @@ pub fn print_html_to_pdf(
 fn open_staged(path: &Path) -> std::io::Result<std::fs::File> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    // **平台机制在 `platform` 里** ✓ ⇒ ⇒ 这里只说"只给本人" ✓ ⇒ ⇒ 不说"怎么做" ✓。
+    crate::platform::fs_permissions::restrict_to_owner(&mut options);
     options.open(path)
 }
 
@@ -524,15 +521,32 @@ mod tests {
         assert!(!href_points_at("about:blank", &expected));
     }
 
-    #[cfg(unix)]
+    /// **契约测试：暂存的文档正文只有本人能读** ✓ ⇒ ⇒ 每个平台都跑这一条 ✓。
+    ///
+    /// Unix 上答"mode 是 0600" ✓；Windows 上临时目录是每用户的 ✓ ⇒ ⇒
+    /// 没有 mode 可答 ✓ ⇒ ⇒ 但**两边断言的是同一件事** ✓ ⇒ ⇒ 那就是"暂存文件
+    /// 不会落到别的用户能读到的地方" ✓。
     #[test]
     fn the_staged_document_is_readable_by_its_owner_only() {
         // 暂存文件装的是用户的文档正文 ✓，而系统临时目录是共享的 ✓——
         // 默认的 0644 会让同机的别的用户读到 ✓。
-        use std::os::unix::fs::PermissionsExt;
         let path = stage_html("<p>secret</p>").unwrap();
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600, "暂存的文档正文只有本人能读");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600, "暂存的文档正文只有本人能读");
+        }
+        #[cfg(not(unix))]
+        {
+            // **Windows 上没有 mode** ✓ ⇒ ⇒ 临时目录是每用户的 ✓ ⇒ ⇒
+            // 同一件事由目录的 ACL 保证 ✓ ⇒ ⇒ 这里断言"文件确实落在临时目录里" ✓
+            // （它不是落在共享目录里 ✓ ⇒ ⇒ 那才是这条契约在 Windows 上的形状 ✓）。
+            assert!(
+                path.starts_with(std::env::temp_dir()),
+                "暂存的文档正文落在每用户的临时目录里"
+            );
+        }
         let _ = std::fs::remove_file(&path);
     }
 

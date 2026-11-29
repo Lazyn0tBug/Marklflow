@@ -1,6 +1,4 @@
 use serde::Serialize;
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::{
     collections::HashMap,
     fs::File,
@@ -635,16 +633,11 @@ pub fn commit_bytes(
     }
     let parent = path.parent().ok_or("invalid-target")?;
     // The temporary file is created 0600; the target keeps its own permission bits.
-    #[cfg(unix)]
-    let existing_mode = std::fs::metadata(path)
-        .ok()
-        .map(|meta| meta.permissions().mode());
+    // **平台机制在 `platform` 里** ✓ ⇒ ⇒ 这里只说"要什么" ✓ ⇒ ⇒ 不说"怎么做" ✓。
+    let existing_mode = crate::platform::fs_permissions::existing_mode(path);
     let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| io_error(&e))?;
-    #[cfg(unix)]
     if let Some(mode) = existing_mode {
-        let _ = temp
-            .as_file()
-            .set_permissions(std::fs::Permissions::from_mode(mode));
+        crate::platform::fs_permissions::apply_mode(temp.as_file(), mode);
     }
     temp.write_all(bytes).map_err(|e| io_error(&e))?;
     temp.as_file().sync_all().map_err(|e| io_error(&e))?;
@@ -665,10 +658,7 @@ pub fn commit_bytes(
     }
     temp.persist(path).map_err(|e| io_error(&e.error))?;
     // The rename is only durable once the directory entry reaches the disk.
-    #[cfg(unix)]
-    if let Ok(dir) = File::open(parent) {
-        let _ = dir.sync_all();
-    }
+    crate::platform::fs_permissions::sync_dir(parent);
     Ok(())
 }
 #[tauri::command]
@@ -1681,18 +1671,37 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
+    /// **契约测试：写出去的文件不扩大访问权限** ✓ ⇒ ⇒ 每个平台都跑这一条 ✓。
+    ///
+    /// **统一的是契约，不是机制** ✓：Unix 上答"mode 与目标原有的一样" ✓；
+    /// Windows 上没有 mode 这个概念 ✓ ⇒ ⇒ 答"这一层不提供" ✓ ⇒ ⇒
+    /// 但**两个平台都断言同一件事** ⇒ ⇒ 那就是"写出去之后目标仍按原来的方式可访问" ✓。
     #[test]
-    fn commit_bytes_preserves_target_permissions() {
-        use std::os::unix::fs::PermissionsExt;
+    fn a_write_keeps_the_permissions_the_target_had() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mode.md");
         std::fs::write(&path, b"old").unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        let before = crate::platform::fs_permissions::existing_mode(&path);
         commit_bytes(&path, b"new", None, false).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"new");
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o644);
+        // **权限没有扩大** ✓：有 mode 的平台上 mode 不变 ✓；没有的平台上前后都是"没有" ✓。
+        assert_eq!(
+            crate::platform::fs_permissions::existing_mode(&path),
+            before
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o644);
+        }
+        // **写出去之后仍可读** ✓ ⇒ ⇒ 权限没有把文件锁死 ✓（两个平台都成立 ✓）。
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
     }
 
     /// **写回前复核** ✓：目标没变 ⇒ ⇒ 写进去 ✓；变了 ⇒ ⇒ **不写它** ✓（§6.1 ✓）。

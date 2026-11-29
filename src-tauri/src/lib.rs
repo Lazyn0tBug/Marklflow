@@ -3,6 +3,9 @@ mod files;
 mod hash;
 mod logging;
 mod output_host;
+// **平台机制** ✓：OS 怎么做在这一层 ✓ ⇒ ⇒ 业务文件里没有平台 `#[cfg]` ✓
+// ⇒ ⇒ 功能语义在它上面 ✓ ⇒ ⇒ 加一个平台只改这一个文件 ✓。
+mod platform;
 // 静默打印：**生产构建的一部分** ✓（M9 接入 ✓）—— Windows 走 COM ✓，
 // 其它平台在 `files.rs` 那侧明说没有这个能力 ✓ ✓。
 // 探针复用同一份实现 ✓ —— 不再另建一份 ✓。
