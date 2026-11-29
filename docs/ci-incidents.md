@@ -198,7 +198,9 @@
 - 夹具的**依赖清单从应用那份 `Cargo.toml` 取**（`[dependencies]`、`[target.'cfg(windows)'.dependencies]`、`[lints.clippy]`）⇒ ⇒ **抄漏的洞关上** ⇒ ⇒ 应用加依赖时夹具自动跟上。这与"模块清单曾经是人抄的"是同一个坑 ⇒ ⇒ 同一个修法：**从源头推**。
 - 夹具的 `#![allow(dead_code)]` 补上理由 ⇒ ⇒ 应用那份 `allow_attributes_without_reason` 的 lint 也管得到它。
 
-**下次怎么早发现**：改了应用的依赖或 lint 策略，夹具自动跟着变 ⇒ ⇒ 不会漏；本机跑一次这条检查，看它是不是真的编了（它现在会打印编过的模块清单）。
+**下次怎么早发现**：改了应用的依赖或 lint 策略，夹具自动跟着变 ⇒ ⇒ 不会漏；本机跑一次这条检查，看它是不是真的编了（它现在会打印编过的模块清单）⇒ ⇒ **两种形状都要跑**（带探针特性 ✓ 与不带 ✓）⇒ ⇒ 只跑一种形状 ⇒ ⇒ 另一半的编译问题看不见 ✓。
+
+**这条检查抓到过两次同类的问题** ⇒ ⇒ 一次是夹具漏了依赖（上面那条）⇒ ⇒ 一次是"只在 macOS 上量出来的条件"在 Windows 形状下未兑现 ⇒ ⇒ 三处 `expect(dead_code)` 的条件当时只写了 feature 那一维 ⇒ ⇒ 而 Windows 的静默打印路径也要它们 ⇒ ⇒ **CI 的 Windows job 会红** ⇒ ⇒ 条件里补上平台那一维 ✓（见[Rust 判据](development/rust-feature-criteria.md) §4）⇒ ⇒ 教训：**只在一个平台上量的条件，不算条件** ✓。
 
 **依据**：[scripts/check-windows-com.ts](../scripts/check-windows-com.ts)；[rust-toolchain.toml](../rust-toolchain.toml)。
 

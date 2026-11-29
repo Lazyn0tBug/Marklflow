@@ -1,7 +1,11 @@
 // @vitest-environment node
 import {expect, it} from 'vitest';
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {
   clippyMinor,
+  findOnPath,
   pinnedChannel,
   toolchainProblem,
   versionOf,
@@ -61,4 +65,20 @@ it('blocks a clippy that is not from the same release as the rustc', () => {
 
 it('blocks a rustfmt that comes from another toolchain', () => {
   expect(toolchainProblem(report({sameToolchainDir: false}))).toContain('同一个工具链');
+});
+
+it('finds the executable with and without the .exe suffix', () => {
+  // **Windows 上 PATH 里放的是 `rustc.exe`** ✓ ⇒ ⇒ 只找无扩展名的那个 ⇒ ⇒
+  // 那道门在 Windows 上会误报"找不到 rustc" ⇒ ⇒ 原生档在那边根本跑不起来 ⇒ ⇒
+  // 两个名字都要找 ✓。
+  const root = mkdtempSync(join(tmpdir(), 'mf-toolchain-path-'));
+  try {
+    writeFileSync(join(root, 'rustc.exe'), '');
+    writeFileSync(join(root, 'rustfmt.exe'), '');
+    expect(findOnPath('rustc', root)).toBe(join(root, 'rustc.exe'));
+    expect(findOnPath('rustfmt', root)).toBe(join(root, 'rustfmt.exe'));
+    expect(findOnPath('cargo', root)).toBeUndefined();
+  } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
 });

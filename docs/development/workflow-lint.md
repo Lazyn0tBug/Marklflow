@@ -22,9 +22,13 @@
 **本地与 CI 必须是同一道门** ⇒ ⇒ 两处都写死了版本 ⇒ ⇒ 本地装的时候也要对上：
 
 ```sh
-brew install actionlint            # 本机这份要和 CI 里的 1.7.12 同版本
-pip3 install --user zizmor         # 本机这份要和 CI 里的 0.9.x 同版本
+brew install actionlint               # 本机这份要和 CI 里的 1.7.12 同版本
+pip3 install --user 'zizmor==1.33.1'   # 本机这份要和 CI 里钉的 CLI 版本一样
 ```
+
+**两个版本号不是一回事** ✓：zizmor 的 **action** 是 `v0.9.2` ✓，**CLI** 是另一条版本线
+（`1.x` ✓）⇒ ⇒ action 会去拉 CLI ⇒ ⇒ **CLI 版本要单独钉** ✓（那个 action 的 `version`
+入参默认是 `latest` ✓ ⇒ ⇒ 不钉的话门的结果取决于哪天跑的 ✓）。
 
 **persona 两边要一样** ✓：CI 用 `pedantic` ✓ ⇒ ⇒ 本地也要带 `--persona=pedantic` ✓ ⇒ ⇒
 否则"本地干净"与"CI 干净"看的不是同一批 finding ✓ ⇒ ⇒ 那就等于没有门 ✓。
@@ -67,7 +71,9 @@ actionlint 的 shell 集成靠 PATH 里的 shellcheck ⇒ ⇒ CI 那一步**显�
 
 ### 2.7 不要用 `latest`
 
-actionlint 钉版本、zizmor 钉 commit ⇒ ⇒ 与仓库里其它 action 同一口径 ⇒ ⇒ 门的结果不取决于哪天跑的。
+actionlint 钉版本、zizmor 的 action 钉 commit、**zizmor 的 CLI 也钉版本** ✓ ⇒ ⇒
+与仓库里其它 action 同一口径 ⇒ ⇒ 门的结果不取决于哪天跑的 ✓ ⇒ ⇒
+（那个 action 的 `version` 入参默认是 `latest` ✓ ⇒ ⇒ 不钉就是没钉 ✓。）
 
 ### 2.8 Dependabot 只管 github-actions
 

@@ -54,18 +54,26 @@ function probe(command: string, args: string[]): string | undefined {
   }
 }
 
-/** 在 PATH 里找一个可执行文件，返回它的绝对路径。 */
+/**
+ * 在 PATH 里找一个可执行文件，返回它的绝对路径。
+ *
+ * **`.exe` 也要找** ✓：Windows 上 PATH 里放的是 `rustc.exe` ✓ ⇒ ⇒ 只找无扩展名的那个
+ * ⇒ ⇒ 在 Windows 上这道门会误报"找不到 rustc" ✓ ⇒ ⇒ 于是原生档在 Windows 上根本跑
+ * 不起来 ✓ ⇒ ⇒ 两个名字都找 ✓（同一个目录里无扩展名的那个优先 ✓）。
+ */
 export function findOnPath(
   name: string,
   path: string = process.env.PATH ?? '',
 ): string | undefined {
   for (const dir of path.split(':')) {
     if (!dir) continue;
-    const candidate = join(dir, name);
-    try {
-      if (existsSync(candidate)) return candidate;
-    } catch {
-      // 目录不可读就跳过。
+    for (const candidate of [name, `${name}.exe`]) {
+      try {
+        const full = join(dir, candidate);
+        if (existsSync(full)) return full;
+      } catch {
+        // 目录不可读就跳过。
+      }
     }
   }
   return undefined;
