@@ -21,8 +21,8 @@ use tauri::{Manager, Url, WebviewUrl};
 use crate::config::{self, Config};
 use crate::files::FileAccess;
 use crate::logging;
-use crate::pdf_print;
 use crate::output_host;
+use crate::pdf_print;
 use crate::source_guard;
 
 /// 受控夹具的内容。探针页从 URL 拿到期望值，与实际读到的内容逐字比对。
@@ -144,231 +144,234 @@ fn assemble(app: &tauri::AppHandle, config: &Config, cwd: &Path) -> Result<(), P
     let cwd = cwd.to_path_buf();
     std::thread::spawn(move || {
         probe.in_scope(|| {
-        let main_window = handle.get_webview_window("main");
-        let output_window = handle.get_webview_window(&output_label);
-        let mut initial_target: Option<Url> = None;
-        let mut loaded = false;
-        if let Some(window) = &main_window {
-            // 先等主窗口的初始页面落地（URL 不是 about:blank）：Windows 上 webview 的
-            // 初次加载可能还没发出，这时抢先导航会让窗口停在 about:blank。
-            loaded = wait_initial_load(window, Duration::from_secs(30));
-            initial_target = window.url().ok();
-            let initial_url = window.url().map(|value| value.to_string()).unwrap_or_default();
-            tracing::info!(
+            let main_window = handle.get_webview_window("main");
+            let output_window = handle.get_webview_window(&output_label);
+            let mut initial_target: Option<Url> = None;
+            let mut loaded = false;
+            if let Some(window) = &main_window {
+                // 先等主窗口的初始页面落地（URL 不是 about:blank）：Windows 上 webview 的
+                // 初次加载可能还没发出，这时抢先导航会让窗口停在 about:blank。
+                loaded = wait_initial_load(window, Duration::from_secs(30));
+                initial_target = window.url().ok();
+                let initial_url = window
+                    .url()
+                    .map(|value| value.to_string())
+                    .unwrap_or_default();
+                tracing::info!(
                     event = "probe_initial_load",
-                host = "main",
-                loaded = loaded,
-                url = initial_url.as_str(),
-            );
-        }
-        // 主窗口实际所在的源必须与配置里的源一致：不一致说明应用不是从 dev server
-        // 起的，探针页就不同源，IPC 会被拒——那样的证据是假的。
-        let window_origin = initial_target.as_ref().map(origin_of).unwrap_or_default();
-        let configured_origin = origin_of(&url);
-        let same_origin = window_origin.is_empty() || window_origin == configured_origin;
-        // 源可达性在导航**之前**判：源不可达就别导航，把主窗口留在应用自己的页面上。
-        // 源检查记在探针 span 内：事件落在契约规定的 span 里，不悬空。
-        let source_reachable = source_is_reachable(&url);
-        probe.in_scope(|| {
-            tracing::info!(
-                event = "probe_source_check",
-                page_origin = configured_origin.as_str(),
-                reachable = source_reachable,
-            );
-        });
-        // 中止原因**只出一条**：探针页没就位的原因有几种，但一次运行记一条，
-        // 否则同一 span 里的同名事件会被判成重复输出。
-        let abort_reason = if !loaded {
-            Some("主窗口初始页面未落地，无法把探针页挂上去")
-        } else if !same_origin {
-            Some("应用源与配置源不一致：探针页必须与主窗口同源")
-        } else if !source_reachable {
-            Some("探针页源不可达：应用与探针页必须同源，且该源须在运行")
-        } else {
-            None
-        };
-        if let Some(reason) = abort_reason {
-            probe.in_scope(|| {
-                tracing::warn!(event = "probe_abort", reason = reason);
-            });
-        }
-        // 探针页没就位就不导航：把主窗口留在应用自己的页面上。
-        let navigation = match (&main_window, abort_reason) {
-            (Some(window), None) => Some(navigate_to_probe(window, &url)),
-            _ => None,
-        };
-        let (navigated, attempted, navigate_error) =
-            navigation.unwrap_or((false, false, String::new()));
-        let page_path = url_path(&url);
-        tracing::info!(
-            event = "probe_navigation",
-            host = "main",
-            navigated,
-            navigate_error = navigate_error.as_str(),
-            // 只记路径：查询串里带受控授权的 key。
-            url = page_path.as_str(),
-        );
-        // 页面报告由 Rust 读回：这是 **native 侧对页面结果的读数**，内容仍是页面自述。
-        //
-        // **不以导航的 URL 比较为前提**：那个比较是脆的（探针页的 URL 带查询串 ✓），
-        // 误判为"没导航"就会连报告一起丢掉。故一律读——页面真没起来的话，
-        // 读报告会等到超时，正好也是一条证据（"页面没就位" ✓）。
-        let mut main_report_read = false;
-        // 两个护栏都来自配置 ✓（不再是环境变量 ✓）：给的不是正整数就按默认值走 ✓。
-        let ready_timeout = Duration::from_secs(config.probe.page_ready_timeout_seconds);
-        let total_timeout = Duration::from_secs(config.probe.report_timeout_seconds);
-        if let Some(window) = &main_window {
-            if let Some(report) = read_report(window, ready_timeout, total_timeout, "main") {
-                log_observed_report("main", &report);
-                main_report_read = true;
-            }
-        }
-        if let Some(window) = &output_window {
-            if let Some(report) = read_report(window, ready_timeout, total_timeout, "output") {
-                log_observed_report("output", &report);
-            }
-        }
-
-        // 探针没就位时把主窗口导回初始页——探针失败不该把应用留在坏页面上。
-        // 判据用"主窗口的报告读到没有" ✓，不用导航的 URL 比较 ✓。
-        if !main_report_read {
-            // 试过导航却没成位：把主窗口导回初始页——探针失败不该把应用留在坏页面上。
-            let restored = if attempted {
-                match (&main_window, &initial_target) {
-                    (Some(window), Some(target)) => window.navigate(target.clone()).is_ok(),
-                    _ => false,
-                }
-            } else {
-                false
-            };
-            tracing::warn!(
-                event = "probe_report_unreadable",
-                host = "main",
-                reason = if restored {
-                    "探针页未就位：无报告可读，主窗口已导回初始页面"
-                } else {
-                    "探针页未就位：无报告可读"
-                },
-            );
-        }
-
-        // 就绪探测：打印宿主载的就是**归档原件**，用原生 eval 读它的 DOM。
-        // 这是 D1c-1 的就绪判据原型，也是 TBD-11 的决定性验证：
-        // 原生受控脚本执行若不受冻结样本的 CSP 约束，就能读到页面盒、字体与图片状态。
-        // 探针页的证据已在此之前读完，导航走不影响。
-        // D1c：就绪后静默打印，输出到目标同目录的临时文件，再 rename 提交。
-        // 失败时原文件保持不变：目标只在最后那一步被 rename 触及。
-        match frozen_sample_path(&config, &cwd) {
-            Some(sample) => {
-                let target = pdf_output_path(&config, &cwd);
-                match pdf_print::print_document_to_pdf(&handle, &sample, &target) {
-                    Ok(outcome) => {
-                        tracing::info!(
-                            event = "probe_readiness",
-                            host = "print",
-                            eval_ok = outcome.readiness.eval_ok,
-                            is_expected_document = outcome.readiness.is_expected_document,
-                            ready = outcome.readiness.ready,
-                            ready_state = outcome.readiness.ready_state.as_str(),
-                            fonts_status = outcome.readiness.fonts_status.as_str(),
-                            page_box_count = outcome.readiness.page_box_count,
-                            first_page_box_size = outcome.readiness.first_page_box_size.as_str(),
-                            images_total = outcome.readiness.images_total,
-                            images_loaded = outcome.readiness.images_loaded,
-                            title = outcome.readiness.title.as_str(),
-                        );
-                        tracing::info!(
-                            event = "probe_pdf",
-                            ok = outcome.ok,
-                            bytes = outcome.bytes,
-                            elapsed_ms = outcome.elapsed_ms,
-                            committed = outcome.committed,
-                            pdf_sha256 = outcome.pdf_sha256.as_str(),
-                            // 清理的结果也是**实测的** ✓：提交要么改名成目标 ✓，
-                            // 要么删掉它 ✓，删不掉是有可能的 ✓（文件被占着 ✓）。
-                            pdf_temp_removed = outcome.pdf_temp_removed,
-                        );
-                    }
-                    Err(failure) => {
-                        tracing::info!(
-                            event = "probe_readiness",
-                            host = "print",
-                            eval_ok = failure.readiness.eval_ok,
-                            is_expected_document = failure.readiness.is_expected_document,
-                            ready = failure.readiness.ready,
-                            ready_state = failure.readiness.ready_state.as_str(),
-                            fonts_status = failure.readiness.fonts_status.as_str(),
-                            page_box_count = failure.readiness.page_box_count,
-                            first_page_box_size = failure.readiness.first_page_box_size.as_str(),
-                            images_total = failure.readiness.images_total,
-                            images_loaded = failure.readiness.images_loaded,
-                            title = failure.readiness.title.as_str(),
-                        );
-                        tracing::warn!(
-                            event = "probe_pdf",
-                            ok = false,
-                            reason = failure.reason.as_str(),
-                            pdf_temp_exists = failure.pdf_temp_exists,
-                            pdf_temp_bytes = failure.pdf_temp_bytes,
-                            target_dir_exists = failure.target_dir_exists,
-                            // **清理的结果也留证** ✓：冻结清单要"超时 → 删除" ✓，
-                            // 而日志证明不了删没删掉 ✓（文件被占着就删不掉 ✓）。
-                            pdf_temp_removed = failure.pdf_temp_removed,
-                        );
-                    }
-                }
-            }
-            _ => {
-                tracing::warn!(
-                    event = "probe_pdf",
-                    ok = false,
-                    reason = "受控样本不可用",
+                    host = "main",
+                    loaded = loaded,
+                    url = initial_url.as_str(),
                 );
             }
-        }
+            // 主窗口实际所在的源必须与配置里的源一致：不一致说明应用不是从 dev server
+            // 起的，探针页就不同源，IPC 会被拒——那样的证据是假的。
+            let window_origin = initial_target.as_ref().map(origin_of).unwrap_or_default();
+            let configured_origin = origin_of(&url);
+            let same_origin = window_origin.is_empty() || window_origin == configured_origin;
+            // 源可达性在导航**之前**判：源不可达就别导航，把主窗口留在应用自己的页面上。
+            // 源检查记在探针 span 内：事件落在契约规定的 span 里，不悬空。
+            let source_reachable = source_is_reachable(&url);
+            probe.in_scope(|| {
+                tracing::info!(
+                    event = "probe_source_check",
+                    page_origin = configured_origin.as_str(),
+                    reachable = source_reachable,
+                );
+            });
+            // 中止原因**只出一条**：探针页没就位的原因有几种，但一次运行记一条，
+            // 否则同一 span 里的同名事件会被判成重复输出。
+            let abort_reason = if !loaded {
+                Some("主窗口初始页面未落地，无法把探针页挂上去")
+            } else if !same_origin {
+                Some("应用源与配置源不一致：探针页必须与主窗口同源")
+            } else if !source_reachable {
+                Some("探针页源不可达：应用与探针页必须同源，且该源须在运行")
+            } else {
+                None
+            };
+            if let Some(reason) = abort_reason {
+                probe.in_scope(|| {
+                    tracing::warn!(event = "probe_abort", reason = reason);
+                });
+            }
+            // 探针页没就位就不导航：把主窗口留在应用自己的页面上。
+            let navigation = match (&main_window, abort_reason) {
+                (Some(window), None) => Some(navigate_to_probe(window, &url)),
+                _ => None,
+            };
+            let (navigated, attempted, navigate_error) =
+                navigation.unwrap_or((false, false, String::new()));
+            let page_path = url_path(&url);
+            tracing::info!(
+                event = "probe_navigation",
+                host = "main",
+                navigated,
+                navigate_error = navigate_error.as_str(),
+                // 只记路径：查询串里带受控授权的 key。
+                url = page_path.as_str(),
+            );
+            // 页面报告由 Rust 读回：这是 **native 侧对页面结果的读数**，内容仍是页面自述。
+            //
+            // **不以导航的 URL 比较为前提**：那个比较是脆的（探针页的 URL 带查询串 ✓），
+            // 误判为"没导航"就会连报告一起丢掉。故一律读——页面真没起来的话，
+            // 读报告会等到超时，正好也是一条证据（"页面没就位" ✓）。
+            let mut main_report_read = false;
+            // 两个护栏都来自配置 ✓（不再是环境变量 ✓）：给的不是正整数就按默认值走 ✓。
+            let ready_timeout = Duration::from_secs(config.probe.page_ready_timeout_seconds);
+            let total_timeout = Duration::from_secs(config.probe.report_timeout_seconds);
+            if let Some(window) = &main_window {
+                if let Some(report) = read_report(window, ready_timeout, total_timeout, "main") {
+                    log_observed_report("main", &report);
+                    main_report_read = true;
+                }
+            }
+            if let Some(window) = &output_window {
+                if let Some(report) = read_report(window, ready_timeout, total_timeout, "output") {
+                    log_observed_report("output", &report);
+                }
+            }
 
-        // 探针专用宿主用完即关：**丢掉 Rust 句柄不等于关窗**（窗口仍在应用的窗口表里），
-        // 残留的隐藏宿主就是 D1c-4「无残留宿主」不成立的原因。主窗口是应用自己的，不关。
-        for host in [&output_window].into_iter().flatten() {
-            let _ = host.close();
-        }
+            // 探针没就位时把主窗口导回初始页——探针失败不该把应用留在坏页面上。
+            // 判据用"主窗口的报告读到没有" ✓，不用导航的 URL 比较 ✓。
+            if !main_report_read {
+                // 试过导航却没成位：把主窗口导回初始页——探针失败不该把应用留在坏页面上。
+                let restored = if attempted {
+                    match (&main_window, &initial_target) {
+                        (Some(window), Some(target)) => window.navigate(target.clone()).is_ok(),
+                        _ => false,
+                    }
+                } else {
+                    false
+                };
+                tracing::warn!(
+                    event = "probe_report_unreadable",
+                    host = "main",
+                    reason = if restored {
+                        "探针页未就位：无报告可读，主窗口已导回初始页面"
+                    } else {
+                        "探针页未就位：无报告可读"
+                    },
+                );
+            }
 
-        // 探针跑完把主窗口导回应用自己的页面：探针是测试路径，不该把用户留在探针页上。
-        // 报告已在此之前读完，导回不影响证据。
-        let app_restored = match (&main_window, &initial_target) {
-            (Some(window), Some(target)) => window.navigate(target.clone()).is_ok(),
-            _ => false,
-        };
+            // 就绪探测：打印宿主载的就是**归档原件**，用原生 eval 读它的 DOM。
+            // 这是 D1c-1 的就绪判据原型，也是 TBD-11 的决定性验证：
+            // 原生受控脚本执行若不受冻结样本的 CSP 约束，就能读到页面盒、字体与图片状态。
+            // 探针页的证据已在此之前读完，导航走不影响。
+            // D1c：就绪后静默打印，输出到目标同目录的临时文件，再 rename 提交。
+            // 失败时原文件保持不变：目标只在最后那一步被 rename 触及。
+            match frozen_sample_path(&config, &cwd) {
+                Some(sample) => {
+                    let target = pdf_output_path(&config, &cwd);
+                    match pdf_print::print_document_to_pdf(&handle, &sample, &target) {
+                        Ok(outcome) => {
+                            tracing::info!(
+                                event = "probe_readiness",
+                                host = "print",
+                                eval_ok = outcome.readiness.eval_ok,
+                                is_expected_document = outcome.readiness.is_expected_document,
+                                ready = outcome.readiness.ready,
+                                ready_state = outcome.readiness.ready_state.as_str(),
+                                fonts_status = outcome.readiness.fonts_status.as_str(),
+                                page_box_count = outcome.readiness.page_box_count,
+                                first_page_box_size =
+                                    outcome.readiness.first_page_box_size.as_str(),
+                                images_total = outcome.readiness.images_total,
+                                images_loaded = outcome.readiness.images_loaded,
+                                title = outcome.readiness.title.as_str(),
+                            );
+                            tracing::info!(
+                                event = "probe_pdf",
+                                ok = outcome.ok,
+                                bytes = outcome.bytes,
+                                elapsed_ms = outcome.elapsed_ms,
+                                committed = outcome.committed,
+                                pdf_sha256 = outcome.pdf_sha256.as_str(),
+                                // 清理的结果也是**实测的** ✓：提交要么改名成目标 ✓，
+                                // 要么删掉它 ✓，删不掉是有可能的 ✓（文件被占着 ✓）。
+                                pdf_temp_removed = outcome.pdf_temp_removed,
+                            );
+                        }
+                        Err(failure) => {
+                            tracing::info!(
+                                event = "probe_readiness",
+                                host = "print",
+                                eval_ok = failure.readiness.eval_ok,
+                                is_expected_document = failure.readiness.is_expected_document,
+                                ready = failure.readiness.ready,
+                                ready_state = failure.readiness.ready_state.as_str(),
+                                fonts_status = failure.readiness.fonts_status.as_str(),
+                                page_box_count = failure.readiness.page_box_count,
+                                first_page_box_size =
+                                    failure.readiness.first_page_box_size.as_str(),
+                                images_total = failure.readiness.images_total,
+                                images_loaded = failure.readiness.images_loaded,
+                                title = failure.readiness.title.as_str(),
+                            );
+                            tracing::warn!(
+                                event = "probe_pdf",
+                                ok = false,
+                                reason = failure.reason.as_str(),
+                                pdf_temp_exists = failure.pdf_temp_exists,
+                                pdf_temp_bytes = failure.pdf_temp_bytes,
+                                target_dir_exists = failure.target_dir_exists,
+                                // **清理的结果也留证** ✓：冻结清单要"超时 → 删除" ✓，
+                                // 而日志证明不了删没删掉 ✓（文件被占着就删不掉 ✓）。
+                                pdf_temp_removed = failure.pdf_temp_removed,
+                            );
+                        }
+                    }
+                }
+                _ => {
+                    tracing::warn!(event = "probe_pdf", ok = false, reason = "受控样本不可用",);
+                }
+            }
 
-        // 探针专用回收：撤销两份受控授权。正常 release_native_file 的业务清理不受影响。
-        // 不记 key 片段：契约禁止用凭据片段做关联，也禁止日志出现凭据的派生值。
-        let access = handle.state::<FileAccess>();
-        access.revoke(&read_key);
-        access.revoke(&write_key);
-        // 夹具目录随 TempDir 离开作用域而删除：先删，再记事实——不提前宣称已删除。
-        drop(fixture_dir);
-        tracing::info!(
-            event = "probe_cleanup",
-            revoked = true,
-            revoked_grants = 2,
-            fixture_removed = true,
-            app_restored = app_restored,
-        );
-        // 受控验收入口直接读取健康状态，并把状态与观察来源抄进日志。
-        let health = logging::health();
-        logging::log_span().in_scope(|| tracing::info!(
-            event = "log_health",
-            observed_by = "probe",
-            web_rejected = health.web_rejected,
-            web_rate_limited = health.web_rate_limited,
-            queue_dropped = health.queue_dropped,
-            record_too_long = health.record_too_long,
-            write_failures = health.write_failures,
-            rotate_failures = health.rotate_failures,
-            delete_failures = health.delete_failures,
-            file_unavailable = health.file_unavailable,
-            stdout_failed = health.stdout_failed,
-        ));
+            // 探针专用宿主用完即关：**丢掉 Rust 句柄不等于关窗**（窗口仍在应用的窗口表里），
+            // 残留的隐藏宿主就是 D1c-4「无残留宿主」不成立的原因。主窗口是应用自己的，不关。
+            for host in [&output_window].into_iter().flatten() {
+                let _ = host.close();
+            }
+
+            // 探针跑完把主窗口导回应用自己的页面：探针是测试路径，不该把用户留在探针页上。
+            // 报告已在此之前读完，导回不影响证据。
+            let app_restored = match (&main_window, &initial_target) {
+                (Some(window), Some(target)) => window.navigate(target.clone()).is_ok(),
+                _ => false,
+            };
+
+            // 探针专用回收：撤销两份受控授权。正常 release_native_file 的业务清理不受影响。
+            // 不记 key 片段：契约禁止用凭据片段做关联，也禁止日志出现凭据的派生值。
+            let access = handle.state::<FileAccess>();
+            access.revoke(&read_key);
+            access.revoke(&write_key);
+            // 夹具目录随 TempDir 离开作用域而删除：先删，再记事实——不提前宣称已删除。
+            drop(fixture_dir);
+            tracing::info!(
+                event = "probe_cleanup",
+                revoked = true,
+                revoked_grants = 2,
+                fixture_removed = true,
+                app_restored = app_restored,
+            );
+            // 受控验收入口直接读取健康状态，并把状态与观察来源抄进日志。
+            let health = logging::health();
+            logging::log_span().in_scope(|| {
+                tracing::info!(
+                    event = "log_health",
+                    observed_by = "probe",
+                    web_rejected = health.web_rejected,
+                    web_rate_limited = health.web_rate_limited,
+                    queue_dropped = health.queue_dropped,
+                    record_too_long = health.record_too_long,
+                    write_failures = health.write_failures,
+                    rotate_failures = health.rotate_failures,
+                    delete_failures = health.delete_failures,
+                    file_unavailable = health.file_unavailable,
+                    stdout_failed = health.stdout_failed,
+                );
+            });
         });
     });
 
@@ -424,7 +427,7 @@ fn log_observed_report(host: &str, raw: &str) {
         value
             .get(key)
             .and_then(|entry| entry.get("ok"))
-            .and_then(|entry| entry.as_bool())
+            .and_then(serde_json::Value::as_bool)
             .unwrap_or(false)
     };
     let role = text("role");
@@ -449,7 +452,7 @@ fn log_observed_report(host: &str, raw: &str) {
         read_error = read_error.as_str(),
         read_matches_fixture = value
             .get("readMatchesFixture")
-            .and_then(|entry| entry.as_bool())
+            .and_then(serde_json::Value::as_bool)
             .unwrap_or(false),
         select_error = select_error.as_str(),
         release_error = release_error.as_str(),
@@ -489,22 +492,13 @@ fn probe_url(
 /// 纯函数：源的路径与查询串一律被替换，不从源里继承任何内容 ✓；
 /// **产品形态打印这个开关是参数** ✓，不是读环境得来的 ✓ —— 环境是隐式输入 ✓，
 /// 读它的地方一旦被别处的环境污染 ✓，单测就红 ✓（交付宿主上就红过一次 ✓）。
-fn probe_url_from(
-    mut origin: Url,
-    read_key: &str,
-    write_key: &str,
-    product_print: bool,
-) -> Url {
+fn probe_url_from(mut origin: Url, read_key: &str, write_key: &str, product_print: bool) -> Url {
     origin.set_path(PROBE_PAGE_PATH);
     // 产品形态的打印（D7-1 的验收驱动）默认不做 ✓：它要人在原生保存对话框里选目标 ✓，
     // 会打断探针页其余步骤 ✓。要不要做由配置说了算 ✓。
     let product_print = if product_print { "&productPrint=1" } else { "" };
     origin.set_query(Some(&format!(
-        "readKey={}&writeKey={}&expect={}{}",
-        read_key,
-        write_key,
-        FIXTURE_CONTENT,
-        product_print
+        "readKey={read_key}&writeKey={write_key}&expect={FIXTURE_CONTENT}{product_print}"
     )));
     origin
 }

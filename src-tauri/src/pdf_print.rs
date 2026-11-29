@@ -101,9 +101,9 @@ pub struct PrintFailure {
 }
 
 /// 打印阶段的内部失败：原因与就绪读数 ✓。
-struct PrintError{
-    reason:String,
-    readiness:Box<Readiness>,
+struct PrintError {
+    reason: String,
+    readiness: Box<Readiness>,
 }
 
 /// 打印一份文档（本地文件）到目标。
@@ -123,7 +123,7 @@ pub fn print_document_to_pdf(
             reason,
             pdf_temp_exists: false,
             pdf_temp_bytes: 0,
-            target_dir_exists: target.parent().map(|dir| dir.is_dir()).unwrap_or(false),
+            target_dir_exists: target.parent().is_some_and(std::path::Path::is_dir),
             pdf_temp_removed: true,
             readiness: Box::new(Readiness::default()),
         });
@@ -131,32 +131,26 @@ pub fn print_document_to_pdf(
     // 本次的临时文件按调用唯一 ✓，所以没有旧文件要清 ✓。
     // 崩在打印里的那一次留下的残骸由人看 ✓（同目录的 `*.tmp-<pid>-*` ✓）。
     let _ = std::fs::remove_file(&temp);
-    let url = match Url::from_file_path(document) {
-        Ok(url) => url,
-        Err(()) => {
-            return Err(PrintFailure {
-                reason: "文档路径无法作为文件地址".to_owned(),
-                pdf_temp_exists: false,
-                pdf_temp_bytes: 0,
-                target_dir_exists: true,
-                pdf_temp_removed: true,
-                readiness: Box::new(Readiness::default()),
-            });
-        }
+    let Ok(url) = Url::from_file_path(document) else {
+        return Err(PrintFailure {
+            reason: "文档路径无法作为文件地址".to_owned(),
+            pdf_temp_exists: false,
+            pdf_temp_bytes: 0,
+            target_dir_exists: true,
+            pdf_temp_removed: true,
+            readiness: Box::new(Readiness::default()),
+        });
     };
     // 隐藏宿主：打印期间不可见（D1c-5 的"无窗口闪现" ✓）。
-    let window = match output_host::create(app, WebviewUrl::External(url.clone())) {
-        Ok(window) => window,
-        Err(_) => {
-            return Err(PrintFailure {
-                reason: "打印宿主创建失败".to_owned(),
-                pdf_temp_exists: false,
-                pdf_temp_bytes: 0,
-                target_dir_exists: true,
-                pdf_temp_removed: true,
-                readiness: Box::new(Readiness::default()),
-            });
-        }
+    let Ok(window) = output_host::create(app, WebviewUrl::External(url.clone())) else {
+        return Err(PrintFailure {
+            reason: "打印宿主创建失败".to_owned(),
+            pdf_temp_exists: false,
+            pdf_temp_bytes: 0,
+            target_dir_exists: true,
+            pdf_temp_removed: true,
+            readiness: Box::new(Readiness::default()),
+        });
     };
     // 期望的文档地址：就绪探测要确认"读到的是这份文档" ✓（比路径最后一段 ✓）。
     let outcome = print_ready_document(&window, &temp, target, &url);
@@ -164,14 +158,14 @@ pub fn print_document_to_pdf(
     let _ = window.close();
     match outcome {
         Ok(outcome) => Ok(outcome),
-        Err(PrintError{reason, readiness}) => {
+        Err(PrintError { reason, readiness }) => {
             let pdf_temp_exists = temp.is_file();
             let pdf_temp_bytes = std::fs::metadata(&temp).map(|meta| meta.len()).unwrap_or(0);
             Err(PrintFailure {
                 reason,
                 pdf_temp_exists,
                 pdf_temp_bytes,
-                target_dir_exists: target.parent().map(|dir| dir.is_dir()).unwrap_or(false),
+                target_dir_exists: target.parent().is_some_and(std::path::Path::is_dir),
                 // 清理的结果也要留证 ✓：删不掉是有可能的 ✓（文件被占着 ✓）。
                 pdf_temp_removed: cleanup_temp(&temp),
                 readiness,
@@ -246,22 +240,22 @@ fn print_ready_document(
 ) -> Result<PrintOutcome, PrintError> {
     let (ready, readiness) = wait_ready(window, expected_url);
     if !ready {
-        return Err(PrintError{
-            reason:"文档未在期限内达到就绪条件".to_owned(),
-            readiness:Box::new(readiness),
+        return Err(PrintError {
+            reason: "文档未在期限内达到就绪条件".to_owned(),
+            readiness: Box::new(readiness),
         });
     }
-    let printed = print_com_print(window, temp).map_err(|reason| PrintError{
+    let printed = print_com_print(window, temp).map_err(|reason| PrintError {
         reason,
-        readiness:Box::new(readiness.clone()),
+        readiness: Box::new(readiness.clone()),
     })?;
     // 机制说成功不等于产物可用 ✓：**0 字节不进目标** ✓——
     // 否则回执会说 saved ✓，而文件里什么都没有 ✓。
     // 顺带把"哈希为空串的哈希"挡在外面 ✓（空串的 sha256 是个合法但无意义的值 ✓）。
     if printed.bytes == 0 {
-        return Err(PrintError{
-            reason:"打印产出为空：没有字节可提交".to_owned(),
-            readiness:Box::new(readiness.clone()),
+        return Err(PrintError {
+            reason: "打印产出为空：没有字节可提交".to_owned(),
+            readiness: Box::new(readiness.clone()),
         });
     }
     // 哈希要在**改名之前**取 ✓：提交就是把临时文件 rename 成目标 ✓，
@@ -288,7 +282,7 @@ fn print_ready_document(
 fn temp_path(target: &Path) -> PathBuf {
     let mut name = target
         .file_name()
-        .map(|value| value.to_os_string())
+        .map(std::ffi::OsStr::to_os_string)
         .unwrap_or_default();
     name.push(format!(".tmp-{}-{}", std::process::id(), next_sequence()));
     target.with_file_name(name)
@@ -326,12 +320,11 @@ fn commit_pdf(temp: &Path, target: &Path) -> bool {
         let _ = std::fs::remove_file(temp);
         return false;
     }
-    match std::fs::rename(temp, target) {
-        Ok(()) => true,
-        Err(_) => {
-            let _ = std::fs::remove_file(temp);
-            false
-        }
+    if let Ok(()) = std::fs::rename(temp, target) {
+        true
+    } else {
+        let _ = std::fs::remove_file(temp);
+        false
     }
 }
 
@@ -345,7 +338,7 @@ fn file_sha256(path: &Path) -> String {
 /// 就绪探测脚本：读文档的加载状态、字体、图片与页面盒。
 ///
 /// 只读不写 ✓；不执行作者脚本 ✓。字体与图片的"就绪"用状态而非 Promise 查询 ✓。
-const READINESS_SCRIPT: &str = r#"(()=>{
+const READINESS_SCRIPT: &str = r"(()=>{
   const boxes=[...document.querySelectorAll('.pagedjs_page')];
   const images=[...document.images];
   const fonts=document.fonts?document.fonts.status:'unknown';
@@ -361,7 +354,7 @@ const READINESS_SCRIPT: &str = r#"(()=>{
     images_loaded:loaded,
     ready:document.readyState==='complete'&&fonts==='loaded'&&loaded===images.length,
   };
-})()"#;
+})()";
 
 /// href 指向的文档是不是期望的那一份。
 ///
@@ -423,7 +416,7 @@ fn wait_ready(window: &tauri::WebviewWindow, expected: &Url) -> (bool, Readiness
             ready: matches_expected
                 && value
                     .get("ready")
-                    .and_then(|entry| entry.as_bool())
+                    .and_then(serde_json::Value::as_bool)
                     .unwrap_or(false),
             ready_state: text_of(&value, "ready_state"),
             title: text_of(&value, "title"),
@@ -451,14 +444,17 @@ fn text_of(value: &serde_json::Value, key: &str) -> String {
 
 /// 就绪读数里的数字字段。
 fn number_of(value: &serde_json::Value, key: &str) -> i64 {
-    value.get(key).and_then(|entry| entry.as_i64()).unwrap_or_default()
+    value
+        .get(key)
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or_default()
 }
 
 /// 原生打印的结果（平台中立 ✓：Windows 走 COM ✓，其它平台没有这个能力 ✓）。
-struct NativePrintResult{
-    ok:bool,
-    bytes:u64,
-    elapsed_ms:u128,
+struct NativePrintResult {
+    ok: bool,
+    bytes: u64,
+    elapsed_ms: u128,
 }
 
 /// 调原生打印（Windows 走 COM ✓；其它平台没有这个能力 ✓）。
@@ -470,10 +466,10 @@ fn print_com_print(
     {
         // 宿主侧胶水：取控制器与环境 → 交给 COM 编排 ✓（见 `print_host.rs` ✓）。
         let outcome = crate::print_host::print_to_pdf(window, temp)?;
-        Ok(NativePrintResult{
-            ok:outcome.ok,
-            bytes:outcome.bytes,
-            elapsed_ms:outcome.elapsed_ms,
+        Ok(NativePrintResult {
+            ok: outcome.ok,
+            bytes: outcome.bytes,
+            elapsed_ms: outcome.elapsed_ms,
         })
     }
     #[cfg(not(target_os = "windows"))]

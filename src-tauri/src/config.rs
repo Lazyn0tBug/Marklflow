@@ -256,8 +256,12 @@ pub fn config() -> &'static Config {
 /// 绝对路径原样用 ✓；相对路径挂在当前目录下 ✓。
 ///
 /// **只有探针用得到** ✓（受控样本与打印目标 ✓）—— 默认构建里没人调 ✓，
-/// 故此处标 `allow(dead_code)` ✓（否则默认构建会带一条死代码告警 ✓）。
-#[allow(dead_code)]
+/// 故此处按 feature 标 `expect(dead_code)` ✓（否则默认构建会带一条死代码告警 ✓）。
+/// **用 `expect` 不用 `allow`** ✓：理由一旦不成立（探针接进默认构建）⇒ ⇒ 它自己报未兑现 ✓。
+#[cfg_attr(
+    not(any(test, feature = "pdf-probe")),
+    expect(dead_code, reason = "只有 pdf-probe 构建的受控样本与打印目标用得到")
+)]
 pub fn resolve(cwd: &Path, value: &str) -> PathBuf {
     let path = Path::new(value);
     if path.is_absolute() {

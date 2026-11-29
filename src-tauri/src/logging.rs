@@ -362,7 +362,10 @@ static PROBE_INSTANCES: OnceLock<std::sync::Mutex<Vec<crate::source_guard::Ident
 /// 登记一个原生实际创建的探针输出实例。
 ///
 /// 只有 pdf-probe 构建会真正登记；页面不能自报身份获得允许。
-#[allow(dead_code)]
+#[cfg_attr(
+    not(feature = "pdf-probe"),
+    expect(dead_code, reason = "只有 pdf-probe 构建会登记探针实例")
+)]
 pub fn register_probe_instance(identity: &crate::source_guard::Identity) {
     #[cfg(feature = "pdf-probe")]
     {
@@ -388,8 +391,7 @@ fn log_writer_allowed(identity: &crate::source_guard::Identity) -> bool {
             .get_or_init(|| std::sync::Mutex::new(Vec::new()))
             .lock()
             .ok()
-            .map(|instances| instances.iter().any(|instance| instance == identity))
-            .unwrap_or(false)
+            .is_some_and(|instances| instances.iter().any(|instance| instance == identity))
     }
     #[cfg(not(feature = "pdf-probe"))]
     false
@@ -473,7 +475,7 @@ pub fn health() -> HealthSnapshot {
 
 /// 本次运行的标识（同时是记录的根归属）。
 pub fn run_id() -> &'static str {
-    RUN_ID.get().map(String::as_str).unwrap_or("")
+    RUN_ID.get().map_or("", String::as_str)
 }
 
 /// **这个构建的 commit** ✓（构建时烤进去 ✓）⇒ ⇒ 日志因此能说出**是哪个构建** ✓ ⇒ ⇒
@@ -510,19 +512,16 @@ pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
     //
     // **目录不可用时应用照常运行** ✓：只把文件 sink 标为不可用 ✓，
     // stdout 按配置显式开启 ✓ —— 日志落不下去不该让应用起不来 ✓。
-    let path = match log_directory() {
-        Some(directory) => {
-            if fs::create_dir_all(&directory).is_err() {
-                health.file_unavailable.store(true, Ordering::Relaxed);
-                None
-            } else {
-                Some(directory)
-            }
-        }
-        None => {
+    let path = if let Some(directory) = log_directory() {
+        if fs::create_dir_all(&directory).is_err() {
             health.file_unavailable.store(true, Ordering::Relaxed);
             None
+        } else {
+            Some(directory)
         }
+    } else {
+        health.file_unavailable.store(true, Ordering::Relaxed);
+        None
     };
     let json = config.format.eq_ignore_ascii_case("json");
     let level = level_from_config(&config.level);
@@ -545,7 +544,7 @@ pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
                 writer_health,
                 stdout_enabled,
                 retention_days,
-            )
+            );
         })
         .is_err()
     {
@@ -603,7 +602,7 @@ pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
             log_call_timeout_ms = config.call_timeout_ms,
             log_retention_days = retention_days,
             log_rotation = "daily_utc",
-        )
+        );
     });
 }
 
@@ -676,10 +675,10 @@ fn level_from_config(value: &str) -> tracing::level_filters::LevelFilter {
     match value.trim() {
         "error" => LevelFilter::ERROR,
         "warn" => LevelFilter::WARN,
-        "info" => LevelFilter::INFO,
         "debug" => LevelFilter::DEBUG,
         "trace" => LevelFilter::TRACE,
         "off" => LevelFilter::OFF,
+        // "info" 与缺省都是 INFO ✓ ⇒ 合成一条 ✓（读的人一眼看到缺省是什么 ✓）。
         _ => LevelFilter::INFO,
     }
 }
@@ -724,8 +723,7 @@ fn record_web_event_for(
     if event
         .call_id
         .as_ref()
-        .map(|call_id| !valid_call_id(call_id))
-        .unwrap_or(false)
+        .is_some_and(|call_id| !valid_call_id(call_id))
     {
         health.web_rejected.fetch_add(1, Ordering::Relaxed);
         return WEB_REJECTED;
@@ -781,7 +779,7 @@ fn record_web_event_for(
     } else if let Some(call_id) = event.call_id.as_ref() {
         Some(span_context(&page_call_span(
             call_id,
-            event.command.map(command_name).unwrap_or("unknown"),
+            event.command.map_or("unknown", command_name),
             identity.window_label.as_ref(),
             identity.webview_label.as_ref(),
         )))
@@ -801,7 +799,7 @@ fn record_web_event_for(
         if let Some(call_id) = event.call_id.as_ref() {
             close_page_call_span(
                 call_id,
-                event.command.map(command_name).unwrap_or("unknown"),
+                event.command.map_or("unknown", command_name),
                 identity.window_label.as_ref(),
                 identity.webview_label.as_ref(),
             );
@@ -954,12 +952,11 @@ fn push_with(sender: &SyncSender<QueuedRecord>, health: &Health, record: QueuedR
         health.record_too_long.fetch_add(1, Ordering::Relaxed);
         return false;
     }
-    match sender.try_send(record) {
-        Ok(()) => true,
-        Err(_) => {
-            health.queue_dropped.fetch_add(1, Ordering::Relaxed);
-            false
-        }
+    if let Ok(()) = sender.try_send(record) {
+        true
+    } else {
+        health.queue_dropped.fetch_add(1, Ordering::Relaxed);
+        false
     }
 }
 
@@ -1062,16 +1059,15 @@ fn writer_loop(
 ) {
     WRITER_ALIVE.store(true, Ordering::Relaxed);
     let mut file = directory.as_deref().and_then(|directory| {
-        match RollingFileAppender::builder()
+        if let Ok(writer) = RollingFileAppender::builder()
             .rotation(Rotation::DAILY)
             .filename_prefix(format!("markflow.{}.log", std::process::id()))
             .build(directory)
         {
-            Ok(writer) => Some(writer),
-            Err(_) => {
-                health.file_unavailable.store(true, Ordering::Relaxed);
-                None
-            }
+            Some(writer)
+        } else {
+            health.file_unavailable.store(true, Ordering::Relaxed);
+            None
         }
     });
     if file.is_none() {
@@ -1210,20 +1206,14 @@ fn purge_old_logs(directory: &Path, retention_days: u64, health: &Health) {
 fn purge_old_logs_at(directory: &Path, retention_days: u64, health: &Health, now: SystemTime) {
     let today = iso_timestamp(now)[..10].to_owned();
     let age = Duration::from_secs(retention_days.saturating_mul(86400));
-    let entries = match fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(_) => {
-            health.delete_failures.fetch_add(1, Ordering::Relaxed);
-            return;
-        }
+    let Ok(entries) = fs::read_dir(directory) else {
+        health.delete_failures.fetch_add(1, Ordering::Relaxed);
+        return;
     };
     for entry in entries {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(_) => {
-                health.delete_failures.fetch_add(1, Ordering::Relaxed);
-                continue;
-            }
+        let Ok(entry) = entry else {
+            health.delete_failures.fetch_add(1, Ordering::Relaxed);
+            continue;
         };
         let name = entry.file_name();
         let Some(date) = name.to_str().and_then(daily_log_date) else {
@@ -1350,6 +1340,10 @@ fn unix_seconds() -> u64 {
 
 /// 天数转公历年月日（UTC，Howard Hinnant 算法）。
 fn civil_from_days(days: u64) -> (i64, u32, u32) {
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "天数来自 Unix 纪元，除以 86400 之后远在 i64 范围内"
+    )]
     let z = days as i64 + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let day_of_era = z - era * 146_097;
@@ -1360,11 +1354,20 @@ fn civil_from_days(days: u64) -> (i64, u32, u32) {
     let mp = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    (
-        if month <= 2 { year + 1 } else { year },
-        month as u32,
-        day as u32,
-    )
+    let year = if month <= 2 { year + 1 } else { year };
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "月份由上面的算法算出，落在 1..=12"
+    )]
+    let month = month as u32;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "日由上面的算法算出，落在 1..=31"
+    )]
+    let day = day as u32;
+    (year, month, day)
 }
 
 fn day_of_year(day_of_era: i64, year_of_era: i64) -> i64 {
@@ -1428,10 +1431,7 @@ fn json_record(
     line.push_str(&json_string(level));
     line.push_str(",\"event\":");
     line.push_str(&json_string(
-        fields
-            .get("event")
-            .map(String::as_str)
-            .unwrap_or(fallback_event),
+        fields.get("event").map_or(fallback_event, String::as_str),
     ));
     line.push_str(",\"span\":");
     match &span {
@@ -1472,10 +1472,7 @@ fn text_record(
         iso_timestamp(timestamp),
         level,
         run_id,
-        fields
-            .get("event")
-            .map(String::as_str)
-            .unwrap_or(fallback_event)
+        fields.get("event").map_or(fallback_event, String::as_str)
     );
     match &span {
         Some((name, id, parent)) => line.push_str(&format!(
@@ -1565,11 +1562,20 @@ fn json_string(value: &str) -> String {
 /// UTC 时间戳（毫秒精度，ISO 8601）。
 fn iso_timestamp(time: SystemTime) -> String {
     let duration = time.duration_since(UNIX_EPOCH).unwrap_or_default();
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "时长是 Unix 纪元之后的秒数，远在 i64 范围内"
+    )]
     let seconds = duration.as_secs() as i64;
     let millis = duration.subsec_millis();
     let days = seconds.div_euclid(86400);
     let time_of_day = seconds.rem_euclid(86400);
-    let (year, month, day) = civil_from_days(days as u64);
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "秒数非负（纪元之前取默认值 0），故天数非负"
+    )]
+    let days = days as u64;
+    let (year, month, day) = civil_from_days(days);
     format!(
         "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{millis:03}Z",
         time_of_day / 3600,
@@ -1605,7 +1611,10 @@ pub fn command_span(
 }
 
 /// 探针装配的 span：根 span 的直接子。
-#[allow(dead_code)]
+#[cfg_attr(
+    not(feature = "pdf-probe"),
+    expect(dead_code, reason = "只有 pdf-probe 构建会装配探针 span")
+)]
 pub fn probe_span() -> tracing::Span {
     run_span().in_scope(|| tracing::info_span!("probe"))
 }
@@ -1619,7 +1628,9 @@ fn page_call_span(
     webview_label: &str,
 ) -> tracing::Span {
     let table = PAGE_CALL_SPANS.get_or_init(|| Mutex::new(PageCallSpans::default()));
-    let mut guard = table.lock().unwrap_or_else(|error| error.into_inner());
+    let mut guard = table
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let key = page_call_key(call_id, command, window_label, webview_label);
     if let Some(span) = guard.open.get(&key) {
         return span.clone();
@@ -1657,7 +1668,9 @@ fn close_page_call_span(call_id: &str, command: &str, window: &str, webview: &st
     let Some(table) = PAGE_CALL_SPANS.get() else {
         return;
     };
-    let mut guard = table.lock().unwrap_or_else(|error| error.into_inner());
+    let mut guard = table
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let key = page_call_key(call_id, command, window, webview);
     guard.open.remove(&key);
     guard.order.retain(|entry| entry != &key);
@@ -2042,7 +2055,7 @@ mod tests {
                     command = "wrong",
                     window_label = "fake",
                     call_id = "spoof"
-                )
+                );
             });
         });
         let line = String::from_utf8(receiver.recv().unwrap().bytes).unwrap();
@@ -2498,7 +2511,7 @@ mod tests {
             }
         }
         assert!(dropped > 0);
-        assert!(accepted <= WEB_PER_IDENTITY_PER_SECOND as usize);
+        assert!(accepted <= WEB_PER_IDENTITY_PER_SECOND);
         assert!(health.web_rate_limited.load(Ordering::Relaxed) > before);
     }
 

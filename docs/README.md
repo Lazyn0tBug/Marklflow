@@ -30,6 +30,7 @@
 | 文档打开、绑定、保存与确认 | [本地文档支持](design/local-document-support-2026-11-05.md)                                                                                                            |
 | 本地资源与资产权限         | [本地资源支持](design/local-resource-support-2026-11-09.md)，独立于文档读写方案，包含未实施范围                                                                        |
 | 日志和配置                 | [日志基座](design/log-base-plan-2026-11-03.md)、[运行期配置](design/runtime-config-2026-11-05.md)                                                                      |
+| 原生侧（Rust）技术选型     | [Rust 特性引入判据](development/rust-feature-criteria.md)；模块组织见[模块整理方案](design/rust-module-organization-plan-2026-11-11.md)                                |
 | 消息语义与独立呈现         | [应用消息](design/app-messaging-plan-2026-11-07.md)、[消息样式](design/message-surface-2026-11-07.md)                                                                  |
 | 大纲与工作台               | [大纲折叠](design/outline-collapse-2026-11-06.md)、[工作台界面](design/workbench-ui-design-2026-11-13.md)、[间距契约](design/workbench-spacing-contract-2026-11-01.md) |
 

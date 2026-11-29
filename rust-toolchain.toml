@@ -1,0 +1,17 @@
+# Rust 工具链：钉住一个版本，本地与 CI 用同一个。
+#
+# **为什么钉**：lint 集合跟着编译器走 ⇒ 本地 1.9x 与 CI 1.94 各查各的 ⇒
+# "本地 clippy 全绿"不代表 CI 也绿（见 docs/ci-incidents.md 的 CI-7）。
+# CI 用 dtolnay/rust-toolchain 显式钉同一个版本（.github/workflows/ci.yml），
+# 两处必须一致，改一处就要改另一处。
+#
+# **包管理器装的 rustc 不认这个文件**（Homebrew、发行版自带的）⇒ ⇒ 光有这个文件
+# 还不够 ⇒ ⇒ 所以另有一道版本核对：scripts/check-toolchain.ts。
+#
+# **Windows 目标**：静默 PDF 输出走 WebView2 的 COM 接口，只在 Windows 上编译。
+# 装了它，scripts/check-windows-com.ts 才能在本机交叉编译那一段（而不是整条跳过）。
+[toolchain]
+channel = "1.94.0"
+components = ["clippy", "rustfmt"]
+targets = ["x86_64-pc-windows-msvc"]
+profile = "minimal"

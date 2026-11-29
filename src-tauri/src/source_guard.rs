@@ -46,10 +46,7 @@ impl Identity {
     }
 
     /// 运行期身份：取自原生注入的 label。
-    pub fn from_labels(
-        window_label: impl Into<String>,
-        webview_label: impl Into<String>,
-    ) -> Self {
+    pub fn from_labels(window_label: impl Into<String>, webview_label: impl Into<String>) -> Self {
         Self {
             window_label: Cow::Owned(window_label.into()),
             webview_label: Cow::Owned(webview_label.into()),
@@ -67,7 +64,10 @@ pub const MAIN_WINDOW: Identity = Identity::declared("main", "main");
 /// 输出宿主的身份（label 与形态同源）。D1b、D1c、D8 使用同一份定义与创建函数。
 /// **它默认不在允许范围内**：身份不是授权，将来若要放行必须显式列入。
 /// 目前只有测试引用它，D1b 的宿主创建函数落地后即为生产引用。
-#[allow(dead_code)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "只有测试引用它；宿主创建函数落地后即为生产引用")
+)]
 pub const OUTPUT_HOST: Identity = Identity::declared("pdf-output", "pdf-output");
 
 /// 允许范围：静态、默认拒绝。未列入的窗口与独立 webview 一律受限。
@@ -139,6 +139,9 @@ mod tests {
     #[test]
     fn a_declared_identity_matches_an_equivalent_runtime_identity() {
         assert_eq!(MAIN_WINDOW, identity("main", "main"));
-        assert_eq!(check_source(&identity("main", "main"), ALLOWED_CALLERS), Ok(()));
+        assert_eq!(
+            check_source(&identity("main", "main"), ALLOWED_CALLERS),
+            Ok(())
+        );
     }
 }

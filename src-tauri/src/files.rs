@@ -48,7 +48,7 @@ fn ensure_allowed(command: &str, identity: &source_guard::Identity) -> Result<()
         Ok(()) => {
             tracing::info!(
                 event = "source_decision",
-                    decision = "allow",
+                decision = "allow",
                 command = command,
                 window = identity.window_label.as_ref(),
                 webview = identity.webview_label.as_ref(),
@@ -58,7 +58,7 @@ fn ensure_allowed(command: &str, identity: &source_guard::Identity) -> Result<()
         Err(code) => {
             tracing::warn!(
                 event = "source_decision",
-                    decision = "deny",
+                decision = "deny",
                 command = command,
                 reason_code = code,
                 window = identity.window_label.as_ref(),
@@ -88,8 +88,7 @@ fn in_command_span<T>(
     call_id: Option<&str>,
     body: impl FnOnce(std::time::Instant, &'static str) -> Result<T, String>,
 ) -> Result<T, NativeFailure> {
-    let identity =
-        source_guard::Identity::from_labels(webview.window().label(), webview.label());
+    let identity = source_guard::Identity::from_labels(webview.window().label(), webview.label());
     with_command_identity(command, &identity, call_id, body)
 }
 
@@ -145,8 +144,7 @@ fn failure_with_limit(code: String, command: WebCommand) -> NativeFailure {
 fn limit_for(command: WebCommand) -> Option<u64> {
     match command {
         WebCommand::ReadNativeText => Some(READ_LIMIT),
-        WebCommand::WriteNativeBytes => Some(WRITE_LIMIT as u64),
-        WebCommand::WriteNativeSync => Some(WRITE_LIMIT as u64),
+        WebCommand::WriteNativeBytes | WebCommand::WriteNativeSync => Some(WRITE_LIMIT as u64),
         _ => None,
     }
 }
@@ -308,10 +306,15 @@ impl FileAccess {
         };
         let key = uuid::Uuid::new_v4().to_string();
         let reference = self.reference_of(&path)?;
-        self.0
-            .lock()
-            .map_err(internal_error)?
-            .insert(key.clone(), Grant { path, writable, digest: None, seen_digest: None });
+        self.0.lock().map_err(internal_error)?.insert(
+            key.clone(),
+            Grant {
+                path,
+                writable,
+                digest: None,
+                seen_digest: None,
+            },
+        );
         Ok(SelectedFile {
             key,
             name,
@@ -371,7 +374,6 @@ impl FileAccess {
     }
     /// 撤销授权。探针用它在受控初始化结束时回收自己的授权；
     /// 正常的 release_native_file 业务清理不受影响。
-    #[allow(dead_code)]
     pub(crate) fn revoke(&self, key: &str) {
         if let Ok(mut grants) = self.0.lock() {
             grants.remove(key);
@@ -405,32 +407,32 @@ impl FileAccess {
     ) -> Result<TargetStatus, String> {
         self.path(key, true)
             .and_then(|path| {
-            let expected = self.expected_digest(key, overwrite)?;
-            match commit_bytes(&path, bytes, Some(&expected), allow_missing) {
-                Ok(()) => {
-                    // **写出去的那份就是应用手上那一版** ✓ ⇒ ⇒ 记下来 ✓ ⇒ ⇒ 之后答"就绪" ✓。
-                    self.record_digest(key, &crate::hash::sha256_hex(bytes))?;
-                    // **写完了就没有未决的冲突了** ✓ ⇒ ⇒ 丢掉"上次看到的那一版" ✓ ⇒ ⇒ 下次冲突重新记 ✓。
-                    self.forget_seen(key)?;
-                    Ok(TargetStatus::Ready)
-                }
-                Err(code) => {
-                    // **报告冲突的那一刻** ✓ ⇒ ⇒ **把当时看到的那一份记下来** ✓（§6.1 ✓）
-                    // ⇒ ⇒ 覆盖写回拿它当基准 ✓ ⇒ ⇒ **这不是令牌** ✓ ⇒ ⇒ 没有签发、消费、失效 ✓
-                    // ⇒ ⇒ 只是"上次看到的那一版"这一条事实 ✓ ⇒ ⇒ 下次报告冲突就覆盖它 ✓。
-                    if code == "write-target-changed" {
-                        if let Ok(current) = std::fs::read(&path) {
-                            let _ = self.remember_seen(key, &crate::hash::sha256_hex(&current));
+                let expected = self.expected_digest(key, overwrite)?;
+                match commit_bytes(&path, bytes, Some(&expected), allow_missing) {
+                    Ok(()) => {
+                        // **写出去的那份就是应用手上那一版** ✓ ⇒ ⇒ 记下来 ✓ ⇒ ⇒ 之后答"就绪" ✓。
+                        self.record_digest(key, &crate::hash::sha256_hex(bytes))?;
+                        // **写完了就没有未决的冲突了** ✓ ⇒ ⇒ 丢掉"上次看到的那一版" ✓ ⇒ ⇒ 下次冲突重新记 ✓。
+                        self.forget_seen(key)?;
+                        Ok(TargetStatus::Ready)
+                    }
+                    Err(code) => {
+                        // **报告冲突的那一刻** ✓ ⇒ ⇒ **把当时看到的那一份记下来** ✓（§6.1 ✓）
+                        // ⇒ ⇒ 覆盖写回拿它当基准 ✓ ⇒ ⇒ **这不是令牌** ✓ ⇒ ⇒ 没有签发、消费、失效 ✓
+                        // ⇒ ⇒ 只是"上次看到的那一版"这一条事实 ✓ ⇒ ⇒ 下次报告冲突就覆盖它 ✓。
+                        if code == "write-target-changed" {
+                            if let Ok(current) = std::fs::read(&path) {
+                                let _ = self.remember_seen(key, &crate::hash::sha256_hex(&current));
+                            }
+                        }
+                        // **归类只有一处** ✓ ⇒ ⇒ 应用侧按状态选处理 ✓。
+                        match status_of(&code) {
+                            Some(status) => Ok(status),
+                            None => Err(code),
                         }
                     }
-                    // **归类只有一处** ✓ ⇒ ⇒ 应用侧按状态选处理 ✓。
-                    match status_of(&code) {
-                        Some(status) => Ok(status),
-                        None => Err(code),
-                    }
                 }
-            }
-        })
+            })
             // **授权没了 ⇒ ⇒ 那是状态** ✓ ⇒ ⇒ **与写不进去同一支** ✓ ⇒ ⇒
             // **应用侧因此走得到"提示是否另存"** ✓ ⇒ ⇒ **不是失败** ✓（§6.1 ✓、§8.2 ✓）。
             .or_else(|code| match status_of(&code) {
@@ -609,11 +611,15 @@ pub fn commit_bytes(
     let parent = path.parent().ok_or("invalid-target")?;
     // The temporary file is created 0600; the target keeps its own permission bits.
     #[cfg(unix)]
-    let existing_mode = std::fs::metadata(path).ok().map(|meta| meta.permissions().mode());
+    let existing_mode = std::fs::metadata(path)
+        .ok()
+        .map(|meta| meta.permissions().mode());
     let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| io_error(&e))?;
     #[cfg(unix)]
     if let Some(mode) = existing_mode {
-        let _ = temp.as_file().set_permissions(std::fs::Permissions::from_mode(mode));
+        let _ = temp
+            .as_file()
+            .set_permissions(std::fs::Permissions::from_mode(mode));
     }
     temp.write_all(bytes).map_err(|e| io_error(&e))?;
     temp.as_file().sync_all().map_err(|e| io_error(&e))?;
@@ -647,32 +653,37 @@ pub async fn select_native_open(
     call_id: Option<String>,
     access: tauri::State<'_, FileAccess>,
 ) -> Result<Option<Vec<SelectedFile>>, NativeFailure> {
-    in_command_span(WebCommand::SelectNativeOpen, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = paths_of(app, access);
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(files) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                    command = cmd,
-                    count = files.as_ref().map(|items| items.len()).unwrap_or(0),
-                    elapsed_ms = elapsed,
-                );
-                Ok(files)
+    in_command_span(
+        WebCommand::SelectNativeOpen,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = paths_of(app, access);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(files) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        count = files.as_ref().map_or(0, std::vec::Vec::len),
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(files)
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
             }
-            Err(code) => {
-                tracing::warn!(
-                    event = "operation_result",
-                            result = "error",
-                    command = cmd,
-                    reason_code = code,
-                    elapsed_ms = elapsed,
-                );
-                Err(code)
-            }
-        }
-    })
+        },
+    )
 }
 
 /// 选择器与拖放共用同一份扩展名清单 ✓（§5.4：两条入口的行为一致 ✓）。
@@ -682,10 +693,9 @@ const OPENABLE_EXTENSIONS: [&str; 5] = ["md", "markdown", "txt", "html", "htm"];
 fn is_openable(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .map(|extension| {
+        .is_some_and(|extension| {
             OPENABLE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
         })
-        .unwrap_or(false)
 }
 
 /// 拖放进来的文件：与选择器**同一套授权与身份** ✓（§5.4）——
@@ -751,48 +761,53 @@ pub async fn select_native_save(
     access: tauri::State<'_, FileAccess>,
     name: String,
 ) -> Result<Option<SelectedFile>, NativeFailure> {
-    in_command_span(WebCommand::SelectNativeSave, &webview, call_id.as_deref(), |started, cmd| {
-        if name.is_empty() || name.contains(['/', '\\', '\0']) || name == "." || name == ".." {
-            tracing::warn!(
-                event = "operation_result",
-                        result = "error",
-                command = cmd,
-                reason_code = "invalid-file-name",
-                elapsed_ms = started.elapsed().as_millis(),
-            );
-            return Err("invalid-file-name".into());
-        }
-        let granted = app
-            .dialog()
-            .file()
-            .set_file_name(name)
-            .blocking_save_file()
-            .map(|p| access.grant(p.into_path().map_err(dialog_error)?, true))
-            .transpose();
-        let elapsed = started.elapsed().as_millis();
-        match granted {
-            Ok(file) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                    command = cmd,
-                    granted = file.is_some(),
-                    elapsed_ms = elapsed,
-                );
-                Ok(file)
-            }
-            Err(code) => {
+    in_command_span(
+        WebCommand::SelectNativeSave,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            if name.is_empty() || name.contains(['/', '\\', '\0']) || name == "." || name == ".." {
                 tracing::warn!(
                     event = "operation_result",
-                            result = "error",
+                    result = "error",
                     command = cmd,
-                    reason_code = code,
-                    elapsed_ms = elapsed,
+                    reason_code = "invalid-file-name",
+                    elapsed_ms = started.elapsed().as_millis(),
                 );
-                Err(code)
+                return Err("invalid-file-name".into());
             }
-        }
-    })
+            let granted = app
+                .dialog()
+                .file()
+                .set_file_name(name)
+                .blocking_save_file()
+                .map(|p| access.grant(p.into_path().map_err(dialog_error)?, true))
+                .transpose();
+            let elapsed = started.elapsed().as_millis();
+            match granted {
+                Ok(file) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        granted = file.is_some(),
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(file)
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
+            }
+        },
+    )
 }
 #[tauri::command]
 pub async fn read_native_text(
@@ -801,38 +816,43 @@ pub async fn read_native_text(
     access: tauri::State<'_, FileAccess>,
     key: String,
 ) -> Result<String, NativeFailure> {
-    in_command_span(WebCommand::ReadNativeText, &webview, call_id.as_deref(), |started, cmd| {
-        // 授权解析失败也是命令结果：早退路径同样记 operation_result，不留空白。
-        let outcome = access.path(&key, false).and_then(|path| {
-            // **摘要算的就是应用拿到的这份字节** ✓ ⇒ ⇒ 记下的就是"应用手上那一版" ✓。
-            let content = read_content(&path)?;
-            access.record_digest(&key, &content.digest)?;
-            Ok(content.text)
-        });
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(text) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                    command = cmd,
-                    bytes = text.len(),
-                    elapsed_ms = elapsed,
-                );
-                Ok(text)
+    in_command_span(
+        WebCommand::ReadNativeText,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            // 授权解析失败也是命令结果：早退路径同样记 operation_result，不留空白。
+            let outcome = access.path(&key, false).and_then(|path| {
+                // **摘要算的就是应用拿到的这份字节** ✓ ⇒ ⇒ 记下的就是"应用手上那一版" ✓。
+                let content = read_content(&path)?;
+                access.record_digest(&key, &content.digest)?;
+                Ok(content.text)
+            });
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(text) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        bytes = text.len(),
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(text)
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
             }
-            Err(code) => {
-                tracing::warn!(
-                    event = "operation_result",
-                            result = "error",
-                    command = cmd,
-                    reason_code = code,
-                    elapsed_ms = elapsed,
-                );
-                Err(code)
-            }
-        }
-    })
+        },
+    )
 }
 /// **写回原文件** ✓：**与通用字节写入分开** ✓（§3.2 ✓）。
 ///
@@ -858,47 +878,51 @@ pub async fn write_native_sync(
     overwrite: bool,
     allow_missing: bool,
 ) -> Result<TargetStatus, NativeFailure> {
-    in_command_span(WebCommand::WriteNativeSync, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = access.write(&key, &bytes, overwrite, allow_missing);
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(status) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                    command = cmd,
-                    status = status.name(),
-                    bytes = bytes.len(),
-                    elapsed_ms = elapsed,
-                );
-                Ok(status)
-            }
-            // **这些不是失败，是分支** ✓ ⇒ ⇒ **归到状态里** ✓ ⇒ ⇒ 应用侧按状态选处理 ✓
-            // ⇒ ⇒ **检测与处理分开** ✓ ⇒ ⇒ 不是每个状态在原生侧写一堆逻辑 ✓。
-            Err(code) => match status_of(&code) {
-                Some(status) => {
+    in_command_span(
+        WebCommand::WriteNativeSync,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.write(&key, &bytes, overwrite, allow_missing);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(status) => {
                     tracing::info!(
                         event = "operation_result",
-                                result = "ok",
+                        result = "ok",
                         command = cmd,
                         status = status.name(),
+                        bytes = bytes.len(),
                         elapsed_ms = elapsed,
                     );
                     Ok(status)
                 }
-                None => {
-                    tracing::warn!(
-                        event = "operation_result",
-                                result = "error",
-                        command = cmd,
-                                reason_code = code,
-                        elapsed_ms = elapsed,
-                    );
-                    Err(code)
+                // **这些不是失败，是分支** ✓ ⇒ ⇒ **归到状态里** ✓ ⇒ ⇒ 应用侧按状态选处理 ✓
+                // ⇒ ⇒ **检测与处理分开** ✓ ⇒ ⇒ 不是每个状态在原生侧写一堆逻辑 ✓。
+                Err(code) => {
+                    if let Some(status) = status_of(&code) {
+                        tracing::info!(
+                            event = "operation_result",
+                            result = "ok",
+                            command = cmd,
+                            status = status.name(),
+                            elapsed_ms = elapsed,
+                        );
+                        Ok(status)
+                    } else {
+                        tracing::warn!(
+                            event = "operation_result",
+                            result = "error",
+                            command = cmd,
+                            reason_code = code,
+                            elapsed_ms = elapsed,
+                        );
+                        Err(code)
+                    }
                 }
-            },
-        }
-    })
+            }
+        },
+    )
 }
 #[tauri::command]
 pub async fn write_native_bytes(
@@ -908,39 +932,44 @@ pub async fn write_native_bytes(
     key: String,
     bytes: Vec<u8>,
 ) -> Result<(), NativeFailure> {
-    in_command_span(WebCommand::WriteNativeBytes, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = access.path(&key, true).and_then(|path| {
-            // **通用入口不复核** ✓ ⇒ ⇒ 它写的是选择器刚给的目标 ✓ ⇒ ⇒ 那里没有基线 ✓。
-            // **原文件写回走 `write_native_sync`** ✓ ⇒ ⇒ 那条才复核 ✓（§3.2 ✓）。
-            commit_bytes(&path, &bytes, None, false)?;
-            // **写出去的那份就是应用手上那一版** ✓ ⇒ ⇒ 记下来 ✓ ⇒ ⇒ 之后答"是" ✓。
-            access.record_digest(&key, &crate::hash::sha256_hex(&bytes))?;
-            Ok(())
-        });
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(()) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                    command = cmd,
-                    bytes = bytes.len(),
-                    elapsed_ms = elapsed,
-                );
+    in_command_span(
+        WebCommand::WriteNativeBytes,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.path(&key, true).and_then(|path| {
+                // **通用入口不复核** ✓ ⇒ ⇒ 它写的是选择器刚给的目标 ✓ ⇒ ⇒ 那里没有基线 ✓。
+                // **原文件写回走 `write_native_sync`** ✓ ⇒ ⇒ 那条才复核 ✓（§3.2 ✓）。
+                commit_bytes(&path, &bytes, None, false)?;
+                // **写出去的那份就是应用手上那一版** ✓ ⇒ ⇒ 记下来 ✓ ⇒ ⇒ 之后答"是" ✓。
+                access.record_digest(&key, &crate::hash::sha256_hex(&bytes))?;
                 Ok(())
+            });
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(()) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        bytes = bytes.len(),
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(())
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
             }
-            Err(code) => {
-                tracing::warn!(
-                    event = "operation_result",
-                            result = "error",
-                    command = cmd,
-                    reason_code = code,
-                    elapsed_ms = elapsed,
-                );
-                Err(code)
-            }
-        }
-    })
+        },
+    )
 }
 /// **问一句：这个目标现在是什么状态** ✓（§3.1 ✓、§6.1 ✓）。
 ///
@@ -956,32 +985,37 @@ pub async fn detect_native_target(
     access: tauri::State<'_, FileAccess>,
     key: String,
 ) -> Result<TargetStatus, NativeFailure> {
-    in_command_span(WebCommand::DetectNativeTarget, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = access.detect(&key);
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(status) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                    command = cmd,
-                    status = status.name(),
-                    elapsed_ms = elapsed,
-                );
-                Ok(status)
+    in_command_span(
+        WebCommand::DetectNativeTarget,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.detect(&key);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(status) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        status = status.name(),
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(status)
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
             }
-            Err(code) => {
-                tracing::warn!(
-                    event = "operation_result",
-                            result = "error",
-                    command = cmd,
-                    reason_code = code,
-                    elapsed_ms = elapsed,
-                );
-                Err(code)
-            }
-        }
-    })
+        },
+    )
 }
 /// **问一句：那个目标还在吗** ✓（§3.1 ✓、§8.2 ✓）。
 ///
@@ -997,32 +1031,37 @@ pub async fn is_native_target_present(
     access: tauri::State<'_, FileAccess>,
     key: String,
 ) -> Result<bool, NativeFailure> {
-    in_command_span(WebCommand::IsNativeTargetPresent, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = access.target_present(&key);
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(present) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                    command = cmd,
-                    present,
-                    elapsed_ms = elapsed,
-                );
-                Ok(present)
+    in_command_span(
+        WebCommand::IsNativeTargetPresent,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.target_present(&key);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(present) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        present,
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(present)
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
             }
-            Err(code) => {
-                tracing::warn!(
-                    event = "operation_result",
-                            result = "error",
-                    command = cmd,
-                    reason_code = code,
-                    elapsed_ms = elapsed,
-                );
-                Err(code)
-            }
-        }
-    })
+        },
+    )
 }
 /// **问一句：这两个文件在同一个目录里吗** ✓（§6.2 ✓）。
 ///
@@ -1037,32 +1076,37 @@ pub async fn is_native_same_directory(
     first_key: String,
     second_key: String,
 ) -> Result<bool, NativeFailure> {
-    in_command_span(WebCommand::IsNativeSameDirectory, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = access.same_directory(&first_key, &second_key);
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(same) => {
-                tracing::info!(
-                    event = "operation_result",
-                            result = "ok",
-                            command = cmd,
-                            same,
-                            elapsed_ms = elapsed,
-                );
-                Ok(same)
+    in_command_span(
+        WebCommand::IsNativeSameDirectory,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.same_directory(&first_key, &second_key);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(same) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        same,
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(same)
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
             }
-            Err(code) => {
-                tracing::warn!(
-                    event = "operation_result",
-                            result = "error",
-                            command = cmd,
-                            reason_code = code,
-                            elapsed_ms = elapsed,
-                );
-                Err(code)
-            }
-        }
-    })
+        },
+    )
 }
 /// 产品形态打印的回执与留证读数。
 ///
@@ -1093,7 +1137,16 @@ struct PrintFailureReading {
     /// 读它的是探针 ✓ ⇒ 而探针的打印路径是 Windows 专属 ✓ ⇒
     /// 于是只有「Windows + 带探针特性」这一种形状里它活着 ✓ ⇒
     /// 与本仓"死代码随平台与特性各占一半"的约定一致 ✓。
-    #[cfg_attr(not(all(target_os = "windows", feature = "pdf-probe")), allow(dead_code))]
+    ///
+    /// **保持 `allow` 不用 `expect`** ✓：这个 lint 触发与否**取决于构建形状** ✓，
+    /// `expect` 会在另一种形状里变成"未兑现" ⇒ ⇒ 构建失败 ✓ ⇒ ⇒ 故只能 `allow` ✓。
+    #[cfg_attr(
+        not(all(target_os = "windows", feature = "pdf-probe")),
+        allow(
+            dead_code,
+            reason = "只有「Windows + 带探针特性」这一种形状里它活着，其余三种各有一半是死的"
+        )
+    )]
     reason: String,
     /// 临时文件清掉了没有 ✓。
     pdf_temp_removed: bool,
@@ -1126,55 +1179,60 @@ pub async fn print_native_pdf(
     key: String,
 ) -> Result<String, NativeFailure> {
     // **走来源守卫** ✓：这个命令写文件 ✓，守卫是本项目唯一的隔离层 ✓。
-    in_command_span(WebCommand::PrintNativePdf, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = print_native_pdf_impl(&app, &access, &html, &key);
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(receipt) => {
-                if receipt.committed {
-                    tracing::info!(
-                        event = "operation_result",
-                        result = "ok",
-                        command = cmd,
-                        bytes = receipt.bytes,
-                        elapsed_ms = elapsed,
-                        committed = receipt.committed,
-                        pdf_temp_removed = receipt.pdf_temp_removed,
-                    );
-                } else {
-                    // 印出来了但没提交成功：原文件还在，**不是 saved** ✓。
-                    // 稳定码给证据看 ✓（人读的原因在返回值里 ✓）。
+    in_command_span(
+        WebCommand::PrintNativePdf,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = print_native_pdf_impl(&app, &access, &html, &key);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(receipt) => {
+                    if receipt.committed {
+                        tracing::info!(
+                            event = "operation_result",
+                            result = "ok",
+                            command = cmd,
+                            bytes = receipt.bytes,
+                            elapsed_ms = elapsed,
+                            committed = receipt.committed,
+                            pdf_temp_removed = receipt.pdf_temp_removed,
+                        );
+                    } else {
+                        // 印出来了但没提交成功：原文件还在，**不是 saved** ✓。
+                        // 稳定码给证据看 ✓（人读的原因在返回值里 ✓）。
+                        tracing::warn!(
+                            event = "operation_result",
+                            result = "error",
+                            command = cmd,
+                            reason_code = "print-not-committed",
+                            bytes = receipt.bytes,
+                            elapsed_ms = elapsed,
+                            committed = receipt.committed,
+                            pdf_temp_removed = receipt.pdf_temp_removed,
+                        );
+                    }
+                    Ok(receipt.receipt.to_owned())
+                }
+                Err(failure) => {
                     tracing::warn!(
                         event = "operation_result",
                         result = "error",
                         command = cmd,
-                        reason_code = "print-not-committed",
-                        bytes = receipt.bytes,
+                        reason_code = "print-failed",
                         elapsed_ms = elapsed,
-                        committed = receipt.committed,
-                        pdf_temp_removed = receipt.pdf_temp_removed,
+                        committed = false,
+                        // 清理的结果也留证 ✓：失败路径上的临时文件同样可能删不掉 ✓。
+                        pdf_temp_removed = failure.pdf_temp_removed,
                     );
+                    // 打印路径的失败原因是**诊断句**（"打印宿主创建失败"）✓，不是机器码 ✓：
+                    // 命令边界只给稳定的码 ✓（§3.1：打印路径不在 M4a 的范围 ✓）。
+                    // 诊断句留在原生侧 ✓：探针按它取证 ✓（它直接读 impl 的回执 ✓）。
+                    Err("print-failed".to_owned())
                 }
-                Ok(receipt.receipt.to_owned())
             }
-            Err(failure) => {
-                tracing::warn!(
-                    event = "operation_result",
-                    result = "error",
-                    command = cmd,
-                    reason_code = "print-failed",
-                    elapsed_ms = elapsed,
-                    committed = false,
-                    // 清理的结果也留证 ✓：失败路径上的临时文件同样可能删不掉 ✓。
-                    pdf_temp_removed = failure.pdf_temp_removed,
-                );
-                // 打印路径的失败原因是**诊断句**（"打印宿主创建失败"）✓，不是机器码 ✓：
-                // 命令边界只给稳定的码 ✓（§3.1：打印路径不在 M4a 的范围 ✓）。
-                // 诊断句留在原生侧 ✓：探针按它取证 ✓（它直接读 impl 的回执 ✓）。
-                Err("print-failed".to_owned())
-            }
-        }
-    })
+        },
+    )
 }
 
 /// 取授权里的目标路径。
@@ -1187,7 +1245,17 @@ pub async fn print_native_pdf(
 /// 页面若误传了只读的 key ✓，那个读能力会一并失效 ✓（较狠 ✓，但是有意的 ✓）。
 ///
 /// 只有打印入口这么做 ✓：读入口的授权要活到正常清理 ✓（探针连着读两次 ✓）。
-#[allow(dead_code)]
+///
+/// **保持 `allow` 不用 `expect`** ✓：这条路径的存活**取决于平台** ✓
+/// （Windows 的静默打印用它 ✓，别的平台没人走 ✓）⇒ ⇒ 条件写不准 ⇒ ⇒
+/// `expect` 会在另一种形状里变成"未兑现" ⇒ ⇒ 构建失败 ✓ ⇒ ⇒ 故只能 `allow` ✓。
+#[cfg_attr(
+    not(target_os = "windows"),
+    allow(
+        dead_code,
+        reason = "只有 Windows 的静默打印用它；别的平台上这条路径没人走"
+    )
+)]
 fn consume_grant(access: &FileAccess, key: &str) -> Result<PathBuf, String> {
     match access.path(key, true) {
         Ok(path) => Ok(path),
@@ -1217,7 +1285,11 @@ fn print_native_pdf_impl(
     // 无论成败都释放授权：目标已定，继续留着没有意义 ✓。
     access.revoke(key);
     outcome.map(|outcome| PrintReceipt {
-        receipt: if outcome.committed { "saved" } else { "not-committed" },
+        receipt: if outcome.committed {
+            "saved"
+        } else {
+            "not-committed"
+        },
         bytes: outcome.bytes,
         committed: outcome.committed,
         pdf_temp_removed: outcome.pdf_temp_removed,
@@ -1246,37 +1318,38 @@ pub fn release_native_file(
     access: tauri::State<'_, FileAccess>,
     key: String,
 ) -> Result<(), NativeFailure> {
-    in_command_span(WebCommand::ReleaseNativeFile, &webview, call_id.as_deref(), |started, cmd| {
-        let outcome = access
-            .0
-            .lock()
-            .map_err(internal_error)
-            .map(|mut grants| {
+    in_command_span(
+        WebCommand::ReleaseNativeFile,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.0.lock().map_err(internal_error).map(|mut grants| {
                 grants.remove(&key);
             });
-        let elapsed = started.elapsed().as_millis();
-        match outcome {
-            Ok(()) => {
-                tracing::info!(
-                    event = "operation_result",
-                    result = "ok",
-                    command = cmd,
-                    elapsed_ms = elapsed,
-                );
-                Ok(())
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(()) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(())
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code.as_str(),
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
             }
-            Err(code) => {
-                tracing::warn!(
-                    event = "operation_result",
-                    result = "error",
-                    command = cmd,
-                    reason_code = code.as_str(),
-                    elapsed_ms = elapsed,
-                );
-                Err(code)
-            }
-        }
-    })
+        },
+    )
 }
 
 #[cfg(test)]
@@ -1288,11 +1361,19 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("ls1.md");
         let oversized_id = "x".repeat(65);
-        for id in [Some("valid-call_1"), None, Some(""), Some("secret invalid id"), Some(oversized_id.as_str())] {
+        for id in [
+            Some("valid-call_1"),
+            None,
+            Some(""),
+            Some("secret invalid id"),
+            Some(oversized_id.as_str()),
+        ] {
             std::fs::write(&target, b"before").unwrap();
             let mut writes = 0;
             let result = with_command_identity(
-                WebCommand::WriteNativeBytes, &source_guard::MAIN_WINDOW, id,
+                WebCommand::WriteNativeBytes,
+                &source_guard::MAIN_WINDOW,
+                id,
                 |_, _| {
                     writes += 1;
                     commit_bytes(&target, b"after", None, false)?;
@@ -1304,22 +1385,29 @@ mod tests {
             assert_eq!(std::fs::read(&target).unwrap(), b"after");
 
             let failure = with_command_identity::<()>(
-                WebCommand::WriteNativeBytes, &source_guard::MAIN_WINDOW, id,
+                WebCommand::WriteNativeBytes,
+                &source_guard::MAIN_WINDOW,
+                id,
                 |_, _| Err(FILE_TOO_LARGE.to_owned()),
-            ).unwrap_err();
+            )
+            .unwrap_err();
             assert_eq!(failure.code, FILE_TOO_LARGE);
             assert_eq!(failure.limit_bytes, Some(WRITE_LIMIT as u64));
         }
     }
 
     fn invalid_or_missing_ids_do_not_bypass_source_denial() {
-        for identity in [source_guard::OUTPUT_HOST, source_guard::Identity::declared("main", "other")] {
+        for identity in [
+            source_guard::OUTPUT_HOST,
+            source_guard::Identity::declared("main", "other"),
+        ] {
             for id in [Some("valid-call"), None, Some("secret invalid id")] {
                 let mut invoked = false;
-                let result = with_command_identity(WebCommand::ReadNativeText, &identity, id, |_, _| {
-                    invoked = true;
-                    Ok(())
-                });
+                let result =
+                    with_command_identity(WebCommand::ReadNativeText, &identity, id, |_, _| {
+                        invoked = true;
+                        Ok(())
+                    });
                 assert_eq!(result.unwrap_err().code, source_guard::SOURCE_DENIED);
                 assert!(!invoked);
             }
@@ -1335,7 +1423,9 @@ mod tests {
                 self.0.lock().unwrap().extend_from_slice(bytes);
                 Ok(bytes.len())
             }
-            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
         }
         let captured = std::sync::Arc::new(Mutex::new(Vec::new()));
         let writer = captured.clone();
@@ -1350,17 +1440,32 @@ mod tests {
             diagnostic_ids_do_not_change_file_writes_or_business_failures();
             invalid_or_missing_ids_do_not_bypass_source_denial();
             for id in [Some("valid-call_1"), None, Some("secret invalid id")] {
-                with_command_identity(WebCommand::ReadNativeText, &source_guard::MAIN_WINDOW, id, |_, _| {
-                    tracing::info!(event = "operation_result", result = "ok");
-                    Ok(())
-                }).unwrap();
+                with_command_identity(
+                    WebCommand::ReadNativeText,
+                    &source_guard::MAIN_WINDOW,
+                    id,
+                    |_, _| {
+                        tracing::info!(event = "operation_result", result = "ok");
+                        Ok(())
+                    },
+                )
+                .unwrap();
             }
         });
         let output = String::from_utf8(captured.lock().unwrap().clone()).unwrap();
         assert!(output.contains("valid-call_1"));
         assert!(!output.contains("secret"));
-        let records: Vec<serde_json::Value> = output.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
-        let results: Vec<_> = records.iter().filter(|record| record["fields"]["event"] == "operation_result" && record["fields"]["result"] == "ok").collect();
+        let records: Vec<serde_json::Value> = output
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let results: Vec<_> = records
+            .iter()
+            .filter(|record| {
+                record["fields"]["event"] == "operation_result"
+                    && record["fields"]["result"] == "ok"
+            })
+            .collect();
         assert_eq!(results.len(), 3);
         assert_eq!(results[0]["span"]["call_id"], "valid-call_1");
         assert_eq!(results[1]["span"]["call_id"], "");
@@ -1372,12 +1477,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("boundary.md");
         let mut file = File::create(&path).unwrap();
-        file.write_all(&vec![b'a'; READ_LIMIT as usize]).unwrap();
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "上限是 50MB，恒小于 32 位 usize 的上限"
+        )]
+        let limit = READ_LIMIT as usize;
+        file.write_all(&vec![b'a'; limit]).unwrap();
         drop(file);
         assert_eq!(read_content(&path).unwrap().text.len() as u64, READ_LIMIT);
         let mut file = File::create(&path).unwrap();
-        file.write_all(&vec![b'a'; READ_LIMIT as usize + 1])
-            .unwrap();
+        file.write_all(&vec![b'a'; limit + 1]).unwrap();
         drop(file);
         assert_eq!(read_content(&path).unwrap_err(), "file-too-large");
     }
@@ -1464,7 +1573,8 @@ mod tests {
     #[test]
     fn the_failure_shape_is_an_object_with_a_code() {
         // 前端按**对象**读失败 ✓（不再靠子串匹配 ✓）：形状固定为 {code} ✓。
-        let value=serde_json::to_value(NativeFailure::from_code("native-io-failed".to_owned())).unwrap();
+        let value =
+            serde_json::to_value(NativeFailure::from_code("native-io-failed".to_owned())).unwrap();
         assert_eq!(value, serde_json::json!({"code":"native-io-failed"}));
     }
 
@@ -1566,7 +1676,8 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn commit_bytes_preserves_target_permissions() {        use std::os::unix::fs::PermissionsExt;
+    fn commit_bytes_preserves_target_permissions() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mode.md");
         std::fs::write(&path, b"old").unwrap();
@@ -1716,7 +1827,9 @@ mod tests {
         access.record_digest(&grant.key, &content.digest).unwrap();
 
         // **写回** ✓ ⇒ ⇒ 答"就绪" ✓ ⇒ ⇒ **落盘了** ✓。
-        let status = access.write(&grant.key, b"new bytes", false, false).unwrap();
+        let status = access
+            .write(&grant.key, b"new bytes", false, false)
+            .unwrap();
         assert_eq!(status, TargetStatus::Ready);
         // **磁盘上就是那批字节** ✓ ⇒ ⇒ **一个字节都不差** ✓（§6.1 ✓）。
         assert_eq!(std::fs::read(&path).unwrap(), b"new bytes");
@@ -1741,14 +1854,22 @@ mod tests {
         // **磁盘上逐字节就是交出去的那一份** ✓ ⇒ ⇒ 别的什么都没有混进去 ✓。
         assert_eq!(std::fs::read(&path).unwrap(), frozen);
         // **没有 BOM、没有多写** ✓ ⇒ ⇒ 内容与源快照一一对应 ✓。
-        assert!(!std::fs::read(&path).unwrap().starts_with(&[0xEF, 0xBB, 0xBF]));
+        assert!(!std::fs::read(&path)
+            .unwrap()
+            .starts_with(&[0xEF, 0xBB, 0xBF]));
     }
 
     /// **每个状态归到哪一处** ✓ ⇒ ⇒ **归类只有一处** ✓ ⇒ ⇒ 应用侧按状态选处理 ✓。
     #[test]
     fn every_status_has_one_place_that_classifies_it() {
-        assert_eq!(status_of("write-target-changed"), Some(TargetStatus::Changed));
-        assert_eq!(status_of("native-target-missing"), Some(TargetStatus::Missing));
+        assert_eq!(
+            status_of("write-target-changed"),
+            Some(TargetStatus::Changed)
+        );
+        assert_eq!(
+            status_of("native-target-missing"),
+            Some(TargetStatus::Missing)
+        );
         assert_eq!(
             status_of("native-permission-denied"),
             Some(TargetStatus::Unwritable)
@@ -1776,7 +1897,10 @@ mod tests {
         let content = read_content(&path).unwrap();
         access.record_digest(&grant.key, &content.digest).unwrap();
         // **取到的那份就是磁盘上那一版** ✓ ⇒ ⇒ 与问答用的是同一个比较 ✓。
-        assert_eq!(access.expected_digest(&grant.key, false).unwrap(), content.digest);
+        assert_eq!(
+            access.expected_digest(&grant.key, false).unwrap(),
+            content.digest
+        );
         assert_eq!(access.detect(&grant.key).unwrap(), TargetStatus::Ready);
         // **不认识的 key** ✓ ⇒ ⇒ 稳定码 ✓。
         assert_eq!(
@@ -1866,7 +1990,9 @@ mod tests {
         // **写回去 ⇒ ⇒ 冲突解决** ✓ ⇒ ⇒ 那一版丢掉 ✓ ⇒ ⇒ 下次冲突重新记 ✓。
         let seen = access.expected_digest(&grant.key, true).unwrap();
         commit_bytes(&path, b"draft", Some(&seen), false).unwrap();
-        access.record_digest(&grant.key, &crate::hash::sha256_hex(b"draft")).unwrap();
+        access
+            .record_digest(&grant.key, &crate::hash::sha256_hex(b"draft"))
+            .unwrap();
         access.forget_seen(&grant.key).unwrap();
         assert_eq!(
             access.expected_digest(&grant.key, true).unwrap_err(),
@@ -1880,7 +2006,9 @@ mod tests {
         use std::os::unix::ffi::OsStrExt;
         let dir = tempfile::tempdir().unwrap();
         // The file need not exist: the name is what must survive the round trip.
-        let path = dir.path().join(std::ffi::OsStr::from_bytes(b"report-\xff.md"));
+        let path = dir
+            .path()
+            .join(std::ffi::OsStr::from_bytes(b"report-\xff.md"));
         let access = FileAccess::default();
         let granted = access.grant(path.clone(), false).unwrap();
         assert!(granted.name.contains('\u{fffd}'));
@@ -1960,8 +2088,8 @@ mod tests {
         // **没有上限的命令也不带** ✓。
         assert_eq!(limit_for(WebCommand::SelectNativeOpen), None);
         // **不带上限时载荷里没有这一项** ✓ ⇒ ⇒ 前端拿到的是可选字段 ✓。
-        let value = serde_json::to_value(NativeFailure::from_code("native-io-failed".to_owned()))
-            .unwrap();
+        let value =
+            serde_json::to_value(NativeFailure::from_code("native-io-failed".to_owned())).unwrap();
         assert!(value.get("limitBytes").is_none());
         // **带上限时载荷里就有** ✓ ⇒ ⇒ 前端能说清是多少 ✓。
         let value = serde_json::to_value(failure_with_limit(
@@ -1969,7 +2097,10 @@ mod tests {
             WebCommand::ReadNativeText,
         ))
         .unwrap();
-        assert_eq!(value.get("limitBytes").and_then(|v| v.as_u64()), Some(READ_LIMIT));
+        assert_eq!(
+            value.get("limitBytes").and_then(serde_json::Value::as_u64),
+            Some(READ_LIMIT)
+        );
     }
 
     /// **两端共用的那份契约** ✓（`docs/contracts/file-read.json` ✓）。
@@ -2026,17 +2157,16 @@ mod tests {
                     assert_eq!(
                         outcome.map(|content| content.text).unwrap_or_default(),
                         expected,
-                        "case {}",
-                        id
+                        "case {id}"
                     );
                 }
                 Some("code") => {
                     let expected = case["expect"]["code"]
                         .as_str()
                         .expect("a code case needs code");
-                    assert_eq!(outcome.unwrap_err(), expected, "case {}", id);
+                    assert_eq!(outcome.unwrap_err(), expected, "case {id}");
                 }
-                other => panic!("a case needs an expectation, got {:?}", other),
+                other => panic!("a case needs an expectation, got {other:?}"),
             }
         }
     }
@@ -2066,7 +2196,10 @@ mod tests {
         // 不同的文件是不同的身份。
         let other = dir.path().join("other.md");
         std::fs::write(&other, b"y").unwrap();
-        assert_ne!(access.grant(other, true).unwrap().reference, first.reference);
+        assert_ne!(
+            access.grant(other, true).unwrap().reference,
+            first.reference
+        );
     }
 
     #[test]
@@ -2102,7 +2235,9 @@ mod tests {
         assert!(!access.same_directory(&first.key, &elsewhere.key).unwrap());
         // **答不了的问号就是答不了** ✓ ⇒ ⇒ 报那个码 ✓ ⇒ ⇒ 不猜 ✓。
         assert_eq!(
-            access.same_directory(&first.key, "unknown-key").unwrap_err(),
+            access
+                .same_directory(&first.key, "unknown-key")
+                .unwrap_err(),
             "unknown-file-key"
         );
     }

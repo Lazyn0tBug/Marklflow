@@ -16,8 +16,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2_7, ICoreWebView2Controller, ICoreWebView2Environment,
-    ICoreWebView2Environment6, COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT,
+    ICoreWebView2Controller, ICoreWebView2Environment, ICoreWebView2Environment6, ICoreWebView2_7,
+    COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT,
 };
 use webview2_com::PrintToPdfCompletedHandler;
 use windows::core::{Interface, PCWSTR};
@@ -75,7 +75,9 @@ pub fn start_print(
 
     let attempt = (|| -> Result<(), String> {
         let webview2 = unsafe { controller.CoreWebView2() }.map_err(|e| e.to_string())?;
-        let webview7 = webview2.cast::<ICoreWebView2_7>().map_err(|e| e.to_string())?;
+        let webview7 = webview2
+            .cast::<ICoreWebView2_7>()
+            .map_err(|e| e.to_string())?;
         let environment6 = environment
             .cast::<ICoreWebView2Environment6>()
             .map_err(|e| e.to_string())?;
@@ -83,8 +85,12 @@ pub fn start_print(
         // 打印设置必须显式钉死：冻结样本有两条 @page 规则（A4 与 letter），
         // 不钉死则 PDF 页面尺寸与 HTML 页面盒对不上。
         unsafe {
-            settings.SetPageWidth(A4_WIDTH_IN).map_err(|e| e.to_string())?;
-            settings.SetPageHeight(A4_HEIGHT_IN).map_err(|e| e.to_string())?;
+            settings
+                .SetPageWidth(A4_WIDTH_IN)
+                .map_err(|e| e.to_string())?;
+            settings
+                .SetPageHeight(A4_HEIGHT_IN)
+                .map_err(|e| e.to_string())?;
             settings.SetMarginTop(0.0).map_err(|e| e.to_string())?;
             settings.SetMarginBottom(0.0).map_err(|e| e.to_string())?;
             settings.SetMarginLeft(0.0).map_err(|e| e.to_string())?;
@@ -94,7 +100,9 @@ pub fn start_print(
                 .map_err(|e| e.to_string())?;
             // 背景：样本里唯一的 CSS 背景是裁切标记，正文图片是 <img>、
             // 公式是内联 <svg>，都不依赖背景——开着它才保住裁切标记。
-            settings.SetShouldPrintBackgrounds(true).map_err(|e| e.to_string())?;
+            settings
+                .SetShouldPrintBackgrounds(true)
+                .map_err(|e| e.to_string())?;
             settings
                 .SetShouldPrintHeaderAndFooter(false)
                 .map_err(|e| e.to_string())?;
@@ -160,7 +168,9 @@ pub fn finish_print(
     match receiver.recv_timeout(PRINT_TIMEOUT) {
         Ok(Ok((code, ok))) => {
             if code.is_ok() && ok {
-                let bytes = std::fs::metadata(target).map(|meta| meta.len()).unwrap_or(0);
+                let bytes = std::fs::metadata(target)
+                    .map(|meta| meta.len())
+                    .unwrap_or(0);
                 Ok(ComPrintOutcome {
                     ok: true,
                     bytes,

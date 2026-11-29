@@ -15,13 +15,22 @@ mod print_host;
 // - 生产读的那部分（静默打印 ✓、HTML 暂存 ✓）在**非 Windows** 上没人读 ✓（静默打印是 Windows 专属 ✓）。
 // 只有「Windows + 带探针特性」这一种形状里两边都在用 ✓ —— 其余三种各有一半是死的 ✓。
 // 故除那一种之外放过死代码告警 ✓；那一种照常被 lint ✓ ✓（它才是真正全用上的形状 ✓ ✓）。
-#[cfg_attr(not(all(target_os = "windows", feature = "pdf-probe")), allow(dead_code))]
+//
+// **保持 `allow` 不用 `expect`** ✓：死代码告警触发与否**取决于构建形状** ✓（平台 × 特性）✓，
+// `expect` 会在另一种形状里变成"未兑现" ⇒ ⇒ 构建失败 ✓ ⇒ ⇒ 故只能 `allow` ✓。
+#[cfg_attr(
+    not(all(target_os = "windows", feature = "pdf-probe")),
+    allow(
+        dead_code,
+        reason = "死代码随平台与特性各占一半：只有「Windows + 带探针特性」这一种形状里两边都在用"
+    )
+)]
 mod pdf_print;
-mod source_guard;
 #[cfg(feature = "pdf-probe")]
 mod probe;
+mod source_guard;
 use serde::Serialize;
-use tauri::{Emitter,Manager};
+use tauri::{Emitter, Manager};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -130,7 +139,10 @@ pub fn run() {
         if dropped.is_empty() {
             return;
         }
-        let _ = window.emit("native-files-dropped", files::DroppedFiles { files: dropped });
+        let _ = window.emit(
+            "native-files-dropped",
+            files::DroppedFiles { files: dropped },
+        );
     });
     builder
         .build(tauri::generate_context!())

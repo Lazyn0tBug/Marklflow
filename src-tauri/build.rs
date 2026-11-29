@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 fn main() {
     println!("cargo:rustc-env=MARKFLOW_BUILD_COMMIT={}", commit());
     println!("cargo:rustc-env=MARKFLOW_BUILD_TIME={}", build_time());
-    tauri_build::build()
+    tauri_build::build();
 }
 
 /// 当前 commit 的短哈希 ✓；不在仓库里（或没有 git ✓）⇒ `unknown` ✓。
@@ -40,6 +40,10 @@ fn build_time() -> String {
 
 /// 秒 → `YYYY-MM-DDTHH:MM:SSZ` ✓（UTC ✓）⇒ ⇒ 不引第三方库 ✓。
 fn format_utc(seconds: u64) -> String {
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "秒数来自 Unix 纪元，除以 86400 之后远在 i64 范围内"
+    )]
     let days = (seconds / 86_400) as i64;
     let rest = seconds % 86_400;
     let (hour, minute, second) = (rest / 3600, (rest % 3600) / 60, rest % 60);

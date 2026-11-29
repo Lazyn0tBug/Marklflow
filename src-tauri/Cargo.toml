@@ -6,6 +6,14 @@ authors = ["MarkFlow Team"]
 edition = "2021"
 rust-version = "1.94"
 
+# 本 crate 自成一个工作区（只有一个成员）✓。
+#
+# **resolver = "3"** ✓：让 cargo 照着 `rust-version`（1.94）挑依赖版本 ✓ ⇒ ⇒
+# MSRV 那句承诺是**真的** ✓ ⇒ ⇒ 不会因为某个依赖的新版本要求更高的 rustc 而编不过 ✓。
+# （resolver 2 会照着当前 cargo 的版本挑 ⇒ ⇒ 承诺就成了一句没人核对的假设 ✓。）
+[workspace]
+resolver = "3"
+
 # 默认关闭的探针 feature：只承载受控夹具、探针宿主与探针页装配。
 # 生产来源限制不受它控制（D8 生产接入复用 D1a 的实现）。
 [features]
@@ -15,6 +23,7 @@ pdf-probe = []
 # 静默 PDF 输出用 WebView2 的 COM 接口（Windows 专属）：
 # PrintToPdf 在 webview2-com-sys 的绑定里，手写包装层不暴露它，须走 sys 层。
 [target.'cfg(windows)'.dependencies]
+
 webview2-com = "=0.39.1"
 windows = "=0.62.2"
 
@@ -40,3 +49,43 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 serde_json = "1"
 # 产出 PDF 的 sha256 留证（产物不入库，hash 留证）—— 静默打印随生产构建走 ✓。
 sha2 = { version = "=0.10.9" }
+
+# Clippy 的 lint 配置放在包里，而不是散在命令行参数里（Cargo 1.74 起支持 [lints] 表）。
+#
+# **为什么不全开 pedantic**：量过——本仓库开 `clippy::pedantic` 是 97 条告警，
+# 其中文档与风格类占大头（doc_markdown 11、needless_pass_by_value 15、
+# missing_panics_doc 1、too_many_lines 1）。全开会把闸门的信号淹掉。
+#
+# **开的是"让写法更新"那一类**：它们要么让编译器多拦住一类错误（let-else），
+# 要么把同一种事统一成一种写法（组合子、格式化内联），要么强制例外写清理由。
+# 判据见 docs/development/rust-feature-criteria.md。
+#
+# **明确不开的**（连同理由记在那份文档里）：
+# - needless_pass_by_value：按值传有时就是答案，这条 lint 会逼着改成按引用传。
+# - doc_markdown / missing_panics_doc / missing_errors_doc / must_use_candidate /
+#   too_many_lines：文档与风格噪声，不是信号。
+[lints.clippy]
+# 每一个 `#[allow]` / `#[expect]` 都必须带理由 ⇒ 例外不许默默压掉一条告警。
+allow_attributes_without_reason = "warn"
+# 组合子：`map(f).unwrap_or(a)` ⇒ `map_or(a, f)`；`map(f).unwrap_or(false)` ⇒ `is_some_and(f)`。
+map_unwrap_or = "warn"
+# `match` 只解构一个模式 ⇒ 写成 `if let`；能写成 let-else 就写 let-else。
+single_match_else = "warn"
+manual_let_else = "warn"
+# 格式化参数直接内联进格式串（少一次临时 String）。
+uninlined_format_args = "warn"
+# `format!("{}", x)` 拼到已有 String 上 ⇒ `write!`。
+format_in_format_args = "warn"
+# 闭包只是转调一次方法 ⇒ 直接调方法。
+redundant_closure_for_method_calls = "warn"
+# 最后一个语句要不要分号，统一。
+semicolon_if_nothing_returned = "warn"
+# 相同分支合并。
+match_same_arms = "warn"
+# raw string 不必要的 `#`。
+needless_raw_string_hashes = "warn"
+# 数值转换要显式：截断与回绕必须写在代码里，而不是默认发生。
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+
