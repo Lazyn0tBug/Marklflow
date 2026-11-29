@@ -214,14 +214,14 @@
 
 **修法**（2026-11-29，分两步做）：
 
-1. **先写语义**（[平台接口契约](../design/tauri-migration-m0-contract-2026-10-29.md) §4.2）：一条与平台无关的规则——能力不匹配 ⇒ 该次操作失败 ⇒ **且该授权随之作废**；并记下否掉的方向（统一成"只失败、不作废"）与理由。
+1. **先写语义**（[平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md) §4.2）：一条与平台无关的规则——能力不匹配 ⇒ 该次操作失败 ⇒ **且该授权随之作废**；并记下否掉的方向（统一成"只失败、不作废"）与理由。
 2. **再提规则**：`FileAccess::path_for_write` 落在共享层 ⇒ ⇒ 通用写、原文件写回、打印三条路径都走它 ⇒ ⇒ 同一个结果；平台特定的那条路径不再自带一份规则（原 `consume_grant` 删除）。**统一的是授权的后果**；对外的呈现仍按各命令的契约（写回给状态 `Invalid`，通用写与打印给错误码 `file-capability-mismatch`）。
 
 **跨平台契约测试**：规则落在共享层 ⇒ ⇒ 原来那条只挂在 Windows 专属函数上的断言，现在每个平台跑的是同一条 ⇒ ⇒ 另加一条"通用写路径同样消费授权"的断言 ⇒ ⇒ 两条都在每个平台上成立 ✓。
 
 **下次怎么早发现**：新增或改动一条"语义与 OS 无关"的行为时，问一句"它在别的平台上也被执行与断言吗"；写新规则时，先问"它该落在共享层还是平台层"。
 
-**依据**：[src-tauri/src/files.rs](../src-tauri/src/files.rs) 的 `path_for_write` 与 `print_native_pdf_impl`；[平台接口契约](../design/tauri-migration-m0-contract-2026-10-29.md) §4.2；[设计原则](../design/design-principles.md) §1.5。
+**依据**：[src-tauri/src/files.rs](../src-tauri/src/files.rs) 的 `path_for_write` 与 `print_native_pdf_impl`；[平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md) §4.2；[设计原则](design/design-principles.md) §1.5。
 
 ### CI-14 工作流文件自己没有任何门（已修）
 

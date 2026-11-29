@@ -75,7 +75,7 @@
 
 **本轮踩到两次，第二次才补全**：
 
-- 第一次：`consume_grant` 的 `expect` 是在 macOS 上量出来的 ⇒ ⇒ **Windows 形状下当场未兑现**（由 [Windows 交叉检查](../scripts/check-windows-com.ts) 抓到）⇒ ⇒ 它只有 Windows 的静默打印调用 ⇒ ⇒ 改成 `allow`。
+- 第一次：`consume_grant` 的 `expect` 是在 macOS 上量出来的 ⇒ ⇒ **Windows 形状下当场未兑现**（由 [Windows 交叉检查](../../scripts/check-windows-com.ts) 抓到）⇒ ⇒ 它只有 Windows 的静默打印调用 ⇒ ⇒ 改成 `allow`。
 - 第二次（复审时才发现）：`config::resolve`、`register_probe_instance`、`probe_span` 三处 ⇒ ⇒ 条件当时**只写了 feature 那一维** ⇒ ⇒ 而 **Windows 的静默打印路径也要它们** ⇒ ⇒ 在「Windows + 无 feature」这一种形状里未兑现 ⇒ ⇒ **CI 的 Windows job 会红** ⇒ ⇒ 条件里补上平台那一维 ⇒ ⇒ 三处都验过（Windows 有/无 feature 两种形状各跑一遍交叉检查 ✓）。
 - 教训：**只在一个平台上量的条件，不算条件** ⇒ ⇒ 涉及平台的形状，要么把三个维度都写进条件，要么就让那条检查真的跑起来验一遍（现在 Windows 两种形状都能在本地跑 ✓）。
 

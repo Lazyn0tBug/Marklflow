@@ -69,6 +69,7 @@
 - **问句**：这里是不是出现了 `isTauri`？
 - **反例**：在应用层写 `if (isTauri) 写回 else 落草稿` ⇒ ⇒ 应用层开始知道平台 ⇒ ⇒ 平台知识散开。
 - **落点**：《本地文档支持设计》§6.5 的端口表（**Web 侧那几个端口答不了就抛** ✓ ⇒ ⇒ 整条同步逻辑在 Web 形态下不跑 ✓）；`src/core/platform/tauri/files.ts` 的 `isNativeSynced` 只回布尔 ✓；`src/core/platform/web/filePorts.ts` 与 `src/core/platform/tauri/filePorts.ts` **两端各一套** ✓ ⇒ ⇒ 调用点不分叉 ✓。
+- **原生侧同一条**：授权的能力校验（"只读授权当写授权用 ⇒ 该授权作废"）**与平台无关** ⇒ ⇒ 它落在共享的 `FileAccess::path_for_write` 里 ✓ ⇒ ⇒ 三条写路径（通用写、原文件写回、打印）走同一个入口 ✓ ⇒ ⇒ 平台特定的那条路径（Windows 静默打印）**不再自带一份规则** ✓ ⇒ ⇒ 此前它挂在那里 ⇒ ⇒ 同一件事在两个平台上结果不同 ✓ ⇒ ⇒ 见[平台接口契约](tauri-migration-m0-contract-2026-10-29.md) §4.2 ✓。
 
 ### 1.6 派生优于存储
 
