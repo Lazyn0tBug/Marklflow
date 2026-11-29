@@ -242,10 +242,11 @@ fn print_ready_document(
             readiness: Box::new(readiness),
         });
     }
-    let printed = print_com_print(window, temp).map_err(|reason| PrintError {
-        reason,
-        readiness: Box::new(readiness.clone()),
-    })?;
+    let printed =
+        crate::platform::silent_print::print(window, temp).map_err(|reason| PrintError {
+            reason,
+            readiness: Box::new(readiness.clone()),
+        })?;
     // 机制说成功不等于产物可用 ✓：**0 字节不进目标** ✓——
     // 否则回执会说 saved ✓，而文件里什么都没有 ✓。
     // 顺带把"哈希为空串的哈希"挡在外面 ✓（空串的 sha256 是个合法但无意义的值 ✓）。
@@ -445,35 +446,6 @@ fn number_of(value: &serde_json::Value, key: &str) -> i64 {
         .get(key)
         .and_then(serde_json::Value::as_i64)
         .unwrap_or_default()
-}
-
-/// 原生打印的结果（平台中立 ✓：Windows 走 COM ✓，其它平台没有这个能力 ✓）。
-struct NativePrintResult {
-    ok: bool,
-    bytes: u64,
-    elapsed_ms: u128,
-}
-
-/// 调原生打印（Windows 走 COM ✓；其它平台没有这个能力 ✓）。
-fn print_com_print(
-    window: &tauri::WebviewWindow,
-    temp: &Path,
-) -> Result<NativePrintResult, String> {
-    #[cfg(target_os = "windows")]
-    {
-        // 宿主侧胶水：取控制器与环境 → 交给 COM 编排 ✓（见 `print_host.rs` ✓）。
-        let outcome = crate::print_host::print_to_pdf(window, temp)?;
-        Ok(NativePrintResult {
-            ok: outcome.ok,
-            bytes: outcome.bytes,
-            elapsed_ms: outcome.elapsed_ms,
-        })
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = (window, temp);
-        Err("静默 PDF 输出只支持 Windows（依赖 WebView2 的 PrintToPdf）".to_owned())
-    }
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@
 //!
 //! **契约清单**：
 //! - [`fs_permissions`]：文件权限与目录落盘 ✓（Unix 有 mode ✓，Windows 靠目录的 ACL ✓）。
-//! - 静默打印能力那条契约下一轮收 ✓（它带着 COM 胶水 ✓ ⇒ 要连着 `print_com` 一起搬 ✓）。
+//! - [`silent_print`]：静默 PDF 输出这个能力 ✓（Windows 有 ✓，别的平台明确说没有 ✓）。
 //!
 //! **为什么现在收** ✓：此前平台差异散在业务文件里（`files.rs`、`pdf_print.rs`）⇒ ⇒
 //! 业务文件读起来要懂平台 ⇒ ⇒ 而"平台机制"是**可以整体换掉**的东西 ✓ ⇒ ⇒
@@ -15,6 +15,56 @@
 
 use std::fs::{File, OpenOptions};
 use std::path::Path;
+
+/// 静默 PDF 输出这个能力 ✓。
+///
+/// **契约**（每个平台都成立 ✓，机制不同 ✓）：
+/// - 这台机器**有没有**这个能力 ✓：Windows 有 ✓（WebView2 的 `PrintToPdf` ✓），
+///   别的平台没有 ✓。
+/// - 没有这个能力的平台**明确说没有** ✓ ⇒ ⇒ 不是"试试看失败" ✓ ⇒ ⇒
+///   错的话只答这一句 ✓（**同一个说法只有一处** ✓ ⇒ ⇒ 两边不各说各话 ✓）。
+/// - **有没有这个能力，不影响授权怎么算** ✓ ⇒ ⇒ 授权的生死由共享层决定 ✓
+///   （`FileAccess::path_for_write` ✓）⇒ ⇒ 每个平台一样 ✓。
+pub mod silent_print {
+    use super::Path;
+
+    /// 这台机器有没有静默 PDF 输出 ✓。
+    pub const IS_AVAILABLE: bool = cfg!(target_os = "windows");
+
+    /// **没有这个能力时统一说的话** ✓（一处 ✓ ⇒ ⇒ 不各说各话 ✓）。
+    pub const UNAVAILABLE: &str = "静默 PDF 输出只支持 Windows（依赖 WebView2 的 PrintToPdf）";
+
+    /// 原生打印的结果（平台中立 ✓：Windows 走 COM ✓，别的平台没有这个能力 ✓）。
+    pub struct NativePrintResult {
+        /// 机制说成功 ✓。
+        pub ok: bool,
+        /// 产出的字节数 ✓。
+        pub bytes: u64,
+        /// 打印耗时 ✓。
+        pub elapsed_ms: u128,
+    }
+
+    /// 打印一份已就位的文档 ✓。
+    ///
+    /// **Windows**：宿主侧胶水 → COM 编排 ✓（`print_host.rs` ✓、`print_com.rs` ✓）。
+    /// **别的平台**：答"没有这个能力" ✓（同一句话 ✓）。
+    pub fn print(window: &tauri::WebviewWindow, temp: &Path) -> Result<NativePrintResult, String> {
+        #[cfg(target_os = "windows")]
+        {
+            let outcome = crate::print_host::print_to_pdf(window, temp)?;
+            Ok(NativePrintResult {
+                ok: outcome.ok,
+                bytes: outcome.bytes,
+                elapsed_ms: outcome.elapsed_ms,
+            })
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = (window, temp);
+            Err(UNAVAILABLE.to_owned())
+        }
+    }
+}
 
 /// 文件权限与目录落盘。
 ///

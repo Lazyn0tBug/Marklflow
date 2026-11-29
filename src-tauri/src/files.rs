@@ -1261,27 +1261,56 @@ pub async fn print_native_pdf(
 ///
 /// 只有打印入口这么做 ✓：读入口的授权要活到正常清理 ✓（探针连着读两次 ✓）。
 ///
-/// 静默打印的实现。**生产构建的一部分** ✓（M9 接入 ✓）：Windows 走 COM ✓。
-#[cfg(target_os = "windows")]
+/// **打印入口对授权做的事** ✓：**消费它** ✓（误用即作废 ✓ ⇒ ⇒ 在共享层 ✓）⇒ ⇒
+/// 打印 ⇒ ⇒ **无论成败都释放** ✓。
+///
+/// **每个平台一样** ✓ ⇒ ⇒ 这一段不碰平台 ✓ ⇒ ⇒ 可以单测 ✓（整条打印路径不行 ✓
+/// ——它要一个 AppHandle ✓）⇒ ⇒ 于是"授权怎么算"这件事**在每个平台上都被断言** ✓。
+fn with_print_grant<T>(
+    access: &FileAccess,
+    key: &str,
+    run: impl FnOnce(&Path) -> Result<T, PrintFailureReading>,
+) -> Result<T, PrintFailureReading> {
+    // 授权里的路径才是目标：前端只知道 key ✓。
+    // **授权的消费在共享层** ✓（`FileAccess::path_for_write` ✓）⇒ ⇒
+    // 打印路径不再自带一份规则 ✓ ⇒ ⇒ 三条写路径给出同一个结果 ✓ ⇒ ⇒
+    // **每个平台一样** ✓（此前没有静默打印能力的平台整条早退 ⇒ ⇒ 授权不被消费 ⇒ ⇒
+    // 于是"授权怎么算"这件事又按平台分了 ⇒ ⇒ 同一个错位 ✓ ⇒ ⇒ 现在没有了 ✓）。
+    let target = access.path_for_write(key)?;
+    let outcome = run(&target);
+    // 无论成败都释放授权：目标已定，继续留着没有意义 ✓。
+    access.revoke(key);
+    outcome
+}
+
+/// 静默打印的实现。**生产构建的一部分** ✓（M9 接入 ✓）。
+///
+/// **与平台无关的部分都在这里** ✓ ⇒ ⇒ 每个平台的**授权后果一样** ✓ ⇒ ⇒
+/// 平台只决定"能不能打印" ✓（`platform::silent_print` ✓）⇒ ⇒ 不决定"授权怎么算" ✓。
 fn print_native_pdf_impl(
     app: &tauri::AppHandle,
     access: &FileAccess,
     html: &str,
     key: &str,
 ) -> Result<PrintReceipt, PrintFailureReading> {
-    // 授权里的路径才是目标：前端只知道 key ✓。
-    // **授权的消费在共享层** ✓（`FileAccess::path_for_write` ✓）⇒ ⇒
-    // 打印路径不再自带一份规则 ✓ ⇒ ⇒ 三条写路径给出同一个结果 ✓。
-    let target = access.path_for_write(key)?;
-    let outcome = crate::pdf_print::print_html_to_pdf(app, html, &target).map_err(|failure| {
-        PrintFailureReading {
-            reason: failure.reason,
-            pdf_temp_removed: failure.pdf_temp_removed,
+    with_print_grant(access, key, |target| {
+        if crate::platform::silent_print::IS_AVAILABLE {
+            crate::pdf_print::print_html_to_pdf(app, html, target).map_err(|failure| {
+                PrintFailureReading {
+                    reason: failure.reason,
+                    pdf_temp_removed: failure.pdf_temp_removed,
+                }
+            })
+        } else {
+            // **这台机器没有这个能力** ✓ ⇒ ⇒ 明确说没有 ✓（说法只有一处 ✓）⇒ ⇒
+            // 目标没被动过 ✓（还没有临时文件 ✓ ⇒ ⇒ 所以没有可清的东西 ✓）。
+            Err(PrintFailureReading {
+                reason: crate::platform::silent_print::UNAVAILABLE.to_owned(),
+                pdf_temp_removed: true,
+            })
         }
-    });
-    // 无论成败都释放授权：目标已定，继续留着没有意义 ✓。
-    access.revoke(key);
-    outcome.map(|outcome| PrintReceipt {
+    })
+    .map(|outcome| PrintReceipt {
         receipt: if outcome.committed {
             "saved"
         } else {
@@ -1290,21 +1319,6 @@ fn print_native_pdf_impl(
         bytes: outcome.bytes,
         committed: outcome.committed,
         pdf_temp_removed: outcome.pdf_temp_removed,
-    })
-}
-
-/// **没有静默打印能力的平台** ✓（Windows 之外 ✓ —— 依赖 WebView2 的 PrintToPdf ✓）。
-#[cfg(not(target_os = "windows"))]
-fn print_native_pdf_impl(
-    _app: &tauri::AppHandle,
-    _access: &FileAccess,
-    _html: &str,
-    _key: &str,
-) -> Result<PrintReceipt, PrintFailureReading> {
-    Err(PrintFailureReading {
-        reason: "静默 PDF 打印只支持 Windows（依赖 WebView2 的 PrintToPdf）".to_owned(),
-        // 没有临时文件，也没有可清的东西 ✓。
-        pdf_temp_removed: true,
     })
 }
 
@@ -2069,6 +2083,57 @@ mod tests {
             TargetStatus::Invalid
         );
         // 授权已被用掉：再取就是 unknown-file-key。
+        assert_eq!(
+            access.path(&granted.key, false).unwrap_err(),
+            "unknown-file-key".to_owned()
+        );
+    }
+
+    #[test]
+    fn a_print_attempt_releases_the_grant_whether_it_succeeded_or_not() {
+        // **打印入口对授权做的事** ✓：消费 ⇒ ⇒ 打印 ⇒ ⇒ 无论成败都释放 ✓。
+        // **每个平台一样** ✓ ⇒ ⇒ 这一条在每个平台上都被断言 ✓（与平台无关 ✓）⇒ ⇒
+        // 此前没有静默打印能力的平台整条早退 ⇒ ⇒ 授权不被消费 ⇒ ⇒ 那时这条不成立 ✓。
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("printed.md");
+        std::fs::write(&path, b"x").unwrap();
+        let access = FileAccess::default();
+        let granted = access.grant(path.clone(), true).unwrap();
+        let outcome: Result<(), PrintFailureReading> =
+            with_print_grant(&access, &granted.key, |_target| {
+                Err(PrintFailureReading {
+                    reason: "这一次打印失败了".to_owned(),
+                    pdf_temp_removed: true,
+                })
+            });
+        assert!(outcome.is_err());
+        // 无论成败都释放 ⇒ 授权不再可用 ✓。
+        assert_eq!(
+            access.path(&granted.key, false).unwrap_err(),
+            "unknown-file-key".to_owned()
+        );
+    }
+
+    #[test]
+    fn a_print_attempt_with_a_read_only_grant_never_reaches_the_print() {
+        // **误用即作废** ✓ ⇒ ⇒ 只读授权当写授权用 ⇒ ⇒ 这次尝试没有开始 ✓ ⇒ ⇒
+        // 但授权**已经被用掉** ✓（与平台无关 ✓）⇒ ⇒ 与另外两条写路径一致 ✓。
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("read-only.md");
+        std::fs::write(&path, b"x").unwrap();
+        let access = FileAccess::default();
+        let granted = access.grant(path.clone(), false).unwrap();
+        let mut reached = false;
+        let outcome: Result<(), PrintFailureReading> =
+            with_print_grant(&access, &granted.key, |_target| {
+                reached = true;
+                Ok(())
+            });
+        assert_eq!(
+            outcome.unwrap_err().reason,
+            "file-capability-mismatch".to_owned()
+        );
+        assert!(!reached, "这次尝试没有开始");
         assert_eq!(
             access.path(&granted.key, false).unwrap_err(),
             "unknown-file-key".to_owned()
