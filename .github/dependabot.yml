@@ -8,11 +8,11 @@
 # 那一件事要单独定 ✓（别让一个不确定的生态混进这条已经确定的 ✓）。
 version: 2
 updates:
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     groups:
       github-actions:
         patterns:
-          - "*"
+          - '*'

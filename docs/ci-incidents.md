@@ -46,6 +46,7 @@
 | Windows 交叉检查"通过"了，但它什么都没编   | 整条检查跳过了               | CI-12 |
 | 某条语义只在 Windows 上被执行与断言        | 跨平台语义挂在了平台实现下面 | CI-13 |
 | 改了工作流，坏掉的地方没有任何人发现       | 工作流文件自己就没有门       | CI-14 |
+| 新加的门，第一次跑就红                     | 第一次跑就是第一次验         | CI-15 |
 
 ## 逐条
 
@@ -239,6 +240,28 @@
 **下次怎么早发现**：改工作流时那条门会响；本地也能跑（actionlint 与 zizmor 都是本地可执行文件 ⇒ ⇒ 不必等 CI ✓）。
 
 **依据**：[.github/workflows/ci-lint.yml](../.github/workflows/ci-lint.yml)；[docs/ci.md](ci.md) 的"工作流自身的门"节。
+
+### CI-15 新加的门，第一次跑就红（已修）
+
+**现象**（2026-11-29 推送后）：这一轮新加的三条门**同时**红，而本地全绿。
+
+| 门                      | 红的真因                                                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CI lint` 的 zizmor job | **zizmor 本身过了**（退出码 0 ✓）⇒ ⇒ 红的是它内部**上传 SARIF** 那一步 ⇒ ⇒ 那一步要 `security-events: write` ⇒ ⇒ 而这道门是只读权限 ⇒ ⇒ "Resource not accessible by integration" |
+| `Rust build`（Linux）   | Tauri 在 Linux 上要系统依赖（webkit2gtk 那一套）⇒ ⇒ 没装 ⇒ ⇒ `gdk-sys` 的构建脚本过不去 ⇒ ⇒ **编译阶段**就红                                                                     |
+| `Format check`          | `.github/dependabot.yml` 没排版 ⇒ ⇒ **本地只查了 docs/scripts/tests 这些子集** ⇒ ⇒ 没跑整档 ⇒ ⇒ 违反"档内整道跑"                                                                 |
+
+**原因**：三条都是"**新加的门自己第一次跑**"才暴露的 ⇒ ⇒ 本地没验过它们 ⇒ ⇒ ⇒ "第一次跑就是第一次验"⇒ ⇒ ⇒ 而"第一次跑"发生在**推送之后** ⇒ ⇒ ⇒⇒ 应该在推送前就跑到。
+
+**修法**：
+
+- zizmor-action 传 `advanced-security: false` ⇒ ⇒ 不上传 SARIF ⇒ ⇒ finding 只进日志 ⇒ ⇒ **门照样红**（zizmor 的退出码 ✓）⇒ ⇒ 权限保持只读 ✓ ⇒ ⇒ 而且 fork 的 PR 也跑得动 ✓（fork 的 token 没有写权限 ⇒ ⇒ 传了也会红 ✓）。
+- `Rust build` 装 Tauri 的系统依赖（`libwebkit2gtk-4.1-dev`、`libayatana-appindicator3-dev`、`librsvg2-dev`）⇒ ⇒ **只装编译要的** ⇒ ⇒ patchelf 与字体是打包才要的 ✓。
+- `.github/dependabot.yml` 排版 ✓ ⇒ ⇒ 且**本地改用整档 `bun run format:check`** ✓ ⇒ ⇒ 不再用子集冒充整档 ✓。
+
+**下次怎么早发现**：新加的工作流或门 ⇒ ⇒ **推送前先在本地把它跑一遍** ⇒ ⇒ actionlint 与 zizmor 本地可跑 ✓ ⇒ ⇒ 而**平台特有的那一半**（Linux 的系统依赖）本地跑不了 ⇒ ⇒ ⇒⇒ 那种只能靠第一次 CI ⇒ ⇒ ⇒⇒ **分支保护是那道保险** ⇒ ⇒ ⇒⇒ 它还没设 ⇒ ⇒ ⇒⇒ ⇒ 那正是还欠的那件事 ✓。
+
+**依据**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `Rust build` job；[.github/workflows/ci-lint.yml](../.github/workflows/ci-lint.yml)；运行 `46261782236`（主 CI）与 `46261782283`（CI lint）。
 
 ## 新增条目的规则
 

@@ -69,8 +69,12 @@ jobs:
       # 两边看的必须是同一批 finding ✓ ⇒ ⇒ 否则"本地干净"与"CI 干净"不是一回事 ✓。
       # **CLI 版本也钉住** ✓：那个 action 的 `version` 入参默认是 `latest` ✓ ⇒ ⇒
       # 门的结果会取决于哪天跑的 ✓ ⇒ ⇒ 钉一个具体的版本 ✓（本地装同一个 ✓）。
+      # **不上传 SARIF** ✓（`advanced-security: false` ✓）：上传要 `security-events: write` ✓
+      # ⇒ ⇒ 那是给只读门加写权限 ✓ ⇒ ⇒ 而且 fork 的 PR 拿不到写权限 ⇒ ⇒ 那时 job 会红 ✓
+      # ⇒ ⇒ **finding 只进日志** ✓ ⇒ ⇒ 门照样红 ✓（zizmor 的退出码 ✓）⇒ ⇒ 权限保持只读 ✓。
       - name: Audit the workflow files
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           persona: pedantic
           version: '1.33.1'
+          advanced-security: false

@@ -144,6 +144,15 @@ jobs:
           toolchain: '1.94.0'
           components: clippy, rustfmt
 
+      # **Tauri 在 Linux 上要系统依赖** ✓：webkit2gtk 那一套 ✓ ⇒ ⇒
+      # 没有它们 ⇒ ⇒ `gdk-sys` 的构建脚本过不去 ✓ ⇒ ⇒ job 在**编译阶段**就红 ✓
+      # ⇒ ⇒ 第一次跑就撞上了 ✓（见 docs/ci-incidents.md 的 CI-15 ✓）。
+      # **只装编译要的那几个** ✓：patchelf 与字体是**打包**才要的 ✓ ⇒ ⇒ 这条 job 只编译 ✓。
+      - name: Install the Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
       - name: Rust formatting
         working-directory: src-tauri
         run: cargo fmt --check
