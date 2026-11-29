@@ -1,0 +1,249 @@
+# CI 与门禁故障档案
+
+- 日期：2026-11-29
+- 状态：初稿（未经独立复审）
+- 范围：CI 与本地门禁踩过的坑。
+
+这一页是**故障档案**。每条写清四段：**现象 → 原因 → 修法 → 下次怎么早发现**。
+
+分工：
+
+- CI 的机制、触发条件、门禁清单在 [CI 说明](ci.md)。
+- 改动落在哪一档、证据怎么算在[分析与验证规范](development/analysis-and-verification.md)。
+- 这一页只回答一件事：**红了、卡住了，或者"绿了但我不信"，先看哪一条**。
+
+编号（CI-1、CI-2……）是稳定的，往后翻这一页时直接说编号。
+
+## 元规则：比条目更重要的六条
+
+**1. 不会红的闸门不是闸门。** 一个跑不起来的检查比没有检查更糟：它给的是虚假的安心。改闸门的时候先问"它坏了会红吗"，并给它一个已知会失败的输入看它变红。
+
+**2. 先读输出，再改代码。** CI 的输出是诊断证据，不是提示。日志里打印了什么，那**就是**诊断结论。
+
+**3. 症状不是原因。** 一条用例之后的超时、连接拒绝、元素缺失，常常是上游进程崩掉的余波。按症状改代码会改错地方（见 CI-3）。
+
+**4. "CI 绿了"要问的是另一个问题**：它验的**是不是**我们改的那件事。默认构建编不到的部分（feature 门控、平台分支），绿灯对它们不成立。
+
+**5. 两秒就红 = 环境问题；永远排队 = 标签问题。** job 失败得极快，通常是它根本没开始跑；job 一直 queued 通常是 runner 标签匹配不到镜像，而不是队列忙。
+
+**6. 本地与 CI 必须是同一道门。** 两边漏的节点不一样 ⇒ 谁都不查 ⇒ "本地全绿"与"CI 全绿"说明不了同一件事 ⇒ 节点清单要钉在一起（`tests/unit/verification-gates.test.ts` 就在钉这个，见 CI-10）。
+
+## 症状速查表
+
+| 你看到的                                   | 多半是                       | 条目  |
+| ------------------------------------------ | ---------------------------- | ----- |
+| CI 绿，但仓库里没有测试在跑                | 早期 CI 的占位通过           | CI-1  |
+| 端到端全绿，但测的是上一版代码             | 构建比源码旧                 | CI-2  |
+| 一条用例通过，后面一片 idle 超时和连接拒绝 | 上游服务进程崩了             | CI-3  |
+| 端到端报"等不到某个元素"，超时几十秒       | 应用根本没起来               | CI-4  |
+| 边界检查红了却带着提交出去                 | 只跑了 lint 里的一个子项     | CI-5  |
+| 本机全绿，交付宿主上炸                     | 平台专属分支本机编不到       | CI-6  |
+| 本地 clippy 绿、CI clippy 红               | 本地与 CI 的工具链版本不同   | CI-7  |
+| 改了 Rust 侧，CI 里却没人编它              | 原生侧的门只有 Windows 那条  | CI-8  |
+| 默认关闭的 feature 坏了，CI 一声不吭       | 没人编那个 feature           | CI-9  |
+| 本地那一档有的门，CI 里没有                | 两边不是同一档               | CI-10 |
+| Rust 侧排版乱了，没有任何一道门拦          | 原生侧没有格式门             | CI-11 |
+| Windows 交叉检查"通过"了，但它什么都没编   | 整条检查跳过了               | CI-12 |
+| 某条语义只在 Windows 上被执行与断言        | 跨平台语义挂在了平台实现下面 | CI-13 |
+| 改了工作流，坏掉的地方没有任何人发现       | 工作流文件自己就没有门       | CI-14 |
+
+## 逐条
+
+### CI-1 早期 CI 全绿，但一条测试也没跑
+
+**现象**：工作流绿灯，但仓库当时没有测试脚本与测试文件，"通过"只表示"没有可跑的东西"。
+
+**原因**：工作流按"没有测试也通过"处理。
+
+**修法**：明确拒绝占位步骤，不使用"没有测试也通过"的写法；接入 Vitest 契约/单元与 Playwright 后再增加独立检查。
+
+**下次怎么早发现**：审查工作流时逐 step 问一句"这一步在验什么，它坏了会红吗"；绿灯不代表覆盖。
+
+**依据**：[docs/ci.md](ci.md) 的"权限和范围"节与"html 分支增加的门禁"节（该节已把"没有测试"标为初始 CI 历史）。
+
+### CI-2 端到端测的是上一版代码
+
+**现象**：端到端套件全绿，但它测的不是当前代码。
+
+**原因**：套件跑的是 `dist/` 里的生产构建；构建比源码旧时，套件测到上一版却按当前版汇报。
+
+**修法**：加构建新鲜度闸门 `scripts/check-fresh-build.ts`，比较 `dist/` 与 `src/`、`index.html`、`vite.config.ts`、`bun.lock` 的最新修改时间；`bun run test:e2e` 改为先构建再跑，Playwright 的 `globalSetup` 也指向该闸门，直接跑 `playwright test` 同样被拦下。
+
+**下次怎么早发现**：闸门本身有单元测试（`tests/unit/build-freshness.test.ts` 构造新旧两种时间戳，断言过期与缺失时报错、新鲜时放行，并断言两处接线仍在）。
+
+**依据**：[docs/ci.md](ci.md) 的"端到端测试的构建新鲜度闸门"节。
+
+### CI-3 Linux 上 Vite 服务进程崩了，后面的用例一片超时
+
+**现象**：CI 日志 03:13:10.906 UTC，前一项"离开等待中的交付页面"已通过；随后 Bun 1.4.2 / Linux 下 Vite 服务报 `ERR_STREAM_WRITE_AFTER_END` 并 exit 1；接着原生 PDF 夹具保持 idle 超时，随后 4176 连接拒绝。
+
+**原因**：**未取得更深的内部 trace，无法断言具体哪次 HTTP 响应导致异常**。本机 Windows 局部 2/2、重复 6/6 通过，未稳定复现 Linux 崩溃。idle 超时与连接拒绝是服务进程已死之后的余波，不是原因。
+
+**修法**：Playwright 的三项 Vite HTTP 服务改由 Node 显式启动（Bun 1.4.2 仍负责包管理、脚本与构建，依赖与 MathJax/Paged.js 不变）；CI 使用固定的 setup-node 提交与 Node 24.21.0，版本与本机一致；不在应用里封装 Node 或浏览器，不改变正式应用运行方式。同一轮另有 `lostpointercapture` 用例失败，属独立问题：测试需继续发送原生指针事件，让浏览器派发 `lostpointercapture` 后再检查恢复，不靠加超时、加重试或改分栏业务通过。
+
+**下次怎么早发现**：失败时保留完整的 stdout/stderr、退出码与报告文件；**不按用户摘录的 idle/connection refused 推断导出业务失败**。判断一个现象是不是余波，看它前面有没有进程退出。
+
+**依据**：[docs/reviews/ci-e2e-stability-2026-10-30.md](reviews/ci-e2e-stability-2026-10-30.md) 与 [docs/acceptance/ci-e2e-stability-2026-10-30.json](acceptance/ci-e2e-stability-2026-10-30.json)（含失败运行链接、输入哈希与证据目录）。
+
+### CI-4 档内漏了类型检查，真实错误被超时掩盖
+
+**现象**（2026-11-06）：一轮改动里跑了 build 与端到端，漏了 typecheck ⇒ 应用因缺一个 import 起不来 ⇒ 端到端报成"等不到 textarea"的 60 秒超时，真实错误（`ReferenceError`）被掩盖成元素缺失。
+
+**原因**：档内挑着跑，没有整道跑。
+
+**修法**：按[分析与验证规范](development/analysis-and-verification.md) §4 选档后整道跑；编辑过程中只需要 `bun run typecheck`（约 1 秒）。
+
+**下次怎么早发现**：报"等不到元素"时先确认应用是否起来；症状指向"元素缺失"而根因是"起不来"时，先查类型与导入。
+
+**依据**：分析与验证规范 §4.3 的事故记录。
+
+### CI-5 档内漏了 lint 里的模块边界检查
+
+**现象**（2026-11-09）：一轮改动里跑了 typecheck 与 oxlint，漏了 lint 里的模块边界检查 ⇒ `src/core/model/limits.ts` 引了纯模块不许引的契约文件 ⇒ 边界检查变红却带着提交出去。
+
+**原因**：oxlint 不是一档门，它是 `lint` 里的一个子项，挑它等于把另外几道检查一起挑掉。
+
+**修法**：`lint` 是由 `check:source`、`check:boundaries`、`check:native`、`check:commands`、`check:vocabulary` 与 oxlint 组成的档内节点，整道跑，不按需挑。
+
+**下次怎么早发现**：这串顺序由 `tests/unit/verification-gates.test.ts` 钉住；改了 `package.json` 的脚本就重跑那个测试。
+
+**依据**：分析与验证规范 §4.3 的事故记录；[设计原则](design/design-principles.md) §1.10。
+
+### CI-6 本机全绿，交付宿主上炸
+
+**现象**（2026-11-04）：Windows 分支调用了一个不存在的函数，本机 clippy 全绿，交付宿主上才炸。
+
+**原因**：平台专属、`cfg` 门控的代码本机默认构建编不到，"本机 clippy 全绿"对它们不成立。
+
+**修法**：Windows 专属代码要有一条本机真能编它的路：`scripts/check-windows-com.ts` 交叉检查夹具（用 `#[path]` 挂应用的真实模块，不复制实现），并由 CI 的 `windows-print-chain` job 跑交叉检查与默认构建的 `cargo clippy`。
+
+**下次怎么早发现**：任何平台或 feature 门控分支的改动，先跑那条交叉夹具，再看别的。
+
+**依据**：分析与验证规范 §4.4；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `windows-print-chain` job。
+
+### CI-7 本地闸门不是 CI 的闸门（已修）
+
+**现象**：CI 用 `dtolnay/rust-toolchain` 固定工具链 1.94.0 并显式安装 clippy；仓库里没有 `rust-toolchain.toml`，本地 cargo 用的是本机 rustc。
+
+**原因**：lint 集合跟着编译器走；本地 rustc 与 CI 的 1.94.0 不同版本时，两边查的不是同一件事。**包管理器装的 rustc 不认 `rust-toolchain.toml`**（Homebrew、发行版自带的），所以光加那个文件还不够。
+
+**修法**（2026-11-29）：三处一起钉。
+
+- 仓库根加 [rust-toolchain.toml](../rust-toolchain.toml)：channel `1.94.0` + clippy + rustfmt + Windows 目标。
+- 加 [scripts/check-toolchain.ts](../scripts/check-toolchain.ts)：**直接问实际的版本**（`rustc -V`、clippy 的次版本号、rustfmt 与 rustc 是否来自同一个工具链目录）⇒ 版本对不上就退出非零 ⇒ 原生档的第一道门就是它。
+- CI 与本地档的节点清单由 [tests/unit/verification-gates.test.ts](../tests/unit/verification-gates.test.ts) 钉在一起（CI 的 `toolchain:` 与 `rust-toolchain.toml` 的 channel 必须一致 ⇒ 改一处就要改另一处）。
+
+**下次怎么早发现**：CI 的原生门红了，先比工具链版本；本地 `bun run check:rust` 第一步就会拦下来。
+
+**依据**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的工具链步骤；[src-tauri/Cargo.toml](../src-tauri/Cargo.toml) 的 `rust-version = "1.94"`。
+
+### CI-8 原生侧在 CI 里只有 Windows 那一条（已修）
+
+**现象**：`src-tauri/` 这个 crate 在 CI 里**只有** `windows-print-chain` 那一条 job 碰过 ⇒ ⇒ Linux 与 macOS 上从来没有编过它 ⇒ ⇒ 一份只在 Windows 上编得过的代码可以一直绿着。
+
+**原因**：静默打印是 Windows 专属 ⇒ ⇒ 交叉检查与默认构建的 lint 都放进了 Windows 那条 job ⇒ ⇒ 非 Windows 的那半边没人管。
+
+**修法**（2026-11-29）：CI 新增 `Rust build` job（Linux）：格式、两种 feature 形状的 clippy 与测试。
+
+**下次怎么早发现**：原生侧改动时，CI 里必须有一条在 Linux 上编这个 crate 的 job；改 job 时对着这一条看。
+
+**依据**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `Rust build` job。
+
+### CI-9 默认关闭的 feature 没有任何一条门编它（已修）
+
+**现象**：`pdf-probe` 默认关闭 ⇒ ⇒ 默认构建编不到它 ⇒ ⇒ 而它在 CI 里**也没有**任何一条 Unix 侧的门编它（Windows 那条里只有交叉检查夹具编了它）⇒ ⇒ 没人编的 feature 会静悄悄腐烂。
+
+**原因**：feature 门控是本仓库的既有约定（探针是开发期夹具，不进产品路径）⇒ ⇒ 默认构建这一侧天然看不到它。
+
+**修法**（2026-11-29）：`Rust build` job 与本地原生档都跑 `--all-features` 的 lint 与测试 ⇒ ⇒ 两种形状各过一遍。
+
+**下次怎么早发现**：改动落在 feature 门控的代码里 ⇒ ⇒ 那一档必须带上 `--all-features`（分析与验证规范 §4.4）。
+
+**依据**：[src-tauri/Cargo.toml](../src-tauri/Cargo.toml) 的 `pdf-probe` feature；[package.json](../package.json) 的 `check:rust`。
+
+### CI-10 本地那一档有的门，CI 里没有（已修）
+
+**现象**：本地日常档是 typecheck → format:check → lint → unit → build 五个节点 ⇒ ⇒ 而 CI 里**没有 format:check** ⇒ ⇒ 排版问题可以一路进 main ⇒ ⇒ 两边不是同一档。
+
+**原因**：CI 的工作流是逐步加起来的，加的时候没对着本地那一档的节点清单核。
+
+**修法**（2026-11-29）：CI 补上 `Format check` 步骤；并由 [tests/unit/verification-gates.test.ts](../tests/unit/verification-gates.test.ts) 把两边的节点清单钉在一起 ⇒ ⇒ CI 少一个节点 ⇒ ⇒ 那条测试红 ⇒ ⇒ 补上。
+
+**下次怎么早发现**：改了 `package.json` 的脚本或 CI 的工作流 ⇒ ⇒ 跑那条测试。
+
+**依据**：[package.json](../package.json) 的 `check`；[.github/workflows/ci.yml](../.github/workflows/ci.yml)。
+
+### CI-11 原生侧没有格式门（已修）
+
+**现象**：Rust 侧的排版没有任何一道门 ⇒ ⇒ 排版随人变 ⇒ ⇒ 而 rustfmt 默认**跟着宿主机走**（`newline_style = "Native"`）⇒ ⇒ 同一份代码在三台机器上排出来的结果不一样 ⇒ ⇒ 就算加了门，结果也取决于哪台机器跑的。
+
+**修法**（2026-11-29）：`cargo fmt --check` 进原生档与 CI；[src-tauri/rustfmt.toml](../src-tauri/rustfmt.toml) 把行尾钉成 `Unix` ⇒ 三台机器的结果一样。
+
+**下次怎么早发现**：改 `rustfmt.toml` 或原生侧排版时，跑原生档。
+
+**依据**：[src-tauri/rustfmt.toml](../src-tauri/rustfmt.toml)；仓库根 `.gitattributes` 已经把 `*` 钉成 `text=auto eol=lf` ⇒ 两头一致。
+
+### CI-12 Windows 交叉检查"通过"了，但它什么都没编（已修）
+
+**现象**：`bun scripts/check-windows-com.ts` 打印"跳过：本机没有 rustup 工具链"并以 **0 退出** ⇒ ⇒ 在本机它看起来是绿的 ⇒ ⇒ 实际上什么都没编。
+
+**原因**（两条叠在一起）：
+
+- 脚本默认用 `stable` 工具链 ⇒ ⇒ `stable` 会漂 ⇒ ⇒ 而且本机那个 `stable` **根本没装 rustc** ⇒ ⇒ 检查整条跳过 ⇒ ⇒ 一个恒绿的检查比没有检查更糟（它给的是虚假的安全感）。
+- 夹具的**依赖清单是人抄的** ⇒ ⇒ 应用给日志基座加了 `tracing-appender`，夹具的清单还停在旧版本 ⇒ ⇒ 夹具**编不过** ⇒ ⇒ 而**本机看不见**（整条跳过）⇒ ⇒ 直到 CI 上那条 Windows job 编它才红。
+
+**修法**（2026-11-29）：
+
+- 脚本的工具链**默认读仓库钉住的那个版本**（`rust-toolchain.toml` 的 channel），不再用会漂的 `stable` ⇒ ⇒ 本地与 CI 用同一个工具链 ⇒ ⇒ 本机这条门真的跑得起来。
+- 夹具的**依赖清单从应用那份 `Cargo.toml` 取**（`[dependencies]`、`[target.'cfg(windows)'.dependencies]`、`[lints.clippy]`）⇒ ⇒ **抄漏的洞关上** ⇒ ⇒ 应用加依赖时夹具自动跟上。这与"模块清单曾经是人抄的"是同一个坑 ⇒ ⇒ 同一个修法：**从源头推**。
+- 夹具的 `#![allow(dead_code)]` 补上理由 ⇒ ⇒ 应用那份 `allow_attributes_without_reason` 的 lint 也管得到它。
+
+**下次怎么早发现**：改了应用的依赖或 lint 策略，夹具自动跟着变 ⇒ ⇒ 不会漏；本机跑一次这条检查，看它是不是真的编了（它现在会打印编过的模块清单）。
+
+**依据**：[scripts/check-windows-com.ts](../scripts/check-windows-com.ts)；[rust-toolchain.toml](../rust-toolchain.toml)。
+
+### CI-13 跨平台语义被挂在平台特定的实现下面（未修）
+
+**现象**：授权模型里有一条规则——"**只读授权当写授权用 ⇒ 授权作废**"（`consume_grant`）——它与 OS 无关 ⇒ ⇒ 但它今天**只被 Windows 那条静默打印路径调用**（`files.rs` 的 `print_native_pdf_impl` 是 `#[cfg(target_os = "windows")]`）⇒ ⇒ 这条语义**只在 Windows 上被执行与断言** ⇒ ⇒ 别的平台上没人走这条路。
+
+**原因**：功能语义与 OS 机制混在了同一层——平台特有的实现（Windows 静默打印）**下面**挂着一条跨平台的规则 ⇒ ⇒ 规则的存亡取决于平台 ⇒ ⇒ 它其实没被跨平台统一。
+
+**判据**（见 rencoder 的那条经验）：**cfg 在定义处、统一的是契约而不是机制**——平台机制可以不同，但**同一组断言**必须在每个平台上都成立。本仓库原生侧的 `#[cfg]` 有 33 处、分布在 7 个文件里 ⇒ ⇒ 没有"一个 platform 模块"⇒ ⇒ 平台机制散在业务文件里。
+
+**修法（下一轮，分步做）**：把这条规则从 Windows 路径里**提上来**，放进跨平台的授权模型 ⇒ ⇒ Windows 路径只管调用它 ⇒ ⇒ 于是它在每个 OS 上都成立 ⇒ ⇒ 写成**一份跨平台的契约测试**，每个平台断言同一组性质。
+
+**下次怎么早发现**：新增或改动一条"语义与 OS 无关"的行为时，问一句"它在别的平台上也被执行与断言吗"。
+
+**依据**：[src-tauri/src/files.rs](../src-tauri/src/files.rs) 的 `consume_grant` 与 `print_native_pdf_impl`；[设计原则](../design/design-principles.md) §1.5。
+
+### CI-14 工作流文件自己没有任何门（已修）
+
+**现象**：`.github/workflows/` 里的文件决定“什么会被执行、什么被发布”，但**没有任何检查在看它们** ⇒ ⇒ 语法错、表达式类型错、runner 标签错、action 入参错 ⇒ ⇒ GitHub 要到跑的时候才报 ⇒ ⇒ 那时候已经晚了。
+
+**原因**：门一直只建在"代码"上（typecheck、lint、测试、原生侧那几道）⇒ ⇒ 工作流是配置，不是代码 ⇒ ⇒ 于是没人给它建门。
+
+**修法**（2026-11-29）：
+
+- 新增 `.github/workflows/ci-lint.yml`：**actionlint**（语法、表达式类型、`needs`、runner 标签、action 入参；顺带用 shellcheck 查 `run:` 里的 shell）+ **zizmor**（模板注入、危险触发器、权限过大、版本没钉住）。
+- 两条都钉住版本：actionlint 直接取发布件并核对 SHA256（不用 Docker ⇒ ⇒ 钉的是字节）；zizmor 的 action 钉在 commit 上。
+- 顺带修掉 zizmor 报出来的真问题：三处 setup-bun 开了缓存（runner 缓存跨分支共享 ⇒ ⇒ 一次投毒能让 tag 构建拿到被换过的 bun ⇒ ⇒ 产物会被发出去 ⇒ ⇒ 改成 `no-cache: true`）；一处把矩阵值展开进了命令行（改成走环境变量）。
+- 用 `# zizmor: ignore[...]` 逐条记下**为什么不管**（例如钉住 Rust 工具链的 action 看着"多余"，其实正是要它钉版本）；**忽略注释必须与目标同行** ⇒ ⇒ 放在上一行不生效 ⇒ ⇒ 理由写在别处。
+
+**下次怎么早发现**：改工作流时那条门会响；本地也能跑（actionlint 与 zizmor 都是本地可执行文件 ⇒ ⇒ 不必等 CI ✓）。
+
+**依据**：[.github/workflows/ci-lint.yml](../.github/workflows/ci-lint.yml)；[docs/ci.md](ci.md) 的"工作流自身的门"节。
+
+## 新增条目的规则
+
+- **编号稳定，不重用**。删掉的条目留编号，标注"已作废"，不回收。
+- **四段齐全**。哪一段没有证据，就写"未记录"并说明缺什么，**不要编**。
+- **早发现那一段必须是一条可执行的动作**，不能是"以后注意"。
+- **归档前先核对原始证据**：运行链接、测试输出、报告文件、复现步骤至少能在一处对上。原始证据已在归档期外的，写清存放位置与获取方式。
+- **原因未定位的条目照收**，但原因那一段要写明"未定位"以及已排除的范围，不要用推测填。
+
+## 相关文档
+
+- [CI 说明](ci.md)：机制、触发与门禁清单。
+- [分析与验证规范](development/analysis-and-verification.md)：选档、证据、全量验证的触发条件。
+- [收口清单](development/closure-checklist.md)：说"做完了"之前要确认的事。
+- [已知失败](contracts/known-failures.md)：已知存在缺陷、暂不阻塞信号的用例。

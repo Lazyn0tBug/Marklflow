@@ -35,6 +35,8 @@ Action 固定到官方仓库提交；默认只读权限，checkout 不持久化�
 | `Rust build`          | 格式 → 两种 feature 形状的 clippy 与测试（Linux）                                       | 原生侧在非 Windows 上也要有人编 |
 | `Windows build`       | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到 |
 
+工作流文件自己另有一条工作流查（见下文"工作流自身的门"）⇒ ⇒ 它也该是必需检查 ✓。
+
 当前仓库没有测试脚本/测试文件，也没有 ESLint/格式检查配置，因此本工作流不宣称覆盖测试、代码风格、浏览器、离线或打印验收。接入相应工具后再增加独立检查，不使用“没有测试也通过”的占位步骤。依赖、源码及已有 lint 脚本保持原样。
 
 可在 GitHub 分支保护中把上面那三条 job 都配置为必需检查（一条都不能少）；本次只创建配置文件，不更改远端分支保护。工作流推送后方可在 Actions 页面实际执行；本地构建通过不代表 Linux Actions 已通过。
@@ -83,6 +85,29 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 **工具链钉在 1.94.0** ✓：两条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒ ⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒ ⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒ ⇒ 本地那道门是 `bun run check:toolchain` ✓。
 
 本地对应命令：`bun run check:rust`（工具链核对 → 格式 → 两种 feature 形状的测试与 lint）。约 15 秒。
+
+## 工作流自身的门
+
+工作流文件决定“什么会被执行、什么被发布”，它们自己也要有人看 ⇒ ⇒ 单独一条工作流（`.github/workflows/ci-lint.yml`）查它们：
+
+| 工具              | 查什么                                                                                               | 为什么是它                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| actionlint 1.7.12 | 语法、表达式类型、`needs` 依赖、runner 标签、action 入参；它会顺带用 shellcheck 查 `run:` 里的 shell | 这些错了 GitHub 要到跑的时候才报 ⇒ ⇒ 那时候已经晚了   |
+| zizmor v0.9.2     | 模板注入、危险的触发器、权限过大、版本没钉住、镜像没钉 digest                                        | 这些是“能被人利用的形状” ⇒ ⇒ 静态查一遍比出事再查便宜 |
+
+**两条都钉住版本**：actionlint 直接取发布件并核对 SHA256（**不用 Docker** ⇒ ⇒ 不依赖镜像 tag ⇒ ⇒ 钉的是字节）；zizmor 的 action 钉在 commit 上。zizmor 的 **persona 是 pedantic** ⇒ ⇒ 与本地那一条一致 ⇒ ⇒ 两边看的必须是同一批 finding。
+
+**怎么用、哪些坑**：见[工作流自身的门：怎么用](development/workflow-lint.md)（本地怎么跑、忽略注释必须同行、版本与校验和怎么升、缓存为什么不能留）。
+
+**这一轮修掉的（见[故障档案](ci-incidents.md) CI-14）**：三处 setup-bun 开了缓存 ⇒ ⇒ runner 缓存跨分支共享 ⇒ ⇒ 一次投毒能让后面的构建拿到被换过的 bun ⇒ ⇒ tag 构建会把产物发出去 ⇒ ⇒ 那条路不能留 ⇒ ⇒ 三处都改成 `no-cache: true`；一处把矩阵值展开进了命令行 ⇒ ⇒ 改成走环境变量。
+
+**没有加的，以及为什么**：
+
+- **ShellCheck / shfmt / hadolint / checkmake / cmake-lint**：仓库里没有独立的 `.sh`、Dockerfile、Makefile 或 CMake 文件 ⇒ ⇒ 没有对象。`run:` 里的 shell 由 actionlint 的 shellcheck 集成覆盖 ✓。
+- **yamllint**：只管缩进与重复键，信号弱；TS/JSON 的格式由 oxfmt 管，YAML 的排版靠 review。
+- **pinact / ratchet**：仓库里每个 `uses:` 已经是 commit SHA ⇒ ⇒ pinact 无事可做；那些 SHA 的更新交给 [Dependabot](../.github/dependabot.yml)（`github-actions` 生态，每周一次）。
+
+**GitHub 侧还欠一件事**：分支保护。当前 `architecture-refactor` 分支 **没有任何保护**（`Branch not protected`）⇒ ⇒ 上面几条 job 现在都不是“必需检查” ⇒ ⇒ 它们可以被跳过 ⇒ ⇒ 一条会被跳过的门比没有门更糟 ⇒ ⇒ 需要在仓库设置里把必需检查设成 Ruleset 或分支保护的必需状态检查（这一步只能在 GitHub 侧做）。
 
 ## 普通 HTTP 兼容性回归（0.9.1 之后）
 

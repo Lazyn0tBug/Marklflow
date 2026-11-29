@@ -4,17 +4,19 @@
 
 ## 使用与开发
 
-| 任务                        | 入口                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------ |
-| 产品概览、运行方式          | [项目README](../README.md)                                                           |
-| 操作、语法与快捷键          | [使用教程](../TUTORIAL.md)                                                           |
-| 版本变化                    | [CHANGELOG](../CHANGELOG.md)                                                         |
-| 开发审查、选测、证据复用    | [分析与验证规范](development/analysis-and-verification.md)、[项目指导](../AGENTS.md) |
-| 收口前要确认什么            | [收口清单](development/closure-checklist.md)                                         |
-| 构建与发布流程              | [CI说明](ci.md)，具体配置以 `.github/workflows/` 为准                                |
-| 设计评审的问题集怎么写      | [评审问题集格式](reviews/README.md)                                                  |
-| 计划文档怎么写              | [计划文档模板](development/plan-template.md)                                         |
-| 文档是否入库、何时合并/退出 | [文档入库与生命周期指南](development/documentation-lifecycle.md)                     |
+| 任务                        | 入口                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| 产品概览、运行方式          | [项目README](../README.md)                                                                        |
+| 操作、语法与快捷键          | [使用教程](../TUTORIAL.md)                                                                        |
+| 版本变化                    | [CHANGELOG](../CHANGELOG.md)                                                                      |
+| 开发审查、选测、证据复用    | [分析与验证规范](development/analysis-and-verification.md)、[项目指导](../AGENTS.md)              |
+| 收口前要确认什么            | [收口清单](development/closure-checklist.md)                                                      |
+| 构建与发布流程              | [CI说明](ci.md)，具体配置以 `.github/workflows/` 为准；工作流自身的检查见该文档的"工作流自身的门" |
+| CI 与门禁踩过的坑           | [故障档案](ci-incidents.md)，机制与门禁清单见[CI说明](ci.md)                                      |
+| 改工作流时怎么过那两道门    | [工作流自身的门：怎么用](development/workflow-lint.md)                                            |
+| 设计评审的问题集怎么写      | [评审问题集格式](reviews/README.md)                                                               |
+| 计划文档怎么写              | [计划文档模板](development/plan-template.md)                                                      |
+| 文档是否入库、何时合并/退出 | [文档入库与生命周期指南](development/documentation-lifecycle.md)                                  |
 
 ## 当前模块规则与有效设计
 

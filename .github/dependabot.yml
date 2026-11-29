@@ -1,0 +1,18 @@
+# 依赖更新的自动化 ✓。
+#
+# **只管 github-actions** ✓：仓库里的 action **全部钉在 commit SHA 上** ✓ ⇒ ⇒
+# 那些 SHA 不会自己更新 ⇒ ⇒ 门会越来越旧 ⇒ ⇒ 要有人管 ✓ ⇒ ⇒ Dependabot 管 ✓。
+# Dependabot 改的就是那个 SHA ✓ ⇒ ⇒ 顺带把版本号注释一起改 ✓（`# v4` ✓ 这种写法它认得 ✓）。
+#
+# **JS 依赖不在这里** ✓：本仓库用 `bun.lock` ✓ ⇒ ⇒ Dependabot 对它的支持另说 ✓ ⇒ ⇒
+# 那一件事要单独定 ✓（别让一个不确定的生态混进这条已经确定的 ✓）。
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

@@ -32,8 +32,15 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
+          # **不缓存 bun 的下载** ✓：runner 缓存是跨分支共享的 ✓ ⇒ ⇒
+          # 一次投毒能让后面的构建拿到被换过的 bun ✓ ⇒ ⇒ tag 构建会把产物发出去 ✓
+          # ⇒ ⇒ 那条路不能留 ✓（见 docs/ci-incidents.md 的 CI-14 ✓）。
+          no-cache: true
 
       - name: Set up test server runtime
+        # zizmor: ignore[cache-poisoning]
+        # **这个 action 没有开 cache** ✓（它的 `cache` 入参没有默认值 ✓ ⇒ ⇒ 不传就不缓存 ✓）
+        # ⇒ ⇒ 没有缓存可投毒 ✓ ⇒ ⇒ 这条告警在这儿不成立 ✓。
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.21.0'
@@ -129,6 +136,9 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned Rust toolchain
+        # zizmor: ignore[superfluous-actions]
+        # **这个 action 正是本仓库要的东西** ✓：runner 预装的 Rust 不是钉住的那个版本 ✓
+        # ⇒ ⇒ lint 集合跟编译器走 ⇒ ⇒ 本地与 CI 就不是同一道门了 ✓（见 CI-7 ✓）。
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable action, explicit toolchain
         with:
           toolchain: '1.94.0'
@@ -184,8 +194,13 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
+          # 同上：tag 与发布那条路上的缓存不能留 ✓。
+          no-cache: true
 
       - name: Install the validated Rust toolchain
+        # zizmor: ignore[superfluous-actions]
+        # **这个 action 正是本仓库要的东西** ✓：runner 预装的 Rust 不是钉住的那个版本 ✓
+        # ⇒ ⇒ lint 集合跟编译器走 ⇒ ⇒ 本地与 CI 就不是同一道门了 ✓（见 CI-7 ✓）。
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable action, explicit toolchain
         with:
           toolchain: '1.94.0'
