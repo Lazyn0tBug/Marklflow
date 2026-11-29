@@ -333,6 +333,31 @@ impl FileAccess {
         }
         Ok(grant.path.clone())
     }
+    /// 取授权里的路径并**消费**它 ✓：**所有写路径都走这一处** ✓。
+    ///
+    /// **能力误用 ⇒ 该授权作废** ✓ ⇒ ⇒ 这条规则**与平台无关** ✓ ⇒ ⇒
+    /// 通用写、原文件写回与打印三条路径给出**同一个结果** ✓ ⇒ ⇒
+    /// 不因入口或平台不同而不同 ✓（此前只有打印路径作废、另两条不作废 ⇒ ⇒
+    /// 同一件事在两个平台上结果不同 ⇒ ⇒ 规则被放在了平台特定的实现下面 ⇒ ⇒
+    /// 那是"平台机制与功能语义分层"上的错位 ✓ ⇒ ⇒ 规则搬到共享层 ✓）。
+    ///
+    /// **为什么误用即作废** ✓：用户选中的文件签发的是**可写**授权 ✓ ⇒ ⇒
+    /// 能力不匹配只可能来自**误用** ✓ ⇒ ⇒ 用错就作废 ⇒ ⇒ 不给半有效的授权留位置 ✓。
+    ///
+    /// **key 不存在时作废是空操作** ✓ ⇒ ⇒ 两种失败可以合在一起处理 ✓。
+    /// **与"放掉"不是一回事** ✓：放掉是显式动作 ✓（`release_native_file` ✓）⇒ ⇒
+    /// 作废是误用的后果 ✓ ⇒ ⇒ 原因不同、结果相同 ✓（该授权不再可用 ✓）。
+    fn path_for_write(&self, key: &str) -> Result<PathBuf, String> {
+        match self.path(key, true) {
+            Ok(path) => Ok(path),
+            Err(code) => {
+                // **能力误用 ⇒ 该授权不再可用** ✓ ⇒ ⇒ 之后用它做任何操作都得到
+                // `unknown-file-key` ✓ ⇒ ⇒ 一个半有效的授权不留 ✓。
+                self.revoke(key);
+                Err(code)
+            }
+        }
+    }
     /// 文件引用（会话内）：**规范名 → 随机 token** ✓（§3.3）。
     ///
     /// token 是随机的 ✓，不是路径的摘要 ✓：路径熵低 ✓，摘要可被字典枚举还原 ✓，
@@ -405,7 +430,7 @@ impl FileAccess {
         overwrite: bool,
         allow_missing: bool,
     ) -> Result<TargetStatus, String> {
-        self.path(key, true)
+        self.path_for_write(key)
             .and_then(|path| {
                 let expected = self.expected_digest(key, overwrite)?;
                 match commit_bytes(&path, bytes, Some(&expected), allow_missing) {
@@ -937,7 +962,7 @@ pub async fn write_native_bytes(
         &webview,
         call_id.as_deref(),
         |started, cmd| {
-            let outcome = access.path(&key, true).and_then(|path| {
+            let outcome = access.path_for_write(&key).and_then(|path| {
                 // **通用入口不复核** ✓ ⇒ ⇒ 它写的是选择器刚给的目标 ✓ ⇒ ⇒ 那里没有基线 ✓。
                 // **原文件写回走 `write_native_sync`** ✓ ⇒ ⇒ 那条才复核 ✓（§3.2 ✓）。
                 commit_bytes(&path, &bytes, None, false)?;
@@ -1246,26 +1271,6 @@ pub async fn print_native_pdf(
 ///
 /// 只有打印入口这么做 ✓：读入口的授权要活到正常清理 ✓（探针连着读两次 ✓）。
 ///
-/// **保持 `allow` 不用 `expect`** ✓：这条路径的存活**取决于平台** ✓
-/// （Windows 的静默打印用它 ✓，别的平台没人走 ✓）⇒ ⇒ 条件写不准 ⇒ ⇒
-/// `expect` 会在另一种形状里变成"未兑现" ⇒ ⇒ 构建失败 ✓ ⇒ ⇒ 故只能 `allow` ✓。
-#[cfg_attr(
-    not(target_os = "windows"),
-    allow(
-        dead_code,
-        reason = "只有 Windows 的静默打印用它；别的平台上这条路径没人走"
-    )
-)]
-fn consume_grant(access: &FileAccess, key: &str) -> Result<PathBuf, String> {
-    match access.path(key, true) {
-        Ok(path) => Ok(path),
-        Err(code) => {
-            access.revoke(key);
-            Err(code)
-        }
-    }
-}
-
 /// 静默打印的实现。**生产构建的一部分** ✓（M9 接入 ✓）：Windows 走 COM ✓。
 #[cfg(target_os = "windows")]
 fn print_native_pdf_impl(
@@ -1275,7 +1280,9 @@ fn print_native_pdf_impl(
     key: &str,
 ) -> Result<PrintReceipt, PrintFailureReading> {
     // 授权里的路径才是目标：前端只知道 key ✓。
-    let target = consume_grant(access, key)?;
+    // **授权的消费在共享层** ✓（`FileAccess::path_for_write` ✓）⇒ ⇒
+    // 打印路径不再自带一份规则 ✓ ⇒ ⇒ 三条写路径给出同一个结果 ✓。
+    let target = access.path_for_write(key)?;
     let outcome = crate::pdf_print::print_html_to_pdf(app, html, &target).map_err(|failure| {
         PrintFailureReading {
             reason: failure.reason,
@@ -2019,14 +2026,38 @@ mod tests {
     fn a_grant_used_as_a_write_grant_is_consumed_too() {
         // 只读授权被当成写授权用 → 这次尝试已经用过它了 → 授权不再活着。
         // 否则"成败都释放"那句话在早退路径上不成立。
+        // **这条规则在共享层** ✓ ⇒ ⇒ 每个平台跑的是同一条断言 ✓（平台接口契约 §4.2 ✓）。
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("read-only.md");
         std::fs::write(&path, b"x").unwrap();
         let access = FileAccess::default();
         let granted = access.grant(path.clone(), false).unwrap();
         assert_eq!(
-            consume_grant(&access, &granted.key).unwrap_err(),
+            access.path_for_write(&granted.key).unwrap_err(),
             "file-capability-mismatch".to_owned()
+        );
+        // 授权已被用掉：再取就是 unknown-file-key。
+        assert_eq!(
+            access.path(&granted.key, false).unwrap_err(),
+            "unknown-file-key".to_owned()
+        );
+    }
+
+    #[test]
+    fn the_generic_write_path_consumes_the_grant_the_same_way() {
+        // **通用写路径与打印路径给出同一个结果** ✓ ⇒ ⇒ 规则不再只挂在
+        // Windows 专属的那条路径上 ✓ ⇒ ⇒ 这条断言在每个平台上都成立 ✓。
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("read-only.md");
+        std::fs::write(&path, b"x").unwrap();
+        let access = FileAccess::default();
+        let granted = access.grant(path.clone(), false).unwrap();
+        // **写回路径对外给的是状态** ✓（授权没了 ⇒ ⇒ 那是状态 ⇒ ⇒ 与写不进去同一支 ✓，
+        // §6.1 ✓、§8.2 ✓）⇒ ⇒ 不是错误码 ✓ ⇒ ⇒ 规则统一的是**授权的后果** ✓，
+        // 对外的呈现仍按各命令的契约 ✓。
+        assert_eq!(
+            access.write(&granted.key, b"y", false, false).unwrap(),
+            TargetStatus::Invalid
         );
         // 授权已被用掉：再取就是 unknown-file-key。
         assert_eq!(
@@ -2283,7 +2314,7 @@ mod tests {
         std::fs::write(&path, b"x").unwrap();
         let access = FileAccess::default();
         let granted = access.grant(path.clone(), true).unwrap();
-        assert_eq!(consume_grant(&access, &granted.key).unwrap(), path);
+        assert_eq!(access.path_for_write(&granted.key).unwrap(), path);
     }
 
     #[cfg(windows)]
