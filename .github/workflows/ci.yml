@@ -46,6 +46,13 @@ jobs:
         if: steps.install.outcome == 'success'
         run: bun run typecheck
 
+      # **格式检查是这一档的一个节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓ ⇒ ⇒
+      # 本地那一档（`bun run check`）里有它 ✓ ⇒ ⇒ CI 里也得有 ✓ ⇒ ⇒
+      # 否则"本地整道跑"与"CI 整道跑"不是同一档 ✓ ⇒ ⇒ 漏掉的那一项谁都不查 ✓。
+      - name: Format check
+        if: steps.install.outcome == 'success'
+        run: bun run format:check
+
       - name: Lint
         if: steps.install.outcome == 'success'
         run: bun run lint
@@ -97,6 +104,55 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+  # 原生侧（Rust）在 Linux 上的那一道门 ✓。
+  #
+  # **为什么单独一条** ✓：原生侧的门本来只有 Windows 那一条 ✓ ⇒ ⇒
+  # **Linux 上从来没有编过这个 crate** ✓ ⇒ ⇒ 一份只在 Windows 上编得过的代码可以一直绿着 ✓。
+  # 而静默打印是 Windows 专属 ✓ ⇒ ⇒ 真正要验的是"非 Windows 那半边"也能编 ✓ ⇒ ⇒
+  # 这条 job 就是那半边的门 ✓。
+  #
+  # **两种 feature 形状都要过** ✓：默认构建编不到 `pdf-probe` 门控的那部分 ✓ ⇒ ⇒
+  # "默认构建通过"不代表那段代码可编译 ✓ ⇒ ⇒ 没人编的 feature 会静悄悄腐烂 ✓ ⇒ ⇒
+  # 故两种形状各跑一遍 clippy 与测试 ✓（与本地那一档一样 ✓）。
+  #
+  # **格式也是一道门** ✓：Rust 侧的排版检查与 TS 侧同权 ✓ ⇒ ⇒
+  # `src-tauri/rustfmt.toml` 把行尾钉成 LF ✓ ⇒ ⇒ 三台机器跑出来的结果一样 ✓。
+  rust:
+    name: Rust build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable action, explicit toolchain
+        with:
+          toolchain: '1.94.0'
+          components: clippy, rustfmt
+
+      - name: Rust formatting
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Rust lint (default features)
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Rust lint (all features)
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Rust tests (default features)
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Rust tests (all features)
+        working-directory: src-tauri
+        run: cargo test --locked --all-features
 
   # Windows 上的两件事：**应用自己** ✓ 与**Windows 专属那一段的交叉检查** ✓。
   #

@@ -17,7 +17,7 @@
     "test:unit:changed": "vitest run --changed",
     "test:e2e": "bun run --bun build && playwright test",
     "check": "bun run typecheck && bun run format:check && bun run lint && bun run test:unit && bun run build",
-    "check:rust": "cargo test --manifest-path src-tauri/Cargo.toml --locked && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings",
+    "check:rust": "bun run check:toolchain && cargo fmt --check --manifest-path src-tauri/Cargo.toml && cargo test --manifest-path src-tauri/Cargo.toml --locked && cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings",
     "check:full": "bun run check && bun run test:e2e && bun run check:rust",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.tools.json && tsc --noEmit -p tsconfig.integration.json && bun run check:type-coverage",
     "check:source": "bun scripts/check-source-policy.ts",
@@ -27,7 +27,9 @@
     "check:vocabulary": "bun scripts/check-message-vocabulary.ts",
     "check:type-coverage": "bun scripts/check-type-coverage.ts",
     "check:architecture-baseline": "bun scripts/check-architecture-baseline.ts",
-    "check:build-fresh": "bun scripts/check-fresh-build.ts"
+    "check:build-fresh": "bun scripts/check-fresh-build.ts",
+    "check:toolchain": "bun scripts/check-toolchain.ts",
+    "check:windows": "bun scripts/check-windows-com.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

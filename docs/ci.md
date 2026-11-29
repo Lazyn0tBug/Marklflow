@@ -9,6 +9,7 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 - 桌面构建（`.github/workflows/tauri-build.yml`）同样只由 tag 触发：先跑同一套门禁（复用 ci.yml），再产出 macOS/Windows/Linux 三个平台的桌面包，按提交 SHA 上传，保存14天。
 - Ubuntu 24.04，Bun 1.4.2，15 分钟超时；同分支/PR 的旧运行由新运行取消。
 - `bun install --frozen-lockfile`，不更新锁文件。
+- **格式检查是这一档的一个节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓ ⇒ ⇒ CI 与本地日常档跑的是同一串节点（typecheck → format:check → lint → 单元/契约测试 → 构建）✓ ⇒ ⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒ ⇒ CI 少一个节点 ⇒ ⇒ 那条测试就红 ✓。
 - `bun run --bun lint`：目前实际为 `tsc --noEmit`，不是 ESLint。
 - `bun run --bun build`：使用 Bun 运行现有 Vite 构建；类型检查失败后仍收集构建结果，但整体不会变绿。
 - 验证 dist/index.html、JavaScript 构建资产及清单/锁文件没有被改写。
@@ -26,9 +27,17 @@ bun run --bun build
 
 Action 固定到官方仓库提交；默认只读权限，checkout 不持久化凭据；无需 Secrets。不使用 pull_request_target，不部署站点、不公开预览、不发布软件包。
 
+**三条 job，三条都要设成必需检查** ✓ ⇒ ⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒ ⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
+
+| job                   | 跑什么                                                                                  | 为什么单独一条                  |
+| --------------------- | --------------------------------------------------------------------------------------- | ------------------------------- |
+| `Typecheck and build` | typecheck → format:check → lint → 单元/契约测试 → （tag 时）生产构建与产物上传 → 端到端 | 前端与浏览器侧的门              |
+| `Rust build`          | 格式 → 两种 feature 形状的 clippy 与测试（Linux）                                       | 原生侧在非 Windows 上也要有人编 |
+| `Windows build`       | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到 |
+
 当前仓库没有测试脚本/测试文件，也没有 ESLint/格式检查配置，因此本工作流不宣称覆盖测试、代码风格、浏览器、离线或打印验收。接入相应工具后再增加独立检查，不使用“没有测试也通过”的占位步骤。依赖、源码及已有 lint 脚本保持原样。
 
-可在 GitHub 分支保护中将 `Typecheck and build` 配置为必需检查；本次只创建配置文件，不更改远端分支保护。工作流推送后方可在 Actions 页面实际执行；本地构建通过不代表 Linux Actions 已通过。
+可在 GitHub 分支保护中把上面那三条 job 都配置为必需检查（一条都不能少）；本次只创建配置文件，不更改远端分支保护。工作流推送后方可在 Actions 页面实际执行；本地构建通过不代表 Linux Actions 已通过。
 
 ## html 分支增加的门禁
 
@@ -61,6 +70,19 @@ bun run test:unit:changed                      # vitest --changed：受改动影
 已知存在缺陷、暂不阻塞信号的用例用 `test.fixme()` 标注，并登记在 [已知失败](contracts/known-failures.md)；报告里它们显示为 fixme 而非失败。
 
 R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆盖SVG资源/公式隔离、DOCX文本/编号/锚点、分页外壳隔离与容器、七种显隐组合、设置对话框、草稿恢复及双向同步。数量为本次快照，以实际测试收集为准。运行环境JSON与长表格/代码的独立HTML/PDF也进入test-results证据目录；CI既有上传覆盖这些文件。远端尚未执行本分支。
+
+## 原生侧（Rust）的门
+
+原生侧的 crate 是 `src-tauri/`，它的门在两条 job 上：
+
+- **`Rust build`（Linux）**：格式（`cargo fmt --check`）→ 默认构建的 clippy → `--all-features` 的 clippy → 默认构建的测试 → `--all-features` 的测试。
+  **两种 feature 形状都要过** ✓ ⇒ ⇒ `pdf-probe` 默认关闭 ⇒ ⇒ 默认构建编不到它 ⇒ ⇒ 没人编的 feature 会静悄悄腐烂 ✓。
+  这条 job 存在的理由：原生侧原先只有 Windows 那一条 job 碰过 ⇒ ⇒ Linux 上从来没有编过这个 crate（见[故障档案](ci-incidents.md) CI-8）。
+- **`Windows build`（Windows）**：Windows 专属那一段的交叉检查（`bun scripts/check-windows-com.ts`）→ 默认构建的 `cargo clippy`。
+
+**工具链钉在 1.94.0** ✓：两条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒ ⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒ ⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒ ⇒ 本地那道门是 `bun run check:toolchain` ✓。
+
+本地对应命令：`bun run check:rust`（工具链核对 → 格式 → 两种 feature 形状的测试与 lint）。约 15 秒。
 
 ## 普通 HTTP 兼容性回归（0.9.1 之后）
 

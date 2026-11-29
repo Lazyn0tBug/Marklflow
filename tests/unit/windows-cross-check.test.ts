@@ -2,7 +2,12 @@ import {describe, expect, it} from 'vitest';
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {appModules, assertReferencesResolve} from '../../scripts/check-windows-com';
+import {
+  appModules,
+  assertReferencesResolve,
+  fixtureSections,
+  tomlSection,
+} from '../../scripts/check-windows-com';
 
 /**
  * 交叉检查夹具的**模块清单** ✓。
@@ -86,5 +91,76 @@ describe('跨模块的引用', () => {
     expect(() => assertReferencesResolve({files: 'crate::PlatformInfo::new()'})).toThrow(
       /PlatformInfo/,
     );
+  });
+});
+
+/**
+ * 交叉检查夹具的**依赖清单** ✓。
+ *
+ * **同一个坑的另一个面** ✓：模块清单曾经是人抄的 ✓（抄漏一个 ⇒ ⇒ 夹具编不过 ⇒ ⇒
+ * 而本机看不见 ✓）⇒ ⇒ 改成从 `lib.rs` 推 ✓。**依赖清单是人抄的** ⇒ ⇒ 同一个下场 ✓：
+ * 应用给日志基座加了 `tracing-appender` ✓，夹具的清单还停在旧版本 ✓ ⇒ ⇒ 夹具编不过 ✓。
+ * ⇒ ⇒ 同一个修法 ✓：**从应用那份清单取** ✓ ⇒ ⇒ 抄漏的洞关上 ✓。
+ */
+const SAMPLE = `
+[package]
+name = "x"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows = "=0.62.2"
+
+[lints.clippy]
+allow_attributes_without_reason = "warn"
+`;
+
+describe('夹具的依赖清单', () => {
+  it('只取要的那一节的行', () => {
+    expect(tomlSection(SAMPLE, 'dependencies')).toEqual([
+      'serde = { version = "1", features = ["derive"] }',
+      'toml = "0.8"',
+    ]);
+    expect(tomlSection(SAMPLE, "target.'cfg(windows)'.dependencies")).toEqual([
+      'windows = "=0.62.2"',
+    ]);
+    expect(tomlSection(SAMPLE, 'lints.clippy')).toEqual([
+      'allow_attributes_without_reason = "warn"',
+    ]);
+  });
+
+  it('没有的那一节取出来是空的', () => {
+    expect(tomlSection(SAMPLE, 'build-dependencies')).toEqual([]);
+  });
+
+  it('跨行的内联表算一行', () => {
+    const spanning = `
+[dependencies]
+tracing-subscriber = { version = "0.3",
+  default-features = false, features = ["fmt"] }
+other = "1"
+`;
+    expect(tomlSection(spanning, 'dependencies')).toEqual([
+      'tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }',
+      'other = "1"',
+    ]);
+  });
+
+  it('取的是应用那份清单，不是抄的一份', () => {
+    // **清单与应用那份同一份** ✓ ⇒ ⇒ 应用加依赖，夹具自动跟上 ✓。
+    const fixture = fixtureSections();
+    const names = fixture.dependencies.map((line) => line.split('=')[0]?.trim());
+    // **曾经漏掉的就是这个** ✓（应用给日志基座加的 ✓）。
+    expect(names).toContain('tracing-appender');
+    expect(names).toContain('serde');
+    expect(names).toContain('tauri');
+    // Windows 专属的那几个也在 ✓。
+    expect(fixture.windowsDependencies.map((line) => line.split('=')[0]?.trim())).toContain(
+      'webview2-com',
+    );
+    // **lint 策略也照抄** ✓ ⇒ ⇒ 夹具查的与应用查的是同一套 lint ✓。
+    expect(fixture.lints.join('\n')).toContain('allow_attributes_without_reason');
   });
 });

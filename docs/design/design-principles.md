@@ -103,7 +103,7 @@
 - **观点**：一个检查要能被单独跑到，也要能被当成一档的节点。"我跑了 lint"不能等于"所有门都过了"。
 - **问句**：这个门在档里是独立的一步吗？漏掉它，这一档还完整吗？
 - **反例**：格式检查曾藏在 `lint` 里 ⇒ ⇒ 少跑一个入口时它不在 ⇒ ⇒ 静默遗漏。
-- **落点**：`package.json` 的 `check` = typecheck → format:check → lint → unit → build（五个节点）✓；`tests/unit/verification-gates.test.ts` 把这串钉住 ✓。
+- **落点**：`package.json` 的 `check` = typecheck → format:check → lint → unit → build（五个节点）✓；原生侧同理：`check:rust` = 工具链核对 → 格式 → 两种 feature 形状的测试与 lint ✓；`tests/unit/verification-gates.test.ts` 把这两串钉住 ✓ ⇒ ⇒ **CI 与本地档必须是同一串** ✓ ⇒ ⇒ CI 少一个节点 ⇒ ⇒ 那条测试就红 ✓。
 
 ---
 

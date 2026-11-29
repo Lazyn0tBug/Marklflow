@@ -45,10 +45,34 @@ import {dirname, join, resolve} from 'node:path';
 
 /** 交叉编译的目标。WebView2 是 Windows 专属，故取 MSVC 目标。 */
 const TARGET = 'x86_64-pc-windows-msvc';
-/** 用的工具链 ✓：默认 stable ✓，CI 用钉住的那个版本 ✓（环境变量覆盖 ✓）。 */
-const TOOLCHAIN = process.env.RUST_TOOLCHAIN ?? 'stable';
 /** 仓库根。 */
 const repo = resolve(import.meta.dirname, '..');
+
+/**
+ * 用的工具链 ✓：**仓库钉住的那个版本** ✓，不是 `stable` ✓。
+ *
+ * **为什么不用 stable** ✓：`stable` 会漂 ✓ ⇒ ⇒ 今天这台机器上的 `stable` 与明天的不是同一个 ✓
+ * ⇒ ⇒ 而 CI 用的是钉住的版本 ✓ ⇒ ⇒ 两边查的不是同一套 lint ✓ ⇒ ⇒
+ * 而且 `stable` 可能**根本没装 rustc** ✓（本机就是这样 ✓）⇒ ⇒ 检查整条跳过 ✓
+ * ⇒ ⇒ 那就是"一个恒绿的检查" ✓ ⇒ ⇒ 比没有检查更糟 ✓。
+ *
+ * `RUST_TOOLCHAIN` 仍然可以覆盖（CI 用它显式指定）✓。
+ */
+export function toolchainToUse(): string {
+  const pinned = process.env.RUST_TOOLCHAIN;
+  if (pinned) return pinned;
+  try {
+    const text = readFileSync(join(repo, 'rust-toolchain.toml'), 'utf8');
+    const channel = /^\s*channel\s*=\s*"([^"]+)"/m.exec(text)?.[1];
+    if (channel) return channel;
+  } catch {
+    // 没有那个文件就退回 stable。
+  }
+  return 'stable';
+}
+
+/** 用的工具链 ✓：钉住的那个 ✓，环境变量可覆盖 ✓。 */
+const TOOLCHAIN = toolchainToUse();
 
 /**
  * **被检查的模块 = 应用 crate 根声明的那批** ✓。
@@ -139,18 +163,49 @@ function run(
   }
 }
 
-/** 从仓库的 Cargo.toml 取依赖版本：夹具用同一套版本，不会出现两套 windows-core。 */
-function dependencyVersion(name: string): string {
-  const manifest = readFileSync(join(repo, 'src-tauri/Cargo.toml'), 'utf8');
-  const escaped = name.replace(/[-]/g, '\\-');
-  // 两种写法都要认：`name = "x"` 与 `name = { version = "x", ... }`。
-  const plain = new RegExp(`^${escaped}\\s*=\\s*"([^"]+)"`, 'm').exec(manifest);
-  if (plain) return plain[1] ?? '';
-  const table = new RegExp(`^${escaped}\\s*=\\s*\\{[^}]*?version\\s*=\\s*"([^"]+)"`, 'ms').exec(
-    manifest,
-  );
-  if (table) return table[1] ?? '';
-  throw new Error(`Cargo.toml 里找不到依赖：${name}`);
+/**
+ * 夹具的**依赖清单从应用那份取** ✓ ⇒ ⇒ 抄漏的洞关上 ✓。
+ *
+ * **为什么不能手抄** ✓：这个洞已经踩过一次 ✓ —— 应用给日志基座加了 `tracing-appender` ✓，
+ * 夹具的清单还停在旧版本 ✓ ⇒ ⇒ 夹具编不过 ✓ ⇒ ⇒ **而本机看不见** ✓（检查整条跳过 ✓）
+ * ⇒ ⇒ 直到 CI 上那条 Windows job 编它才红 ✓ ⇒ ⇒ 代价太大 ✓。
+ * 与"模块清单曾经是人抄的"同一个坑 ✓ ⇒ ⇒ 同一个修法 ✓：**从源头推** ✓。
+ *
+ * **原样搬运，不解析值** ✓：版本与 feature 一个字不改 ✓ ⇒ ⇒ 抄不出错 ✓。
+ */
+export function tomlSection(text: string, section: string): string[] {
+  const out: string[] = [];
+  let inSection = false;
+  let pending = '';
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!inSection) {
+      if (trimmed.startsWith('[')) inSection = trimmed === `[${section}]`;
+      continue;
+    }
+    if (trimmed.startsWith('[')) break; // 下一节了。
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    pending += pending ? ` ${trimmed}` : trimmed;
+    // 内联表可能跨行：等花括号配平再收。
+    if ((pending.match(/\{/g)?.length ?? 0) !== (pending.match(/\}/g)?.length ?? 0)) continue;
+    out.push(pending);
+    pending = '';
+  }
+  return out;
+}
+
+/** 应用那份清单里的三段：普通依赖、Windows 专属依赖、lint 策略。 */
+export function fixtureSections(): {
+  dependencies: string[];
+  windowsDependencies: string[];
+  lints: string[];
+} {
+  const text = readFileSync(join(repo, 'src-tauri/Cargo.toml'), 'utf8');
+  return {
+    dependencies: tomlSection(text, 'dependencies'),
+    windowsDependencies: tomlSection(text, "target.'cfg(windows)'.dependencies"),
+    lints: tomlSection(text, 'lints.clippy'),
+  };
 }
 
 async function main(): Promise<void> {
@@ -187,6 +242,7 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
     Object.entries(modules).map(([name, path]) => [name, readFileSync(path, 'utf8')]),
   );
   assertReferencesResolve(sources);
+  const fixture = fixtureSections();
   mkdirSync(join(work, 'src'), {recursive: true});
   // **锁文件从应用那份抄过来** ✓：夹具的依赖与应用的是同一批 ✓，
   // 版本就此钉住 ✓ —— 否则每次解析都是"当下最新的" ✓，CI 会随上游漂移 ✓。
@@ -199,31 +255,25 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
       'version = "0.0.0"',
       'edition = "2021"',
       '',
+      // 与应用同一个 resolver ✓ ⇒ ⇒ 照着 MSRV 选依赖 ✓ ⇒ ⇒ 两边不是一套依赖 ✓。
+      '[workspace]',
+      'resolver = "3"',
+      '',
       '[features]',
       // 与应用同名：日志基座里有几处按这个特性取舍的分支，要一起编。
       'pdf-probe = []',
       '',
+      // **依赖与应用那份同一份** ✓（从源头推 ✓ ⇒ ⇒ 抄漏的洞关上 ✓）。
+      // **构建依赖不抄** ✓：tauri-build 会去编译 Windows 资源文件 ✓ ⇒ ⇒ 那需要 llvm-rc ✓。
       '[dependencies]',
-      // 版本串本身带精确锁定（如 "=0.39.1"），照抄即可。
-      `webview2-com = "${dependencyVersion('webview2-com')}"`,
-      `windows = "${dependencyVersion('windows')}"`,
-      // 宿主侧（print_host.rs）要用 tauri 的类型：只作依赖，不作构建依赖——
-      // 构建依赖 tauri-build 会去编译 Windows 资源文件，那需要 llvm-rc。
-      `tauri = "${dependencyVersion('tauri')}"`,
-      // 编排层要 sha2（产物的 sha256）与 serde_json（就绪读数）。
-      `sha2 = "${dependencyVersion('sha2')}"`,
-      `serde_json = "${dependencyVersion('serde_json')}"`,
-      // 日志基座要 serde（反序列化）与 tracing（埋点）。
-      `serde = { version = "${dependencyVersion('serde')}", features = ["derive"] }`,
-      `tracing = "${dependencyVersion('tracing')}"`,
-      `tracing-subscriber = { version = "${dependencyVersion('tracing-subscriber')}", default-features = false, features = ["fmt", "ansi", "std", "json"] }`,
-      // 日志基座的运行标识用 uuid。
-      `uuid = { version = "${dependencyVersion('uuid')}", features = ["v4"] }`,
-      // 产品形态入口要对话框插件（原生保存对话框 ✓），探针装配要 tempfile（受控夹具 ✓）。
-      `tauri-plugin-dialog = "${dependencyVersion('tauri-plugin-dialog')}"`,
-      `tempfile = "${dependencyVersion('tempfile')}"`,
-      // 运行期配置要 TOML 解析 ✓。
-      `toml = "${dependencyVersion('toml')}"`,
+      ...fixture.dependencies,
+      '',
+      "[target.'cfg(windows)'.dependencies]",
+      ...fixture.windowsDependencies,
+      '',
+      // **lint 策略也与应用那份同一份** ✓ ⇒ ⇒ 夹具查的与应用查的是同一套 lint ✓。
+      '[lints.clippy]',
+      ...fixture.lints,
       '',
     ].join('\n'),
   );
@@ -232,7 +282,7 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
     [
       '// 直接编译仓库里的真实模块，不是副本。',
       '// 夹具只引用其中一个符号，其余"未使用"是夹具造成的，不是代码问题。',
-      '#![allow(dead_code)]',
+      '#![allow(dead_code, reason = "夹具只引用其中一个符号，其余未使用是夹具造成的")]',
       ...Object.entries(modules).map(([name, path]) =>
         [`#[path = ${JSON.stringify(path)}]`, `mod ${name};`].join('\n'),
       ),
