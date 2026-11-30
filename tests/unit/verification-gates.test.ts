@@ -19,9 +19,6 @@ const scripts = JSON.parse(await readFile('package.json', 'utf8')).scripts as Re
 /** CI 工作流（门在 CI 上的那份清单）。 */
 const workflow = await readFile('.github/workflows/ci.yml', 'utf8');
 
-/** 工作流自身的门那一档。 */
-const lintWorkflow = await readFile('.github/workflows/ci-lint.yml', 'utf8');
-
 /**
  * **分支保护的定义** ✓：仓库里这一份 = GitHub 上那一条 ✓ ⇒ ⇒ 改它就改那里 ✓。
  *
@@ -156,12 +153,12 @@ function jobNames(text: string): string[] {
 }
 
 it('requires exactly the jobs the workflows run', () => {
-  // **必需检查 = 两个工作流里的 job 全部** ✓ ⇒ ⇒ 少一个 ⇒ ⇒ 那条 job 可以被跳过 ✓
+  // **必需检查 = 工作流里的 job 全部** ✓ ⇒ ⇒ 少一个 ⇒ ⇒ 那条 job 可以被跳过 ✓
   // ⇒ ⇒ 多一个 ⇒ ⇒ GitHub 找不到那个名字 ⇒ ⇒ **永远合不进去** ✓ ⇒ ⇒ 两头都要挡住 ✓。
   const required = (ruleset.rules[0]?.parameters.required_status_checks ?? []).map(
     (check) => check.context,
   );
-  const jobs = [...jobNames(workflow), ...jobNames(lintWorkflow)];
+  const jobs = jobNames(workflow);
   expect(required.sort()).toEqual(jobs.sort());
 });
 

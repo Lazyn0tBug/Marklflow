@@ -178,6 +178,61 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked --all-features
 
+  # macOS 上的一条原生门 ✓。
+  #
+  # **为什么要有它** ✓：原生侧的形状是 **平台 × feature** ✓ ⇒ ⇒ Linux 那条覆盖
+  # 「unix × 两种 feature」✓ ⇒ ⇒ **macOS 只在开发机上被编过** ⇒ ⇒ 换个人就没验过
+  # ⇒ ⇒ 而"没人跑"这一类**不会红** ⇒ ⇒ ⇒⇒ 只能靠**清单**（见分段模型 §3 段 2 ✓）
+  # ⇒ ⇒ ⇒⇒ 这一条把 macOS 那一列补上 ✓ ⇒⇒
+  #
+  # **它比 Linux 那条少一步** ✓：Linux 要装 webkit2gtk 那一套 ✓（tauri 在 Linux 上
+  # 链它 ✓）⇒ ⇒ macOS 上链的是系统 WebKit 框架 ✓ ⇒ ⇒ **不需要装任何系统包** ✓ ⇒⇒
+  # **也不需要 bun 与前端产物** ✓：`beforeBuildCommand` 只在 `cargo tauri build` 时跑 ✓
+  # ⇒ ⇒ 这里跑的是普通 `cargo` ✓ ⇒ ⇒ ⇒⇒ （Linux 那条同样不装 bun ✓ ⇒⇒）
+  #
+  # **名字里带 macOS** ✓ ⇒ ⇒ 与 Linux 那条的 context 不同 ✓ ⇒ ⇒ ruleset 里那两个
+  # context 一一对应 ✓ ⇒⇒ 以后要不要把它设成必需检查，另议 ✓ ⇒⇒
+  rust-macos:
+    name: Rust build macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        # zizmor: ignore[superfluous-actions]
+        # zizmor: ignore[stale-action-refs]
+        # **与 Linux 那条同一个 action、同一个版本** ✓ ⇒⇒ 两边不是同一道门就会漂 ✓
+        # （见 CI-7 ✓）⇒⇒ 那个 action 一个 tag 都没有 ⇒⇒ 任何 SHA 钉法都触发
+        # 「SHA 不指向 tag」⇒⇒ 这一条在它身上不成立 ⇒⇒ 放过 ✓（见 CI-16 ✓）。
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
+        with:
+          toolchain: '1.94.0'
+          components: clippy, rustfmt
+
+      - name: Rust formatting
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Rust lint (default features)
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Rust lint (all features)
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Rust tests (default features)
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Rust tests (all features)
+        working-directory: src-tauri
+        run: cargo test --locked --all-features
+
   # Windows 上的两件事：**应用自己** ✓ 与**Windows 专属那一段的交叉检查** ✓。
   #
   # 交叉检查编的是**夹具**（独立 crate ✓ ⇒ ⇒ 它把应用的模块按 `#[path]` 挂进去 ✓

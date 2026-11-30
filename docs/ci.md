@@ -29,21 +29,20 @@ bun run --bun build
 
 Action 固定到官方仓库提交；默认只读权限，checkout 不持久化凭据；无需 Secrets。不使用 pull_request_target，不部署站点、不公开预览、不发布软件包。
 
-**五条 job，五条都要设成必需检查** ✓（`CI` 三条 ✓ + `CI lint` 两条 ✓）⇒ ⇒ ⇒ ⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒ ⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
+**四条 job，四条都要设成必需检查** ✓（全在 `CI` 那条工作流里 ✓）⇒ ⇒ ⇒ ⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒ ⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
 
-| job                   | 工作流    | 跑什么                                                                                  | 为什么单独一条                  |
-| --------------------- | --------- | --------------------------------------------------------------------------------------- | ------------------------------- |
-| `Typecheck and build` | `CI`      | typecheck → format:check → lint → 单元/契约测试 → （tag 时）生产构建与产物上传 → 端到端 | 前端与浏览器侧的门              |
-| `Rust build`          | `CI`      | 格式 → 两种 feature 形状的 clippy 与测试（Linux）                                       | 原生侧在非 Windows 上也要有人编 |
-| `Windows build`       | `CI`      | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到 |
-| `Workflow syntax`     | `CI lint` | actionlint：语法、表达式类型、`needs`、runner 标签、action 入参（顺带 shellcheck）      | 工作流文件自己的门              |
-| `Workflow security`   | `CI lint` | zizmor：模板注入、危险触发器、权限过大、版本没钉住、镜像没钉 digest                     | 工作流文件自己的门              |
+| job                   | 工作流 | 跑什么                                                                                  | 为什么单独一条                  |
+| --------------------- | ------ | --------------------------------------------------------------------------------------- | ------------------------------- |
+| `Typecheck and build` | `CI`   | typecheck → format:check → lint → 单元/契约测试 → （tag 时）生产构建与产物上传 → 端到端 | 前端与浏览器侧的门              |
+| `Rust build`          | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（Linux）                                       | 原生侧在非 Windows 上也要有人编 |
+| `Rust build macOS`    | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（macOS）                                       | macOS 那一列原先只在开发机上验  |
+| `Windows build`       | `CI`   | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到 |
 
-工作流文件自己另有一条工作流查（见下文"工作流自身的门"）⇒ ⇒ **它那两条也是必需检查** ✓ ⇒⇒ 五个 context 与 [ruleset](../.github/ruleset.json) 里那五个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒ ⇒⇒
+⇒ ⇒ 四个 context 与 [ruleset](../.github/ruleset.json) 里那四个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒ ⇒⇒
 
 当前仓库没有测试脚本/测试文件，也没有 ESLint/格式检查配置，因此本工作流不宣称覆盖测试、代码风格、浏览器、离线或打印验收。接入相应工具后再增加独立检查，不使用“没有测试也通过”的占位步骤。依赖、源码及已有 lint 脚本保持原样。
 
-可在 GitHub 分支保护中把上面那五条 job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒ ⇒ 见下文"分支保护"节 ✓）。
+可在 GitHub 分支保护中把上面那六条 job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒ ⇒ 见下文"分支保护"节 ✓）。
 
 ## 版本与发版
 
@@ -126,48 +125,14 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 
 本地对应命令：`bun run check:rust`（工具链核对 → 格式 → 两种 feature 形状的测试与 lint）。约 15 秒。
 
-## 工作流自身的门
+## 工作流自身的检查（本地门，不是 CI 门）
 
-工作流文件决定“什么会被执行、什么被发布”，它们自己也要有人看 ⇒ ⇒ 单独一条工作流（`.github/workflows/ci-lint.yml`）查它们：
+工作流文件决定"什么会被执行、什么被发布"，它们自己也要有人看 ⇒ ⇒ **这件事现在由本地门做** ⇒ ⇒
 
-| 工具              | 查什么                                                                                               | 为什么是它                                            |
-| ----------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| actionlint 1.7.12 | 语法、表达式类型、`needs` 依赖、runner 标签、action 入参；它会顺带用 shellcheck 查 `run:` 里的 shell | 这些错了 GitHub 要到跑的时候才报 ⇒ ⇒ 那时候已经晚了   |
-| zizmor v0.9.2     | 模板注入、危险的触发器、权限过大、版本没钉住、镜像没钉 digest                                        | 这些是“能被人利用的形状” ⇒ ⇒ 静态查一遍比出事再查便宜 |
+**为什么它不在 CI 里** ✓ ⇒ ⇒ 那条工作流（actionlint + zizmor）**依赖在线服务** ⇒ ⇒ zizmor 的在线审计要打 GitHub API ⇒ ⇒ actionlint 的发布件要在运行时下载 ⇒ ⇒ ⇒⇒ **网络一抖，这道门就跑不了** ⇒ ⇒ ⇒⇒ 而一道"有时跑不了"的门比没有门更糟（它给的是虚假的安全感 ⇒ ⇒）⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+⇒ ⇒ ⇒⇒ **工作流文件改完，本地跑一遍** ✓ ⇒ ⇒ 工具见[工作流自身的门：怎么用](development/workflow-lint.md) ✓ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
-**两条都钉住版本**：actionlint 直接取发布件并核对 SHA256（**不用 Docker** ⇒ ⇒ 不依赖镜像 tag ⇒ ⇒ 钉的是字节）；zizmor 的 action 钉在 commit 上。zizmor 的 **persona 是 pedantic** ⇒ ⇒ 与本地那一条一致 ⇒ ⇒ 两边看的必须是同一批 finding。
-
-**怎么用、哪些坑**：见[工作流自身的门：怎么用](development/workflow-lint.md)（本地怎么跑、忽略注释必须同行、版本与校验和怎么升、缓存为什么不能留）。
-
-**这一轮修掉的（见[故障档案](ci-incidents.md) CI-14）**：三处 setup-bun 开了缓存 ⇒ ⇒ runner 缓存跨分支共享 ⇒ ⇒ 一次投毒能让后面的构建拿到被换过的 bun ⇒ ⇒ tag 构建会把产物发出去 ⇒ ⇒ 那条路不能留 ⇒ ⇒ 三处都改成 `no-cache: true`；一处把矩阵值展开进了命令行 ⇒ ⇒ 改成走环境变量。
-
-**没有加的，以及为什么**：
-
-- **ShellCheck / shfmt / hadolint / checkmake / cmake-lint**：仓库里没有独立的 `.sh`、Dockerfile、Makefile 或 CMake 文件 ⇒ ⇒ 没有对象。`run:` 里的 shell 由 actionlint 的 shellcheck 集成覆盖 ✓。
-- **yamllint**：只管缩进与重复键，信号弱；TS/JSON 的格式由 oxfmt 管，YAML 的排版靠 review。
-- **pinact / ratchet**：仓库里每个 `uses:` 已经是 commit SHA ⇒ ⇒ pinact 无事可做；那些 SHA 的更新交给 [Dependabot](../.github/dependabot.yml)（`github-actions` 生态，每周一次）。
-
-**分支保护已经设了**（2026-11-30）：仓库级 ruleset **`CI required`**（id `28365799`）⇒ ⇒ `enforcement: active` ⇒ ⇒ 只作用于 `refs/heads/main` ⇒ ⇒ **五个 job 全是必需检查**（`Typecheck and build`、`Rust build`、`Windows build`、`Workflow syntax`、`Workflow security`）⇒ ⇒ `strict`（合并前分支要与 `main` 同步）⇒ ⇒ `bypass_actors` 为空（**没有人能绕过** ⇒ ⇒ 含管理员 ⇒ ⇒ 一条会被跳过的门比没有门更糟 ⇒ ⇒ 那正是要挡的）⇒ ⇒ ⇒⇒ 所以不留后门 ✓。
-
-**它带来的后果，先知道再用**：
-
-- **直接 push 到 `main` 会被拒**（必需检查在那个 commit 上还没跑过）⇒ ⇒ **`main` 的合并走 PR** ⇒ ⇒ PR 头上五个 job 都会跑（`pull_request` 触发 ✓）⇒ ⇒ 齐了才能合 ✓。
-  - **这是有意的**（2026-11-30 定）⇒ ⇒ 以后要放开"直接 push `main`"，办法是给规则加一个 admin bypass（`bypass_actors: [{actor_type: "RepositoryRole", role: "admin"}]` ⇒ ⇒ 管理员可绕过 ✓）⇒ ⇒ ⇒⇒ 但那等于**门可以被管理员跳过** ⇒ ⇒ 那正是 CI-15 记的"一条会被跳过的门比没有门更糟"⇒ ⇒ ⇒⇒ **先不放** ⇒ ⇒ 真的需要时再放 ⇒ ⇒ 放的那一刻记得把这里改成"已放开" ✓。
-- **工作分支 `architecture-refactor` 刻意不在规则里** ⇒ ⇒ 它要的就是"直接 push"（agent 那一轮就是直接推它 ✓）⇒ ⇒ 把它放进去会把那条路堵死 ⇒ ⇒ ⇒⇒ 要保护它 ⇒ ⇒ 得给一条 admin bypass ⇒ ⇒ 那就把"必需检查"变成了"可以跳过" ⇒ ⇒ 所以不保护它 ✓ ⇒ ⇒ 保护的是**落地的那条分支** ✓。
-- `main` 当前的头（`fae4376`）只跑过 `Typecheck and build` 一个（另外四个 job 是之后才加的）⇒ ⇒ 所以它现在**不满足**这条规则 ⇒ ⇒ 那正是保护刚生效时的正常状态 ⇒ ⇒ 下一次 PR 合并后五个就齐了 ✓。
-
-**这份定义在仓库里**：[.github/ruleset.json](../.github/ruleset.json) ⇒ ⇒ 那是**唯一的一份** ⇒ ⇒ 改它，然后把它应用到 GitHub：
-
-```sh
-# 改 .github/ruleset.json 之后：
-gh api --method PUT repos/Lazyn0tBug/Marklflow/rulesets/28365799 --input .github/ruleset.json
-```
-
-**它与 job 名绑在一起 ⇒ ⇒ 有人盯着** ⇒ ⇒ [tests/unit/verification-gates.test.ts](../tests/unit/verification-gates.test.ts) 里那两条测试把**必需检查的清单**与**两个工作流里的 job 显示名**钉在一起 ⇒ ⇒ 改了一个 job 名而没改这里 ⇒ ⇒ **本地就红** ✓ ⇒ ⇒ ⇒⇒ 不用等 GitHub 静默不匹配才发现 ✓ ⇒ ⇒ 那条测试也钉住了"只保护 `main`"与"没有人能绕过"这两条决定 ✓ ⇒ ⇒ 要改它们 ⇒ ⇒ 改的时候把理由写进 [docs/ci.md](ci.md) ✓。
-
-**查与撤**：`gh api repos/Lazyn0tBug/Marklflow/rulesets` ⇒ 看生效的那条；`gh api --method DELETE repos/Lazyn0tBug/Marklflow/rulesets/28365799` ⇒ 撤掉（**撤之前想清楚**：撤掉之后那几条 job 又可以被跳过了 ⇒ ⇒ 那正是 CI-15 记的那件事 ✓）。
-
-**这一层的漂移有意不查** ⇒ ⇒ 仓库里这份与 GitHub 上那份可能不一致（谁在 UI 上改过，仓库不知道）⇒ ⇒ 那要不要加一条"比对两边"的检查？⇒ ⇒ **不要** ⇒ ⇒ 那条检查只能靠再加一条检查来证伪 ⇒ ⇒ 无限递归 ⇒ ⇒ 最后一件也没证着 ⇒ ⇒ 见[故障档案](ci-incidents.md) 的元规则 7 ✓ ⇒ ⇒ ⇒⇒ **停在这里**：改 ruleset 时**人肉应用一次**（上面那条 `gh api --method PUT … --input .github/ruleset.json` ✓）⇒ ⇒ 那一次动作本身就是证据 ✓ ⇒ ⇒ 而"必需检查的名字与 job 名对不上"那一层**是查了的** ⇒ ⇒ 由 `tests/unit/verification-gates.test.ts` 那两条测试管着 ✓ ⇒ ⇒ 那才是真正会咬人的那一处 ✓。
+⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
 ## 普通 HTTP 兼容性回归（0.9.1 之后）
 

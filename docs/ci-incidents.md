@@ -229,22 +229,22 @@
 
 **依据**：[src-tauri/src/files.rs](../src-tauri/src/files.rs) 的 `path_for_write` 与 `print_native_pdf_impl`；[平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md) §4.2；[设计原则](design/design-principles.md) §1.5。
 
-### CI-14 工作流文件自己没有任何门（已修）
+### CI-14 工作流文件自己没有任何门（**已修过一次，又撤了**）
 
-**现象**：`.github/workflows/` 里的文件决定“什么会被执行、什么被发布”，但**没有任何检查在看它们** ⇒ ⇒ 语法错、表达式类型错、runner 标签错、action 入参错 ⇒ ⇒ GitHub 要到跑的时候才报 ⇒ ⇒ 那时候已经晚了。
+**现象**：`.github/workflows/` 里的文件决定"什么会被执行、什么被发布"，但**没有任何检查在看它们** ⇒ ⇒ 语法错、表达式类型错、runner 标签错、action 入参错 ⇒ ⇒ GitHub 要到跑的时候才报 ⇒ ⇒ 那时候已经晚了。
 
 **原因**：门一直只建在"代码"上（typecheck、lint、测试、原生侧那几道）⇒ ⇒ 工作流是配置，不是代码 ⇒ ⇒ 于是没人给它建门。
 
-**修法**（2026-11-29）：
+**第一次修法**（2026-11-29）：新增 `.github/workflows/ci-lint.yml`：**actionlint**（语法、表达式类型、`needs`、runner 标签、action 入参；顺带用 shellcheck 查 `run:` 里的 shell）+ **zizmor**（模板注入、危险触发器、权限过大、版本没钉住）⇒ ⇒ 顺带修掉 zizmor 报出来的真问题：三处 setup-bun 开了缓存（runner 缓存跨分支共享 ⇒ ⇒ 一次投毒能让 tag 构建拿到被换过的 bun ⇒ ⇒ 产物会被发出去 ⇒ ⇒ 改成 `no-cache: true`）；一处把矩阵值展开进了命令行（改成走环境变量）⇒ ⇒ 用 `# zizmor: ignore[...]` 逐条记下**为什么不管** ⇒ ⇒ **忽略注释必须与目标同行** ⇒ ⇒ 放在上一行不生效 ⇒ ⇒ 理由写在别处 ✓ ⇒⇒
 
-- 新增 `.github/workflows/ci-lint.yml`：**actionlint**（语法、表达式类型、`needs`、runner 标签、action 入参；顺带用 shellcheck 查 `run:` 里的 shell）+ **zizmor**（模板注入、危险触发器、权限过大、版本没钉住）。
-- 两条都钉住版本：actionlint 直接取发布件并核对 SHA256（不用 Docker ⇒ ⇒ 钉的是字节）；zizmor 的 action 钉在 commit 上。
-- 顺带修掉 zizmor 报出来的真问题：三处 setup-bun 开了缓存（runner 缓存跨分支共享 ⇒ ⇒ 一次投毒能让 tag 构建拿到被换过的 bun ⇒ ⇒ 产物会被发出去 ⇒ ⇒ 改成 `no-cache: true`）；一处把矩阵值展开进了命令行（改成走环境变量）。
-- 用 `# zizmor: ignore[...]` 逐条记下**为什么不管**（例如钉住 Rust 工具链的 action 看着"多余"，其实正是要它钉版本）；**忽略注释必须与目标同行** ⇒ ⇒ 放在上一行不生效 ⇒ ⇒ 理由写在别处。
+**又撤了**（2026-11-30）：**那道门依赖在线服务** ⇒ ⇒ zizmor 的在线审计（`impostor-commit` ✓、`known-vulnerable-actions` ✓）要打 GitHub API ⇒ ⇒ actionlint 的发布件要在运行时下载 ⇒ ⇒ ⇒⇒ **网络一抖，这道门就跑不了** ⇒ ⇒ ⇒⇒ 而一道"有时跑不了"的门比没有门更糟（它给的是虚假的安全感 ⇒ ⇒）⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+⇒ ⇒ ⇒⇒ **所以撤掉的是"CI 上那道"** ⇒ ⇒ 工具本身留在**本地**（actionlint ✓）⇒ ⇒ 改工作流时本地跑一遍 ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
-**下次怎么早发现**：改工作流时那条门会响；本地也能跑（actionlint 与 zizmor 都是本地可执行文件 ⇒ ⇒ 不必等 CI ✓）。
+⇒ ⇒ ⇒⇒ **这一条没有"已修"** ⇒ ⇒ 因为**它现在仍是个缺口** ⇒ ⇒ 只是缺口从"没人查"变成"只有本地人查" ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
-**依据**：[.github/workflows/ci-lint.yml](../.github/workflows/ci-lint.yml)；[docs/ci.md](ci.md) 的"工作流自身的门"节。
+**下次怎么早发现**：改工作流时**本地跑一遍 actionlint**（见[工作流自身的门：怎么用](development/workflow-lint.md) ✓）⇒ ⇒ 别指望 CI 会替你查 ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+
+**依据**：[docs/ci.md](ci.md) 的"工作流自身的检查（本地门，不是 CI 门）"节；[工作流自身的门：怎么用](development/workflow-lint.md)。
 
 ### CI-15 新加的门，第一次跑就红（已修）
 
@@ -264,7 +264,7 @@
 - `Rust build` 装 Tauri 的系统依赖（`libwebkit2gtk-4.1-dev`、`libayatana-appindicator3-dev`、`librsvg2-dev`）⇒ ⇒ **只装编译要的** ⇒ ⇒ patchelf 与字体是打包才要的 ✓。
 - `.github/dependabot.yml` 排版 ✓ ⇒ ⇒ 且**本地改用整档 `bun run format:check`** ✓ ⇒ ⇒ 不再用子集冒充整档 ✓。
 
-**下次怎么早发现**：新加的工作流或门 ⇒ ⇒ **推送前先在本地把它跑一遍** ⇒ ⇒ actionlint 与 zizmor 本地可跑 ✓ ⇒ ⇒ 而**平台特有的那一半**（Linux 的系统依赖）本地跑不了 ⇒ ⇒ ⇒⇒ 那种只能靠第一次 CI ⇒ ⇒ ⇒⇒ **分支保护是那道保险** ⇒ ⇒ ⇒⇒ 它已于 2026-11-30 设上（ruleset `CI required` ✓ ⇒ ⇒ 五个 job 都是 `main` 的必需检查 ✓ ⇒ ⇒ 无人可绕过 ✓ ⇒ ⇒ 详见 [CI 说明](ci.md) 的"分支保护"节 ✓）。
+**下次怎么早发现**：新加的工作流或门 ⇒ ⇒ **推送前先在本地把它跑一遍** ⇒ ⇒ actionlint 本地可跑 ✓（zizmor 那条门已撤 ⇒ ⇒ 见 CI-14 ✓）⇒ ⇒ 而**平台特有的那一半**（Linux 的系统依赖）本地跑不了 ⇒ ⇒ ⇒⇒ 那种只能靠第一次 CI ⇒ ⇒ ⇒⇒ **分支保护是那道保险** ⇒ ⇒ ⇒⇒ 它已于 2026-11-30 设上（ruleset `CI required` ✓ ⇒ ⇒ 五个 job 都是 `main` 的必需检查 ✓ ⇒ ⇒ 无人可绕过 ✓ ⇒ ⇒ 详见 [CI 说明](ci.md) 的"分支保护"节 ✓）。
 
 **依据**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `Rust build` job；[.github/workflows/ci-lint.yml](../.github/workflows/ci-lint.yml)；运行 `46261782236`（主 CI）与 `46261782283`（CI lint）。
 

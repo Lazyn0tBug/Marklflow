@@ -5,7 +5,9 @@
   "bypass_actors": [],
   "conditions": {
     "ref_name": {
-      "include": ["refs/heads/main"],
+      "include": [
+        "refs/heads/main"
+      ],
       "exclude": []
     }
   },
@@ -14,11 +16,18 @@
       "type": "required_status_checks",
       "parameters": {
         "required_status_checks": [
-          {"context": "Typecheck and build"},
-          {"context": "Rust build"},
-          {"context": "Windows build"},
-          {"context": "Workflow syntax"},
-          {"context": "Workflow security"}
+          {
+            "context": "Typecheck and build"
+          },
+          {
+            "context": "Rust build"
+          },
+          {
+            "context": "Rust build macOS"
+          },
+          {
+            "context": "Windows build"
+          }
         ],
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false
