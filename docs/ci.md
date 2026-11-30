@@ -107,7 +107,46 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 - **yamllint**：只管缩进与重复键，信号弱；TS/JSON 的格式由 oxfmt 管，YAML 的排版靠 review。
 - **pinact / ratchet**：仓库里每个 `uses:` 已经是 commit SHA ⇒ ⇒ pinact 无事可做；那些 SHA 的更新交给 [Dependabot](../.github/dependabot.yml)（`github-actions` 生态，每周一次）。
 
-**GitHub 侧还欠一件事**：分支保护。当前 `architecture-refactor` 分支 **没有任何保护**（`Branch not protected`）⇒ ⇒ 上面几条 job 现在都不是“必需检查” ⇒ ⇒ 它们可以被跳过 ⇒ ⇒ 一条会被跳过的门比没有门更糟 ⇒ ⇒ 需要在仓库设置里把必需检查设成 Ruleset 或分支保护的必需状态检查（这一步只能在 GitHub 侧做）。
+**分支保护已经设了**（2026-11-30）：仓库级 ruleset **`CI required`**（id `28365799`）⇒ ⇒ `enforcement: active` ⇒ ⇒ 只作用于 `refs/heads/main` ⇒ ⇒ **五个 job 全是必需检查**（`Typecheck and build`、`Rust build`、`Windows build`、`Workflow syntax`、`Workflow security`）⇒ ⇒ `strict`（合并前分支要与 `main` 同步）⇒ ⇒ `bypass_actors` 为空（**没有人能绕过** ⇒ ⇒ 含管理员 ⇒ ⇒ 一条会被跳过的门比没有门更糟 ⇒ ⇒ 那正是要挡的）⇒ ⇒ ⇒⇒ 所以不留后门 ✓。
+
+**它带来的后果，先知道再用**：
+
+- **直接 push 到 `main` 会被拒**（必需检查在那个 commit 上还没跑过）⇒ ⇒ **`main` 的合并走 PR** ⇒ ⇒ PR 头上五个 job 都会跑（`pull_request` 触发 ✓）⇒ ⇒ 齐了才能合 ✓。
+  - **这是有意的**（2026-11-30 定）⇒ ⇒ 以后要放开"直接 push `main`"，办法是给规则加一个 admin bypass（`bypass_actors: [{actor_type: "RepositoryRole", role: "admin"}]` ⇒ ⇒ 管理员可绕过 ✓）⇒ ⇒ ⇒⇒ 但那等于**门可以被管理员跳过** ⇒ ⇒ 那正是 CI-15 记的"一条会被跳过的门比没有门更糟"⇒ ⇒ ⇒⇒ **先不放** ⇒ ⇒ 真的需要时再放 ⇒ ⇒ 放的那一刻记得把这里改成"已放开" ✓。
+- **工作分支 `architecture-refactor` 刻意不在规则里** ⇒ ⇒ 它要的就是"直接 push"（agent 那一轮就是直接推它 ✓）⇒ ⇒ 把它放进去会把那条路堵死 ⇒ ⇒ ⇒⇒ 要保护它 ⇒ ⇒ 得给一条 admin bypass ⇒ ⇒ 那就把"必需检查"变成了"可以跳过" ⇒ ⇒ 所以不保护它 ✓ ⇒ ⇒ 保护的是**落地的那条分支** ✓。
+- `main` 当前的头（`fae4376`）只跑过 `Typecheck and build` 一个（另外四个 job 是之后才加的）⇒ ⇒ 所以它现在**不满足**这条规则 ⇒ ⇒ 那正是保护刚生效时的正常状态 ⇒ ⇒ 下一次 PR 合并后五个就齐了 ✓。
+
+**这份定义长这样**（可复现；改的时候两条一起改 ⇒ ⇒ check 名字对不上时 ruleset **静默不匹配** ⇒ ⇒ 门形同虚设）：
+
+```sh
+gh api --method POST repos/Lazyn0tBug/Marklflow/rulesets --input - <<'JSON'
+{
+  "name": "CI required",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "required_status_checks": [
+          {"context": "Typecheck and build"},
+          {"context": "Rust build"},
+          {"context": "Windows build"},
+          {"context": "Workflow syntax"},
+          {"context": "Workflow security"}
+        ],
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false
+      }
+    }
+  ]
+}
+JSON
+```
+
+**查与撤**：`gh api repos/Lazyn0tBug/Marklflow/rulesets` ⇒ 看生效的那条；`gh api --method DELETE repos/Lazyn0tBug/Marklflow/rulesets/28365799` ⇒ 撤掉（**撤之前想清楚**：撤掉之后那几条 job 又可以被跳过了 ⇒ ⇒ 那正是 CI-15 记的那件事 ✓）。
 
 ## 普通 HTTP 兼容性回归（0.9.1 之后）
 
