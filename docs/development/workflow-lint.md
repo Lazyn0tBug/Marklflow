@@ -78,14 +78,32 @@ actionlint 钉版本、zizmor 的 action 钉 commit、**zizmor 的 CLI 也钉版
 ### 2.8 Dependabot 只管 github-actions
 
 那些 action 的 SHA 由 [Dependabot](../../.github/dependabot.yml) 更新（每周一次）⇒ ⇒
-JS 依赖（`bun.lock`）**不在其中** ⇒ ⇒ 那一件事要单独定 ⇒ ⇒ 别让一个不确定的生态混进这条已经确定的。
+JS 依赖（`bun.lock`）**不在其中**⇒ ⇒ 那一件事要单独定 ⇒ ⇒ 别让一个不确定的生态混进这条已经确定的。
+
+### 2.9 钉 SHA 要挑"在默认分支历史里"的那个
+
+zizmor 的 `impostor-commit` 问的是"**这个提交在这个仓库的历史里吗**"⇒ ⇒
+不是"这个提交还在不在"⇒ ⇒ 两个是不同的问题 ⇒ ⇒
+（`gh api repos/<owner>/<repo>/commits/<sha>` 查得到它 ⇔ zizmor 仍然判它不属于 ⇒ ⇒ 这种组合不矛盾 ✓。）
+
+**为什么会踩到**：上游把某条分支**重写过**（那条线的旧头落到历史之外 ⇒ ⇒ `compare` 显示 `diverged` ✓）⇒ ⇒
+拿旧 SHA 钉住 ⇒ ⇒ 提交对象还在 ⇒ ⇒ 但它不在默认分支的历史里 ⇒ ⇒ 红。
+
+**怎么挑**：`gh api repos/<owner>/<repo>/compare/<sha>...<默认分支>` ⇒ ⇒
+状态是 `identical` 或 `behind` ⇒ ⇒ 在历史里 ✓ ⇒ ⇒ `diverged` ⇒ ⇒ 那条线被重写过 ⇒ ⇒ **换默认分支的头** ✓。
+
+**有的 action 一个 tag 都没有**（`dtolnay/rust-toolchain` 只有一个 `v1` ✓）⇒ ⇒
+任何 SHA 钉法都触发 `stale-action-refs` ⇒ ⇒ 这一条在它身上恒成立 ⇒ ⇒ 放过并写理由 ✓。
 
 ## 3. 报了一个 finding 怎么办
 
 1. **先读它指的是什么** —— 输出就是诊断证据（见[故障档案](../ci-incidents.md) 的元规则 2）。
 2. **是真问题** ⇒ 修：格式、注入、权限、钉住、缓存。
-3. **是本仓库的有意决定** ⇒ 用 `# zizmor: ignore[audit]` 同行标注 ⇒ ⇒ **理由必须写在旁边** ⇒ ⇒
+3. **是本仓库的有意决定** ⇒ 用 `# zizmor: ignore[audit]` 标注 ⇒ ⇒ **理由必须写在旁边** ⇒ ⇒
    半年后的人看得懂为什么 ⇒ ⇒ 理由也进版本历史 ⇒ ⇒ 不是藏在脑子里。
+   ⇒ ⇒ **注释要写在 step 里面**（`uses:` 那一行的**前一行** ✓）⇒ ⇒
+   写在 `- uses:` 之前（也就是 step 外面）⇒ ⇒ **不生效** ✓ ⇒ ⇒
+   **一条注释只管一条 audit** ⇒ ⇒ 逗号连写（`ignore[a, b]`）也不生效 ✓ ⇒ ⇒ 要管两条就写两行 ✓。
 4. **改完本地跑一遍两个工具** ⇒ ⇒ 两边都干净才算干净 ⇒ ⇒ 再推。
 
 ## 4. 这道门查不到的东西

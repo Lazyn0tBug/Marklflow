@@ -64,9 +64,14 @@ jobs:
 
       - name: Install the validated Rust toolchain
         # zizmor: ignore[superfluous-actions]
+        # zizmor: ignore[stale-action-refs]
         # **要的就是它钉住版本** ✓：runner 预装的 Rust 不是钉住的那个 ✓ ⇒ ⇒
         # lint 集合跟编译器走 ⇒ ⇒ 两边不是同一道门 ✓（见 CI-7 ✓）。
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable action, explicit toolchain
+        # **它一个 tag 都没有** ✓ ⇒ ⇒ 任何 SHA 钉法都触发「SHA 不指向 tag」这一条 ✓
+        # ⇒ ⇒ 这条在这里不成立 ⇒ ⇒ 放过 ✓（见 CI-16 ✓）。
+        # **订在 `master` 那条线上** ✓：那个 action 的说明写着「显式给 `toolchain` 入参时用 @master」✓
+        # ⇒ ⇒ 那一版把 `toolchain` 标成必填 ✓ ⇒ ⇒ 漏写就红 ✓ ⇒ ⇒ 不会悄悄装成 stable ✓。
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
         with:
           toolchain: '1.94.0'
           targets: ${{ matrix.rust_targets }}

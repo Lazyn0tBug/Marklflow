@@ -255,16 +255,20 @@ pub fn config() -> &'static Config {
 ///
 /// 绝对路径原样用 ✓；相对路径挂在当前目录下 ✓。
 ///
-/// **只有探针与 Windows 的静默打印用得到** ✓（受控样本与打印目标 ✓）——
+/// **只有探针用得到** ✓（受控样本与打印目标 ✓）——
 /// 默认构建里没人调 ✓，故此处按形状标 `expect(dead_code)` ✓。
 /// **用 `expect` 不用 `allow`** ✓：理由一旦不成立 ⇒ ⇒ 它自己报未兑现 ✓。
 ///
-/// **条件里必须带上平台** ✓：Windows 的打印路径也要它 ✓ ⇒ ⇒ 只有
-///「非 Windows + 无探针特性 + 非测试构建」这一种形状里它才是死的 ✓ ⇒ ⇒
-/// 少写一维 ⇒ ⇒ 在别的形状里未兑现 ⇒ ⇒ 构建失败 ✓（本轮踩过一次 ✓）。
+/// **条件里只有两维** ✓：使用者（探针特性 ✓）与测试 ✓ ⇒ ⇒
+/// 「无探针特性 + 非测试构建」这一一种形状里它才是死的 ✓ ⇒ ⇒
+/// 少写一维 ⇒ ⇒ 在别的形状里未兑现 ⇒ ⇒ 构建失败 ✓（本轮踩过两次 ✓）。
+///
+/// **平台不是一维** ✓：Windows 的打印路径**不**用它 ✓（它自己按绝对路径走 ✓）
+/// ⇒ ⇒ 把平台写进条件 ⇒ ⇒ 恰好在 Windows 上把「死的」那一维关掉 ✓
+/// ⇒ ⇒ Windows 默认构建里它就是死的却没人放过 ⇒ ⇒ 构建失败 ✓（本轮踩过一次 ✓）。
 #[cfg_attr(
-    not(any(test, target_os = "windows", feature = "pdf-probe")),
-    expect(dead_code, reason = "只有探针构建与 Windows 的静默打印用得到")
+    not(any(test, feature = "pdf-probe")),
+    expect(dead_code, reason = "只有探针构建用得到")
 )]
 pub fn resolve(cwd: &Path, value: &str) -> PathBuf {
     let path = Path::new(value);

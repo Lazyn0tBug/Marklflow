@@ -362,11 +362,11 @@ static PROBE_INSTANCES: OnceLock<std::sync::Mutex<Vec<crate::source_guard::Ident
 /// 登记一个原生实际创建的探针输出实例。
 ///
 /// 只有 pdf-probe 构建会真正登记；页面不能自报身份获得允许。
-/// **Windows 的静默打印也登记** ✓ ⇒ ⇒ 条件里必须带上平台 ✓ ⇒ ⇒
-/// 只有「非 Windows + 无探针特性」这一种形状里它才是死的 ✓。
+/// **使用者只有探针那一处** ✓（`probe.rs` ✓）⇒ ⇒
+/// 条件里只有「有没有探针特性」这一维 ✓ ⇒ ⇒ 无探针特性的形状里它就是死的 ✓。
 #[cfg_attr(
-    not(any(target_os = "windows", feature = "pdf-probe")),
-    expect(dead_code, reason = "只有探针构建与 Windows 的静默打印会登记探针实例")
+    not(feature = "pdf-probe"),
+    expect(dead_code, reason = "只有探针构建会登记探针实例")
 )]
 pub fn register_probe_instance(identity: &crate::source_guard::Identity) {
     #[cfg(feature = "pdf-probe")]
@@ -1613,11 +1613,11 @@ pub fn command_span(
 }
 
 /// 探针装配的 span：根 span 的直接子。
-/// **Windows 的静默打印也用它** ✓ ⇒ ⇒ 条件里必须带上平台 ✓ ⇒ ⇒
-/// 只有「非 Windows + 无探针特性」这一种形状里它才是死的 ✓。
+/// **使用者只有探针那一处** ✓（`probe.rs` ✓）⇒ ⇒
+/// 条件里只有「有没有探针特性」这一维 ✓ ⇒ ⇒ 无探针特性的形状里它就是死的 ✓。
 #[cfg_attr(
-    not(any(target_os = "windows", feature = "pdf-probe")),
-    expect(dead_code, reason = "只有探针构建与 Windows 的静默打印会装配探针 span")
+    not(feature = "pdf-probe"),
+    expect(dead_code, reason = "只有探针构建会装配探针 span")
 )]
 pub fn probe_span() -> tracing::Span {
     run_span().in_scope(|| tracing::info_span!("probe"))
