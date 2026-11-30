@@ -19,9 +19,9 @@
 - 修复同环境没有`crypto.subtle`时图片资产哈希/导入导出失败：优先原生SHA-256，缺失时使用已有hash.js依赖的SHA-256兼容路径。
 - 增加API缺失单测与真实非安全HTTP来源的预览、公式、图片导出、哈希和重导入回归。已发布0.9.1标签保持不变，修复位于html分支后续提交。
 
-## [0.9.9-pre1] - 2026-11-30
+## [0.9.9] - 2026-11-30
 
-架构重构分支 `architecture-refactor` 的**首个预发布标签** ⇒ ⇒ **它验的是 tag 构建路径，不是发布**：tag 只触发构建与产物上传（tauri-action 不带 release 入参 ⇒ ⇒ 不发 Release ⇒ ⇒ 许可清单与校验值不在这条路径里 ⇒ ⇒ 见设计文档 §发布内容）⇒ ⇒ 应用内版本与标签同为 `0.9.9-pre1` ⇒ ⇒ 产物名带 `MarkFlow_0.9.9-pre1_…` ✓。
+架构重构分支 `architecture-refactor` 上的**第一个标签** ⇒ ⇒ **它触发的是构建路径，不是发布**：tag 只让 CI 产出并上传产物（tauri-action 不带 release 入参 ⇒ ⇒ 不发 GitHub Release ⇒ ⇒ 许可清单与校验值不在这条路径上 ⇒ ⇒ 见设计文档的发布内容要求）⇒ ⇒ 产物按提交 SHA 归档、保存 14 天 ⇒ ⇒ ⇒⇒ 应用内版本与标签同为 `0.9.9` ⇒ ⇒ 产物名带 `MarkFlow_0.9.9_…` ✓。
 
 ### 工程与可靠性
 
@@ -31,6 +31,10 @@
 - CI 补上 Linux 原生构建、Windows 默认构建 lint、工作流自身的门（actionlint + zizmor）⇒ ⇒ 工作流文件自己也有人看 ✓。
 - 分支保护（ruleset `CI required`）⇒ ⇒ 五条 job 是 `main` 的必需检查 ⇒ ⇒ 无人可绕过 ⇒ ⇒ 一条会被跳过的门比没有门更糟 ⇒ ⇒ 所以不留后门 ✓。
 - 故障档案补到 CI-16 ⇒ ⇒ 每条写清现象/原因/修法/下次怎么早发现 ⇒ ⇒ 含"上一轮说验过了、这次却红了"那条（结论建立在猜测上 ⇒ ⇒ 本地只跑一种形状）✓。
+
+### 版本
+
+- 加一条**版本门**（[scripts/check-version.ts](../scripts/check-version.ts)）：几处版本必须相等 ⇒ ⇒ CHANGELOG 必须有当前版本那一节 ⇒ ⇒ **版本号要满足 MSI 的预约束** ⇒ ⇒ ⇒⇒ 预发布标识必须是纯数字且 ≤ 65535 ⇒ ⇒（Windows Installer 的 `ProductVersion` 是四段数字 ⇒ ⇒ tauri 把预发布号放进第四段 ⇒ ⇒ `0.9.9-pre1` 打不出 MSI ⇒ ⇒）⇒ ⇒ 这一条在推 tag 之前就能看出来 ⇒ ⇒ 不用等三个平台的 runner 跑完才发现 ✓。
 
 ## [0.9.1] - 2026-10-25
 
@@ -70,6 +74,6 @@
 - 基线提交：`fae43767c2fc5f4d0957b0c610f573e2bfda661f`。
 - 本节为已有标签的追溯记录，不将当时实现视为1.0正式验收完成。
 
-[0.9.9-pre1]: https://github.com/Lazyn0tBug/Marklflow/compare/0.9.8...0.9.9-pre1
+[0.9.9]: https://github.com/Lazyn0tBug/Marklflow/compare/0.9.8...0.9.9
 [0.9.1]: https://github.com/Lazyn0tBug/Marklflow/compare/0.9...0.9.1
 [0.9]: https://github.com/Lazyn0tBug/Marklflow/tree/0.9

@@ -1,6 +1,6 @@
 {
   "name": "react-example",
-  "version": "0.9.9-pre1",
+  "version": "0.9.9",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "bun run check:source && bun run check:boundaries && bun run check:native && bun run check:commands && bun run check:vocabulary && oxlint --deny-warnings .",
+    "lint": "bun run check:source && bun run check:boundaries && bun run check:native && bun run check:commands && bun run check:vocabulary && bun run check:version && oxlint --deny-warnings .",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test:unit": "vitest run",
@@ -29,7 +29,8 @@
     "check:architecture-baseline": "bun scripts/check-architecture-baseline.ts",
     "check:build-fresh": "bun scripts/check-fresh-build.ts",
     "check:toolchain": "bun scripts/check-toolchain.ts",
-    "check:windows": "bun scripts/check-windows-com.ts"
+    "check:windows": "bun scripts/check-windows-com.ts",
+    "check:version": "bun scripts/check-version.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

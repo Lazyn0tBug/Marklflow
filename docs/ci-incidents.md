@@ -50,6 +50,7 @@
 | 改了工作流，坏掉的地方没有任何人发现       | 工作流文件自己就没有门           | CI-14 |
 | 新加的门，第一次跑就红                     | 第一次跑就是第一次验             | CI-15 |
 | 上轮说"验过了"，这次却红了                 | 那个结论是猜的，或本地跑的是子集 | CI-16 |
+| 第一次跑 tag 路径，Windows 打包才红        | 版本号撞上打包器的约定           | CI-17 |
 
 ## 逐条
 
@@ -107,7 +108,7 @@
 
 **原因**：oxlint 不是一档门，它是 `lint` 里的一个子项，挑它等于把另外几道检查一起挑掉。
 
-**修法**：`lint` 是由 `check:source`、`check:boundaries`、`check:native`、`check:commands`、`check:vocabulary` 与 oxlint 组成的档内节点，整道跑，不按需挑。
+**修法**：`lint` 是由 `check:source`、`check:boundaries`、`check:native`、`check:commands`、`check:vocabulary`、`check:version` 与 oxlint 组成的档内节点，整道跑，不按需挑。
 
 **下次怎么早发现**：这串顺序由 `tests/unit/verification-gates.test.ts` 钉住；改了 `package.json` 的脚本就重跑那个测试。
 
@@ -308,6 +309,31 @@
 **下次怎么早发现**：写 `expect`/`allow` 条件之前 ⇒ ⇒ 先把**使用者**列出来（谁引用它、那个引用在什么条件下成立 ✓）⇒ ⇒ 别从"它大概在某个平台上被用"开始 ⇒ ⇒ 而**一条恒定只跑一种形状的检查，答不了别的形状的问题** ⇒ ⇒ 报"验过了"之前先问"验的是哪几种形状" ⇒ ⇒ 而钉 action 的 SHA 时 ⇒ ⇒ 挑**在默认分支历史里**的那个 ⇒ ⇒ 不挑"提交还存在"的那个 ✓ ⇒ ⇒ 而**本地那条命令扫的对象要与 CI 同一档** ⇒ ⇒ 子集不算 ✓。
 
 **依据**：运行 `46271274631` 与 `46271274663`（第一轮）、`46339229930`（第二轮）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging.rs](../src-tauri/src/logging.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[.github/dependabot.yml](../.github/dependabot.yml) 的冷却期；[Rust 判据](development/rust-feature-criteria.md) §4；[工作流自身的门](development/workflow-lint.md) §1、§2.1、§2.9。
+
+### CI-17 第一次跑 tag 路径，就撞上一个从没被验过的约束（已修）
+
+**现象**（2026-11-30 推 tag `0.9.9-pre1` 后，运行 `46349666651`）：`Build Tauri Desktop` 里 macOS ✓、Linux ✓，**Windows ✗** ⇒ ⇒ 失败在 `Build platform bundles` ⇒ ⇒ 日志原文：
+
+```
+optional pre-release identifier in app version must be numeric-only
+and cannot be greater than 65535 for msi target
+```
+
+⇒ ⇒ 应用在 Windows 上**编译成了**（`Built application at: …markflow.exe` ✓）⇒ ⇒ 失败在**打包**那一步 ⇒ ⇒ ⇒⇒ 不是代码问题，是版本号与打包器的一个约定 ✓。
+
+**原因**：Windows Installer 的 `ProductVersion` 是**四段数字**（major.minor.patch.第四段 ✓）⇒ ⇒ tauri 把**预发布号塞进第四段** ⇒ ⇒ 所以预发布标识必须是**纯数字且 ≤ 65535** ⇒ ⇒ `pre1` 不是数字 ⇒ ⇒ ⇒⇒ MSI 打不出来 ⇒ ⇒（NSIS 那条路只用 major.minor.patch ⇒ ⇒ 宽容 ✓ ⇒ ⇒ 但交付物里有 MSI ⇒ ⇒ ⇒⇒ 约束落在**版本号**上，不是落在"哪个 bundler"上 ✓）。
+
+⇒ ⇒ **为什么以前没撞上**：历史那些 tag（`0.9.8-pre5` 等）它们 commit 里的**应用版本是 0.9.1**（不是自己的 tag 号 ✓）⇒ ⇒ MSI 看到的永远是 0.9.1 ⇒ ⇒ 永远没有预发布号 ⇒ ⇒ ⇒⇒ **版本与 tag 不一致，把这条约束一直掩盖着** ⇒ ⇒ ⇒⇒ 今天把两者对齐 ⇒ ⇒ 它第一次变成可见的失败 ✓ ⇒ ⇒ ⇒⇒ **一致性不是洁癖 ⇒ ⇒ 它让隐藏的约束显形** ✓。
+
+**修法**（2026-11-30）：
+
+- 标签用 `0.9.9`（纯版本号 ⇒ ⇒ MSI/NSIS 都装得下 ✓）⇒ ⇒ `0.9.9-pre1` 已删 ✓ ⇒ ⇒ tag 重推 ⇒ ⇒ 三个平台的桌面构建全过 ✓。
+- **把这条约束做成门**（不是靠记性）：[scripts/check-version.ts](../scripts/check-version.ts) 的 `check:version` ⇒ ⇒ 进 `lint` 那条链 ⇒ ⇒ 本地与 CI 同一档 ✓ ⇒ ⇒ ⇒⇒ **推 tag 之前就能看出来** ⇒ ⇒ 不用等三个平台的 runner 跑完才发现 ✓。
+- 门查三件事：**四处版本相等** ✓、**MSI 预约束** ✓、**CHANGELOG 有当前版本那一节** ✓ ⇒ ⇒ 三件都是"靠记性就会漏"的 ⇒ ⇒ 所以要有门 ✓。
+
+**下次怎么早发现**：版本号带预发布标识时 ⇒ ⇒ 只能是**纯数字**（`0.9.9-1` ✓ ⇒ ⇒ `0.9.9-pre1` ✗）⇒ ⇒ 门会拦 ✓ ⇒ ⇒ 而**改版本号时四处一起改**（`package.json` ✓、`src-tauri/Cargo.toml` ✓、`src-tauri/tauri.conf.json` ✓、`src-tauri/Cargo.lock` 根包 ✓）⇒ ⇒ `cargo --locked` 也会拦一次（锁文件与版本对不上 ⇒ ⇒ 直接拒绝 ✓）⇒ ⇒ ⇒⇒ 别绕过它 ✓。
+
+**依据**：运行 `46349666651`（Build Tauri Desktop）；tauri-bundler 的 `bundle/windows/msi/mod.rs` 的 `convert_version` ⇒ ⇒ 预发布号与构建元数据都要 `parse::<u64>()` 且 ≤ 65535 ✓ ⇒ ⇒ 第四段就是 MSI 的 `ProductVersion` ✓。
 
 ## 新增条目的规则
 
