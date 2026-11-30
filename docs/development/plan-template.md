@@ -128,7 +128,7 @@
 
 ## 3. 位置与命名
 
-- 路径：`docs/design/YYYY-MM-DD-<主题>-plan.md`（与现有命名一致）。
+- 路径：`docs/design/<主题>-plan-YYYY-MM-DD.md`（与现有命名一致）。
 - 是否入库、什么时候合并或退出，见[文档入库与生命周期指南](documentation-lifecycle.md)。
 - 一份计划文档**被别的文档取代时**，把状态改成"已被 X 取代"并留下链接，不要直接删。
 

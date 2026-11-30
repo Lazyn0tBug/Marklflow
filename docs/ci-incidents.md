@@ -264,9 +264,9 @@
 - `Rust build` 装 Tauri 的系统依赖（`libwebkit2gtk-4.1-dev`、`libayatana-appindicator3-dev`、`librsvg2-dev`）⇒ ⇒ **只装编译要的** ⇒ ⇒ patchelf 与字体是打包才要的 ✓。
 - `.github/dependabot.yml` 排版 ✓ ⇒ ⇒ 且**本地改用整档 `bun run format:check`** ✓ ⇒ ⇒ 不再用子集冒充整档 ✓。
 
-**下次怎么早发现**：新加的工作流或门 ⇒ ⇒ **推送前先在本地把它跑一遍** ⇒ ⇒ actionlint 本地可跑 ✓（zizmor 那条门已撤 ⇒ ⇒ 见 CI-14 ✓）⇒ ⇒ 而**平台特有的那一半**（Linux 的系统依赖）本地跑不了 ⇒ ⇒ ⇒⇒ 那种只能靠第一次 CI ⇒ ⇒ ⇒⇒ **分支保护是那道保险** ⇒ ⇒ ⇒⇒ 它已于 2026-11-30 设上（ruleset `CI required` ✓ ⇒ ⇒ 五个 job 都是 `main` 的必需检查 ✓ ⇒ ⇒ 无人可绕过 ✓ ⇒ ⇒ 详见 [CI 说明](ci.md) 的"分支保护"节 ✓）。
+**下次怎么早发现**：新加的工作流或门 ⇒ ⇒ **推送前先在本地把它跑一遍** ⇒ ⇒ actionlint 本地可跑 ✓（zizmor 那条门已撤 ⇒ ⇒ 见 CI-14 ✓）⇒ ⇒ 而**平台特有的那一半**（Linux 的系统依赖）本地跑不了 ⇒ ⇒ ⇒⇒ 那种只能靠第一次 CI ⇒ ⇒ ⇒⇒ **分支保护是那道保险** ⇒ ⇒ ⇒⇒ 它已于 2026-11-30 设上（ruleset `CI required` ✓ ⇒ ⇒ 四个 job 都是 `main` 的必需检查 ✓ ⇒ ⇒ 无人可绕过 ✓ ⇒ ⇒ 详见 [CI 说明](ci.md) 的"分支保护"节 ✓）。
 
-**依据**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `Rust build` job；[.github/workflows/ci-lint.yml](../.github/workflows/ci-lint.yml)；运行 `46261782236`（主 CI）与 `46261782283`（CI lint）。
+**依据**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `Rust build` job；[.github/workflows/ci.yml](../.github/workflows/ci.yml)（那条 `ci-lint.yml` 已于 2026-11-30 撤销 ⇒ ⇒ 见 CI-14 ✓）；运行 `46261782236`（主 CI）与 `46261782283`（CI lint）。
 
 ### CI-16 上一轮"验过了"的那句话，是猜的（已修）
 

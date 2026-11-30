@@ -22,18 +22,18 @@
 
 ## 2. 本仓库的地板与门
 
-| 项                     | 值                                                                         | 依据                                                       |
-| ---------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| edition                | `2021`                                                                     | [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml)         |
-| MSRV（`rust-version`） | `1.94`                                                                     | 同上                                                       |
-| 工具链                 | `1.94.0`（channel + clippy + rustfmt + Windows 目标）                      | [rust-toolchain.toml](../../rust-toolchain.toml)           |
-| clippy 的地板          | `msrv = "1.94"`                                                            | [src-tauri/clippy.toml](../../src-tauri/clippy.toml)       |
-| 依赖解析               | `resolver = "3"`（照 MSRV 选依赖）                                         | [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml)         |
-| 行尾                   | `newline_style = "Unix"`（格式门的结果与宿主机无关）                       | [src-tauri/rustfmt.toml](../../src-tauri/rustfmt.toml)     |
-| 默认关闭的 feature     | `pdf-probe`                                                                | [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml)         |
-| 本地原生档             | `bun run check:rust`：工具链核对 → 格式 → 两种 feature 形状各跑测试与 lint | [package.json](../../package.json)                         |
-| CI 的原生门            | `Rust build` job（Linux）与 `Windows build` job                            | [.github/workflows/ci.yml](../../.github/workflows/ci.yml) |
-| 平台专属代码的编译证据 | `scripts/check-windows-com.ts` 交叉检查夹具 + CI 的 Windows job            | 同上                                                       |
+| 项                     | 值                                                                                | 依据                                                       |
+| ---------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| edition                | `2021`                                                                            | [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml)         |
+| MSRV（`rust-version`） | `1.94`                                                                            | 同上                                                       |
+| 工具链                 | `1.94.0`（channel + clippy + rustfmt + Windows 目标）                             | [rust-toolchain.toml](../../rust-toolchain.toml)           |
+| clippy 的地板          | `msrv = "1.94"`                                                                   | [src-tauri/clippy.toml](../../src-tauri/clippy.toml)       |
+| 依赖解析               | `resolver = "3"`（照 MSRV 选依赖）                                                | [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml)         |
+| 行尾                   | `newline_style = "Unix"`（格式门的结果与宿主机无关）                              | [src-tauri/rustfmt.toml](../../src-tauri/rustfmt.toml)     |
+| 默认关闭的 feature     | `pdf-probe`                                                                       | [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml)         |
+| 本地原生档             | `bun run check:rust`：工具链核对 → 格式 → 两种 feature 形状各跑测试与 lint        | [package.json](../../package.json)                         |
+| CI 的原生门            | `Rust build`（Linux）✓、`Rust build macOS`（macOS）✓、`Windows build`（Windows）✓ | [.github/workflows/ci.yml](../../.github/workflows/ci.yml) |
+| 平台专属代码的编译证据 | `scripts/check-windows-com.ts` 交叉检查夹具 + CI 的 Windows job                   | 同上                                                       |
 
 **三个必须记住的约束**：
 
@@ -88,15 +88,17 @@
 
 ## 5. 明确不做
 
-| 不做                             | 理由                                                                                                                                                                                      |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 整体开 `clippy::pedantic`        | 量过：全开是 97 条告警，文档与风格类占大头（`doc_markdown` 11、`needless_pass_by_value` 15、`missing_panics_doc` 1、`too_many_lines` 1）⇒ 开了就把闸门的信号淹掉 ⇒ 只开"让写法更新"那一类 |
-| `clippy::needless_pass_by_value` | 按值传有时就是答案；这条 lint 会逼着改成按引用传 ⇒ 与本仓库自己的取舍打架                                                                                                                 |
-| 把 edition 升到 2024             | 量过：全仓只有 **2 处**嵌套 `if let`（let 链的落点）⇒ 换来的收益是一次 `if let` 临时值作用域的行为审计 ⇒ 不划算 ⇒ 等落点变多再搬                                                          |
-| 手写 `core::error::Error` 实现   | `NativeFailure` 的错误码是跨语言契约的一部分（[设计原则](../design/design-principles.md) §1.7）⇒ 手写一遍是降级                                                                           |
-| 引入第二个异步运行时             | Tauri 已带运行时；`src-tauri` 里再加一个只是多一份依赖与一份心智负担                                                                                                                      |
-| 为省一次克隆而混用 `Rc` / `Arc`  | 共享状态要么单线程内，要么走通道                                                                                                                                                          |
-| 用 `unsafe` 手写更快的路径       | 没有基准证明它是瓶颈之前，不换安全性                                                                                                                                                      |
+| 不做                                    | 理由                                                                                                                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 整体开 `clippy::pedantic`               | 量过：全开是 97 条告警，文档与风格类占大头（`doc_markdown` 11、`needless_pass_by_value` 15、`missing_panics_doc` 1、`too_many_lines` 1）⇒ 开了就把闸门的信号淹掉 ⇒ 只开"让写法更新"那一类 |
+| `clippy::needless_pass_by_value`        | 按值传有时就是答案；这条 lint 会逼着改成按引用传 ⇒ 与本仓库自己的取舍打架                                                                                                                 |
+| 把 edition 升到 2024                    | 量过：全仓只有 **2 处**嵌套 `if let`（let 链的落点）⇒ 换来的收益是一次 `if let` 临时值作用域的行为审计 ⇒ 不划算 ⇒ 等落点变多再搬                                                          |
+| 手写 `core::error::Error` 实现          | `NativeFailure` 的错误码是跨语言契约的一部分（[设计原则](../design/design-principles.md) §1.7）⇒ 手写一遍是降级                                                                           |
+| 引入第二个异步运行时                    | Tauri 已带运行时；`src-tauri` 里再加一个只是多一份依赖与一份心智负担                                                                                                                      |
+| 为省一次克隆而混用 `Rc` / `Arc`         | 共享状态要么单线程内，要么走通道                                                                                                                                                          |
+| `assert_matches!`（1.96）               | 高于当前地板 1.94 ⇒ 用它就要抬地板，而收益只在测试里 ⇒ 不划算                                                                                                                             |
+| `PathBuf::with_added_extension`（1.91） | 现有写法一样好读 ⇒ 不值得                                                                                                                                                                 |
+| 用 `unsafe` 手写更快的路径              | 没有基准证明它是瓶颈之前，不换安全性                                                                                                                                                      |
 
 ## 6. 引入一个新特性或依赖的流程
 
@@ -115,7 +117,7 @@
 | `PathBuf::with_added_extension`（1.91） | 现有写法一样好读 ⇒ 不值得                                     | 本文件 §5 |
 | `core::error::Error`                    | 判据 2 不满足 ⇒ 不做                                          | 本文件 §5 |
 
-新增条目按 §6 的流程走；结论写进 §3 或 §5，本表只留未定的。
+新增条目按 §6 的流程走；结论写进 §3 或 §5 ⇒ ⇒ 本表是**评估队列** ⇒ ⇒ 行里写的是**待重评的触发条件** ⇒ ⇒ 结论一旦定下来就搬进 §3 或 §5 ⇒ ⇒ ⇒⇒
 
 ## 8. 相关文档
 

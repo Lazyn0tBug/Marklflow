@@ -206,6 +206,7 @@ npm run lint
 | 核对平台支持、手动验收和未验事项 | [验收与支持导航](docs/README.md#验收与支持范围)                                       |
 | 判断文档是否入库、何时合并或退出 | [文档入库与生命周期指南](docs/development/documentation-lifecycle.md)                 |
 | 查已发布/历史变化                | [CHANGELOG](CHANGELOG.md)                                                             |
+| 参与这个仓库的协作               | [AGENTS.md](AGENTS.md)（审查与测试的做法 ✓）                                          |
 
 目标文档结构沿用现有目录，不在本轮移动文件：
 
@@ -255,4 +256,4 @@ Mermaid静态SVG封装已在0.9.1实现，接收方无需运行Mermaid引擎；�
 
 ## 📄 开源许可证 (License)
 
-本项目采用 [MIT License](LICENSE) 开源。欢迎自由使用、修改与二次分发。
+本项目采用 MIT License 开源。欢迎自由使用、修改与二次分发。（**LICENSE 文件尚未入库** ⇒⇒ 这条声明目前没有可指向的文本 ⇒⇒ 补文件是版权方的决定 ⇒⇒）

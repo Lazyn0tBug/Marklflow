@@ -6,7 +6,7 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 
 ## 触发与检查
 
-- 推送 main、所有目标分支的 Pull Request、手动 workflow_dispatch。
+- 推送 main / html / typescript-strict / architecture-refactor 四个分支、所有目标分支的 Pull Request、手动 workflow_dispatch（完整的触发清单见[分段模型](development/ci-script-model.md) §3 段 0 ✓）。
 - **只有 tag 会发布构建产物**：typecheck、lint、单元/契约测试、端到端测试在任何推送上都跑；生产构建（`vite build`）与产物上传只由 tag 触发。端到端测试在非 tag 时自己构建以供测试（`bun run test:e2e` 内含构建），但不发布任何产物。tag 命名沿用仓库现状（`0.9.1`、`0.9.8-pre2`，无 `v` 前缀）。
 - 桌面构建（`.github/workflows/tauri-build.yml`）同样只由 tag 触发：先跑同一套门禁（复用 ci.yml），再产出 macOS/Windows/Linux 三个平台的桌面包，按提交 SHA 上传，保存14天。
 - Ubuntu 24.04，Bun 1.4.2，15 分钟超时；同分支/PR 的旧运行由新运行取消。
@@ -42,7 +42,7 @@ Action 固定到官方仓库提交；默认只读权限，checkout 不持久化�
 
 当前仓库没有测试脚本/测试文件，也没有 ESLint/格式检查配置，因此本工作流不宣称覆盖测试、代码风格、浏览器、离线或打印验收。接入相应工具后再增加独立检查，不使用“没有测试也通过”的占位步骤。依赖、源码及已有 lint 脚本保持原样。
 
-可在 GitHub 分支保护中把上面那六条 job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒ ⇒ 见下文"分支保护"节 ✓）。
+可在 GitHub 分支保护中把上面那**四条** job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒ ⇒ 见本节"权限和范围" ✓ ⇒ ⇒ 定义在 [.github/ruleset.json](../.github/ruleset.json) ✓ ⇒ ⇒ 与那四个 context 一一对应 ✓ ⇒ ⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒ ⇒ 少一条就红 ✓ ⇒⇒）。
 
 ## 版本与发版
 
@@ -114,14 +114,15 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 
 ## 原生侧（Rust）的门
 
-原生侧的 crate 是 `src-tauri/`，它的门在两条 job 上：
+原生侧的 crate 是 `src-tauri/`，它的门在**三条** job 上：
 
 - **`Rust build`（Linux）**：格式（`cargo fmt --check`）→ 默认构建的 clippy → `--all-features` 的 clippy → 默认构建的测试 → `--all-features` 的测试。
   **两种 feature 形状都要过** ✓ ⇒ ⇒ `pdf-probe` 默认关闭 ⇒ ⇒ 默认构建编不到它 ⇒ ⇒ 没人编的 feature 会静悄悄腐烂 ✓。
   这条 job 存在的理由：原生侧原先只有 Windows 那一条 job 碰过 ⇒ ⇒ Linux 上从来没有编过这个 crate（见[故障档案](ci-incidents.md) CI-8）。
+- **`Rust build macOS`（macOS）**：格式 → 两种 feature 形状的 clippy 与测试 ⇒ ⇒ **macOS 那一列原先只在开发机上验** ⇒ ⇒ 这一条补上它 ✓（见[分段模型](development/ci-script-model.md) §3 段 2 的矩阵覆盖清单 ✓）。
 - **`Windows build`（Windows）**：Windows 专属那一段的交叉检查（`bun scripts/check-windows-com.ts`）→ 默认构建的 `cargo clippy`。
 
-**工具链钉在 1.94.0** ✓：两条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒ ⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒ ⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒ ⇒ 本地那道门是 `bun run check:toolchain` ✓。
+**工具链钉在 1.94.0** ✓：三条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒ ⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒ ⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒ ⇒ 本地那道门是 `bun run check:toolchain` ✓。
 
 本地对应命令：`bun run check:rust`（工具链核对 → 格式 → 两种 feature 形状的测试与 lint）。约 15 秒。
 
@@ -129,7 +130,7 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 
 工作流文件决定"什么会被执行、什么被发布"，它们自己也要有人看 ⇒ ⇒ **这件事现在由本地门做** ⇒ ⇒
 
-**为什么它不在 CI 里** ✓ ⇒ ⇒ 那条工作流（actionlint + zizmor）**依赖在线服务** ⇒ ⇒ zizmor 的在线审计要打 GitHub API ⇒ ⇒ actionlint 的发布件要在运行时下载 ⇒ ⇒ ⇒⇒ **网络一抖，这道门就跑不了** ⇒ ⇒ ⇒⇒ 而一道"有时跑不了"的门比没有门更糟（它给的是虚假的安全感 ⇒ ⇒）⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+**为什么它不在 CI 里** ✓ ⇒ ⇒ 那道门（actionlint + zizmor）**依赖在线服务** ⇒ ⇒ zizmor 的在线审计要打 GitHub API ⇒ ⇒ actionlint 的发布件要在运行时下载 ⇒ ⇒ ⇒⇒ **网络一抖，这道门就跑不了** ⇒ ⇒ ⇒⇒ 而一道"有时跑不了"的门比没有门更糟（它给的是虚假的安全感 ⇒ ⇒）⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 ⇒ ⇒ ⇒⇒ **工作流文件改完，本地跑一遍** ✓ ⇒ ⇒ 工具见[工作流自身的门：怎么用](development/workflow-lint.md) ✓ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
 ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
