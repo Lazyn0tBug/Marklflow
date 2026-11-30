@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import type {ExportHtmlArtifact} from '../../model/exportHtml';
+import {AvifUnsupportedError} from '../../model/exportErrors';
 import {generateImages} from '../../export/imageCapture';
 import {
   imagePageName,
@@ -8,23 +9,20 @@ import {
 } from '../../../application/exports/exportFile';
 
 /**
- * **Web 根的图片导出** ✓ ⇒⇒
+ * **模型：Web 根的图片导出** ✓ ⇒⇒
  *
- * **AVIF 用浏览器原生编码器** ✓ ⇒⇒ 应用因此**不含 WASM 编码器** ✓ ⇒⇒ ⇒⇒
- *
- * **`toBlob('image/avif')` 可能静默给出 PNG** ✓ ⇒⇒ ⇒⇒ 此时**不自动退回** ✓ ⇒⇒
- * ⇒⇒ 抛出 `AvifUnsupportedError` ✓ ⇒⇒ 由上层**警告并把选择权交给用户** ✓ ⇒⇒ ⇒⇒
+ * **实体**：捕获的页 ⇒ ⇒ 画布 ⇒ ⇒ 目标格式的字节 ✓ ⇒⇒
+ * **关系**：PNG 字节与画布**并存** ⇒ ⇒ 画布要交给浏览器自己的编码器 ✓ ⇒⇒
+ * **不变量**：AVIF **不自动退回 PNG** ⇒ ⇒ 判据是 `blob.type` ✓（`INV-IMG-4` ✓）⇒⇒
+ * **边界**：质量由浏览器决定 ⇒ ⇒ `quality` 参数在此无效 ✓（`INV-IMG-5` ✓）⇒ ⇒ 不负责保存 ✓ ⇒ ⇒ ⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
  */
 
-/** **AVIF 编不出来** ⇒⇒ 上层据此警告用户并让用户决定是否退回 PNG ✓ ⇒⇒ */
-export class AvifUnsupportedError extends Error {
-  constructor() {
-    super('此浏览器不支持 AVIF 编码');
-    this.name = 'AvifUnsupportedError';
-  }
-}
-
-/** 一张画布 ⇒ ⇒ AVIF 字节 ✓ ⇒⇒ **验类型** ⇒⇒ 静默退回 PNG 时**不算成功** ✓ ⇒⇒ */
+/**
+ * 一张画布 ⇒ ⇒ AVIF 字节 ✓ ⇒⇒ **验类型** ⇒⇒ 静默退回 PNG 时**不算成功** ✓ ⇒⇒
+ *
+ * **为什么用浏览器自己的编码器** ⇒⇒ 应用因此**不含 WASM 编码器** ⇒⇒ ⇒⇒
+ */
 async function encodeAvif(canvas: HTMLCanvasElement): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((value) => resolve(value), 'image/avif'),

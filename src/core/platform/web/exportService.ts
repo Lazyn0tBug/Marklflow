@@ -8,6 +8,7 @@ import {generateExportHtml} from '../../export/htmlExporter';
 import {exportDocumentToDocx} from '../../export/docxExporter';
 import {deliverPdfHtml} from './pdfDelivery';
 import {generateImageWeb} from './imageExport';
+import {countPages as countPagesFromCapture} from '../../export/imageCapture';
 import {selectWebSave} from './byteDelivery';
 /** Shared across modal close/reopen; the user operation is independent of preview/Tab state. */
 export const webExportService = new ExportService({
@@ -21,4 +22,5 @@ export const webExportService = new ExportService({
   selectSave: selectWebSave,
   deliverPdf: deliverPdfHtml,
   generateImage: generateImageWeb,
+  countPages: countPagesFromCapture,
 });

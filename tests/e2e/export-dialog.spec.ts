@@ -25,12 +25,12 @@ for (const width of [1280, 390])
       await expect(last).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(first).toBeFocused();
-      await dialog.getByRole('button', {name: /^原始 Markdown \(\.md\)/}).click();
-      await expect(dialog.getByRole('button', {name: /^原始 Markdown \(\.md\)/})).toHaveAttribute(
+      await dialog.getByRole('button', {name: /^Markdown 源/}).click();
+      await expect(dialog.getByRole('button', {name: /^Markdown 源/})).toHaveAttribute(
         'aria-pressed',
         'true',
       );
-      await expect(dialog.getByRole('button', {name: /可编辑单文件/})).toHaveAttribute(
+      await expect(dialog.getByRole('button', {name: /^HTML 网页/})).toHaveAttribute(
         'aria-pressed',
         'false',
       );

@@ -12,7 +12,7 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 - Ubuntu 24.04，Bun 1.4.2，15 分钟超时；同分支/PR 的旧运行由新运行取消。
 - `bun install --frozen-lockfile`，不更新锁文件。
 - **格式检查是这一档的一个节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓ ⇒ ⇒ CI 与本地日常档跑的是同一串节点（typecheck → format:check → lint → 单元/契约测试 → 构建）✓ ⇒ ⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒ ⇒ CI 少一个节点 ⇒ ⇒ 那条测试就红 ✓。
-- `bun run --bun lint`：目前实际为 `tsc --noEmit`，不是 ESLint。
+- `bun run --bun lint`：类型检查（`tsc --noEmit`）+ 源码/边界/原生隔离/命令准入/词表/版本六道本地检查 + Oxlint；**不是 ESLint** ⇒ ⇒ 换工具要有意识地改这一行与本地脚本 ⇒ ⇒ ⇒⇒
 - `bun run --bun build`：使用 Bun 运行现有 Vite 构建；类型检查失败后仍收集构建结果，但整体不会变绿。
 - 验证 dist/index.html、JavaScript 构建资产及清单/锁文件没有被改写。
 - 全部成功才上传带提交 SHA 的 dist 产物，保存14天。
@@ -40,7 +40,7 @@ Action 固定到官方仓库提交；默认只读权限，checkout 不持久化�
 
 ⇒ ⇒ 四个 context 与 [ruleset](../.github/ruleset.json) 里那四个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒ ⇒⇒
 
-当前仓库没有测试脚本/测试文件，也没有 ESLint/格式检查配置，因此本工作流不宣称覆盖测试、代码风格、浏览器、离线或打印验收。接入相应工具后再增加独立检查，不使用“没有测试也通过”的占位步骤。依赖、源码及已有 lint 脚本保持原样。
+测试、代码风格、浏览器、离线与打印验收**都在** `Typecheck and build` 那条 job 里 ⇒ ⇒ （格式 → lint → 单元/契约测试 → 端到端 → 生产构建 ✓）⇒ ⇒ ⇒⇒ 不另设占位步骤 ⇒ ⇒ ⇒⇒
 
 可在 GitHub 分支保护中把上面那**四条** job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒ ⇒ 见本节"权限和范围" ✓ ⇒ ⇒ 定义在 [.github/ruleset.json](../.github/ruleset.json) ✓ ⇒ ⇒ 与那四个 context 一一对应 ✓ ⇒ ⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒ ⇒ 少一条就红 ✓ ⇒⇒）。
 

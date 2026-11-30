@@ -24,7 +24,7 @@ import {CONFIRM_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure} from './core/platform/failures';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
-import {DocumentRecord, deriveDocumentTitle} from './core/model/document';
+import {DocumentRecord, IMAGE_QUALITY_DEFAULT, deriveDocumentTitle} from './core/model/document';
 import {
   loadDocuments,
   saveDocument,
@@ -1450,6 +1450,18 @@ export default function App() {
     applyDocument(updatedDoc);
   };
 
+  const handleImageQualityChange = (quality: number) => {
+    if (!currentDoc) return;
+    const clamped = Math.max(0, Math.min(100, Math.trunc(quality)));
+    if (currentDoc.options.imageQuality === clamped) return;
+    const updatedDoc: DocumentRecord = {
+      ...currentDoc,
+      revision: currentDoc.revision + 1,
+      options: {...currentDoc.options, imageQuality: clamped},
+    };
+    applyDocument(updatedDoc);
+  };
+
   // All three panes are independent; the final visible pane cannot be hidden.
   /**
    * **窄屏一次只显示一个视图** ✓ ⇒ ⇒ 视图没有被取消，只是���并排 ✓（设计 §6 ✓）。
@@ -1599,6 +1611,8 @@ export default function App() {
         }}
         paperSize={currentDoc.theme.paperSize}
         onPaperSizeChange={handlePaperSizeChange}
+        imageQuality={currentDoc?.options.imageQuality ?? IMAGE_QUALITY_DEFAULT}
+        onImageQualityChange={handleImageQualityChange}
         isDark={isDark}
         onThemeToggle={() => setIsDark((prev) => !prev)}
         isDirty={isDirty}

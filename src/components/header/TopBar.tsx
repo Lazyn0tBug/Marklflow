@@ -53,6 +53,9 @@ export interface TopBarProps {
   /** 纸张尺寸 ✓：**当前文档的** ✓ ⇒ ⇒ 与预览、导出用同一张纸 ✓（设计 §7 ✓）。 */
   paperSize: PaperSize;
   onPaperSizeChange: (size: PaperSize) => void;
+  /** 图片导出质量 ✓ ⇒⇒ **当前文档的** ✓ ⇒⇒ 与导出的编码用同一份 ✓。 */
+  imageQuality: number;
+  onImageQualityChange: (quality: number) => void;
 
   isDark: boolean;
   onThemeToggle: () => void;
@@ -108,6 +111,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onMaxWidthChange,
   paperSize,
   onPaperSizeChange,
+  imageQuality,
+  onImageQualityChange,
   isDark,
   onThemeToggle,
   isDirty,
@@ -303,6 +308,23 @@ export const TopBar: React.FC<TopBarProps> = ({
               </option>
             ))}
           </select>
+          <label htmlFor="image-quality" className="block text-sm mt-4">
+            图片导出质量
+          </label>
+          <input
+            id="image-quality"
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={imageQuality}
+            onChange={(event) => onImageQualityChange(Number(event.target.value))}
+            className="w-full"
+            aria-valuetext={String(imageQuality)}
+          />
+          <p className="text-xs text-neutral-400 mt-1">
+            默认 80。越大越清晰、文件越大；AVIF 的编码时间也随之上来。
+          </p>
           <p className="text-xs text-neutral-400 mt-2">
             这份文档的纸张尺寸：分页预览、HTML 导出、打印 PDF 与 DOCX 用同一张纸。
           </p>

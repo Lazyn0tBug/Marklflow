@@ -1,6 +1,7 @@
 import type {DocumentRecord} from '../../core/model/document';
 import type {ExportHtmlArtifact} from '../../core/model/exportHtml';
 import type {OutputIssue} from '../../core/model/exportDiagnostics';
+import {AvifUnsupportedError, ImagePageLimitError} from '../../core/model/exportErrors';
 import {documentSchema} from '../../core/model/documentSchema';
 import {
   exportFile,
@@ -10,6 +11,15 @@ import {
   type ImageScope,
 } from './exportFile';
 import type {PaperSize} from '../../core/model/paperSizes';
+/**
+ * **模型：导出服务** ✓ ⇒⇒
+ *
+ * **实体**：输入（文档 + 产物 + 文件名 ✓）⇒ ⇒ 字节 ⇒ ⇒ 回执（这次交付成没成 ✓）⇒⇒
+ * **关系**：产物 ⇒ ⇒ 端口（各根各实现 ✓）⇒ ⇒ 字节 ⇒ ⇒ **同一条保存路** ✓ ⇒⇒
+ * **不变量**：图片类走 `deliver(blob)` ⇒ ⇒ **不共用打印对话框** ✓（`INV-IMG-7` ✓）⇒⇒
+ * **边界**：不判页数 ✓ ⇒ ⇒ 那在捕获层 ✓（`INV-IMG-2` ✓）⇒ ⇒ ⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
+ */
 export type {ExportFormat} from './exportFile';
 export interface ExportInput {
   document: DocumentRecord;
@@ -61,6 +71,8 @@ export interface ExportPorts {
       quality: number;
     },
   ): Promise<Blob>;
+  /** **这份文档有几页** ✓ ⇒⇒ 分页是**平台能力**（要 DOM ✓）⇒⇒ 走端口 ✓ ⇒⇒ */
+  countPages(artifact: ExportHtmlArtifact): Promise<number>;
   generateHtml(artifact: ExportHtmlArtifact, options: {editablePayload?: string}): Promise<string>;
   generateDocx(
     artifact: ExportHtmlArtifact,
@@ -95,6 +107,16 @@ export class ExportService {
   get sourceLabel(): string | undefined {
     return this.label;
   }
+  /**
+   * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张图卡 ✓ ⇒⇒ ⇒⇒
+   *
+   * **为什么要问服务而不问界面** ✓ ⇒⇒ 冻结产物只有服务这边有 ✓ ⇒⇒ ⇒⇒
+   */
+  async countPages(doc: DocumentRecord): Promise<number> {
+    const artifact = await this.ports.prepare(doc, {mathMode: 'mathml', allowRemoteAssets: false});
+    return this.ports.countPages(artifact);
+  }
+
   async run(input: ExportInput, review?: ExportReview): Promise<ExportResult> {
     if (this.active) return {status: 'busy'};
     this.active = true;
@@ -169,6 +191,32 @@ export class ExportService {
             return result('failed', 'PDF 导出失败：目标未被写入，原文件未动');
           if (receipt === 'saved') return result('completed', '已保存 PDF 文件');
           return result('completed', 'PDF导出已交由浏览器处理');
+        }
+        case 'image-png':
+        case 'image-avif':
+        case 'image-pages': {
+          // **两类"没成"不是崩溃** ⇒ ⇒ 各自给一句**可行动**的话 ⇒ ⇒ ⇒⇒
+          // ⇒ ⇒ 页数超限 ⇒ ⇒ 告诉用户改用分页图 ✓ ⇒ ⇒ AVIF 编不出来 ⇒ ⇒
+          // ⇒ ⇒ 告诉用户改选 PNG ✓ ⇒ ⇒ **都不自动退回** ✓ ⇒ ⇒ ⇒⇒
+          try {
+            return await deliver(
+              await this.ports.generateImage(artifact, {
+                title: file.baseName,
+                codec: format === 'image-avif' ? 'avif' : 'png',
+                scope: format === 'image-pages' ? 'pages' : 'whole',
+                quality: doc.options.imageQuality,
+              }),
+            );
+          } catch (error) {
+            if (error instanceof ImagePageLimitError)
+              return result(
+                'blocked',
+                `整篇一张限 ${error.limit} 页（本文 ${error.pages} 页），请改用分页图`,
+              );
+            if (error instanceof AvifUnsupportedError)
+              return result('blocked', '此浏览器不支持 AVIF 编码，请改选 PNG 后再导出');
+            throw error;
+          }
         }
         case 'editable-html':
         case 'reading-html': {

@@ -1,8 +1,16 @@
 import {z} from 'zod';
 import {themeSchema} from './themeSchema';
-import {IMAGE_QUALITY_DEFAULT} from './document';
 export const DOCUMENT_TITLE_MAX = 1000;
 export const DOCUMENT_MARKDOWN_MAX = 10 * 1024 * 1024;
+
+/**
+ * **图片导出的默认编码质量** ✓ ⇒⇒ 与 `ravif` 的默认值一致 ✓ ⇒⇒ ⇒⇒
+ *
+ * **放在这里而不是 `document.ts`** ✓ ⇒⇒ `document.ts` 要用这里的标题上限 ✓ ⇒⇒
+ * ⇒⇒ 两边互引会绕成环 ⇒⇒ ⇒⇒ 而模块初始化时用到的常量**不能在环里** ✓ ⇒⇒
+ * ⇒⇒ （否则浏览器里那条常量还在"声明之前" ⇒⇒ 打包后直接报错 ✓ ⇒⇒）⇒⇒ ⇒⇒
+ */
+export const IMAGE_QUALITY_DEFAULT = 80;
 export const assetSchema = z
   .object({
     source: z

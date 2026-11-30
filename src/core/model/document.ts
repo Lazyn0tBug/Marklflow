@@ -2,7 +2,7 @@
  * MarkFlow (墨流) 核心文档数据规范
  * 依据《Markdown 编辑器总体设计方案 V0.2.8》第 5.1 节实现
  */
-import {DOCUMENT_TITLE_MAX} from './documentSchema';
+import {DOCUMENT_TITLE_MAX, IMAGE_QUALITY_DEFAULT} from './documentSchema';
 import type {PaperSize} from './paperSizes';
 
 export interface DocumentMeta {
@@ -45,8 +45,13 @@ export interface DocumentAsset {
   license?: string;
 }
 
-/** 图片导出的默认编码质量 ✓ ⇒⇒ 与 `ravif` 的默认值一致 ✓ ⇒⇒ */
-export const IMAGE_QUALITY_DEFAULT = 80;
+/**
+ * **图片导出的默认编码质量** ✓ ⇒⇒ 与 `ravif` 的默认值一致 ✓ ⇒⇒ ⇒⇒
+ *
+ * **定义在 `documentSchema.ts`** ✓ ⇒⇒ 那边的常量在本模块初始化时就要用 ✓ ⇒⇒
+ * ⇒⇒ 放在这里会与 `documentSchema.ts` 互引成环 ✓ ⇒⇒ ⇒⇒
+ */
+export {IMAGE_QUALITY_DEFAULT};
 
 export interface DocumentRecord {
   assets?: DocumentAsset[];

@@ -1,13 +1,15 @@
 import type {ExportHtmlArtifact} from '../model/exportHtml';
+import {ImagePageLimitError} from '../model/exportErrors';
 import {generatePdfHtml} from './pdfExporter';
 
 /**
- * **图片导出** ✓ ⇒⇒ 与 PDF 同源 ⇒⇒ “打印哪些，就截哪些” ✓ ⇒⇒ ⇒⇒
+ * **模型：图片导出** ✓ ⇒⇒
  *
- * **同一份页面文档** ✓ ⇒⇒ 隐藏 iframe 装载 `generatePdfHtml` 的产物 ✓ ⇒⇒
- * ⇒⇒ 于是纸张、页边距、分页结果与 PDF **完全一致** ✓ ⇒⇒ ⇒⇒
- *
- * **导出图（整篇一张）的上限是五页** ✓ ⇒⇒ 超过即拒 ⇒⇒ **不静默截断** ✓ ⇒⇒ ⇒⇒
+ * **实体**：冻结产物 ⇒ ⇒ 页 ⇒ ⇒ 导出图（整篇一张 ✓）/ 分页图（每页一张 ✓）✓ ⇒⇒
+ * **关系**：两者取**同一份分页结果** ⇒ ⇒ **不重新分页** ✓ ⇒ ⇒ 纸张与页边距因此与 PDF 一致 ✓（`INV-IMG-1` ✓）⇒⇒
+ * **不变量**：导出图 ≤ 五页 ⇒ ⇒ 超限即拒 ✓（`INV-IMG-2` ✓）；导出图 = **整篇合成的一张** ✓（`INV-IMG-9` ✓）；整页空白即失败 ✓（`INV-IMG-6` ✓）⇒⇒
+ * **边界**：不负责编码格式 ✓ ⇒ ⇒ 不负责保存对话框 ✓ ⇒ ⇒ ⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒ ⇒ 不变量编号 `INV-IMG-*` ✓ ⇒ ⇒ ⇒⇒
  */
 
 /** 整篇一张的页数上限 ✓ ⇒⇒ 画布有上限，且长图不可读 ⇒⇒ */
@@ -172,6 +174,38 @@ function hasInk(ctx: CanvasRenderingContext2D, width: number, height: number): b
 }
 
 /**
+ * **把几页合成一张** ✓ ⇒⇒ "导出图"要的是**整篇一张** ✓ ⇒⇒ ⇒⇒（`INV-IMG-9` ✓）⇒⇒
+ *
+ * **为什么在这里合** ⇒⇒ 只有这里拿着每一页的画布 ✓ ⇒⇒ ⇒⇒
+ * **高度** ⇒⇒ 至多五页之和 ⇒⇒ 在浏览器的画布上限之内 ✓ ⇒⇒ ⇒⇒
+ */
+async function composePages(pages: CapturedPage[]): Promise<CapturedPage> {
+  const width = Math.max(...pages.map((page) => page.width));
+  const height = pages.reduce((total, page) => total + page.height, 0);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, width);
+  canvas.height = Math.max(1, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('图片导出：画布不可用');
+  let offset = 0;
+  for (const page of pages) {
+    ctx.drawImage(page.canvas, 0, offset);
+    offset += page.height;
+  }
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((value) => resolve(value), 'image/png'),
+  );
+  if (!blob) throw new Error('图片导出：合成失败');
+  return {
+    page: 1,
+    png: new Uint8Array(await blob.arrayBuffer()),
+    canvas,
+    width: canvas.width,
+    height: canvas.height,
+  };
+}
+
+/**
  * **导出图片** ✓ ⇒⇒ 两个范围 ✓ ⇒⇒ 整篇一张 / 每页一张 ✓ ⇒⇒ ⇒⇒
  */
 export async function generateImages(
@@ -182,9 +216,8 @@ export async function generateImages(
   const {frame, pages} = await openPagedDocument(html);
   try {
     if (options.scope === 'whole' && pages.length > IMAGE_WHOLE_PAGE_LIMIT) {
-      throw new Error(
-        `图片导出：整篇一张限 ${IMAGE_WHOLE_PAGE_LIMIT} 页（本文 ${pages.length} 页）⇒ ⇒ 请改用分页图`,
-      );
+      // **超限即拒** ⇒ ⇒ 不是截断 ⇒ ⇒ 带着页数与上限抛出去 ⇒ ⇒ 上层据此给一句话 ⇒ ⇒ ⇒⇒
+      throw new ImagePageLimitError(pages.length, IMAGE_WHOLE_PAGE_LIMIT);
     }
     const captured: CapturedPage[] = [];
     for (const [index, page] of pages.entries()) {
@@ -198,7 +231,25 @@ export async function generateImages(
         height: box.height,
       });
     }
+    // **整篇一张 ⇒ ⇒ 把几页合成一张** ✓ ⇒⇒ 每页一张 ⇒ ⇒ 各页各的 ✓ ⇒⇒ ⇒⇒
+    if (options.scope === 'whole') return [await composePages(captured)];
     return captured;
+  } finally {
+    frame.remove();
+  }
+}
+
+/**
+ * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张卡 ✓ ⇒⇒ ⇒⇒
+ *
+ * **为什么要提前问** ✓ ⇒⇒ 页数只有分页后才知道 ✓ ⇒⇒ ⇒⇒ 而"导出图"的上限是五页 ✓
+ * ⇒⇒ ⇒⇒ 若等到导出时才知道 ⇒⇒ 用户已经点了导出 ⇒⇒ 那不算"提示并禁止" ✓ ⇒⇒ ⇒⇒
+ */
+export async function countPages(artifact: ExportHtmlArtifact): Promise<number> {
+  const html = await generatePdfHtml(artifact, {title: artifact.meta.title});
+  const {frame, pages} = await openPagedDocument(html);
+  try {
+    return pages.length;
   } finally {
     frame.remove();
   }

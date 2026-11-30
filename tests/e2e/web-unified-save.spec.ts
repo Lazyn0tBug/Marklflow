@@ -108,23 +108,27 @@ async function open(
   format: string,
   source = '# SAVE_SOURCE\n\n中文正文',
   url = '/',
-  option?: string,
+  option?: {label: string; checked: boolean},
 ) {
   await page.goto(url);
   await page.locator('textarea').fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('button', {name: format, exact: false}).click();
-  if (option) await page.getByLabel(option, {exact: false}).uncheck();
+  if (option) {
+    const box = page.getByLabel(option.label, {exact: false});
+    if (option.checked) await box.check();
+    else await box.uncheck();
+  }
 }
 const action = (page: Page) =>
   page.getByRole('button', {name: /^(立即导出并保存|正在生成\.\.\.)$/});
 for (const [format, extension, option] of [
   ['HTML 网页', '.markflow.html', undefined],
-  ['HTML 网页', '.html', '带源载荷'],
+  ['HTML 网页', '.html', {label: '带源载荷', checked: false}],
   ['Word 原生文档 (.docx)', '.docx', undefined],
   ['Markdown 源', '.md', undefined],
-  ['Markdown 源', '.zip', '连图片与资源一起打包'],
+  ['Markdown 源', '.zip', {label: '连图片与资源一起打包', checked: true}],
 ] as const)
   test('saves ' + extension + ' through the common workbench entry', async ({page}) => {
     await install(page);
@@ -162,7 +166,10 @@ test('cancelling selection neither generates a download nor reports an error', a
     dialogs++;
     await dialog.dismiss();
   });
-  await open(page, 'HTML 网页', '# SAVE_SOURCE\n\n中文正文', '/', '带源载荷');
+  await open(page, 'HTML 网页', '# SAVE_SOURCE\n\n中文正文', '/', {
+    label: '带源载荷',
+    checked: false,
+  });
   await action(page).click();
   await expect(page.getByText(/已取消保存/)).toBeVisible();
   await expect(action(page)).toBeEnabled();
@@ -178,7 +185,10 @@ test('freezes source before an asynchronous picker and releases busy only after 
   page,
 }) => {
   await install(page, 'select-wait');
-  await open(page, 'HTML 网页', '# FROZEN_SELECTION_SOURCE', '/', '带源载荷');
+  await open(page, 'HTML 网页', '# FROZEN_SELECTION_SOURCE', '/', {
+    label: '带源载荷',
+    checked: false,
+  });
   await action(page).click();
   await expect.poll(() => page.evaluate(() => window.saveProbe.calls)).toBe(1);
   await expect(action(page)).toBeDisabled();
@@ -308,7 +318,7 @@ test('ordinary HTTP ignores even a present picker and downloads with the common 
       response = await route.fetch({url: 'http://127.0.0.1:4173' + url.pathname + url.search});
     await route.fulfill({response});
   });
-  await open(page, '原始 Markdown (.md)', '# HTTP_SAVE_SOURCE', 'http://markflow-save.test/');
+  await open(page, 'Markdown 源', '# HTTP_SAVE_SOURCE', 'http://markflow-save.test/');
   expect(await page.evaluate(() => isSecureContext)).toBe(false);
   await page.getByLabel('导出文件名称').fill('');
   const downloading = page.waitForEvent('download');
@@ -369,7 +379,7 @@ test('generation failure never asks for a location and permits an explicit sourc
     .getByRole('button', {name: /知道了|关闭通知/})
     .first()
     .click();
-  await page.getByRole('button', {name: /^原始 Markdown \(\.md\)/}).click();
+  await page.getByRole('button', {name: /^Markdown 源/}).click();
   await action(page).click();
   await expect(page.getByText(/已保存文件/)).toBeVisible();
   expect(await page.evaluate(() => window.saveProbe)).toMatchObject({
@@ -392,18 +402,18 @@ const f2Name = (extension: string) =>
   ) +
   extension;
 const f2Source = '# F2_FILENAME_BODY\n\n中文正文与源内容保持不变。\n';
-for (const [format, extension] of [
-  ['可编辑单文件 HTML', '.markflow.html'],
-  ['纯净静态阅读 HTML', '.html'],
-  ['Word 原生文档 (.docx)', '.docx'],
-  ['原始 Markdown (.md)', '.md'],
-  ['Markdown 资源包 (.zip)', '.zip'],
+for (const [format, extension, option] of [
+  ['HTML 网页', '.markflow.html', undefined],
+  ['HTML 网页', '.html', {label: '带源载荷', checked: false}],
+  ['Word 原生文档 (.docx)', '.docx', undefined],
+  ['Markdown 源', '.md', undefined],
+  ['Markdown 源', '.zip', {label: '连图片与资源一起打包', checked: true}],
 ] as const)
   test(
     'F2 carries grapheme-budgeted ' + extension + ' from the hint to byte saving',
     async ({page}) => {
       await install(page);
-      await open(page, format, f2Source);
+      await open(page, format, f2Source, '/', option);
       const expected = f2Name(extension);
       await page
         .getByLabel('导出文件名称')
@@ -483,7 +493,7 @@ test('F2 downloads the full UTF-8-budgeted ASCII name on ordinary HTTP without c
       response = await route.fetch({url: 'http://127.0.0.1:4173' + url.pathname + url.search});
     await route.fulfill({response});
   });
-  await open(page, '原始 Markdown (.md)', f2Source, 'http://markflow-f2.test/');
+  await open(page, 'Markdown 源', f2Source, 'http://markflow-f2.test/');
   expect(await page.evaluate(() => isSecureContext)).toBe(false);
   await page.getByLabel('导出文件名称').fill('a'.repeat(300) + '.MD.md');
   const expected = 'a'.repeat(252) + '.md';

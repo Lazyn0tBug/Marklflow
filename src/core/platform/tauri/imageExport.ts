@@ -8,15 +8,21 @@ import {
 } from '../../../application/exports/exportFile';
 
 /**
- * **原生根的图片导出** ✓ ⇒⇒
+ * **模型：原生根的图片导出** ✓ ⇒⇒
  *
- * **AVIF 由 Rust 侧编** ✓ ⇒⇒ （`image` 的 avif 编码器 ⇒⇒ 内封装 ravif ✓ ⇒⇒ 纯 Rust ✓）
- * ⇒⇒ **质量取文档设置** ✓、**速度固定 6** ✓ ⇒⇒ ⇒⇒
- *
- * **原生侧不会静默退回** ✓ ⇒⇒ 编码是我们自己做的 ⇒⇒ 编不出来就是**报错** ✓ ⇒⇒ ⇒⇒
+ * **实体**：捕获的页 ⇒ ⇒ PNG 字节 ⇒ ⇒ AVIF 字节（Rust 编 ✓）✓ ⇒⇒
+ * **关系**：PNG 字节经 IPC 交 Rust ⇒ ⇒ 原生侧**不会静默退回** ✓ ⇒⇒
+ * **不变量**：编不出来即报错 ✓（`INV-IMG-4` ✓）；质量取文档设置 ✓（`INV-IMG-5` ✓）⇒⇒
+ * **边界**：不负责保存对话框 ✓ ⇒ ⇒ 不负责页数判定 ✓ ⇒ ⇒ ⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
  */
 
-/** 一页 PNG ⇒ ⇒ AVIF 字节 ✓ ⇒⇒ 交给 Rust 侧的 `encode_avif` ✓ ⇒⇒ */
+/**
+ * 一页 PNG ⇒ ⇒ AVIF 字节 ✓ ⇒⇒ 交给 Rust 侧的 `encode_avif` ✓ ⇒⇒
+ *
+ * **为什么编在 Rust 侧** ⇒⇒ `image` 的 avif 编码器内封装 ravif ✓ ⇒⇒ **纯 Rust** ✓
+ * ⇒⇒ 应用因此**不含 WASM 编码器** ✓ ⇒⇒ ⇒⇒
+ */
 async function encodeAvifNative(png: Uint8Array, quality: number): Promise<Uint8Array> {
   const native = await import('@tauri-apps/api/core');
   if (!native.isTauri()) throw new Error('原生图片编码仅在桌面应用中可用');

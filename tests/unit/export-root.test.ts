@@ -23,10 +23,20 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('../../src/core/export/exportContent', () => ({prepareExportContent: state.prepare}));
 vi.mock('../../src/core/platform/web/exportService', () => ({
-  webExportService: {busy: false, sourceLabel: undefined, run: state.webRun},
+  webExportService: {
+    busy: false,
+    sourceLabel: undefined,
+    run: state.webRun,
+    countPages: async () => 1,
+  },
 }));
 vi.mock('../../src/core/platform/tauri/exportService', () => ({
-  nativeExportService: {busy: false, sourceLabel: undefined, run: state.nativeRun},
+  nativeExportService: {
+    busy: false,
+    sourceLabel: undefined,
+    run: state.nativeRun,
+    countPages: async () => 1,
+  },
 }));
 vi.mock('../../src/core/platform/exportRoot', () => ({resolveExportRoot: state.resolve}));
 

@@ -7,6 +7,7 @@ import {
 } from '../../src/application/exports/exportService';
 import type {ExportFile} from '../../src/application/exports/exportFile';
 import type {OutputIssue} from '../../src/core/model/exportDiagnostics';
+import {AvifUnsupportedError, ImagePageLimitError} from '../../src/core/model/exportErrors';
 import {htmlArtifact} from './export-fixtures';
 import {request} from './task-fixtures';
 function setup() {
@@ -27,6 +28,7 @@ function setup() {
     })),
     deliverPdf: vi.fn(async () => 'handed-off' as const),
     generateImage: vi.fn(async () => new Blob([new Uint8Array([1, 2, 3])])),
+    countPages: vi.fn(async () => 1),
   };
   return {ports, service: new ExportService(ports)};
 }
@@ -68,6 +70,32 @@ it('holds busy and captures source/options before one HTML preparation', async (
   });
   expect(ports.download).toHaveBeenCalledWith(expect.any(Blob), 'original.markflow.html');
   expect(service.busy).toBe(false);
+});
+it('delivers an image export through the same byte path as the other artifacts', async () => {
+  const {ports, service} = setup();
+  const result = await service.run(input('image-png'));
+  expect(result.status).toBe('completed');
+  expect(ports.generateImage).toHaveBeenCalledWith(
+    expect.objectContaining({html: '<h1>CANONICAL HTML</h1>'}),
+    {title: 'original', codec: 'png', scope: 'whole', quality: 80},
+  );
+  expect(ports.download).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'original.png');
+});
+it('turns the two image refusals into a blocked answer with an actionable line', async () => {
+  // **超限与不支持 AVIF** ⇒ ⇒ 都不是崩溃 ⇒ ⇒ 各自一句可行动的话 ⇒ ⇒ ⇒⇒
+  const {ports, service} = setup();
+  vi.mocked(ports.generateImage).mockRejectedValueOnce(new ImagePageLimitError(7, 5));
+  const limited = await service.run(input('image-png'));
+  expect(limited.status).toBe('blocked');
+  expect(limited.status === 'blocked' && limited.message).toContain('限 5 页');
+  expect(limited.status === 'blocked' && limited.message).toContain('请改用分页图');
+  expect(ports.download).not.toHaveBeenCalled();
+  vi.mocked(ports.generateImage).mockRejectedValueOnce(new AvifUnsupportedError());
+  const unsupported = await service.run(input('image-avif'));
+  expect(unsupported.status).toBe('blocked');
+  expect(unsupported.status === 'blocked' && unsupported.message).toContain('AVIF');
+  expect(unsupported.status === 'blocked' && unsupported.message).toContain('PNG');
+  expect(ports.download).not.toHaveBeenCalled();
 });
 it('saves exact Markdown and resource bundles without preparing rendered HTML', async () => {
   const {ports, service} = setup(),

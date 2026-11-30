@@ -9,6 +9,7 @@ import {prepareExportContent} from '../../export/exportContent';
 import {encodeEditableSource} from '../../export/sourceAttachment';
 import {generatePdfHtml} from '../../export/pdfExporter';
 import {generateImageNative} from './imageExport';
+import {countPages as countPagesFromCapture} from '../../export/imageCapture';
 import {generateMarkdownBundle} from '../../export/markdownBundle';
 import {generateExportHtml} from '../../export/htmlExporter';
 import {exportDocumentToDocx} from '../../export/docxExporter';
@@ -49,6 +50,7 @@ const nativePorts: ExportPorts = {
   selectSave: (file) => selectNativeSave(file.name),
   deliverPdf: deliverPdfNative,
   generateImage: generateImageNative,
+  countPages: countPagesFromCapture,
 };
 
 /**

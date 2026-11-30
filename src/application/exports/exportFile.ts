@@ -1,4 +1,13 @@
 import filenamify from 'filenamify/browser';
+/**
+ * **模型：导出目标与产物** ✓ ⇒⇒
+ *
+ * **实体**：目标（对话框上的那张卡 ✓）⇒ ⇒ 开关（组内的差别 ✓）⇒ ⇒ 产物（真正落盘的文件 ✓）⇒⇒
+ * **关系**：目标 + 开关 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 产物自身（后缀 ✓、mime ✓）**不随目标变** ✓ ⇒⇒
+ * **不变量**：产物共九个 ✓ ⇒ ⇒ 前六个是既有六支 ✓ ⇒ ⇒ 图片三支（整篇 PNG ✓、整篇 AVIF ✓、分页 ZIP ✓）⇒⇒
+ * **边界**：不生成字节 ✓ ⇒ ⇒ 不保存 ✓ ⇒ ⇒ ⇒⇒
+ * **出处**：设计 §8.6（图片组 ✓）⇒ ⇒ ⇒⇒
+ */
 export type ExportFormat =
   | 'editable-html'
   | 'reading-html'
@@ -11,9 +20,9 @@ export type ExportFormat =
   | 'image-pages';
 /**
  * **导出对话框上的目标** ✓ ⇒ ⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒ ⇒
- * 六个产物因此收成**四张卡 + 两个开关** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
+ * 产物因此收成**几张卡 + 几个开关** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
  */
-export type ExportTarget = 'html' | 'markdown' | 'docx' | 'pdf';
+export type ExportTarget = 'html' | 'markdown' | 'docx' | 'pdf' | 'image-whole' | 'image-pages';
 /** 两个开关 ✓ ⇒ ⇒ **各只管自己那一组** ✓ ⇒ ⇒ 互不影响 ✓ ⇒ ⇒ */
 export interface ExportOptions {
   target: ExportTarget;
@@ -21,6 +30,8 @@ export interface ExportOptions {
   includeSourcePayload: boolean;
   /** Markdown 组：带不带图片等资源 ✓（带 ⇒ ⇒ 打成 .zip ✓） */
   includeAssets: boolean;
+  /** 图片组的编码格式 ✓ ⇒⇒ 只在 `image-*` 目标下有意义 ✓ */
+  imageCodec?: ImageCodec;
 }
 /**
  * **目标 + 开关 ⇒ ⇒ 具体产物** ✓ ⇒ ⇒ 映射**只有这一处** ✓ ⇒ ⇒
@@ -30,6 +41,9 @@ export function resolveFormat(options: ExportOptions): ExportFormat {
   if (options.target === 'html')
     return options.includeSourcePayload ? 'editable-html' : 'reading-html';
   if (options.target === 'markdown') return options.includeAssets ? 'markdown-bundle' : 'markdown';
+  if (options.target === 'image-whole')
+    return options.imageCodec === 'avif' ? 'image-avif' : 'image-png';
+  if (options.target === 'image-pages') return 'image-pages';
   return options.target === 'docx' ? 'docx' : 'print-pdf';
 }
 export interface ExportFile {

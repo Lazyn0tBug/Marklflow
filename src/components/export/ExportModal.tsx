@@ -2,6 +2,7 @@ import {createPortal} from 'react-dom';
 import {webExportService} from '../../core/platform/web/exportService';
 import {nativeExportService} from '../../core/platform/tauri/exportService';
 import {resolveExportRoot, type ExportRootChoice} from '../../core/platform/exportRoot';
+import {IMAGE_WHOLE_PAGE_LIMIT} from '../../core/export/imageCapture';
 import type {ExportFormat, ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
 import {groupDocxIssues, type OutputIssue} from '../../core/export/outputCapabilities';
@@ -10,9 +11,13 @@ import {reportAsync, reportFailure} from '../../core/platform/failures';
  * MarkFlow (墨流) 导出控制中心
  * 依据设计方案第 8 章与 4.5.4 节实现
  *
- * **选项的形状**：**四张目标卡 + 两个开关** ✓ ⇒ ⇒ HTML 组与 Markdown 组各自带一个开关 ✓
- * ⇒ ⇒ 六个产物仍是六个（后缀、mime、服务层一字未改 ✓）⇒ ⇒ 只是**在对话框上收成组** ✓
- * ⇒ ⇒ ⇒⇒ 卡片位置**留了两格给图片导出** ✓ ⇒ ⇒ 那两格**不承担业务功能** ✓ ⇒ ⇒
+ * **模型：导出对话框的卡片** ✓ ⇒⇒
+ *
+ * **实体**：卡（对话框上的目标 ✓）⇒ ⇒ 开关（组内的差别 ✓）⇒ ⇒ 产物 ✓ ⇒⇒
+ * **关系**：卡 + 开关 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 六张卡 ⇒ ⇒ 九支产物 ✓ ⇒⇒
+ * **不变量**：两张图片卡**各带自己的**格式选择 ⇒ ⇒ 互不影响 ✓（`INV-IMG-8` ✓）⇒⇒
+ * **边界**：不生成字节 ✓ ⇒ ⇒ 不保存 ✓ ⇒ ⇒ ⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
  */
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
@@ -40,8 +45,43 @@ export interface ExportNotice {
   tone: 'success' | 'info' | 'warning' | 'error';
 }
 
+/**
+ * **PNG / AVIF 二选一** ✓ ⇒⇒ **radio**（不是 checkbox ✓）⇒⇒ 二选一与"带不带"是
+ * 两类控件 ✓ ⇒⇒ 各自只管自己那张图卡 ✓ ⇒⇒ ⇒⇒
+ */
+function ImageCodecChoice(props: {
+  codec: ImageCodec;
+  name: string;
+  onChange: (value: ImageCodec) => void;
+}) {
+  return (
+    <fieldset className="px-1">
+      <legend className="text-[0.625rem] text-neutral-500 mb-1">图片格式</legend>
+      {(['png', 'avif'] as const).map((value) => (
+        <label
+          key={value}
+          className="flex items-center gap-2 text-[0.6875rem] text-neutral-400 mt-0.5"
+        >
+          <input
+            type="radio"
+            name={props.name}
+            value={value}
+            checked={props.codec === value}
+            onChange={() => props.onChange(value)}
+          />
+          <span>{value === 'png' ? 'PNG（无损、体积大）' : 'AVIF（体积小、编码慢）'}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export type {ExportFormat} from '../../application/exports/exportService';
-import {resolveFormat, type ExportTarget} from '../../application/exports/exportFile';
+import {
+  resolveFormat,
+  type ExportTarget,
+  type ImageCodec,
+} from '../../application/exports/exportFile';
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
@@ -81,8 +121,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [includeSourcePayload, setIncludeSourcePayload] = useState(true);
   // **Markdown 组的开关** ✓：连资源一起打包 ⇒ ⇒ .zip ✓ ⇒⇒
   const [includeAssets, setIncludeAssets] = useState(false);
+  // **图片的编码格式** ✓ ⇒⇒ 二选一 ⇒⇒ PNG / AVIF ✓ ⇒⇒
+  // **两张卡各带自己的** ⇒⇒ 互不影响 ⇒⇒ 默认都是 PNG ⇒⇒（`INV-IMG-8` ✓）⇒⇒
+  const [imageCodecWhole, setImageCodecWhole] = useState<ImageCodec>('png');
+  const [imageCodecPages, setImageCodecPages] = useState<ImageCodec>('png');
+  // **这份文档有几页** ✓ ⇒⇒ 超五页时**提前禁用**整篇那张卡 ✓ ⇒⇒ ⇒⇒
+  const [pageCount, setPageCount] = useState<number | undefined>(undefined);
+  const wholeTooLong = pageCount !== undefined && pageCount > IMAGE_WHOLE_PAGE_LIMIT;
   // **具体产物由目标与开关推出** ✓ ⇒⇒ 映射只有一处 ✓（exportFile.resolveFormat ✓）⇒⇒
-  const selectedFormat = resolveFormat({target, includeSourcePayload, includeAssets});
+  // **格式取当前那张卡的** ⇒⇒ 各卡各的 ⇒⇒ ⇒⇒
+  const selectedFormat = resolveFormat({
+    target,
+    includeSourcePayload,
+    includeAssets,
+    imageCodec: target === 'image-pages' ? imageCodecPages : imageCodecWhole,
+  });
   const [fileName, setFileName] = useState<string>(doc.meta.title || 'MarkFlow-Document');
   const [allowSourceFallback, setAllowSourceFallback] = useState(false);
   const [allowRemoteAssets, setAllowRemoteAssets] = useState(false);
@@ -122,6 +175,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setDocxIssues([]);
     }
   }, [doc.id, doc.markdown, selectedFormat, service]);
+  useEffect(() => {
+    if (!isOpen || service.busy) return;
+    // **数页数** ✓ ⇒⇒ 超五页时**提前禁用**整篇那张图卡 ✓ ⇒⇒ ⇒⇒
+    // 数页要先把文档冻结并分页 ⇒⇒ 是异步的 ⇒⇒ 因此先按"未知"处理 ⇒⇒
+    // ⇒⇒ 未知期间那张卡**不禁用** ⇒⇒ 导出层仍会拒（不静默截断 ✓）⇒⇒ ⇒⇒
+    let cancelled = false;
+    setPageCount(undefined);
+    service
+      .countPages?.(doc)
+      .then((count) => {
+        if (!cancelled) setPageCount(count);
+      })
+      .catch(() => {
+        /* 数不出来时不禁用 ⇒⇒ 导出层会拒并说明 ✓ */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, doc, service]);
   useEffect(() => {
     if (isOpen && !service.busy) {
       setFileName(doc.meta.title || 'MarkFlow-Document');
@@ -566,30 +638,68 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </label>
               </div>
 
-              {/* 占位：图片导出（**分页图片**与**完整长图**）✓ ⇒ ⇒ 位置先留出来 ✓ ⇒ ⇒
-                  这两张卡**不承担任何业务功能** ✓ ⇒ ⇒ 卡片布局不动 ✓ ⇒ ⇒ 将来接上即可 ✓ ⇒⇒ */}
-              <div className="p-3 rounded-lg border border-dashed border-neutral-800 text-left flex items-start gap-3 opacity-60">
-                <div className="p-2 rounded bg-neutral-800/50 text-neutral-600 shrink-0 mt-0.5">
-                  <FileCode className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs text-neutral-500">分页图片（预留）</div>
-                  <p className="text-[0.6875rem] text-neutral-600 mt-1 leading-normal">
-                    按 A4 分页逐页导出图片的位置 ✓ ⇒ ⇒ 尚未实现 ✓ ⇒ ⇒
-                  </p>
-                </div>
+              {/* 图片导出（**导出图**与**导出分页图**）✓ ⇒ ⇒ 两张卡**各带自己的**格式选择 ✓ ⇒ ⇒ */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={isExporting || wholeTooLong}
+                  onClick={() => setTarget('image-whole')}
+                  aria-pressed={target === 'image-whole'}
+                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
+                    target === 'image-whole'
+                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
+                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
+                  }`}
+                >
+                  <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
+                    <FileCode className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-xs text-neutral-100">导出图（整篇一张）</div>
+                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                      {wholeTooLong
+                        ? `本文 ${pageCount} 页，整篇一张限 ${IMAGE_WHOLE_PAGE_LIMIT} 页，请改用分页图。`
+                        : '与打印同一份分页结果，逐页截取后合成一张。整篇限五页，超过请改用分页图。'}
+                    </p>
+                  </div>
+                </button>
+                <ImageCodecChoice
+                  codec={imageCodecWhole}
+                  name="export-image-codec-whole"
+                  onChange={setImageCodecWhole}
+                />
               </div>
 
-              <div className="p-3 rounded-lg border border-dashed border-neutral-800 text-left flex items-start gap-3 opacity-60">
-                <div className="p-2 rounded bg-neutral-800/50 text-neutral-600 shrink-0 mt-0.5">
-                  <FileCode className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs text-neutral-500">完整长图（预留）</div>
-                  <p className="text-[0.6875rem] text-neutral-600 mt-1 leading-normal">
-                    整篇导出为一张长图的位置 ✓ ⇒ ⇒ 尚未实现 ✓ ⇒ ⇒
-                  </p>
-                </div>
+              {/* 导出分页图（每页一张，打包成 zip）✓ ⇒⇒ */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => setTarget('image-pages')}
+                  aria-pressed={target === 'image-pages'}
+                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
+                    target === 'image-pages'
+                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
+                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
+                  }`}
+                >
+                  <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
+                    <Package className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-xs text-neutral-100">
+                      导出分页图（每页一张）
+                    </div>
+                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                      与打印同一份分页结果，逐页截图后打包成 ZIP，内含 名称_页号.扩展名。
+                    </p>
+                  </div>
+                </button>
+                <ImageCodecChoice
+                  codec={imageCodecPages}
+                  name="export-image-codec-pages"
+                  onChange={setImageCodecPages}
+                />
               </div>
             </div>
           </div>
