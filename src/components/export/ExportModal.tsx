@@ -13,9 +13,9 @@ import {reportAsync, reportFailure} from '../../core/platform/failures';
  *
  * **模型：导出对话框的卡片** ✓ ⇒⇒
  *
- * **实体**：卡（对话框上的目标 ✓）⇒ ⇒ 开关（组内的差别 ✓）⇒ ⇒ 产物 ✓ ⇒⇒
- * **关系**：卡 + 开关 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 六张卡 ⇒ ⇒ 十支产物 ✓ ⇒⇒
- * **不变量**：两张图片卡**各带自己的**格式选择 ⇒ ⇒ 互不影响 ✓（`INV-IMG-8` ✓）⇒⇒
+ * **实体**：卡（对话框上的目标 ✓）⇒ ⇒ 子矩形（那张卡自己的开关或单选 ✓）⇒ ⇒ 产物 ✓ ⇒⇒
+ * **关系**：卡 + 子矩形里的开关 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 六张卡 ⇒ ⇒ 十支产物 ✓ ⇒⇒
+ * **不变量**：**开关在卡内** ⇒ ⇒ 归属一眼可见 ✓；两张图片卡**各带自己的**格式选择 ⇒ ⇒ 互不影响 ✓（`INV-IMG-8` ✓）⇒⇒
  * **边界**：不生成字节 ✓ ⇒ ⇒ 不保存 ✓ ⇒ ⇒ ⇒⇒
  * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
  */
@@ -48,31 +48,95 @@ export interface ExportNotice {
 /**
  * **PNG / AVIF 二选一** ✓ ⇒⇒ **radio**（不是 checkbox ✓）⇒⇒ 二选一与"带不带"是
  * 两类控件 ✓ ⇒⇒ 各自只管自己那张图卡 ✓ ⇒⇒ ⇒⇒
+ *
+ * **排成一行 + 说明另起一行** ✓ ⇒⇒ **两行** ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 那两个开关卡片也是**两行** ✓ ⇒⇒ 四张带选项的卡**内部一样** ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ **六张卡要一样大** ⇒⇒ 那这一处就不能比别处高 ✓ ⇒⇒ ⇒⇒
  */
 function ImageCodecChoice(props: {
   codec: ImageCodec;
   name: string;
+  disabled?: boolean;
   onChange: (value: ImageCodec) => void;
 }) {
   return (
-    <fieldset className="px-1">
-      <legend className="text-[0.625rem] text-neutral-500 mb-1">图片格式</legend>
-      {(['png', 'avif'] as const).map((value) => (
-        <label
-          key={value}
-          className="flex items-center gap-2 text-[0.6875rem] text-neutral-400 mt-0.5"
-        >
-          <input
-            type="radio"
-            name={props.name}
-            value={value}
-            checked={props.codec === value}
-            onChange={() => props.onChange(value)}
-          />
-          <span>{value === 'png' ? 'PNG（无损、体积大）' : 'AVIF（体积小、编码慢）'}</span>
-        </label>
-      ))}
-    </fieldset>
+    <div className="w-full">
+      <div role="radiogroup" aria-label="图片格式" className="flex items-center gap-3">
+        <span className="text-[0.625rem] text-neutral-500 shrink-0">图片格式</span>
+        {(['png', 'avif'] as const).map((value) => (
+          <label
+            key={value}
+            className="flex items-center gap-1.5 text-[0.6875rem] text-neutral-400"
+          >
+            <input
+              type="radio"
+              name={props.name}
+              value={value}
+              checked={props.codec === value}
+              disabled={props.disabled}
+              onChange={() => props.onChange(value)}
+            />
+            <span>{value === 'png' ? 'PNG' : 'AVIF'}</span>
+          </label>
+        ))}
+      </div>
+      <p className="text-[0.625rem] text-neutral-500 mt-1">
+        PNG 无损、体积大；AVIF 体积小、编码慢。
+      </p>
+    </div>
+  );
+}
+
+/**
+ * **一张导出目标卡** ✓ ⇒⇒ 整张卡是**一个矩形** ✓ ⇒⇒
+ * ⇒⇒ 那张卡自己的开关/单选放在**卡内的子矩形** ✓ ⇒⇒ ⇒⇒
+ *
+ * **为什么要摆进去** ✓ ⇒⇒ 控件摆在卡外 ⇒⇒ **看不出它管哪张卡** ✓ ⇒⇒
+ * ⇒⇒ 两张图卡各有各的格式单选 ⇒⇒ 摆在卡外尤其容易认错 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 摆进卡内 ⇒⇒ 归属一眼可见 ✓ ⇒⇒ ⇒⇒
+ *
+ * **没有开关的卡不放子矩形** ✓ ⇒⇒ 子矩形为空 ⇒⇒ 那张卡就只有标题与说明 ✓ ⇒⇒ ⇒⇒
+ *
+ * **子矩形的高度是定的** ✓ ⇒⇒ 六张卡因此**一样大** ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 高度不定 ⇒⇒ 文字一换行、勾一勾 ⇒⇒ 卡片就长高 ⇒⇒ 页面跟着跳 ✓ ⇒⇒ ⇒⇒
+ */
+function FormatCard(props: {
+  selected: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  description: React.ReactNode;
+  /** **卡内的子矩形**：这张卡自己的开关或单选 ✓ ⇒⇒ 没有就不放 ✓ ⇒⇒ ⇒⇒ */
+  options?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`rounded-lg border overflow-hidden transition-all flex flex-col h-full ${
+        props.selected
+          ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
+          : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
+      }`}
+    >
+      <button
+        type="button"
+        disabled={props.disabled}
+        onClick={props.onSelect}
+        aria-pressed={props.selected}
+        className="p-3 text-left flex items-start gap-3 flex-1 disabled:opacity-60"
+      >
+        {props.icon}
+        <div>
+          {props.title}
+          {props.description}
+        </div>
+      </button>
+      {props.options ? (
+        <div className="border-t border-neutral-800 px-3 h-16 flex items-center">
+          {props.options}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -501,207 +565,186 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <label className="block text-xs font-medium text-neutral-300 mb-2">
               选择导出目标格式
             </label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {/* HTML 组：一张卡 + 一个开关 ✓ ⇒ ⇒ 开关**只管这一组** ✓ ⇒ ⇒ */}
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  disabled={isExporting}
-                  onClick={() => setTarget('html')}
-                  aria-pressed={target === 'html'}
-                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                    target === 'html'
-                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                  }`}
-                >
+            {/* **三行等高** ✓ ⇒⇒ 六张卡**一样大** ✓ ⇒⇒ ⇒⇒ */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 auto-rows-fr">
+              {/* HTML 组：一张卡 + 卡内子矩形里的那个开关 ✓ ⇒ ⇒ 开关**只管这一组** ✓ ⇒ ⇒ */}
+              <FormatCard
+                selected={target === 'html'}
+                disabled={isExporting}
+                onSelect={() => setTarget('html')}
+                icon={
                   <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
                     <Layers className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 font-medium text-xs text-neutral-100">
-                      HTML 网页
-                      <span className="text-[0.625rem] px-1.5 py-0.2 rounded bg-teal-900/60 text-teal-300 font-mono">
-                        推荐
-                      </span>
-                    </div>
-                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                      独立自包含排版网页。带源载荷时双击可阅读，工作区导入可恢复原始 Markdown
-                      与受支持元数据；不带则更轻便，适合公开发布。
-                    </p>
-                  </div>
-                </button>
-                <label className="flex items-start gap-2 px-1 text-[0.6875rem] text-neutral-400">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    disabled={isExporting}
-                    checked={includeSourcePayload}
-                    onChange={(event) => setIncludeSourcePayload(event.target.checked)}
-                  />
-                  <span>
-                    带源载荷（可再编辑、可恢复原始 Markdown）
-                    <span className="block text-neutral-500">
-                      不勾选则导出纯净静态 HTML（不携带任何源数据）
+                }
+                title={
+                  <div className="flex items-center gap-1.5 font-medium text-xs text-neutral-100">
+                    HTML 网页
+                    <span className="text-[0.625rem] px-1.5 py-0.2 rounded bg-teal-900/60 text-teal-300 font-mono">
+                      推荐
                     </span>
-                  </span>
-                </label>
-              </div>
+                  </div>
+                }
+                description={
+                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                    独立自包含排版网页。带源载荷时双击可阅读，工作区导入可恢复原始 Markdown
+                    与受支持元数据；不带则更轻便，适合公开发布。
+                  </p>
+                }
+                options={
+                  <label className="flex items-start gap-2 text-[0.6875rem] text-neutral-400">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      disabled={isExporting}
+                      checked={includeSourcePayload}
+                      onChange={(event) => setIncludeSourcePayload(event.target.checked)}
+                    />
+                    <span>
+                      带源载荷（可再编辑、可恢复 Markdown）
+                      <span className="block text-neutral-500">不勾选 = 纯净静态 HTML</span>
+                    </span>
+                  </label>
+                }
+              />
 
               {/* 打印 PDF */}
-              <button
-                type="button"
+              <FormatCard
+                selected={target === 'pdf'}
                 disabled={isExporting}
-                onClick={() => setTarget('pdf')}
-                aria-pressed={target === 'pdf'}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  target === 'pdf'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-sky-500/10 text-sky-400 shrink-0 mt-0.5">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div>
+                onSelect={() => setTarget('pdf')}
+                icon={
+                  <div className="p-2 rounded bg-sky-500/10 text-sky-400 shrink-0 mt-0.5">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                }
+                title={
                   <div className="font-medium text-xs text-neutral-100">
                     PDF 文档（{doc.theme.paperSize}）
                   </div>
+                }
+                description={
                   <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
                     使用 {doc.theme.paperSize}{' '}
                     排版，保留可选取、可检索的正文。文件名由系统保存窗口最终确定。
                   </p>
-                </div>
-              </button>
+                }
+              />
 
               {/* 原生 DOCX */}
-              <button
-                type="button"
+              <FormatCard
+                selected={target === 'docx'}
                 disabled={isExporting}
-                onClick={() => setTarget('docx')}
-                aria-pressed={target === 'docx'}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  target === 'docx'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-blue-500/10 text-blue-400 shrink-0 mt-0.5">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div>
+                onSelect={() => setTarget('docx')}
+                icon={
+                  <div className="p-2 rounded bg-blue-500/10 text-blue-400 shrink-0 mt-0.5">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                }
+                title={
                   <div className="font-medium text-xs text-neutral-100">Word 原生文档 (.docx)</div>
+                }
+                description={
                   <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
                     利用 docx 引擎生成真正 OpenXML
                     格式，原生标题、段落、列表与表格映射为原生对象；公式在结构可表达时输出为 Word
                     原生公式；Word/WPS 的显示效果需另行验证。
                   </p>
-                </div>
-              </button>
+                }
+              />
 
               {/* 纯净静态 HTML 已并入上面的 HTML 组 ✓ ⇒ ⇒ 由那个开关决定 ✓ ⇒ ⇒ */}
 
-              {/* Markdown 组：一张卡 + 一个开关 ✓ ⇒ ⇒ 开关**只管这一组** ✓ ⇒ ⇒ */}
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  disabled={isExporting}
-                  onClick={() => setTarget('markdown')}
-                  aria-pressed={target === 'markdown'}
-                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                    target === 'markdown'
-                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                  }`}
-                >
+              {/* Markdown 组：一张卡 + 卡内子矩形里的那个开关 ✓ ⇒ ⇒ 开关**只管这一组** ✓ ⇒ ⇒ */}
+              <FormatCard
+                selected={target === 'markdown'}
+                disabled={isExporting}
+                onSelect={() => setTarget('markdown')}
+                icon={
                   <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
                     <Package className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="font-medium text-xs text-neutral-100">Markdown 源</div>
-                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                      导出源文；连图片等资源一起打包时受支持的图片引用改为包内相对路径，并附资源清单。
-                    </p>
-                  </div>
-                </button>
-                <label className="flex items-start gap-2 px-1 text-[0.6875rem] text-neutral-400">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    disabled={isExporting}
-                    checked={includeAssets}
-                    onChange={(event) => setIncludeAssets(event.target.checked)}
-                  />
-                  <span>
-                    连图片与资源一起打包（.zip）
-                    <span className="block text-neutral-500">不勾选则导出纯 .md（仅源文）</span>
-                  </span>
-                </label>
-              </div>
+                }
+                title={<div className="font-medium text-xs text-neutral-100">Markdown 源</div>}
+                description={
+                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                    导出源文；连图片等资源一起打包时受支持的图片引用改为包内相对路径，并附资源清单。
+                  </p>
+                }
+                options={
+                  <label className="flex items-start gap-2 text-[0.6875rem] text-neutral-400">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      disabled={isExporting}
+                      checked={includeAssets}
+                      onChange={(event) => setIncludeAssets(event.target.checked)}
+                    />
+                    <span>
+                      连图片与资源一起打包（.zip）
+                      <span className="block text-neutral-500">不勾选 = 纯 .md（仅源文）</span>
+                    </span>
+                  </label>
+                }
+              />
 
               {/* 图片导出（**导出图**与**导出分页图**）✓ ⇒ ⇒ 两张卡**各带自己的**格式选择 ✓ ⇒ ⇒ */}
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  disabled={isExporting || wholeTooLong}
-                  onClick={() => setTarget('image-whole')}
-                  aria-pressed={target === 'image-whole'}
-                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                    target === 'image-whole'
-                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                  }`}
-                >
+              <FormatCard
+                selected={target === 'image-whole'}
+                disabled={isExporting || wholeTooLong}
+                onSelect={() => setTarget('image-whole')}
+                icon={
                   <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
                     <FileCode className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="font-medium text-xs text-neutral-100">导出图（整篇一张）</div>
-                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                      {wholeTooLong
-                        ? `本文 ${pageCount} 页，整篇一张限 ${IMAGE_WHOLE_PAGE_LIMIT} 页，请改用分页图。`
-                        : '与打印同一份分页结果，逐页截取后合成一张。整篇限五页，超过请改用分页图。'}
-                    </p>
-                  </div>
-                </button>
-                <ImageCodecChoice
-                  codec={imageCodecWhole}
-                  name="export-image-codec-whole"
-                  onChange={setImageCodecWhole}
-                />
-              </div>
+                }
+                title={
+                  <div className="font-medium text-xs text-neutral-100">导出图（整篇一张）</div>
+                }
+                description={
+                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                    {wholeTooLong
+                      ? `本文 ${pageCount} 页，整篇一张限 ${IMAGE_WHOLE_PAGE_LIMIT} 页，请改用分页图。`
+                      : '与打印同一份分页结果，逐页截取后合成一张。整篇限五页，超过请改用分页图。'}
+                  </p>
+                }
+                options={
+                  <ImageCodecChoice
+                    codec={imageCodecWhole}
+                    name="export-image-codec-whole"
+                    disabled={isExporting || wholeTooLong}
+                    onChange={setImageCodecWhole}
+                  />
+                }
+              />
 
               {/* 导出分页图（每页一张，打包成 zip）✓ ⇒⇒ */}
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  disabled={isExporting}
-                  onClick={() => setTarget('image-pages')}
-                  aria-pressed={target === 'image-pages'}
-                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                    target === 'image-pages'
-                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                  }`}
-                >
+              <FormatCard
+                selected={target === 'image-pages'}
+                disabled={isExporting}
+                onSelect={() => setTarget('image-pages')}
+                icon={
                   <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
                     <Package className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="font-medium text-xs text-neutral-100">
-                      导出分页图（每页一张）
-                    </div>
-                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                      与打印同一份分页结果，逐页截图后打包成 ZIP，内含 名称_页号.扩展名。
-                    </p>
-                  </div>
-                </button>
-                <ImageCodecChoice
-                  codec={imageCodecPages}
-                  name="export-image-codec-pages"
-                  onChange={setImageCodecPages}
-                />
-              </div>
+                }
+                title={
+                  <div className="font-medium text-xs text-neutral-100">导出分页图（每页一张）</div>
+                }
+                description={
+                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                    与打印同一份分页结果，逐页截图后打包成 ZIP，内含 名称_页号.扩展名。
+                  </p>
+                }
+                options={
+                  <ImageCodecChoice
+                    codec={imageCodecPages}
+                    name="export-image-codec-pages"
+                    disabled={isExporting}
+                    onChange={setImageCodecPages}
+                  />
+                }
+              />
             </div>
           </div>
         </div>
