@@ -12,6 +12,11 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    # **冷却期**：Dependabot 自 2026-07-14 起有一个**隐式**的三天冷却 ✓ ⇒ ⇒
+    # 一个刚被投毒的上游版本，三天就能进到仓库里 ✓ ⇒ ⇒ 这里写死 7 天 ✓ ⇒ ⇒
+    # 那一周里它没有机会进到依赖图里 ✓（zizmor 的 `dependabot-cooldown` 要求 ≥ 7 ✓）。
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:

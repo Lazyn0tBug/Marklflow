@@ -30,24 +30,24 @@
 
 ## 症状速查表
 
-| 你看到的                                   | 多半是                                 | 条目  |
-| ------------------------------------------ | -------------------------------------- | ----- |
-| CI 绿，但仓库里没有测试在跑                | 早期 CI 的占位通过                     | CI-1  |
-| 端到端全绿，但测的是上一版代码             | 构建比源码旧                           | CI-2  |
-| 一条用例通过，后面一片 idle 超时和连接拒绝 | 上游服务进程崩了                       | CI-3  |
-| 端到端报"等不到某个元素"，超时几十秒       | 应用根本没起来                         | CI-4  |
-| 边界检查红了却带着提交出去                 | 只跑了 lint 里的一个子项               | CI-5  |
-| 本机全绿，交付宿主上炸                     | 平台专属分支本机编不到                 | CI-6  |
-| 本地 clippy 绿、CI clippy 红               | 本地与 CI 的工具链版本不同             | CI-7  |
-| 改了 Rust 侧，CI 里却没人编它              | 原生侧的门只有 Windows 那条            | CI-8  |
-| 默认关闭的 feature 坏了，CI 一声不吭       | 没人编那个 feature                     | CI-9  |
-| 本地那一档有的门，CI 里没有                | 两边不是同一档                         | CI-10 |
-| Rust 侧排版乱了，没有任何一道门拦          | 原生侧没有格式门                       | CI-11 |
-| Windows 交叉检查"通过"了，但它什么都没编   | 整条检查跳过了                         | CI-12 |
-| 某条语义只在 Windows 上被执行与断言        | 跨平台语义挂在了平台实现下面           | CI-13 |
-| 改了工作流，坏掉的地方没有任何人发现       | 工作流文件自己就没有门                 | CI-14 |
-| 新加的门，第一次跑就红                     | 第一次跑就是第一次验                   | CI-15 |
-| 上轮说"验过了"，这次却红了                 | 那个结论是猜的，且那条检查只跑一种形状 | CI-16 |
+| 你看到的                                   | 多半是                           | 条目  |
+| ------------------------------------------ | -------------------------------- | ----- |
+| CI 绿，但仓库里没有测试在跑                | 早期 CI 的占位通过               | CI-1  |
+| 端到端全绿，但测的是上一版代码             | 构建比源码旧                     | CI-2  |
+| 一条用例通过，后面一片 idle 超时和连接拒绝 | 上游服务进程崩了                 | CI-3  |
+| 端到端报"等不到某个元素"，超时几十秒       | 应用根本没起来                   | CI-4  |
+| 边界检查红了却带着提交出去                 | 只跑了 lint 里的一个子项         | CI-5  |
+| 本机全绿，交付宿主上炸                     | 平台专属分支本机编不到           | CI-6  |
+| 本地 clippy 绿、CI clippy 红               | 本地与 CI 的工具链版本不同       | CI-7  |
+| 改了 Rust 侧，CI 里却没人编它              | 原生侧的门只有 Windows 那条      | CI-8  |
+| 默认关闭的 feature 坏了，CI 一声不吭       | 没人编那个 feature               | CI-9  |
+| 本地那一档有的门，CI 里没有                | 两边不是同一档                   | CI-10 |
+| Rust 侧排版乱了，没有任何一道门拦          | 原生侧没有格式门                 | CI-11 |
+| Windows 交叉检查"通过"了，但它什么都没编   | 整条检查跳过了                   | CI-12 |
+| 某条语义只在 Windows 上被执行与断言        | 跨平台语义挂在了平台实现下面     | CI-13 |
+| 改了工作流，坏掉的地方没有任何人发现       | 工作流文件自己就没有门           | CI-14 |
+| 新加的门，第一次跑就红                     | 第一次跑就是第一次验             | CI-15 |
+| 上轮说"验过了"，这次却红了                 | 那个结论是猜的，或本地跑的是子集 | CI-16 |
 
 ## 逐条
 
@@ -273,26 +273,37 @@
 | `CI` 的 `Windows build` 的 `Lint the default build` | 应用 crate 在 **Windows 默认构建**里报三条死代码（`config::resolve`、`register_probe_instance`、`probe_span`）⇒ ⇒ 这三处 `#[expect(dead_code)]` 的条件里**多了平台那一维** ⇒ ⇒ 恰好在 Windows 上把「它是死的」那一维关掉 ⇒ ⇒ `expect` 没生效 ⇒ ⇒ lint 直接报出来 |
 | `CI lint` 的 zizmor job                             | `impostor-commit`：`dtolnay/rust-toolchain` 那个 SHA "在本仓库的历史里没有" ⇒ ⇒ 三处（`ci.yml` 两处、`tauri-build.yml` 一处）                                                                                                                                    |
 
-**原因**（两条，都是"上一轮的结论建立在猜测上"）：
+**再修一轮**（2026-11-30 推送 `79e175c` 后，运行 `46339229930`）：上面两条修掉了（zizmor 那条变成"8 个忽略、0 high" ✓）⇒ ⇒ **又冒出一条新的** ⇒ ⇒ 不是回归 ⇒ ⇒ 是本地那条命令**压根没扫过那个文件**：
+
+| 门                      | 红的真因                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CI lint` 的 zizmor job | `dependabot-cooldown`：`.github/dependabot.yml` 的 `github-actions` 那一条**没有 `cooldown` 块** ⇒ ⇒ Dependabot 自 2026-07-14 起的**隐式**冷却是**三天** ⇒ ⇒ zizmor 要求**七天以上** ⇒ ⇒ 判不足 ⇒ ⇒ 红 |
+
+⇒ ⇒ **本地为什么没看见**：本地那条命令是 `zizmor --persona=pedantic .github/workflows/` ⇒ ⇒ 只扫工作流目录 ⇒ ⇒ `.github/dependabot.yml` **不在里面** ⇒ ⇒ 而 CI 那个 action 扫的是**整个仓库**（`GHA_ZIZMOR_INPUTS: .` ✓）⇒ ⇒ ⇒⇒ **本地那条是子集，CI 那条是整档** ⇒ ⇒ 子集冒充整档（CI-15 已经栽过一次同一个坑 ✓）⇒ ⇒ 本地那条命令改成 `.` ✓。
+
+**原因**（三条，前两条是"上一轮的结论建立在猜测上"，第三条是"本地跑的不是同一档"）：
 
 - 第一条：上一轮把那三处的使用者**猜**成"探针 **+** Windows 的静默打印路径" ⇒ ⇒ 于是条件里补了 `target_os = "windows"` ⇒ ⇒ 而**使用者只有探针一处**（`probe.rs` ✓ ⇒ 它在 `lib.rs` 里是 `#[cfg(feature = "pdf-probe")] mod probe;` ✓）⇒ ⇒ 平台与它们无关 ⇒ ⇒ 补平台那一维 = 把「死的」那一维关掉 ⇒ ⇒ 必红。
   ⇒ ⇒ **本地为什么没看见**：那条 Windows 交叉检查**始终带 `pdf-probe` 特性**编 ⇒ ⇒ 验的始终是「有探针」那一种形状 ⇒ ⇒ 在那一种形状里那三项都是活的 ⇒ ⇒ 「没有探针」那一种形状它压根没编 ⇒ ⇒ ⇒⇒ "Windows 两种形状都验过"是**错的** ⇒ ⇒ 更正 ✓。
 - 第二条：那个 SHA 取自 `stable` 那条线的**旧头** ⇒ ⇒ 上游把那条线重写过 ⇒ ⇒ 该 SHA 现在落在默认分支历史之外（`compare` 显示 `diverged` ✓）⇒ ⇒ zizmor 问的是"这个提交在这个仓库的**历史**里吗"⇒ ⇒ 答"不在" ⇒ ⇒ 红 ⇒ ⇒ 而"提交还在不在"是另一回事（`gh api` 查得到它 ✓ ⇒ ⇒ **"存在"与"在历史里"是两回事** ✓）⇒ ⇒ 同一个 action **只有一个 tag**（`v1` ✓）⇒ ⇒ 任何 SHA 钉法都触发 `stale-action-refs` ⇒ ⇒ 那条也不成立。
+- 第三条：本地那条 zizmor 命令只扫工作流目录 ⇒ ⇒ `dependabot.yml` 没进过本地那一次 ⇒ ⇒ ⇒⇒ 本地"zizmor 干净"与 CI"zizmor 干净"说的不是同一件事 ✓。
 
 **修法**（2026-11-30）：
 
 - 三处条件去掉平台那一维，回到"使用者是谁"这件事上：`config::resolve` → `not(any(test, feature = "pdf-probe"))`；`register_probe_instance`、`probe_span` → `not(feature = "pdf-probe")` ⇒ ⇒ 与代码一致 ✓。
 - action 改钉 `master` 那条线的头（`df2a88e9…`）⇒ ⇒ 那个 action 的说明写着"**显式给 `toolchain` 入参时用 `@master`**"✓ ⇒ ⇒ 本仓库正是显式给入参 ✓ ⇒ ⇒ 那一版把 `toolchain` 标成必填 ⇒ ⇒ 漏写就红 ✓ ⇒ ⇒ 不会悄悄装成 stable ✓。
-- `# zizmor: ignore[stale-action-refs]` 逐处记下理由（它只有一个 tag ⇒ ⇒ 这一条在它身上不成立 ✓）⇒ ⇒ **忽略注释必须写在 step 里面**（`- uses:` 之前不算 ✓）⇒ ⇒ 且一条注释只管一条 audit ⇒ ⇒ 两条要写两行 ✓。
+- `# zizmor: ignore[stale-action-refs]` 逐处记下理由（它只有一个 tag ⇒ ⇒ 这一条在它身上不成立 ✓）⇒ ⇒ **忽略注释必须写在 step 里面**（`- uses:` 之前不算 ✓ ⇒ ⇒ 同行尾注也认 ✓）⇒ ⇒ 且一条注释只管一条 audit ⇒ ⇒ 两条要写两行 ✓。
+- `.github/dependabot.yml` 写上 `cooldown: default-days: 7` ⇒ ⇒ 这条**是真问题**（不是误报）⇒ ⇒ 一个刚被投毒的上游版本不会三天就进到依赖图里 ✓ ⇒ ⇒ 按 zizmor 的安全修法补 ✓（不放过 ✓）。
+- 本地那条 zizmor 命令扫**仓库根**（`.`）⇒ ⇒ 与 CI 同一档 ✓ ⇒ ⇒ 一次 finding 都不会漏 ✓。
 
 **这一轮本地验到了什么、没验到什么**（不许含糊）：
 
-- 验到（macOS / Unix）：`bun run check:rust` **整档**绿 ✓（工具链核对 ✓ → 格式 ✓ → 两种 feature 形状各一遍测试与 lint ✓ ⇒ ⇒ 退出码 0 ✓）；Windows 交叉检查夹具（带探针特性那一种形状）本地跑通 ✓；zizmor 与 actionlint 本地跑通 ✓（zizmor 退出码 0 ✓）。
+- 验到（macOS / Unix）：`bun run check:rust` **整档**绿 ✓（工具链核对 ✓ → 格式 ✓ → 两种 feature 形状各一遍测试与 lint ✓ ⇒ ⇒ 退出码 0 ✓）；Windows 交叉检查夹具（带探针特性那一种形状）本地跑通 ✓；zizmor（扫仓库根 ✓ ⇒ ⇒ 退出码 0 ✓）与 actionlint（1.7.12 ✓ ⇒ ⇒ 退出码 0 ✓）本地跑通 ✓；`bun run test:unit` 845 条绿 ✓；`bun run lint` 绿 ✓。
 - 没验到：**应用 crate 在 Windows 上的默认构建** ⇒ ⇒ 本机编不了它（Tauri 的构建脚本要 `llvm-rc` ⇒ ⇒ Windows 资源编译 ⇒ ⇒ macOS 上没有 ⇒ ⇒ 那一种形状只能由 CI 的 Windows job 验 ✓）⇒ ⇒ ⇒⇒ **Windows 那一条本轮不声称它绿** ⇒ ⇒ 由 CI 与另一台机器验 ✓。
 
-**下次怎么早发现**：写 `expect`/`allow` 条件之前 ⇒ ⇒ 先把**使用者**列出来（谁引用它、那个引用在什么条件下成立 ✓）⇒ ⇒ 别从"它大概在某个平台上被用"开始 ⇒ ⇒ 而**一条恒定只跑一种形状的检查，答不了别的形状的问题** ⇒ ⇒ 报"验过了"之前先问"验的是哪几种形状" ⇒ ⇒ 而钉 action 的 SHA 时 ⇒ ⇒ 挑**在默认分支历史里**的那个 ⇒ ⇒ 不挑"提交还存在"的那个 ✓。
+**下次怎么早发现**：写 `expect`/`allow` 条件之前 ⇒ ⇒ 先把**使用者**列出来（谁引用它、那个引用在什么条件下成立 ✓）⇒ ⇒ 别从"它大概在某个平台上被用"开始 ⇒ ⇒ 而**一条恒定只跑一种形状的检查，答不了别的形状的问题** ⇒ ⇒ 报"验过了"之前先问"验的是哪几种形状" ⇒ ⇒ 而钉 action 的 SHA 时 ⇒ ⇒ 挑**在默认分支历史里**的那个 ⇒ ⇒ 不挑"提交还存在"的那个 ✓ ⇒ ⇒ 而**本地那条命令扫的对象要与 CI 同一档** ⇒ ⇒ 子集不算 ✓。
 
-**依据**：运行 `46271274631`（主 CI）与 `46271274663`（CI lint）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging.rs](../src-tauri/src/logging.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[Rust 判据](development/rust-feature-criteria.md) §4。
+**依据**：运行 `46271274631` 与 `46271274663`（第一轮）、`46339229930`（第二轮）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging.rs](../src-tauri/src/logging.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[.github/dependabot.yml](../.github/dependabot.yml) 的冷却期；[Rust 判据](development/rust-feature-criteria.md) §4；[工作流自身的门](development/workflow-lint.md) §1、§2.1、§2.9。
 
 ## 新增条目的规则
 

@@ -14,10 +14,15 @@
 
 ## 1. 两道门
 
-| 门                | 查什么                                                                                           | 本地怎么跑                                     | CI 里怎么跑                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------ |
-| actionlint 1.7.12 | 语法、表达式类型、`needs` 依赖、runner 标签、action 入参；顺带用 shellcheck 查 `run:` 里的 shell | `actionlint .github/workflows/*.yml`           | 下载发布件 + 核对 SHA256 后跑（**不用 Docker**） |
-| zizmor v0.9.2     | 模板注入、危险的触发器、权限过大、版本没钉住、镜像没钉 digest                                    | `zizmor --persona=pedantic .github/workflows/` | `zizmorcore/zizmor-action`，persona = pedantic   |
+| 门                | 查什么                                                                                           | 本地怎么跑                           | CI 里怎么跑                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------ |
+| actionlint 1.7.12 | 语法、表达式类型、`needs` 依赖、runner 标签、action 入参；顺带用 shellcheck 查 `run:` 里的 shell | `actionlint .github/workflows/*.yml` | 下载发布件 + 核对 SHA256 后跑（**不用 Docker**） |
+| zizmor v0.9.2     | 模板注入、危险的触发器、权限过大、版本没钉住、镜像没钉 digest；**也查 `.github/` 下的其它文件**  | `zizmor --persona=pedantic .`        | `zizmorcore/zizmor-action`，persona = pedantic   |
+
+**本地那条命令要扫的对象与 CI 一样** ⇒ ⇒ CI 那个 action 扫的是**整个仓库**（`GHA_ZIZMOR_INPUTS: .` ✓）⇒ ⇒
+本地只扫 `.github/workflows/` ⇒ ⇒ `.github/dependabot.yml` 那类文件压根没进过本地那一次 ⇒ ⇒
+⇒⇒ **子集冒充整档** ⇒ ⇒ 本地那条命令就写成 `.`（仓库根）✓ ⇒ ⇒ 一次 finding 都不会漏 ✓
+（真漏过：`dependabot-cooldown` 那条就是在 `.github/dependabot.yml` 上的 ⇒ ⇒ 本地没看见 ⇒ ⇒ CI 才报 ⇒ ⇒ 见 CI-16 ✓）。
 
 **本地与 CI 必须是同一道门** ⇒ ⇒ 两处都写死了版本 ⇒ ⇒ 本地装的时候也要对上：
 
@@ -44,6 +49,10 @@ uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
 ```
 
 **理由写在别处**（上面的注释行）⇒ ⇒ 忽略注释那一行只留指令本身 ✓。
+
+**例外**：写成"上一行的独立注释"也认 ⇒ ⇒ 但**必须落在 step 里面**（`uses:` 那一行的前一行 ✓）⇒ ⇒
+写在 `- uses:` 之前（也就是 step 外面）⇒ ⇒ **不生效** ✓ ⇒ ⇒ 两种都验过（同行尾注 ✓、step 内的上一行 ✓）⇒ ⇒
+本仓库用的是**后一种**（理由可以写在旁边几行 ✓ ⇒ ⇒ 半年后的人看得懂为什么 ✓）。
 
 ### 2.2 保留 `./`，不换成 `$/`
 
