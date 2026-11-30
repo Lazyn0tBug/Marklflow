@@ -84,6 +84,29 @@ it('keeps the native and closing tiers on top of the everyday one', () => {
   expect(closing).toContain('check:rust');
 });
 
+it('pins the nodes of the lint chain so the tier cannot lose one silently', () => {
+  // **段 0：节点清单要有一份事实来源** ✓ ⇒ ⇒ 差一处就红 ✓ ⇒ ⇒ 而不是靠文档记着 ✓
+  // （[CI 脚本的分段模型](../../docs/development/ci-script-model.md) §3 段 0 ✓）。
+  // **这条链以前只写在文档里** ✓ ⇒ ⇒ 少一个节点没人知道 ⇒ ⇒ ⇒⇒ 下面这行把它钉住 ✓。
+  expect(steps(scripts['lint'] ?? '')).toEqual([
+    'check:source',
+    'check:boundaries',
+    'check:native',
+    'check:commands',
+    'check:vocabulary',
+    'check:version',
+  ]);
+  // **oxlint 是链的最后一环** ✓ ⇒ ⇒ 它不是 `bun run` ⇒ ⇒ 上面那条抓不到它 ⇒ ⇒ 单独钉 ✓。
+  expect(scripts['lint'] ?? '').toContain('oxlint --deny-warnings');
+});
+
+it('keeps the closing tier in the order the dependencies require', () => {
+  // **收口档的顺序不是随意的** ✓ ⇒ ⇒ 日常 → 端到端 → 原生 ✓ ⇒ ⇒
+  // 端到端跑的是**生产构建** ⇒ ⇒ 所以它必须在日常档（构建）之后 ✓ ⇒ ⇒
+  // 换了顺序 ⇒ ⇒ 端到端测的就是上一版代码 ⇒ ⇒ ⇒⇒ 钉住 ✓（见 CI-2 ✓）。
+  expect(steps(scripts['check:full'] ?? '')).toEqual(['check', 'test:e2e', 'check:rust']);
+});
+
 it('runs the same everyday nodes in CI as the everyday tier runs locally', () => {
   // **本地整道跑 ≠ CI 整道跑** ⇒ ⇒ 两边漏的节点不一样 ⇒ ⇒ 谁都不查 ⇒ ⇒
   // 所以这里把两边的节点清单钉在一起 ✓（CI 少一个节点 ⇒ ⇒ 这条测试红 ⇒ ⇒ 补上）。

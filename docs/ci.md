@@ -2,6 +2,8 @@
 
 GitHub Actions 工作流：`.github/workflows/ci.yml`。
 
+**怎么理解这类对象**（它分哪几段、每段的问题从哪来、防法与边界）⇒ ⇒ 见[CI 脚本的分段模型](development/ci-script-model.md) ⇒ ⇒ 这一页是**机制与清单**，那一页是**模型** ⇒ ⇒ 两页分工不同 ⇒ ⇒ ⇒⇒ 本页里的每一条门，都归到那一页的某一段 ⇒ ⇒ ⇒⇒
+
 ## 触发与检查
 
 - 推送 main、所有目标分支的 Pull Request、手动 workflow_dispatch。

@@ -13,6 +13,7 @@
 | 收口前要确认什么            | [收口清单](development/closure-checklist.md)                                                      |
 | 构建与发布流程              | [CI说明](ci.md)，具体配置以 `.github/workflows/` 为准；工作流自身的检查见该文档的"工作流自身的门" |
 | CI 与门禁踩过的坑           | [故障档案](ci-incidents.md)，机制与门禁清单见[CI说明](ci.md)                                      |
+| CI 脚本这类对象怎么理解     | [CI 脚本的分段模型](development/ci-script-model.md)：五段、每段的问题从哪来、防法与边界           |
 | 改工作流时怎么过那两道门    | [工作流自身的门：怎么用](development/workflow-lint.md)                                            |
 | 设计评审的问题集怎么写      | [评审问题集格式](reviews/README.md)                                                               |
 | 计划文档怎么写              | [计划文档模板](development/plan-template.md)                                                      |
