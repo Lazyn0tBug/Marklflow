@@ -78,11 +78,19 @@
 | default × macOS             | `Rust build macOS`                     | ✓          |
 | pdf-probe × macOS           | `Rust build macOS`（`--all-features`） | ✓          |
 | default × macOS universal   | tag 的桌面构建                         | ✗（tag）   |
-| pdf-probe × macOS universal | **没有人跑**                           | ✗          |
+| pdf-probe × macOS universal | **不是洞** ⇒ ⇒ 见下面那段              | —          |
 
 ⇒ ⇒ ⇒ ⇒ 补上 macOS 那一列之后（`Rust build macOS` ✓ ⇒ ⇒ public 仓库标准 macOS runner
-免费 ✓ ⇒ ⇒ 只慢）⇒ ⇒ **只剩一个洞** ⇒ ⇒ ⇒⇒ **pdf-probe × macOS universal 没有人跑** ⇒ ⇒
-（⇒ ⇒ tag 的桌面构建不带特性 ⇒ ⇒ 而它只在 tag 时跑 ⇒ ⇒ ⇒⇒）⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+免费 ✓ ⇒ ⇒ 只慢）⇒ ⇒ 清单里**没有真洞**了 ⇒ ⇒ ⇒⇒
+
+⇒ ⇒ ⇒ ⇒ **"pdf-probe × macOS universal"为什么不是洞** ⇒ ⇒ 那不是"没人编" ⇒ ⇒ 那是
+**同一份源码在另一个架构切片上再编一遍** ⇒ ⇒ ⇒⇒ **依据**：`src-tauri/src/` 里
+`target_arch` ✓、`target_feature` ✓、`x86_64` ✓、`aarch64` ✓ **零匹配** ⇒ ⇒ ⇒⇒ 仓库里
+**没有任何行为随 target 架构而变** ⇒ ⇒ ⇒⇒ 而平台分支是由 `target_os` 决定的 ✓ ⇒⇒ 已在
+`default × macOS` ✓ 与 `pdf-probe × macOS` 两格里编过 ✓ ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+⇒ ⇒ ⇒ ⇒ **补它验不到新东西** ⇒ ⇒ 只多一次交叉编的分钟数 ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+⇒ ⇒ ⇒ ⇒ ⇒⇒ **所以按"已知边界"记，而不是按"洞"记** ⇒ ⇒ ⇒⇒ 这两件事不一样 ⇒ ⇒ ⇒⇒
+"没人编"是真的缺 ⇒ ⇒ "编了也不多验什么"是**判定过不必编** ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
 ### 段 3 编译与打包
 
