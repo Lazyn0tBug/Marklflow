@@ -127,6 +127,8 @@ gh api --method PUT repos/Lazyn0tBug/Marklflow/rulesets/28365799 --input .github
 
 **查与撤**：`gh api repos/Lazyn0tBug/Marklflow/rulesets` ⇒ 看生效的那条；`gh api --method DELETE repos/Lazyn0tBug/Marklflow/rulesets/28365799` ⇒ 撤掉（**撤之前想清楚**：撤掉之后那几条 job 又可以被跳过了 ⇒ ⇒ 那正是 CI-15 记的那件事 ✓）。
 
+**这一层的漂移有意不查** ⇒ ⇒ 仓库里这份与 GitHub 上那份可能不一致（谁在 UI 上改过，仓库不知道）⇒ ⇒ 那要不要加一条"比对两边"的检查？⇒ ⇒ **不要** ⇒ ⇒ 那条检查只能靠再加一条检查来证伪 ⇒ ⇒ 无限递归 ⇒ ⇒ 最后一件也没证着 ⇒ ⇒ 见[故障档案](ci-incidents.md) 的元规则 7 ✓ ⇒ ⇒ ⇒⇒ **停在这里**：改 ruleset 时**人肉应用一次**（上面那条 `gh api --method PUT … --input .github/ruleset.json` ✓）⇒ ⇒ 那一次动作本身就是证据 ✓ ⇒ ⇒ 而"必需检查的名字与 job 名对不上"那一层**是查了的** ⇒ ⇒ 由 `tests/unit/verification-gates.test.ts` 那两条测试管着 ✓ ⇒ ⇒ 那才是真正会咬人的那一处 ✓。
+
 ## 普通 HTTP 兼容性回归（0.9.1 之后）
 
 新增浏览器测试使用普通 HTTP 来源，断言 isSecureContext=false 且 randomUUID/subtle 缺失，再验证预览、公式与图片导出、SHA-256 校验和源文档重导入。随机标识优先 randomUUID，回退到 getRandomValues；资产摘要优先原生 SHA-256，回退到动态加载的 hash.js。单元测试覆盖 SHA-256 分块和填充边界以及随机数能力缺失的明确失败，不使用弱随机数代替。历史 R0–R4 验证记录保持原样；本次运行结果以当前 CI 为准。
