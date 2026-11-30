@@ -19,6 +19,25 @@ const scripts = JSON.parse(await readFile('package.json', 'utf8')).scripts as Re
 /** CI 工作流（门在 CI 上的那份清单）。 */
 const workflow = await readFile('.github/workflows/ci.yml', 'utf8');
 
+/** 工作流自身的门那一档。 */
+const lintWorkflow = await readFile('.github/workflows/ci-lint.yml', 'utf8');
+
+/**
+ * **分支保护的定义** ✓：仓库里这一份 = GitHub 上那一条 ✓ ⇒ ⇒ 改它就改那里 ✓。
+ *
+ * **为什么它在仓库里** ✓：GitHub 侧那份改了没人看得见 ⇒ ⇒ 而"必需检查的名字"与
+ * **job 的显示名**是一一对应的 ⇒ ⇒ 改了 job 名而没改这里 ⇒ ⇒ GitHub **静默不匹配**
+ * ⇒ ⇒ 门形同虚设 ⇒ ⇒ ⇒⇒ 那要有人盯着 ⇒ ⇒ 就是下面那两条测试 ✓。
+ */
+const ruleset = JSON.parse(await readFile('.github/ruleset.json', 'utf8')) as {
+  name: string;
+  target: string;
+  enforcement: string;
+  bypass_actors: unknown[];
+  conditions: {ref_name: {include: string[]; exclude: string[]}};
+  rules: {type: string; parameters: {required_status_checks: {context: string}[]}}[];
+};
+
 /** 一条命令里提到的那些脚本名 ✓。 */
 function steps(command: string): string[] {
   return [...command.matchAll(/bun run ([\w:.-]+)/g)].map((match) => match[1] ?? '');
@@ -99,4 +118,36 @@ it('pins the same Rust toolchain locally and in CI', async () => {
   const pinned = /channel\s*=\s*"([^"]+)"/.exec(await readFile('rust-toolchain.toml', 'utf8'))?.[1];
   expect(pinned).toBeTruthy();
   expect(workflow).toContain(`toolchain: '${pinned}'`);
+});
+
+/**
+ * 工作流里的 job **显示名** ✓ ⇒ ⇒ 那就是 GitHub 上 check 的名字 ✓。
+ *
+ * **它就是必需检查要写的那几个字** ✓ ⇒ ⇒ 改显示名 ⇒ ⇒ 必需检查对不上 ⇒ ⇒
+ * GitHub **静默不匹配** ⇒ ⇒ 门形同虚设 ⇒ ⇒ ⇒⇒ 所以下面把两边钉在一起 ✓。
+ */
+function jobNames(text: string): string[] {
+  return [...text.matchAll(/^ {2}[A-Za-z0-9_-]+:\n {4}name: (.+)$/gm)].map(
+    (match) => match[1]?.trim() ?? '',
+  );
+}
+
+it('requires exactly the jobs the workflows run', () => {
+  // **必需检查 = 两个工作流里的 job 全部** ✓ ⇒ ⇒ 少一个 ⇒ ⇒ 那条 job 可以被跳过 ✓
+  // ⇒ ⇒ 多一个 ⇒ ⇒ GitHub 找不到那个名字 ⇒ ⇒ **永远合不进去** ✓ ⇒ ⇒ 两头都要挡住 ✓。
+  const required = (ruleset.rules[0]?.parameters.required_status_checks ?? []).map(
+    (check) => check.context,
+  );
+  const jobs = [...jobNames(workflow), ...jobNames(lintWorkflow)];
+  expect(required.sort()).toEqual(jobs.sort());
+});
+
+it('keeps the ruleset on main with nobody able to bypass it', () => {
+  // **它只保护落地的那条分支** ✓ ⇒ ⇒ 工作分支要的是直接 push ⇒ ⇒ 放进去会把那条路堵死 ✓。
+  expect(ruleset.conditions.ref_name.include).toEqual(['refs/heads/main']);
+  // **没有人能绕过** ✓ ⇒ ⇒ 含管理员 ✓ ⇒ ⇒ 否则"必需检查"就能被跳过 ⇒ ⇒
+  // 那正是 CI-15 记的"一条会被跳过的门比没有门更糟"⇒ ⇒ ⇒⇒ **要放开就改这里** ✓ ⇒ ⇒
+  // 改的时候记得把理由写进来 ✓（文档在 [docs/ci.md](../../../docs/ci.md) ✓）。
+  expect(ruleset.bypass_actors).toEqual([]);
+  expect(ruleset.enforcement).toBe('active');
 });

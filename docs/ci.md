@@ -116,35 +116,14 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 - **工作分支 `architecture-refactor` 刻意不在规则里** ⇒ ⇒ 它要的就是"直接 push"（agent 那一轮就是直接推它 ✓）⇒ ⇒ 把它放进去会把那条路堵死 ⇒ ⇒ ⇒⇒ 要保护它 ⇒ ⇒ 得给一条 admin bypass ⇒ ⇒ 那就把"必需检查"变成了"可以跳过" ⇒ ⇒ 所以不保护它 ✓ ⇒ ⇒ 保护的是**落地的那条分支** ✓。
 - `main` 当前的头（`fae4376`）只跑过 `Typecheck and build` 一个（另外四个 job 是之后才加的）⇒ ⇒ 所以它现在**不满足**这条规则 ⇒ ⇒ 那正是保护刚生效时的正常状态 ⇒ ⇒ 下一次 PR 合并后五个就齐了 ✓。
 
-**这份定义长这样**（可复现；改的时候两条一起改 ⇒ ⇒ check 名字对不上时 ruleset **静默不匹配** ⇒ ⇒ 门形同虚设）：
+**这份定义在仓库里**：[.github/ruleset.json](../.github/ruleset.json) ⇒ ⇒ 那是**唯一的一份** ⇒ ⇒ 改它，然后把它应用到 GitHub：
 
 ```sh
-gh api --method POST repos/Lazyn0tBug/Marklflow/rulesets --input - <<'JSON'
-{
-  "name": "CI required",
-  "target": "branch",
-  "enforcement": "active",
-  "bypass_actors": [],
-  "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
-  "rules": [
-    {
-      "type": "required_status_checks",
-      "parameters": {
-        "required_status_checks": [
-          {"context": "Typecheck and build"},
-          {"context": "Rust build"},
-          {"context": "Windows build"},
-          {"context": "Workflow syntax"},
-          {"context": "Workflow security"}
-        ],
-        "strict_required_status_checks_policy": true,
-        "do_not_enforce_on_create": false
-      }
-    }
-  ]
-}
-JSON
+# 改 .github/ruleset.json 之后：
+gh api --method PUT repos/Lazyn0tBug/Marklflow/rulesets/28365799 --input .github/ruleset.json
 ```
+
+**它与 job 名绑在一起 ⇒ ⇒ 有人盯着** ⇒ ⇒ [tests/unit/verification-gates.test.ts](../tests/unit/verification-gates.test.ts) 里那两条测试把**必需检查的清单**与**两个工作流里的 job 显示名**钉在一起 ⇒ ⇒ 改了一个 job 名而没改这里 ⇒ ⇒ **本地就红** ✓ ⇒ ⇒ ⇒⇒ 不用等 GitHub 静默不匹配才发现 ✓ ⇒ ⇒ 那条测试也钉住了"只保护 `main`"与"没有人能绕过"这两条决定 ✓ ⇒ ⇒ 要改它们 ⇒ ⇒ 改的时候把理由写进 [docs/ci.md](ci.md) ✓。
 
 **查与撤**：`gh api repos/Lazyn0tBug/Marklflow/rulesets` ⇒ 看生效的那条；`gh api --method DELETE repos/Lazyn0tBug/Marklflow/rulesets/28365799` ⇒ 撤掉（**撤之前想清楚**：撤掉之后那几条 job 又可以被跳过了 ⇒ ⇒ 那正是 CI-15 记的那件事 ✓）。
 
