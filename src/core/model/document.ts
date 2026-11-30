@@ -45,6 +45,9 @@ export interface DocumentAsset {
   license?: string;
 }
 
+/** 图片导出的默认编码质量 ✓ ⇒⇒ 与 `ravif` 的默认值一致 ✓ ⇒⇒ */
+export const IMAGE_QUALITY_DEFAULT = 80;
+
 export interface DocumentRecord {
   assets?: DocumentAsset[];
   schemaVersion: 1;
@@ -56,6 +59,8 @@ export interface DocumentRecord {
   options: {
     syntaxProfile: 'commonmark-gfm-v1';
     mathMode: 'mathml' | 'svg';
+    /** 图片导出的编码质量（0–100）✓ ⇒⇒ 越大越清晰、文件越大 ✓ */
+    imageQuality: number;
   };
 }
 

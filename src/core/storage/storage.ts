@@ -4,7 +4,12 @@ import {documentSchema} from '../model/documentSchema';
  * 遵循无后端、无云端上传、本地 IndexedDB 持久化与单文件 HTML 往返导入规范
  */
 
-import {DocumentRecord, DEFAULT_THEME, INITIAL_SAMPLE_MARKDOWN} from '../model/document';
+import {
+  DocumentRecord,
+  DEFAULT_THEME,
+  INITIAL_SAMPLE_MARKDOWN,
+  IMAGE_QUALITY_DEFAULT,
+} from '../model/document';
 
 import {webDocumentRepository, recoveryJson} from '../platform/web/documentRepository';
 import {createRenderNonce} from '../platform/crypto';
@@ -55,6 +60,7 @@ export function createNewDocument(title: string = '未命名技术文档'): Docu
     options: {
       syntaxProfile: 'commonmark-gfm-v1',
       mathMode: 'mathml',
+      imageQuality: IMAGE_QUALITY_DEFAULT,
     },
   };
 }
@@ -77,6 +83,7 @@ export function createInitialDocument(): DocumentRecord {
     options: {
       syntaxProfile: 'commonmark-gfm-v1',
       mathMode: 'mathml',
+      imageQuality: IMAGE_QUALITY_DEFAULT,
     },
   };
 }

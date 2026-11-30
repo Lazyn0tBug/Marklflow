@@ -27,7 +27,7 @@ for (const id of ['A', 'B', 'C', 'D'])
     markdown: '# ' + id + '\r\n\r\n' + source,
     meta: {title: id, createdAt: '2026-10-25', updatedAt: '2026-10-25'},
     theme: DEFAULT_THEME,
-    options: {syntaxProfile: 'commonmark-gfm-v1', mathMode: 'mathml'},
+    options: {syntaxProfile: 'commonmark-gfm-v1', mathMode: 'mathml', imageQuality: 80},
   });
 function pageHeap() {
   const p = performance as Performance & {

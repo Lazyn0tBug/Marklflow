@@ -20,7 +20,7 @@ sessions.open({
   markdown: source,
   meta: {title: 'probe', createdAt: '2026-10-25', updatedAt: '2026-10-25'},
   theme: DEFAULT_THEME,
-  options: {syntaxProfile: 'commonmark-gfm-v1', mathMode: 'mathml'},
+  options: {syntaxProfile: 'commonmark-gfm-v1', mathMode: 'mathml', imageQuality: 80},
 });
 class CountingAdapter extends MarkdownWorkerAdapter {
   starts = 0;

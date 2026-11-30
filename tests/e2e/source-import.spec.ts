@@ -11,7 +11,7 @@ const fixture = (id = 'p1-html'): DocumentRecord => ({
     updatedAt: '2026-10-26T00:00:00Z',
   },
   theme: DEFAULT_THEME,
-  options: {syntaxProfile: 'commonmark-gfm-v1', mathMode: 'mathml'},
+  options: {syntaxProfile: 'commonmark-gfm-v1', mathMode: 'mathml', imageQuality: 80},
 });
 const text = (name: string, body: string) => ({
   name,

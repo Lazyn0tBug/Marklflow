@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {themeSchema} from './themeSchema';
+import {IMAGE_QUALITY_DEFAULT} from './document';
 export const DOCUMENT_TITLE_MAX = 1000;
 export const DOCUMENT_MARKDOWN_MAX = 10 * 1024 * 1024;
 export const assetSchema = z
@@ -51,6 +52,8 @@ export const documentSchema = z
     options: z.object({
       syntaxProfile: z.literal('commonmark-gfm-v1'),
       mathMode: z.enum(['mathml', 'svg']),
+      /** 旧文档没有这个字段 ⇒⇒ default 兜住 ✓ ⇒⇒ 不因此拒绝老数据 ✓ */
+      imageQuality: z.number().int().min(0).max(100).default(IMAGE_QUALITY_DEFAULT),
     }),
     assets: z.array(assetSchema).max(128).optional(),
   })

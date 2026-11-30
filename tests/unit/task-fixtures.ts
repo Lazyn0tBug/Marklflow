@@ -18,7 +18,11 @@ export function request(
     markdown: '# Test',
     meta: {title: 'Test', createdAt: '2026-10-25', updatedAt: '2026-10-25'},
     theme: DEFAULT_THEME,
-    options: {syntaxProfile: 'commonmark-gfm-v1' as const, mathMode: 'mathml' as const},
+    options: {
+      syntaxProfile: 'commonmark-gfm-v1' as const,
+      mathMode: 'mathml' as const,
+      imageQuality: 80,
+    },
   };
   const identity = {protocolVersion: 1 as const, taskId: id, documentId};
   return {
