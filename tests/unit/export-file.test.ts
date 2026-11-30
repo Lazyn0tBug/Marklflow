@@ -1,7 +1,12 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
 import targets from '../fixtures/export-filename/f0-targets.json' with {type: 'json'};
-import {exportFile, type ExportFormat} from '../../src/application/exports/exportFile';
+import {
+  exportFile,
+  resolveFormat,
+  type ExportFormat,
+  type ExportOptions,
+} from '../../src/application/exports/exportFile';
 it('normalizes portable Unicode names and output suffixes across formats', () => {
   for (const [input, expected] of [
     ['  中文 方案  ', '中文 方案'],
@@ -95,4 +100,29 @@ it('repairs names and known suffixes exposed by grapheme truncation', () => {
   const huge = 'x' + '\u0308'.repeat(200);
   expect(exportFile('CON' + huge, 'markdown').name).toBe('CON_.md');
   expect(exportFile('a'.repeat(249) + '.md' + huge, 'markdown').name).toBe('a'.repeat(249) + '.md');
+});
+
+/**
+ * **目标 + 开关 ⇒ ⇒ 具体产物** ✓ ⇒⇒ 这条映射**只有一处** ✓ ⇒⇒ 它决定对话框上
+ * 四张卡与两个开关怎么落到六个产物 ✓ ⇒⇒ ⇒⇒
+ */
+it('maps the target and its switch to the concrete product', () => {
+  const cases: [ExportOptions, ExportFormat][] = [
+    [{target: 'html', includeSourcePayload: true, includeAssets: false}, 'editable-html'],
+    [{target: 'html', includeSourcePayload: false, includeAssets: false}, 'reading-html'],
+    [{target: 'markdown', includeSourcePayload: false, includeAssets: false}, 'markdown'],
+    [{target: 'markdown', includeSourcePayload: false, includeAssets: true}, 'markdown-bundle'],
+    [{target: 'docx', includeSourcePayload: false, includeAssets: false}, 'docx'],
+    [{target: 'pdf', includeSourcePayload: false, includeAssets: false}, 'print-pdf'],
+  ];
+  for (const [options, expected] of cases) expect(resolveFormat(options)).toBe(expected);
+});
+it('ignores the switch that belongs to the other group', () => {
+  // **两个开关各只管自己那一组** ✓ ⇒⇒ 交叉勾选**不改变产物** ✓ ⇒⇒
+  expect(resolveFormat({target: 'html', includeSourcePayload: true, includeAssets: true})).toBe(
+    'editable-html',
+  );
+  expect(
+    resolveFormat({target: 'markdown', includeSourcePayload: true, includeAssets: false}),
+  ).toBe('markdown');
 });

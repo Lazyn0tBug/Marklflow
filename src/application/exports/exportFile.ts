@@ -6,6 +6,29 @@ export type ExportFormat =
   | 'print-pdf'
   | 'markdown'
   | 'markdown-bundle';
+/**
+ * **导出对话框上的目标** ✓ ⇒ ⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒ ⇒
+ * 六个产物因此收成**四张卡 + 两个开关** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
+ */
+export type ExportTarget = 'html' | 'markdown' | 'docx' | 'pdf';
+/** 两个开关 ✓ ⇒ ⇒ **各只管自己那一组** ✓ ⇒ ⇒ 互不影响 ✓ ⇒ ⇒ */
+export interface ExportOptions {
+  target: ExportTarget;
+  /** HTML 组：带不带源载荷 ✓（带 ⇒ ⇒ 可再编辑、可恢复原始 Markdown ✓） */
+  includeSourcePayload: boolean;
+  /** Markdown 组：带不带图片等资源 ✓（带 ⇒ ⇒ 打成 .zip ✓） */
+  includeAssets: boolean;
+}
+/**
+ * **目标 + 开关 ⇒ ⇒ 具体产物** ✓ ⇒ ⇒ 映射**只有这一处** ✓ ⇒ ⇒
+ * 产物本身（后缀、mime、服务层）**一个字没改** ✓ ⇒ ⇒ 文件名契约与既有测试不受影响 ✓ ⇒⇒
+ */
+export function resolveFormat(options: ExportOptions): ExportFormat {
+  if (options.target === 'html')
+    return options.includeSourcePayload ? 'editable-html' : 'reading-html';
+  if (options.target === 'markdown') return options.includeAssets ? 'markdown-bundle' : 'markdown';
+  return options.target === 'docx' ? 'docx' : 'print-pdf';
+}
 export interface ExportFile {
   name: string;
   baseName: string;

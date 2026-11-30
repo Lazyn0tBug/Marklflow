@@ -9,7 +9,10 @@ import {reportAsync, reportFailure} from '../../core/platform/failures';
 /**
  * MarkFlow (墨流) 导出控制中心
  * 依据设计方案第 8 章与 4.5.4 节实现
- * 覆盖：静态阅读 HTML、可编辑单文件 HTML (含源载荷)、浏览器打印 PDF、原生 DOCX
+ *
+ * **选项的形状**：**四张目标卡 + 两个开关** ✓ ⇒ ⇒ HTML 组与 Markdown 组各自带一个开关 ✓
+ * ⇒ ⇒ 六个产物仍是六个（后缀、mime、服务层一字未改 ✓）⇒ ⇒ 只是**在对话框上收成组** ✓
+ * ⇒ ⇒ ⇒⇒ 卡片位置**留了两格给图片导出** ✓ ⇒ ⇒ 那两格**不承担业务功能** ✓ ⇒ ⇒
  */
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
@@ -38,6 +41,7 @@ export interface ExportNotice {
 }
 
 export type {ExportFormat} from '../../application/exports/exportService';
+import {resolveFormat, type ExportTarget} from '../../application/exports/exportFile';
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
@@ -69,7 +73,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     finishReview(false);
     onClose();
   };
-  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('editable-html');
+  // **目标是一组** ✓ ⇒ ⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒ ⇒
+  // 六种产物因此收成**四张卡 + 两个开关** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
+  const [target, setTarget] = useState<ExportTarget>('html');
+  // **HTML 组的开关** ✓：带源载荷 ⇒ ⇒ 可再编辑、可恢复原始 Markdown ✓ ⇒⇒
+  // 默认**带上** ✓ ⇒ ⇒ 与合并前的默认（可编辑 HTML ✓）一致 ✓ ⇒ ⇒ 行为不变 ✓ ⇒⇒
+  const [includeSourcePayload, setIncludeSourcePayload] = useState(true);
+  // **Markdown 组的开关** ✓：连资源一起打包 ⇒ ⇒ .zip ✓ ⇒⇒
+  const [includeAssets, setIncludeAssets] = useState(false);
+  // **具体产物由目标与开关推出** ✓ ⇒⇒ 映射只有一处 ✓（exportFile.resolveFormat ✓）⇒⇒
+  const selectedFormat = resolveFormat({target, includeSourcePayload, includeAssets});
   const [fileName, setFileName] = useState<string>(doc.meta.title || 'MarkFlow-Document');
   const [allowSourceFallback, setAllowSourceFallback] = useState(false);
   const [allowRemoteAssets, setAllowRemoteAssets] = useState(false);
@@ -416,43 +429,60 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               选择导出目标格式
             </label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {/* 可编辑 HTML */}
-              <button
-                type="button"
-                disabled={isExporting}
-                onClick={() => setSelectedFormat('editable-html')}
-                aria-pressed={selectedFormat === 'editable-html'}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'editable-html'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
-                  <Layers className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5 font-medium text-xs text-neutral-100">
-                    可编辑单文件 HTML
-                    <span className="text-[0.625rem] px-1.5 py-0.2 rounded bg-teal-900/60 text-teal-300 font-mono">
-                      推荐
-                    </span>
+              {/* HTML 组：一张卡 + 一个开关 ✓ ⇒ ⇒ 开关**只管这一组** ✓ ⇒ ⇒ */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => setTarget('html')}
+                  aria-pressed={target === 'html'}
+                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
+                    target === 'html'
+                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
+                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
+                  }`}
+                >
+                  <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
+                    <Layers className="w-4 h-4" />
                   </div>
-                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                    独立自包含排版网页，同时内嵌 Base64
-                    权威源载荷。双击可阅读，通过工作区导入可恢复原始 Markdown 与受支持元数据。
-                  </p>
-                </div>
-              </button>
+                  <div>
+                    <div className="flex items-center gap-1.5 font-medium text-xs text-neutral-100">
+                      HTML 网页
+                      <span className="text-[0.625rem] px-1.5 py-0.2 rounded bg-teal-900/60 text-teal-300 font-mono">
+                        推荐
+                      </span>
+                    </div>
+                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                      独立自包含排版网页。带源载荷时双击可阅读，工作区导入可恢复原始 Markdown
+                      与受支持元数据；不带则更轻便，适合公开发布。
+                    </p>
+                  </div>
+                </button>
+                <label className="flex items-start gap-2 px-1 text-[0.6875rem] text-neutral-400">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    disabled={isExporting}
+                    checked={includeSourcePayload}
+                    onChange={(event) => setIncludeSourcePayload(event.target.checked)}
+                  />
+                  <span>
+                    带源载荷（可再编辑、可恢复原始 Markdown）
+                    <span className="block text-neutral-500">
+                      不勾选则导出纯净静态 HTML（不携带任何源数据）
+                    </span>
+                  </span>
+                </label>
+              </div>
 
               {/* 打印 PDF */}
               <button
                 type="button"
                 disabled={isExporting}
-                onClick={() => setSelectedFormat('print-pdf')}
-                aria-pressed={selectedFormat === 'print-pdf'}
+                onClick={() => setTarget('pdf')}
+                aria-pressed={target === 'pdf'}
                 className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'print-pdf'
+                  target === 'pdf'
                     ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
                     : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
                 }`}
@@ -475,10 +505,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <button
                 type="button"
                 disabled={isExporting}
-                onClick={() => setSelectedFormat('docx')}
-                aria-pressed={selectedFormat === 'docx'}
+                onClick={() => setTarget('docx')}
+                aria-pressed={target === 'docx'}
                 className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'docx'
+                  target === 'docx'
                     ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
                     : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
                 }`}
@@ -496,73 +526,71 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </div>
               </button>
 
-              {/* 纯净静态 HTML */}
-              <button
-                type="button"
-                disabled={isExporting}
-                onClick={() => setSelectedFormat('reading-html')}
-                aria-pressed={selectedFormat === 'reading-html'}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'reading-html'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-amber-500/10 text-amber-400 shrink-0 mt-0.5">
+              {/* 纯净静态 HTML 已并入上面的 HTML 组 ✓ ⇒ ⇒ 由那个开关决定 ✓ ⇒ ⇒ */}
+
+              {/* Markdown 组：一张卡 + 一个开关 ✓ ⇒ ⇒ 开关**只管这一组** ✓ ⇒ ⇒ */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => setTarget('markdown')}
+                  aria-pressed={target === 'markdown'}
+                  className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
+                    target === 'markdown'
+                      ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
+                      : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
+                  }`}
+                >
+                  <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
+                    <Package className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-xs text-neutral-100">Markdown 源</div>
+                    <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
+                      导出源文；连图片等资源一起打包时受支持的图片引用改为包内相对路径，并附资源清单。
+                    </p>
+                  </div>
+                </button>
+                <label className="flex items-start gap-2 px-1 text-[0.6875rem] text-neutral-400">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    disabled={isExporting}
+                    checked={includeAssets}
+                    onChange={(event) => setIncludeAssets(event.target.checked)}
+                  />
+                  <span>
+                    连图片与资源一起打包（.zip）
+                    <span className="block text-neutral-500">不勾选则导出纯 .md（仅源文）</span>
+                  </span>
+                </label>
+              </div>
+
+              {/* 占位：图片导出（**分页图片**与**完整长图**）✓ ⇒ ⇒ 位置先留出来 ✓ ⇒ ⇒
+                  这两张卡**不承担任何业务功能** ✓ ⇒ ⇒ 卡片布局不动 ✓ ⇒ ⇒ 将来接上即可 ✓ ⇒⇒ */}
+              <div className="p-3 rounded-lg border border-dashed border-neutral-800 text-left flex items-start gap-3 opacity-60">
+                <div className="p-2 rounded bg-neutral-800/50 text-neutral-600 shrink-0 mt-0.5">
                   <FileCode className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-medium text-xs text-neutral-100">纯净静态阅读 HTML</div>
-                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                    不携带任何源数据，体积轻便紧凑，适合公开发布或交付第三方直接阅读。
+                  <div className="font-medium text-xs text-neutral-500">分页图片（预留）</div>
+                  <p className="text-[0.6875rem] text-neutral-600 mt-1 leading-normal">
+                    按 A4 分页逐页导出图片的位置 ✓ ⇒ ⇒ 尚未实现 ✓ ⇒ ⇒
                   </p>
                 </div>
-              </button>
+              </div>
 
-              {/* 资源包与原始 Markdown **并列** ✓（设计 §4 ✓）。 */}
-              <button
-                type="button"
-                disabled={isExporting}
-                onClick={() => setSelectedFormat('markdown-bundle')}
-                aria-pressed={selectedFormat === 'markdown-bundle'}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'markdown-bundle'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
-                  <Package className="w-4 h-4" />
+              <div className="p-3 rounded-lg border border-dashed border-neutral-800 text-left flex items-start gap-3 opacity-60">
+                <div className="p-2 rounded bg-neutral-800/50 text-neutral-600 shrink-0 mt-0.5">
+                  <FileCode className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-medium text-xs text-neutral-100">Markdown 资源包 (.zip)</div>
-                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                    包含源文、已收集图片及资源清单，受支持的图片引用改为包内相对路径。
+                  <div className="font-medium text-xs text-neutral-500">完整长图（预留）</div>
+                  <p className="text-[0.6875rem] text-neutral-600 mt-1 leading-normal">
+                    整篇导出为一张长图的位置 ✓ ⇒ ⇒ 尚未实现 ✓ ⇒ ⇒
                   </p>
                 </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={isExporting}
-                onClick={() => setSelectedFormat('markdown')}
-                aria-pressed={selectedFormat === 'markdown'}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'markdown'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs text-neutral-100">原始 Markdown (.md)</div>
-                  <p className="text-[0.6875rem] text-neutral-400 mt-1 leading-normal">
-                    仅导出源文；图片等资源可选择 Markdown 资源包。
-                  </p>
-                </div>
-              </button>
+              </div>
             </div>
           </div>
         </div>

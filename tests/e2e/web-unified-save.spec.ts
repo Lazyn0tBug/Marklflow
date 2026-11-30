@@ -97,25 +97,38 @@ async function install(
     });
   }, mode);
 }
-async function open(page: Page, format: string, source = '# SAVE_SOURCE\n\n中文正文', url = '/') {
+/**
+ * 打开导出对话框并选好目标 ✓。
+ *
+ * **组内的差别由该组的开关决定** ✓ ⇒ ⇒ `option` 是那个开关的文案 ✓ ⇒ ⇒ 不给就用默认 ✓
+ * ⇒ ⇒ （默认：带源载荷 ✓、不打包资源 ✓ ⇒⇒ 与合并前一致 ✓ ⇒⇒）
+ */
+async function open(
+  page: Page,
+  format: string,
+  source = '# SAVE_SOURCE\n\n中文正文',
+  url = '/',
+  option?: string,
+) {
   await page.goto(url);
   await page.locator('textarea').fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('button', {name: format, exact: false}).click();
+  if (option) await page.getByLabel(option, {exact: false}).uncheck();
 }
 const action = (page: Page) =>
   page.getByRole('button', {name: /^(立即导出并保存|正在生成\.\.\.)$/});
-for (const [format, extension] of [
-  ['可编辑单文件 HTML', '.markflow.html'],
-  ['纯净静态阅读 HTML', '.html'],
-  ['Word 原生文档 (.docx)', '.docx'],
-  ['原始 Markdown (.md)', '.md'],
-  ['Markdown 资源包 (.zip)', '.zip'],
+for (const [format, extension, option] of [
+  ['HTML 网页', '.markflow.html', undefined],
+  ['HTML 网页', '.html', '带源载荷'],
+  ['Word 原生文档 (.docx)', '.docx', undefined],
+  ['Markdown 源', '.md', undefined],
+  ['Markdown 源', '.zip', '连图片与资源一起打包'],
 ] as const)
   test('saves ' + extension + ' through the common workbench entry', async ({page}) => {
     await install(page);
-    await open(page, format);
+    await open(page, format, '# SAVE_SOURCE\n\n中文正文', '/', option);
     await page.getByLabel('导出文件名称').fill('中文方案' + extension + extension);
     await expect(page.locator('#export-suggested-name')).toHaveText(
       '建议文件名：中文方案' + extension,
@@ -149,7 +162,7 @@ test('cancelling selection neither generates a download nor reports an error', a
     dialogs++;
     await dialog.dismiss();
   });
-  await open(page, '纯净静态阅读 HTML');
+  await open(page, 'HTML 网页', '# SAVE_SOURCE\n\n中文正文', '/', '带源载荷');
   await action(page).click();
   await expect(page.getByText(/已取消保存/)).toBeVisible();
   await expect(action(page)).toBeEnabled();
@@ -165,7 +178,7 @@ test('freezes source before an asynchronous picker and releases busy only after 
   page,
 }) => {
   await install(page, 'select-wait');
-  await open(page, '纯净静态阅读 HTML', '# FROZEN_SELECTION_SOURCE');
+  await open(page, 'HTML 网页', '# FROZEN_SELECTION_SOURCE', '/', '带源载荷');
   await action(page).click();
   await expect.poll(() => page.evaluate(() => window.saveProbe.calls)).toBe(1);
   await expect(action(page)).toBeDisabled();
@@ -185,7 +198,7 @@ test('freezes source before an asynchronous picker and releases busy only after 
 });
 test('waits for file close before showing saved feedback', async ({page}) => {
   await install(page, 'close-wait');
-  await open(page, '原始 Markdown (.md)');
+  await open(page, 'Markdown 源');
   await action(page).click();
   await expect.poll(() => page.evaluate(() => Boolean(window.saveProbe.release))).toBe(true);
   await expect(action(page)).toBeDisabled();
@@ -199,7 +212,7 @@ for (const mode of ['permission', 'write-fail', 'close-fail'] as const)
     await install(page, mode);
     let downloads = 0;
     page.on('download', () => downloads++);
-    await open(page, '原始 Markdown (.md)');
+    await open(page, 'Markdown 源');
     const dialogs = recordDialogs(page);
     await action(page).click();
     await expect(page.getByText(/（export-(failed|blocked) · e-\d+）/)).toBeVisible();
@@ -218,7 +231,7 @@ test('a chosen path that holds no file hands the bytes to the browser and says s
   await install(page, 'write-lost');
   let downloads = 0;
   page.on('download', () => downloads++);
-  await open(page, '原始 Markdown (.md)');
+  await open(page, 'Markdown 源');
   const downloading = page.waitForEvent('download'),
     click = action(page).click();
   await click;
@@ -310,7 +323,7 @@ test('bounds long Unicode suggestions in the actual save picker and common filen
   page,
 }) => {
   await install(page);
-  await open(page, '原始 Markdown (.md)');
+  await open(page, 'Markdown 源');
   let expected = 0;
   for (const sourceName of ['中文'.repeat(120), '😀'.repeat(120)]) {
     await page.getByLabel('导出文件名称').fill(sourceName);
