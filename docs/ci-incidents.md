@@ -336,6 +336,8 @@ and cannot be greater than 65535 for msi target
 
 **依据**：运行 `46349666651`（Build Tauri Desktop）；tauri-bundler 的 `bundle/windows/msi/mod.rs` 的 `convert_version` ⇒ ⇒ 预发布号与构建元数据都要 `parse::<u64>()` 且 ≤ 65535 ✓ ⇒ ⇒ 第四段就是 MSI 的 `ProductVersion` ✓。
 
+**结案**（2026-11-30）：tag `0.9.9`（纯版本号 ⇒ ⇒ 应用内版本与 tag 同为 `0.9.9` ⇒ ⇒）跑完 `Build Tauri Desktop` ⇒ ⇒ **三个平台的桌面包全过**（运行 `46374567243` ⇒ ⇒ macOS ✓、Linux ✓、**Windows ✓** ⇒ ⇒）⇒ ⇒ ⇒⇒ 这一条从"隐藏约束"变成"一条会红的门"（`check:version` 的 MSI 预约束 ✓）⇒ ⇒ ⇒⇒ 而在那之前，它被**版本与 tag 不一致**掩盖着 ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+
 ### CI-18 同一步在 Linux/macOS 上绿，在 Windows 上红（已修）
 
 **现象**（2026-11-30 推 tag `0.9.9` 后，运行 `46363051157`）：`Build Tauri Desktop` 里 macOS ✓、Linux ✓、**Windows ✗** ⇒ ⇒ 而这次失败在**更靠后**的一步 ⇒ ⇒ `Build platform bundles` ✓（**MSI 打出来了 ✓ ⇒⇒ CI-17 那条约束解决了 ✓**）⇒ ⇒ 失败的是 `Collect and verify required artifacts` ✓：
@@ -352,6 +354,8 @@ error: Expected windows-x64, macos-universal, or linux-x64
 **下次怎么早发现**：**跨平台跑的 `run:` 步骤 ⇒ ⇒ 显式声明 `shell:`** ✓ ⇒ ⇒ 尤其步骤里用了 `$VAR` ✓ ⇒ ⇒ 因为不声明就等于默认按平台走 ✓ ⇒ ⇒ ⇒⇒ 而 actionlint **不会**拦这一条（它按 workflow 的默认 shell 检查 ✓ ⇒ ⇒ 声明错了它也不报 ✓）⇒ ⇒ ⇒⇒ ⇒⇒ 只能靠人记住 ⇒ ⇒ ⇒⇒ 所以写进[工作流自身的门](development/workflow-lint.md) §2.10 ✓ ⇒ ⇒ 撞过一次就记在这里 ✓。
 
 **依据**：运行 `46363051157`（Build Tauri Desktop）；[.github/workflows/tauri-build.yml](../.github/workflows/tauri-build.yml) 的 `Collect and verify required artifacts` 步骤；GitHub 的 runner 默认 shell（Windows 是 PowerShell ✓）。
+
+**结案**（2026-11-30）：tag `0.9.9` 重新打在**门已过的那个 commit** 上（段 4 的规则 ✓）⇒ ⇒ `Build Tauri Desktop` 的 **Windows 那条也过了**（运行 `46374567243` ⇒ ⇒）⇒ ⇒ ⇒⇒ 三个平台的桌面包全过 ⇒ ⇒ ⇒⇒ 而这一条与 CI-17 一起，**两次红都变成了"下一次不用再发现它"的东西**（CI-17 ⇒⇒ 一条会红的门 ✓；CI-18 ⇒⇒ 一条写下来的规则 ✓）⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
 ## 新增条目的规则
 
