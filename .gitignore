@@ -33,6 +33,11 @@ desktop-artifacts/
 # 免得一次 `git add -A` 就把它卷进来。
 .ctxindex/
 .claude/ctxguard/
+# 本机的 Claude Code 设置与 MCP 配置：个人环境的一部分，不入库。
+# （根 CLAUDE.md 是仓库的规则入口，那一份**要**入库 ⇒ ⇒ 见下。）
+.claude/settings.json
+.claude/settings.local.json
+.mcp.json
 
 # 截图与图片夹具是测试产物 ✓ ⇒ ⇒ 不入库 ✓；要留证据，就把**结论**写进文档 ✓。
 docs/acceptance/**/*.png
