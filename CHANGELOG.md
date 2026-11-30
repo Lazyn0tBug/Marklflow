@@ -6,6 +6,9 @@
 
 ### 工程与可靠性
 
+- 新增 `Rust build macOS` job（macOS 上原生侧的两种 feature 形状各跑一遍 clippy 与测试）⇒ ⇒ macOS 那一列不再只在开发机上验 ⇒ ⇒ ⇒⇒
+- 撤掉 `CI lint` 那道门（actionlint + zizmor）⇒ ⇒ **它依赖在线服务**（zizmor 的在线审计要打 GitHub API ⇒ ⇒ actionlint 的发布件要运行时下载）⇒ ⇒ 网络一抖那道门就跑不了 ⇒ ⇒ ⇒⇒ actionlint 改为**本地**工具 ⇒ ⇒ 四个必需检查（`Typecheck and build`、`Rust build`、`Rust build macOS`、`Windows build`）⇒ ⇒ ⇒⇒
+
 - 完整审查严格化分支：补齐新增JS拒绝与编译负契约，修复MathJax正常公式文本误判、同步工厂和会话边界，以及Paged.js部分初始化/活动任务/加载超时/宿主清理与错误聚合；本地76单元、22 Chromium通过，未推送。
 
 - 在本地 typescript-strict 分支开启 strict、noUncheckedIndexedAccess、exactOptionalPropertyTypes，明确源码/测试/配置检查范围。
