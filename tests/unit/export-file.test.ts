@@ -3,6 +3,7 @@ import {it, expect} from 'vitest';
 import targets from '../fixtures/export-filename/f0-targets.json' with {type: 'json'};
 import {
   exportFile,
+  imagePageName,
   resolveFormat,
   type ExportFormat,
   type ExportOptions,
@@ -32,6 +33,9 @@ it('uses the target extension exactly once for every format', () => {
     'print-pdf': '.pdf',
     markdown: '.md',
     'markdown-bundle': '.zip',
+    'image-png': '.png',
+    'image-avif': '.avif',
+    'image-pages': '.zip',
   };
   for (const [format, extension] of Object.entries(extensions)) {
     const file = exportFile('中文' + extension + extension, format as ExportFormat);
@@ -125,4 +129,18 @@ it('ignores the switch that belongs to the other group', () => {
   expect(
     resolveFormat({target: 'markdown', includeSourcePayload: true, includeAssets: false}),
   ).toBe('markdown');
+});
+
+/**
+ * **分页图在 zip 里的文件名** ✓ ⇒⇒ `a_001.png` ✓ ⇒⇒ 序号三位补零、从 1 起 ✓ ⇒⇒
+ * 后缀跟着编码格式走 ✓ ⇒⇒ ⇒⇒
+ */
+it('names the page images by base name and a three-digit page number', () => {
+  expect(imagePageName('a', 1, 'png')).toBe('a_001.png');
+  expect(imagePageName('a', 12, 'png')).toBe('a_012.png');
+  expect(imagePageName('a', 123, 'png')).toBe('a_123.png');
+  expect(imagePageName('a', 2, 'avif')).toBe('a_002.avif');
+  expect(imagePageName('报告', 3, 'png')).toBe('报告_003.png');
+  // **页号从 1 起** ✓ ⇒⇒ 第 0 页不存在 ⇒⇒ 传 0 也落到 1 ✓ ⇒⇒ 不出现 a_000.png ✓
+  expect(imagePageName('a', 0, 'png')).toBe('a_001.png');
 });

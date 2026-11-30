@@ -5,7 +5,10 @@ export type ExportFormat =
   | 'docx'
   | 'print-pdf'
   | 'markdown'
-  | 'markdown-bundle';
+  | 'markdown-bundle'
+  | 'image-png'
+  | 'image-avif'
+  | 'image-pages';
 /**
  * **导出对话框上的目标** ✓ ⇒ ⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒ ⇒
  * 六个产物因此收成**四张卡 + 两个开关** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
@@ -45,9 +48,12 @@ const formats: Record<ExportFormat, {extension: string; mime: string}> = {
   'print-pdf': {extension: '.pdf', mime: 'application/pdf'},
   markdown: {extension: '.md', mime: 'text/markdown'},
   'markdown-bundle': {extension: '.zip', mime: 'application/zip'},
+  'image-png': {extension: '.png', mime: 'image/png'},
+  'image-avif': {extension: '.avif', mime: 'image/avif'},
+  'image-pages': {extension: '.zip', mime: 'application/zip'},
 };
 const fallback = 'MarkFlow-Document';
-const suffix = /\.(?:markflow\.html|html|pdf|docx|md|zip)$/i;
+const suffix = /\.(?:markflow\.html|html|pdf|docx|md|zip|png|avif)$/i;
 const cleaning = {replacement: '_', maxLength: Number.POSITIVE_INFINITY};
 const encoder = new TextEncoder();
 let segmenter: Intl.Segmenter | undefined;
@@ -84,4 +90,19 @@ export function exportFile(input: string, format: ExportFormat): ExportFile {
   // Re-clean a bounded prefix: truncation can expose a device stem or output suffix.
   const baseName = cleanBase(fitUtf8(cleanBase(input), budget));
   return {baseName, name: baseName + extension, extension, mime};
+}
+
+/** 图片的编码格式 ✓ ⇒⇒ **二选一** ✓ ⇒⇒ 与"带不带"那类开关不同类 ✓ ⇒⇒ */
+export type ImageCodec = 'png' | 'avif';
+/** 图片的范围 ✓：**整篇一张** ✓ ／ **每页一张打包成 zip** ✓ ⇒⇒ */
+export type ImageScope = 'whole' | 'pages';
+/**
+ * **分页图在 zip 里的文件名** ✓ ⇒ ⇒ `a_001.png` ✓、`a_002.png` ✓ ……
+ *
+ * **序号从 1 起、三位补零** ✓ ⇒ ⇒ 排序即页序 ✓ ⇒ ⇒ 解压后不用再猜哪张是第几页 ✓ ⇒⇒
+ * **后缀跟着编码格式走** ✓ ⇒ ⇒ PNG ⇒ ⇒ `.png` ✓；AVIF ⇒ ⇒ `.avif` ✓ ⇒⇒ ⇒⇒
+ */
+export function imagePageName(baseName: string, page: number, codec: ImageCodec): string {
+  const index = String(Math.max(1, Math.trunc(page))).padStart(3, '0');
+  return `${baseName}_${index}.${codec}`;
 }

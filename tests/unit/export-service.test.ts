@@ -26,6 +26,7 @@ function setup() {
       },
     })),
     deliverPdf: vi.fn(async () => 'handed-off' as const),
+    generateImage: vi.fn(async () => new Blob([new Uint8Array([1, 2, 3])])),
   };
   return {ports, service: new ExportService(ports)};
 }

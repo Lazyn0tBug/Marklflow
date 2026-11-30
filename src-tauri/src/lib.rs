@@ -1,6 +1,7 @@
 mod config;
 mod files;
 mod hash;
+mod image_encode;
 mod logging;
 mod output_host;
 // **平台机制** ✓：OS 怎么做在这一层 ✓ ⇒ ⇒ 业务文件里没有平台 `#[cfg]` ✓
@@ -105,6 +106,7 @@ pub fn run() {
             files::select_native_save,
             files::read_native_text,
             files::print_native_pdf,
+            image_encode::encode_avif,
             files::write_native_bytes,
             files::write_native_sync,
             files::detect_native_target,

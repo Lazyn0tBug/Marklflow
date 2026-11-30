@@ -8,6 +8,7 @@ import {inspectDocx} from '../../export/outputCapabilities';
 import {prepareExportContent} from '../../export/exportContent';
 import {encodeEditableSource} from '../../export/sourceAttachment';
 import {generatePdfHtml} from '../../export/pdfExporter';
+import {generateImageNative} from './imageExport';
 import {generateMarkdownBundle} from '../../export/markdownBundle';
 import {generateExportHtml} from '../../export/htmlExporter';
 import {exportDocumentToDocx} from '../../export/docxExporter';
@@ -47,6 +48,7 @@ const nativePorts: ExportPorts = {
   // 字节格式也走原生保存对话框 ✓：名字落在用户选的位置上 ✓ ✓。
   selectSave: (file) => selectNativeSave(file.name),
   deliverPdf: deliverPdfNative,
+  generateImage: generateImageNative,
 };
 
 /**

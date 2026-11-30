@@ -2,7 +2,13 @@ import type {DocumentRecord} from '../../core/model/document';
 import type {ExportHtmlArtifact} from '../../core/model/exportHtml';
 import type {OutputIssue} from '../../core/model/exportDiagnostics';
 import {documentSchema} from '../../core/model/documentSchema';
-import {exportFile, type ExportFile, type ExportFormat} from './exportFile';
+import {
+  exportFile,
+  type ExportFile,
+  type ExportFormat,
+  type ImageCodec,
+  type ImageScope,
+} from './exportFile';
 import type {PaperSize} from '../../core/model/paperSizes';
 export type {ExportFormat} from './exportFile';
 export interface ExportInput {
@@ -40,6 +46,21 @@ export interface ExportPorts {
   encodeEditableSource(doc: DocumentRecord, artifact: ExportHtmlArtifact): Promise<string>;
   generatePdfHtml(artifact: ExportHtmlArtifact, options: {title: string}): Promise<string>;
   generateMarkdownBundle(doc: DocumentRecord, options: {allowRemoteAssets: boolean}): Promise<Blob>;
+  /**
+   * **图片导出** ✓ ⇒⇒ 与 PDF 同源 ⇒⇒ “打印哪些，就截哪些” ✓ ⇒⇒
+   *
+   * **整篇一张** ⇒⇒ 上限五页 ⇒⇒ 超过即拒（不静默截断 ✓）⇒⇒
+   * **每页一张** ⇒⇒ 打包成 ZIP ⇒⇒ ZIP 内命名 `<基名>_<三位页号>.<扩展名>` ✓ ⇒⇒
+   */
+  generateImage(
+    artifact: ExportHtmlArtifact,
+    options: {
+      title: string;
+      codec: ImageCodec;
+      scope: ImageScope;
+      quality: number;
+    },
+  ): Promise<Blob>;
   generateHtml(artifact: ExportHtmlArtifact, options: {editablePayload?: string}): Promise<string>;
   generateDocx(
     artifact: ExportHtmlArtifact,
