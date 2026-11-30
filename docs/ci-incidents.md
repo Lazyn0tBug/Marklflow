@@ -301,6 +301,8 @@
 - 验到（macOS / Unix）：`bun run check:rust` **整档**绿 ✓（工具链核对 ✓ → 格式 ✓ → 两种 feature 形状各一遍测试与 lint ✓ ⇒ ⇒ 退出码 0 ✓）；Windows 交叉检查夹具（带探针特性那一种形状）本地跑通 ✓；zizmor（扫仓库根 ✓ ⇒ ⇒ 退出码 0 ✓）与 actionlint（1.7.12 ✓ ⇒ ⇒ 退出码 0 ✓）本地跑通 ✓；`bun run test:unit` 845 条绿 ✓；`bun run lint` 绿 ✓。
 - 没验到：**应用 crate 在 Windows 上的默认构建** ⇒ ⇒ 本机编不了它（Tauri 的构建脚本要 `llvm-rc` ⇒ ⇒ Windows 资源编译 ⇒ ⇒ macOS 上没有 ⇒ ⇒ 那一种形状只能由 CI 的 Windows job 验 ✓）⇒ ⇒ ⇒⇒ **Windows 那一条本轮不声称它绿** ⇒ ⇒ 由 CI 与另一台机器验 ✓。
 
+**结案**（2026-11-30 推送 `49340ee` 后）：运行 `46339698055` 三条 job 全绿（`Rust build` ✓、`Typecheck and build` ✓、`Windows build` ✓）⇒ ⇒ **Windows 默认构建那条由 CI 验过了** ✓ ⇒ ⇒ 上一条"没验到"到此刻为止 ✓ ⇒ ⇒ 本条归档 ✓。
+
 **下次怎么早发现**：写 `expect`/`allow` 条件之前 ⇒ ⇒ 先把**使用者**列出来（谁引用它、那个引用在什么条件下成立 ✓）⇒ ⇒ 别从"它大概在某个平台上被用"开始 ⇒ ⇒ 而**一条恒定只跑一种形状的检查，答不了别的形状的问题** ⇒ ⇒ 报"验过了"之前先问"验的是哪几种形状" ⇒ ⇒ 而钉 action 的 SHA 时 ⇒ ⇒ 挑**在默认分支历史里**的那个 ⇒ ⇒ 不挑"提交还存在"的那个 ✓ ⇒ ⇒ 而**本地那条命令扫的对象要与 CI 同一档** ⇒ ⇒ 子集不算 ✓。
 
 **依据**：运行 `46271274631` 与 `46271274663`（第一轮）、`46339229930`（第二轮）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging.rs](../src-tauri/src/logging.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[.github/dependabot.yml](../.github/dependabot.yml) 的冷却期；[Rust 判据](development/rust-feature-criteria.md) §4；[工作流自身的门](development/workflow-lint.md) §1、§2.1、§2.9。
