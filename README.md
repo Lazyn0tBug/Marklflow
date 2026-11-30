@@ -1,6 +1,6 @@
 # MarkFlow (墨流) - 专业级技术 Markdown 编辑与排版工作台
 
-> **当前开发分支：architecture-refactor**。package.json 版本字段仍为 0.9.1，不表示本分支已完成发布验收。当前方案、实现与验证边界见[文档导航](docs/README.md)，历史版本见[CHANGELOG](CHANGELOG.md)。系统 PDF 保存、Word/WPS 和桌面平台支持分别验收，不能由自动测试通过替代。
+> **当前开发分支：architecture-refactor**。package.json 的版本字段与**当前预发布标签**一致（当前值见[CHANGELOG](CHANGELOG.md)），**不表示本分支已完成发布验收**。当前方案、实现与验证边界见[文档导航](docs/README.md)，历史版本见[CHANGELOG](CHANGELOG.md)。系统 PDF 保存、Word/WPS 和桌面平台支持分别验收，不能由自动测试通过替代。
 
 <p align="center">
   <strong>开箱即用 · 深度数学公式与图表 · A4 分页与流式预览 · 三视图独立控制 · 双向同步滚动 · 多格式专业导出</strong>

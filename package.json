@@ -1,6 +1,6 @@
 {
   "name": "react-example",
-  "version": "0.9.1",
+  "version": "0.9.9-pre1",
   "private": true,
   "type": "module",
   "scripts": {
