@@ -131,6 +131,18 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [widthMenuOpen, setWidthMenuOpen] = useState(false);
   const settingsRef = useRef<HTMLDialogElement>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
+  /**
+   * **滑杆拖动中的那份值** ✓ ⇒⇒ 只在**松手**时写进文档 ✓ ⇒⇒ ⇒⇒
+   *
+   * **为什么不在每一格都写** ✓ ⇒⇒ 每写一次就是一个**撤销点** ✓ ⇒⇒
+   * ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 用户要按几十次撤销才回得去 ⇒⇒ ⇒⇒
+   */
+  const [qualityDraft, setQualityDraft] = useState(imageQuality);
+  const commitQuality = () => {
+    if (qualityDraft !== imageQuality) onImageQualityChange(qualityDraft);
+  };
+  // **文档里那份变了（别处改的 ✓、撤销回来的 ✓）** ⇒ ⇒ 跟着它 ✓ ⇒ ⇒ ⇒⇒
+  useEffect(() => setQualityDraft(imageQuality), [imageQuality]);
   const visibleCount = Number(sidebarOpen) + Number(showEditor) + Number(showPreview);
   /**
    * 选中态 ✓：宽屏是“开没开” ✓，窄屏是“显示的是不是它” ✓（设计 §6 ✓）。
@@ -317,10 +329,15 @@ export const TopBar: React.FC<TopBarProps> = ({
             min={0}
             max={100}
             step={1}
-            value={imageQuality}
-            onChange={(event) => onImageQualityChange(Number(event.target.value))}
+            value={qualityDraft}
+            // **拖动中只改本地那份** ✓ ⇒⇒ 松手才写进文档 ✓ ⇒⇒ ⇒⇒
+            // ⇒⇒ 每写一次就是一个撤销点 ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 那是坑 ✓ ⇒⇒ ⇒⇒
+            onChange={(event) => setQualityDraft(Number(event.target.value))}
+            onPointerUp={commitQuality}
+            onKeyUp={commitQuality}
+            onBlur={commitQuality}
             className="w-full"
-            aria-valuetext={String(imageQuality)}
+            aria-valuetext={String(qualityDraft)}
           />
           <p className="text-xs text-neutral-400 mt-1">
             默认 80。越大越清晰、文件越大；AVIF 的编码时间也随之上来。

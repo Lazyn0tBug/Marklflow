@@ -35,7 +35,8 @@ it('uses the target extension exactly once for every format', () => {
     'markdown-bundle': '.zip',
     'image-png': '.png',
     'image-avif': '.avif',
-    'image-pages': '.zip',
+    'image-pages-png': '.zip',
+    'image-pages-avif': '.zip',
   };
   for (const [format, extension] of Object.entries(extensions)) {
     const file = exportFile('中文' + extension + extension, format as ExportFormat);
@@ -129,6 +130,44 @@ it('ignores the switch that belongs to the other group', () => {
   expect(
     resolveFormat({target: 'markdown', includeSourcePayload: true, includeAssets: false}),
   ).toBe('markdown');
+});
+it('carries the codec of each image card into the product', () => {
+  // **两张图卡各带自己的编码选择** ✓ ⇒⇒ 产物要**自己说清**自己是哪种编码 ✓ ⇒⇒
+  // ⇒⇒ 否则服务层只能猜 ⇒⇒ 那张卡上的单选就白给了 ✓ ⇒⇒ ⇒⇒
+  const cases: [ExportOptions, ExportFormat][] = [
+    [
+      {target: 'image-whole', includeSourcePayload: false, includeAssets: false, imageCodec: 'png'},
+      'image-png',
+    ],
+    [
+      {
+        target: 'image-whole',
+        includeSourcePayload: false,
+        includeAssets: false,
+        imageCodec: 'avif',
+      },
+      'image-avif',
+    ],
+    [
+      {
+        target: 'image-pages',
+        includeSourcePayload: false,
+        includeAssets: false,
+        imageCodec: 'png',
+      },
+      'image-pages-png',
+    ],
+    [
+      {
+        target: 'image-pages',
+        includeSourcePayload: false,
+        includeAssets: false,
+        imageCodec: 'avif',
+      },
+      'image-pages-avif',
+    ],
+  ];
+  for (const [options, expected] of cases) expect(resolveFormat(options)).toBe(expected);
 });
 
 /**

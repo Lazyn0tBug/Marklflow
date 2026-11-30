@@ -81,6 +81,17 @@ it('delivers an image export through the same byte path as the other artifacts',
   );
   expect(ports.download).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'original.png');
 });
+it('carries the chosen codec into the paged-image export', async () => {
+  // **分页图那张卡上的单选** ⇒ ⇒ 要**真的走到端口** ✓ ⇒⇒ ⇒⇒
+  const {ports, service} = setup();
+  await service.run(input('image-pages-avif'));
+  expect(ports.generateImage).toHaveBeenCalledWith(expect.anything(), {
+    title: 'original',
+    codec: 'avif',
+    scope: 'pages',
+    quality: 80,
+  });
+});
 it('turns the two image refusals into a blocked answer with an actionable line', async () => {
   // **超限与不支持 AVIF** ⇒ ⇒ 都不是崩溃 ⇒ ⇒ 各自一句可行动的话 ⇒ ⇒ ⇒⇒
   const {ports, service} = setup();

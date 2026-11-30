@@ -26,6 +26,56 @@ function pngSize(bytes: Buffer): {width: number; height: number} {
   return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
 }
 
+/**
+ * **这张图上有什么** ✓ ⇒⇒ 回到浏览器里把 PNG 画回画布再逐像素看 ✓ ⇒⇒ ⇒⇒
+ *
+ * **为什么这样量** ✓ ⇒⇒ "有没有样式"这件事 ⇒⇒ **看像素**才看得出来 ✓ ⇒⇒
+ * ⇒⇒ 样式丢了 ⇒⇒ 页面没有页边距 ⇒⇒ 内容贴着左上角 ⇒⇒ 且只有字是不透明的 ✓ ⇒⇒ ⇒⇒
+ */
+async function measurePng(
+  page: Page,
+  bytes: Buffer,
+): Promise<{
+  width: number;
+  height: number;
+  opaqueRatio: number;
+  inkBox: {minX: number; maxX: number; minY: number; maxY: number};
+}> {
+  return await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + data;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let opaque = 0,
+      minX = canvas.width,
+      maxX = -1,
+      minY = canvas.height,
+      maxY = -1;
+    for (let y = 0; y < canvas.height; y++)
+      for (let x = 0; x < canvas.width; x++) {
+        const index = (y * canvas.width + x) * 4;
+        if ((pixels[index + 3] ?? 0) > 0) {
+          opaque++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      opaqueRatio: opaque / (canvas.width * canvas.height),
+      inkBox: {minX, maxX, minY, maxY},
+    };
+  }, bytes.toString('base64'));
+}
+
 // 走浏览器的下载那条路 ✓（不装假的选择器 ✓）⇒ ⇒ 交回的是真字节 ✓。
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() =>
@@ -47,6 +97,12 @@ test('exports the whole document as one PNG through the common workbench entry',
   expect(bytes.length).toBeGreaterThan(1000);
   // **整篇一张是合成的那张** ⇒ ⇒ 高度超过一页（A4 在 96dpi 下约 1123px ✓）⇒ ⇒ ⇒⇒
   expect(pngSize(bytes).height).toBeGreaterThan(1300);
+  // **图上是那一页，不是随手截的一团** ✓ ⇒⇒ 样式带进去了 ⇒⇒ 才有页边距与纸面 ✓ ⇒⇒ ⇒⇒
+  // 实测（带样式）：不透明约 0.59 ✓、墨迹 76→717 ✓；不带样式：0.01 ✓、墨迹 0→159 ✓ ⇒⇒
+  const measured = await measurePng(page, bytes);
+  expect(measured.opaqueRatio).toBeGreaterThan(0.2);
+  expect(measured.inkBox.minX).toBeGreaterThanOrEqual(40);
+  expect(measured.inkBox.maxX).toBeLessThanOrEqual(measured.width - 40);
 });
 
 test('exports one PNG per page in a ZIP with page-ordered names', async ({page}, info) => {
@@ -63,6 +119,27 @@ test('exports one PNG per page in a ZIP with page-ordered names', async ({page},
   expect(names[1]).toMatch(/_002\.png$/);
   const first = await zip.file(names[0]!)!.async('nodebuffer');
   expect(first.subarray(0, 8)).toEqual(pngMagic);
+});
+
+test('commits the quality once per drag so one undo restores it', async ({page}) => {
+  await page.goto('/');
+  await page.locator('textarea').fill('# QUALITY\n\n正文');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  const slider = page.getByLabel('图片导出质量');
+  await expect(slider).toHaveValue('80');
+  // **拖一次** ✓ ⇒⇒ 中间会经过很多格 ✓ ⇒⇒ 但那是**一个**意图 ✓ ⇒⇒ ⇒⇒
+  const box = (await slider.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, {steps: 8});
+  await page.mouse.up();
+  await expect(slider).not.toHaveValue('80');
+  // **设置是模态窗** ✓ ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ✓ ⇒⇒ ⇒⇒
+  await page.keyboard.press('Escape');
+  // **一次撤销就回到原处** ✓ ⇒⇒ 若每格都写进文档 ⇒⇒ 撤销只退一格 ⇒⇒ ⇒⇒
+  await page.getByRole('button', {name: '撤销', exact: true}).click();
+  await expect(slider).toHaveValue('80');
 });
 
 test('disables the whole-image card and names the limit when the document is too long', async ({

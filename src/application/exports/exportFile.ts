@@ -4,7 +4,7 @@ import filenamify from 'filenamify/browser';
  *
  * **实体**：目标（对话框上的那张卡 ✓）⇒ ⇒ 开关（组内的差别 ✓）⇒ ⇒ 产物（真正落盘的文件 ✓）⇒⇒
  * **关系**：目标 + 开关 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 产物自身（后缀 ✓、mime ✓）**不随目标变** ✓ ⇒⇒
- * **不变量**：产物共九个 ✓ ⇒ ⇒ 前六个是既有六支 ✓ ⇒ ⇒ 图片三支（整篇 PNG ✓、整篇 AVIF ✓、分页 ZIP ✓）⇒⇒
+ * **不变量**：产物共十个 ✓ ⇒ ⇒ 前六个是既有六支 ✓ ⇒ ⇒ 图片四支（整篇 PNG ✓、整篇 AVIF ✓、分页 PNG 打包 ✓、分页 AVIF 打包 ✓）⇒⇒
  * **边界**：不生成字节 ✓ ⇒ ⇒ 不保存 ✓ ⇒ ⇒ ⇒⇒
  * **出处**：设计 §8.6（图片组 ✓）⇒ ⇒ ⇒⇒
  */
@@ -17,7 +17,8 @@ export type ExportFormat =
   | 'markdown-bundle'
   | 'image-png'
   | 'image-avif'
-  | 'image-pages';
+  | 'image-pages-png'
+  | 'image-pages-avif';
 /**
  * **导出对话框上的目标** ✓ ⇒ ⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒ ⇒
  * 产物因此收成**几张卡 + 几个开关** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
@@ -36,6 +37,10 @@ export interface ExportOptions {
 /**
  * **目标 + 开关 ⇒ ⇒ 具体产物** ✓ ⇒ ⇒ 映射**只有这一处** ✓ ⇒ ⇒
  * 产物本身（后缀、mime、服务层）**一个字没改** ✓ ⇒ ⇒ 文件名契约与既有测试不受影响 ✓ ⇒⇒
+ *
+ * **分页图也分两支** ✓ ⇒⇒ PNG 一支 ✓、AVIF 一支 ✓ ⇒⇒ ⇒⇒
+ * **为什么** ✓ ⇒⇒ 产物要**自己说清**自己是哪种编码 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 否则服务层只能"猜" ⇒⇒ 那张卡上的单选就白给了 ✓ ⇒⇒ ⇒⇒
  */
 export function resolveFormat(options: ExportOptions): ExportFormat {
   if (options.target === 'html')
@@ -43,7 +48,8 @@ export function resolveFormat(options: ExportOptions): ExportFormat {
   if (options.target === 'markdown') return options.includeAssets ? 'markdown-bundle' : 'markdown';
   if (options.target === 'image-whole')
     return options.imageCodec === 'avif' ? 'image-avif' : 'image-png';
-  if (options.target === 'image-pages') return 'image-pages';
+  if (options.target === 'image-pages')
+    return options.imageCodec === 'avif' ? 'image-pages-avif' : 'image-pages-png';
   return options.target === 'docx' ? 'docx' : 'print-pdf';
 }
 export interface ExportFile {
@@ -64,7 +70,9 @@ const formats: Record<ExportFormat, {extension: string; mime: string}> = {
   'markdown-bundle': {extension: '.zip', mime: 'application/zip'},
   'image-png': {extension: '.png', mime: 'image/png'},
   'image-avif': {extension: '.avif', mime: 'image/avif'},
-  'image-pages': {extension: '.zip', mime: 'application/zip'},
+  // **两支分页图后缀与 mime 相同** ✓ ⇒⇒ ZIP 外面看不出编码 ✓ ⇒⇒ 里面那批页图才区分 ✓ ⇒⇒ ⇒⇒
+  'image-pages-png': {extension: '.zip', mime: 'application/zip'},
+  'image-pages-avif': {extension: '.zip', mime: 'application/zip'},
 };
 const fallback = 'MarkFlow-Document';
 const suffix = /\.(?:markflow\.html|html|pdf|docx|md|zip|png|avif)$/i;

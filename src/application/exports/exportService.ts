@@ -111,9 +111,16 @@ export class ExportService {
    * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张图卡 ✓ ⇒⇒ ⇒⇒
    *
    * **为什么要问服务而不问界面** ✓ ⇒⇒ 冻结产物只有服务这边有 ✓ ⇒⇒ ⇒⇒
+   *
+   * **冻结条件必须与导出那一次一样** ✓ ⇒⇒ 否则**页数会不一样** ✓ ⇒⇒
+   * ⇒⇒ （公式走 MathML 还是 SVG ✓、远端图片收不收 ✓ ⇒⇒ 都影响分页 ✓）⇒⇒
+   * ⇒⇒ ⇒⇒ 提前禁用**按另一份条件算** ⇒⇒ 那张卡可能该禁没禁 ⇒⇒ ⇒⇒
    */
-  async countPages(doc: DocumentRecord): Promise<number> {
-    const artifact = await this.ports.prepare(doc, {mathMode: 'mathml', allowRemoteAssets: false});
+  async countPages(
+    doc: DocumentRecord,
+    options: {mathMode: 'mathml' | 'svg'; allowRemoteAssets: boolean},
+  ): Promise<number> {
+    const artifact = await this.ports.prepare(doc, options);
     return this.ports.countPages(artifact);
   }
 
@@ -194,7 +201,8 @@ export class ExportService {
         }
         case 'image-png':
         case 'image-avif':
-        case 'image-pages': {
+        case 'image-pages-png':
+        case 'image-pages-avif': {
           // **两类"没成"不是崩溃** ⇒ ⇒ 各自给一句**可行动**的话 ⇒ ⇒ ⇒⇒
           // ⇒ ⇒ 页数超限 ⇒ ⇒ 告诉用户改用分页图 ✓ ⇒ ⇒ AVIF 编不出来 ⇒ ⇒
           // ⇒ ⇒ 告诉用户改选 PNG ✓ ⇒ ⇒ **都不自动退回** ✓ ⇒ ⇒ ⇒⇒
@@ -202,8 +210,10 @@ export class ExportService {
             return await deliver(
               await this.ports.generateImage(artifact, {
                 title: file.baseName,
-                codec: format === 'image-avif' ? 'avif' : 'png',
-                scope: format === 'image-pages' ? 'pages' : 'whole',
+                // **编码与范围由产物自己说** ✓ ⇒⇒ 那张卡上的单选才不会被丢掉 ✓ ⇒⇒ ⇒⇒
+                codec: format === 'image-avif' || format === 'image-pages-avif' ? 'avif' : 'png',
+                scope:
+                  format === 'image-pages-png' || format === 'image-pages-avif' ? 'pages' : 'whole',
                 quality: doc.options.imageQuality,
               }),
             );

@@ -14,7 +14,7 @@ import {reportAsync, reportFailure} from '../../core/platform/failures';
  * **模型：导出对话框的卡片** ✓ ⇒⇒
  *
  * **实体**：卡（对话框上的目标 ✓）⇒ ⇒ 开关（组内的差别 ✓）⇒ ⇒ 产物 ✓ ⇒⇒
- * **关系**：卡 + 开关 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 六张卡 ⇒ ⇒ 九支产物 ✓ ⇒⇒
+ * **关系**：卡 + 开关 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 六张卡 ⇒ ⇒ 十支产物 ✓ ⇒⇒
  * **不变量**：两张图片卡**各带自己的**格式选择 ⇒ ⇒ 互不影响 ✓（`INV-IMG-8` ✓）⇒⇒
  * **边界**：不生成字节 ✓ ⇒ ⇒ 不保存 ✓ ⇒ ⇒ ⇒⇒
  * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
@@ -183,7 +183,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     let cancelled = false;
     setPageCount(undefined);
     service
-      .countPages?.(doc)
+      // **冻结条件与导出那一次一样** ✓ ⇒⇒ 页数才是同一个页数 ✓ ⇒⇒ ⇒⇒
+      .countPages?.(doc, {mathMode, allowRemoteAssets})
       .then((count) => {
         if (!cancelled) setPageCount(count);
       })
@@ -193,7 +194,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, doc, service]);
+  }, [isOpen, doc, service, mathMode, allowRemoteAssets]);
   useEffect(() => {
     if (isOpen && !service.busy) {
       setFileName(doc.meta.title || 'MarkFlow-Document');

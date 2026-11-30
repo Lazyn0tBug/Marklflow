@@ -7,7 +7,7 @@ import {generatePdfHtml} from './pdfExporter';
  *
  * **实体**：冻结产物 ⇒ ⇒ 页 ⇒ ⇒ 导出图（整篇一张 ✓）/ 分页图（每页一张 ✓）✓ ⇒⇒
  * **关系**：两者取**同一份分页结果** ⇒ ⇒ **不重新分页** ✓ ⇒ ⇒ 纸张与页边距因此与 PDF 一致 ✓（`INV-IMG-1` ✓）⇒⇒
- * **不变量**：导出图 ≤ 五页 ⇒ ⇒ 超限即拒 ✓（`INV-IMG-2` ✓）；导出图 = **整篇合成的一张** ✓（`INV-IMG-9` ✓）；整页空白即失败 ✓（`INV-IMG-6` ✓）⇒⇒
+ * **不变量**：导出图 ≤ 五页 ⇒ ⇒ 超限即拒 ✓（`INV-IMG-2` ✓）；导出图 = **整篇合成的一张** ✓（`INV-IMG-9` ✓）；截图**带上那一页的样式** ✓（`INV-IMG-10` ✓）；整页空白即失败 ✓（`INV-IMG-6` ✓）⇒⇒
  * **边界**：不负责编码格式 ✓ ⇒ ⇒ 不负责保存对话框 ✓ ⇒ ⇒ ⇒⇒
  * **出处**：设计 §8.6 ✓ ⇒ ⇒ 不变量编号 `INV-IMG-*` ✓ ⇒ ⇒ ⇒⇒
  */
@@ -89,8 +89,7 @@ async function capturePage(
   height: number,
   attempts = 3,
 ): Promise<{png: Uint8Array; canvas: HTMLCanvasElement}> {
-  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
-  const css = style ? cssTextOf(element) : '';
+  const css = cssTextOf(element.ownerDocument);
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0) await new Promise<void>((resolve) => setTimeout(resolve, 60));
     const svg =
@@ -105,12 +104,21 @@ async function capturePage(
   throw new Error('图片导出：截图为空，已中止（不给白图）');
 }
 
-/** 取元素上让它自洽的样式 ✓ ⇒⇒ 外部样式表不作用于 foreignObject ⇒⇒ ⇒⇒ */
-function cssTextOf(element: Element): string {
+/**
+ * **把这个文档的样式抄成一段 CSS** ✓ ⇒⇒ 外部样式表不作用于 foreignObject ⇒⇒
+ * ⇒⇒ 因此要**整份带进去** ✓ ⇒⇒ ⇒⇒
+ *
+ * **为什么整份带** ✓ ⇒⇒ 只带"命中页面元素"的那几条 ⇒⇒ **页内内容的样式全丢** ✓ ⇒⇒
+ * ⇒⇒（标题 ✓、段落 ✓、表格 ✓、代码块 ✓ …… 都不命中页面元素自己 ✓）⇒⇒ ⇒⇒
+ *
+ * **为什么不按类型挑规则** ✓ ⇒⇒ **跨 realm 的 `instanceof` 不成立** ✓ ⇒⇒
+ * ⇒⇒ 那个 iframe 里的规则**不是本窗口的** `CSSStyleRule` ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 用 `instanceof` 挑 ⇒⇒ **一条都挑不出来** ⇒⇒ 于是样式全丢 ⇒⇒ ⇒⇒
+ * ⇒⇒ `cssText` 是**字符串属性** ✓ ⇒⇒ 跨 realm 照样读得到 ✓ ⇒⇒ ⇒⇒
+ */
+function cssTextOf(doc: Document): string {
   const parts: string[] = [];
-  const view = element.ownerDocument.defaultView;
-  if (!view) return '';
-  for (const sheet of Array.from(element.ownerDocument.styleSheets)) {
+  for (const sheet of Array.from(doc.styleSheets)) {
     let rules: CSSRuleList | undefined;
     try {
       rules = sheet.cssRules;
@@ -119,16 +127,11 @@ function cssTextOf(element: Element): string {
     }
     if (!rules) continue;
     for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSStyleRule) {
-        try {
-          if (element.matches(rule.selectorText)) parts.push(rule.cssText);
-        } catch {
-          continue;
-        }
-      }
+      const text = rule.cssText;
+      if (text) parts.push(text);
     }
   }
-  return parts.length > 0 ? `<style>${parts.join('')}</style>` : '';
+  return parts.length > 0 ? `<style>${parts.join('\n')}</style>` : '';
 }
 
 /**
