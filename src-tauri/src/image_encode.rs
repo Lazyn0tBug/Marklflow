@@ -25,7 +25,13 @@ const AVIF_SPEED: u8 = 6;
 /// 质量 0–100 ✓ ⇒⇒ 越大越清晰、文件越大 ✓ ⇒⇒ 默认 80 ✓ ⇒⇒ ⇒⇒
 #[tauri::command]
 pub async fn encode_avif(png: Vec<u8>, quality: u8) -> Result<Vec<u8>, String> {
-    let decoded = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+    encode_avif_bytes(&png, quality)
+}
+
+/// **编码本体** ✓ ⇒⇒ 命令那层只搬参数 ✓ ⇒⇒ ⇒⇒
+/// **为什么拆开** ✓ ⇒⇒ 这样它**不需要异步运行时**就能测 ✓ ⇒⇒ ⇒⇒
+fn encode_avif_bytes(png: &[u8], quality: u8) -> Result<Vec<u8>, String> {
+    let decoded = image::load_from_memory_with_format(png, image::ImageFormat::Png)
         .map_err(|error| format!("AVIF 编码：无法读取 PNG：{error}"))?;
     let rgb = decoded.to_rgb8();
     let mut encoded = Vec::new();
@@ -38,4 +44,41 @@ pub async fn encode_avif(png: Vec<u8>, quality: u8) -> Result<Vec<u8>, String> {
         )
         .map_err(|error| format!("AVIF 编码失败：{error}"))?;
     Ok(encoded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 一张 8×8 的 PNG ✓ ⇒⇒ 颜色固定 ✓ ⇒⇒ ⇒⇒
+    fn png_bytes() -> Vec<u8> {
+        let image = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            8,
+            8,
+            image::Rgb([12, 34, 56]),
+        ));
+        let mut out = Vec::new();
+        image
+            .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+            .expect("写 PNG");
+        out
+    }
+
+    #[test]
+    fn encodes_png_bytes_into_avif_bytes() {
+        let avif = encode_avif_bytes(&png_bytes(), 80).expect("编 AVIF");
+        // **AVIF 文件的头** ⇒⇒ `ftyp` 盒 ✓ ⇒⇒ 品牌是 `avif` ✓ ⇒⇒ ⇒⇒
+        assert!(avif.len() > 12, "编出来太短");
+        assert_eq!(&avif[4..8], b"ftyp");
+        assert!(
+            avif.windows(4).any(|window| window == b"avif"),
+            "没有 avif 品牌"
+        );
+    }
+
+    #[test]
+    fn refuses_bytes_that_are_not_a_png() {
+        // **不是 PNG 就报错** ⇒⇒ **不退回** ✓ ⇒⇒ ⇒⇒
+        assert!(encode_avif_bytes(b"not a png", 80).is_err());
+    }
 }
