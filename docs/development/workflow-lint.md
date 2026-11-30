@@ -78,6 +78,29 @@ actionlint 的 shell 集成靠 PATH 里的 shellcheck ⇒ ⇒ CI 那一步**显�
 `run:` 里不要写 `${{ matrix.* }}` ⇒ ⇒ 值走环境变量 ⇒ ⇒ 模板注入这条路不存在 ⇒ ⇒
 （今天矩阵值是写死在文件里的，但"今天安全"不等于"以后安全" ⇒ ⇒ 形状本身要改。）
 
+### 2.10 用了 `$VAR` 的步骤必须显式声明 `shell`
+
+runner 的**默认 shell 按平台不同** ⇒ ⇒ Linux/macOS 是 bash ✓ ⇒ ⇒ **Windows 是
+PowerShell** ✓ ⇒ ⇒ 而 `"$VAR"` 是 **bash** 写法 ⇒ ⇒ 在 PowerShell 里它就是**字面量**
+⇒ ⇒ 传下去的是那六个字符而不是值 ⇒ ⇒ ⇒⇒ 这一步在 Linux/macOS 上绿、在 Windows 上
+红 ⇒ ⇒ ⇒⇒ 而两边跑的是**同一个工作流的同一步** ⇒ ⇒ ⇒⇒ **不声明 shell 就等于按平台
+各写各的** ✓ ⇒ ⇒ ⇒⇒ 声明了就是一处 ✓。
+
+**怎么写**：
+
+```yaml
+- name: Collect and verify required artifacts
+  shell: bash
+  env:
+    ARTIFACT_PLATFORM: ${{ matrix.artifact_platform }}
+  run: bun scripts/desktop-artifacts.ts "$ARTIFACT_PLATFORM"
+```
+
+⇒ ⇒ `shell: bash` 在三个平台都可用（Windows 上是 Git Bash ✓）⇒ ⇒ ⇒⇒ **跨平台跑的
+步骤一律显式声明** ✓ ⇒ ⇒ 声明错了 actionlint 也不会拦（它按 workflow 的默认 shell
+检查 ✓）⇒ ⇒ ⇒⇒ 所以这条只能靠人记住 ⇒ ⇒ ⇒⇒ 撞过一次就记在这里（见[故障档案](../ci-incidents.md)
+的 CI-18 ✓）。
+
 ### 2.7 不要用 `latest`
 
 actionlint 钉版本、zizmor 的 action 钉 commit、**zizmor 的 CLI 也钉版本** ✓ ⇒ ⇒

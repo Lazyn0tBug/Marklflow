@@ -99,6 +99,13 @@ jobs:
         # **不把模板展开进命令行** ✓：值走环境变量 ✓ ⇒ ⇒ shell 里没有插值出来的文本 ✓
         # ⇒ ⇒ 模板注入这条路不存在 ✓（矩阵值今天是写死在文件里的 ✓，
         # 但"今天安全"不等于"以后安全" ✓ ⇒ ⇒ 形状本身要改 ✓）。
+        # **必须显式声明 shell** ✓：runner 的默认 shell **按平台不同** ✓
+        # ⇒ ⇒ Linux/macOS 是 bash ✓ ⇒ ⇒ Windows 是 **PowerShell** ✓ ⇒ ⇒
+        # 而 `"$VAR"` 是 bash 写法 ✓ ⇒ ⇒ 在 PowerShell 里它就是**字面量** ✓
+        # ⇒ ⇒ 脚本收到的是那六个字而不是平台名 ✓ ⇒ ⇒ 当场抛错 ✓
+        # ⇒ ⇒ ⇒⇒ 而这一步跑在三个平台上 ⇒ ⇒ **不声明就等于按平台各写各的** ✓
+        # ⇒ ⇒ ⇒⇒ 声明了就是一处 ✓（见 CI-18 ✓）。
+        shell: bash
         env:
           ARTIFACT_PLATFORM: ${{ matrix.artifact_platform }}
         run: bun scripts/desktop-artifacts.ts "$ARTIFACT_PLATFORM"

@@ -51,6 +51,7 @@
 | 新加的门，第一次跑就红                     | 第一次跑就是第一次验             | CI-15 |
 | 上轮说"验过了"，这次却红了                 | 那个结论是猜的，或本地跑的是子集 | CI-16 |
 | 第一次跑 tag 路径，Windows 打包才红        | 版本号撞上打包器的约定           | CI-17 |
+| 同一步 Linux/macOS 绿，Windows 红          | runner 的默认 shell 按平台不同   | CI-18 |
 
 ## 逐条
 
@@ -334,6 +335,23 @@ and cannot be greater than 65535 for msi target
 **下次怎么早发现**：版本号带预发布标识时 ⇒ ⇒ 只能是**纯数字**（`0.9.9-1` ✓ ⇒ ⇒ `0.9.9-pre1` ✗）⇒ ⇒ 门会拦 ✓ ⇒ ⇒ 而**改版本号时四处一起改**（`package.json` ✓、`src-tauri/Cargo.toml` ✓、`src-tauri/tauri.conf.json` ✓、`src-tauri/Cargo.lock` 根包 ✓）⇒ ⇒ `cargo --locked` 也会拦一次（锁文件与版本对不上 ⇒ ⇒ 直接拒绝 ✓）⇒ ⇒ ⇒⇒ 别绕过它 ✓。
 
 **依据**：运行 `46349666651`（Build Tauri Desktop）；tauri-bundler 的 `bundle/windows/msi/mod.rs` 的 `convert_version` ⇒ ⇒ 预发布号与构建元数据都要 `parse::<u64>()` 且 ≤ 65535 ✓ ⇒ ⇒ 第四段就是 MSI 的 `ProductVersion` ✓。
+
+### CI-18 同一步在 Linux/macOS 上绿，在 Windows 上红（已修）
+
+**现象**（2026-11-30 推 tag `0.9.9` 后，运行 `46363051157`）：`Build Tauri Desktop` 里 macOS ✓、Linux ✓、**Windows ✗** ⇒ ⇒ 而这次失败在**更靠后**的一步 ⇒ ⇒ `Build platform bundles` ✓（**MSI 打出来了 ✓ ⇒⇒ CI-17 那条约束解决了 ✓**）⇒ ⇒ 失败的是 `Collect and verify required artifacts` ✓：
+
+```
+error: Expected windows-x64, macos-universal, or linux-x64
+  at desktopPlatform (scripts/desktop-artifacts.ts:25:13)
+```
+
+**原因**：**runner 的默认 shell 按平台不同** ✓ ⇒ ⇒ Linux/macOS 是 bash ✓ ⇒ ⇒ **Windows 是 PowerShell** ✓ ⇒ ⇒ 而步骤里写的是 `"$ARTIFACT_PLATFORM"` ⇒ ⇒ 那是 **bash** 的写法 ✓ ⇒ ⇒ 在 PowerShell 里 `$ARTIFACT_PLATFORM` 是**字面量**（PowerShell 读环境变量要写 `$env:ARTIFACT_PLATFORM` ✓）⇒ ⇒ 脚本收到的是那十三个字符而不是平台名 ✓ ⇒ ⇒ ⇒⇒ 于是当场抛错 ✓ ⇒ ⇒ ⇒⇒ **同一步、同一份工作流，三个平台两种 shell** ⇒ ⇒ ⇒⇒ 这一步以前从没跑过 ⇒ ⇒ 第一次跑就撞上 ✓。
+
+**修法**（2026-11-30）：那一步显式写 `shell: bash` ✓ ⇒ ⇒ 三个平台同一套语法 ✓ ⇒ ⇒ Windows 上是 Git Bash ✓ ⇒ ⇒ ⇒⇒ **一处** ⇒ ⇒ 不按平台各写各的 ✓。
+
+**下次怎么早发现**：**跨平台跑的 `run:` 步骤 ⇒ ⇒ 显式声明 `shell:`** ✓ ⇒ ⇒ 尤其步骤里用了 `$VAR` ✓ ⇒ ⇒ 因为不声明就等于默认按平台走 ✓ ⇒ ⇒ ⇒⇒ 而 actionlint **不会**拦这一条（它按 workflow 的默认 shell 检查 ✓ ⇒ ⇒ 声明错了它也不报 ✓）⇒ ⇒ ⇒⇒ ⇒⇒ 只能靠人记住 ⇒ ⇒ ⇒⇒ 所以写进[工作流自身的门](development/workflow-lint.md) §2.10 ✓ ⇒ ⇒ 撞过一次就记在这里 ✓。
+
+**依据**：运行 `46363051157`（Build Tauri Desktop）；[.github/workflows/tauri-build.yml](../.github/workflows/tauri-build.yml) 的 `Collect and verify required artifacts` 步骤；GitHub 的 runner 默认 shell（Windows 是 PowerShell ✓）。
 
 ## 新增条目的规则
 
