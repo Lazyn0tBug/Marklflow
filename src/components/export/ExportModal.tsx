@@ -573,9 +573,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <legend className="block text-xs font-medium text-neutral-300 mb-2">
                 选择导出目标格式
               </legend>
-              {/* **两列，但列宽贴着内容** ✓ ⇒ ⇒ 否则两列隔着一整屏 ⇒⇒ 不成对 ✓ ⇒⇒ ⇒⇒
-                  ⇒⇒ 贴内容的列 ⇒⇒ 一行两两成对 ⇒⇒ 眼睛不用横跨整屏 ✓ ⇒⇒ ⇒⇒ */}
-              <div className="grid grid-cols-1 sm:grid-cols-[repeat(2,max-content)] gap-x-10 gap-y-1.5">
+              {/* **一列** ✓ ⇒ ⇒ 那是**一个列表** ✓ ⇒ ⇒ 行是横着读的 ⇒ ⇒ ⇒⇒
+                  ⇒⇒ 排两列 ⇒⇒ 同一行的两个目标**没有关系** ⇒⇒ ⇒⇒
+                  ⇒⇒ "HTML 网页 | PDF 文档" 这一对没有含义 ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ */}
+              <div className="flex flex-col gap-y-1.5">
                 {targetChoices.map((choice) => (
                   <label
                     key={choice.id}
@@ -609,9 +610,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 ))}
               </div>
             </fieldset>
-            {/* **说明与选项** ✓ ⇒ ⇒ **定宽不定高** ✓ ⇒ ⇒ 跟着选中的那个走 ✓ ⇒ ⇒ ⇒⇒
-                ⇒⇒ 单独一块 ⇒⇒ 不然它跟上面那组单选**混成一堆** ✓ ⇒⇒ ⇒⇒ */}
-            <div className="mt-4 w-full rounded-lg border border-neutral-800 bg-neutral-950/40 px-3 py-2.5">
+            {/* **说明与选项** ✓ ⇒ ⇒ 那是**刚选中的那一项的展开** ✓ ⇒ ⇒ ⇒⇒
+                ⇒⇒ 缩进对齐到选项的文字 ✓ ⇒ ⇒ 左侧一条竖线 ⇒⇒ ⇒⇒
+                ⇒⇒ 读起来是"那一项的后续" ⇒⇒ 不是旁边另一块东西 ✓ ⇒⇒ ⇒⇒
+                ⇒⇒ **定宽不定高** ⇒⇒ 内容多高就多高 ✓ ⇒⇒ ⇒⇒ */}
+            <div className="mt-2 ml-4 border-l border-neutral-700 pl-3">
               <p className="text-[0.6875rem] text-neutral-400 leading-normal">
                 {targetDescription}
               </p>
