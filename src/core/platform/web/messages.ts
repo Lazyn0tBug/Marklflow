@@ -30,6 +30,8 @@ export const webMessagePort: MessagePort = {
       report.cause ?? report.detail ?? '',
       // **定位串也在这儿** ✓ ⇒ ⇒ 与日志里那一条对得上 ✓ ⇒ ⇒ 找出处不用两处对 ✓。
       report.source ?? '',
+      // **关联 id** ✓ ⇒ ⇒ 与那次调用的 `call_started` / `call_finished` 对得上 ✓ ⇒⇒ ⇒⇒
+      report.callId ?? '',
     );
   },
 };

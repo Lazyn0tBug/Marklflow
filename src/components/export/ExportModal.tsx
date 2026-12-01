@@ -7,6 +7,7 @@ import type {ExportFormat, ExportService} from '../../application/exports/export
 import {exportFile} from '../../application/exports/exportFile';
 import {groupDocxIssues, type OutputIssue} from '../../core/export/outputCapabilities';
 import {reportAsync, reportFailure} from '../../core/platform/failures';
+import {openPageCall} from '../../core/platform/callSpan';
 /**
  * MarkFlow (墨流) 导出控制中心
  * 依据设计方案第 8 章与 4.5.4 节实现
@@ -407,6 +408,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // 每次尝试从空轨迹开始 ✓ ⇒ ⇒ 失败时看到的是**这一次的**时间线 ✓。
     resetDiagnosticTrace();
     diagnostic('export-dialog', 'run-started', selectedFormat);
+    // **这次导出在日志里是一个调用** ✓ ⇒⇒ 开一个 span ✓ ⇒⇒
+    // ⇒⇒ 失败带上同一个关联 id ⇒⇒ **落在同一个 span 里** ✓ ⇒⇒
+    // ⇒⇒ 日志于是能看出"这次导出里出的事" ✓ ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
+    const call = openPageCall('page_export');
+    call.started();
     try {
       const result = await chosen.run(
         {document: doc, format: selectedFormat, fileName, mathMode, allowRemoteAssets},
@@ -446,6 +452,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           category: 'export-failed',
           message: result.message,
           detail: result.message + '\n' + trace,
+          ...(call.callId === undefined ? {} : {callId: call.callId}),
+          command: call.command,
         });
       else if (result.status === 'blocked')
         await reportFailure({
@@ -453,15 +461,26 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           message: result.message,
           detail: result.message + '\n' + trace,
           tone: 'warning',
+          ...(call.callId === undefined ? {} : {callId: call.callId}),
+          command: call.command,
         });
       else if (result.status !== 'busy')
         onNotice?.({
           message: result.message,
           tone: result.status === 'completed' ? 'success' : 'info',
         });
+      // **这次调用结束了** ✓ ⇒⇒ 日志里于是有了"开始/结果"这一对 ✓ ⇒⇒ ⇒⇒
+      call.finished(result.status === 'completed' ? 'ok' : 'error');
     } catch (err) {
       // **不再弹窗，也不再把原文给用户** ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看一句可行动的话 ✓。
-      await reportFailure({category: 'export-failed', detail: String(err), cause: err});
+      await reportFailure({
+        category: 'export-failed',
+        detail: String(err),
+        cause: err,
+        ...(call.callId === undefined ? {} : {callId: call.callId}),
+        command: call.command,
+      });
+      call.finished('error');
     } finally {
       setIsExporting(false);
     }

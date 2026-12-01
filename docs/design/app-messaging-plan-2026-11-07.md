@@ -142,6 +142,8 @@ export interface ProblemReport {
 
 ⇒ 落到基座通道时**只发** `{event:'page_error', error_category:category}` ⇒ **`diagnosticId` 与 `detail` 都不进载荷** ⇒ 因为白名单里没有这两个字段 ⇒ ⇒ 于是诊断 id 要另找地方留（见 §8 的 N4）⇒ 或者**干脆不发**（基座日志只需要类别）⇒ ⇒ **本文的结论：通道里只发类别** ⇒ 诊断 id 属于**用户可见的那条提示**与**控制台**，不进日志 ✓。
 
+⇒ **补记（2026-12-01）** ⇒ ⇒ 这次失败**属于哪次调用**，也要能看出来 ⇒ ⇒ ⇒⇒ 页面侧那次调用开一个 `page_call` span ⇒ ⇒ 失败带上**同一个关联 id 与同一个命令名** ⇒ ⇒ ⇒⇒ 于是那条失败落在**同一个 span** 里 ⇒ ⇒ 日志能看出"这次导出里出的事" ✓ ⇒ ⇒ ⇒⇒ 关联 id 与命令名都是**有界且固定词表里的** ✓ ⇒ ⇒ 不带用户数据 ✓ ⇒ ⇒ ⇒⇒
+
 ### 3.2 捕获点怎么接线（React 19 的根选项与 window 事件会重叠）
 
 React 19 的根可以带选项：`createRoot(container, {onUncaughtError, onCaughtError})` ⇒ ⇒ 渲染期的错误由**根选项**接住（分类 `render`）⇒ 局部降级仍需一个**错误边界**（根选项只报告，不降级）⇒ 其余用 `window.onerror` 与 `unhandledrejection`。

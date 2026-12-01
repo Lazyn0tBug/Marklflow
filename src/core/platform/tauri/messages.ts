@@ -92,6 +92,10 @@ export function createTauriMessagePort(
         event: 'page_error',
         error_category: report.category,
         source: report.source?.slice(0, 200),
+        // **关联 id** ✓ ⇒⇒ 原生侧按它把这次失败落在**同一个 span** 里 ✓ ⇒⇒ ⇒⇒
+        ...(report.callId === undefined ? {} : {call_id: report.callId}),
+        // **命令名也要带** ✓ ⇒⇒ span 键是「身份 ＋ 命令 ＋ 关联 id」✓ ⇒⇒ ⇒⇒
+        ...(report.command === undefined ? {} : {command: report.command}),
       }),
   };
 }

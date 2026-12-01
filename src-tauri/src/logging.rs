@@ -118,6 +118,13 @@ pub enum WebCommand {
     /// **它在枚举里** ✓ ⇒ ⇒ 命令名有一处事实 ✓ ⇒ ⇒ 日志与页面回传的名字必然一致 ✓。
     IsNativeTargetPresent,
     ReleaseNativeFile,
+    /// **页面侧的导出调用** ✓ ⇒⇒ 它**不是原生命令** ✓ ⇒⇒
+    /// ⇒⇒ 它只是让页面那次调用在日志里**有名字** ✓ ⇒⇒
+    /// ⇒⇒ 导出这条路整个在页面侧 ✓ ⇒⇒ 没有它 ⇒⇒ 日志里那次导出是"没有名字的调用" ✓ ⇒⇒ ⇒⇒
+    ///
+    /// **它在枚举里** ✓ ⇒⇒ 页面回传的允许清单就是这份 ✓ ⇒⇒
+    /// ⇒⇒ 不在清单里的名字**整条载荷被拒收** ✓ ⇒⇒ ⇒⇒
+    PageExport,
     /// 产品形态的静默打印（D7 的入口）。
     ///
     /// **它必须在枚举里**：枚举是页面回传的允许清单，不在清单里的命令值
@@ -1530,6 +1537,7 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::IsNativeTargetPresent => "is_native_target_present",
         WebCommand::ReleaseNativeFile => "release_native_file",
         WebCommand::PrintNativePdf => "print_native_pdf",
+        WebCommand::PageExport => "page_export",
     }
 }
 
@@ -2246,6 +2254,46 @@ mod tests {
                 .unwrap()
                 .open
                 .contains_key(&key));
+        });
+    }
+
+    #[test]
+    fn page_side_export_call_and_its_failure_share_one_span() {
+        // **页面侧的导出调用** ⇒⇒ 它在日志里是一个 span ⇒⇒ 失败落在**同一个 span** 里 ⇒⇒
+        // ⇒⇒ 日志于是能看出"这次导出里出的事" ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
+        let (emitter, receiver, _health) = test_emitter(8);
+        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"call_started","command":"page_export","call_id":"export-1"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let started: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(started["span"]["name"], "page_call");
+            assert_eq!(started["command"], "page_export");
+            assert_eq!(started["call_id"], "export-1");
+
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"page_error","error_category":"export-failed","command":"page_export","call_id":"export-1"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let failed: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(failed["span"]["name"], "page_call");
+            // **同一个 span** ✓ ⇒⇒ 失败与那次调用对得上 ✓ ⇒⇒ ⇒⇒
+            assert_eq!(failed["span"]["id"], started["span"]["id"]);
+            assert_eq!(failed["error_category"], "export-failed");
+            assert_eq!(failed["call_id"], "export-1");
         });
     }
 

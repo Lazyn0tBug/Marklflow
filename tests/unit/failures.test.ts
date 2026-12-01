@@ -94,6 +94,25 @@ it('carries the locator to the log, so the log says where it happened', async ()
   expect(payload).not.toContain('detail');
 });
 
+it('carries the call correlation so the failure lands on that call span', async () => {
+  native.isTauri.mockReturnValue(true);
+  await reportFailure({
+    category: 'export-failed',
+    callId: 'export-1',
+    command: 'page_export',
+  });
+  // **关联 id 与命令名都在载荷里** ✓ ⇒ ⇒ 原生侧的 span 键是「身份 ＋ 命令 ＋ 关联 id」✓ ⇒ ⇒
+  // ⇒ ⇒ 少了任何一样 ⇒⇒ 键对不上 ⇒⇒ 失败落在**另一个 span** 里 ✓ ⇒ ⇒ ⇒⇒
+  await vi.waitFor(() =>
+    expect(native.invoke.mock.calls.some(([command]) => command === 'log_event')).toBe(true),
+  );
+  const payload = String(
+    native.invoke.mock.calls.find(([command]) => command === 'log_event')?.[1]?.payload,
+  );
+  expect(payload).toContain('export-1');
+  expect(payload).toContain('page_export');
+});
+
 it('puts the locator in the browser console line as well', async () => {
   const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
   await reportFailure({
