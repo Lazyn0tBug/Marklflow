@@ -15,10 +15,9 @@ use serde::Deserialize;
 
 use crate::commands::{command_name, WebCommand};
 
-use super::{
-    close_page_call_span, location_of, log_writer_allowed, page_call_span, run_span_context,
-    span_context, RecordEmitter, EMITTER,
-};
+use super::log_writer_allowed;
+use super::record::{location_of, RecordEmitter, EMITTER};
+use super::spans::{close_page_call_span, page_call_span, run_span_context, span_context};
 
 /// 限流器：固定一秒窗口的计数。超限的请求被丢弃并计数。
 pub struct RateLimiter {
@@ -444,7 +443,7 @@ mod tests {
     use super::*;
     // **共用的测试助手住在门面那一层** ✓ ⇒ ⇒ 它要拼发送口 ✓ ⇒ ⇒ 那是门面里的东西 ✓
     // ⇒ ⇒ **不复制一份** ✓ ⇒ ⇒ 两边都用同一份 ✓ ⇒ ⇒ **改一处两边都跟着** ✓。
-    use super::super::page_calls;
+    use super::super::spans::page_calls;
     use super::super::tests::test_emitter;
 
     #[test]
