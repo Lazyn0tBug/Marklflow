@@ -20,7 +20,36 @@
     "no-unsafe-finally": "error",
     "no-unreachable": "error",
     "constructor-super": "error",
-    "valid-typeof": "error"
+    "valid-typeof": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "file-type",
+            "message": "image signature library must stay inside the asset byte boundary"
+          },
+          {
+            "name": "filenamify",
+            "message": "filename library must use the approved adapter browser entry"
+          }
+        ]
+      }
+    ]
   },
-  "ignorePatterns": ["public/vendor/**", "dist/**", "test-results/**", "playwright-report/**"]
+  "ignorePatterns": ["public/vendor/**", "dist/**", "test-results/**", "playwright-report/**"],
+  "overrides": [
+    {
+      "files": ["src/core/export/documentAssets.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": ["src/application/exports/exportFile.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
 }

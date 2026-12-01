@@ -11,6 +11,7 @@ import {
   type ImageScope,
 } from './exportFile';
 import type {PaperSize} from '../../core/model/paperSizes';
+import type {MessageCategory} from '../messageCategories';
 /**
  * **模型：导出服务** ✓ ⇒⇒
  *
@@ -95,6 +96,11 @@ export type ExportResult =
       revision: number;
       message: string;
       issues?: readonly OutputIssue[];
+      /**
+       * **更细的机器码** ✓ ⇒⇒ "被挡住"有好几种 ⇒⇒ 各给各的码 ⇒⇒ ⇒⇒
+       * ⇒⇒ 日志里分得开 ⇒⇒ 才查得出是哪一种 ✓ ⇒⇒ ⇒⇒
+       */
+      category?: MessageCategory;
     };
 /** One accepted export, one canonical HTML preparation, no preview/cache dependency or retry queue. */
 export class ExportService {
@@ -138,12 +144,14 @@ export class ExportService {
         status: 'completed' | 'cancelled' | 'blocked' | 'failed',
         message: string,
         issues?: readonly OutputIssue[],
+        category?: MessageCategory,
       ): ExportResult => ({
         status,
         documentId: doc.id,
         revision: doc.revision,
         message: message + '（来源：' + label + '）',
         ...(issues ? {issues} : {}),
+        ...(category ? {category} : {}),
       });
       /**
        * The bytes are produced before a destination is chosen, so the picker and the write happen in one
@@ -218,13 +226,21 @@ export class ExportService {
               }),
             );
           } catch (error) {
+            // **两种"被挡住"各给各的机器码** ✓ ⇒⇒ 日志里分得开 ✓ ⇒⇒ ⇒⇒
             if (error instanceof ImagePageLimitError)
               return result(
                 'blocked',
                 `整篇一张限 ${error.limit} 页（本文 ${error.pages} 页），请改用分页图`,
+                undefined,
+                'export-page-limit',
               );
             if (error instanceof AvifUnsupportedError)
-              return result('blocked', '此浏览器不支持 AVIF 编码，请改选 PNG 后再导出');
+              return result(
+                'blocked',
+                '此浏览器不支持 AVIF 编码，请改选 PNG 后再导出',
+                undefined,
+                'export-avif-unsupported',
+              );
             throw error;
           }
         }

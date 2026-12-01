@@ -12,6 +12,16 @@ import {resolveMessagePort} from './messages';
  * **它不改变业务** ✓ ⇒⇒ 事件是"发出去就不管" ✓ ⇒⇒ 通道失败被吞掉 ✓ ⇒⇒ ⇒⇒
  * ⇒⇒ 关联 id 只是诊断用的 ⇒⇒ **拿不到随机数也不影响业务** ✓ ⇒⇒ ⇒⇒
  */
+/** **这次调用的行为事实** ✓ ⇒⇒ 都是**固定枚举或计数** ✓ ⇒⇒ 不带自由正文 ✓ ⇒⇒ ⇒⇒ */
+export interface CallFacts {
+  /** 目标 ✓（导出目标那一份 ✓）⇒ ⇒ */
+  exportTarget?: string;
+  /** 格式 ✓（图片编码那一份 ✓）⇒ ⇒ */
+  exportFormat?: string;
+  /** 页数 ✓ ⇒ ⇒ */
+  exportPages?: number;
+}
+
 export interface PageCall {
   /** **关联 id** ✓ ⇒⇒ 原生侧按它把这次调用的事件串起来 ✓ ⇒⇒ ⇒⇒ */
   readonly callId: string | undefined;
@@ -36,7 +46,7 @@ export interface PageCall {
  * **命令名要在原生侧的允许清单里** ✓ ⇒⇒ 不在清单里的名字**整条载荷被拒收** ✓ ⇒⇒
  * ⇒⇒ ⇒⇒ 与原生命令共用那份枚举 ✓ ⇒⇒ 名字只有一处事实 ✓ ⇒⇒ ⇒⇒
  */
-export function openPageCall(command: string): PageCall {
+export function openPageCall(command: string, facts: CallFacts = {}): PageCall {
   let callId: string | undefined;
   try {
     callId = createRenderNonce();
@@ -53,6 +63,7 @@ export function openPageCall(command: string): PageCall {
           port.event({
             kind: 'call_started',
             command,
+            ...facts,
             ...(callId === undefined ? {} : {callId}),
           }),
         )
@@ -69,6 +80,7 @@ export function openPageCall(command: string): PageCall {
               kind: 'call_finished',
               command,
               result,
+              ...facts,
               ...(callId === undefined ? {} : {callId}),
             }),
           ),

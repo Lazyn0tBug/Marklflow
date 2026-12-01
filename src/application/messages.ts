@@ -32,52 +32,8 @@ export {formatBytes};
  * - **应用自身类** ✓：应用自己的失败 ✓；
  * - **捕获类** ✓：**未捕获的错误从哪来** ✓（渲染期、脚本、拒绝、启动、后台）✓。
  */
-export const MESSAGE_CATEGORIES = [
-  // 通道类（基座原有 ✓，探针在用 ✓）
-  'no-tauri-internals',
-  'invoke-rejected',
-  'invalid-payload',
-  'rate-limited',
-  'timeout',
-  'unknown',
-  // 原生文件类（`files.rs` 与 `source_guard.rs` 给出 ✓）
-  'native-source-denied',
-  'native-target-missing',
-  'native-permission-denied',
-  'native-io-failed',
-  'native-dialog-failed',
-  'file-too-large',
-  'invalid-utf8',
-  'not-a-file',
-  'not-a-regular-target',
-  'unknown-file-key',
-  'print-failed',
-  // 内部失活（不是用户的错）
-  'file-capability-mismatch',
-  'native-internal-failed',
-  'invalid-file-name',
-  'invalid-target',
-  // 应用自身的失败
-  'app-internal-failed',
-  'document-open-failed',
-  'export-failed',
-  'export-blocked',
-  'save-failed',
-  'storage-corrupted',
-  'storage-unreadable',
-  'storage-write-failed',
-  'preview-unavailable',
-  'import-rejected',
-  'input-too-large',
-  // 捕获类（未捕获的错误从哪来 ✓）
-  'render',
-  'unhandled',
-  'rejection',
-  'startup',
-  'worker',
-] as const;
-
-export type MessageCategory = (typeof MESSAGE_CATEGORIES)[number];
+import {MESSAGE_CATEGORIES, type MessageCategory} from './messageCategories';
+export {MESSAGE_CATEGORIES, type MessageCategory};
 
 /**
  * 文案要的参数 ✓：**上限这类事实由拥有它的那一侧给出** ✓（§8.5 ✓）
@@ -120,6 +76,8 @@ const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
   'document-open-failed': '这个文档没能打开',
   'export-failed': '导出失败，请重试',
   'export-blocked': '这个产物在此平台无法导出',
+  'export-page-limit': '超过五页上限，请改用分页图',
+  'export-avif-unsupported': '此环境编不出 AVIF，请改选 PNG',
   'save-failed': '保存失败，内容仍在工作区',
   'storage-corrupted': '部分记录已损坏，原始数据已保留',
   'storage-unreadable': '存储读不出来，原始数据未改写',
@@ -401,4 +359,10 @@ export interface WebEvent {
   command?: string;
   /** **结果** ✓（原生侧那份枚举的拼写 ✓）⇒ ⇒ 未知的一律被拒 ✓。 */
   result?: string;
+  /** **这次调用的目标** ✓ ⇒ ⇒ 固定枚举（html/pdf/docx/markdown/image-whole/image-pages ✓）⇒ ⇒ */
+  exportTarget?: string;
+  /** **这次调用的格式** ✓ ⇒ ⇒ 固定枚举（png/avif ✓）⇒ ⇒ */
+  exportFormat?: string;
+  /** **这次调用涉及的页数** ✓ ⇒ ⇒ 计数 ✓ ⇒ ⇒ */
+  exportPages?: number;
 }

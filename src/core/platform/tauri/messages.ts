@@ -86,6 +86,10 @@ export function createTauriMessagePort(
         ...(event.callId === undefined ? {} : {call_id: event.callId}),
         ...(event.command === undefined ? {} : {command: event.command}),
         ...(event.result === undefined ? {} : {result: event.result}),
+        // **这次调用的行为事实** ✓ ⇒⇒ 固定枚举与计数 ✓ ⇒⇒ ⇒⇒
+        ...(event.exportTarget === undefined ? {} : {export_target: event.exportTarget}),
+        ...(event.exportFormat === undefined ? {} : {export_format: event.exportFormat}),
+        ...(event.exportPages === undefined ? {} : {export_pages: event.exportPages}),
       }),
     report: (report: ProblemReport) =>
       send({

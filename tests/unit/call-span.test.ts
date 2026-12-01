@@ -54,6 +54,20 @@ it('records a blocked call as blocked, not as an error', async () => {
   expect(payloads()[1]).toContain('blocked');
 });
 
+it('carries the behaviour facts of the call', async () => {
+  // **这次调用做了什么** ✓ ⇒⇒ 目标 ✓、格式 ✓、页数 ✓ ⇒⇒ 都在载荷里 ✓ ⇒⇒ ⇒⇒
+  const call = openPageCall('page_export', {
+    exportTarget: 'image-whole',
+    exportFormat: 'png',
+    exportPages: 3,
+  });
+  call.started();
+  await vi.waitFor(() => expect(payloads()).toHaveLength(1));
+  expect(payloads()[0]).toContain('image-whole');
+  expect(payloads()[0]).toContain('png');
+  expect(payloads()[0]).toContain('3');
+});
+
 it('keeps the call usable when the channel fails', async () => {
   native.invoke.mockRejectedValue(new Error('channel down'));
   const call = openPageCall('page_export');

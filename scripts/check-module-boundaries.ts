@@ -14,6 +14,9 @@ const htmlFormats = new Set([
 ]);
 const taskRoot = 'src/application/tasks/';
 const exportRoot = 'src/application/exports/';
+// **共享的封闭词表** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 导出层可以用它 ✓ ⇒⇒ ⇒⇒
+// **目标路径没有扩展名** ✓ ⇒⇒ 比较时不带 `.ts` ✓ ⇒⇒ ⇒⇒
+const categoryRoot = 'src/application/messagecategories';
 const sessionRoot = 'src/application/sessions/';
 const workspaceRoot = 'src/application/workspace/';
 const applicationLayerRoot = 'src/application/';
@@ -120,7 +123,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
               'src/application/tasks/budget',
             ].includes(target))
         ) &&
-        !(exportPure && target.startsWith(exportRoot)) &&
+        !(exportPure && (target.startsWith(exportRoot) || target === categoryRoot)) &&
         !(taskPure && target.startsWith(taskRoot))
       )
         failures.push('pure module cannot import ' + name);

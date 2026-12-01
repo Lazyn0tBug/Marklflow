@@ -52,6 +52,8 @@ const NOTIFYING: ReadonlySet<MessageCategory> = new Set<MessageCategory>([
   'worker',
   'export-failed',
   'export-blocked',
+  'export-page-limit',
+  'export-avif-unsupported',
   'save-failed',
   'storage-write-failed',
 ]);

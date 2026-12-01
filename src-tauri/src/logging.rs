@@ -133,6 +133,26 @@ pub enum WebCommand {
     PrintNativePdf,
 }
 
+/// **页面侧导出调用的目标** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ 不是自由文本 ✓ ⇒⇒ ⇒⇒
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExportTarget {
+    Html,
+    Pdf,
+    Docx,
+    Markdown,
+    ImageWhole,
+    ImagePages,
+}
+
+/// **页面侧导出调用的格式** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ ⇒⇒
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExportFormat {
+    Png,
+    Avif,
+}
+
 /// 结果枚举。
 ///
 /// **blocked 与 error 不同** ✓ ⇒⇒ **被挡住不是出错** ✓ ⇒⇒
@@ -202,6 +222,9 @@ web_error_categories! {
     DocumentOpenFailed => "document-open-failed",
     ExportFailed => "export-failed",
     ExportBlocked => "export-blocked",
+    // **两种"被挡住"各给各的码** ✓ ⇒⇒ 分得开才查得出是哪一种 ✓ ⇒⇒ ⇒⇒
+    ExportPageLimit => "export-page-limit",
+    ExportAvifUnsupported => "export-avif-unsupported",
     SaveFailed => "save-failed",
     StorageCorrupted => "storage-corrupted",
     StorageUnreadable => "storage-unreadable",
@@ -233,6 +256,15 @@ pub struct WebEventPayload {
     pub error_category: Option<WebErrorCategory>,
     #[serde(default)]
     pub bytes: Option<u64>,
+    /// **这次调用的目标** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ ⇒⇒
+    #[serde(default)]
+    pub export_target: Option<ExportTarget>,
+    /// **这次调用的格式** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ ⇒⇒
+    #[serde(default)]
+    pub export_format: Option<ExportFormat>,
+    /// **这次调用涉及的页数** ✓ ⇒⇒ 计数 ✓ ⇒⇒ ⇒⇒
+    #[serde(default)]
+    pub export_pages: Option<u64>,
     /// **定位串** ✓：**页面上那个问题出在哪儿** ✓ ⇒ ⇒ **在我们自己的构建产物里** ✓ ⇒ ⇒
     /// **不含用户数据** ✓ ⇒ ⇒ **日志因此能指出是哪儿** ✓（基座 §5.2 ✓）。
     ///
@@ -770,6 +802,23 @@ fn record_web_event_for(
     }
     if let Some(bytes) = event.bytes {
         fields.insert("bytes".to_owned(), bytes.to_string());
+    }
+    // **这次调用的行为事实** ✓ ⇒⇒ 与调用标识一起落进记录 ✓ ⇒⇒ ⇒⇒
+    // ⇒⇒ 日志于是能答出"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
+    if let Some(target) = event.export_target {
+        fields.insert(
+            "export_target".to_owned(),
+            export_target_name(target).to_owned(),
+        );
+    }
+    if let Some(format) = event.export_format {
+        fields.insert(
+            "export_format".to_owned(),
+            export_format_name(format).to_owned(),
+        );
+    }
+    if let Some(pages) = event.export_pages {
+        fields.insert("export_pages".to_owned(), pages.to_string());
     }
     if let Some(source) = event.source {
         // **定位串进日志** ✓ ⇒ ⇒ **下一次同样的事，看日志就知道是哪儿** ✓ ⇒ ⇒
@@ -1540,6 +1589,26 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::ReleaseNativeFile => "release_native_file",
         WebCommand::PrintNativePdf => "print_native_pdf",
         WebCommand::PageExport => "page_export",
+    }
+}
+
+/// 导出目标的线上名字 ✓ ⇒⇒ 与页面回传的拼写是同一个字符串 ✓ ⇒⇒ ⇒⇒
+fn export_target_name(target: ExportTarget) -> &'static str {
+    match target {
+        ExportTarget::Html => "html",
+        ExportTarget::Pdf => "pdf",
+        ExportTarget::Docx => "docx",
+        ExportTarget::Markdown => "markdown",
+        ExportTarget::ImageWhole => "image-whole",
+        ExportTarget::ImagePages => "image-pages",
+    }
+}
+
+/// 导出格式的线上名字 ✓ ⇒⇒ 与页面回传的拼写是同一个字符串 ✓ ⇒⇒ ⇒⇒
+fn export_format_name(format: ExportFormat) -> &'static str {
+    match format {
+        ExportFormat::Png => "png",
+        ExportFormat::Avif => "avif",
     }
 }
 
@@ -2338,6 +2407,31 @@ mod tests {
             let finished: serde_json::Value =
                 serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
             assert_eq!(finished["result"], "blocked");
+        });
+    }
+
+    #[test]
+    fn the_call_facts_reach_the_record() {
+        // **这次调用做了什么** ✓ ⇒⇒ 目标 ✓、格式 ✓、页数 ✓ ⇒⇒ 落在记录里 ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ 日志于是能答"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
+        let (emitter, receiver, _health) = test_emitter(4);
+        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"call_started","command":"page_export","call_id":"facts-1","export_target":"image-whole","export_format":"png","export_pages":3}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let record: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(record["export_target"], "image-whole");
+            assert_eq!(record["export_format"], "png");
+            // 记录里的字段都是字符串 ✓ ⇒⇒ 与 `bytes` 一样 ✓ ⇒⇒ ⇒⇒
+            assert_eq!(record["export_pages"], "3");
+            assert_eq!(record["call_id"], "facts-1");
         });
     }
 
