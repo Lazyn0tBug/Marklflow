@@ -157,22 +157,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     ],
     [doc.theme.paperSize],
   );
-  /** **选中的那个目标的说明** ✓ ⇒ ⇒ **说明在上、选项在下** ✓ ⇒ ⇒ ⇒⇒ */
-  const targetDescription =
-    target === 'html'
-      ? '独立自包含排版网页。带源载荷时可再编辑、可恢复原始 Markdown；不带则更轻便，适合公开发布。'
-      : target === 'pdf'
-        ? `使用 ${doc.theme.paperSize} 排版，保留可选取、可检索的正文。文件名由系统保存窗口最终确定。`
-        : target === 'docx'
-          ? '生成真正 OpenXML 格式，原生标题、段落、列表与表格映射为原生对象；公式在结构可表达时输出为原生公式，Word/WPS 的显示效果需另行验证。'
-          : target === 'markdown'
-            ? '导出源文。勾选后受支持的图片引用改为包内相对路径，并附资源清单；不勾选则只导出源文。'
-            : target === 'image-whole'
-              ? '与打印同一份分页结果，逐页截取后合成一张。整篇限五页，超过请改用分页图。'
-              : '与打印同一份分页结果，逐页截图后打包成 ZIP，内含 名称_页号.扩展名。';
-  /** **选中的那个目标的选项** ✓ ⇒ ⇒ **一次只显示一套** ✓ ⇒ ⇒ ⇒⇒ */
-  const targetOptions =
-    target === 'html' ? (
+  /**
+   * **每个目标的说明** ✓ ⇒ ⇒ **按目标查** ⇒ ⇒ 不是一条链子 ✓ ⇒⇒ ⇒⇒
+   * ⇒⇒ 加一个目标 ⇒⇒ 这里加一条 ✓ ⇒⇒ ⇒⇒
+   */
+  const targetDescription: Record<ExportTarget, string> = {
+    html: '独立自包含排版网页。带源载荷时可再编辑、可恢复原始 Markdown；不带则更轻便，适合公开发布。',
+    pdf: `使用 ${doc.theme.paperSize} 排版，保留可选取、可检索的正文。文件名由系统保存窗口最终确定。`,
+    docx: '生成真正 OpenXML 格式，原生标题、段落、列表与表格映射为原生对象；公式在结构可表达时输出为原生公式，Word/WPS 的显示效果需另行验证。',
+    markdown:
+      '导出源文。勾选后受支持的图片引用改为包内相对路径，并附资源清单；不勾选则只导出源文。',
+    'image-whole': '与打印同一份分页结果，逐页截取后合成一张。整篇限五页，超过请改用分页图。',
+    'image-pages': '与打印同一份分页结果，逐页截图后打包成 ZIP，内含 名称_页号.扩展名。',
+  };
+  /**
+   * **每个目标自己的选项** ✓ ⇒ ⇒ **按目标查** ✓ ⇒ ⇒ 没有选项的目标**没有这一项** ✓ ⇒⇒ ⇒⇒
+   */
+  const targetOptions: Record<ExportTarget, React.ReactNode> = {
+    html: (
       <label className="flex items-center gap-2 text-[0.6875rem] text-neutral-400">
         <input
           type="checkbox"
@@ -182,7 +184,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         />
         <span>带源载荷（可再编辑、可恢复 Markdown）</span>
       </label>
-    ) : target === 'markdown' ? (
+    ),
+    pdf: null,
+    docx: null,
+    markdown: (
       <label className="flex items-center gap-2 text-[0.6875rem] text-neutral-400">
         <input
           type="checkbox"
@@ -192,7 +197,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         />
         <span>连图片与资源一起打包（.zip）</span>
       </label>
-    ) : target === 'image-whole' ? (
+    ),
+    'image-whole': (
       <ImageCodecChoice
         codec={imageCodecWhole}
         name="export-image-codec-whole"
@@ -200,7 +206,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         disabled={isExporting || wholeTooLong}
         onChange={setImageCodecWhole}
       />
-    ) : target === 'image-pages' ? (
+    ),
+    'image-pages': (
       <ImageCodecChoice
         codec={imageCodecPages}
         name="export-image-codec-pages"
@@ -208,7 +215,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         disabled={isExporting}
         onChange={setImageCodecPages}
       />
-    ) : null;
+    ),
+  };
   const [fileName, setFileName] = useState<string>(doc.meta.title || 'MarkFlow-Document');
   const [allowSourceFallback, setAllowSourceFallback] = useState(false);
   // 导出服务：**启动时定下走哪个根** ✓（配置说了算 ✓）。
@@ -616,9 +624,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 ⇒⇒ **定宽不定高** ⇒⇒ 内容多高就多高 ✓ ⇒⇒ ⇒⇒ */}
             <div className="mt-2 ml-4 border-l border-neutral-700 pl-3">
               <p className="text-[0.6875rem] text-neutral-400 leading-normal">
-                {targetDescription}
+                {targetDescription[target]}
               </p>
-              <div className="mt-2">{targetOptions}</div>
+              {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
+              {targetOptions[target] ? <div className="mt-2">{targetOptions[target]}</div> : null}
             </div>
           </div>
         </div>
