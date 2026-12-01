@@ -8,8 +8,8 @@ use std::{
 };
 use tauri_plugin_dialog::DialogExt;
 
+use crate::commands::{command_name, WebCommand};
 use crate::logging;
-use crate::logging::WebCommand;
 use crate::source_guard;
 
 /// **规范名** ✓：canonicalize 解析符号链接与相对分量 ✓（§3.3 ✓）。
@@ -39,7 +39,7 @@ fn directory_of(path: &Path) -> PathBuf {
 }
 
 /// 取调用方身份并按允许范围判定。拒绝时返回共享稳定拒绝码。
-/// 五个受保护入口都在任何文件、对话框或授权撤销的副作用之前调用它。
+/// 十个受保护入口都在任何文件、对话框或授权撤销的副作用之前调用它。
 /// 判定结果留痕：守卫决策是安全事件，任何构建都该可观测。
 fn ensure_allowed(command: &str, identity: &source_guard::Identity) -> Result<(), String> {
     match source_guard::check_source(identity, source_guard::ALLOWED_CALLERS) {
@@ -76,7 +76,7 @@ fn ensure_allowed(command: &str, identity: &source_guard::Identity) -> Result<()
 /// 故由本层补一条 `operation_result=denied`——每个命令 span 都有结果事件，
 /// 拒绝的最终结果不会只存在于守卫的返回值里。
 ///
-/// **命令名由枚举给出** ✓：参数是 `WebCommand` ✓，名字由 `logging::command_name` 统一出 ✓——
+/// **命令名由枚举给出** ✓：参数是 `WebCommand` ✓，名字由 `commands::command_name` 统一出 ✓——
 /// 于是"受保护的命令"与"页面可回传的命令"**不可能各说各话** ✓：
 /// 新加一个受保护命令而忘了进枚举 ✓，**编译不过** ✓。
 /// 命令体拿到的是同一个名字 ✓，所以日志里的命令名与页面回传的名字必然一致 ✓。
@@ -98,7 +98,7 @@ fn with_command_identity<T>(
     call_id: Option<&str>,
     body: impl FnOnce(std::time::Instant, &'static str) -> Result<T, String>,
 ) -> Result<T, NativeFailure> {
-    let name = logging::command_name(command);
+    let name = command_name(command);
     let valid_id = call_id.filter(|id| logging::valid_call_id(id));
     let span = logging::command_span(
         name,

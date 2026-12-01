@@ -18,6 +18,8 @@ import {join, resolve} from 'node:path';
  *
  * 另有一层编译器保证 ✓：受保护命令的入口收的是 `WebCommand` 枚举 ✓，
  * 新加一个受保护命令而忘了进枚举 ✓，**编译不过** ✓。
+ *
+ * **枚举在 `commands.rs` 里** ✓ ⇒ ⇒ 那是**中性契约** ✓ ⇒ ⇒ 不依赖 files / logging ✓。
  */
 
 /** 仓库根。 */
@@ -110,11 +112,13 @@ export interface CommandSurface {
 export function readCommandSurface(root: string = repo): CommandSurface {
   const lib = readFileSync(join(root, 'src-tauri/src/lib.rs'), 'utf8');
   const files = readFileSync(join(root, 'src-tauri/src/files.rs'), 'utf8');
-  const logging = readFileSync(join(root, 'src-tauri/src/logging.rs'), 'utf8');
+  // **枚举在中性契约模块里** ✓ ⇒ ⇒ 它不依赖 files / logging ✓ ⇒⇒
+  // ⇒ ⇒ 读它的文件与读准入的文件**不是同一个** ✓ ⇒⇒ 哪一处搬走了 ⇒⇒ **这里要跟着改** ✓。
+  const commands = readFileSync(join(root, 'src-tauri/src/commands.rs'), 'utf8');
   return {
     registered: registeredCommands(lib),
     guarded: guardedCommands(files),
-    reportable: reportableCommands(logging),
+    reportable: reportableCommands(commands),
   };
 }
 

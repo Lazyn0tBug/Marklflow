@@ -26,6 +26,7 @@ use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
 
+use crate::commands::{command_name, WebCommand};
 use crate::config::{LogConfig, Source as ConfigSource};
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
@@ -85,52 +86,6 @@ pub enum WebEventKind {
     CallStarted,
     CallFinished,
     PageError,
-}
-
-/// web 侧可回传的命令枚举。
-///
-/// **它也是受保护命令的入口参数** ✓（见 `files::in_command_span` ✓）：
-/// 于是"受保护的命令"与"页面可回传的命令"**不可能各说各话** ✓——
-/// 新加一个受保护命令而忘了进这里 ✓，**编译不过** ✓。
-/// 日志里的命令名由 `command_name` 统一给出 ✓，与这里的名字是同一个字符串 ✓。
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum WebCommand {
-    GetPlatformInfo,
-    SelectNativeOpen,
-    SelectNativeSave,
-    ReadNativeText,
-    WriteNativeBytes,
-    /// **写回原文件** ✓：**与通用字节写入分开** ✓ ⇒ ⇒ 复核是这条命令自带的 ✓。
-    ///
-    /// **它在枚举里** ✓ ⇒ ⇒ 命令名有一处事实 ✓ ⇒ ⇒ 日志与页面回传的名字必然一致 ✓。
-    WriteNativeSync,
-    /// 问一句"这个目标现在是什么状态" ✓（§3.1 ✓、§6.1 ✓）。
-    ///
-    /// **它在枚举里** ✓ ⇒ ⇒ 命令名有一处事实 ✓ ⇒ ⇒ 日志与页面回传的名字必然一致 ✓。
-    DetectNativeTarget,
-    /// 问一句"这两个文件在同一个目录里吗" ✓（§6.2 ✓）。
-    ///
-    /// **它在枚举里** ✓ ⇒ ⇒ 命令名有一处事实 ✓ ⇒ ⇒ 日志与页面回传的名字必然一致 ✓。
-    IsNativeSameDirectory,
-    /// 问一句"那个目标还在吗" ✓（§3.1 ✓、§8.2 ✓）。
-    ///
-    /// **它在枚举里** ✓ ⇒ ⇒ 命令名有一处事实 ✓ ⇒ ⇒ 日志与页面回传的名字必然一致 ✓。
-    IsNativeTargetPresent,
-    ReleaseNativeFile,
-    /// **页面侧的导出调用** ✓ ⇒⇒ 它**不是原生命令** ✓ ⇒⇒
-    /// ⇒⇒ 它只是让页面那次调用在日志里**有名字** ✓ ⇒⇒
-    /// ⇒⇒ 导出这条路整个在页面侧 ✓ ⇒⇒ 没有它 ⇒⇒ 日志里那次导出是"没有名字的调用" ✓ ⇒⇒ ⇒⇒
-    ///
-    /// **它在枚举里** ✓ ⇒⇒ 页面回传的允许清单就是这份 ✓ ⇒⇒
-    /// ⇒⇒ 不在清单里的名字**整条载荷被拒收** ✓ ⇒⇒ ⇒⇒
-    PageExport,
-    /// 产品形态的静默打印（D7 的入口）。
-    ///
-    /// **它必须在枚举里**：枚举是页面回传的允许清单，不在清单里的命令值
-    /// 整条载荷都反序列化失败、被拒收丢弃（`record_web_event_for` 的解析那一步）——
-    /// 页面侧的事件会连同命令名一起消失。
-    PrintNativePdf,
 }
 
 /// **导出产物词表（封闭，页面侧与原生侧共用一份）** ✓ ⇒⇒
@@ -1565,29 +1520,6 @@ fn event_kind_name(event: WebEventKind) -> &'static str {
     }
 }
 
-/// 命令枚举的日志名。
-///
-/// **唯一一处拼写** ✓：命令 span 的名字、`source_decision` 与 `operation_result`
-/// 里的 `command` 字段、页面回传的命令名，全部由这里给出 ✓。
-/// 受保护命令的入口 `in_command_span` 收的就是这个枚举 ✓，
-/// 所以命令名与允许清单**不可能各说各话** ✓。
-pub(crate) fn command_name(command: WebCommand) -> &'static str {
-    match command {
-        WebCommand::GetPlatformInfo => "get_platform_info",
-        WebCommand::SelectNativeOpen => "select_native_open",
-        WebCommand::SelectNativeSave => "select_native_save",
-        WebCommand::ReadNativeText => "read_native_text",
-        WebCommand::WriteNativeBytes => "write_native_bytes",
-        WebCommand::WriteNativeSync => "write_native_sync",
-        WebCommand::DetectNativeTarget => "detect_native_target",
-        WebCommand::IsNativeSameDirectory => "is_native_same_directory",
-        WebCommand::IsNativeTargetPresent => "is_native_target_present",
-        WebCommand::ReleaseNativeFile => "release_native_file",
-        WebCommand::PrintNativePdf => "print_native_pdf",
-        WebCommand::PageExport => "page_export",
-    }
-}
-
 fn result_name(result: WebResult) -> &'static str {
     match result {
         WebResult::Ok => "ok",
@@ -2672,38 +2604,6 @@ mod tests {
         let parsed: WebEventPayload = serde_json::from_str(&allowed.to_string()).unwrap();
         assert_eq!(parsed.event, WebEventKind::CallFinished);
         assert_eq!(parsed.command, Some(WebCommand::ReadNativeText));
-    }
-
-    #[test]
-    fn the_log_name_of_a_command_is_the_name_the_page_sends() {
-        // 页面回传的命令名（serde 的 snake_case ✓）与日志里的命令名（`command_name` ✓）
-        // 必须是**同一个字符串** ✓：不然跨侧配对就配不上 ✓，
-        // 而配对不上时两侧各说各话 ✓，没人看得出来 ✓。
-        let cases: [(WebCommand, &str); 11] = [
-            (WebCommand::GetPlatformInfo, "get_platform_info"),
-            (WebCommand::SelectNativeOpen, "select_native_open"),
-            (WebCommand::SelectNativeSave, "select_native_save"),
-            (WebCommand::ReadNativeText, "read_native_text"),
-            (WebCommand::WriteNativeBytes, "write_native_bytes"),
-            (WebCommand::WriteNativeSync, "write_native_sync"),
-            (WebCommand::DetectNativeTarget, "detect_native_target"),
-            (
-                WebCommand::IsNativeSameDirectory,
-                "is_native_same_directory",
-            ),
-            (
-                WebCommand::IsNativeTargetPresent,
-                "is_native_target_present",
-            ),
-            (WebCommand::ReleaseNativeFile, "release_native_file"),
-            (WebCommand::PrintNativePdf, "print_native_pdf"),
-        ];
-        for (command, name) in cases {
-            assert_eq!(command_name(command), name, "日志名与页面发的名字不一致");
-            // 页面发的那个名字必须能解析回同一个变体 ✓。
-            let parsed: WebCommand = serde_json::from_str(&format!("\"{name}\"")).unwrap();
-            assert_eq!(parsed, command, "页面发的名字解析回了别的命令");
-        }
     }
 
     #[test]

@@ -1,3 +1,6 @@
+// **中性命令契约** ✓：命令枚举与稳定名称 ✓ ⇒ ⇒ 不依赖 files / logging ✓ ⇒⇒
+// ⇒ ⇒ 业务不再经由 logging 取得命令分类 ✓ ⇒⇒ 日志那边怎么拆都不影响这边 ✓。
+mod commands;
 mod config;
 mod files;
 mod hash;
