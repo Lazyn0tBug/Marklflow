@@ -309,7 +309,7 @@
 
 **下次怎么早发现**：写 `expect`/`allow` 条件之前 ⇒ ⇒ 先把**使用者**列出来（谁引用它、那个引用在什么条件下成立 ✓）⇒ ⇒ 别从"它大概在某个平台上被用"开始 ⇒ ⇒ 而**一条恒定只跑一种形状的检查，答不了别的形状的问题** ⇒ ⇒ 报"验过了"之前先问"验的是哪几种形状" ⇒ ⇒ 而钉 action 的 SHA 时 ⇒ ⇒ 挑**在默认分支历史里**的那个 ⇒ ⇒ 不挑"提交还存在"的那个 ✓ ⇒ ⇒ 而**本地那条命令扫的对象要与 CI 同一档** ⇒ ⇒ 子集不算 ✓。
 
-**依据**：运行 `46271274631` 与 `46271274663`（第一轮）、`46339229930`（第二轮）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging.rs](../src-tauri/src/logging.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[.github/dependabot.yml](../.github/dependabot.yml) 的冷却期；[Rust 判据](development/rust-feature-criteria.md) §4；[工作流自身的门](development/workflow-lint.md) §1、§2.1、§2.9。
+**依据**：运行 `46271274631` 与 `46271274663`（第一轮）、`46339229930`（第二轮）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging/mod.rs](../src-tauri/src/logging/mod.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[.github/dependabot.yml](../.github/dependabot.yml) 的冷却期；[Rust 判据](development/rust-feature-criteria.md) §4；[工作流自身的门](development/workflow-lint.md) §1、§2.1、§2.9。
 
 ### CI-17 第一次跑 tag 路径，就撞上一个从没被验过的约束（已修）
 

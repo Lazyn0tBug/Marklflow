@@ -14,7 +14,7 @@ const selectedSchema = z
     reference: z.string().uuid(),
   })
   .strict();
-/** 原生失败的形态：稳定的机器码 ✓（与 Rust 侧 files.rs 一一对应 ✓）+ **可展示的上限** ✓。 */
+/** 原生失败的形态：稳定的机器码 ✓（与 Rust 侧 files/ 一一对应 ✓）+ **可展示的上限** ✓。 */
 const nativeFailureSchema = z
   .object({code: z.string().min(1), limitBytes: z.number().int().nonnegative().optional()})
   .strict();

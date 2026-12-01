@@ -157,7 +157,7 @@ React 19 的根可以带选项：`createRoot(container, {onUncaughtError, onCaug
 **词表在基座那边** ✓（[日志基座](log-base-plan-2026-11-03.md) §5.2.1 ✓ ⇒ 基座 §9 说基座拥有词汇 ✓）⇒ ⇒ **这里不重复那张表** ✓ ⇒ ⇒ 只说应用这边怎么用它 ✓：
 
 - **在基座的 `WebErrorCategory` 上扩展** ⇒ **同一个词表、同一套封闭枚举** ⇒ ⇒ **不新增载荷形状** ✓（`deny_unknown_fields` 不变 ✓）。
-- **四个族** ✓：通道类（基座原有 ✓）、原生文件类（`files.rs` 给出 ✓）、应用自身类（§3.5 ✓）、捕获类（未捕获的错误从哪来 ✓）。
+- **四个族** ✓：通道类（基座原有 ✓）、原生文件类（`files/` 给出 ✓）、应用自身类（§3.5 ✓）、捕获类（未捕获的错误从哪来 ✓）。
 - **一族一种拼写** ✓：全是 kebab ✓ ⇒ ⇒ 同一个字段里不会混着两种写法 ✓。
 - 类别是**枚举** ⇒ 前端与 Rust 两侧必须同步 ⇒ 改基座时两侧一起改（基座已有的"两处必须同步改"先例 ✓）⇒ ⇒ **`scripts/check-message-vocabulary.ts` 兜底** ✓ ⇒ ⇒ 两侧对不上就红 ✓。
 
@@ -353,7 +353,7 @@ React 19 的根可以带选项：`createRoot(container, {onUncaughtError, onCaug
   - **依赖**：桌面出口发的 `error_category` 是本仓的类别 ✓ ⇒ 原生侧的 `WebErrorCategory` 还没有这些类别 ⇒ ⇒ **载荷会被原生侧拒收** ⇒ ⇒ ⇒ **N5（与基座对齐）是这条链的前提** ⇒ ⇒ ⇒ ⇒⇒⇒
 - **N5 与基座对齐** ✓：
   - **诊断（先看再改）** ✓：桌面出口发的类别在原生侧的封闭枚举里**一个都没有** ✓ ⇒ ⇒ `serde` 反序列化失败 ⇒ ⇒ 整条载荷被**拒收** ✓ ⇒ ⇒ 那条页面事件**连同类别一起消失** ✓ ⇒ ⇒ 只在 `log_health.rejected` 里留一个计数 ✓ ⇒ ⇒ **"通道是通的"这句话当时是假的** ✓。
-  - **两侧合成一份** ✓：`src-tauri/src/logging.rs` 的 `WebErrorCategory` 扩到**与前端那份同一份词表** ✓ ⇒ ⇒ 载荷形状没动 ✓（`deny_unknown_fields` 不变 ✓ ⇒ 不新增字段 ✓）。
+  - **两侧合成一份** ✓：`src-tauri/src/logging/web.rs` 的 `WebErrorCategory` 扩到**与前端那份同一份词表** ✓ ⇒ ⇒ 载荷形状没动 ✓（`deny_unknown_fields` 不变 ✓ ⇒ 不新增字段 ✓）。
   - **线上名字只有一处事实** ✓：Rust 侧改用 `web_error_categories!` 宏 ⇒ ⇒ 变体、`serde` 的 rename 与取名字的函数**一起生成** ✓ ⇒ ⇒ 名字改一处就够 ✓ ⇒ ⇒ 枚举内部不会自己漂 ✓。
   - **一族一种拼写** ✓：通道类 6 个原本是 snake ✓、原生文件码 15 个是 kebab ✓、应用码 6 个也是 snake ✓ ⇒ ⇒ 同一个 `error_category` 字段里**混着两种写法** ✓ ⇒ ⇒ **统一成 kebab** ✓ ⇒ ⇒ 改动只落在 8 个文件里（探针 fixture 5 处 ✓ ＋ 应用码 3 处 ✓）⇒ ⇒ 没有动 `files.rs` 的原生码 ✓（那 15 个本来就是 kebab ✓）。
   - **词表搬进基座** ✓：基座 §9 说"基座拥有词汇" ✓ ⇒ ⇒ 表格搬进[日志基座](log-base-plan-2026-11-03.md) §5.2.1 ✓ ⇒ ⇒ 本文 §3.3 只剩"怎么用它" ✓ ⇒ ⇒ **不在两处重复** ✓。
@@ -412,7 +412,7 @@ React 19 的根可以带选项：`createRoot(container, {onUncaughtError, onCaug
 
 2026-11-07 初稿后的自查（按分析与验证规范 §2 的顺序：先看设计与契约，再核对代码）：
 
-- **契约与代码核对**：通道的载荷结构、封闭枚举、身份准入、限流与字节上限，逐条对照 `src-tauri/src/logging.rs` 的 `WebEventPayload` / `WebEventKind` / `WebErrorCategory` 与 §4 的准入限流 ⇒ 一致 ✓。
+- **契约与代码核对**：通道的载荷结构、封闭枚举、身份准入、限流与字节上限，逐条对照 `src-tauri/src/logging/web.rs` 的 `WebEventPayload` / `WebEventKind` / `WebErrorCategory` 与 §4 的准入限流 ⇒ 一致 ✓。
 - **发现一处缺口**：探针在用的 `WebErrorCategory` 是**通道类**类别（`invoke-rejected` / `rate-limited` …）⇒ 应用的**问题类别**无处安放 ⇒ 若新开字段就破坏 `deny_unknown_fields` 的白名单原则 ⇒ 故定为**扩同一个枚举**（§3.2）⇒ 这使 N5 成为必需的一步，不是可选的润色 ✓。
 - **发现一处取舍需要明说**：基座禁止日志带异常原文，而桌面端没有控制台 ⇒ 桌面端的诊断力只剩"类别 + 诊断 id" ⇒ §2.3 已把它写成取舍而非疏漏 ✓。
 - **三处需要落进实现的细节**（审查时才发现）：① 去重键必须是**来源**而不是实例，否则渲染循环会刷屏；② React 19 的根选项与 `window.onerror` 对同一个逃出 React 树的错误**会各报一次**，要用"已报告"集合消掉；③ "应用层不直连 console"这条规则**现在没有任何检查拦着** ⇒ N2 要把它落进边界检查，否则规则会烂掉。

@@ -4,7 +4,7 @@
 //! ⇒ ⇒ 不再有第二份实现漂移 ✓。
 //!
 //! **磁盘内容的摘要由原生侧持有** ✓ ⇒ ⇒ 应用侧拿不到值 ✓ ⇒ ⇒ 只问一句 ✓
-//! ⇒ ⇒ 这条问答由 `files.rs` 的 `is_native_synced` 回答 ✓。
+//! ⇒ ⇒ 这条问答由 `files/ipc.rs` 的 `is_native_same_directory` 回答 ✓。
 
 use std::path::Path;
 

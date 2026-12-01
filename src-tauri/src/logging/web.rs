@@ -144,7 +144,7 @@ web_error_categories! {
     RateLimited => "rate-limited",
     Timeout => "timeout",
     Unknown => "unknown",
-    // 原生文件类（`files.rs` 与 `source_guard.rs` 给出 ✓）：拼写与那边一致 ✓。
+    // 原生文件类（`files/` 与 `source_guard.rs` 给出 ✓）：拼写与那边一致 ✓。
     NativeSourceDenied => "native-source-denied",
     NativeTargetMissing => "native-target-missing",
     NativePermissionDenied => "native-permission-denied",

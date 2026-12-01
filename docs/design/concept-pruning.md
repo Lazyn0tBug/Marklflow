@@ -88,7 +88,7 @@
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 《本地文档支持设计》 | §0 的三行、§3.2、§3.3、§5.1、§5.2、§5.3、§9 的原因码文案、§10 第 5 条的措辞、§12 的验收措辞、§17.2 的实施记录                                      |
 | 应用层代码           | `documentFileContext.ts`（`FileIdentityBinding`、索引）、`documentOpen.ts`（端口）、`sourceImport.ts`（应用层与两个平台层）、`App.tsx`（放掉句柄） |
-| 原生侧               | `files.rs` / `files.ts` 的 `SelectedFile` 字段名与原因码文案                                                                                       |
+| 原生侧               | `files/` / `files.ts` 的 `SelectedFile` 字段名与原因码文案                                                                                         |
 | 测试                 | `document-file-context.test.ts`、`document-open.test.ts`、`tauri-source-import.test.ts`、`source-import-save.test.ts` 的端口签名                   |
 | 步骤                 | 与 **M4b-5a** 同一步：那一轮本来就要改归属键、打开必建立绑定、句柄按"是否成为绑定的凭据"处置。词面随之一起换，省一轮改动与一轮回归                 |
 

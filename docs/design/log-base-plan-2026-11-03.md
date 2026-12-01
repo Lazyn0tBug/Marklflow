@@ -181,16 +181,16 @@ Tauri 的 ACL **不检查应用自定义命令** ✓（D0-3 ✓），
 
 ### 5.2.1 类别词表（封闭，页面侧与应用侧共用一份）
 
-`page_error` 的 `error_category` 取自**一份封闭词表** ✓。它在两侧各有一份代码：前端那份在 `src/application/messages.ts` ✓，Rust 那份在 `src-tauri/src/logging.rs` 的 `web_error_categories!` 宏 ✓ ⇒ ⇒ **两侧必须同步改** ⇒ ⇒ **`scripts/check-message-vocabulary.ts` 把它们对起来** ✓ ⇒ ⇒ 两侧对不上就红 ✓ ⇒ ⇒ 词表不会烂掉 ✓。
+`page_error` 的 `error_category` 取自**一份封闭词表** ✓。它在两侧各有一份代码：前端那份在 `src/application/messages.ts` ✓，Rust 那份在 `src-tauri/src/logging/web.rs` 的 `web_error_categories!` 宏 ✓ ⇒ ⇒ **两侧必须同步改** ⇒ ⇒ **`scripts/check-message-vocabulary.ts` 把它们对起来** ✓ ⇒ ⇒ 两侧对不上就红 ✓ ⇒ ⇒ 词表不会烂掉 ✓。
 
 **一族一种拼写** ✓：全是 kebab ✓（`export-failed` ✓、`native-io-failed` ✓）⇒ ⇒ 同一个字段里不会混着两种写法 ✓ ⇒ ⇒ 读日志的人不用记两套规则 ✓。
 
-| 族             | 类别                                                                                                                                                                                                                                                                                                                                           | 谁报                                          |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| **通道类**     | `no-tauri-internals` / `invoke-rejected` / `invalid-payload` / `rate-limited` / `timeout` / `unknown`                                                                                                                                                                                                                                          | 探针页 ✓（基座原有 ✓）                        |
-| **原生文件类** | `native-source-denied` / `native-target-missing` / `native-permission-denied` / `native-io-failed` / `native-dialog-failed` / `file-too-large` / `invalid-utf8` / `not-a-file` / `not-a-regular-target` / `unknown-file-key` / `print-failed` / `file-capability-mismatch` / `native-internal-failed` / `invalid-file-name` / `invalid-target` | 原生侧 ✓（`files.rs` 与 `source_guard.rs` ✓） |
-| **应用自身类** | `app-internal-failed` / `document-open-failed` / `export-failed` / `export-blocked` / `save-failed` / `storage-corrupted` / `storage-unreadable` / `storage-write-failed` / `preview-unavailable` / `import-rejected` / `input-too-large`                                                                                                      | 应用层 ✓                                      |
-| **捕获类**     | `render` / `unhandled` / `rejection` / `startup` / `worker`                                                                                                                                                                                                                                                                                    | 前端捕获未捕获错误时 ✓                        |
+| 族             | 类别                                                                                                                                                                                                                                                                                                                                           | 谁报                                        |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **通道类**     | `no-tauri-internals` / `invoke-rejected` / `invalid-payload` / `rate-limited` / `timeout` / `unknown`                                                                                                                                                                                                                                          | 探针页 ✓（基座原有 ✓）                      |
+| **原生文件类** | `native-source-denied` / `native-target-missing` / `native-permission-denied` / `native-io-failed` / `native-dialog-failed` / `file-too-large` / `invalid-utf8` / `not-a-file` / `not-a-regular-target` / `unknown-file-key` / `print-failed` / `file-capability-mismatch` / `native-internal-failed` / `invalid-file-name` / `invalid-target` | 原生侧 ✓（`files/` 与 `source_guard.rs` ✓） |
+| **应用自身类** | `app-internal-failed` / `document-open-failed` / `export-failed` / `export-blocked` / `save-failed` / `storage-corrupted` / `storage-unreadable` / `storage-write-failed` / `preview-unavailable` / `import-rejected` / `input-too-large`                                                                                                      | 应用层 ✓                                    |
+| **捕获类**     | `render` / `unhandled` / `rejection` / `startup` / `worker`                                                                                                                                                                                                                                                                                    | 前端捕获未捕获错误时 ✓                      |
 
 ⇒ **类别是码，不是文案** ✓：文案在应用侧那张表里 ✓（`src/application/messages.ts` ✓）⇒ ⇒ 日志里只有码 ✓。
 ⇒ **类别只在失败时出现** ✓（成功不另造码 ✓，见[应用消息方案](app-messaging-plan-2026-11-07.md) §2.1 ✓）。
@@ -200,7 +200,7 @@ Tauri 的 ACL **不检查应用自定义命令** ✓（D0-3 ✓），
 
 ### 5.2.2 导出产物词表（封闭，页面侧与原生侧共用一份）
 
-`export_format` 取的是**产物本身的名字** ✓。它在两侧各有一份代码：前端那份在 `src/core/model/exportFormats.ts` ✓（**纯模块** ✓ ⇒⇒ 不带依赖 ✓ ⇒⇒ 任何一层都能引 ✓），Rust 那份在 `src-tauri/src/logging.rs` 的 `export_formats!` 宏 ✓ ⇒ ⇒ **两侧必须同步改** ⇒ ⇒ **`scripts/check-message-vocabulary.ts` 把它们对起来** ✓ ⇒ ⇒ 对不上就红 ✓ ⇒ ⇒ ⇒⇒
+`export_format` 取的是**产物本身的名字** ✓。它在两侧各有一份代码：前端那份在 `src/core/model/exportFormats.ts` ✓（**纯模块** ✓ ⇒⇒ 不带依赖 ✓ ⇒⇒ 任何一层都能引 ✓），Rust 那份在 `src-tauri/src/logging/web.rs` 的 `export_formats!` 宏 ✓ ⇒ ⇒ **两侧必须同步改** ⇒ ⇒ **`scripts/check-message-vocabulary.ts` 把它们对起来** ✓ ⇒ ⇒ 对不上就红 ✓ ⇒ ⇒ ⇒⇒
 
 | 产物             | 名字               | 谁定的              |
 | ---------------- | ------------------ | ------------------- |

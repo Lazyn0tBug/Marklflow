@@ -175,7 +175,7 @@ collectAssets(html, existing, allowRemote, local?)
 
 | 位置                                                                                  | 改动性质                                                                                                                                  |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `src-tauri/src/files.rs`                                                              | 目录级授权与资源读取命令；命令名进 `WebCommand` 枚举                                                                                      |
+| `src-tauri/src/files/`                                                                | 目录级授权与资源读取命令；命令名进 `WebCommand` 枚举                                                                                      |
 | `src/core/platform/tauri/files.ts`                                                    | 新增目录选择与资源读取端口（调用携带剩余预算 `maxBytes`）                                                                                 |
 | `src/core/export/documentAssets.ts`                                                   | `collectAssets` 增加本地读取端口；由字节构造并校验资产的导出函数（`assertImageSignature` 当前未导出）                                     |
 | `src/core/render/documentPaginator.ts`                                                | 传入本地端口                                                                                                                              |

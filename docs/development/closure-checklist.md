@@ -56,7 +56,7 @@
 
 - **问句**：这一轮有没有新增跨线程、跨 worker 或跨进程共享的状态？
 - **判定**：有 ⇒ 说清三件事：**谁写、谁读、怎么保护**。答不上来就别合。
-- **落点**：[双 worker 预算](../contracts/architecture-dual-worker-budget.json)、[架构基线检查脚本](../../scripts/check-architecture-baseline.ts)、原生侧的 `OnceLock` / `Arc<Mutex<…>>` 用法（`src-tauri/src/logging.rs`）。
+- **落点**：[双 worker 预算](../contracts/architecture-dual-worker-budget.json)、[架构基线检查脚本](../../scripts/check-architecture-baseline.ts)、原生侧的 `OnceLock` / `Arc<Mutex<…>>` 用法（`src-tauri/src/logging/`）。
 
 ### 2.4 测试替身不重新实现被测物
 
