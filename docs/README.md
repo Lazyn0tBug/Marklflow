@@ -54,6 +54,7 @@
 | 桌面壳、文件I/O与原文件写回   | [桌面壳验收](acceptance/tauri-c-a-manual-checklist-2026-11-01.md)、[原生I/O验收](acceptance/tauri-m3-native-io-manual-checklist-2026-11-01.md)、[M5写回验收](acceptance/m5-b4-desktop-verification-2026-11-10.md) |
 | Windows PDF能力与阶段证据     | [探针阶段记录](reviews/pdf-probe-stage-record-2026-11-02.md)、[Windows检查说明](reviews/windows-build-check-2026-11-03.md)；尚在阶段阅读路径，后续提炼为能力结论/操作说明                                         |
 | 已知失败与门禁欠账            | [已知失败](contracts/known-failures.md)，随对应测试修复更新，不因整理文档删除                                                                                                                                     |
+| 界面改动要看哪些渲染          | [视觉验收清单](contracts/visual-surfaces.json)：宽度 × 状态的清单 ⇒ ⇒ 由 `tests/e2e/visual-surfaces.spec.ts` 逐项渲染 ⇒ ⇒ 渲染不出来那道门就红 ✓                                                                  |
 
 后续阶段收口应形成一份简洁的发布支持/证据索引，指向必要原始证据；本轮未新建支持结论，也未重新验收这些历史记录。
 

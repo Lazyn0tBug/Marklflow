@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "scope": "界面改动要看的「宽度 × 状态」清单 ⇒⇒ 每一项都要渲染出结果 ⇒⇒ 渲染不出来 ⇒⇒ 那道门就红 ⇒⇒ ⇒⇒",
+  "covers": "动界面的排布或交互时，先在这里写下要看哪几个宽度、哪几个状态 ⇒⇒ 改完由 tests/e2e/visual-surfaces.spec.ts 按这张清单逐项渲染 ⇒⇒ 结果附在测试输出里（CI 会连同证据一起存档 ✓）⇒⇒ ⇒⇒ 只写代码不看渲染 ⇒⇒ 等于没验 ⇒⇒ ⇒⇒",
+  "surfaces": [
+    {
+      "id": "export-dialog-1280-default",
+      "surface": "export-dialog",
+      "width": 1280,
+      "state": "default",
+      "note": "导出对话框：默认态（HTML 网页选中）"
+    },
+    {
+      "id": "export-dialog-1280-image-pages",
+      "surface": "export-dialog",
+      "width": 1280,
+      "state": "target:image-pages",
+      "note": "导出对话框：换到导出分页图 ⇒⇒ 说明与选项跟着换 ✓"
+    },
+    {
+      "id": "export-dialog-1280-too-long",
+      "surface": "export-dialog",
+      "width": 1280,
+      "state": "too-long",
+      "note": "导出对话框：文档超过五页 ⇒⇒ 导出图被禁用且理由写在那一行旁边 ✓"
+    },
+    {
+      "id": "export-dialog-390-default",
+      "surface": "export-dialog",
+      "width": 390,
+      "state": "default",
+      "note": "导出对话框：窄屏默认态"
+    },
+    {
+      "id": "export-dialog-390-image-pages",
+      "surface": "export-dialog",
+      "width": 390,
+      "state": "target:image-pages",
+      "note": "导出对话框：窄屏换到导出分页图"
+    },
+    {
+      "id": "export-dialog-390-too-long",
+      "surface": "export-dialog",
+      "width": 390,
+      "state": "too-long",
+      "note": "导出对话框：窄屏下文档超过五页"
+    }
+  ]
+}
