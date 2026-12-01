@@ -21,10 +21,14 @@ use tracing_subscriber::registry::LookupSpan;
 use super::health::Health;
 use super::spans::SpanContext;
 use super::web::WebLimiters;
-use super::{civil_from_days, MAX_RECORD_BYTES, SCHEMA_VERSION};
 
 /// 记录成形：必填字段在这里装配一次。
 ///
+/// 单条记录编码后的字节上限。超长拒收，不截断（截断会产出无效 JSON）。
+pub(super) const MAX_RECORD_BYTES: usize = 16 * 1024;
+/// 记录契约版本。
+const SCHEMA_VERSION: u32 = 1;
+
 /// 必填字段：`schema_version`、`run_id`、`timestamp`、`level`、`origin`、`event` 与 span 上下文。
 /// 业务字段里的 `event` 不重复出现：事件名只由这里写一次。
 pub(super) struct RecordFormat {
@@ -427,8 +431,53 @@ pub(super) fn iso_timestamp(time: SystemTime) -> String {
     )
 }
 
+/// **天数转公历年月日** ✓（UTC ✓ Howard Hinnant 的算法 ✓）⇒ ⇒ **写进每条记录** ✓
+/// ⇒ ⇒ **不引第三方日期库** ✓ ⇒ ⇒ **算得出来就是真的** ✓。
+/// 天数转公历年月日（UTC，Howard Hinnant 算法）。
+pub(super) fn civil_from_days(days: u64) -> (i64, u32, u32) {
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "天数来自 Unix 纪元，除以 86400 之后远在 i64 范围内"
+    )]
+    let z = days as i64 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_year(day_of_era, year_of_era);
+    let mp = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { year + 1 } else { year };
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "月份由上面的算法算出，落在 1..=12"
+    )]
+    let month = month as u32;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "日由上面的算法算出，落在 1..=31"
+    )]
+    let day = day as u32;
+    (year, month, day)
+}
+
+fn day_of_year(day_of_era: i64, year_of_era: i64) -> i64 {
+    day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn converts_epoch_days_to_calendar_dates() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(19_723), (2024, 1, 1));
+        assert_eq!(civil_from_days(20_760), (2026, 11, 3));
+    }
+
     use super::super::spans::command_span;
     use super::super::tests::test_emitter;
     use super::*;
