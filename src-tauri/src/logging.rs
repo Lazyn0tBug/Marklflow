@@ -849,7 +849,18 @@ fn record_web_event_for(
     // 外层事件名固定为 web_event；业务事件在 page_event 字段内，不能变成原生事件名。
     // 外层字段（origin、身份）由发送口生成，页面不能覆盖。
     let queued = emitter.emit_web(level, "web_event", fields, span, identity);
-    // **调用结束不把它从表里拿掉** ✓ ⇒ ⇒ 迟到的失败按同一个键找回来 ⇒ ⇒ 落回同一个 span ✓ ⇒⇒ ⇒⇒
+    // **调用结束 ⇒ ⇒ 移到"已结束"那一档** ✓ ⇒ ⇒ **不是丢掉** ⇒ ⇒
+    // ⇒ ⇒ **⇒⇒ 迟到的失败据此落回同一个 span** ✓ ⇒ ⇒ ⇒⇒
+    // ⇒ ⇒ **⇒⇒ 失败自己不会关它** ✓ ⇒ ⇒ ⇒⇒
+    if matches!(event.event, WebEventKind::CallFinished) {
+        if let Some(call_id) = event.call_id.as_ref() {
+            close_page_call_span(
+                call_id,
+                identity.window_label.as_ref(),
+                identity.webview_label.as_ref(),
+            );
+        }
+    }
     if queued {
         WEB_ACCEPTED
     } else {
@@ -1668,59 +1679,196 @@ pub fn probe_span() -> tracing::Span {
     run_span().in_scope(|| tracing::info_span!("probe"))
 }
 
+/// **页面调用的 span 表** ✓ ⇒⇒ 独立成模块 ⇒⇒ **它的锁是内部事** ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ **⇒⇒ 外部只能通过返回数据的函数访问** ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ **⇒⇒ 拿着守卫再调方法 ⇒⇒ 会自锁** ⇒⇒ **⇒⇒ 所以那个形状写不出来** ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ （`INV-LOG-7` ✓ ⇒⇒ 基座 §5.2.3 ✓）
+mod page_calls {
+    use super::{run_span, PageCallKey};
+    use std::collections::{HashMap, VecDeque};
+    use std::sync::Mutex;
+
+    /// **两张表** ✓ ⇒⇒ **进行中的** ✓ 与 **已结束的** ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 查的时候先进行中、再已结束** ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 淘汰的时候先已结束、再进行中** ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 这样"进行中的被已结束的挤掉"不会发生** ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ （`INV-LOG-6` ✓ ⇒⇒ 基座 §5.2.3 ✓）
+    #[derive(Default)]
+    struct Spans {
+        open: HashMap<PageCallKey, tracing::Span>,
+        open_order: VecDeque<PageCallKey>,
+        closed: HashMap<PageCallKey, tracing::Span>,
+        closed_order: VecDeque<PageCallKey>,
+    }
+
+    /// **同时进行的上限** ✓ ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
+    const MAX_OPEN: usize = 256;
+
+    /// **已结束的留多少** ✓ ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
+    const MAX_CLOSED: usize = 256;
+
+    /// **这张表的锁** ✓ ⇒⇒ **守卫不外泄** ✓ ⇒⇒ 方法自己拿锁放锁 ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 返回值是数据不是守卫** ✓ ⇒⇒ ⇒⇒
+    static TABLE: Mutex<Option<Spans>> = Mutex::new(None);
+
+    fn with_table<T>(work: impl FnOnce(&mut Spans) -> T) -> T {
+        let mut guard = TABLE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let spans = guard.get_or_insert_with(Spans::default);
+        work(spans)
+    }
+
+    /// **取这次调用的 span** ✓ ⇒⇒ 有就用有的 ✓ ⇒⇒ 没有就建一个 ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 迟到的失败按同一个键找回来 ⇒⇒ 落回同一个 span** ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 命令名不在键里** ⇒⇒ 它只是带它的事件上的字段 ✓ ⇒⇒ ⇒⇒
+    pub(super) fn span_for(
+        call_id: &str,
+        window_label: &str,
+        webview_label: &str,
+    ) -> tracing::Span {
+        let key: PageCallKey = (
+            window_label.to_owned(),
+            webview_label.to_owned(),
+            call_id.to_owned(),
+        );
+        if let Some(span) = with_table(|spans| {
+            spans
+                .open
+                .get(&key)
+                .or_else(|| spans.closed.get(&key))
+                .cloned()
+        }) {
+            return span;
+        }
+        // **建 span 在锁外** ✓ ⇒⇒ 建 span 会触发 tracing 的回调 ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ **⇒⇒ 回调里若再碰这张表 ⇒⇒ 就是死锁** ⇒⇒ ⇒⇒
+        let span = run_span().in_scope(|| {
+            tracing::info_span!(
+                "page_call",
+                call_id = call_id,
+                window_label = window_label,
+                webview_label = webview_label,
+            )
+        });
+        with_table(|spans| {
+            // **建 span 期间可能已经有别人建了** ✓ ⇒⇒ 以先来的为准 ✓ ⇒⇒ ⇒⇒
+            if let Some(existing) = spans.open.get(&key).or_else(|| spans.closed.get(&key)) {
+                return existing.clone();
+            }
+            if spans.open.len() >= MAX_OPEN {
+                if let Some(oldest) = spans.open_order.pop_front() {
+                    spans.open.remove(&oldest);
+                }
+            }
+            spans.open_order.push_back(key.clone());
+            spans.open.insert(key, span.clone());
+            span
+        })
+    }
+
+    /// **调用结束** ✓ ⇒⇒ **从进行中的那张表移到已结束的那张** ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 不是丢掉** ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 移过去 ⇒⇒ 它进入"先被淘汰"的那一档** ⇒⇒ ⇒⇒
+    pub(super) fn close_for(call_id: &str, window_label: &str, webview_label: &str) {
+        let key: PageCallKey = (
+            window_label.to_owned(),
+            webview_label.to_owned(),
+            call_id.to_owned(),
+        );
+        with_table(|spans| {
+            let Some(span) = spans.open.remove(&key) else {
+                return;
+            };
+            spans.open_order.retain(|entry| entry != &key);
+            if spans.closed.len() >= MAX_CLOSED {
+                if let Some(oldest) = spans.closed_order.pop_front() {
+                    spans.closed.remove(&oldest);
+                }
+            }
+            spans.closed_order.push_back(key.clone());
+            spans.closed.insert(key, span);
+        });
+    }
+
+    /// **这张表现在有几项** ✓ ⇒⇒ **给测试看** ✓ ⇒⇒ **返回数据不是守卫** ✓ ⇒⇒ ⇒⇒
+    #[cfg(test)]
+    pub(super) fn counts() -> (usize, usize) {
+        with_table(|spans| (spans.open.len(), spans.closed.len()))
+    }
+
+    /// **这个键在不在进行中那张表** ✓ ⇒⇒ **给测试看** ✓ ⇒⇒ ⇒⇒
+    #[cfg(test)]
+    pub(super) fn is_open(call_id: &str, window_label: &str, webview_label: &str) -> bool {
+        let key: PageCallKey = (
+            window_label.to_owned(),
+            webview_label.to_owned(),
+            call_id.to_owned(),
+        );
+        with_table(|spans| spans.open.contains_key(&key))
+    }
+
+    /// **这个键在不在已结束那张表** ✓ ⇒⇒ **给测试看** ✓ ⇒⇒ ⇒⇒
+    #[cfg(test)]
+    pub(super) fn is_closed(call_id: &str, window_label: &str, webview_label: &str) -> bool {
+        let key: PageCallKey = (
+            window_label.to_owned(),
+            webview_label.to_owned(),
+            call_id.to_owned(),
+        );
+        with_table(|spans| spans.closed.contains_key(&key))
+    }
+
+    /// **已结束那一档的上限** ✓ ⇒⇒ **给测试看** ✓ ⇒⇒ **返回数据不是守卫** ✓ ⇒⇒ ⇒⇒
+    #[cfg(test)]
+    pub(super) fn closed_capacity() -> usize {
+        MAX_CLOSED
+    }
+
+    /// **对外只有这几个形状** ✓ ⇒⇒ **返回的都不是守卫** ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 守卫的类型（`MutexGuard`）不出现在任何对外签名里** ✓ ⇒⇒ ⇒⇒
+    /// ⇒⇒ **⇒⇒ 所以模块外拿不到守卫** ⇒⇒ 也就**持锁调本模块的函数"这个形状写不出来** ✓ ⇒⇒ ⇒⇒
+    #[cfg(test)]
+    pub(super) fn only_data_leaves_this_module() -> (Option<u64>, bool, bool, (usize, usize), usize)
+    {
+        (
+            span_for("shape-probe", "main", "main")
+                .id()
+                .map(|id| id.into_u64()),
+            is_open("shape-probe", "main", "main"),
+            is_closed("shape-probe", "main", "main"),
+            counts(),
+            closed_capacity(),
+        )
+    }
+
+    /// **清空这张表** ✓ ⇒⇒ **给测试用** ✓ ⇒⇒ **每个用例要干净的状态** ✓ ⇒⇒ ⇒⇒
+    #[cfg(test)]
+    pub(super) fn clear() {
+        with_table(|spans| {
+            spans.open.clear();
+            spans.open_order.clear();
+            spans.closed.clear();
+            spans.closed_order.clear();
+        });
+    }
+}
+
 /// **每次页面调用复用一个 span** ✓ ⇒⇒ 键为「原生身份 ＋ call_id」✓ ⇒⇒
 /// ⇒⇒ **命令名不在键里** ⇒⇒ 它只是带它的事件上的字段 ✓ ⇒⇒ ⇒⇒
-/// ⇒⇒ **调用结束后不把它从表里拿掉** ⇒⇒ 迟到的失败按同一个键找回来 ⇒⇒ 落回同一个 span ✓ ⇒⇒ ⇒⇒
-/// ⇒⇒ **表里留的是最近的调用** ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
 /// ⇒⇒ call_id 与 tracing 内部 span id 不同 ✓ ⇒⇒ ⇒⇒
 /// ⇒⇒ （`INV-LOG-1` ✓ ⇒⇒ 基座 §5.2.3 ✓）
 fn page_call_span(call_id: &str, window_label: &str, webview_label: &str) -> tracing::Span {
-    let table = PAGE_CALL_SPANS.get_or_init(|| Mutex::new(PageCallSpans::default()));
-    let mut guard = table
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let key = page_call_key(call_id, window_label, webview_label);
-    if let Some(span) = guard.recent.get(&key) {
-        return span.clone();
-    }
-    let span = run_span().in_scope(|| {
-        tracing::info_span!(
-            "page_call",
-            call_id = call_id,
-            window_label = window_label,
-            webview_label = webview_label,
-        )
-    });
-    if guard.recent.len() >= MAX_RECENT_PAGE_CALLS {
-        if let Some(oldest) = guard.order.pop_front() {
-            guard.recent.remove(&oldest);
-        }
-    }
-    guard.order.push_back(key.clone());
-    guard.recent.insert(key, span.clone());
-    span
+    page_calls::span_for(call_id, window_label, webview_label)
+}
+
+/// **调用结束** ✓ ⇒⇒ 移到"已结束"那一档 ✓ ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
+fn close_page_call_span(call_id: &str, window_label: &str, webview_label: &str) {
+    page_calls::close_for(call_id, window_label, webview_label);
 }
 
 /// **关联键** ✓ ⇒⇒ 只有「原生身份 ＋ call_id」✓ ⇒⇒ ⇒⇒
 type PageCallKey = (String, String, String);
-fn page_call_key(call_id: &str, window: &str, webview: &str) -> PageCallKey {
-    (window.to_owned(), webview.to_owned(), call_id.to_owned())
-}
-
-/// **表里留的调用数上限** ✓ ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
-const MAX_RECENT_PAGE_CALLS: usize = 256;
-
-/// **页面调用的 span 表** ✓ ⇒⇒ 按「原生身份 ＋ call_id」存 ✓ ⇒⇒
-/// ⇒⇒ **已结束的也留着** ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
-/// ⇒⇒ 记着插入顺序 ✓ ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
-#[derive(Default)]
-struct PageCallSpans {
-    recent: HashMap<PageCallKey, tracing::Span>,
-    order: std::collections::VecDeque<PageCallKey>,
-}
-
-/// 页面调用的 span 表：跨线程共享 ✓（页面在别的线程上回传 ✓）。
-static PAGE_CALL_SPANS: OnceLock<Mutex<PageCallSpans>> = OnceLock::new();
 
 #[cfg(test)]
 mod tests {
@@ -2026,16 +2174,20 @@ mod tests {
         let key = "call-done-for-this-test";
         let opened = page_call_span(key, "main", "main");
         let opened_id = opened.id();
-        let table = PAGE_CALL_SPANS.get().expect("表已建");
-        {
-            let guard = table.lock().unwrap();
-            assert!(
-                guard
-                    .recent
-                    .contains_key(&page_call_key(key, "main", "main")),
-                "两次取同一个调用，表里只应有一条"
-            );
-        }
+        assert!(
+            page_calls::is_open(key, "main", "main"),
+            "两次取同一个调用，表里只应有一条"
+        );
+        // **调用结束 ⇒ ⇒ 移到已结束那一档** ✓ ⇒⇒ **不是丢掉** ✓ ⇒⇒ ⇒⇒
+        close_page_call_span(key, "main", "main");
+        assert!(
+            !page_calls::is_open(key, "main", "main"),
+            "结束后不再算进行中"
+        );
+        assert!(
+            page_calls::is_closed(key, "main", "main"),
+            "结束后仍留着，迟到的失败据此找回来"
+        );
         // **迟到的那个事件** ✓ ⇒⇒ 找到的还是同一个 span ✓ ⇒⇒ ⇒⇒
         let late = page_call_span(key, "main", "main");
         assert_eq!(
@@ -2043,6 +2195,54 @@ mod tests {
             late.id(),
             "调用结束后到达的失败必须落回同一个 span"
         );
+    }
+
+    #[test]
+    fn finished_calls_do_not_evict_the_call_still_running() {
+        // **两张表分开** ✓ ⇒⇒ **已结束的先被淘汰** ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ **⇒⇒ 进行中的不会被挤掉** ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ **⇒⇒ 否则那个调用的失败会另起 span** ⇒⇒ `INV-LOG-1` 就破了 ✓ ⇒⇒ ⇒⇒
+        page_calls::clear();
+        let running = "call-running-for-this-test";
+        let running_id = page_call_span(running, "main", "main").id();
+        // **塞满已结束那一档** ✓ ⇒⇒ 满了就会淘汰最老的 ✓ ⇒⇒ ⇒⇒
+        for index in 0..page_calls::closed_capacity() {
+            let key = format!("call-finished-{index}");
+            page_call_span(&key, "main", "main");
+            close_page_call_span(&key, "main", "main");
+        }
+        let (open, closed) = page_calls::counts();
+        assert_eq!(
+            closed,
+            page_calls::closed_capacity(),
+            "已结束的那一档按上限留着"
+        );
+        assert!(
+            page_calls::is_open(running, "main", "main"),
+            "进行中的调用不能被已结束的挤掉"
+        );
+        assert_eq!(
+            running_id,
+            page_call_span(running, "main", "main").id(),
+            "进行中的调用仍是同一个 span"
+        );
+        assert!(open >= 1, "进行中的那一档还在");
+    }
+
+    #[test]
+    fn only_data_leaves_the_span_table_module() {
+        // **守卫不外泄** ✓ ⇒⇒ 对外的函数返回的都是数据 ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ **⇒⇒ 守卫的类型不出现在任何对外签名里** ⇒⇒ ⇒⇒
+        // ⇒⇒ **⇒⇒ 模块外拿不到守卫** ⇒⇒ ⇒⇒
+        // ⇒⇒ **⇒⇒ 所以"持锁再调本模块的函数"这个形状写不出来** ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ **⇒⇒ 那就不会自锁** ✓ ⇒⇒ ⇒⇒
+        let (span_id, is_open, is_closed, counts, capacity) =
+            page_calls::only_data_leaves_this_module();
+        assert!(span_id.is_some());
+        assert!(is_open);
+        assert!(!is_closed);
+        assert!(counts.0 >= 1);
+        assert!(capacity > 0);
     }
 
     #[test]
@@ -2246,7 +2446,6 @@ mod tests {
                 assert_eq!(record["webview_label"], "main");
                 assert!(record.get("call_id").is_none());
             }
-            let key = page_call_key("ls2-associated", "main", "main");
             for (event, result) in [("call_started", ""), ("call_finished", "ok")] {
                 let payload = serde_json::json!({"event": event, "command": "read_native_text", "call_id": "ls2-associated"});
                 let mut payload = payload;
@@ -2267,13 +2466,7 @@ mod tests {
                 assert_eq!(record["call_id"], "ls2-associated");
             }
             // **已结束的调用仍留在表里** ✓ ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
-            assert!(PAGE_CALL_SPANS
-                .get()
-                .unwrap()
-                .lock()
-                .unwrap()
-                .recent
-                .contains_key(&key));
+            assert!(page_calls::is_closed("ls2-associated", "main", "main"));
         });
     }
 
