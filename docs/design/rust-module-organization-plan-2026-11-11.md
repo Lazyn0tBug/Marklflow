@@ -306,11 +306,13 @@ crate 合计 **8321** 行（N0 时 **8012** ✓ ＋ **309** ✓ ⇒ ⇒ 新模�
 
 **pdf-probe 形状** ✓：macOS / Linux 由 `cargo test --all-features` ✓ 与 `cargo clippy --all-features` ✓ 编（本地原生档 ✓ + CI 的 `Rust build` ✓）；**Windows 目标**由交叉检查夹具的 `--features pdf-probe` ✓ 编 ✓ ⇒ ⇒ **两种形状 × 两种目标** 都有人编 ✓ ⇒ ⇒ **没有"没人编的形状"** ✓.
 
-**证据** ✓（收口这一轮实际跑过的）✓：`bun run check` ✓（typecheck ✓ format ✓ lint ✓ unit **872 通过** ✓ build ✓）；`bun run check:rust` ✓（toolchain ✓ fmt ✓ 默认测试 **114 通过** ✓ `--all-features` **118 通过** ✓ clippy ×2 `-D warnings` ✓）；`bun run check:commands` ✓ 报"注册 14 个，受保护 10 个，不受守卫 4 个，页面可回传 12 个" ✓；`bun run check:vocabulary` ✓ 报"类别两侧各 39 个；产物两侧各 10 个" ✓；`bun run check:native` ✓；`bun run check:boundaries` ✓；`bun run check:source` ✓；`bun run check:windows` ✓ **夹具真跑了 ✓** ✓。
+**证据** ✓（收口这一轮实际跑过的）✓：**`bun run check:full` 整道跑 ✓ 退出码 0 ✓**（typecheck ✓ format ✓ lint ✓ unit **872 通过** ✓ build ✓ ＋ e2e **206 通过 / 1 跳过** ✓ ＋ rust 默认 **114 通过** ✓ `--all-features` **118 通过** ✓ clippy ×2 `-D warnings` ✓）；`bun run check:rust` ✓（toolchain ✓ fmt ✓）；`bun run check:commands` ✓ 报"注册 14 个，受保护 10 个，不受守卫 4 个，页面可回传 12 个" ✓；`bun run check:vocabulary` ✓ 报"类别两侧各 39 个；产物两侧各 10 个" ✓；`bun run check:native` ✓；`bun run check:boundaries` ✓；`bun run check:source` ✓；`bun run check:windows` ✓ **夹具真跑了 ✓** ✓。
 
 **仍未验** ✓：**Linux 未在本轮环境编译** ✓（CI 的 `Rust build` job 覆盖那一格 ✓ 但**本轮环境没跑过** ✓）；真实 Windows 日志验收 ✓ 平台日志目录 ✓ 发布态日志获取入口 ⇒ ⇒ **仍待补** ✓ ⇒ ⇒ **结构整理不能把它们改成已完成** ✓.
 
 **设计是否还需要按实际进度变更** ✓：**不需要** ✓ —— §3 说的目标结构 ✓ 与现在的形状 ✓ **一致** ✓；X 那一行的措辞已在 §1.7 改过一处（"循环依赖" ⇒ ⇒ "分层倒置" ✓）✓；其余各处与实际一致 ✓；§1.1 保持为 **N0 那天的历史** ✓ ⇒ ⇒ 变化记在 §1.3–§1.10 ✓ ⇒ ⇒ **不回头改它** ✓.
+
+**这一轮补上的一格** ✓（诚实记着 ✓）：**归档先写完了 ✓ 收口档后跑 ✓** ⇒ ⇒ 中间那一刻 §6 那句"证据齐备"**说早了** ✓ ⇒ ⇒ 补跑 `bun run check:full` ✓（**整道跑 ✓ 不是挑着跑** ✓ ⇒ ⇒ CI-4 的教训 ✓）⇒ ⇒ 退出码 **0** ✓ ⇒ ⇒ **现在那句话才成立** ✓ ⇒ ⇒ **补的这一格记在这里 ✓ 不抹掉 ✓**。
 
 **收口条件** ✓（§6 ✓）：N1 ✓ F1–F3 ✓ L1–L3 ✓ 的职责归属明确 ✓；原有业务/平台接口保持 ✓；X 的证据齐备 ✓（上面 ✓）；系统未验项仍保留 ✓ ⇒ ⇒ **每步提交可独立定位** ✓ ⇒ ⇒ **回退以最小相关提交为单位** ✓ ⇒ ⇒ **这个模块整理到此收口** ✓.
 
