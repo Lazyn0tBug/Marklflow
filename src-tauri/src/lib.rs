@@ -105,17 +105,17 @@ pub fn run() {
             get_platform_info,
             log_event,
             get_runtime_prefs,
-            files::select_native_open,
-            files::select_native_save,
-            files::read_native_text,
+            files::ipc::select_native_open,
+            files::ipc::select_native_save,
+            files::ipc::read_native_text,
             files::print_native_pdf,
             image_encode::encode_avif,
-            files::write_native_bytes,
-            files::write_native_sync,
-            files::detect_native_target,
-            files::is_native_same_directory,
-            files::is_native_target_present,
-            files::release_native_file
+            files::ipc::write_native_bytes,
+            files::ipc::write_native_sync,
+            files::ipc::detect_native_target,
+            files::ipc::is_native_same_directory,
+            files::ipc::is_native_target_present,
+            files::ipc::release_native_file
         ]);
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。

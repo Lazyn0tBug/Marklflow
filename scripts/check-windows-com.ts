@@ -294,7 +294,10 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
     [
       '// 直接编译仓库里的真实模块，不是副本。',
       '// 夹具只引用其中一个符号，其余"未使用"是夹具造成的，不是代码问题。',
-      '#![allow(dead_code, reason = "夹具只引用其中一个符号，其余未使用是夹具造成的")]',
+      // **未使用的导入也是夹具造成的** ✓ ⇒ ⇒ 它只引用其中一个符号 ✓ ⇒ ⇒
+      // **别的重导出它用不上** ✓ ⇒ ⇒ 那是夹具的形状 ✓ ⇒ ⇒ **不是代码问题** ✓ ⇒ ⇒
+      // **应用自己那份由 `cargo clippy --all-targets` 查** ✓ ⇒ ⇒ 这里不查 ≠ 没人查 ✓。
+      '#![allow(dead_code, unused_imports, reason = "夹具只引用其中一个符号，其余未使用是夹具造成的")]',
       ...Object.entries(modules).map(([name, path]) =>
         [`#[path = ${JSON.stringify(path)}]`, `mod ${name};`].join('\n'),
       ),

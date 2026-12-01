@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {readdirSync, readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 
 /**
@@ -13,8 +13,12 @@ import {join, resolve} from 'node:path';
  *
  * **清单必须显式** ✓：新增命令时若既没进守卫、也没进这份清单 ✓，
  * 这个检查就会红 ✓——那正是"裸奔"的定义 ✓。
- * 准入规则散在三个文件里 ✓（`lib.rs` 的注册表 ✓、`files.rs` 的守卫 ✓、
+ * 准入规则散在三个地方 ✓（`lib.rs` 的注册表 ✓、**原生侧的守卫入口** ✓、
  * `logging.rs` 的写日志准入 ✓），所以这里要有一张把它们对起来的表 ✓。
+ *
+ * **守卫入口在哪个文件里是实现细节** ✓ ⇒ ⇒ 它每搬一次就要改一次路径 ✓ ⇒⇒
+ * ⇒ ⇒ **改漏了 ⇒ ⇒ 扫描覆盖不到 ⇒ ⇒ 命令看着有守卫 ✓ 实际没有 ✓** ⇒ ⇒
+ * ⇒ ⇒ **所以这里扫全部原生源码** ✓ ⇒ ⇒ **搬文件不用改这里** ✓ ⇒ ⇒ **缺口当场露出来** ✓。
  *
  * 另有一层编译器保证 ✓：受保护命令的入口收的是 `WebCommand` 枚举 ✓，
  * 新加一个受保护命令而忘了进枚举 ✓，**编译不过** ✓。
@@ -102,6 +106,27 @@ function reportableCommands(source: string): string[] {
     .map((line) => snake(line.replace(/,$/, '')));
 }
 
+/**
+ * **递归读原生侧全部源码** ✓：守卫入口在哪个文件里都行 ✓。
+ *
+ * **为什么不用写死一个路径** ✓ ⇒ ⇒ 那个路径每搬一次就要改 ✓ ⇒⇒
+ * ⇒ ⇒ 改漏了就静默放过 ✓ ⇒ ⇒ **扫全部就没有这个洞** ✓ ⇒ ⇒
+ * ⇒ ⇒ **守卫少了一条 ⇒ ⇒ 当场报出来** ✓ ⇒ ⇒ 不用等人想起来 ✓。
+ */
+export function readRustSources(crateRoot: string): string {
+  const sources: string[] = [];
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, {withFileTypes: true})) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.rs')) sources.push(readFileSync(path, 'utf8'));
+    }
+  };
+  walk(crateRoot);
+  if (sources.length === 0) throw new Error('原生侧一个源文件都没读到 ⇒ 清单是空的');
+  return sources.join('\n');
+}
+
 /** 读三个源文件，得出三份命令名单。 */
 export interface CommandSurface {
   registered: string[];
@@ -111,15 +136,15 @@ export interface CommandSurface {
 
 export function readCommandSurface(root: string = repo): CommandSurface {
   const lib = readFileSync(join(root, 'src-tauri/src/lib.rs'), 'utf8');
-  // **守卫入口在文件通道的门面里** ✓ ⇒ ⇒ 它现在是目录模块 `files/` ✓ ⇒⇒
-  // ⇒ ⇒ **读到哪个文件要跟着搬** ✓ ⇒⇒ 少一处 ⇒⇒ 扫描覆盖不到 ⇒⇒ 静默放过 ✓。
-  const files = readFileSync(join(root, 'src-tauri/src/files/mod.rs'), 'utf8');
+  // **守卫入口扫全部原生源码** ✓ ⇒ ⇒ 它在哪个文件里都行 ✓ ⇒⇒
+  // ⇒ ⇒ **搬文件不用改这里** ✓ ⇒ ⇒ 少一条守卫 ⇒ ⇒ 当场报出来 ✓。
+  const sources = readRustSources(join(root, 'src-tauri/src'));
   // **枚举在中性契约模块里** ✓ ⇒ ⇒ 它不依赖 files / logging ✓ ⇒⇒
-  // ⇒ ⇒ 读它的文件与读准入的文件**不是同一个** ✓ ⇒⇒ 哪一处搬走了 ⇒⇒ **这里要跟着改** ✓。
+  // ⇒ ⇒ **它在 crate 根** ✓ ⇒ ⇒ 那是它的家 ✓ ⇒ ⇒ **它不搬** ✓ ⇒ ⇒ **这里也不用改** ✓。
   const commands = readFileSync(join(root, 'src-tauri/src/commands.rs'), 'utf8');
   return {
     registered: registeredCommands(lib),
-    guarded: guardedCommands(files),
+    guarded: guardedCommands(sources),
     reportable: reportableCommands(commands),
   };
 }
