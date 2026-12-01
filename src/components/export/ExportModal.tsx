@@ -573,8 +573,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <legend className="block text-xs font-medium text-neutral-300 mb-2">
                 选择导出目标格式
               </legend>
-              {/* **两列排开** ✓ ⇒ ⇒ 加一个目标 ⇒ ⇒ 只是多一个单选项 ✓ ⇒ ⇒ ⇒⇒ */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1.5">
+              {/* **两列，但列宽贴着内容** ✓ ⇒ ⇒ 否则两列隔着一整屏 ⇒⇒ 不成对 ✓ ⇒⇒ ⇒⇒
+                  ⇒⇒ 贴内容的列 ⇒⇒ 一行两两成对 ⇒⇒ 眼睛不用横跨整屏 ✓ ⇒⇒ ⇒⇒ */}
+              <div className="grid grid-cols-1 sm:grid-cols-[repeat(2,max-content)] gap-x-10 gap-y-1.5">
                 {targetChoices.map((choice) => (
                   <label
                     key={choice.id}
@@ -608,8 +609,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 ))}
               </div>
             </fieldset>
-            {/* **说明与选项** ✓ ⇒ ⇒ **定宽不定高** ✓ ⇒ ⇒ 跟着选中的那个走 ✓ ⇒ ⇒ ⇒⇒ */}
-            <div className="mt-3 w-full">
+            {/* **说明与选项** ✓ ⇒ ⇒ **定宽不定高** ✓ ⇒ ⇒ 跟着选中的那个走 ✓ ⇒ ⇒ ⇒⇒
+                ⇒⇒ 单独一块 ⇒⇒ 不然它跟上面那组单选**混成一堆** ✓ ⇒⇒ ⇒⇒ */}
+            <div className="mt-4 w-full rounded-lg border border-neutral-800 bg-neutral-950/40 px-3 py-2.5">
               <p className="text-[0.6875rem] text-neutral-400 leading-normal">
                 {targetDescription}
               </p>
