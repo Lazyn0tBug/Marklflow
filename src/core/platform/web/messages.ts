@@ -20,10 +20,8 @@ export const webMessagePort: MessagePort = {
       event.callId ?? '',
       event.command ?? '',
       event.result ?? '',
-      // **这次调用的行为事实** ✓ ⇒⇒ 与日志那边同一套字段 ✓ ⇒⇒ ⇒⇒
-      event.exportTarget ?? '',
+      // **这次导出的产物** ✓ ⇒⇒ 与日志那边同一套字段 ✓ ⇒⇒ ⇒⇒
       event.exportFormat ?? '',
-      event.exportPages ?? '',
     );
   },
   async report(report: ProblemReport): Promise<void> {

@@ -54,18 +54,16 @@ it('records a blocked call as blocked, not as an error', async () => {
   expect(payloads()[1]).toContain('blocked');
 });
 
-it('carries the behaviour facts of the call', async () => {
-  // **这次调用做了什么** ✓ ⇒⇒ 目标 ✓、格式 ✓、页数 ✓ ⇒⇒ 都在载荷里 ✓ ⇒⇒ ⇒⇒
-  const call = openPageCall('page_export', {
-    exportTarget: 'image-whole',
-    exportFormat: 'png',
-    exportPages: 3,
-  });
+it('carries the product the call produced', async () => {
+  // **这次调用做了什么** ✓ ⇒⇒ 产物名 ✓ ⇒⇒ 在载荷里 ✓ ⇒⇒ ⇒⇒
+  // ⇒⇒ 产物定死了目标与编码 ⇒⇒ 所以只带这一样 ✓ ⇒⇒ ⇒⇒
+  const call = openPageCall('page_export', {exportFormat: 'image-pages-png'});
   call.started();
   await vi.waitFor(() => expect(payloads()).toHaveLength(1));
-  expect(payloads()[0]).toContain('image-whole');
-  expect(payloads()[0]).toContain('png');
-  expect(payloads()[0]).toContain('3');
+  expect(payloads()[0]).toContain('image-pages-png');
+  // **不带目标、不带页数** ✓ ⇒⇒ 只带为真的 ✓ ⇒⇒ ⇒⇒
+  expect(payloads()[0]).not.toContain('export_target');
+  expect(payloads()[0]).not.toContain('export_pages');
 });
 
 it('keeps the call usable when the channel fails', async () => {

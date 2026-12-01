@@ -1,4 +1,5 @@
 import filenamify from 'filenamify/browser';
+import {type ExportFormat} from '../../core/model/exportFormats';
 /**
  * **模型：导出目标与产物** ✓ ⇒⇒
  *
@@ -8,17 +9,11 @@ import filenamify from 'filenamify/browser';
  * **边界**：不生成字节 ✓ ⇒ ⇒ 不保存 ✓ ⇒ ⇒ ⇒⇒
  * **出处**：设计 §8.6（图片组 ✓）⇒ ⇒ ⇒⇒
  */
-export type ExportFormat =
-  | 'editable-html'
-  | 'reading-html'
-  | 'docx'
-  | 'print-pdf'
-  | 'markdown'
-  | 'markdown-bundle'
-  | 'image-png'
-  | 'image-avif'
-  | 'image-pages-png'
-  | 'image-pages-avif';
+/**
+ * **产物名只有一处事实** ✓ ⇒⇒ 那份封闭清单在 `core/model/exportFormats` ✓
+ * ⇒ ⇒ **日志要记的也是它** ✓ ⇒ ⇒ 两处各有一份就会漂 ✓ ⇒ ⇒ ⇒⇒
+ */
+export type {ExportFormat};
 /**
  * **导出对话框上的目标** ✓ ⇒ ⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒ ⇒
  * 产物因此收成**几张卡 + 几个开关** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒

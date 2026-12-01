@@ -1,5 +1,6 @@
 import {createRenderNonce} from './crypto';
 import {resolveMessagePort} from './messages';
+import type {ExportFormat} from '../model/exportFormats';
 
 /**
  * **页面侧的一次调用 ⇒ ⇒ 开一个 span** ✓ ⇒⇒
@@ -12,23 +13,25 @@ import {resolveMessagePort} from './messages';
  * **它不改变业务** ✓ ⇒⇒ 事件是"发出去就不管" ✓ ⇒⇒ 通道失败被吞掉 ✓ ⇒⇒ ⇒⇒
  * ⇒⇒ 关联 id 只是诊断用的 ⇒⇒ **拿不到随机数也不影响业务** ✓ ⇒⇒ ⇒⇒
  */
-/** **这次调用的行为事实** ✓ ⇒⇒ 都是**固定枚举或计数** ✓ ⇒⇒ 不带自由正文 ✓ ⇒⇒ ⇒⇒ */
+/**
+ * **这次调用的行为事实** ✓ ⇒⇒ **只带为真的** ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ **产物名** ✓ ⇒⇒ 封闭枚举 ✓ ⇒⇒ 两份代码由比对脚本对齐 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ **不带目标、不带页数** ✓ ⇒⇒ 目标由产物定死 ✓ ⇒⇒ 页数是导出路径内部才知道的数 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ （`INV-LOG-4` ✓ ⇒⇒ 基座 §5.2.3 ✓）
+ */
 export interface CallFacts {
-  /** 目标 ✓（导出目标那一份 ✓）⇒ ⇒ */
-  exportTarget?: string;
-  /** 格式 ✓（图片编码那一份 ✓）⇒ ⇒ */
-  exportFormat?: string;
-  /** 页数 ✓ ⇒ ⇒ */
-  exportPages?: number;
+  /** **产物** ✓ ⇒⇒ 这次导出落盘的是哪一件 ✓ ⇒⇒ ⇒⇒ */
+  exportFormat?: ExportFormat;
 }
 
 export interface PageCall {
   /** **关联 id** ✓ ⇒⇒ 原生侧按它把这次调用的事件串起来 ✓ ⇒⇒ ⇒⇒ */
   readonly callId: string | undefined;
   /**
-   * **这次调用的命令名** ✓ ⇒⇒ **失败也要带上它** ✓ ⇒⇒
-   * ⇒⇒ 原生侧的 span 键是「身份 ＋ 命令 ＋ 关联 id」✓ ⇒⇒ ⇒⇒
-   * ⇒⇒ 失败不带命令 ⇒⇒ 键对不上 ⇒⇒ **落在另一个 span 里** ✓ ⇒⇒ ⇒⇒
+   * **这次调用的命令名** ✓ ⇒⇒ **只在带它的事件上** ✓ ⇒⇒
+   * ⇒⇒ 原生侧的关联键是「身份 ＋ 关联 id」✓ ⇒⇒ **命令名不在键里** ✓ ⇒⇒ ⇒⇒
+   * ⇒⇒ 因此失败不带命令名也落进同一个 span ✓ ⇒⇒ ⇒⇒
+   * ⇒⇒ （`INV-LOG-1` ✓ `INV-LOG-2` ✓ ⇒⇒ 基座 §5.2.3 ✓）
    */
   readonly command: string;
   /** **这次调用开始了** ✓ ⇒⇒ 发一条 `call_started` ✓ ⇒⇒ ⇒⇒ */
@@ -63,7 +66,7 @@ export function openPageCall(command: string, facts: CallFacts = {}): PageCall {
           port.event({
             kind: 'call_started',
             command,
-            ...facts,
+            ...(facts.exportFormat === undefined ? {} : {exportFormat: facts.exportFormat}),
             ...(callId === undefined ? {} : {callId}),
           }),
         )
@@ -80,7 +83,7 @@ export function openPageCall(command: string, facts: CallFacts = {}): PageCall {
               kind: 'call_finished',
               command,
               result,
-              ...facts,
+              ...(facts.exportFormat === undefined ? {} : {exportFormat: facts.exportFormat}),
               ...(callId === undefined ? {} : {callId}),
             }),
           ),

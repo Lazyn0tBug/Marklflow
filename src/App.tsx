@@ -1464,7 +1464,7 @@ export default function App() {
 
   // All three panes are independent; the final visible pane cannot be hidden.
   /**
-   * **窄屏一次只显示一个视图** ✓ ⇒ ⇒ 视图没有被取消，只是���并排 ✓（设计 §6 ✓）。
+   * **窄屏一次只显示一个视图** ✓ ⇒ ⇒ 视图没有被取消，只是被并排 ✓（设计 §6 ✓）。
    *
    * 用户显式关掉的那一个仍然关着 ✓ ⇒ ⇒ 布局不改写用户的显隐选择 ✓。
    */

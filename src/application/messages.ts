@@ -17,6 +17,7 @@ import type {SyncStatus} from './workspace/documentFileContext';
 import type {SyncFeedbackKind} from './workspace/syncFeedback';
 import type {CloseTabReason} from './workspace/closeTab';
 import {formatBytes} from '../core/model/limits';
+import type {ExportFormat} from '../core/model/exportFormats';
 export {formatBytes};
 
 /**
@@ -359,10 +360,6 @@ export interface WebEvent {
   command?: string;
   /** **结果** ✓（原生侧那份枚举的拼写 ✓）⇒ ⇒ 未知的一律被拒 ✓。 */
   result?: string;
-  /** **这次调用的目标** ✓ ⇒ ⇒ 固定枚举（html/pdf/docx/markdown/image-whole/image-pages ✓）⇒ ⇒ */
-  exportTarget?: string;
-  /** **这次调用的格式** ✓ ⇒ ⇒ 固定枚举（png/avif ✓）⇒ ⇒ */
-  exportFormat?: string;
-  /** **这次调用涉及的页数** ✓ ⇒ ⇒ 计数 ✓ ⇒ ⇒ */
-  exportPages?: number;
+  /** **这次导出的产物** ✓ ⇒ ⇒ 固定枚举（那份封闭清单 ✓）⇒ ⇒ */
+  exportFormat?: ExportFormat;
 }

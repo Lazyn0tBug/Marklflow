@@ -133,24 +133,38 @@ pub enum WebCommand {
     PrintNativePdf,
 }
 
-/// **页面侧导出调用的目标** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ 不是自由文本 ✓ ⇒⇒ ⇒⇒
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum ExportTarget {
-    Html,
-    Pdf,
-    Docx,
-    Markdown,
-    ImageWhole,
-    ImagePages,
+/// **导出产物词表（封闭，页面侧与原生侧共用一份）** ✓ ⇒⇒
+/// ⇒ ⇒ 前端那份在 `src/core/model/exportFormats.ts` ✓
+/// ⇒ ⇒ **两侧必须同步改** ⇒ ⇒ `scripts/check-message-vocabulary.ts` 对起来 ✓ ⇒ ⇒ ⇒⇒
+macro_rules! export_formats {
+    ($($variant:ident => $name:literal),* $(,)?) => {
+        /// **导出产物** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ 不是自由文本 ✓ ⇒⇒ ⇒⇒
+        #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+        pub enum ExportFormat {
+            $(#[serde(rename = $name)] $variant,)*
+        }
+        impl ExportFormat {
+            /// 线上名字 ✓：与 serde 的 rename 是**同一个字面量** ✓。
+            fn name(self) -> &'static str {
+                match self {
+                    $(ExportFormat::$variant => $name,)*
+                }
+            }
+        }
+    };
 }
 
-/// **页面侧导出调用的格式** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ ⇒⇒
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum ExportFormat {
-    Png,
-    Avif,
+export_formats! {
+    EditableHtml => "editable-html",
+    ReadingHtml => "reading-html",
+    Docx => "docx",
+    PrintPdf => "print-pdf",
+    Markdown => "markdown",
+    MarkdownBundle => "markdown-bundle",
+    ImagePng => "image-png",
+    ImageAvif => "image-avif",
+    ImagePagesPng => "image-pages-png",
+    ImagePagesAvif => "image-pages-avif",
 }
 
 /// 结果枚举。
@@ -256,15 +270,9 @@ pub struct WebEventPayload {
     pub error_category: Option<WebErrorCategory>,
     #[serde(default)]
     pub bytes: Option<u64>,
-    /// **这次调用的目标** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ ⇒⇒
-    #[serde(default)]
-    pub export_target: Option<ExportTarget>,
-    /// **这次调用的格式** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ ⇒⇒
+    /// **这次导出的产物** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ 不是自由文本 ✓ ⇒⇒ ⇒⇒
     #[serde(default)]
     pub export_format: Option<ExportFormat>,
-    /// **这次调用涉及的页数** ✓ ⇒⇒ 计数 ✓ ⇒⇒ ⇒⇒
-    #[serde(default)]
-    pub export_pages: Option<u64>,
     /// **定位串** ✓：**页面上那个问题出在哪儿** ✓ ⇒ ⇒ **在我们自己的构建产物里** ✓ ⇒ ⇒
     /// **不含用户数据** ✓ ⇒ ⇒ **日志因此能指出是哪儿** ✓（基座 §5.2 ✓）。
     ///
@@ -803,22 +811,10 @@ fn record_web_event_for(
     if let Some(bytes) = event.bytes {
         fields.insert("bytes".to_owned(), bytes.to_string());
     }
-    // **这次调用的行为事实** ✓ ⇒⇒ 与调用标识一起落进记录 ✓ ⇒⇒ ⇒⇒
+    // **这次导出的产物** ✓ ⇒⇒ 与调用标识一起落进记录 ✓ ⇒⇒ ⇒⇒
     // ⇒⇒ 日志于是能答出"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
-    if let Some(target) = event.export_target {
-        fields.insert(
-            "export_target".to_owned(),
-            export_target_name(target).to_owned(),
-        );
-    }
     if let Some(format) = event.export_format {
-        fields.insert(
-            "export_format".to_owned(),
-            export_format_name(format).to_owned(),
-        );
-    }
-    if let Some(pages) = event.export_pages {
-        fields.insert("export_pages".to_owned(), pages.to_string());
+        fields.insert("export_format".to_owned(), format.name().to_owned());
     }
     if let Some(source) = event.source {
         // **定位串进日志** ✓ ⇒ ⇒ **下一次同样的事，看日志就知道是哪儿** ✓ ⇒ ⇒
@@ -842,7 +838,6 @@ fn record_web_event_for(
     } else if let Some(call_id) = event.call_id.as_ref() {
         Some(span_context(&page_call_span(
             call_id,
-            event.command.map_or("unknown", command_name),
             identity.window_label.as_ref(),
             identity.webview_label.as_ref(),
         )))
@@ -854,17 +849,7 @@ fn record_web_event_for(
     // 外层事件名固定为 web_event；业务事件在 page_event 字段内，不能变成原生事件名。
     // 外层字段（origin、身份）由发送口生成，页面不能覆盖。
     let queued = emitter.emit_web(level, "web_event", fields, span, identity);
-    // 调用结束：它的 span 从表里拿掉 ✓（表里只留还没结束的调用 ✓）。
-    // **失败不关它** ✓ ⇒ ⇒ 一次调用失败后 ⇒ ⇒ 同一个 call_id 的后续事件仍在同一个 span 里 ✓ ⇒⇒ ⇒⇒
-    if matches!(event.event, WebEventKind::CallFinished) {
-        if let Some(call_id) = event.call_id.as_ref() {
-            close_page_call_span(
-                call_id,
-                identity.window_label.as_ref(),
-                identity.webview_label.as_ref(),
-            );
-        }
-    }
+    // **调用结束不把它从表里拿掉** ✓ ⇒ ⇒ 迟到的失败按同一个键找回来 ⇒ ⇒ 落回同一个 span ✓ ⇒⇒ ⇒⇒
     if queued {
         WEB_ACCEPTED
     } else {
@@ -1592,26 +1577,6 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
     }
 }
 
-/// 导出目标的线上名字 ✓ ⇒⇒ 与页面回传的拼写是同一个字符串 ✓ ⇒⇒ ⇒⇒
-fn export_target_name(target: ExportTarget) -> &'static str {
-    match target {
-        ExportTarget::Html => "html",
-        ExportTarget::Pdf => "pdf",
-        ExportTarget::Docx => "docx",
-        ExportTarget::Markdown => "markdown",
-        ExportTarget::ImageWhole => "image-whole",
-        ExportTarget::ImagePages => "image-pages",
-    }
-}
-
-/// 导出格式的线上名字 ✓ ⇒⇒ 与页面回传的拼写是同一个字符串 ✓ ⇒⇒ ⇒⇒
-fn export_format_name(format: ExportFormat) -> &'static str {
-    match format {
-        ExportFormat::Png => "png",
-        ExportFormat::Avif => "avif",
-    }
-}
-
 fn result_name(result: WebResult) -> &'static str {
     match result {
         WebResult::Ok => "ok",
@@ -1703,65 +1668,54 @@ pub fn probe_span() -> tracing::Span {
     run_span().in_scope(|| tracing::info_span!("probe"))
 }
 
-/// 每次页面调用复用一个 span，键为原生身份、命令与诊断 call_id。
-/// call_id 与 tracing 内部 span id 不同。完成即删除；未完成项最多保留 256 个。
-fn page_call_span(
-    call_id: &str,
-    command: &'static str,
-    window_label: &str,
-    webview_label: &str,
-) -> tracing::Span {
+/// **每次页面调用复用一个 span** ✓ ⇒⇒ 键为「原生身份 ＋ call_id」✓ ⇒⇒
+/// ⇒⇒ **命令名不在键里** ⇒⇒ 它只是带它的事件上的字段 ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ **调用结束后不把它从表里拿掉** ⇒⇒ 迟到的失败按同一个键找回来 ⇒⇒ 落回同一个 span ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ **表里留的是最近的调用** ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ call_id 与 tracing 内部 span id 不同 ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ （`INV-LOG-1` ✓ ⇒⇒ 基座 §5.2.3 ✓）
+fn page_call_span(call_id: &str, window_label: &str, webview_label: &str) -> tracing::Span {
     let table = PAGE_CALL_SPANS.get_or_init(|| Mutex::new(PageCallSpans::default()));
     let mut guard = table
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let key = page_call_key(call_id, window_label, webview_label);
-    if let Some(span) = guard.open.get(&key) {
+    if let Some(span) = guard.recent.get(&key) {
         return span.clone();
     }
     let span = run_span().in_scope(|| {
         tracing::info_span!(
             "page_call",
             call_id = call_id,
-            command = command,
             window_label = window_label,
             webview_label = webview_label,
         )
     });
-    if guard.open.len() >= MAX_OPEN_PAGE_CALLS {
+    if guard.recent.len() >= MAX_RECENT_PAGE_CALLS {
         if let Some(oldest) = guard.order.pop_front() {
-            guard.open.remove(&oldest);
+            guard.recent.remove(&oldest);
         }
     }
     guard.order.push_back(key.clone());
-    guard.open.insert(key, span.clone());
+    guard.recent.insert(key, span.clone());
     span
 }
 
-/// 调用结束：把它的 span 从表里拿掉 ✓。
+/// **关联键** ✓ ⇒⇒ 只有「原生身份 ＋ call_id」✓ ⇒⇒ ⇒⇒
 type PageCallKey = (String, String, String);
 fn page_call_key(call_id: &str, window: &str, webview: &str) -> PageCallKey {
     (window.to_owned(), webview.to_owned(), call_id.to_owned())
 }
-fn close_page_call_span(call_id: &str, window: &str, webview: &str) {
-    let Some(table) = PAGE_CALL_SPANS.get() else {
-        return;
-    };
-    let mut guard = table
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let key = page_call_key(call_id, window, webview);
-    guard.open.remove(&key);
-    guard.order.retain(|entry| entry != &key);
-}
 
-/// 同时进行的页面调用数上限 ✓。
-const MAX_OPEN_PAGE_CALLS: usize = 256;
+/// **表里留的调用数上限** ✓ ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
+const MAX_RECENT_PAGE_CALLS: usize = 256;
 
-/// 页面调用的 span 表：按原生身份、命令与 `call_id` 存 ✓，并记着插入顺序 ✓（满了丢最早的 ✓）。
+/// **页面调用的 span 表** ✓ ⇒⇒ 按「原生身份 ＋ call_id」存 ✓ ⇒⇒
+/// ⇒⇒ **已结束的也留着** ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
+/// ⇒⇒ 记着插入顺序 ✓ ⇒⇒ 满了丢最早的 ✓ ⇒⇒ ⇒⇒
 #[derive(Default)]
 struct PageCallSpans {
-    open: HashMap<PageCallKey, tracing::Span>,
+    recent: HashMap<PageCallKey, tracing::Span>,
     order: std::collections::VecDeque<PageCallKey>,
 }
 
@@ -2054,10 +2008,10 @@ mod tests {
         // 同一个订阅下比较 ✓：每个订阅的 span 计数各起各的 ✓，跨订阅比 id 没有意义 ✓。
         let (first, second, other) =
             tracing::subscriber::with_default(tracing_subscriber::registry(), || {
-                let opened = page_call_span("call-reuse", "read_native_text", "main", "main");
+                let opened = page_call_span("call-reuse", "main", "main");
                 let opened_id = opened.id();
-                let again = page_call_span("call-reuse", "read_native_text", "main", "main");
-                let another = page_call_span("call-other", "read_native_text", "main", "main");
+                let again = page_call_span("call-reuse", "main", "main");
+                let another = page_call_span("call-other", "main", "main");
                 (opened_id, again.id(), another.id())
             });
         assert!(first.is_some(), "装了订阅才有真实 span id");
@@ -2066,24 +2020,28 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_call_is_taken_out_of_the_table() {
+    fn a_finished_call_stays_findable_so_a_late_failure_joins_its_span() {
+        // **已结束的调用仍留在表里** ✓ ⇒⇒ 迟到的失败按同一个键找回来 ⇒⇒ 落回同一个 span ✓ ⇒⇒ ⇒⇒
         // 用自己的键断言 ✓：表是全局的 ✓，别的用例可能同时往里放 ✓。
         let key = "call-done-for-this-test";
-        page_call_span(key, "read_native_text", "main", "main");
-        page_call_span(key, "read_native_text", "main", "main");
+        let opened = page_call_span(key, "main", "main");
+        let opened_id = opened.id();
         let table = PAGE_CALL_SPANS.get().expect("表已建");
         {
             let guard = table.lock().unwrap();
             assert!(
-                guard.open.contains_key(&page_call_key(key, "main", "main")),
+                guard
+                    .recent
+                    .contains_key(&page_call_key(key, "main", "main")),
                 "两次取同一个调用，表里只应有一条"
             );
         }
-        close_page_call_span(key, "main", "main");
-        let guard = table.lock().unwrap();
-        assert!(
-            !guard.open.contains_key(&page_call_key(key, "main", "main")),
-            "调用结束即从表里拿掉"
+        // **迟到的那个事件** ✓ ⇒⇒ 找到的还是同一个 span ✓ ⇒⇒ ⇒⇒
+        let late = page_call_span(key, "main", "main");
+        assert_eq!(
+            opened_id,
+            late.id(),
+            "调用结束后到达的失败必须落回同一个 span"
         );
     }
 
@@ -2103,17 +2061,12 @@ mod tests {
         // **身份边界只有原生身份与 call_id** ✓ ⇒⇒ 命令名**不是身份** ✓ ⇒⇒
         // ⇒⇒ 同一个 call_id 换个命令名 ⇒⇒ 仍是同一次调用 ✓ ⇒⇒ ⇒⇒
         tracing::subscriber::with_default(tracing_subscriber::registry(), || {
-            let a = page_call_span("scope-check", "read_native_text", "main", "main");
-            let b = page_call_span("scope-check", "read_native_text", "main", "other");
-            let c = page_call_span("scope-check", "write_native_bytes", "main", "main");
+            let a = page_call_span("scope-check", "main", "main");
+            let b = page_call_span("scope-check", "main", "other");
             assert_ne!(a.id(), b.id());
-            // **换个命令名不是另一次调用** ✓ ⇒⇒ 仍是同一个 span ✓ ⇒⇒ ⇒⇒
-            assert_eq!(a.id(), c.id());
-            close_page_call_span("scope-check", "main", "main");
-            assert_eq!(
-                b.id(),
-                page_call_span("scope-check", "read_native_text", "main", "other").id()
-            );
+            // **同一个键只有一个 span** ✓ ⇒⇒ 换个命令名不是另一次调用 ✓ ⇒⇒ ⇒⇒
+            assert_eq!(a.id(), page_call_span("scope-check", "main", "main").id());
+            assert_eq!(b.id(), page_call_span("scope-check", "main", "other").id());
         });
     }
 
@@ -2313,12 +2266,13 @@ mod tests {
                 assert_eq!(record["span"]["name"], "page_call");
                 assert_eq!(record["call_id"], "ls2-associated");
             }
-            assert!(!PAGE_CALL_SPANS
+            // **已结束的调用仍留在表里** ✓ ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
+            assert!(PAGE_CALL_SPANS
                 .get()
                 .unwrap()
                 .lock()
                 .unwrap()
-                .open
+                .recent
                 .contains_key(&key));
         });
     }
@@ -2381,6 +2335,54 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_that_arrives_after_the_finish_joins_the_same_span() {
+        // **到达顺序无关** ✓ ⇒⇒ 完成先到、失败后到 ⇒⇒ 仍是**同一个 span** ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ 原实现把完成的调用从表里拿掉 ⇒⇒ 迟到的失败另起一个 span ⇒⇒ 失败与调用分家 ✓ ⇒⇒ ⇒⇒
+        let (emitter, receiver, _health) = test_emitter(8);
+        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"call_started","command":"page_export","call_id":"late-1"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let started: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"call_finished","command":"page_export","result":"error","call_id":"late-1"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let finished: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(finished["span"]["id"], started["span"]["id"]);
+
+            // **迟到的失败** ⇒⇒ 落回**同一个 span** ✓ ⇒⇒ ⇒⇒
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"page_error","error_category":"export-failed","call_id":"late-1"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let failed: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(failed["span"]["name"], "page_call");
+            assert_eq!(failed["span"]["id"], started["span"]["id"]);
+            assert_eq!(failed["error_category"], "export-failed");
+        });
+    }
+
+    #[test]
     fn a_blocked_result_is_not_an_error() {
         // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
         let (emitter, receiver, _health) = test_emitter(4);
@@ -2412,14 +2414,14 @@ mod tests {
 
     #[test]
     fn the_call_facts_reach_the_record() {
-        // **这次调用做了什么** ✓ ⇒⇒ 目标 ✓、格式 ✓、页数 ✓ ⇒⇒ 落在记录里 ✓ ⇒⇒ ⇒⇒
+        // **这次调用做了什么** ✓ ⇒⇒ 产物名 ✓ ⇒⇒ 落在记录里 ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ 日志于是能答"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
         let (emitter, receiver, _health) = test_emitter(4);
         tracing::subscriber::with_default(tracing_subscriber::registry(), || {
             assert_eq!(
                 record_web_event_for(
                     &web_identity("main", "main"),
-                    r#"{"event":"call_started","command":"page_export","call_id":"facts-1","export_target":"image-whole","export_format":"png","export_pages":3}"#
+                    r#"{"event":"call_started","command":"page_export","call_id":"facts-1","export_format":"image-png"}"#
                         .to_owned(),
                     &emitter
                 ),
@@ -2427,10 +2429,7 @@ mod tests {
             );
             let record: serde_json::Value =
                 serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(record["export_target"], "image-whole");
-            assert_eq!(record["export_format"], "png");
-            // 记录里的字段都是字符串 ✓ ⇒⇒ 与 `bytes` 一样 ✓ ⇒⇒ ⇒⇒
-            assert_eq!(record["export_pages"], "3");
+            assert_eq!(record["export_format"], "image-png");
             assert_eq!(record["call_id"], "facts-1");
         });
     }
@@ -2531,6 +2530,25 @@ mod tests {
             // 页面发的那个名字必须能解析回同一个变体 ✓。
             let parsed: WebErrorCategory = serde_json::from_str(&format!("\"{name}\"")).unwrap();
             assert_eq!(parsed, category, "页面发的名字解析回了别的类别");
+        }
+    }
+
+    #[test]
+    fn the_export_product_names_are_the_ones_the_page_sends() {
+        // 页面回传的产物名与日志里的产物名（`name` ✓）必须是**同一个字符串** ✓：
+        // 不在枚举里的产物名让**整条载荷**反序列化失败 ✓ ⇒ ⇒ 那次调用的事件
+        // 连同产物一起消失 ✓（只留一个 `rejected` 计数 ✓ ⇒ 没人看得见 ✓）。
+        let cases: [(ExportFormat, &str); 4] = [
+            (ExportFormat::EditableHtml, "editable-html"),
+            (ExportFormat::PrintPdf, "print-pdf"),
+            (ExportFormat::ImagePng, "image-png"),
+            (ExportFormat::ImagePagesAvif, "image-pages-avif"),
+        ];
+        for (format, name) in cases {
+            assert_eq!(format.name(), name, "日志名与页面发的名字不一致");
+            // 页面发的那个名字必须能解析回同一个变体 ✓。
+            let parsed: ExportFormat = serde_json::from_str(&format!("\"{name}\"")).unwrap();
+            assert_eq!(parsed, format, "页面发的名字解析回了别的产物");
         }
     }
 

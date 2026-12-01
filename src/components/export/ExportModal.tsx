@@ -380,13 +380,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // ⇒⇒ 失败带上同一个关联 id ⇒⇒ **落在同一个 span 里** ✓ ⇒⇒
     // ⇒⇒ 日志于是能看出"这次导出里出的事" ✓ ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
     // ⇒⇒ **早退也要有这次调用** ✓ ⇒⇒ 否则那几条最该被看见的失败会挂在 run 根上 ✓ ⇒⇒ ⇒⇒
-    // **这次调用的行为事实** ✓ ⇒⇒ 目标 ✓、格式 ✓、页数 ✓ ⇒⇒ 都进日志 ✓ ⇒⇒
+    // **这次调用的行为事实** ✓ ⇒⇒ 产物名 ✓ ⇒⇒ 进日志 ✓ ⇒⇒
     // ⇒⇒ 日志于是能答出"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
-    const call = openPageCall('page_export', {
-      exportTarget: target,
-      exportFormat: target === 'image-pages' ? imageCodecPages : imageCodecWhole,
-      ...(pageCount === undefined ? {} : {exportPages: pageCount}),
-    });
+    // ⇒⇒ **产物就是这一列真正落盘的那一件** ✓ ⇒⇒ 目标与编码都已含在里面 ✓ ⇒⇒ ⇒⇒
+    const call = openPageCall('page_export', {exportFormat: selectedFormat});
     call.started();
     // **先等根解析完** ✓：用解析出来的那一个 ✓ —— 不拿"还没定"的那份去导出 ✓ ✓。
     // **解析失败 ⇒ ⇒ 这一步自己兜住** ✓ ⇒ ⇒ 不会变成一次未处理的拒绝 ✓ ⇒ ⇒
@@ -406,7 +403,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     const chosen = resolved.service;
     if (chosen.busy) {
       onNotice?.({message: '正在导出，请稍候', tone: 'info'});
-      call.finished('cancelled');
+      // **忙不是用户取消** ✓ ⇒ ⇒ 是被挡住（稍后能再试 ✓）⇒ ⇒ ⇒⇒
+      call.finished('blocked');
       return;
     }
     // 选了原生而平台没有静默 PDF：**明说不做** ✓（不回落 ✓ —— 回落就是降级 ✓）。
