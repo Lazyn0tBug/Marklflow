@@ -27,7 +27,7 @@ export interface PageCall {
    * **这次调用结束了** ✓ ⇒⇒ 发一条 `call_finished` ✓ ⇒⇒
    * **结果是那几个固定词之一** ✓ ⇒⇒ 原生侧那份枚举认得 ✓ ⇒⇒ 未知的一律拒收 ✓ ⇒⇒ ⇒⇒
    */
-  finished(result: 'ok' | 'error' | 'cancelled' | 'denied'): void;
+  finished(result: 'ok' | 'error' | 'cancelled' | 'denied' | 'blocked'): void;
 }
 
 /**

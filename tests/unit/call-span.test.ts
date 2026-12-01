@@ -44,6 +44,16 @@ it('opens a page call span and closes it with the same correlation id', async ()
   expect(finished).toContain(call.callId);
 });
 
+it('records a blocked call as blocked, not as an error', async () => {
+  // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
+  const call = openPageCall('page_export');
+  call.started();
+  call.finished('blocked');
+  await vi.waitFor(() => expect(payloads()).toHaveLength(2));
+  expect(payloads()[1]).toContain('call_finished');
+  expect(payloads()[1]).toContain('blocked');
+});
+
 it('keeps the call usable when the channel fails', async () => {
   native.invoke.mockRejectedValue(new Error('channel down'));
   const call = openPageCall('page_export');

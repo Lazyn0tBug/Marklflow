@@ -47,12 +47,6 @@ export interface FailureInput {
    * ⇒⇒ **有它** ⇒⇒ 日志能看出"这次调用里出的事" ✓ ⇒⇒ ⇒⇒
    */
   callId?: string;
-  /**
-   * **这次失败属于哪次调用** ✓ ⇒⇒ **命令名** ✓ ⇒⇒
-   * ⇒⇒ 原生侧按「身份 ＋ 命令 ＋ 关联 id」找那个 span ✓ ⇒⇒ ⇒⇒
-   * ⇒⇒ 不带它 ⇒⇒ 失败落在**另一个 span** 里 ⇒⇒ ⇒⇒
-   */
-  command?: string;
 }
 
 /**
@@ -117,7 +111,6 @@ async function reportToPort(input: FailureInput, diagnosticId: string): Promise<
       ...(input.cause === undefined ? {} : {cause: input.cause}),
       ...(input.source === undefined ? {} : {source: input.source}),
       ...(input.callId === undefined ? {} : {callId: input.callId}),
-      ...(input.command === undefined ? {} : {command: input.command}),
     });
   } catch {
     // 报告通道自己失败 ⇒ 就这样 ✓：再报一次就是递归 ✓。

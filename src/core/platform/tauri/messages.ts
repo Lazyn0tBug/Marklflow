@@ -93,9 +93,8 @@ export function createTauriMessagePort(
         error_category: report.category,
         source: report.source?.slice(0, 200),
         // **关联 id** ✓ ⇒⇒ 原生侧按它把这次失败落在**同一个 span** 里 ✓ ⇒⇒ ⇒⇒
+        // ⇒⇒ **不带命令名** ⇒⇒ 命令名若不在允许清单里 ⇒⇒ 整条载荷会被拒收 ⇒⇒ 那条失败就没了 ✓ ⇒⇒ ⇒⇒
         ...(report.callId === undefined ? {} : {call_id: report.callId}),
-        // **命令名也要带** ✓ ⇒⇒ span 键是「身份 ＋ 命令 ＋ 关联 id」✓ ⇒⇒ ⇒⇒
-        ...(report.command === undefined ? {} : {command: report.command}),
       }),
   };
 }

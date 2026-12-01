@@ -134,6 +134,10 @@ pub enum WebCommand {
 }
 
 /// 结果枚举。
+///
+/// **blocked 与 error 不同** ✓ ⇒⇒ **被挡住不是出错** ✓ ⇒⇒
+/// ⇒⇒ blocked = 有明确原因、用户改条件就能再试 ✓ ⇒⇒
+/// ⇒⇒ error = 这次没成功 ✓ ⇒⇒ ⇒⇒
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum WebResult {
@@ -141,6 +145,7 @@ pub enum WebResult {
     Denied,
     Error,
     Cancelled,
+    Blocked,
 }
 
 /// 错误类别：**页面侧与应用侧共用同一份封闭词表** ✓（见
@@ -801,14 +806,11 @@ fn record_web_event_for(
     // 外层字段（origin、身份）由发送口生成，页面不能覆盖。
     let queued = emitter.emit_web(level, "web_event", fields, span, identity);
     // 调用结束：它的 span 从表里拿掉 ✓（表里只留还没结束的调用 ✓）。
-    if matches!(
-        event.event,
-        WebEventKind::CallFinished | WebEventKind::PageError
-    ) {
+    // **失败不关它** ✓ ⇒ ⇒ 一次调用失败后 ⇒ ⇒ 同一个 call_id 的后续事件仍在同一个 span 里 ✓ ⇒⇒ ⇒⇒
+    if matches!(event.event, WebEventKind::CallFinished) {
         if let Some(call_id) = event.call_id.as_ref() {
             close_page_call_span(
                 call_id,
-                event.command.map_or("unknown", command_name),
                 identity.window_label.as_ref(),
                 identity.webview_label.as_ref(),
             );
@@ -1547,6 +1549,7 @@ fn result_name(result: WebResult) -> &'static str {
         WebResult::Denied => "denied",
         WebResult::Error => "error",
         WebResult::Cancelled => "cancelled",
+        WebResult::Blocked => "blocked",
     }
 }
 
@@ -1643,7 +1646,7 @@ fn page_call_span(
     let mut guard = table
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let key = page_call_key(call_id, command, window_label, webview_label);
+    let key = page_call_key(call_id, window_label, webview_label);
     if let Some(span) = guard.open.get(&key) {
         return span.clone();
     }
@@ -1667,23 +1670,18 @@ fn page_call_span(
 }
 
 /// 调用结束：把它的 span 从表里拿掉 ✓。
-type PageCallKey = (String, String, String, String);
-fn page_call_key(call_id: &str, command: &str, window: &str, webview: &str) -> PageCallKey {
-    (
-        window.to_owned(),
-        webview.to_owned(),
-        command.to_owned(),
-        call_id.to_owned(),
-    )
+type PageCallKey = (String, String, String);
+fn page_call_key(call_id: &str, window: &str, webview: &str) -> PageCallKey {
+    (window.to_owned(), webview.to_owned(), call_id.to_owned())
 }
-fn close_page_call_span(call_id: &str, command: &str, window: &str, webview: &str) {
+fn close_page_call_span(call_id: &str, window: &str, webview: &str) {
     let Some(table) = PAGE_CALL_SPANS.get() else {
         return;
     };
     let mut guard = table
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let key = page_call_key(call_id, command, window, webview);
+    let key = page_call_key(call_id, window, webview);
     guard.open.remove(&key);
     guard.order.retain(|entry| entry != &key);
 }
@@ -2008,18 +2006,14 @@ mod tests {
         {
             let guard = table.lock().unwrap();
             assert!(
-                guard
-                    .open
-                    .contains_key(&page_call_key(key, "read_native_text", "main", "main")),
+                guard.open.contains_key(&page_call_key(key, "main", "main")),
                 "两次取同一个调用，表里只应有一条"
             );
         }
-        close_page_call_span(key, "read_native_text", "main", "main");
+        close_page_call_span(key, "main", "main");
         let guard = table.lock().unwrap();
         assert!(
-            !guard
-                .open
-                .contains_key(&page_call_key(key, "read_native_text", "main", "main")),
+            !guard.open.contains_key(&page_call_key(key, "main", "main")),
             "调用结束即从表里拿掉"
         );
     }
@@ -2036,14 +2030,17 @@ mod tests {
     }
 
     #[test]
-    fn page_spans_do_not_cross_identity_or_command_boundaries() {
+    fn page_spans_do_not_cross_identity_boundaries() {
+        // **身份边界只有原生身份与 call_id** ✓ ⇒⇒ 命令名**不是身份** ✓ ⇒⇒
+        // ⇒⇒ 同一个 call_id 换个命令名 ⇒⇒ 仍是同一次调用 ✓ ⇒⇒ ⇒⇒
         tracing::subscriber::with_default(tracing_subscriber::registry(), || {
             let a = page_call_span("scope-check", "read_native_text", "main", "main");
             let b = page_call_span("scope-check", "read_native_text", "main", "other");
             let c = page_call_span("scope-check", "write_native_bytes", "main", "main");
             assert_ne!(a.id(), b.id());
-            assert_ne!(a.id(), c.id());
-            close_page_call_span("scope-check", "read_native_text", "main", "main");
+            // **换个命令名不是另一次调用** ✓ ⇒⇒ 仍是同一个 span ✓ ⇒⇒ ⇒⇒
+            assert_eq!(a.id(), c.id());
+            close_page_call_span("scope-check", "main", "main");
             assert_eq!(
                 b.id(),
                 page_call_span("scope-check", "read_native_text", "main", "other").id()
@@ -2227,7 +2224,7 @@ mod tests {
                 assert_eq!(record["webview_label"], "main");
                 assert!(record.get("call_id").is_none());
             }
-            let key = page_call_key("ls2-associated", "read_native_text", "main", "main");
+            let key = page_call_key("ls2-associated", "main", "main");
             for (event, result) in [("call_started", ""), ("call_finished", "ok")] {
                 let payload = serde_json::json!({"event": event, "command": "read_native_text", "call_id": "ls2-associated"});
                 let mut payload = payload;
@@ -2278,10 +2275,12 @@ mod tests {
             assert_eq!(started["command"], "page_export");
             assert_eq!(started["call_id"], "export-1");
 
+            // **失败不带命令名** ⇒⇒ 关联只靠 call_id ⇒⇒ ⇒⇒
+            // ⇒⇒ 带错命令名 ⇒⇒ 整条载荷会被拒收 ⇒⇒ 那条失败就消失了 ⇒⇒ ⇒⇒
             assert_eq!(
                 record_web_event_for(
                     &web_identity("main", "main"),
-                    r#"{"event":"page_error","error_category":"export-failed","command":"page_export","call_id":"export-1"}"#
+                    r#"{"event":"page_error","error_category":"export-failed","call_id":"export-1"}"#
                         .to_owned(),
                     &emitter
                 ),
@@ -2294,6 +2293,51 @@ mod tests {
             assert_eq!(failed["span"]["id"], started["span"]["id"]);
             assert_eq!(failed["error_category"], "export-failed");
             assert_eq!(failed["call_id"], "export-1");
+
+            // **失败不关 span** ✓ ⇒⇒ 之后同 call_id 的事件仍在同一个 span 里 ✓ ⇒⇒ ⇒⇒
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"call_finished","command":"page_export","result":"ok","call_id":"export-1"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let finished: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(finished["span"]["id"], started["span"]["id"]);
+            assert_eq!(finished["result"], "ok");
+        });
+    }
+
+    #[test]
+    fn a_blocked_result_is_not_an_error() {
+        // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
+        let (emitter, receiver, _health) = test_emitter(4);
+        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"call_started","command":"page_export","call_id":"export-blocked"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let _ = receiver.recv().unwrap();
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"call_finished","command":"page_export","result":"blocked","call_id":"export-blocked"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let finished: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(finished["result"], "blocked");
         });
     }
 

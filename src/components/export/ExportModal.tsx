@@ -376,18 +376,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       if (allowSourceFallback && !docxBlocked) finishReview(true);
       return;
     }
+    // **这次导出在日志里是一个调用** ✓ ⇒⇒ 开一个 span ✓ ⇒⇒
+    // ⇒⇒ 失败带上同一个关联 id ⇒⇒ **落在同一个 span 里** ✓ ⇒⇒
+    // ⇒⇒ 日志于是能看出"这次导出里出的事" ✓ ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
+    // ⇒⇒ **早退也要有这次调用** ✓ ⇒⇒ 否则那几条最该被看见的失败会挂在 run 根上 ✓ ⇒⇒ ⇒⇒
+    const call = openPageCall('page_export');
+    call.started();
     // **先等根解析完** ✓：用解析出来的那一个 ✓ —— 不拿"还没定"的那份去导出 ✓ ✓。
     // **解析失败 ⇒ ⇒ 这一步自己兜住** ✓ ⇒ ⇒ 不会变成一次未处理的拒绝 ✓ ⇒ ⇒
     // 日志里因此有类别与定位 ✓ ⇒ ⇒ 不会只剩一句"出了个拒绝" ✓。
     const resolved = await rootPromise.current.catch((error) => {
       onNotice?.({message: '导出准备失败：无法确定导出方式', tone: 'error'});
-      void reportFailure({category: 'export-failed', detail: String(error), cause: error});
+      void reportFailure({
+        category: 'export-failed',
+        detail: String(error),
+        cause: error,
+        ...(call.callId === undefined ? {} : {callId: call.callId}),
+      });
+      call.finished('error');
       return undefined;
     });
     if (!resolved) return;
     const chosen = resolved.service;
     if (chosen.busy) {
       onNotice?.({message: '正在导出，请稍候', tone: 'info'});
+      call.finished('cancelled');
       return;
     }
     // 选了原生而平台没有静默 PDF：**明说不做** ✓（不回落 ✓ —— 回落就是降级 ✓）。
@@ -400,6 +413,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         message: resolved.choice.blockedReason ?? '此平台不支持静默 PDF 打印',
         tone: 'error',
       });
+      call.finished('blocked');
       return;
     }
     reviewDismissed.current = false;
@@ -408,11 +422,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // 每次尝试从空轨迹开始 ✓ ⇒ ⇒ 失败时看到的是**这一次的**时间线 ✓。
     resetDiagnosticTrace();
     diagnostic('export-dialog', 'run-started', selectedFormat);
-    // **这次导出在日志里是一个调用** ✓ ⇒⇒ 开一个 span ✓ ⇒⇒
-    // ⇒⇒ 失败带上同一个关联 id ⇒⇒ **落在同一个 span 里** ✓ ⇒⇒
-    // ⇒⇒ 日志于是能看出"这次导出里出的事" ✓ ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
-    const call = openPageCall('page_export');
-    call.started();
     try {
       const result = await chosen.run(
         {document: doc, format: selectedFormat, fileName, mathMode, allowRemoteAssets},
@@ -453,7 +462,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           message: result.message,
           detail: result.message + '\n' + trace,
           ...(call.callId === undefined ? {} : {callId: call.callId}),
-          command: call.command,
         });
       else if (result.status === 'blocked')
         await reportFailure({
@@ -462,7 +470,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           detail: result.message + '\n' + trace,
           tone: 'warning',
           ...(call.callId === undefined ? {} : {callId: call.callId}),
-          command: call.command,
         });
       else if (result.status !== 'busy')
         onNotice?.({
@@ -470,7 +477,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           tone: result.status === 'completed' ? 'success' : 'info',
         });
       // **这次调用结束了** ✓ ⇒⇒ 日志里于是有了"开始/结果"这一对 ✓ ⇒⇒ ⇒⇒
-      call.finished(result.status === 'completed' ? 'ok' : 'error');
+      // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
+      call.finished(
+        result.status === 'completed'
+          ? 'ok'
+          : result.status === 'cancelled'
+            ? 'cancelled'
+            : result.status === 'blocked'
+              ? 'blocked'
+              : 'error',
+      );
     } catch (err) {
       // **不再弹窗，也不再把原文给用户** ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看一句可行动的话 ✓。
       await reportFailure({
@@ -478,7 +494,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         detail: String(err),
         cause: err,
         ...(call.callId === undefined ? {} : {callId: call.callId}),
-        command: call.command,
       });
       call.finished('error');
     } finally {
