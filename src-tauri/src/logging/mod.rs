@@ -1,4 +1,4 @@
-//! 日志基座（L1）：文件为主 sink，stdout 为次 sink。
+//! 日志基座：门面与装配。文件为主 sink，stdout 为次 sink。
 //!
 //! 契约见 `docs/design/log-base-plan-2026-11-03.md`（§3 L1 与 §3.2 轮转、§5.1 span 模型、§5.2 记录契约）。
 //!
@@ -7,28 +7,40 @@
 //! - **专用写线程 + 有界队列**：生产者不等队列也不等文件 I/O，队列满则丢弃并计数，超长记录拒收不截断；
 //! - **记录自己成形**：必填字段与 span 上下文由本模块生成，不依赖 formatter 的默认形态；
 //! - **如实记录**：不记录完整授权 key、文档正文与完整本地路径；字段纪律由 §5.2 的白名单约束。
+//!
+//! **模型**：这一层**对外给出入口** ✓（收下配置 ✓ 起好写线程 ✓ 退出时排空队列 ✓）
+//! **并把记录成形 ✓ 落盘 ✓ 关联这三件事装在一起** ✓ ⇒ ⇒ **页面侧非阻塞** ✓。
+//! **依赖方向**：这一层 → web ✓ health ✓ ⇒ ⇒ **那两层不反过来依赖这一层** ✓。
+//! **不归它管**：消息词表 ✓ 计数 ✓ ⇒ ⇒ 那些在 web 与 health 里 ✓。
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Subscriber};
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
 
-use crate::commands::{command_name, WebCommand};
 use crate::config::{LogConfig, Source as ConfigSource};
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
+
+mod health;
+mod web;
+
+use health::{with_global_health, Health, HEALTH, HEALTH_SUMMARY_INTERVAL};
+use web::WebLimiters;
+
+pub use health::health;
+pub use web::{record_web_event, valid_call_id};
 
 /// 日志目录名（相对当前目录）。
 pub const LOG_DIR_NAME: &str = "log";
@@ -42,271 +54,8 @@ const WRITER_TICK: Duration = Duration::from_millis(500);
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 /// 记录契约版本。
 const SCHEMA_VERSION: u32 = 1;
-/// 健康摘要的输出间隔（限频，避免每次丢弃都递归产生日志）。
-const HEALTH_SUMMARY_INTERVAL: Duration = Duration::from_secs(30);
-
-/// 限流器：固定一秒窗口的计数。超限的请求被丢弃并计数。
-pub struct RateLimiter {
-    state: Mutex<(u64, u32)>,
-    per_second: u32,
-}
-
-impl RateLimiter {
-    pub fn new(per_second: u32) -> Self {
-        Self {
-            state: Mutex::new((0, 0)),
-            per_second,
-        }
-    }
-
-    /// 是否放行。超限返回 false。
-    pub fn allow(&self) -> bool {
-        let now = unix_seconds();
-        let Ok(mut state) = self.state.lock() else {
-            return false;
-        };
-        let (window, count) = *state;
-        if now != window {
-            *state = (now, 1);
-            return true;
-        }
-        if count >= self.per_second {
-            return false;
-        }
-        *state = (window, count + 1);
-        true
-    }
-}
-
-/// web 侧可回传的事件枚举。业务事件只能是这四个，不能变成原生事件名。
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum WebEventKind {
-    PageReady,
-    CallStarted,
-    CallFinished,
-    PageError,
-}
-
-/// **导出产物词表（封闭，页面侧与原生侧共用一份）** ✓ ⇒⇒
-/// ⇒ ⇒ 前端那份在 `src/core/model/exportFormats.ts` ✓
-/// ⇒ ⇒ **两侧必须同步改** ⇒ ⇒ `scripts/check-message-vocabulary.ts` 对起来 ✓ ⇒ ⇒ ⇒⇒
-macro_rules! export_formats {
-    ($($variant:ident => $name:literal),* $(,)?) => {
-        /// **导出产物** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ 不是自由文本 ✓ ⇒⇒ ⇒⇒
-        #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-        pub enum ExportFormat {
-            $(#[serde(rename = $name)] $variant,)*
-        }
-        impl ExportFormat {
-            /// 线上名字 ✓：与 serde 的 rename 是**同一个字面量** ✓。
-            fn name(self) -> &'static str {
-                match self {
-                    $(ExportFormat::$variant => $name,)*
-                }
-            }
-        }
-    };
-}
-
-export_formats! {
-    EditableHtml => "editable-html",
-    ReadingHtml => "reading-html",
-    Docx => "docx",
-    PrintPdf => "print-pdf",
-    Markdown => "markdown",
-    MarkdownBundle => "markdown-bundle",
-    ImagePng => "image-png",
-    ImageAvif => "image-avif",
-    ImagePagesPng => "image-pages-png",
-    ImagePagesAvif => "image-pages-avif",
-}
-
-/// 结果枚举。
-///
-/// **blocked 与 error 不同** ✓ ⇒⇒ **被挡住不是出错** ✓ ⇒⇒
-/// ⇒⇒ blocked = 有明确原因、用户改条件就能再试 ✓ ⇒⇒
-/// ⇒⇒ error = 这次没成功 ✓ ⇒⇒ ⇒⇒
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum WebResult {
-    Ok,
-    Denied,
-    Error,
-    Cancelled,
-    Blocked,
-}
-
-/// 错误类别：**页面侧与应用侧共用同一份封闭词表** ✓（见
-/// [日志基座设计](../../../docs/design/log-base-plan-2026-11-03.md) §5.2 ✓）。
-///
-/// **只传类别，不传原始异常 message** ✓（基座 §5.2 ✓）。
-///
-/// 宏把变体、线上名字与取名字的函数**一起生成** ✓ ⇒ ⇒ **线上名字只有一处事实** ✓
-/// ⇒ 改名字只改这一处 ✓ ⇒ 前端那份不会漂 ✓
-/// ⇒ ⇒ `scripts/check-message-vocabulary.ts` 兜底 ✓（两侧对不上就红 ✓）。
-macro_rules! web_error_categories {
-    ($($variant:ident => $name:literal),* $(,)?) => {
-        #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-        pub enum WebErrorCategory {
-            $(#[serde(rename = $name)] $variant,)*
-        }
-        impl WebErrorCategory {
-            /// 线上名字 ✓：与 serde 的 rename 是**同一个字面量** ✓。
-            fn name(self) -> &'static str {
-                match self {
-                    $(WebErrorCategory::$variant => $name,)*
-                }
-            }
-        }
-    };
-}
-
-web_error_categories! {
-    // 通道类（基座原有 ✓，探针在用 ✓）：页面到原生的通道自己的问题 ✓。
-    NoTauriInternals => "no-tauri-internals",
-    InvokeRejected => "invoke-rejected",
-    InvalidPayload => "invalid-payload",
-    RateLimited => "rate-limited",
-    Timeout => "timeout",
-    Unknown => "unknown",
-    // 原生文件类（`files.rs` 与 `source_guard.rs` 给出 ✓）：拼写与那边一致 ✓。
-    NativeSourceDenied => "native-source-denied",
-    NativeTargetMissing => "native-target-missing",
-    NativePermissionDenied => "native-permission-denied",
-    NativeIoFailed => "native-io-failed",
-    NativeDialogFailed => "native-dialog-failed",
-    FileTooLarge => "file-too-large",
-    InvalidUtf8 => "invalid-utf8",
-    NotAFile => "not-a-file",
-    NotARegularTarget => "not-a-regular-target",
-    UnknownFileKey => "unknown-file-key",
-    PrintFailed => "print-failed",
-    FileCapabilityMismatch => "file-capability-mismatch",
-    NativeInternalFailed => "native-internal-failed",
-    InvalidFileName => "invalid-file-name",
-    InvalidTarget => "invalid-target",
-    // 应用自身类（前端给出 ✓）。
-    AppInternalFailed => "app-internal-failed",
-    DocumentOpenFailed => "document-open-failed",
-    ExportFailed => "export-failed",
-    ExportBlocked => "export-blocked",
-    // **两种"被挡住"各给各的码** ✓ ⇒⇒ 分得开才查得出是哪一种 ✓ ⇒⇒ ⇒⇒
-    ExportPageLimit => "export-page-limit",
-    ExportAvifUnsupported => "export-avif-unsupported",
-    SaveFailed => "save-failed",
-    StorageCorrupted => "storage-corrupted",
-    StorageUnreadable => "storage-unreadable",
-    StorageWriteFailed => "storage-write-failed",
-    PreviewUnavailable => "preview-unavailable",
-    ImportRejected => "import-rejected",
-    InputTooLarge => "input-too-large",
-    // 捕获类（前端捕获未捕获错误时给出 ✓）。
-    Render => "render",
-    Unhandled => "unhandled",
-    Rejection => "rejection",
-    Startup => "startup",
-    Worker => "worker",
-}
-
-/// web 侧回传的最小事件结构。**未知字段或未知事件一律拒收**：
-/// 允许清单靠 `deny_unknown_fields` 实现，不靠事后过滤。
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct WebEventPayload {
-    pub event: WebEventKind,
-    #[serde(default)]
-    pub call_id: Option<String>,
-    #[serde(default)]
-    pub command: Option<WebCommand>,
-    #[serde(default)]
-    pub result: Option<WebResult>,
-    #[serde(default)]
-    pub error_category: Option<WebErrorCategory>,
-    #[serde(default)]
-    pub bytes: Option<u64>,
-    /// **这次导出的产物** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ 不是自由文本 ✓ ⇒⇒ ⇒⇒
-    #[serde(default)]
-    pub export_format: Option<ExportFormat>,
-    /// **定位串** ✓：**页面上那个问题出在哪儿** ✓ ⇒ ⇒ **在我们自己的构建产物里** ✓ ⇒ ⇒
-    /// **不含用户数据** ✓ ⇒ ⇒ **日志因此能指出是哪儿** ✓（基座 §5.2 ✓）。
-    ///
-    /// **有界** ✓ ⇒ ⇒ 日志里那一条不会变长 ✓ ⇒ ⇒ 超出就截断 ✓。
-    #[serde(default)]
-    pub source: Option<String>,
-    /// **页面自己的构建标识** ✓（那个页面的 commit ✓）⇒ ⇒ 日志能对出
-    /// **页面与原生侧是不是同一个构建** ✓ ⇒ ⇒ 不用问人那个包是不是新的 ✓。
-    ///
-    /// **有界** ✓ ⇒ ⇒ 日志里那一条不会变长 ✓。
-    #[serde(default)]
-    pub build: Option<String>,
-}
-
-/// web 侧请求的处理结果：accepted（已校验并入队）、dropped（超限丢弃）、rejected（不合规拒收）。
-/// **accepted 不表示已落盘**。
-pub const WEB_ACCEPTED: &str = "accepted";
-pub const WEB_DROPPED: &str = "dropped";
-pub const WEB_REJECTED: &str = "rejected";
-
-/// 关联 ID 的长度上限（不是能力，不授予任何权限）。
-const MAX_CALL_ID_LEN: usize = 64;
-
-/// Diagnostic ID only, never an authorization input or free text field.
-pub fn valid_call_id(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAX_CALL_ID_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
-}
-/// 单个 web 请求的字节上限。
-pub const MAX_WEB_REQUEST_BYTES: usize = 4 * 1024;
-/// 每个允许身份对每秒的 web 调用上限。
-const WEB_PER_IDENTITY_PER_SECOND: u32 = 20;
-/// 进程内全部 web 调用每秒的上限。
-const WEB_GLOBAL_PER_SECOND: u32 = 100;
-
-/// 进程内的日志健康状态。计数有界，不跨崩溃保留。
-#[derive(Default)]
-pub struct Health {
-    /// 页面载荷不合规或来源不允许。
-    pub web_rejected: AtomicU64,
-    /// 页面事件触发限流。
-    pub web_rate_limited: AtomicU64,
-    /// 日志发送队列满或已关闭。
-    pub queue_dropped: AtomicU64,
-    /// 编码后的单条日志过长。
-    pub record_too_long: AtomicU64,
-    /// 写入失败次数。
-    pub write_failures: AtomicU64,
-    /// 轮转失败次数。
-    pub rotate_failures: AtomicU64,
-    /// 保留清理的删除或I/O失败；保护性跳过不计入。
-    pub delete_failures: AtomicU64,
-    /// 文件 sink 不可用（目录不可创建或不可打开）。
-    pub file_unavailable: AtomicBool,
-    /// stdout 输出已停用。
-    pub stdout_failed: AtomicBool,
-}
-
-/// 健康状态的一次快照。
-///
-/// 四种丢弃/拒收按原因分开，不重复累加。
-#[derive(Clone, Copy, Debug, Default)]
-pub struct HealthSnapshot {
-    pub web_rejected: u64,
-    pub web_rate_limited: u64,
-    pub queue_dropped: u64,
-    pub record_too_long: u64,
-    pub write_failures: u64,
-    pub rotate_failures: u64,
-    pub delete_failures: u64,
-    pub file_unavailable: bool,
-    pub stdout_failed: bool,
-}
 
 /// 应用用的健康状态。测试各建各的实例，互不干扰。
-static HEALTH: OnceLock<Arc<Health>> = OnceLock::new();
 static RUN_ID: OnceLock<String> = OnceLock::new();
 /// 根 span：本次运行。所有调用 span 都是它的直接子。
 static RUN_SPAN: OnceLock<tracing::Span> = OnceLock::new();
@@ -315,10 +64,10 @@ static RUN_SPAN_ID: OnceLock<u64> = OnceLock::new();
 /// 写线程的唤醒通道，退出时用它排空队列。
 static SENDER: OnceLock<SyncSender<QueuedRecord>> = OnceLock::new();
 /// 全局发送口：web 回传路径没有 layer 可用，走这一个。
-static EMITTER: OnceLock<RecordEmitter> = OnceLock::new();
+pub(super) static EMITTER: OnceLock<RecordEmitter> = OnceLock::new();
 /// The root has no parent. Do not use the child-span helper, whose parent
 /// points to RUN_SPAN_ID and would make an initialized root refer to itself.
-fn run_span_context() -> SpanContext {
+pub(super) fn run_span_context() -> SpanContext {
     Some((
         "run".to_owned(),
         run_span().id().map(|id| id.into_u64()),
@@ -328,36 +77,6 @@ fn run_span_context() -> SpanContext {
 
 /// 日志基座自身的 span（契约 span 表里的 `log`）：健康摘要记在其中。
 static LOG_SPAN: OnceLock<tracing::Span> = OnceLock::new();
-
-impl Health {
-    pub const fn new() -> Self {
-        Self {
-            web_rejected: AtomicU64::new(0),
-            web_rate_limited: AtomicU64::new(0),
-            queue_dropped: AtomicU64::new(0),
-            record_too_long: AtomicU64::new(0),
-            write_failures: AtomicU64::new(0),
-            rotate_failures: AtomicU64::new(0),
-            delete_failures: AtomicU64::new(0),
-            file_unavailable: AtomicBool::new(false),
-            stdout_failed: AtomicBool::new(false),
-        }
-    }
-
-    fn snapshot(&self) -> HealthSnapshot {
-        HealthSnapshot {
-            web_rejected: self.web_rejected.load(Ordering::Relaxed),
-            web_rate_limited: self.web_rate_limited.load(Ordering::Relaxed),
-            queue_dropped: self.queue_dropped.load(Ordering::Relaxed),
-            record_too_long: self.record_too_long.load(Ordering::Relaxed),
-            write_failures: self.write_failures.load(Ordering::Relaxed),
-            rotate_failures: self.rotate_failures.load(Ordering::Relaxed),
-            delete_failures: self.delete_failures.load(Ordering::Relaxed),
-            file_unavailable: self.file_unavailable.load(Ordering::Relaxed),
-            stdout_failed: self.stdout_failed.load(Ordering::Relaxed),
-        }
-    }
-}
 
 /// 已登记的探针输出实例（仅 pdf-probe 构建）。
 ///
@@ -390,7 +109,7 @@ pub fn register_probe_instance(identity: &crate::source_guard::Identity) {
 /// 写日志的准入：与敏感命令同一套身份判定。
 ///
 /// 正常路径只允许允许范围内的身份；pdf-probe 构建额外接受原生实际创建并登记的探针输出实例。
-fn log_writer_allowed(identity: &crate::source_guard::Identity) -> bool {
+pub(super) fn log_writer_allowed(identity: &crate::source_guard::Identity) -> bool {
     if crate::source_guard::check_source(identity, crate::source_guard::ALLOWED_CALLERS).is_ok() {
         return true;
     }
@@ -406,45 +125,8 @@ fn log_writer_allowed(identity: &crate::source_guard::Identity) -> bool {
     false
 }
 
-/// web 请求的限流器。按允许身份对各限 20 条/秒，进程内全部限 100 条/秒，固定一秒窗口。
-struct WebLimiters {
-    per_identity: HashMap<(String, String), RateLimiter>,
-    global: RateLimiter,
-}
-
-impl Default for WebLimiters {
-    fn default() -> Self {
-        Self {
-            per_identity: HashMap::new(),
-            global: RateLimiter::new(WEB_GLOBAL_PER_SECOND),
-        }
-    }
-}
-
-/// 限流判定：先看进程总量，再看身份对。**只有通过准入的身份才建桶**，拒绝者不建无限身份桶。
-fn web_rate_allowed(
-    identity: &crate::source_guard::Identity,
-    limiters: &Mutex<WebLimiters>,
-) -> bool {
-    let Ok(mut limiters) = limiters.lock() else {
-        return false;
-    };
-    if !limiters.global.allow() {
-        return false;
-    }
-    let key = (
-        identity.window_label.to_string(),
-        identity.webview_label.to_string(),
-    );
-    limiters
-        .per_identity
-        .entry(key)
-        .or_insert_with(|| RateLimiter::new(WEB_PER_IDENTITY_PER_SECOND))
-        .allow()
-}
-
 /// 把一个 span 折成记录里的上下文：名字、id、父 id。父恒为根 span（两级模型）。
-fn span_context(span: &tracing::Span) -> (String, Option<u64>, Option<u64>) {
+pub(super) fn span_context(span: &tracing::Span) -> (String, Option<u64>, Option<u64>) {
     (
         span.metadata()
             .map(|metadata| metadata.name().to_owned())
@@ -465,21 +147,6 @@ pub fn log_span() -> tracing::Span {
 /// 日志基座自身 span 的上下文（契约 span 表里的 `log`）。
 fn log_span_context() -> SpanContext {
     LOG_SPAN.get().map(span_context)
-}
-
-/// 对全局健康状态做一次操作。未初始化时无操作（应用尚未启动日志基座）。
-fn with_global_health(action: impl FnOnce(&Health)) {
-    if let Some(health) = HEALTH.get() {
-        action(health);
-    }
-}
-
-/// 当前运行的健康状态。受控验收入口可直接读它，并把状态与观察来源抄进验证记录。
-pub fn health() -> HealthSnapshot {
-    HEALTH
-        .get()
-        .map(|health| health.snapshot())
-        .unwrap_or_default()
 }
 
 /// 本次运行的标识（同时是记录的根归属）。
@@ -692,147 +359,16 @@ fn level_from_config(value: &str) -> tracing::level_filters::LevelFilter {
     }
 }
 
-/// 处理一条 web 侧回传：按准入与限流判定后落成 `web_event` 记录。
-///
-/// 顺序按契约：先做廉价的大小检查，再做身份准入，最后才解析载荷。
-/// 外层字段（origin、身份、接收时间、run_id）一律由本侧生成，页面不能覆盖。
-pub fn record_web_event(webview: &tauri::Webview, payload: String) -> &'static str {
-    let identity =
-        crate::source_guard::Identity::from_labels(webview.window().label(), webview.label());
-    let Some(emitter) = EMITTER.get() else {
-        return WEB_REJECTED;
-    };
-    record_web_event_for(&identity, payload, emitter)
-}
-
-/// 纯逻辑部分：判定与记录。与 webview 无关，便于直接断言。
-fn record_web_event_for(
-    identity: &crate::source_guard::Identity,
-    payload: String,
-    emitter: &RecordEmitter,
-) -> &'static str {
-    // 计数记在发送口自己的健康实例上：丢弃与拒收要显形，不能只存在于限流器里。
-    let health = emitter.health.as_ref();
-    if payload.len() > MAX_WEB_REQUEST_BYTES {
-        health.web_rejected.fetch_add(1, Ordering::Relaxed);
-        return WEB_REJECTED;
-    }
-    if !log_writer_allowed(identity) {
-        health.web_rejected.fetch_add(1, Ordering::Relaxed);
-        return WEB_REJECTED;
-    }
-    if !web_rate_allowed(identity, &emitter.web_limiters) {
-        health.web_rate_limited.fetch_add(1, Ordering::Relaxed);
-        return WEB_DROPPED;
-    }
-    let Ok(event) = serde_json::from_str::<WebEventPayload>(&payload) else {
-        health.web_rejected.fetch_add(1, Ordering::Relaxed);
-        return WEB_REJECTED;
-    };
-    if event
-        .call_id
-        .as_ref()
-        .is_some_and(|call_id| !valid_call_id(call_id))
-    {
-        health.web_rejected.fetch_add(1, Ordering::Relaxed);
-        return WEB_REJECTED;
-    }
-    // 只放业务字段：origin 与身份由发送口统一加（页面不能覆盖）。
-    let mut fields: BTreeMap<String, String> = BTreeMap::new();
-    fields.insert(
-        "page_event".to_owned(),
-        event_kind_name(event.event).to_owned(),
-    );
-    // **页面自己的构建标识** ✓ ⇒ ⇒ 与运行标记里的 `build_commit` 对一下 ⇒ ⇒
-    // 页面与原生侧是不是同一个构建 ⇒ ⇒ 日志直接答 ✓ ⇒ ⇒ 不用问人 ✓。
-    if let Some(build) = event.build.as_deref() {
-        fields.insert("page_build".to_owned(), build.chars().take(64).collect());
-    }
-    // **web 记录也带它被记下的地方** ✓ ⇒ ⇒ **每条记录都有位置** ✓ ⇒ ⇒
-    // 页面侧的问题位置在 `source` 里 ✓ ⇒ ⇒ 这一条说的是**原生侧在哪一处收下它** ✓。
-    fields.insert("at".to_owned(), location_of(file!(), line!()));
-    if let Some(call_id) = &event.call_id {
-        fields.insert("call_id".to_owned(), call_id.clone());
-    }
-    if let Some(command) = event.command {
-        fields.insert("command".to_owned(), command_name(command).to_owned());
-    }
-    if let Some(result) = event.result {
-        fields.insert("result".to_owned(), result_name(result).to_owned());
-    }
-    if let Some(category) = event.error_category {
-        fields.insert("error_category".to_owned(), category.name().to_owned());
-    }
-    if let Some(bytes) = event.bytes {
-        fields.insert("bytes".to_owned(), bytes.to_string());
-    }
-    // **这次导出的产物** ✓ ⇒⇒ 与调用标识一起落进记录 ✓ ⇒⇒ ⇒⇒
-    // ⇒⇒ 日志于是能答出"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
-    if let Some(format) = event.export_format {
-        fields.insert("export_format".to_owned(), format.name().to_owned());
-    }
-    if let Some(source) = event.source {
-        // **定位串进日志** ✓ ⇒ ⇒ **下一次同样的事，看日志就知道是哪儿** ✓ ⇒ ⇒
-        // **不必再开控制台找那一行** ✓ ⇒ ⇒ **有界** ✓ ⇒ ⇒ 不会撑爆那一行 ✓。
-        // **空格换成下划线** ✓ ⇒ ⇒ **人读形态里那一条始终是一行** ✓ ⇒ ⇒
-        // **两种形态是同一份文本** ✓ ⇒ ⇒ 不靠"续写上一个字段"还原 ✓（基座 §5.2 ✓）。
-        let normalized: String = source
-            .chars()
-            .take(200)
-            .map(|c| if c == ' ' { '_' } else { c })
-            .collect();
-        fields.insert("source".to_owned(), normalized);
-    }
-    let level = if event.event == WebEventKind::PageError {
-        "WARN"
-    } else {
-        "INFO"
-    };
-    let span = if event.event == WebEventKind::PageReady {
-        run_span_context()
-    } else if let Some(call_id) = event.call_id.as_ref() {
-        Some(span_context(&page_call_span(
-            call_id,
-            identity.window_label.as_ref(),
-            identity.webview_label.as_ref(),
-        )))
-    } else {
-        // Missing call IDs do not manufacture a page_call. The checker still
-        // reports call_started/call_finished without an ID as uncorrelated.
-        run_span_context()
-    };
-    // 外层事件名固定为 web_event；业务事件在 page_event 字段内，不能变成原生事件名。
-    // 外层字段（origin、身份）由发送口生成，页面不能覆盖。
-    let queued = emitter.emit_web(level, "web_event", fields, span, identity);
-    // **调用结束 ⇒ ⇒ 移到"已结束"那一档** ✓ ⇒ ⇒ **不是丢掉** ⇒ ⇒
-    // ⇒ ⇒ **⇒⇒ 迟到的失败据此落回同一个 span** ✓ ⇒ ⇒ ⇒⇒
-    // ⇒ ⇒ **⇒⇒ 失败自己不会关它** ✓ ⇒ ⇒ ⇒⇒
-    if matches!(event.event, WebEventKind::CallFinished) {
-        if let Some(call_id) = event.call_id.as_ref() {
-            close_page_call_span(
-                call_id,
-                identity.window_label.as_ref(),
-                identity.webview_label.as_ref(),
-            );
-        }
-    }
-    if queued {
-        WEB_ACCEPTED
-    } else {
-        WEB_DROPPED
-    }
-}
-
 /// span 上下文：名字、id、父 id。
-type SpanContext = Option<(String, Option<u64>, Option<u64>)>;
+pub(super) type SpanContext = Option<(String, Option<u64>, Option<u64>)>;
 
 /// 记录成形：必填字段在这里装配一次。
 ///
 /// 必填字段：`schema_version`、`run_id`、`timestamp`、`level`、`origin`、`event` 与 span 上下文。
 /// 业务字段里的 `event` 不重复出现：事件名只由这里写一次。
-struct RecordFormat {
-    json: bool,
-    run_id: String,
+pub(super) struct RecordFormat {
+    pub(super) json: bool,
+    pub(super) run_id: String,
 }
 
 impl RecordFormat {
@@ -859,11 +395,11 @@ impl RecordFormat {
 /// 机制统一、语义不抹平：native 的事件名就是业务事件名；web 的外层事件名固定 `web_event`、
 /// 业务事件在 `page_event` 字段里；健康摘要是 `log_health`。
 /// 外层字段（origin、身份）由本侧生成，页面不能覆盖——故调用点不必自己写 `origin`。
-struct RecordEmitter {
-    format: RecordFormat,
-    sender: SyncSender<QueuedRecord>,
-    health: Arc<Health>,
-    web_limiters: Arc<Mutex<WebLimiters>>,
+pub(super) struct RecordEmitter {
+    pub(super) format: RecordFormat,
+    pub(super) sender: SyncSender<QueuedRecord>,
+    pub(super) health: Arc<Health>,
+    pub(super) web_limiters: Arc<Mutex<WebLimiters>>,
 }
 
 impl Clone for RecordEmitter {
@@ -893,7 +429,7 @@ impl RecordEmitter {
     }
 
     /// 记一条 web 回传。origin 固定为 web，身份由原生取出，页面不能覆盖。
-    fn emit_web(
+    pub(super) fn emit_web(
         &self,
         level: &str,
         event: &str,
@@ -952,9 +488,9 @@ struct RecordLayer {
 }
 
 /// 待写记录。`urgent` 标记 WARN/ERROR：这类记录写后立即刷新，不等下一秒的例行刷新。
-struct QueuedRecord {
-    bytes: Vec<u8>,
-    urgent: bool,
+pub(super) struct QueuedRecord {
+    pub(super) bytes: Vec<u8>,
+    pub(super) urgent: bool,
 }
 
 /// 送进队列的共用路径。
@@ -1051,7 +587,7 @@ fn callsite_location(meta: &tracing::Metadata<'_>) -> Option<String> {
 
 /// **位置串** ✓：**我们自己的源文件与行** ✓ ⇒ ⇒ **空格换成下划线** ✓ ⇒ ⇒
 /// 日志里那一条**始终是一行** ✓ ⇒ ⇒ 与页面侧的定位串同一套规矩 ✓。
-fn location_of(file: &str, line: u32) -> String {
+pub(super) fn location_of(file: &str, line: u32) -> String {
     format!("{file}:{line}")
         .replace('\\', "/")
         .replace(' ', "_")
@@ -1342,13 +878,6 @@ fn mirror_stdout(record: &[u8], enabled: bool, failed: &AtomicBool, writer: &mut
     }
 }
 
-fn unix_seconds() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_secs())
-        .unwrap_or_default()
-}
-
 /// 天数转公历年月日（UTC，Howard Hinnant 算法）。
 fn civil_from_days(days: u64) -> (i64, u32, u32) {
     #[expect(
@@ -1511,25 +1040,6 @@ fn json_number(value: Option<u64>) -> String {
     }
 }
 
-fn event_kind_name(event: WebEventKind) -> &'static str {
-    match event {
-        WebEventKind::PageReady => "page_ready",
-        WebEventKind::CallStarted => "call_started",
-        WebEventKind::CallFinished => "call_finished",
-        WebEventKind::PageError => "page_error",
-    }
-}
-
-fn result_name(result: WebResult) -> &'static str {
-    match result {
-        WebResult::Ok => "ok",
-        WebResult::Denied => "denied",
-        WebResult::Error => "error",
-        WebResult::Cancelled => "cancelled",
-        WebResult::Blocked => "blocked",
-    }
-}
-
 /// JSON 字符串转义。
 fn json_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
@@ -1615,7 +1125,7 @@ pub fn probe_span() -> tracing::Span {
 /// ⇒⇒ **⇒⇒ 外部只能通过返回数据的函数访问** ✓ ⇒⇒ ⇒⇒
 /// ⇒⇒ **⇒⇒ 拿着守卫再调方法 ⇒⇒ 会自锁** ⇒⇒ **⇒⇒ 所以那个形状写不出来** ✓ ⇒⇒ ⇒⇒
 /// ⇒⇒ （`INV-LOG-7` ✓ ⇒⇒ 基座 §5.2.3 ✓）
-mod page_calls {
+pub(super) mod page_calls {
     use super::{run_span, PageCallKey};
     use std::collections::{HashMap, VecDeque};
     use std::sync::Mutex;
@@ -1790,12 +1300,16 @@ mod page_calls {
 /// ⇒⇒ **命令名不在键里** ⇒⇒ 它只是带它的事件上的字段 ✓ ⇒⇒ ⇒⇒
 /// ⇒⇒ call_id 与 tracing 内部 span id 不同 ✓ ⇒⇒ ⇒⇒
 /// ⇒⇒ （`INV-LOG-1` ✓ ⇒⇒ 基座 §5.2.3 ✓）
-fn page_call_span(call_id: &str, window_label: &str, webview_label: &str) -> tracing::Span {
+pub(super) fn page_call_span(
+    call_id: &str,
+    window_label: &str,
+    webview_label: &str,
+) -> tracing::Span {
     page_calls::span_for(call_id, window_label, webview_label)
 }
 
 /// **调用结束** ✓ ⇒⇒ 移到"已结束"那一档 ✓ ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
-fn close_page_call_span(call_id: &str, window_label: &str, webview_label: &str) {
+pub(super) fn close_page_call_span(call_id: &str, window_label: &str, webview_label: &str) {
     page_calls::close_for(call_id, window_label, webview_label);
 }
 
@@ -1804,6 +1318,25 @@ type PageCallKey = (String, String, String);
 
 #[cfg(test)]
 mod tests {
+    /// **测试用的发送口** ✓：自己的健康实例与队列 ✓ ⇒ ⇒ 互不影响其它用例 ✓
+    /// ⇒ ⇒ **同层可见** ✓ ⇒ ⇒ web 那边的用例也用它 ✓ ⇒ ⇒ **不复制一份** ✓。
+    pub(super) fn test_emitter(
+        capacity: usize,
+    ) -> (RecordEmitter, Receiver<QueuedRecord>, Arc<Health>) {
+        let (sender, receiver) = sync_channel::<QueuedRecord>(capacity);
+        let health = Arc::new(Health::new());
+        let emitter = RecordEmitter {
+            format: RecordFormat {
+                json: true,
+                run_id: "run-1".to_owned(),
+            },
+            sender,
+            health: health.clone(),
+            web_limiters: Arc::new(Mutex::new(WebLimiters::default())),
+        };
+        (emitter, receiver, health)
+    }
+
     fn daily_fixture(directory: &Path, name: &str, modified: SystemTime) -> PathBuf {
         let path = directory.join(name);
         let mut file = fs::File::create(&path).unwrap();
@@ -2178,17 +1711,6 @@ mod tests {
     }
 
     #[test]
-    fn call_ids_are_bounded_diagnostic_tokens() {
-        for id in ["c-1", "c_2", "123e4567-e89b-42d3-a456-426614174000"] {
-            assert!(valid_call_id(id));
-        }
-        for id in ["", "space here", "私人路径", "a\nb", "a/b"] {
-            assert!(!valid_call_id(id));
-        }
-        assert!(!valid_call_id(&"a".repeat(MAX_CALL_ID_LEN + 1)));
-    }
-
-    #[test]
     fn page_spans_do_not_cross_identity_boundaries() {
         // **身份边界只有原生身份与 call_id** ✓ ⇒⇒ 命令名**不是身份** ✓ ⇒⇒
         // ⇒⇒ 同一个 call_id 换个命令名 ⇒⇒ 仍是同一次调用 ✓ ⇒⇒ ⇒⇒
@@ -2332,490 +1854,6 @@ mod tests {
         );
     }
 
-    fn web_identity(window: &str, webview: &str) -> crate::source_guard::Identity {
-        crate::source_guard::Identity::from_labels(window, webview)
-    }
-
-    /// 测试用的发送口：自己的健康实例与队列，互不影响其它用例。
-    fn test_emitter(capacity: usize) -> (RecordEmitter, Receiver<QueuedRecord>, Arc<Health>) {
-        let (sender, receiver) = sync_channel::<QueuedRecord>(capacity);
-        let health = Arc::new(Health::new());
-        let emitter = RecordEmitter {
-            format: RecordFormat {
-                json: true,
-                run_id: "run-1".to_owned(),
-            },
-            sender,
-            health: health.clone(),
-            web_limiters: Arc::new(Mutex::new(WebLimiters::default())),
-        };
-        (emitter, receiver, health)
-    }
-
-    #[test]
-    fn unassociated_page_events_serialize_the_run_root_without_a_parent() {
-        let (emitter, receiver, _health) = test_emitter(8);
-        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
-            for payload in [
-                r#"{"event":"page_ready"}"#,
-                r#"{"event":"page_error","error_category":"rejection"}"#,
-                r#"{"event":"call_started","command":"read_native_text"}"#,
-            ] {
-                assert_eq!(
-                    record_web_event_for(
-                        &web_identity("main", "main"),
-                        payload.to_owned(),
-                        &emitter
-                    ),
-                    WEB_ACCEPTED
-                );
-                let record: serde_json::Value =
-                    serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-                assert_eq!(record["span"]["name"], "run");
-                assert!(record["span"]["id"].is_number());
-                assert!(record["span"]["parent_id"].is_null());
-                assert_eq!(record["window_label"], "main");
-                assert_eq!(record["webview_label"], "main");
-                assert!(record.get("call_id").is_none());
-            }
-            for (event, result) in [("call_started", ""), ("call_finished", "ok")] {
-                let payload = serde_json::json!({"event": event, "command": "read_native_text", "call_id": "ls2-associated"});
-                let mut payload = payload;
-                if !result.is_empty() {
-                    payload["result"] = serde_json::json!(result);
-                }
-                assert_eq!(
-                    record_web_event_for(
-                        &web_identity("main", "main"),
-                        payload.to_string(),
-                        &emitter
-                    ),
-                    WEB_ACCEPTED
-                );
-                let record: serde_json::Value =
-                    serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-                assert_eq!(record["span"]["name"], "page_call");
-                assert_eq!(record["call_id"], "ls2-associated");
-            }
-            // **已结束的调用仍留在表里** ✓ ⇒⇒ 迟到的失败据此落回同一个 span ✓ ⇒⇒ ⇒⇒
-            assert!(page_calls::is_closed("ls2-associated", "main", "main"));
-        });
-    }
-
-    #[test]
-    fn page_side_export_call_and_its_failure_share_one_span() {
-        // **页面侧的导出调用** ⇒⇒ 它在日志里是一个 span ⇒⇒ 失败落在**同一个 span** 里 ⇒⇒
-        // ⇒⇒ 日志于是能看出"这次导出里出的事" ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
-        let (emitter, receiver, _health) = test_emitter(8);
-        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"call_started","command":"page_export","call_id":"export-1"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let started: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(started["span"]["name"], "page_call");
-            assert_eq!(started["command"], "page_export");
-            assert_eq!(started["call_id"], "export-1");
-
-            // **失败不带命令名** ⇒⇒ 关联只靠 call_id ⇒⇒ ⇒⇒
-            // ⇒⇒ 带错命令名 ⇒⇒ 整条载荷会被拒收 ⇒⇒ 那条失败就消失了 ⇒⇒ ⇒⇒
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"page_error","error_category":"export-failed","call_id":"export-1"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let failed: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(failed["span"]["name"], "page_call");
-            // **同一个 span** ✓ ⇒⇒ 失败与那次调用对得上 ✓ ⇒⇒ ⇒⇒
-            assert_eq!(failed["span"]["id"], started["span"]["id"]);
-            assert_eq!(failed["error_category"], "export-failed");
-            assert_eq!(failed["call_id"], "export-1");
-
-            // **失败不关 span** ✓ ⇒⇒ 之后同 call_id 的事件仍在同一个 span 里 ✓ ⇒⇒ ⇒⇒
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"call_finished","command":"page_export","result":"ok","call_id":"export-1"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let finished: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(finished["span"]["id"], started["span"]["id"]);
-            assert_eq!(finished["result"], "ok");
-        });
-    }
-
-    #[test]
-    fn a_failure_that_arrives_after_the_finish_joins_the_same_span() {
-        // **到达顺序无关** ✓ ⇒⇒ 完成先到、失败后到 ⇒⇒ 仍是**同一个 span** ✓ ⇒⇒ ⇒⇒
-        // ⇒⇒ 原实现把完成的调用从表里拿掉 ⇒⇒ 迟到的失败另起一个 span ⇒⇒ 失败与调用分家 ✓ ⇒⇒ ⇒⇒
-        let (emitter, receiver, _health) = test_emitter(8);
-        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"call_started","command":"page_export","call_id":"late-1"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let started: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"call_finished","command":"page_export","result":"error","call_id":"late-1"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let finished: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(finished["span"]["id"], started["span"]["id"]);
-
-            // **迟到的失败** ⇒⇒ 落回**同一个 span** ✓ ⇒⇒ ⇒⇒
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"page_error","error_category":"export-failed","call_id":"late-1"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let failed: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(failed["span"]["name"], "page_call");
-            assert_eq!(failed["span"]["id"], started["span"]["id"]);
-            assert_eq!(failed["error_category"], "export-failed");
-        });
-    }
-
-    #[test]
-    fn a_blocked_result_is_not_an_error() {
-        // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
-        let (emitter, receiver, _health) = test_emitter(4);
-        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"call_started","command":"page_export","call_id":"export-blocked"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let _ = receiver.recv().unwrap();
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"call_finished","command":"page_export","result":"blocked","call_id":"export-blocked"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let finished: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(finished["result"], "blocked");
-        });
-    }
-
-    #[test]
-    fn the_call_facts_reach_the_record() {
-        // **这次调用做了什么** ✓ ⇒⇒ 产物名 ✓ ⇒⇒ 落在记录里 ✓ ⇒⇒ ⇒⇒
-        // ⇒⇒ 日志于是能答"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
-        let (emitter, receiver, _health) = test_emitter(4);
-        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
-            assert_eq!(
-                record_web_event_for(
-                    &web_identity("main", "main"),
-                    r#"{"event":"call_started","command":"page_export","call_id":"facts-1","export_format":"image-png"}"#
-                        .to_owned(),
-                    &emitter
-                ),
-                WEB_ACCEPTED
-            );
-            let record: serde_json::Value =
-                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
-            assert_eq!(record["export_format"], "image-png");
-            assert_eq!(record["call_id"], "facts-1");
-        });
-    }
-
-    #[test]
-    fn web_receipts_reflect_enqueue_and_counts_have_one_cause() {
-        let (emitter, receiver, health) = test_emitter(1);
-        let identity = web_identity("main", "main");
-        let payload = r#"{"event":"page_ready"}"#.to_owned();
-        assert_eq!(
-            record_web_event_for(&identity, payload.clone(), &emitter),
-            WEB_ACCEPTED
-        );
-        assert_eq!(
-            record_web_event_for(&identity, payload.clone(), &emitter),
-            WEB_DROPPED
-        );
-        let snapshot = health.snapshot();
-        assert_eq!(snapshot.queue_dropped, 1);
-        assert_eq!(snapshot.web_rejected, 0);
-        assert_eq!(snapshot.web_rate_limited, 0);
-        assert_eq!(snapshot.record_too_long, 0);
-        drop(receiver);
-        assert_eq!(
-            record_web_event_for(&identity, payload, &emitter),
-            WEB_DROPPED
-        );
-        assert_eq!(health.snapshot().queue_dropped, 2);
-        assert_eq!(
-            record_web_event_for(&identity, "{}".to_owned(), &emitter),
-            WEB_REJECTED
-        );
-        assert_eq!(health.snapshot().web_rejected, 1);
-        assert_eq!(health.snapshot().queue_dropped, 2);
-    }
-
-    #[test]
-    fn web_payload_rejects_unknown_fields_and_unknown_events() {
-        // 未知字段：不透明字符串绕过脱敏的路被 deny_unknown_fields 堵住。
-        let with_extra = serde_json::json!({"event":"page_ready","body":"自由正文"});
-        assert!(serde_json::from_str::<WebEventPayload>(&with_extra.to_string()).is_err());
-        // 未知事件名同样拒收。
-        let unknown_event = serde_json::json!({"event":"not_an_event"});
-        assert!(serde_json::from_str::<WebEventPayload>(&unknown_event.to_string()).is_err());
-        // 允许的最小结构可解析。
-        let allowed = serde_json::json!({"event":"call_finished","call_id":"c1","command":"read_native_text","result":"denied","bytes":3});
-        let parsed: WebEventPayload = serde_json::from_str(&allowed.to_string()).unwrap();
-        assert_eq!(parsed.event, WebEventKind::CallFinished);
-        assert_eq!(parsed.command, Some(WebCommand::ReadNativeText));
-    }
-
-    #[test]
-    fn the_error_category_names_are_the_ones_the_page_sends() {
-        // 页面回传的类别名与日志里的类别名（`name` ✓）必须是**同一个字符串** ✓：
-        // 不在枚举里的类别名让**整条载荷**反序列化失败 ✓ ⇒ ⇒ 那条页面事件
-        // 连同类别一起消失 ✓（只留一个 `rejected` 计数 ✓ ⇒ 没人看得见 ✓）。
-        let cases: [(WebErrorCategory, &str); 5] = [
-            (WebErrorCategory::ExportFailed, "export-failed"),
-            (WebErrorCategory::NativeIoFailed, "native-io-failed"),
-            (WebErrorCategory::InvokeRejected, "invoke-rejected"),
-            (WebErrorCategory::Render, "render"),
-            (WebErrorCategory::Unknown, "unknown"),
-        ];
-        for (category, name) in cases {
-            assert_eq!(category.name(), name, "日志名与页面发的名字不一致");
-            // 页面发的那个名字必须能解析回同一个变体 ✓。
-            let parsed: WebErrorCategory = serde_json::from_str(&format!("\"{name}\"")).unwrap();
-            assert_eq!(parsed, category, "页面发的名字解析回了别的类别");
-        }
-    }
-
-    #[test]
-    fn the_export_product_names_are_the_ones_the_page_sends() {
-        // 页面回传的产物名与日志里的产物名（`name` ✓）必须是**同一个字符串** ✓：
-        // 不在枚举里的产物名让**整条载荷**反序列化失败 ✓ ⇒ ⇒ 那次调用的事件
-        // 连同产物一起消失 ✓（只留一个 `rejected` 计数 ✓ ⇒ 没人看得见 ✓）。
-        let cases: [(ExportFormat, &str); 4] = [
-            (ExportFormat::EditableHtml, "editable-html"),
-            (ExportFormat::PrintPdf, "print-pdf"),
-            (ExportFormat::ImagePng, "image-png"),
-            (ExportFormat::ImagePagesAvif, "image-pages-avif"),
-        ];
-        for (format, name) in cases {
-            assert_eq!(format.name(), name, "日志名与页面发的名字不一致");
-            // 页面发的那个名字必须能解析回同一个变体 ✓。
-            let parsed: ExportFormat = serde_json::from_str(&format!("\"{name}\"")).unwrap();
-            assert_eq!(parsed, format, "页面发的名字解析回了别的产物");
-        }
-    }
-
-    #[test]
-    fn a_page_error_with_an_application_category_is_not_rejected() {
-        // 应用自身的失败（`export-failed` ✓）现在在枚举里 ✓ ⇒ ⇒ 整条载荷不再被拒收 ✓。
-        // 这条是 N5 的牙齿 ✓：改之前这里会被拒收 ✓ ⇒ ⇒ 事件消失 ✓。
-        let (emitter, receiver, health) = test_emitter(8);
-        let before = health.web_rejected.load(Ordering::Relaxed);
-        assert_eq!(
-            record_web_event_for(
-                &web_identity("main", "main"),
-                r#"{"event":"page_error","error_category":"export-failed"}"#.to_owned(),
-                &emitter
-            ),
-            WEB_ACCEPTED
-        );
-        assert_eq!(health.web_rejected.load(Ordering::Relaxed), before);
-        // 日志里的类别名就是页面发的那个 ✓。
-        let record = receiver.try_recv().expect("记录已入队");
-        let text = String::from_utf8(record.bytes).expect("记录是 UTF-8");
-        assert!(
-            text.contains("\"error_category\":\"export-failed\""),
-            "日志里的类别名不对：{text}"
-        );
-    }
-
-    #[test]
-    fn a_page_error_carries_the_place_it_happened_at() {
-        // **定位串进日志** ✓ ⇒ ⇒ **下一次同样的事，看日志就知道是哪儿** ✓ ⇒ ⇒
-        // **不必再开控制台找那一行** ✓（基座 §5.2 ✓：只传类别与定位串，不传原文 message ✓）。
-        let (emitter, receiver, _health) = test_emitter(8);
-        assert_eq!(
-            record_web_event_for(
-                &web_identity("main", "main"),
-                r#"{"event":"page_error","error_category":"rejection","source":"TypeError@http://tauri.localhost/assets/index.js:1234:9"}"#.to_owned(),
-                &emitter
-            ),
-            WEB_ACCEPTED
-        );
-        let record = receiver.try_recv().expect("记录已入队");
-        let text = String::from_utf8(record.bytes).expect("记录是 UTF-8");
-        assert!(
-            text.contains("\"source\":\"TypeError@http://tauri.localhost/assets/index.js:1234:9\""),
-            "日志里没有定位串：{text}"
-        );
-        // **原文 message 仍然不进日志** ✓ ⇒ ⇒ 用户数据不落日志 ✓。
-        assert!(!text.contains("message"), "日志里落了原始异常文本：{text}");
-    }
-
-    #[test]
-    fn a_page_error_carries_the_build_of_the_page() {
-        // **页面自己的构建标识进日志** ✓ ⇒ ⇒ 与运行标记里的 `build_commit` 一比 ⇒ ⇒
-        // 页面与原生侧是不是同一个构建 ⇒ ⇒ 日志直接答 ✓ ⇒ ⇒ 不用问人 ✓。
-        let (emitter, receiver, _health) = test_emitter(8);
-        assert_eq!(
-            record_web_event_for(
-                &web_identity("main", "main"),
-                r#"{"event":"page_error","error_category":"rejection","build":"2a1038a"}"#
-                    .to_owned(),
-                &emitter
-            ),
-            WEB_ACCEPTED
-        );
-        let record = receiver.try_recv().expect("记录已入队");
-        let text = String::from_utf8(record.bytes).expect("记录是 UTF-8");
-        assert!(
-            text.contains("\"page_build\":\"2a1038a\""),
-            "记录里没有页面的构建标识：{text}"
-        );
-    }
-
-    #[test]
-    fn a_page_error_with_an_unknown_category_is_rejected() {
-        // 不在封闭词表里的类别：整条载荷拒收 ✓ ⇒ ⇒ 页面不能自造类别 ✓。
-        let (emitter, _receiver, health) = test_emitter(8);
-        let before = health.web_rejected.load(Ordering::Relaxed);
-        assert_eq!(
-            record_web_event_for(
-                &web_identity("main", "main"),
-                r#"{"event":"page_error","error_category":"export_failed"}"#.to_owned(),
-                &emitter
-            ),
-            WEB_REJECTED
-        );
-        assert!(health.web_rejected.load(Ordering::Relaxed) > before);
-    }
-
-    #[test]
-    fn the_product_print_command_is_admitted_with_its_own_name() {
-        // 产品形态的打印（D7）✓：页面回传的命令名必须在允许清单里 ✓。
-        // 不在清单里的命令值让**整条载荷**反序列化失败 ✓——
-        // 页面侧的事件会连同命令名一起消失 ✓（那条 `rejected` 就是这么来的 ✓）。
-        let payload =
-            serde_json::json!({"event":"call_started","call_id":"c1","command":"print_native_pdf"});
-        let parsed: WebEventPayload = serde_json::from_str(&payload.to_string()).unwrap();
-        assert_eq!(parsed.command, Some(WebCommand::PrintNativePdf));
-        assert_eq!(command_name(WebCommand::PrintNativePdf), "print_native_pdf");
-    }
-
-    #[test]
-    fn a_page_event_carrying_the_product_print_is_not_rejected() {
-        let (emitter, _receiver, health) = test_emitter(8);
-        let before = health.web_rejected.load(Ordering::Relaxed);
-        assert_eq!(
-            record_web_event_for(
-                &web_identity("main", "main"),
-                r#"{"event":"call_finished","call_id":"c1","command":"print_native_pdf","result":"ok"}"#
-                    .to_owned(),
-                &emitter
-            ),
-            WEB_ACCEPTED
-        );
-        assert_eq!(health.web_rejected.load(Ordering::Relaxed), before);
-    }
-
-    #[test]
-    fn web_events_are_admitted_only_for_allowed_identities() {
-        let (emitter, _receiver, health) = test_emitter(8);
-        let before = health.web_rejected.load(Ordering::Relaxed);
-        // 允许范围内的身份：主窗口。
-        assert_eq!(
-            record_web_event_for(
-                &web_identity("main", "main"),
-                r#"{"event":"page_ready"}"#.to_owned(),
-                &emitter
-            ),
-            WEB_ACCEPTED
-        );
-        // 范围外的身份：被拒，且计数。
-        assert_eq!(
-            record_web_event_for(
-                &web_identity("other", "other"),
-                r#"{"event":"page_ready"}"#.to_owned(),
-                &emitter
-            ),
-            WEB_REJECTED
-        );
-        assert!(health.web_rejected.load(Ordering::Relaxed) > before);
-    }
-
-    #[test]
-    fn oversized_web_requests_are_rejected_before_parsing() {
-        let (emitter, _receiver, health) = test_emitter(8);
-        let before = health.web_rejected.load(Ordering::Relaxed);
-        let oversized = "x".repeat(MAX_WEB_REQUEST_BYTES + 1);
-        assert_eq!(
-            record_web_event_for(&web_identity("main", "main"), oversized, &emitter),
-            WEB_REJECTED
-        );
-        assert!(health.web_rejected.load(Ordering::Relaxed) > before);
-    }
-
-    #[test]
-    fn web_rate_limit_drops_beyond_the_per_second_budget() {
-        // 每个身份每秒 20 条：第 21 条起被丢弃并计数。
-        let (emitter, _receiver, health) = test_emitter(64);
-        let identity = web_identity("main", "main");
-        let payload = r#"{"event":"page_ready"}"#.to_owned();
-        let before = health.web_rate_limited.load(Ordering::Relaxed);
-        let mut accepted = 0;
-        let mut dropped = 0;
-        for _ in 0..(WEB_PER_IDENTITY_PER_SECOND + 5) {
-            match record_web_event_for(&identity, payload.clone(), &emitter) {
-                WEB_ACCEPTED => accepted += 1,
-                WEB_DROPPED => dropped += 1,
-                _ => {}
-            }
-        }
-        assert!(dropped > 0);
-        assert!(accepted <= WEB_PER_IDENTITY_PER_SECOND);
-        assert!(health.web_rate_limited.load(Ordering::Relaxed) > before);
-    }
-
     #[test]
     fn formats_utc_timestamps() {
         let time = UNIX_EPOCH + Duration::from_millis(1_700_000_000_123);
@@ -2837,12 +1875,12 @@ mod tests {
         let text = String::from_utf8(record.bytes).expect("记录是 UTF-8");
         // **每条原生记录都带它在我们代码的哪一处** ✓ ⇒ ⇒ 日志能指出地方 ✓。
         assert!(
-            text.contains("\"at\":\"src/logging.rs:"),
+            text.contains("\"at\":\"src/logging/mod.rs:"),
             "记录里没有位置：{text}"
         );
         // **位置来自调用点** ✓ ⇒ ⇒ 不是发射口自己 ✓ ⇒ ⇒ 是那条事件真正发出的地方 ✓。
         let line = text
-            .split("\"at\":\"src/logging.rs:")
+            .split("\"at\":\"src/logging/mod.rs:")
             .nth(1)
             .and_then(|rest| rest.split('"').next())
             .expect("位置里有行号");

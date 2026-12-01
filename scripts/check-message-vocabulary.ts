@@ -3,6 +3,7 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {MESSAGE_CATEGORIES} from '../src/application/messages';
 import {EXPORT_FORMATS} from '../src/core/model/exportFormats';
+import {readRustSources} from './rust-sources';
 
 /**
  * 词表对齐：**两侧那一份封闭词表必须是同一份** ✓。
@@ -99,13 +100,15 @@ export function vocabularyGap(native: string[], web: string[]): VocabularyGap {
 
 /** 两份名单都取回来 ✓。 */
 export function readVocabulary(root: string = repo): {native: string[]; web: string[]} {
-  const source = readFileSync(join(root, 'src-tauri/src/logging.rs'), 'utf8');
+  // **扫全部原生源码** ✓ ⇒ ⇒ 宏在哪个文件里都行 ✓ ⇒ ⇒ **搬文件不用改这里** ✓。
+  const source = readRustSources(join(root, 'src-tauri/src'));
   return {native: nativeCategories(source), web: [...MESSAGE_CATEGORIES]};
 }
 
 /** **产物那两份** ✓ ⇒⇒ 同样从宏的调用处取 ✓ ⇒⇒ ⇒⇒ */
 export function readFormatVocabulary(root: string = repo): {native: string[]; web: string[]} {
-  const source = readFileSync(join(root, 'src-tauri/src/logging.rs'), 'utf8');
+  // **扫全部原生源码** ✓ ⇒ ⇒ 宏在哪个文件里都行 ✓ ⇒ ⇒ **搬文件不用改这里** ✓。
+  const source = readRustSources(join(root, 'src-tauri/src'));
   return {native: nativeFormats(source), web: [...EXPORT_FORMATS]};
 }
 
@@ -151,13 +154,13 @@ export default function checkMessageVocabulary(): void {
     ...reportGap(
       categoryGap,
       '类别',
-      '把它们加进 logging.rs 的 web_error_categories! 宏 ✓。',
+      '把它们加进原生侧的 web_error_categories! 宏 ✓。',
       '把它们加进 src/application/messageCategories.ts 的 MESSAGE_CATEGORIES ✓。',
     ),
     ...reportGap(
       formatGap,
       '产物',
-      '把它们加进 logging.rs 的 export_formats! 宏 ✓。',
+      '把它们加进原生侧的 export_formats! 宏 ✓。',
       '把它们加进 src/core/model/exportFormats.ts 的 EXPORT_FORMATS ✓。',
     ),
   ];

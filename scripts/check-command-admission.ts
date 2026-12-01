@@ -1,5 +1,7 @@
-import {readdirSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
+
+import {readRustSources} from './rust-sources';
 
 /**
  * 命令面的准入清单：**没有命令裸奔**。
@@ -104,27 +106,6 @@ function reportableCommands(source: string): string[] {
     .map((line) => line.replace(/\/\/.*$/, '').trim())
     .filter((line) => /^[A-Z][A-Za-z0-9]*,?$/.test(line))
     .map((line) => snake(line.replace(/,$/, '')));
-}
-
-/**
- * **递归读原生侧全部源码** ✓：守卫入口在哪个文件里都行 ✓。
- *
- * **为什么不用写死一个路径** ✓ ⇒ ⇒ 那个路径每搬一次就要改 ✓ ⇒⇒
- * ⇒ ⇒ 改漏了就静默放过 ✓ ⇒ ⇒ **扫全部就没有这个洞** ✓ ⇒ ⇒
- * ⇒ ⇒ **守卫少了一条 ⇒ ⇒ 当场报出来** ✓ ⇒ ⇒ 不用等人想起来 ✓。
- */
-export function readRustSources(crateRoot: string): string {
-  const sources: string[] = [];
-  const walk = (directory: string): void => {
-    for (const entry of readdirSync(directory, {withFileTypes: true})) {
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith('.rs')) sources.push(readFileSync(path, 'utf8'));
-    }
-  };
-  walk(crateRoot);
-  if (sources.length === 0) throw new Error('原生侧一个源文件都没读到 ⇒ 清单是空的');
-  return sources.join('\n');
 }
 
 /** 读三个源文件，得出三份命令名单。 */
