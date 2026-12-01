@@ -11,7 +11,7 @@ mod output_host;
 // ⇒ ⇒ 功能语义在它上面 ✓ ⇒ ⇒ 加一个平台只改这一个文件 ✓。
 mod platform;
 // 静默打印：**生产构建的一部分** ✓（M9 接入 ✓）—— Windows 走 COM ✓，
-// 其它平台在 `files.rs` 那侧明说没有这个能力 ✓ ✓。
+// 其它平台在 `files/pdf.rs` 那侧明说没有这个能力 ✓ ✓。
 // 探针复用同一份实现 ✓ —— 不再另建一份 ✓。
 #[cfg(target_os = "windows")]
 mod print_com;
@@ -108,7 +108,7 @@ pub fn run() {
             files::ipc::select_native_open,
             files::ipc::select_native_save,
             files::ipc::read_native_text,
-            files::print_native_pdf,
+            files::pdf::print_native_pdf,
             image_encode::encode_avif,
             files::ipc::write_native_bytes,
             files::ipc::write_native_sync,

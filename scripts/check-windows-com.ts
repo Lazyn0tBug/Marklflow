@@ -315,7 +315,7 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
       '    let _ = pdf_print::print_document_to_pdf;',
       '    let _ = pdf_print::print_html_to_pdf;',
       '    // 产品形态的入口与探针装配也带着 Windows 分支：它们不进夹具就等于没查。',
-      '    let _ = files::print_native_pdf;',
+      '    let _ = files::pdf::print_native_pdf;',
       '    let _ = probe::run;',
       '}',
       '',
