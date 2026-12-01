@@ -100,17 +100,29 @@ export function appModules(root: string = repo): Record<string, string> {
   for (const match of lib.matchAll(declaration)) {
     const name = match[1];
     if (!name) continue;
-    modules[name] = join(crateRoot, `${name}.rs`);
+    modules[name] = modulePath(crateRoot, name);
   }
   if (Object.keys(modules).length === 0) {
     throw new Error('lib.rs 里一个模块也没读到 ⇒ 清单是空的 ⇒ 夹具什么也编不到');
   }
-  for (const [name, path] of Object.entries(modules)) {
-    if (!existsSync(path)) {
-      throw new Error(`模块 ${name} 的文件不在：${path} ⇒ 清单与应用对不上`);
-    }
-  }
   return modules;
+}
+
+/**
+ * **一个模块的文件在哪** ✓：**两种落法都认** ✓。
+ *
+ * Rust 自己认两种 ✓：`x.rs` ✓ 与 `x/mod.rs` ✓ ⇒ ⇒ 清单也得认两种 ✓
+ * ⇒ ⇒ **模块改成目录模块时夹具照样编得起来** ✓ ⇒ ⇒
+ * **少认一种 ⇒ ⇒ 夹具当场报"文件不在"** ✓ ⇒ ⇒ **不会静默少编一个模块** ✓。
+ *
+ * **找不到就响着失败** ✓：清单与应用对不上时**当场说清** ✓。
+ */
+function modulePath(crateRoot: string, name: string): string {
+  const flat = join(crateRoot, `${name}.rs`);
+  const directory = join(crateRoot, name, 'mod.rs');
+  if (existsSync(flat)) return flat;
+  if (existsSync(directory)) return directory;
+  throw new Error(`模块 ${name} 的文件不在：${flat} 也没有 ${directory} ⇒ 清单与应用对不上`);
 }
 
 /** 模块名 → 源码文本 ✓。 */

@@ -73,6 +73,25 @@ describe('夹具的模块清单', () => {
       rmSync(root, {recursive: true, force: true});
     }
   });
+
+  it('模块改成目录模块（x/mod.rs）时清单照样认得', () => {
+    // **Rust 认两种落法** ✓：`x.rs` ✓ 与 `x/mod.rs` ✓ ⇒ ⇒ 清单也得认两种 ✓
+    // ⇒ ⇒ **模块拆成目录时夹具不会当场报"文件不在"** ✓ ⇒ ⇒
+    // **而少认一种的后果是夹具编不起来** ✓ ⇒ ⇒ 那时候报错就晚了 ✓。
+    const root = mkdtempSync(join(tmpdir(), 'mf-module-set-'));
+    try {
+      const crateRoot = join(root, 'src-tauri/src');
+      mkdirSync(join(crateRoot, 'delta'), {recursive: true});
+      writeFileSync(join(crateRoot, 'lib.rs'), 'mod delta;');
+      writeFileSync(join(crateRoot, 'delta/mod.rs'), 'mod inner;');
+      writeFileSync(join(crateRoot, 'delta/inner.rs'), '');
+      const modules = appModules(root);
+      expect(Object.keys(modules)).toEqual(['delta']);
+      expect(modules.delta).toBe(join(crateRoot, 'delta', 'mod.rs'));
+    } finally {
+      rmSync(root, {recursive: true, force: true});
+    }
+  });
 });
 
 describe('跨模块的引用', () => {

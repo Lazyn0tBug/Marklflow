@@ -111,7 +111,9 @@ export interface CommandSurface {
 
 export function readCommandSurface(root: string = repo): CommandSurface {
   const lib = readFileSync(join(root, 'src-tauri/src/lib.rs'), 'utf8');
-  const files = readFileSync(join(root, 'src-tauri/src/files.rs'), 'utf8');
+  // **守卫入口在文件通道的门面里** ✓ ⇒ ⇒ 它现在是目录模块 `files/` ✓ ⇒⇒
+  // ⇒ ⇒ **读到哪个文件要跟着搬** ✓ ⇒⇒ 少一处 ⇒⇒ 扫描覆盖不到 ⇒⇒ 静默放过 ✓。
+  const files = readFileSync(join(root, 'src-tauri/src/files/mod.rs'), 'utf8');
   // **枚举在中性契约模块里** ✓ ⇒ ⇒ 它不依赖 files / logging ✓ ⇒⇒
   // ⇒ ⇒ 读它的文件与读准入的文件**不是同一个** ✓ ⇒⇒ 哪一处搬走了 ⇒⇒ **这里要跟着改** ✓。
   const commands = readFileSync(join(root, 'src-tauri/src/commands.rs'), 'utf8');

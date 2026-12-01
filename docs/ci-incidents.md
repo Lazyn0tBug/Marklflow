@@ -227,7 +227,7 @@
 
 **下次怎么早发现**：新增或改动一条"语义与 OS 无关"的行为时，问一句"它在别的平台上也被执行与断言吗"；写新规则时，先问"它该落在共享层还是平台层"。
 
-**依据**：[src-tauri/src/files.rs](../src-tauri/src/files.rs) 的 `path_for_write` 与 `print_native_pdf_impl`；[平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md) §4.2；[设计原则](design/design-principles.md) §1.5。
+**依据**：[src-tauri/src/files/](../src-tauri/src/files/) 的 `path_for_write`（在 `access.rs` ✓）与 `print_native_pdf_impl`（在 `mod.rs` ✓）；[平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md) §4.2；[设计原则](design/design-principles.md) §1.5。
 
 ### CI-14 工作流文件自己没有任何门（**已修过一次，又撤了**）
 
