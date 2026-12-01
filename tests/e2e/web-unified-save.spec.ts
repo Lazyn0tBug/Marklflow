@@ -114,7 +114,7 @@ async function open(
   await page.locator('textarea').fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: format, exact: false}).click();
+  await page.getByRole('radio', {name: format, exact: false}).check();
   if (option) {
     const box = page.getByLabel(option.label, {exact: false});
     if (option.checked) await box.check();
@@ -358,7 +358,7 @@ test('generation failure never asks for a location and permits an explicit sourc
   await page.locator('textarea').fill(invalidMath.cases[2]!.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'error');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /Word 原生文档/}).click();
+  await page.getByRole('radio', {name: /Word 原生文档/}).check();
   const dialogs = recordDialogs(page);
   await action(page).click();
   await expect(page.getByText(/（export-(failed|blocked) · e-\d+）/)).toBeVisible();
@@ -379,7 +379,7 @@ test('generation failure never asks for a location and permits an explicit sourc
     .getByRole('button', {name: /知道了|关闭通知/})
     .first()
     .click();
-  await page.getByRole('button', {name: /^Markdown 源/}).click();
+  await page.getByRole('radio', {name: /^Markdown 源/}).check();
   await action(page).click();
   await expect(page.getByText(/已保存文件/)).toBeVisible();
   expect(await page.evaluate(() => window.saveProbe)).toMatchObject({

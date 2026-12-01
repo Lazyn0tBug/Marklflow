@@ -25,15 +25,9 @@ for (const width of [1280, 390])
       await expect(last).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(first).toBeFocused();
-      await dialog.getByRole('button', {name: /^Markdown 源/}).click();
-      await expect(dialog.getByRole('button', {name: /^Markdown 源/})).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      await expect(dialog.getByRole('button', {name: /^HTML 网页/})).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      );
+      await dialog.getByRole('radio', {name: /^Markdown 源/}).check();
+      await expect(dialog.getByRole('radio', {name: /^Markdown 源/})).toBeChecked();
+      await expect(dialog.getByRole('radio', {name: /^HTML 网页/})).not.toBeChecked();
       await expect(dialog.getByRole('button', {name: '关闭', exact: true})).toBeVisible();
       await page.screenshot({path: info.outputPath('export-dialog-' + width + '.png')});
       const bounds = await dialog.boundingBox();

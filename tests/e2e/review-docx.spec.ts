@@ -33,7 +33,7 @@ test('preserves mixed text, list starts, bookmarks, page breaks and A4 in DOCX',
   await page.locator('textarea').first().fill(md);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /Word 原生文档/}).click();
+  await page.getByRole('radio', {name: /Word 原生文档/}).check();
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
   const event = page.waitForEvent('download');

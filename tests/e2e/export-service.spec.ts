@@ -38,7 +38,7 @@ test('cleans a failed download and permits a manual retry with accurate Web feed
   consoleErrors,
 }) => {
   await open(page, '# MARKDOWN_DOWNLOAD');
-  await page.getByRole('button', {name: /^Markdown 源/}).click();
+  await page.getByRole('radio', {name: /^Markdown 源/}).check();
   await page.evaluate(() => {
     const click = HTMLAnchorElement.prototype.click,
       revoke = URL.revokeObjectURL;
@@ -82,7 +82,7 @@ test('keeps accepted DOCX source when the document changes during generation', a
   page,
 }, info) => {
   await open(page, '# ACCEPTED_DOCX_SOURCE\n\nFrozen paragraph.');
-  await page.getByRole('button', {name: /Word 原生文档/}).click();
+  await page.getByRole('radio', {name: /Word 原生文档/}).check();
   const download = page.waitForEvent('download');
   await page.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find(
@@ -141,7 +141,7 @@ test('rejects a falsely declared asset without delivery and releases busy for so
     .getByRole('button', {name: /知道了|关闭通知/})
     .first()
     .click();
-  await page.getByRole('button', {name: /^Markdown 源/}).click();
+  await page.getByRole('radio', {name: /^Markdown 源/}).check();
   const downloaded = page.waitForEvent('download');
   await action.click();
   expect((await downloaded).suggestedFilename()).toMatch(/\.md$/);

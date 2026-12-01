@@ -56,7 +56,7 @@ for (const mode of ['flow', 'a4', 'hidden'] as const)
     }
     if (mode === 'hidden') await page.getByRole('button', {name: '预览', exact: true}).click();
     await page.getByRole('button', {name: '导出', exact: true}).click();
-    await page.getByRole('button', {name: /PDF 文档/}).click();
+    await page.getByRole('radio', {name: /PDF 文档/}).check();
     await page.getByLabel('导出文件名称').fill('自定义 PDF 文件名');
     await expect(page.getByText('打印预览', {exact: true})).toHaveCount(0);
     await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
@@ -132,7 +132,7 @@ test('exports frozen source while its workbench preview is still pending', async
   await page.locator('textarea').fill('# PENDING_PDF_SOURCE\n\nPDF_PENDING_FINAL');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /PDF 文档/}).click();
+  await page.getByRole('radio', {name: /PDF 文档/}).check();
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await expect(page.locator('iframe[title="PDF导出文档"]')).toHaveAttribute(
     'data-delivered',

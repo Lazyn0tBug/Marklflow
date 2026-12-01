@@ -9,10 +9,10 @@ import {readFile} from 'node:fs/promises';
  * ⇒⇒ 而不是一个"生成成功"的提示 ✓ ⇒⇒ ⇒⇒
  */
 
-/** 打开导出对话框 ⇒ ⇒ 选中那张卡 ⇒ ⇒ 导出 ⇒ ⇒ 交回那次下载 ✓。 */
-async function exportWith(page: Page, card: string) {
+/** 打开导出对话框 ⇒ ⇒ 选中那个目标 ⇒ ⇒ 导出 ⇒ ⇒ 交回那次下载 ✓。 */
+async function exportWith(page: Page, target: string) {
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: card}).click();
+  await page.getByRole('radio', {name: target}).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   return download;
@@ -142,7 +142,7 @@ test('commits the quality once per drag so one undo restores it', async ({page})
   await expect(slider).toHaveValue('80');
 });
 
-test('disables the whole-image card and names the limit when the document is too long', async ({
+test('disables the whole-image target and names the limit when the document is too long', async ({
   page,
 }) => {
   await page.goto('/');
@@ -151,8 +151,28 @@ test('disables the whole-image card and names the limit when the document is too
     .fill('# LONG_DOCUMENT\n\n' + '这一段足够长，长到一页放不下，于是会有很多页。\n\n'.repeat(400));
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  const card = page.getByRole('button', {name: '导出图（整篇一张）'});
+  const target = page.getByRole('radio', {name: '导出图（整篇一张）'});
   // **超五页即禁用** ✓ ⇒ ⇒ 界面**先说清楚** ⇒ ⇒ 而不是等导出时才失败 ✓ ⇒ ⇒ ⇒⇒
-  await expect(card).toBeDisabled({timeout: 60000});
+  await expect(target).toBeDisabled({timeout: 60000});
   await expect(page.getByText(/整篇一张限 5 页/)).toBeVisible();
+});
+
+test('shows the selected target description and options, and only those', async ({page}) => {
+  // **一次只显示一套** ✓ ⇒⇒ 选哪个 ⇒⇒ 下面就是哪个的说明与选项 ✓ ⇒⇒ ⇒⇒
+  await page.goto('/');
+  await page.locator('textarea').fill('# DETAIL\n\n正文');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await page.getByRole('button', {name: '导出', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
+  // HTML 目标 ⇒⇒ 它的开关在 ⇒⇒ 别的开关不在 ⇒⇒ ⇒⇒
+  await expect(dialog.getByLabel('带源载荷', {exact: false})).toBeVisible();
+  await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toHaveCount(0);
+  // 换到 Markdown 目标 ⇒⇒ 换成**它**的开关 ⇒⇒ ⇒⇒
+  await dialog.getByRole('radio', {name: /^Markdown 源/}).check();
+  await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toBeVisible();
+  await expect(dialog.getByLabel('带源载荷', {exact: false})).toHaveCount(0);
+  // 换到分页图目标 ⇒⇒ 换成**它**的格式单选 ⇒⇒ ⇒⇒
+  await dialog.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
+  await expect(dialog.getByRole('radiogroup', {name: '导出分页图 的图片格式'})).toBeVisible();
+  await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toHaveCount(0);
 });

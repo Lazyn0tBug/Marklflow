@@ -142,7 +142,7 @@ test('paginates long content without losing final text or source mappings', asyn
 test('reports static DOCX mappings before explicit consent', async ({page}) => {
   await source(page, fixture);
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /Word 原生文档/}).click();
+  await page.getByRole('radio', {name: /Word 原生文档/}).check();
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await expect(page.getByRole('region', {name: 'DOCX 兼容性提示'})).toContainText('图片');
   await expect(page.getByRole('checkbox', {name: '接受图片静态化及语义重排'})).not.toBeChecked();
@@ -153,7 +153,7 @@ test('exports native DOCX structure with a native formula and embedded diagram p
 }, info) => {
   await source(page, fixture);
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /Word 原生文档/}).click();
+  await page.getByRole('radio', {name: /Word 原生文档/}).check();
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
   const event = page.waitForEvent('download');
@@ -189,7 +189,7 @@ test('prepares the print frame only after assets are ready and cleans up after p
   });
   await source(page, fixture);
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /PDF 文档/}).click();
+  await page.getByRole('radio', {name: /PDF 文档/}).check();
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const frame = page.locator('iframe[title="PDF导出文档"]');
   await expect(frame).toHaveAttribute('data-test-printed', 'true');

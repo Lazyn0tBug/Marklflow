@@ -19,7 +19,7 @@ for (const width of [1280, 390])
       if (await previewState.count())
         await expect(previewState).toHaveAttribute('data-render-state', 'ready');
       await page.getByRole('button', {name: '导出', exact: true}).click();
-      await page.getByRole('button', {name: /Word 原生文档/}).click();
+      await page.getByRole('radio', {name: /Word 原生文档/}).check();
       const report = page.getByRole('region', {name: 'DOCX 兼容性提示'}),
         action = page.getByRole('button', {name: /^(立即导出并保存|确认并导出)$/}),
         details = report.locator('details');
@@ -71,7 +71,7 @@ test('DOCX blockers stay visible and cannot be bypassed by confirmation', async 
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.locator('textarea').fill(fixture.cases[1]!.markdown);
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /Word 原生文档/}).click();
+  await page.getByRole('radio', {name: /Word 原生文档/}).check();
   const report = page.getByRole('region', {name: 'DOCX 兼容性提示'});
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await expect(report).toContainText('原始MathML');
@@ -85,7 +85,7 @@ test('invalid LaTeX fails before compatibility confirmation or delivery', async 
   await page.locator('textarea').fill(fixture.cases[2]!.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'error');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('button', {name: /Word 原生文档/}).click();
+  await page.getByRole('radio', {name: /Word 原生文档/}).check();
   const dialogs = recordDialogs(page);
   await page.getByRole('button', {name: /^(立即导出并保存|确认并导出)$/}).click();
   await expect(page.getByText(/（export-(failed|blocked) · e-\d+）/)).toBeVisible();
