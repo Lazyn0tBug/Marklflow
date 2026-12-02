@@ -23,6 +23,7 @@ import {openPageCall} from '../../core/platform/callSpan';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {X, Download, FileCode, FileText, FileType, Globe, Image, Images} from 'lucide-react';
 import {Button} from '../controls/Button';
+import {Input} from '../controls/Input';
 import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
@@ -573,14 +574,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           >
             导出文件名称
           </label>
-          <input
+          <Input
             id="export-file-name"
             aria-describedby="export-suggested-name"
             disabled={isExporting}
-            type="text"
             value={fileName}
             onChange={(e) => setFileName(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700/80 text-sm text-neutral-100 focus:outline-none focus:border-primary-bright transition-colors"
             placeholder="输入文件名..."
           />
           <p id="export-suggested-name" className="mt-1.5 text-xs text-neutral-400 wrap-anywhere">
