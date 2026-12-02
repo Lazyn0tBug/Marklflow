@@ -29,10 +29,16 @@ export function checkButtons(files: readonly {path: string; source: string}[]): 
     const lines = file.source.split('\n');
     for (let i = 0; i < lines.length; i++) {
       if (!lines[i]?.includes('<button')) continue;
+      // **括号深度为零时那个 `>` 才是标签的结尾** ✓ ⇒ ⇒ `onClick={() => …}` 里的箭头不算 ✓ ⇒ ⇒ ⇒④
       let end = -1;
+      let depth = 0;
       for (let j = i; j < Math.min(i + 45, lines.length); j++) {
         const line = lines[j] ?? '';
-        if (line.trimEnd().endsWith('>') && !line.includes('=>')) {
+        for (const char of line) {
+          if (char === '(' || char === '{' || char === '[') depth++;
+          else if (char === ')' || char === '}' || char === ']') depth--;
+        }
+        if (depth <= 0 && line.trimEnd().endsWith('>')) {
           end = j;
           break;
         }

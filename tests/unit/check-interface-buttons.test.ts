@@ -42,6 +42,17 @@ describe('界面层的按钮都带着状态契约', () => {
     expect(failures.join('\n')).toContain('src/components/x.tsx:1');
   });
 
+  it('标签在同一行闭合时，位置也算得对', () => {
+    // **一行写完的标签** ✓ ⇒ ⇒ 那一行里有 `=>` ✓ ⇒ ⇒ 深度才算得准 ✓ ⇒ ⇒ ⇒④
+    const failures = checkButtons([
+      {
+        path: 'src/components/x.tsx',
+        source: ['<button onClick={() => go()}>', '  坏的', '</button>'].join('\n'),
+      },
+    ]);
+    expect(failures.join('\n')).toContain('src/components/x.tsx:1');
+  });
+
   it('多行的标签也算得对', () => {
     expect(
       checkButtons([
