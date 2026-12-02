@@ -22,7 +22,9 @@ import {openPageCall} from '../../core/platform/callSpan';
  */
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {X, Download} from 'lucide-react';
+import {X, Download, FileCode, FileText, FileType, Globe, Image, Images} from 'lucide-react';
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../ui/card';
+import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
 import {DocumentRecord} from '../../core/model/document';
 import {
   diagnostic,
@@ -146,17 +148,39 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   /**
    * **六个导出目标** ✓ ⇒ ⇒ 加一个目标 ⇒ ⇒ 下面这三处各加一条 ✓ ⇒ ⇒ 不用改排布 ✓ ⇒ ⇒ ⇒⇒
+   * **卡上只有短名** ✓ ⇒ ⇒ 全名在下面那张详情卡里 ✓ ⇒ ⇒ ⇒⇒
    */
-  const targetChoices = useMemo<readonly {id: ExportTarget; label: string; badge?: string}[]>(
+  const targetChoices = useMemo<readonly ExportTargetChoice[]>(
     () => [
-      {id: 'html', label: 'HTML 网页', badge: '推荐'},
-      {id: 'pdf', label: `PDF 文档（${doc.theme.paperSize}）`},
-      {id: 'docx', label: 'Word 原生文档 (.docx)'},
-      {id: 'markdown', label: 'Markdown 源'},
-      {id: 'image-whole', label: '导出图（整篇一张）'},
-      {id: 'image-pages', label: '导出分页图（每页一张）'},
+      {id: 'html', short: 'HTML 网页', full: 'HTML 网页', icon: Globe, badge: '推荐'},
+      {
+        id: 'pdf',
+        short: 'PDF 文档',
+        full: `PDF 文档（${doc.theme.paperSize}）`,
+        icon: FileText,
+      },
+      {id: 'docx', short: 'Word 文档', full: 'Word 原生文档 (.docx)', icon: FileType},
+      {id: 'markdown', short: 'Markdown 源', full: 'Markdown 源', icon: FileCode},
+      {
+        id: 'image-whole',
+        short: '导出图',
+        full: '导出图（整篇一张）',
+        icon: Image,
+        disabled: wholeTooLong,
+      },
+      {
+        id: 'image-pages',
+        short: '导出分页图',
+        full: '导出分页图（每页一张）',
+        icon: Images,
+      },
     ],
-    [doc.theme.paperSize],
+    [doc.theme.paperSize, wholeTooLong],
+  );
+  /** **眼下选中的那个** ✓ ⇒ ⇒ 下面那张详情卡讲的是它 ✓ ⇒ ⇒ ⇒⇒ */
+  const selectedChoice = useMemo(
+    () => targetChoices.find((choice) => choice.id === target) ?? targetChoices[0]!,
+    [targetChoices, target],
   );
   /**
    * **每个目标的说明** ✓ ⇒ ⇒ **按目标查** ⇒ ⇒ 不是一条链子 ✓ ⇒⇒ ⇒⇒
@@ -517,7 +541,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         aria-modal="true"
         aria-owns={messageRegionId}
         aria-labelledby="export-dialog-title"
-        className="w-full max-w-2xl max-h-[90dvh] rounded-xl bg-neutral-900 border border-neutral-700/80 shadow-2xl text-neutral-100 overflow-hidden flex flex-col"
+        className="w-full max-w-lg max-h-[90dvh] rounded-xl bg-neutral-900 border border-neutral-700/80 shadow-2xl text-neutral-100 overflow-hidden flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950/40">
@@ -614,60 +638,45 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </p>
           </div>
 
-          {/* 导出目标：**一组单选** ✓ ⇒ ⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒ ⇒ ⇒⇒ */}
+          {/* 导出目标：**横着的一排** ✓ ⇒ ⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒ ⇒ ⇒⇒ */}
           <div>
-            <fieldset>
-              <legend className="block text-xs font-medium text-neutral-300 mb-2">
-                选择导出目标格式
-              </legend>
-              {/* **一列** ✓ ⇒ ⇒ 那是**一个列表** ✓ ⇒ ⇒ 行是横着读的 ⇒ ⇒ ⇒⇒
-                  ⇒⇒ 排两列 ⇒⇒ 同一行的两个目标**没有关系** ⇒⇒ ⇒⇒
-                  ⇒⇒ "HTML 网页 | PDF 文档" 这一对没有含义 ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ */}
-              <div className="flex flex-col gap-y-1.5">
-                {targetChoices.map((choice) => (
-                  <label
-                    key={choice.id}
-                    className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name="export-target"
-                      value={choice.id}
-                      checked={target === choice.id}
-                      disabled={isExporting || (choice.id === 'image-whole' && wholeTooLong)}
-                      onChange={() => setTarget(choice.id)}
-                    />
-                    <span className="flex items-center gap-1.5">
-                      {choice.label}
-                      {choice.badge ? (
-                        <span className="text-[0.625rem] px-1.5 py-0.2 rounded bg-teal-900/60 text-teal-300 font-mono">
-                          {choice.badge}
-                        </span>
-                      ) : null}
-                      {/* **禁用的理由就写在它旁边** ✓ ⇒⇒ 说明在那块详情区里 ⇒⇒ ⇒⇒
-                          ⇒⇒ 那个目标**选不中** ⇒⇒ 它的详情区**看不到** ⇒⇒ ⇒⇒
-                          ⇒⇒ 理由放在那儿 ⇒⇒ 等于没说 ✓ ⇒⇒ ⇒⇒ */}
-                      {choice.id === 'image-whole' && wholeTooLong ? (
-                        <span className="text-[0.625rem] text-amber-300/90">
-                          整篇一张限 {IMAGE_WHOLE_PAGE_LIMIT} 页（本文 {pageCount} 页）
-                        </span>
-                      ) : null}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {/* **说明与选项** ✓ ⇒ ⇒ 那是**刚选中的那一项的展开** ✓ ⇒ ⇒ ⇒⇒
-                ⇒⇒ 缩进对齐到选项的文字 ✓ ⇒ ⇒ 左侧一条竖线 ⇒⇒ ⇒⇒
-                ⇒⇒ 读起来是"那一项的后续" ⇒⇒ 不是旁边另一块东西 ✓ ⇒⇒ ⇒⇒
-                ⇒⇒ **定宽不定高** ⇒⇒ 内容多高就多高 ✓ ⇒⇒ ⇒⇒ */}
-            <div className="mt-2 ml-4 border-l border-neutral-700 pl-3">
-              <p className="text-[0.6875rem] text-neutral-400 leading-normal">
-                {targetDescription[target]}
+            <div className="mb-2 text-xs font-medium text-neutral-300">选择导出目标格式</div>
+            <ExportTargetStrip
+              choices={targetChoices.map((choice) => ({
+                ...choice,
+                disabled: isExporting || choice.disabled === true,
+              }))}
+              value={target}
+              onChange={setTarget}
+            />
+            {/* **禁用的理由** ✓ ⇒⇒ 那个目标**选不中** ⇒⇒ 它的详情区**看不到** ⇒⇒ ⇒⇒
+                ⇒⇒ 理由写在**看得见的地方** ⇒⇒ 才是理由 ✓ ⇒⇒ ⇒⇒ */}
+            {wholeTooLong ? (
+              <p className="mt-2 text-[0.625rem] text-amber-300/90">
+                导出图（整篇一张）用不了：整篇一张限 {IMAGE_WHOLE_PAGE_LIMIT} 页（本文 {pageCount}{' '}
+                页），请改用导出分页图。
               </p>
+            ) : null}
+            {/* **说明与选项** ✓ ⇒ ⇒ 那是**刚选中的那一个的展开** ✓ ⇒ ⇒ ⇒⇒
+                ⇒⇒ **全名、说明、选项都在这张卡里** ✓ ⇒⇒ 轨上只有短名 ✓ ⇒⇒ ⇒⇒
+                ⇒⇒ 卡是**定高**的 ⇒⇒ 换目标时下面的东西不跳 ✓ ⇒⇒ ⇒⇒ */}
+            <Card
+              data-export-target-detail
+              className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-2 border-t-teal-600 bg-neutral-950/40 p-4 text-neutral-100 ring-0"
+            >
+              <CardHeader className="px-0">
+                <CardTitle className="text-[0.8125rem] font-semibold text-neutral-100">
+                  {selectedChoice.full}
+                </CardTitle>
+                <CardDescription className="text-[0.75rem] leading-relaxed text-neutral-400">
+                  {targetDescription[target]}
+                </CardDescription>
+              </CardHeader>
               {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
-              {targetOptions[target] ? <div className="mt-2">{targetOptions[target]}</div> : null}
-            </div>
+              {targetOptions[target] ? (
+                <CardContent className="px-0">{targetOptions[target]}</CardContent>
+              ) : null}
+            </Card>
           </div>
         </div>
 

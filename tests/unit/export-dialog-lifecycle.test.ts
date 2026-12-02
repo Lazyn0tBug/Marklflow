@@ -42,13 +42,11 @@ it('does not leave export busy if the dialog unmounts before preparation asks fo
     [...document.body.querySelectorAll<HTMLButtonElement>('[data-export-overlay] button')].find(
       (node) => node.textContent?.includes(text),
     )!;
-  // **导出目标是单选** ✓ ⇒⇒ 目标的名字在标签上 ⇒⇒ 不在按钮上 ✓ ⇒⇒ ⇒⇒
+  // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒ ⇒⇒
   const radio = (text: string) =>
-    [
-      ...document.body.querySelectorAll<HTMLInputElement>(
-        '[data-export-overlay] input[type=radio]',
-      ),
-    ].find((node) => node.closest('label')?.textContent?.includes(text))!;
+    [...document.body.querySelectorAll<HTMLElement>('[data-export-overlay] [role="radio"]')].find(
+      (node) => node.getAttribute('aria-label')?.includes(text),
+    )!;
   try {
     await act(async () => {
       root.render(
@@ -110,13 +108,11 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
     [...document.body.querySelectorAll<HTMLButtonElement>('[data-export-overlay] button')].find(
       (node) => node.textContent?.includes(text),
     )!;
-  // **导出目标是单选** ✓ ⇒⇒ 目标的名字在标签上 ⇒⇒ 不在按钮上 ✓ ⇒⇒ ⇒⇒
+  // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒ ⇒⇒
   const radio = (text: string) =>
-    [
-      ...document.body.querySelectorAll<HTMLInputElement>(
-        '[data-export-overlay] input[type=radio]',
-      ),
-    ].find((node) => node.closest('label')?.textContent?.includes(text))!;
+    [...document.body.querySelectorAll<HTMLElement>('[data-export-overlay] [role="radio"]')].find(
+      (node) => node.getAttribute('aria-label')?.includes(text),
+    )!;
   try {
     await act(async () => {
       render(true);

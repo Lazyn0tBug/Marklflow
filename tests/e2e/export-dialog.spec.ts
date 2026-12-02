@@ -28,6 +28,15 @@ for (const width of [1280, 390])
       await dialog.getByRole('radio', {name: /^Markdown 源/}).check();
       await expect(dialog.getByRole('radio', {name: /^Markdown 源/})).toBeChecked();
       await expect(dialog.getByRole('radio', {name: /^HTML 网页/})).not.toBeChecked();
+      // **卡宽是定值** ✓ ⇒ ⇒ 窄屏下它也不变宽 ✓ ⇒ ⇒ 名字不截断 ✓ ⇒ ⇒ ⇒⇒
+      const card = await dialog.getByRole('radio', {name: /^HTML 网页/}).boundingBox();
+      const panel = await dialog.boundingBox();
+      expect(card!.width).toBeLessThanOrEqual(154);
+      // **对话框到了它的设计宽度时** ⇒ ⇒ **上下两块的宽度比不到 1:3** ✓ ⇒ ⇒ 卡看着还像按钮 ✓ ⇒ ⇒ ⇒⇒
+      if (width >= 512) {
+        expect(panel!.width).toBe(512);
+        expect(card!.width).toBeLessThanOrEqual((panel!.width - 48) / 3);
+      }
       await expect(dialog.getByRole('button', {name: '关闭', exact: true})).toBeVisible();
       await page.screenshot({path: info.outputPath('export-dialog-' + width + '.png')});
       const bounds = await dialog.boundingBox();

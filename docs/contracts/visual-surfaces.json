@@ -22,7 +22,7 @@
       "surface": "export-dialog",
       "width": 1280,
       "state": "too-long",
-      "note": "导出对话框：文档超过五页 ⇒⇒ 导出图被禁用且理由写在那一行旁边 ✓"
+      "note": "导出对话框：文档超过五页 ⇒⇒ 导出图被禁用且理由写在那排下面 ✓"
     },
     {
       "id": "export-dialog-390-default",
