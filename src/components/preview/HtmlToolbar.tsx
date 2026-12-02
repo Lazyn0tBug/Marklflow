@@ -38,7 +38,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             type="button"
             onClick={() => onPreviewModeChange('flow')}
             aria-pressed={previewMode === 'flow'}
-            className={`px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
+            className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
               previewMode === 'flow'
                 ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
@@ -51,7 +51,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             type="button"
             onClick={() => onPreviewModeChange('a4')}
             aria-pressed={previewMode === 'a4'}
-            className={`px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
+            className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
               previewMode === 'a4'
                 ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
@@ -70,7 +70,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             type="button"
             onClick={() => onMathModeToggle('mathml')}
             aria-pressed={mathMode === 'mathml'}
-            className={`px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
+            className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
               mathMode === 'mathml'
                 ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
@@ -83,7 +83,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             type="button"
             onClick={() => onMathModeToggle('svg')}
             aria-pressed={mathMode === 'svg'}
-            className={`px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
+            className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
               mathMode === 'svg'
                 ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
@@ -104,7 +104,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
               onClick={onToggleSyncScroll}
               aria-label={syncScroll ? '双向同步滚动：已开启' : '双向同步滚动：已暂停'}
               title={syncScroll ? '双向同步滚动：已开启' : '双向同步滚动：已暂停'}
-              className={`w-7 h-7 shrink-0 flex items-center justify-center rounded border transition-colors ${
+              className={`mf-button w-7 h-7 shrink-0 flex items-center justify-center rounded border transition-colors ${
                 syncScroll
                   ? 'bg-primary-surface-deep/80 text-primary-ink-highlight border border-primary-deep/60 shadow-xs'
                   : 'border-transparent text-neutral-500 hover:text-neutral-100 hover:bg-neutral-800'

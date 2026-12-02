@@ -500,7 +500,7 @@ export default function App() {
         {(recoveryCount > 0 || loadError) && (
           <p className="px-4 pb-2">
             <button
-              className="underline"
+              className="mf-button underline"
               onClick={() => {
                 reportAsync('storage-unreadable', downloadRecovery());
               }}
@@ -1669,7 +1669,7 @@ export default function App() {
         {!sidebarOpen && (
           <button
             onClick={handleToggleSidebar}
-            className="w-5 hover:w-7 h-full bg-neutral-900 border-r border-neutral-800 flex flex-col items-center justify-center gap-2 text-neutral-500 hover:text-primary-ink-highlight hover:bg-neutral-800 transition-all z-20 shrink-0 select-none cursor-pointer group"
+            className="mf-button w-5 hover:w-7 h-full bg-neutral-900 border-r border-neutral-800 flex flex-col items-center justify-center gap-2 text-neutral-500 hover:text-primary-ink-highlight hover:bg-neutral-800 transition-all z-20 shrink-0 select-none cursor-pointer group"
             title="侧边点击：展开大纲与文档工作区"
           >
             <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-primary-ink transition-transform group-hover:translate-x-0.5" />

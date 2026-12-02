@@ -101,7 +101,7 @@ export function ExportTargetStrip(props: {
         type="button"
         aria-label="向前查看目标"
         onClick={() => scroll(-1)}
-        className="flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+        className="mf-button flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
       >
         <ChevronLeft className="size-4" aria-hidden="true" />
       </button>
@@ -154,7 +154,7 @@ export function ExportTargetStrip(props: {
         type="button"
         aria-label="向后查看目标"
         onClick={() => scroll(1)}
-        className="flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+        className="mf-button flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
       >
         <ChevronRight className="size-4" aria-hidden="true" />
       </button>

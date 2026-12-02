@@ -92,6 +92,7 @@ it('pins the nodes of the lint chain so the tier cannot lose one silently', () =
     'check:commands',
     'check:vocabulary',
     'check:palette',
+    'check:buttons',
     'check:version',
   ]);
   // **oxlint 是链的最后一环** ✓ ⇒ ⇒ 它不是 `bun run` ⇒ ⇒ 上面那条抓不到它 ⇒ ⇒ 单独钉 ✓。

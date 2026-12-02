@@ -267,7 +267,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           ref={settingsButtonRef}
           type="button"
           onClick={() => setWidthMenuOpen(true)}
-          className="flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-neutral-800 bg-neutral-950 text-xs text-neutral-300 whitespace-nowrap"
+          className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-neutral-800 bg-neutral-950 text-xs text-neutral-300 whitespace-nowrap"
           aria-haspopup="dialog"
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />

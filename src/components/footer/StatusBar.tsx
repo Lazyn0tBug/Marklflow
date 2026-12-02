@@ -92,7 +92,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                   <button
                     type="button"
                     onClick={onRetrySync}
-                    className="underline text-neutral-300 hover:text-neutral-100"
+                    className="mf-button underline text-neutral-300 hover:text-neutral-100"
                   >
                     {SYNC_FAILURE_RETRY}
                   </button>

@@ -52,7 +52,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
                   }
                 }
               }}
-              className="flex items-center gap-2 px-3 h-full max-w-56 text-xs focus-visible:outline-2 focus-visible:outline-primary-ink focus-visible:-outline-offset-2"
+              className="mf-button flex items-center gap-2 px-3 h-full max-w-56 text-xs focus-visible:outline-2 focus-visible:outline-primary-ink focus-visible:-outline-offset-2"
             >
               <FileText aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">{tab.title || '未命名文档'}</span>
@@ -69,7 +69,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
               aria-label={'关闭 ' + tab.title}
               title="关闭标签页（不删除文档）"
               onClick={() => onClose(tab.id)}
-              className="mr-1 p-1.5 hover:bg-neutral-700 rounded focus-visible:outline-2 focus-visible:outline-primary-ink"
+              className="mf-button mr-1 p-1.5 hover:bg-neutral-700 rounded focus-visible:outline-2 focus-visible:outline-primary-ink"
             >
               <X aria-hidden="true" className="size-3.5" />
             </button>

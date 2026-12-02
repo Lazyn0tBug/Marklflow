@@ -221,7 +221,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
         <button
           id="roadmap-modal-close"
           onClick={onClose}
-          className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-100 hover:bg-neutral-800 transition-colors"
+          className="mf-button p-1.5 rounded-lg text-neutral-400 hover:text-neutral-100 hover:bg-neutral-800 transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
@@ -231,7 +231,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
       <div className="flex items-center gap-2 px-6 pt-3 border-b border-neutral-800 bg-neutral-900/60">
         <button
           onClick={() => setActiveTab('roadmap')}
-          className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+          className={`mf-button pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'roadmap'
               ? 'border-primary-bright text-primary-ink-highlight'
               : 'border-transparent text-neutral-400 hover:text-neutral-200'
@@ -242,7 +242,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
         </button>
         <button
           onClick={() => setActiveTab('audit')}
-          className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+          className={`mf-button pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'audit'
               ? 'border-primary-bright text-primary-ink-highlight'
               : 'border-transparent text-neutral-400 hover:text-neutral-200'
@@ -253,7 +253,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
         </button>
         <button
           onClick={() => setActiveTab('diagnostics')}
-          className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+          className={`mf-button pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'diagnostics'
               ? 'border-primary-bright text-primary-ink-highlight'
               : 'border-transparent text-neutral-400 hover:text-neutral-200'
@@ -379,7 +379,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
                 <button
                   onClick={runDiagnostics}
                   disabled={testing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary hover:bg-primary-bright text-white transition-colors disabled:opacity-50"
+                  className="mf-button flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary hover:bg-primary-bright text-white transition-colors disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
                   {testing ? '正在测试...' : '执行一键验证'}

@@ -129,7 +129,7 @@ const ToolbarButton: React.FC<ToolbarButtonProps> = ({
       onBlur={handleMouseLeave}
       disabled={disabled}
       aria-expanded={expanded}
-      className={`${className ?? 'w-7'} h-7 shrink-0 flex items-center justify-center rounded border border-transparent transition-colors ${getAccentStyles()}`}
+      className={`mf-button ${className ?? 'w-7'} h-7 shrink-0 flex items-center justify-center rounded border border-transparent transition-colors ${getAccentStyles()}`}
       aria-label={title}
     >
       {children}
@@ -481,7 +481,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
                 onInsertText('#### ', '', '四级标题');
                 setIsMoreHeadingsOpen(false);
               }}
-              className="w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
+              className="mf-button w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
             >
               <Heading4 className="w-3.5 h-3.5 text-primary-ink shrink-0" />
               <span className="flex-1 font-medium">四级标题</span>
@@ -493,7 +493,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
                 onInsertText('##### ', '', '五级标题');
                 setIsMoreHeadingsOpen(false);
               }}
-              className="w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
+              className="mf-button w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
             >
               <Heading5 className="w-3.5 h-3.5 text-primary-ink shrink-0" />
               <span className="flex-1 font-medium">五级标题</span>
@@ -505,7 +505,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
                 onInsertText('###### ', '', '六级标题');
                 setIsMoreHeadingsOpen(false);
               }}
-              className="w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
+              className="mf-button w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
             >
               <Heading6 className="w-3.5 h-3.5 text-primary-ink shrink-0" />
               <span className="flex-1 font-medium">六级标题</span>
@@ -555,7 +555,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
                         onInsertText(generateMarkdownTable(c, r));
                         setIsTablePickerOpen(false);
                       }}
-                      className={`w-5 h-5 rounded-sm border transition-all cursor-pointer ${
+                      className={`mf-button w-5 h-5 rounded-sm border transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-primary-bright/50 border-primary-ink scale-105'
                           : 'bg-neutral-800/70 border-neutral-700/60 hover:border-neutral-500'
@@ -575,7 +575,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
                     onInsertText(generateMarkdownTable(3, 3));
                     setIsTablePickerOpen(false);
                   }}
-                  className="px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition-colors cursor-pointer text-xs"
+                  className="mf-button px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition-colors cursor-pointer text-xs"
                 >
                   3×3 标准
                 </button>
@@ -585,7 +585,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
                     onInsertText(generateMarkdownTable(4, 4));
                     setIsTablePickerOpen(false);
                   }}
-                  className="px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition-colors cursor-pointer text-xs"
+                  className="mf-button px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition-colors cursor-pointer text-xs"
                 >
                   4×4 数据
                 </button>

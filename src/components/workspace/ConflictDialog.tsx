@@ -43,7 +43,7 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({displayName, onCh
         <button
           type="button"
           onClick={choose('overwrite')}
-          className="flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
+          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
         >
           <span className="font-medium">{CONFLICT_TEXTS.overwrite}</span>
           <span className="text-[0.625rem] text-neutral-400">{CONFLICT_TEXTS.overwriteHint}</span>
@@ -52,7 +52,7 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({displayName, onCh
         <button
           type="button"
           onClick={choose('reload')}
-          className="flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
+          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
         >
           <span className="font-medium">{CONFLICT_TEXTS.reload}</span>
           <span className="text-[0.625rem] text-amber-400">{CONFLICT_TEXTS.reloadHint}</span>
@@ -61,7 +61,7 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({displayName, onCh
         <button
           type="button"
           onClick={choose('cancel')}
-          className="flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
+          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
         >
           <span className="font-medium">{CONFLICT_TEXTS.cancel}</span>
           <span className="text-[0.625rem] text-neutral-400">{CONFLICT_TEXTS.cancelHint}</span>

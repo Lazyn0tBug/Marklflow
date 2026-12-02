@@ -65,7 +65,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
         onClick={onWriteBack}
         disabled={!view.writeBackEnabled}
         title={writeBackHint(view)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg border border-r-0 border-neutral-700/80 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-900 disabled:text-neutral-600"
+        className="mf-button flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg border border-r-0 border-neutral-700/80 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-900 disabled:text-neutral-600"
       >
         <Save className="w-3.5 h-3.5" />
         <span>{SAVE_CONTROL_TEXTS.writeBack}</span>
@@ -78,7 +78,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
         aria-haspopup="menu"
         aria-expanded={open}
         title={SAVE_CONTROL_TEXTS.writeBackHint}
-        className="flex items-center px-1.5 py-1.5 rounded-r-lg border border-neutral-700/80 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-900 disabled:text-neutral-600"
+        className="mf-button flex items-center px-1.5 py-1.5 rounded-r-lg border border-neutral-700/80 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-900 disabled:text-neutral-600"
       >
         <ChevronDown className="w-3.5 h-3.5" />
       </button>
@@ -97,7 +97,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
               onWriteBack();
             }}
             title={view.writeBackEnabled ? writeBackHint(view) : SAVE_CONTROL_TEXTS.noTargetHint}
-            className="flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-neutral-200 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:text-neutral-600 disabled:hover:bg-transparent"
+            className="mf-button flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-neutral-200 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:text-neutral-600 disabled:hover:bg-transparent"
           >
             <span>{SAVE_CONTROL_TEXTS.writeBackMenu}</span>
             {!view.writeBackEnabled ? (
@@ -114,7 +114,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
                 setOpen(false);
                 onSaveAs();
               }}
-              className="flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-neutral-200 hover:bg-neutral-800"
+              className="mf-button flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-neutral-200 hover:bg-neutral-800"
             >
               <span>{SAVE_CONTROL_TEXTS.saveAs}</span>
             </button>

@@ -93,7 +93,7 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
         onClick={onToggleAll}
         title={view.allExpanded ? '折叠全部大纲' : '展开全部大纲'}
         aria-label={view.allExpanded ? '折叠全部大纲' : '展开全部大纲'}
-        className="shrink-0 p-1 rounded text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
+        className="mf-button shrink-0 p-1 rounded text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
       >
         <ChevronsUpDown className="w-3.5 h-3.5" />
       </button>
@@ -123,7 +123,7 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
                   data-contains-active={marked ? 'true' : undefined}
                   aria-label={`${isCollapsed ? '展开' : '折叠'} ${item.text}（第 ${item.line} 行）`}
                   title={`${isCollapsed ? '展开' : '折叠'}：${item.text}`}
-                  className={`shrink-0 w-6 h-6 flex items-center justify-center rounded text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-ink ${
+                  className={`mf-button shrink-0 w-6 h-6 flex items-center justify-center rounded text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-ink ${
                     marked
                       ? 'text-primary-ink-highlight'
                       : 'text-neutral-500 hover:text-primary-ink-highlight'
@@ -150,7 +150,7 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
                 ref={isActive ? activeItemRef : row.entry ? entryItemRef : null}
                 onClick={() => onJump(item.id, item.line)}
                 style={{paddingLeft: '0.5rem'}}
-                className={`flex-1 min-w-0 text-left py-1.5 pr-2 rounded text-xs truncate transition-all flex items-center gap-1.5 ${
+                className={`mf-button flex-1 min-w-0 text-left py-1.5 pr-2 rounded text-xs truncate transition-all flex items-center gap-1.5 ${
                   isActive
                     ? 'text-primary-ink-current font-semibold'
                     : 'text-neutral-400 hover:text-primary-ink-highlight'
@@ -278,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           disabled={importBusy}
           onClick={onCreateDoc}
-          className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-primary/90 hover:bg-primary text-white text-xs font-medium transition-colors"
+          className="mf-button flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-primary/90 hover:bg-primary text-white text-xs font-medium transition-colors"
           title="创建新空白 Markdown 文档"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -290,7 +290,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             disabled={importBusy}
             aria-busy={importBusy}
             onClick={onOpenNative}
-            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium transition-colors"
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium transition-colors"
             title="打开本地文件（系统选择器）"
           >
             <FolderOpen className="w-3.5 h-3.5" />
@@ -301,7 +301,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             disabled={importBusy}
             aria-busy={importBusy}
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium transition-colors"
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium transition-colors"
             title="打开本地文件（浏览器选择器）：载入工作区副本"
           >
             <Upload className="w-3.5 h-3.5" />
@@ -314,7 +314,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="flex items-center border-b border-neutral-800 bg-neutral-950/60 p-1.5 gap-1">
         <button
           onClick={() => setActiveTab('docs')}
-          className={`flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
             activeTab === 'docs'
               ? 'bg-neutral-800 text-neutral-100 shadow-xs'
               : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/40'
@@ -325,7 +325,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
         <button
           onClick={() => setActiveTab('outline')}
-          className={`flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
             activeTab === 'outline'
               ? 'bg-neutral-800 text-neutral-100 shadow-xs'
               : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/40'
@@ -340,7 +340,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {onToggleCollapse && (
         <button
           onClick={onToggleCollapse}
-          className="absolute -right-3 top-1/2 -translate-y-1/2 w-3.5 h-10 bg-neutral-800 hover:bg-primary-deep text-neutral-400 hover:text-white border border-neutral-700/80 rounded-r flex items-center justify-center opacity-60 hover:opacity-100 transition-all z-20 shadow-md group cursor-pointer"
+          className="mf-button absolute -right-3 top-1/2 -translate-y-1/2 w-3.5 h-10 bg-neutral-800 hover:bg-primary-deep text-neutral-400 hover:text-white border border-neutral-700/80 rounded-r flex items-center justify-center opacity-60 hover:opacity-100 transition-all z-20 shadow-md group cursor-pointer"
           title="点击侧边：收起侧边栏"
         >
           <ChevronLeft className="w-3 h-3 group-hover:scale-125 transition-transform" />
@@ -358,7 +358,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   disabled={importBusy}
                   aria-busy={importBusy}
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center justify-center gap-1 py-1.5 px-2.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs transition-colors"
+                  className="mf-button flex items-center justify-center gap-1 py-1.5 px-2.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs transition-colors"
                   title="导入含自包含载荷的可编辑 .html"
                 >
                   <Upload className="w-3.5 h-3.5" />
@@ -418,7 +418,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         // **确认在应用层的对话框里问** ✓ ⇒ ⇒ 不靠宿主的 confirm ✓。
                         onDeleteDoc(doc.id);
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-neutral-500 hover:text-red-400 rounded transition-all"
+                      className="mf-button opacity-0 group-hover:opacity-100 p-1 text-neutral-500 hover:text-red-400 rounded transition-all"
                       title="删除文档"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
