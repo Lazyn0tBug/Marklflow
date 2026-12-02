@@ -69,8 +69,9 @@ it('对话框接到提示器上，点了就落到那个答案上', async () => {
     await act(async () => {
       answer = prompt!.ask(request) as Promise<string>;
     });
-    expect(host.querySelector('[role="dialog"]')).toBeTruthy();
-    const cancel = [...host.querySelectorAll('button')].find((node) =>
+    // **对话框走的是共用的外壳** ✓ ⇒ ⇒ 外壳把它挂在 body 上 ✓ ⇒ ⇒ ⇒④
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    const cancel = [...document.querySelectorAll('button')].find((node) =>
       node.textContent?.includes(CONFLICT_TEXTS.cancel),
     )!;
     await act(async () => {
@@ -78,7 +79,7 @@ it('对话框接到提示器上，点了就落到那个答案上', async () => {
     });
     expect(await answer!).toBe('cancel');
     // **答完对话框就走了** ✓ ⇒ ⇒ **不留一道没答的题** ✓。
-    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     host.remove();

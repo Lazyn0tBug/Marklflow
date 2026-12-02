@@ -13,6 +13,8 @@ import {cn} from '../../lib/utils';
 export interface DialogShellProps {
   /** 无障碍名由哪个标题给出 ✓ ⇒ ⇒ ⇒④ */
   titleId: string;
+  /** 说明由哪一段给出 ✓ ⇒ ⇒ 没有就不给 ✓ ⇒ ⇒ ⇒④ */
+  descriptionId?: string | undefined;
   /** 打开就落在哪一处 ✓ ⇒ ⇒ 给选择器 ✓ ⇒ ⇒ 没有就落面板里第一个 ✓ ⇒ ⇒ ⇒④ */
   initialFocus?: string | undefined;
   /** 关掉 ✓ ⇒ ⇒ ⇒④ */
@@ -110,6 +112,7 @@ export function DialogShell(props: DialogShellProps): React.ReactElement {
         role="dialog"
         aria-modal="true"
         aria-labelledby={props.titleId}
+        aria-describedby={props.descriptionId}
         aria-owns={coordinatedRegionId}
         className={cn(
           'rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-100 shadow-2xl',

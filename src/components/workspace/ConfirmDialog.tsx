@@ -35,6 +35,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   return (
     <DialogShell
       titleId="confirm-dialog-title"
+      descriptionId="confirm-dialog-description"
       initialFocus="#confirm-dialog-cancel"
       onClose={onCancel}
       className="w-full max-w-md p-5"
