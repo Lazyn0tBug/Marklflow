@@ -4,6 +4,7 @@
  */
 
 import React, {useState} from 'react';
+import {Button} from '../controls/Button';
 import {DialogShell} from '../controls/Dialog';
 import {version as APP_VERSION} from '../../../package.json';
 import {CheckCircle2, ShieldCheck, Flag, Sparkles, X, RefreshCw} from 'lucide-react';
@@ -404,12 +405,9 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
       {/* Modal Footer */}
       <div className="flex items-center justify-between px-6 py-3 border-t border-neutral-800 bg-neutral-950/60 text-xs text-neutral-400">
         <div>MarkFlow V{APP_VERSION} 审查状态：审查中 · 尚未作出 1.0 放行结论</div>
-        <button
-          onClick={onClose}
-          className="px-4 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors"
-        >
+        <Button variant="secondary" size="md" onClick={onClose}>
           返回工作台
-        </button>
+        </Button>
       </div>
     </DialogShell>
   );
