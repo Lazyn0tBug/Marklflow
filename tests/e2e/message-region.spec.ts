@@ -212,7 +212,7 @@ for (const width of [1600, 800]) {
     const layers = await region.evaluate((element) => ({
       body: element.parentElement === document.body,
       z: Number(getComputedStyle(element).zIndex),
-      overlay: Number(getComputedStyle(document.querySelector('[data-export-overlay]')!).zIndex),
+      overlay: Number(getComputedStyle(document.querySelector('#export-overlay')!).zIndex),
     }));
     expect(layers.body).toBe(true);
     expect(layers.z).toBeGreaterThan(layers.overlay);
