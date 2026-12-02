@@ -175,6 +175,8 @@ export function interpolate(
 export interface ScrollPlacement {
   top: number;
   line: number | null;
+  /** **放下它时，这个面板的用户动作序号** ✓ ⇒ ⇒ ⇒④ */
+  userAction?: number;
 }
 
 /** Read current geometry instead of caching stale positions across widths, fonts or pagination mounts. */

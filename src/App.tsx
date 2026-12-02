@@ -9,7 +9,7 @@ import {ChevronRight} from 'lucide-react';
 import {Button} from './components/controls/Button';
 import {TopBar} from './components/header/TopBar';
 import {Sidebar} from './components/workspace/Sidebar';
-import {Editor} from './components/editor/Editor';
+import {Editor, type EditorHandle} from './components/editor/Editor';
 import {ReadingPreview} from './components/preview/ReadingPreview';
 import {PagedPreview} from './components/preview/PagedPreview';
 import {HtmlToolbar} from './components/preview/HtmlToolbar';
@@ -101,7 +101,6 @@ import {
   editorGeometry,
   editorLineAt,
   editorTopAt,
-  setEditorAnchor,
   sourceAnchorAt,
   sourceAnchorTop,
   previewSourcePoints,
@@ -109,6 +108,7 @@ import {
   type EditorGeometry,
   type ScrollPlacement,
 } from './components/workspace/sourceScroll';
+import type {ScrollOrigin} from './application/sync/scrollCoordinator';
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -337,6 +337,8 @@ export default function App() {
   const [syncScroll, setSyncScroll] = useState<boolean>(true);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const editorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  /** **编辑器对外的把手** ✓ ⇒ ⇒ 滚动位置归编辑器所有 ✓ ⇒ ⇒ ⇒④ */
+  const editorHandleRef = useRef<EditorHandle | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const workbenchObserver = useRef<ResizeObserver | null>(null);
   /**
@@ -388,6 +390,10 @@ export default function App() {
   // 状态是应用上次对这个面板做过的一次放置，记两样：
   //   位置——应用自己设的，浏览器会原样报回来，等值比较即可判身份；
   //   行——这次放置对应哪一行（内容坐标），是同步的落点。
+  /** **用户动作的全局序号** ✓ ⇒ ⇒ 谁新谁旧靠它 ✓ ⇒ ⇒ ⇒④ */
+  const actionSeq = useRef(0);
+  /** **每个面板最近一次用户动作的序号** ✓ ⇒ ⇒ ⇒④ */
+  const userAction = useRef<{editor: number; preview: number}>({editor: 0, preview: 0});
   const placements = useRef<{editor: ScrollPlacement | null; preview: ScrollPlacement | null}>({
     editor: null,
     preview: null,
@@ -399,16 +405,19 @@ export default function App() {
     line: number | null,
   ) => {
     const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
-    placements.current[pane] = {top: clamped, line};
+    placements.current[pane] = {top: clamped, line, userAction: userAction.current[pane]};
     /*
-     * **应用放下的位置就是编辑器现在该在的地方** ✓ ⇒ ⇒ 锚点跟着它走 ✓ ⇒ ⇒ ⇒④
+     * **滚动位置归编辑器所有** ✓ ⇒ ⇒ 应用发请求 ✓ ⇒ ⇒ 编辑器自己写 ✓ ⇒ ⇒
+     * ⇒ ⇒ **同时更新锚点** ✓ ⇒ ⇒ 谁挪了滚动谁改它 ✓ ⇒ ⇒ ⇒④
      *
-     * **不写锚点会怎样** ✓ ⇒ ⇒ 锚点只听得见滚动事件 ✓ ⇒ ⇒ 那一帧还没到 ✓ ⇒ ⇒
-     * ⇒ ⇒ 这一帧里布局变了 ⇒ ⇒ 编辑器按**旧锚点**贴回去 ✓ ⇒ ⇒
+     * **为什么不再由应用写** ✓ ⇒ ⇒ 应用写完，编辑器那边还是旧的 ✓ ⇒ ⇒
+     * ⇒ ⇒ 那一帧里几何变了 ⇒ ⇒ 编辑器按**旧锚点**贴回去 ✓ ⇒ ⇒
      * ⇒ ⇒ **把应用刚放下的位置撤掉** ✓ ⇒ ⇒ ⇒④
      */
-    if (pane === 'editor' && el instanceof HTMLTextAreaElement)
-      setEditorAnchor(el, sourceAnchorAt(clamped, editorGeometry(el)));
+    if (pane === 'editor') {
+      editorHandleRef.current?.place(top);
+      return;
+    }
     el.scrollTop = clamped;
   };
   // 事件的位置与记忆的位置一致 ⇒ 这是应用自己造成的，忽略它：往返因此精确，不漂。
@@ -430,9 +439,15 @@ export default function App() {
    * **判据是位置** ✓ ⇒ ⇒ 应用自己放的位置会原样报回来 ✓ ⇒ ⇒ 对不上就是用户挪的 ✓ ⇒ ⇒ ⇒④
    * **用户那次滚动若已被处理，记忆早已作废** ✓ ⇒ ⇒ 这时判据放行 ✓ ⇒ ⇒ 两边不打架 ✓ ⇒ ⇒ ⇒④
    */
-  const userMoved = (el: HTMLElement, pane: 'editor' | 'preview') => {
+  const userMoved = (el: HTMLElement, pane: 'editor' | 'preview', sourceAction: number) => {
     const placed = placements.current[pane];
-    return placed !== null && Math.abs(placed.top - el.scrollTop) >= 1;
+    if (!placed) return false;
+    // **这个面板刚有更新的用户动作** ✓ ⇒ ⇒ 用户那一下更新 ⇒ ⇒ 这次放置作废 ✓ ⇒ ⇒ ⇒④
+    if (userAction.current[pane] > sourceAction) return true;
+    // **这次放置之后，这个面板的用户滚动还没上报** ✓ ⇒ ⇒ 它的现场位置是用户挪的 ✓ ⇒ ⇒ ⇒④
+    // ⇒ ⇒ 那一下还没派发 ⇒ ⇒ 这次放置会把它抹掉 ⇒ ⇒ ⇒④
+    if (Math.abs(placed.top - el.scrollTop) < 1) return false;
+    return userAction.current[pane] === placed.userAction;
   };
 
   const pendingSaves = useRef(
@@ -1384,20 +1399,27 @@ export default function App() {
     if (previewView.state === 'ready' && previewContainerRef.current) positionPreview(target);
     else pendingPreviewLine.current = {documentId: currentDoc.id, line: target};
   };
-  const handleEditorScroll = (_ratio: number, top: number) => {
+  const handleEditorScroll = (report: {origin: ScrollOrigin; ratio: number; top: number}) => {
     const editor = editorTextareaRef.current;
     if (!editor || !currentDoc) return;
+    const top = report.top;
     const geometry = editorGeometry(editor);
     lastEditorGeometry.current = geometry;
     tabEditorGeometry.current.set(currentDoc.id, geometry);
-    if (isOwnScroll('editor', top)) return;
+    /*
+     * **程序写的滚动不得成为反向同步源** ✓ ⇒ ⇒ 编辑器自己知道那一下是谁写的 ✓ ⇒ ⇒ ⇒④
+     * **这里不用再比对位置** ✓ ⇒ ⇒ 位置比对是猜 ✓ ⇒ ⇒ 猜错就是吞掉用户的滚动 ✓ ⇒ ⇒ ⇒④
+     */
+    if (report.origin !== 'user') return;
+    const action = ++actionSeq.current;
+    userAction.current.editor = action;
     const startLine = editorLineAt(top, geometry);
     highlightLine(editorLineAt(top + editor.clientHeight / 2, geometry));
     if (!syncScroll || previewView.state !== 'ready') return;
     const view = previewContainerRef.current;
     if (!view) return;
     // **用户刚在预览上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
-    if (userMoved(view, 'preview')) return;
+    if (userMoved(view, 'preview', action)) return;
     const max = editor.scrollHeight - editor.clientHeight;
     if (top <= 2) syncPosition(view, 'preview', 0, 1);
     else if (max > 0 && top >= max - 3)
@@ -1408,6 +1430,8 @@ export default function App() {
     const view = previewContainerRef.current;
     if (!view || !currentDoc) return;
     if (isOwnScroll('preview', top)) return;
+    const action = ++actionSeq.current;
+    userAction.current.preview = action;
     /*
      * **预览的重渲染还没完 ⇒ ⇒ 这一档的映射对不上 ⇒ ⇒ 暂停双向同步** ✓ ⇒ ⇒ ⇒④
      *
@@ -1434,7 +1458,7 @@ export default function App() {
       return;
     }
     // **用户刚在编辑器上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
-    if (userMoved(editor, 'editor')) return;
+    if (userMoved(editor, 'editor', action)) return;
     const max = view.scrollHeight - view.clientHeight;
     if (top <= 2) syncPosition(editor, 'editor', 0, 1);
     else if (max > 0 && top >= max - 3)
@@ -1755,6 +1779,7 @@ export default function App() {
                     canUndo={currentSession?.canUndo ?? false}
                     canRedo={currentSession?.canRedo ?? false}
                     textareaRef={editorTextareaRef}
+                    handleRef={editorHandleRef}
                     onScroll={handleEditorScroll}
                     maxWidth={contentMaxWidth}
                   />

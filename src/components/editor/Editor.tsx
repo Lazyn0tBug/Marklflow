@@ -4,7 +4,7 @@
  * 支持与 HTML 渲染视窗双向精准同步滚动与联动锁保护
  */
 
-import React, {useRef, useLayoutEffect, useState} from 'react';
+import React, {useRef, useLayoutEffect, useImperativeHandle, useState} from 'react';
 import {
   clearEditorAnchor,
   editorAnchor,
@@ -17,6 +17,20 @@ import {
   type EditorGeometry,
 } from '../workspace/sourceScroll';
 import {generateMarkdownTable} from '../../core/parse/markdown';
+import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
+
+/**
+ * **编辑器对外的把手** ✓ ⇒⇒ 应用要挪编辑器时用它 ✓ ⇒⇒ ⇒④
+ *
+ * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒ 同时更新锚点 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒ ⇒④
+ */
+export interface EditorHandle {
+  /** **放到哪个像素** ✓ ⇒⇒ 自己算、自己写、同时更新锚点 ✓ ⇒⇒ ⇒④ */
+  place(top: number): void;
+  /** **用户挪过我吗** ✓ ⇒⇒ 组件自己知道上次放在哪 ✓ ⇒⇒ ⇒④ */
+  movedByUser(): boolean;
+}
 
 interface EditorProps {
   sessionId?: string;
@@ -28,7 +42,9 @@ interface EditorProps {
   canUndo?: boolean;
   canRedo?: boolean;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
-  onScroll?: (ratio: number, scrollTop: number) => void;
+  handleRef?: React.RefObject<EditorHandle | null>;
+  /** **这次滚动是谁的** ✓ ⇒⇒ 程序写的**不得成为反向同步源** ✓ ⇒⇒ ⇒④ */
+  onScroll?: (report: {origin: ScrollOrigin; ratio: number; top: number}) => void;
   maxWidth?: number | 'full';
 }
 
@@ -40,6 +56,7 @@ export const Editor: React.FC<EditorProps> = ({
   onUndo,
   onRedo,
   textareaRef: externalTextareaRef,
+  handleRef,
   onScroll,
   maxWidth = 1024,
 }) => {
@@ -89,7 +106,12 @@ export const Editor: React.FC<EditorProps> = ({
          * ⇒ ⇒ 一定是**当前该在的地方** ✓ ⇒ ⇒ ⇒④
          */
         const anchor = editorAnchor(textarea);
-        if (anchor) textarea.scrollTop = sourceAnchorTop(anchor, geometry);
+        if (anchor) {
+          // **这一下也是程序写的** ✓ ⇒⇒ 不是用户又滚了一次 ✓ ⇒⇒ ⇒④
+          placement.current = sourceAnchorTop(anchor, geometry);
+          lastPlacement.current = placement.current;
+          textarea.scrollTop = placement.current;
+        }
       }
       lastLayout.current = {
         value,
@@ -136,18 +158,60 @@ export const Editor: React.FC<EditorProps> = ({
     refreshLayout.current();
   };
 
+  /*
+   * **应用放下的那一次滚动** ✓ ⇒⇒ 下一次滚动事件是**应用自己的** ✓ ⇒⇒ ⇒④
+   *
+   * **为什么记在这里** ✓ ⇒⇒ 只有组件知道自己写没写过 ✓ ⇒⇒ 应用不用比对位置来猜 ✓ ⇒⇒ ⇒④
+   */
+  const placement = useRef<number | null>(null);
+  const lastPlacement = useRef<number | null>(null);
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      movedByUser() {
+        const textarea = activeTextareaRef.current;
+        if (!textarea || lastPlacement.current === null) return false;
+        return Math.abs(lastPlacement.current - textarea.scrollTop) >= 1;
+      },
+      place(top: number) {
+        const textarea = activeTextareaRef.current;
+        if (!textarea) return;
+        const geometry = editorGeometry(textarea),
+          clamped = Math.max(0, Math.min(top, textarea.scrollHeight - textarea.clientHeight));
+        // **锚点跟着这次放置走** ✓ ⇒⇒ 谁挪了滚动谁改它 ✓ ⇒⇒ ⇒④
+        setEditorAnchor(textarea, sourceAnchorAt(clamped, geometry));
+        placement.current = clamped;
+        lastPlacement.current = clamped;
+        textarea.scrollTop = clamped;
+      },
+    }),
+    [activeTextareaRef],
+  );
+
   // 同步行号及向外通知编辑器滚动进度
   const handleScroll = () => {
     const textarea = activeTextareaRef.current;
     if (textarea && lineNumbersRef.current) {
       if (composing.current) return;
+      /*
+       * **这次滚动是谁的** ✓ ⇒⇒ 自己写的那一下 ⇒⇒ 程序写的 ✓ ⇒⇒ 不作同步源 ✓ ⇒⇒ ⇒④
+       * **别的一律算用户的** ✓ ⇒⇒ 拖滚动条、滚轮、键盘都算 ✓ ⇒⇒ ⇒④
+       */
+      const mine =
+        placement.current !== null && Math.abs(placement.current - textarea.scrollTop) < 1;
+      const origin: ScrollOrigin = mine ? 'app' : 'user';
+      placement.current = null;
       const geometry = editorGeometry(textarea),
         layout = lastLayout.current;
       if (layout && layout.geometry !== geometry) {
         if (directScroll.current) {
           setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));
           const max = textarea.scrollHeight - textarea.clientHeight;
-          onScroll?.(max > 0 ? textarea.scrollTop / max : 0, textarea.scrollTop);
+          onScroll?.({
+            origin,
+            ratio: max > 0 ? textarea.scrollTop / max : 0,
+            top: textarea.scrollTop,
+          });
         }
         refreshLayout.current();
         return;
@@ -157,7 +221,7 @@ export const Editor: React.FC<EditorProps> = ({
       if (onScroll) {
         const maxScroll = textarea.scrollHeight - textarea.clientHeight;
         const ratio = maxScroll > 0 ? textarea.scrollTop / maxScroll : 0;
-        onScroll(ratio, textarea.scrollTop);
+        onScroll({origin, ratio, top: textarea.scrollTop});
       }
     }
   };

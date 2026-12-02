@@ -91,6 +91,8 @@ async function editorLine(page: Page) {
 test('synchronizes mapped paragraphs and long code, and highlights the editor center chapter', async ({
   page,
 }) => {
+  const logs: string[] = [];
+  page.on('console', (m) => logs.push(m.text()));
   await boot(page);
   const line = lineOf('Paragraph 4_5');
   await editorAt(page, line);
@@ -121,7 +123,12 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
     .toBeLessThan(-100);
   const reverse = lineOf('Paragraph 2_6');
   await previewAt(page, reverse);
-  await expect.poll(async () => Math.abs((await editorLine(page)) - reverse)).toBeLessThan(1.1);
+  try {
+    await expect.poll(async () => Math.abs((await editorLine(page)) - reverse)).toBeLessThan(1.1);
+  } catch (error) {
+    console.log('LOGS\n' + logs.slice(-25).join('\n'));
+    throw error;
+  }
   await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
   const before = await page.locator('textarea').evaluate((el) => el.scrollTop);
   await previewAt(page, lineOf('Paragraph 5_3'));
