@@ -6,6 +6,7 @@
 
 import {useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect, useId} from 'react';
 import {ChevronRight} from 'lucide-react';
+import {Button} from './components/controls/Button';
 import {TopBar} from './components/header/TopBar';
 import {Sidebar} from './components/workspace/Sidebar';
 import {Editor} from './components/editor/Editor';
@@ -1547,12 +1548,9 @@ export default function App() {
             />
             <main className="flex-1 flex flex-col items-center justify-center gap-4">
               <p>选择文档以打开标签页，或新建文档。</p>
-              <button
-                onClick={handleCreateDoc}
-                className="px-4 py-2 rounded bg-primary-deep text-white"
-              >
+              <Button variant="primary" size="md" onClick={handleCreateDoc}>
                 新建独立文档
-              </button>
+              </Button>
             </main>
           </div>
         ) : (
