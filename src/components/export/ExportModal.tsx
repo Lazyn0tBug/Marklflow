@@ -23,6 +23,7 @@ import {openPageCall} from '../../core/platform/callSpan';
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {X, Download, FileCode, FileText, FileType, Globe, Image, Images} from 'lucide-react';
+import {Button} from '../controls/Button';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
 import {DocumentRecord} from '../../core/model/document';
@@ -572,13 +573,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </p>
             </div>
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => closeRef.current()}
             aria-label="关闭导出窗口"
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-100 hover:bg-neutral-800 transition-colors"
           >
             <X className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         {/* Content */}
@@ -709,26 +711,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             允许联网收集文档外部图片（受 CORS 限制）
           </label>
           <div className="flex items-center justify-end gap-2.5">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
+              className="shrink-0"
               onClick={() => closeRef.current()}
-              className="shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-medium bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors"
             >
               关闭
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="primary"
+              size="lg"
               onClick={handleExport}
               disabled={
                 reviewing
                   ? docxBlocked || !allowSourceFallback
                   : isExporting || (selectedFormat === 'docx' && docxBlocked)
               }
-              className="flex items-center whitespace-nowrap gap-1.5 px-5 py-2 rounded-lg text-xs font-medium bg-primary hover:bg-primary-bright text-white transition-colors disabled:opacity-50 shadow-md shadow-primary-surface-deep/30"
             >
               <Download className="w-4 h-4" />
               {reviewing ? '确认并导出' : isExporting ? '正在生成...' : '立即导出并保存'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

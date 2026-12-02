@@ -1,4 +1,5 @@
 import React, {useEffect, useRef} from 'react';
+import {Button} from '../controls/Button';
 
 /**
  * 一次确认 ✓：**应用内的对话框** ✓ ⇒ ⇒ 不靠宿主的 `confirm` ✓ ⇒ ⇒
@@ -54,21 +55,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </p>
         {subject ? <p className="text-xs text-neutral-300 mb-4 wrap-anywhere">{subject}</p> : null}
         <div className="flex justify-end gap-2">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            className="rounded-lg border border-neutral-700 px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800"
-          >
+          <Button ref={cancelRef} variant="outline" size="sm" onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="rounded-lg border border-red-900/70 bg-red-950/40 px-3 py-2 text-xs text-red-200 hover:bg-red-900/40"
-          >
+          </Button>
+          <Button variant="danger" size="sm" onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
