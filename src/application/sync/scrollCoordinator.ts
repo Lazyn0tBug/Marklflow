@@ -1,13 +1,13 @@
 /**
  * **滚动同步的协调器** ✓ ⇒⇒ 纯模块 ✓ ⇒⇒ 只管规则 ✓ ⇒⇒ 不碰 DOM ✓ ⇒⇒ ⇒④
  *
- * **它管两件事** ✓ ⇒⇒ ① **用户意图序号** ✓ ⇒⇒ 用户每动一次就加一 ✓ ⇒⇒ ⇒④
- * ⇒⇒ ② **一次放置还作不作数** ✓ ⇒⇒ 派生之后用户又动了 ⇒⇒ 作废 ✓ ⇒⇒ ⇒④
+ * **它管三件事** ✓ ⇒⇒ ① 这次滚动是谁的（origin ✓）⇒⇒ ② 用户的最新一次动作是哪一号（意图序号 ✓）
+ * ⇒⇒ ③ 一次放置还作不作数 ✓ ⇒⇒ ⇒④
  *
  * **为什么要有它** ✓ ⇒⇒ 这些规则原先散在应用里，靠**比对滚动位置**来猜 ✓ ⇒⇒ ⇒④
  * ⇒⇒ 位置对不上时只能猜 ✓ ⇒⇒ 猜错就是用户的滚动被吞掉 ✓ ⇒⇒ ⇒④
  * ⇒⇒ 规则收在这里 ⇒⇒ 一处 ✓ ⇒⇒ 是纯函数 ⇒⇒ 可单测 ✓ ⇒⇒ ⇒④
- * ⇒⇒ 依据：总体设计 V0.2.10 §4.3.2「同步协调器记录……**用户意图序号**……新的真实用户操作接管」✓ ⇒⇒ ⇒④
+ * ⇒⇒ 依据：总体设计 V0.2.10 §4.3.2「同步协调器记录……**origin**……**用户意图序号**……新的真实用户操作接管」✓ ⇒⇒ ⇒④
  */
 
 /** 两个面板 ✓ ⇒⇒ 编辑器与阅读面 ✓ ⇒⇒ ⇒④ */
@@ -36,19 +36,25 @@ export interface ScrollCoordinator {
    *
    * **应用自己的放置不算** ✓ ⇒⇒ 它不是"用户又动了一次" ✓ ⇒⇒ ⇒④
    */
-  noteUserAction(): number;
+  noteUserAction(pane: ScrollPane): number;
   /**
-   * **派生一次放置** ✓ ⇒⇒ 带上当前的意图序号 ✓ ⇒⇒ ⇒④
+   * **记下一次放置** ✓ ⇒⇒ 放在哪个面板、哪个像素 ✓ ⇒⇒ ⇒④
    *
-   * **派生不等于执行** ✓ ⇒⇒ 执行前还要问一次作不作数 ✓ ⇒⇒ ⇒④
+   * **记的是应用自己放的** ✓ ⇒⇒ 别人的滚动不算放置 ✓ ⇒⇒ ⇒④
    */
-  request(pane: ScrollPane, line: number): ScrollRequest;
+  notePlacement(pane: ScrollPane, top: number): void;
   /**
-   * **这次放置还作数吗** ✓ ⇒⇒ 期间没有新的用户动作 ⇒⇒ 作数 ✓ ⇒⇒ ⇒④
+   * **这次放置还作数吗** ✓ ⇒⇒ ⇒④
    *
-   * **用户后来动了 ⇒⇒ 作废** ✓ ⇒⇒ 新的真实用户操作接管 ✓ ⇒⇒ ⇒④
+   * **作数的两种情形** ✓ ⇒⇒ ① 目标面板没有更新的用户动作 ✓ ⇒⇒ ② 目标面板还在应用放的位置上 ✓ ⇒⇒ ⇒④
+   * **作废的情形** ✓ ⇒⇒ 目标面板有**更新的用户动作**（用户那一下更新 ✓ ⇒⇒ 用户优先 ✓ ⇒⇒）
+   * ⇒⇒ 或者目标面板的位置已经**不是应用放的那个**（还没上报的用户滚动 ✓ ⇒⇒ 放下去会把它抹掉 ✓ ⇒⇒）⇒⇒ ⇒④
+   *
+   * @param pane 放在哪个面板 ✓
+   * @param action 派生这次放置的那次用户动作 ✓
+   * @param liveTop 那个面板现在的像素 ✓
    */
-  accepts(request: ScrollRequest): boolean;
+  accepts(pane: ScrollPane, action: number, liveTop: number): boolean;
   /** **当前的意图序号** ✓ ⇒⇒ ⇒④ */
   readonly intent: number;
 }
@@ -56,16 +62,29 @@ export interface ScrollCoordinator {
 /** 造一个协调器 ✓ ⇒⇒ 序号从零起 ✓ ⇒⇒ ⇒④ */
 export function createScrollCoordinator(): ScrollCoordinator {
   let intent = 0;
+  const userAction: Record<ScrollPane, number> = {editor: 0, preview: 0};
+  const placements: Record<ScrollPane, {top: number; userAction: number} | null> = {
+    editor: null,
+    preview: null,
+  };
   return {
-    noteUserAction() {
+    noteUserAction(pane: ScrollPane): number {
       intent += 1;
+      userAction[pane] = intent;
       return intent;
     },
-    request(pane: ScrollPane, line: number): ScrollRequest {
-      return {pane, line, intent};
+    notePlacement(pane: ScrollPane, top: number): void {
+      placements[pane] = {top, userAction: userAction[pane]};
     },
-    accepts(request: ScrollRequest): boolean {
-      return request.intent === intent;
+    accepts(pane: ScrollPane, action: number, liveTop: number): boolean {
+      const placed = placements[pane];
+      if (!placed) return true;
+      // **目标面板有更新的用户动作** ✓ ⇒⇒ 用户那一下更新 ⇒⇒ 这次放置作废 ✓ ⇒⇒ ⇒④
+      if (userAction[pane] > action) return false;
+      // **目标面板还在应用放的位置上** ✓ ⇒⇒ 这次放置作数 ✓ ⇒⇒ ⇒④
+      if (Math.abs(placed.top - liveTop) < 1) return true;
+      // **位置对不上 ⇒⇒ 是还没上报的用户滚动** ✓ ⇒⇒ 放下去会把它抹掉 ⇒⇒ 这次放置作废 ✓ ⇒⇒ ⇒④
+      return userAction[pane] !== placed.userAction;
     },
     get intent() {
       return intent;

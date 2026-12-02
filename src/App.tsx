@@ -106,9 +106,10 @@ import {
   previewSourcePoints,
   interpolate,
   type EditorGeometry,
+  type ScrollHandle,
   type ScrollPlacement,
 } from './components/workspace/sourceScroll';
-import type {ScrollOrigin} from './application/sync/scrollCoordinator';
+import {createScrollCoordinator, type ScrollOrigin} from './application/sync/scrollCoordinator';
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -339,6 +340,8 @@ export default function App() {
   const editorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   /** **编辑器对外的把手** ✓ ⇒ ⇒ 滚动位置归编辑器所有 ✓ ⇒ ⇒ ⇒④ */
   const editorHandleRef = useRef<EditorHandle | null>(null);
+  /** **预览对外的把手** ✓ ⇒ ⇒ 滚动位置归预览所有 ✓ ⇒ ⇒ ⇒④ */
+  const previewHandleRef = useRef<ScrollHandle | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const workbenchObserver = useRef<ResizeObserver | null>(null);
   /**
@@ -390,10 +393,8 @@ export default function App() {
   // 状态是应用上次对这个面板做过的一次放置，记两样：
   //   位置——应用自己设的，浏览器会原样报回来，等值比较即可判身份；
   //   行——这次放置对应哪一行（内容坐标），是同步的落点。
-  /** **用户动作的全局序号** ✓ ⇒ ⇒ 谁新谁旧靠它 ✓ ⇒ ⇒ ⇒④ */
-  const actionSeq = useRef(0);
-  /** **每个面板最近一次用户动作的序号** ✓ ⇒ ⇒ ⇒④ */
-  const userAction = useRef<{editor: number; preview: number}>({editor: 0, preview: 0});
+  /** **同步的规则** ✓ ⇒ ⇒ 收在协调器里 ✓ ⇒ ⇒ ⇒④ */
+  const coordinator = useRef(createScrollCoordinator()).current;
   const placements = useRef<{editor: ScrollPlacement | null; preview: ScrollPlacement | null}>({
     editor: null,
     preview: null,
@@ -405,7 +406,8 @@ export default function App() {
     line: number | null,
   ) => {
     const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
-    placements.current[pane] = {top: clamped, line, userAction: userAction.current[pane]};
+    placements.current[pane] = {top: clamped, line};
+    coordinator.notePlacement(pane, clamped);
     /*
      * **滚动位置归编辑器所有** ✓ ⇒ ⇒ 应用发请求 ✓ ⇒ ⇒ 编辑器自己写 ✓ ⇒ ⇒
      * ⇒ ⇒ **同时更新锚点** ✓ ⇒ ⇒ 谁挪了滚动谁改它 ✓ ⇒ ⇒ ⇒④
@@ -418,16 +420,7 @@ export default function App() {
       editorHandleRef.current?.place(top);
       return;
     }
-    el.scrollTop = clamped;
-  };
-  // 事件的位置与记忆的位置一致 ⇒ 这是应用自己造成的，忽略它：往返因此精确，不漂。
-  // 匹配时不消费记忆：同一次程序化滚动可能带来两个事件。位置对不上时记忆作废。
-  const isOwnScroll = (pane: 'editor' | 'preview', top: number) => {
-    const placed = placements.current[pane];
-    if (!placed) return false;
-    if (Math.abs(placed.top - top) < 1) return true;
-    placements.current[pane] = null;
-    return false;
+    previewHandleRef.current?.place(top);
   };
   /*
    * **这个面板被用户挪过 ⇒ ⇒ 应用这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
@@ -439,16 +432,8 @@ export default function App() {
    * **判据是位置** ✓ ⇒ ⇒ 应用自己放的位置会原样报回来 ✓ ⇒ ⇒ 对不上就是用户挪的 ✓ ⇒ ⇒ ⇒④
    * **用户那次滚动若已被处理，记忆早已作废** ✓ ⇒ ⇒ 这时判据放行 ✓ ⇒ ⇒ 两边不打架 ✓ ⇒ ⇒ ⇒④
    */
-  const userMoved = (el: HTMLElement, pane: 'editor' | 'preview', sourceAction: number) => {
-    const placed = placements.current[pane];
-    if (!placed) return false;
-    // **这个面板刚有更新的用户动作** ✓ ⇒ ⇒ 用户那一下更新 ⇒ ⇒ 这次放置作废 ✓ ⇒ ⇒ ⇒④
-    if (userAction.current[pane] > sourceAction) return true;
-    // **这次放置之后，这个面板的用户滚动还没上报** ✓ ⇒ ⇒ 它的现场位置是用户挪的 ✓ ⇒ ⇒ ⇒④
-    // ⇒ ⇒ 那一下还没派发 ⇒ ⇒ 这次放置会把它抹掉 ⇒ ⇒ ⇒④
-    if (Math.abs(placed.top - el.scrollTop) < 1) return false;
-    return userAction.current[pane] === placed.userAction;
-  };
+  const userMoved = (el: HTMLElement, pane: 'editor' | 'preview', sourceAction: number) =>
+    !coordinator.accepts(pane, sourceAction, el.scrollTop);
 
   const pendingSaves = useRef(
     new Map<string, {timer: ReturnType<typeof setTimeout>; doc: DocumentRecord}>(),
@@ -1411,8 +1396,7 @@ export default function App() {
      * **这里不用再比对位置** ✓ ⇒ ⇒ 位置比对是猜 ✓ ⇒ ⇒ 猜错就是吞掉用户的滚动 ✓ ⇒ ⇒ ⇒④
      */
     if (report.origin !== 'user') return;
-    const action = ++actionSeq.current;
-    userAction.current.editor = action;
+    const action = coordinator.noteUserAction('editor');
     const startLine = editorLineAt(top, geometry);
     highlightLine(editorLineAt(top + editor.clientHeight / 2, geometry));
     if (!syncScroll || previewView.state !== 'ready') return;
@@ -1426,12 +1410,12 @@ export default function App() {
       syncPosition(view, 'preview', view.scrollHeight - view.clientHeight, totalLines);
     else positionPreview(startLine);
   };
-  const handlePreviewScroll = (_ratio: number, top: number) => {
+  const handlePreviewScroll = (report: {origin: ScrollOrigin; ratio: number; top: number}) => {
     const view = previewContainerRef.current;
     if (!view || !currentDoc) return;
-    if (isOwnScroll('preview', top)) return;
-    const action = ++actionSeq.current;
-    userAction.current.preview = action;
+    const top = report.top;
+    if (report.origin !== 'user') return;
+    const action = coordinator.noteUserAction('preview');
     /*
      * **预览的重渲染还没完 ⇒ ⇒ 这一档的映射对不上 ⇒ ⇒ 暂停双向同步** ✓ ⇒ ⇒ ⇒④
      *
@@ -1806,12 +1790,14 @@ export default function App() {
                       theme={currentDoc.theme}
                       maxWidth={contentMaxWidth}
                       containerRef={previewContainerRef}
+                      handleRef={previewHandleRef}
                       onScroll={handlePreviewScroll}
                     />
                   ) : (
                     <PagedPreview
                       view={previewView}
                       containerRef={previewContainerRef}
+                      handleRef={previewHandleRef}
                       onScroll={handlePreviewScroll}
                     />
                   )}

@@ -7,6 +7,7 @@
 import React, {useRef, useLayoutEffect, useImperativeHandle, useState} from 'react';
 import {
   clearEditorAnchor,
+  createScrollOwner,
   editorAnchor,
   editorGeometry,
   invalidateEditorGeometry,
@@ -15,6 +16,7 @@ import {
   sourceAnchorAt,
   sourceAnchorTop,
   type EditorGeometry,
+  type ScrollHandle,
 } from '../workspace/sourceScroll';
 import {generateMarkdownTable} from '../../core/parse/markdown';
 import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
@@ -25,12 +27,7 @@ import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
  * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒ 同时更新锚点 ✓ ⇒⇒ ⇒④
  * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒ ⇒④
  */
-export interface EditorHandle {
-  /** **放到哪个像素** ✓ ⇒⇒ 自己算、自己写、同时更新锚点 ✓ ⇒⇒ ⇒④ */
-  place(top: number): void;
-  /** **用户挪过我吗** ✓ ⇒⇒ 组件自己知道上次放在哪 ✓ ⇒⇒ ⇒④ */
-  movedByUser(): boolean;
-}
+export type EditorHandle = ScrollHandle;
 
 interface EditorProps {
   sessionId?: string;
@@ -108,9 +105,9 @@ export const Editor: React.FC<EditorProps> = ({
         const anchor = editorAnchor(textarea);
         if (anchor) {
           // **这一下也是程序写的** ✓ ⇒⇒ 不是用户又滚了一次 ✓ ⇒⇒ ⇒④
-          placement.current = sourceAnchorTop(anchor, geometry);
-          lastPlacement.current = placement.current;
-          textarea.scrollTop = placement.current;
+          const restored = sourceAnchorTop(anchor, geometry);
+          owner.notePlacement(restored);
+          textarea.scrollTop = restored;
         }
       }
       lastLayout.current = {
@@ -163,16 +160,10 @@ export const Editor: React.FC<EditorProps> = ({
    *
    * **为什么记在这里** ✓ ⇒⇒ 只有组件知道自己写没写过 ✓ ⇒⇒ 应用不用比对位置来猜 ✓ ⇒⇒ ⇒④
    */
-  const placement = useRef<number | null>(null);
-  const lastPlacement = useRef<number | null>(null);
+  const owner = useRef(createScrollOwner()).current;
   useImperativeHandle(
     handleRef,
     () => ({
-      movedByUser() {
-        const textarea = activeTextareaRef.current;
-        if (!textarea || lastPlacement.current === null) return false;
-        return Math.abs(lastPlacement.current - textarea.scrollTop) >= 1;
-      },
       place(top: number) {
         const textarea = activeTextareaRef.current;
         if (!textarea) return;
@@ -180,8 +171,7 @@ export const Editor: React.FC<EditorProps> = ({
           clamped = Math.max(0, Math.min(top, textarea.scrollHeight - textarea.clientHeight));
         // **锚点跟着这次放置走** ✓ ⇒⇒ 谁挪了滚动谁改它 ✓ ⇒⇒ ⇒④
         setEditorAnchor(textarea, sourceAnchorAt(clamped, geometry));
-        placement.current = clamped;
-        lastPlacement.current = clamped;
+        owner.notePlacement(clamped);
         textarea.scrollTop = clamped;
       },
     }),
@@ -197,10 +187,7 @@ export const Editor: React.FC<EditorProps> = ({
        * **这次滚动是谁的** ✓ ⇒⇒ 自己写的那一下 ⇒⇒ 程序写的 ✓ ⇒⇒ 不作同步源 ✓ ⇒⇒ ⇒④
        * **别的一律算用户的** ✓ ⇒⇒ 拖滚动条、滚轮、键盘都算 ✓ ⇒⇒ ⇒④
        */
-      const mine =
-        placement.current !== null && Math.abs(placement.current - textarea.scrollTop) < 1;
-      const origin: ScrollOrigin = mine ? 'app' : 'user';
-      placement.current = null;
+      const origin: ScrollOrigin = owner.originOf(textarea.scrollTop);
       const geometry = editorGeometry(textarea),
         layout = lastLayout.current;
       if (layout && layout.geometry !== geometry) {

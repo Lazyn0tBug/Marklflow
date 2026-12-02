@@ -4,7 +4,7 @@ import {createScrollCoordinator} from '../../src/application/sync/scrollCoordina
 /**
  * 滚动同步的协调器 ✓。
  *
- * **它只管规则** ✓ ⇒ ⇒ 意图序号 ✓ ⇒ ⇒ 一次放置作不作数 ✓ ⇒ ⇒ ⇒④
+ * **它只管规则** ✓ ⇒ ⇒ 用户动作的序号 ✓ ⇒ ⇒ 一次放置作不作数 ✓ ⇒ ⇒ ⇒④
  */
 
 it('刚造出来时意图序号是零', () => {
@@ -13,47 +13,54 @@ it('刚造出来时意图序号是零', () => {
 
 it('用户动一次，序号加一', () => {
   const coordinator = createScrollCoordinator();
-  expect(coordinator.noteUserAction()).toBe(1);
-  expect(coordinator.noteUserAction()).toBe(2);
+  expect(coordinator.noteUserAction('editor')).toBe(1);
+  expect(coordinator.noteUserAction('preview')).toBe(2);
   expect(coordinator.intent).toBe(2);
 });
 
-it('派生出来的放置带着当时的序号', () => {
+it('目标面板没有动过，这次放置作数', () => {
   const coordinator = createScrollCoordinator();
-  coordinator.noteUserAction();
-  const request = coordinator.request('editor', 75);
-  expect(request.pane).toBe('editor');
-  expect(request.line).toBe(75);
-  expect(request.intent).toBe(1);
+  const action = coordinator.noteUserAction('editor');
+  coordinator.notePlacement('preview', 800);
+  expect(coordinator.accepts('preview', action, 800)).toBe(true);
 });
 
-it('期间没有新的用户动作，这次放置作数', () => {
+it('目标面板有更新的用户动作，这次放置作废', () => {
   const coordinator = createScrollCoordinator();
-  coordinator.noteUserAction();
-  expect(coordinator.accepts(coordinator.request('preview', 75))).toBe(true);
+  const action = coordinator.noteUserAction('editor');
+  coordinator.notePlacement('preview', 800);
+  // 用户在预览上又动了一下 ⇒⇒ 那一下更新 ⇒⇒ 编辑器那次的放置作废 ✓
+  coordinator.noteUserAction('preview');
+  expect(coordinator.accepts('preview', action, 800)).toBe(false);
 });
 
-it('派生之后用户又动了，这次放置作废', () => {
+it('目标面板的位置对不上，是还没上报的用户滚动，这次放置作废', () => {
   const coordinator = createScrollCoordinator();
-  coordinator.noteUserAction();
-  const request = coordinator.request('preview', 75);
-  coordinator.noteUserAction();
-  expect(coordinator.accepts(request)).toBe(false);
+  const action = coordinator.noteUserAction('editor');
+  coordinator.notePlacement('preview', 800);
+  // 预览已经被用户挪到 1200，那一下还没派发 ⇒⇒ 放 800 会把它抹掉 ⇒⇒
+  expect(coordinator.accepts('preview', action, 1200)).toBe(false);
 });
 
-it('作废的是那一笔，不是后来的放置', () => {
+it('目标面板的用户滚动已经上报过，位置对不上也不作废', () => {
   const coordinator = createScrollCoordinator();
-  const stale = coordinator.request('preview', 75);
-  coordinator.noteUserAction();
-  expect(coordinator.accepts(stale)).toBe(false);
-  expect(coordinator.accepts(coordinator.request('preview', 75))).toBe(true);
+  const action = coordinator.noteUserAction('editor');
+  coordinator.notePlacement('preview', 800);
+  // 用户在预览上滚了 ⇒⇒ 已上报 ⇒⇒ 序号变了 ⇒⇒ 那一版规则按序号判 ⇒⇒
+  coordinator.noteUserAction('preview');
+  const later = coordinator.noteUserAction('editor');
+  expect(coordinator.accepts('preview', later, 1200)).toBe(true);
+});
+
+it('没有放置过，就没什么可被覆盖的', () => {
+  const coordinator = createScrollCoordinator();
+  const action = coordinator.noteUserAction('editor');
+  expect(coordinator.accepts('preview', action, 1200)).toBe(true);
 });
 
 it('应用自己的放置不推进意图序号', () => {
   const coordinator = createScrollCoordinator();
-  coordinator.noteUserAction();
-  // 应用写滚动位置时只报告来源，不算"用户又动了一次"。
-  const request = coordinator.request('preview', 75);
-  expect(coordinator.accepts(request)).toBe(true);
+  coordinator.noteUserAction('editor');
+  coordinator.notePlacement('preview', 800);
   expect(coordinator.intent).toBe(1);
 });

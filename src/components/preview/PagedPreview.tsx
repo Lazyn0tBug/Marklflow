@@ -1,14 +1,31 @@
-import React, {useRef} from 'react';
+import React, {useRef, useImperativeHandle} from 'react';
 import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
+import {createScrollOwner, type ScrollHandle} from '../workspace/sourceScroll';
+import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
 interface Props {
   view: PreviewView;
   containerRef?: React.RefObject<HTMLDivElement | null>;
-  onScroll?: (ratio: number, top: number) => void;
+  handleRef?: React.RefObject<ScrollHandle | null>;
+  onScroll?: (report: {origin: ScrollOrigin; ratio: number; top: number}) => void;
 }
 /** 分页显示消耗与流式显示同一份完整产物缓存 ✓。 */
-export function PagedPreview({view, containerRef, onScroll}: Props) {
+export function PagedPreview({view, containerRef, handleRef, onScroll}: Props) {
   const internal = useRef<HTMLDivElement>(null),
     pages = view.rendered;
+  const owner = useRef(createScrollOwner()).current;
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      place(top: number) {
+        const el = (containerRef ?? internal).current;
+        if (!el) return;
+        const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
+        owner.notePlacement(clamped);
+        el.scrollTop = clamped;
+      },
+    }),
+    [containerRef, internal, owner],
+  );
   return (
     <div
       ref={containerRef ?? internal}
@@ -20,7 +37,11 @@ export function PagedPreview({view, containerRef, onScroll}: Props) {
       aria-label="分页预览"
       onScroll={(event) => {
         const el = event.currentTarget;
-        onScroll?.(el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight), el.scrollTop);
+        onScroll?.({
+          origin: owner.originOf(el.scrollTop),
+          ratio: el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight),
+          top: el.scrollTop,
+        });
       }}
     >
       <p role="status" className="no-print text-xs text-neutral-300">

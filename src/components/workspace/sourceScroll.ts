@@ -1,5 +1,6 @@
 import {sourceLayout, sourceLineAt, sourceTopAt} from '../../core/model/sourceLayout';
 import type {SourceAnchor, SourceGeometry} from '../../core/model/sourceLayout';
+import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
 export {sourceAnchorAt, sourceAnchorTop} from '../../core/model/sourceLayout';
 /** Source-line coordinates shared by editor, flow and paginated presentation. */
 export interface SourcePoint {
@@ -27,6 +28,49 @@ export function invalidateEditorGeometry(editor: HTMLTextAreaElement): void {
  * ⇒⇒ **把应用刚放下的位置撤掉** ✓ ⇒⇒ ⇒④
  */
 const anchors = new WeakMap<HTMLTextAreaElement, SourceAnchor>();
+
+/**
+ * **滚动位置的主人** ✓ ⇒⇒ 自己写的位置自己知道 ✓ ⇒⇒ ⇒④
+ *
+ * **它回答两件事** ✓ ⇒⇒ 这次滚动**是谁的** ✓ ⇒⇒ 用户**挪过我吗** ✓ ⇒⇒ ⇒④
+ * **为什么要有它** ✓ ⇒⇒ 应用在别处比对位置 ⇒⇒ 那是猜 ✓ ⇒⇒ 猜错就是吞掉用户的滚动 ✓ ⇒⇒ ⇒④
+ */
+/** **挪动一个面板的把手** ✓ ⇒⇒ 自己写、自己记账 ✓ ⇒⇒ ⇒④ */
+export interface ScrollHandle {
+  /** **放到哪个像素** ✓ ⇒⇒ ⇒④ */
+  place(top: number): void;
+}
+
+export interface ScrollOwner {
+  /** **这次滚动是谁的** ✓ ⇒⇒ 自己刚写的那一下是**应用自己的** ✓ ⇒⇒ 别的是用户的 ✓ ⇒⇒ ⇒④ */
+  originOf(top: number): ScrollOrigin;
+  /** **用户挪过我吗** ✓ ⇒⇒ **还没上报的那一下才算** ✓ ⇒⇒ 已上报的 ⇒⇒ 那是旧消息 ✓ ⇒⇒ ⇒④ */
+  movedByUser(): boolean;
+  /** **记下这次放置** ✓ ⇒⇒ ⇒④ */
+  notePlacement(top: number): void;
+}
+
+/** 造一个滚动位置的主人 ✓ ⇒⇒ ⇒④ */
+export function createScrollOwner(): ScrollOwner {
+  let placement: number | null = null,
+    reported: number | null = null;
+  return {
+    originOf(top: number): ScrollOrigin {
+      const mine = placement !== null && Math.abs(placement - top) < 1;
+      placement = null;
+      reported = top;
+      return mine ? 'app' : 'user';
+    },
+    movedByUser(): boolean {
+      if (placement === null) return false;
+      if (reported !== null && Math.abs(reported - placement) < 1) return false;
+      return true;
+    },
+    notePlacement(top: number): void {
+      placement = top;
+    },
+  };
+}
 
 /** **读锚点** ✓ ⇒⇒ 没有就是没有 ✓ ⇒⇒ ⇒④ */
 export function editorAnchor(editor: HTMLTextAreaElement): SourceAnchor | undefined {
