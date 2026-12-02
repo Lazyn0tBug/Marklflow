@@ -5,6 +5,14 @@ import {ToggleGroup as ToggleGroupPrimitive} from 'radix-ui';
 
 import {toggleVariants} from './toggle';
 
+/**
+ * **单选组** ✓ ⇒ ⇒ **一组里只选中一个** ✓ ⇒ ⇒ ⇒④
+ *
+ * **模型**：一枚组 ✓ ⇒ ⇒ 组里几枚开关 ✓ ⇒ ⇒ 选中态由组给 ✓ ⇒ ⇒ ⇒④
+ * **不变量**：**整组只占一个 Tab 停靠点** ✓ ⇒ ⇒ 方向键在组内换选 ✓ ⇒ ⇒ ⇒④
+ * **出处**：shadcn/ui 的组实现（MIT ✓）+ Radix 的行为（`role="radiogroup"` ✓ `role="radio"` ✓ `aria-checked"` ✓）⇒ ⇒ **行为留着 ✓ 样式换成应用自己的** ✓ ⇒ ⇒ ⇒④
+ */
+
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
@@ -39,7 +47,7 @@ function ToggleGroup({
       data-orientation={orientation}
       style={{'--gap': spacing} as React.CSSProperties}
       className={cn(
-        'group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),0.625rem)] data-vertical:flex-col data-vertical:items-stretch',
+        'group/toggle-group flex w-fit flex-row items-center gap-2 rounded-lg data-vertical:flex-col data-vertical:items-stretch',
         className,
       )}
       {...props}
@@ -67,7 +75,7 @@ function ToggleGroupItem({
       data-size={context.size || size}
       data-spacing={context.spacing}
       className={cn(
-        'shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-lg group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-lg group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-lg group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-lg group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t',
+        'shrink-0 focus:z-10 focus-visible:z-10',
         toggleVariants({
           variant: context.variant || variant,
           size: context.size || size,

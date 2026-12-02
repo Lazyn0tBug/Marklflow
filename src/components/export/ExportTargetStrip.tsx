@@ -1,7 +1,7 @@
 import {useEffect, useRef} from 'react';
 import {ChevronLeft, ChevronRight, type LucideIcon} from 'lucide-react';
-import {Badge} from '../ui/badge';
-import {ToggleGroup, ToggleGroupItem} from '../ui/toggle-group';
+import {Badge} from '../controls/badge';
+import {ToggleGroup, ToggleGroupItem} from '../controls/toggle-group';
 import type {ExportTarget} from '../../application/exports/exportFile';
 
 /**
@@ -131,22 +131,20 @@ export function ExportTargetStrip(props: {
               // **焦点落到哪张卡 ⇒ ⇒ 哪张卡就是选中的** ✓ ⇒ ⇒ 这是单选组该有的样子 ✓ ⇒ ⇒ ⇒⇒
               onFocus={() => props.onChange(choice.id)}
               aria-label={choice.badge ? `${choice.full}（${choice.badge}）` : choice.full}
-              className="group/target relative h-[3.75rem] shrink-0 snap-center items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/70 px-3 text-left text-[0.8125rem] text-neutral-300 transition-colors hover:border-neutral-600 hover:bg-neutral-800/80 focus-visible:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400/40 disabled:pointer-events-none disabled:opacity-45 data-[state=on]:border-teal-500/80 data-[state=on]:bg-teal-500/10 data-[state=on]:text-neutral-100"
+              className="group/target relative h-[3.75rem] shrink-0 snap-center items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/70 px-3 text-left text-[0.8125rem] text-neutral-300 transition-colors hover:border-neutral-600 hover:bg-neutral-800/80 focus-visible:border-primary-ink focus-visible:ring-2 focus-visible:ring-primary-ink/40 disabled:pointer-events-none disabled:opacity-45 data-[state=on]:border-primary-bright/80 data-[state=on]:bg-primary-bright/10 data-[state=on]:text-neutral-100"
             >
               <choice.icon
-                className="size-4 shrink-0 text-neutral-500 group-data-[state=on]/target:text-teal-300"
+                className="size-4 shrink-0 text-neutral-500 group-data-[state=on]/target:text-primary-ink-highlight"
                 aria-hidden="true"
               />
               <span className="truncate">{choice.short}</span>
               <span
                 aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-full border border-neutral-600 group-data-[state=on]/target:border-teal-400 group-data-[state=on]/target:bg-teal-400"
+                className="size-2.5 shrink-0 rounded-full border border-neutral-600 group-data-[state=on]/target:border-primary-ink group-data-[state=on]/target:bg-primary-ink"
               />
               {choice.badge ? (
                 // **角标是浮在卡上的** ✓ ⇒ ⇒ 有没有它 ⇒ ⇒ **卡的主内容一样** ✓ ⇒ ⇒ ⇒⇒
-                <Badge className="absolute right-1.5 top-1 h-4 rounded-full bg-teal-900/70 px-1.5 text-[0.625rem] text-teal-300">
-                  {choice.badge}
-                </Badge>
+                <Badge className="absolute right-1.5 top-1 h-4 px-1.5">{choice.badge}</Badge>
               ) : null}
             </ToggleGroupItem>
           ))}

@@ -24,20 +24,22 @@
 
 主设计 §4.5.5：「**单一**低饱和青绿色作为主操作、焦点和当前选中强调」⇒ ⇒ 「单一」说的是**色相** ⇒ ⇒ 同一个色相可以有若干档 ⇒ ⇒ 档位要有**角色** ⇒ ⇒ ⇒⇒
 
-现状的 19 档按用途归成三个家族（值全部取自现有用法 ⇒ ⇒ **不新造颜色** ⇒ ⇒ 迁移不改像素 ⇒ ⇒ ⇒⇒）：
+现状的 19 档按用途归成三个家族（值全部**照抄 Tailwind v4 那一档的原文** ⇒ ⇒ **不新造颜色** ⇒ ⇒ ⇒④）：
 
-| 家族                                       | 角色 token                     | 值        | 现在的出处                                          |
-| ------------------------------------------ | ------------------------------ | --------- | --------------------------------------------------- |
-| **动作**（主操作）                         | `--color-primary`              | `#0d9488` | `bg-teal-600`、`border-teal-600`                    |
-|                                            | `--color-primary-hover`        | `#14b8a6` | `bg-teal-500`（悬停）                               |
-|                                            | `--color-primary-active`       | `#0f766e` | `border-teal-700`、`bg-teal-700`                    |
-| **墨**（深色面上的文字与图标，越突出越亮） | `--color-primary-ink`          | `#2dd4bf` | `text-teal-400`、`ring-teal-400`、`border-teal-400` |
-|                                            | `--color-primary-ink-hover`    | `#5eead4` | `text-teal-300`、`hover:text-teal-300`              |
-|                                            | `--color-primary-ink-active`   | `#99f6e4` | `text-teal-200`                                     |
-|                                            | `--color-primary-ink-bright`   | `#ccfbf1` | `text-teal-100`                                     |
-| **面**（强调底与边）                       | `--color-primary-surface`      | `#134e4a` | `bg-teal-900`、`bg-teal-500/10`                     |
-|                                            | `--color-primary-surface-deep` | `#042f2e` | `bg-teal-950`                                       |
-|                                            | `--color-primary-surface-edge` | `#115e59` | `border-teal-800`                                   |
+> **为什么照抄原文而不是写十六进制** ✓ ⇒ ⇒ Tailwind v4 的青绿是 oklch 写的 ✓ ⇒ ⇒ 里面有**超出色域**的档 ✓ ⇒ ⇒ 浏览器会做色域映射 ✓ ⇒ ⇒ 同一个颜色写成十六进制会**渲染得不一样** ✓ ⇒ ⇒ ⇒④
+
+| 家族                                       | 角色 token                      | 值                           | 现在的出处                                          |
+| ------------------------------------------ | ------------------------------- | ---------------------------- | --------------------------------------------------- |
+| **动作**（主操作）                         | `--color-primary`               | `oklch(0.6 0.118 184.704)`   | `bg-teal-600`、`border-teal-600`                    |
+|                                            | `--color-primary-bright`        | `oklch(0.704 0.14 182.503)`  | `bg-teal-500`（悬停）                               |
+|                                            | `--color-primary-deep`          | `oklch(0.511 0.096 186.391)` | `border-teal-700`、`bg-teal-700`                    |
+| **墨**（深色面上的文字与图标，越突出越亮） | `--color-primary-ink`           | `oklch(0.777 0.152 181.912)` | `text-teal-400`、`ring-teal-400`、`border-teal-400` |
+|                                            | `--color-primary-ink-highlight` | `oklch(0.855 0.138 181.071)` | `text-teal-300`、`hover:text-teal-300`              |
+|                                            | `--color-primary-ink-current`   | `oklch(0.91 0.096 180.426)`  | `text-teal-200`                                     |
+|                                            | `--color-primary-ink-bright`    | `oklch(0.953 0.051 180.801)` | `text-teal-100`                                     |
+| **面**（强调底与边）                       | `--color-primary-surface`       | `oklch(0.386 0.063 188.416)` | `bg-teal-900`、`bg-teal-500/10`                     |
+|                                            | `--color-primary-surface-deep`  | `oklch(0.277 0.046 192.524)` | `bg-teal-950`                                       |
+|                                            | `--color-primary-surface-edge`  | `oklch(0.437 0.078 188.216)` | `border-teal-800`                                   |
 
 **规则**：
 
