@@ -34,10 +34,18 @@ for (const width of [1280, 390])
       // **箭头与卡等高** ✓ ⇒ ⇒ 它是这条轨的一部分 ✓ ⇒ ⇒ ⇒⇒
       const arrow = await dialog.getByRole('button', {name: '向后查看目标'}).boundingBox();
       expect(arrow!.height).toBe(card!.height);
-      // **对话框到了它的设计宽度时** ⇒ ⇒ **上下两块的宽度比不到 1/3** ✓ ⇒ ⇒ 卡看着还像按钮 ✓ ⇒ ⇒ ⇒⇒
-      if (width >= 512) {
-        expect(panel!.width).toBe(512);
-        expect(card!.width).toBeLessThanOrEqual((panel!.width - 48) / 3);
+      // **根字号** ✓ ⇒ ⇒ 尺寸都按它算 ✓ ⇒ ⇒ 放大系统字号时它们跟着放大 ✓ ⇒ ⇒ ⇒⇒
+      const rootFont = await page.evaluate(() =>
+        parseFloat(getComputedStyle(document.documentElement).fontSize),
+      );
+      const designWidth = 32 * rootFont;
+      if (width >= designWidth) {
+        // **对话框到了它的设计宽度时** ⇒ ⇒ **它就是那么宽** ✓ ⇒ ⇒ ⇒⇒
+        expect(panel!.width).toBe(designWidth);
+        // **上下两块的宽度比不到 1/3** ✓ ⇒ ⇒ 卡看着还像按钮 ✓ ⇒ ⇒ ⇒⇒
+        // （**两块都量出来** ✓ ⇒ ⇒ 不写死内容区的宽度 ✓ ⇒ ⇒ ⇒⇒）
+        const detail = await dialog.locator('[data-export-target-detail]').boundingBox();
+        expect(card!.width).toBeLessThanOrEqual(detail!.width / 3);
       }
       await expect(dialog.getByRole('button', {name: '关闭', exact: true})).toBeVisible();
       await page.screenshot({path: info.outputPath('export-dialog-' + width + '.png')});

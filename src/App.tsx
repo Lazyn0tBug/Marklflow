@@ -1675,7 +1675,7 @@ export default function App() {
             title="侧边点击：展开大纲与文档工作区"
           >
             <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-teal-400 transition-transform group-hover:translate-x-0.5" />
-            <span className="text-[10px] [writing-mode:vertical-rl] tracking-widest text-neutral-400 group-hover:text-neutral-200 font-medium">
+            <span className="text-[0.625rem] [writing-mode:vertical-rl] tracking-widest text-neutral-400 group-hover:text-neutral-200 font-medium">
               大纲与文档
             </span>
           </button>

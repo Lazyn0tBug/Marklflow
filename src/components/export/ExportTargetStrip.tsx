@@ -27,8 +27,10 @@ export interface ExportTargetChoice {
   disabled?: boolean;
 }
 
-/** 卡与卡之间的那道缝 ✓ ⇒ ⇒ 箭头一次滚过一张卡 ✓ ⇒ ⇒ ⇒⇒ */
-const GAP = 8;
+/** 轨上的那些张卡 ✓ ⇒ ⇒ 位置**量出来** ✓ ⇒ ⇒ 不写死间距 ✓ ⇒ ⇒ ⇒⇒ */
+function railCards(rail: HTMLElement): HTMLElement[] {
+  return [...rail.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]')];
+}
 
 export function ExportTargetStrip(props: {
   choices: readonly ExportTargetChoice[];
@@ -40,8 +42,31 @@ export function ExportTargetStrip(props: {
   const scroll = (direction: 1 | -1) => {
     const rail = railRef.current;
     if (!rail) return;
-    const card = rail.querySelector<HTMLElement>('[data-slot="toggle-group-item"]');
-    rail.scrollBy({left: direction * ((card?.offsetWidth ?? 144) + GAP), behavior: 'smooth'});
+    const cards = railCards(rail);
+    if (!cards.length) return;
+    const railBox = rail.getBoundingClientRect();
+    const middle = railBox.left + rail.clientWidth / 2;
+    // **当前正对着的那张** ✓ ⇒ ⇒ 量出来 ✓ ⇒ ⇒ ⇒⇒
+    let index = 0;
+    let nearest = Infinity;
+    cards.forEach((card, position) => {
+      const box = card.getBoundingClientRect();
+      const distance = Math.abs(box.left + box.width / 2 - middle);
+      if (distance < nearest) {
+        nearest = distance;
+        index = position;
+      }
+    });
+    const next = cards[index + direction];
+    if (!next) return;
+    // **下一张摆到中间** ✓ ⇒ ⇒ 那是吸附点 ✓ ⇒ ⇒ 滚过去就停在那儿 ✓ ⇒ ⇒ ⇒⇒
+    const box = next.getBoundingClientRect();
+    const target =
+      rail.scrollLeft + (box.left - railBox.left) + box.width / 2 - rail.clientWidth / 2;
+    rail.scrollTo({
+      left: Math.max(0, Math.min(target, rail.scrollWidth - rail.clientWidth)),
+      behavior: 'smooth',
+    });
   };
   /**
    * **选中的那张自己进视野** ✓ ⇒ ⇒ 轨上只露出一部分时 ⇒ ⇒ **选中的那个看得见** ✓ ⇒ ⇒ ⇒⇒

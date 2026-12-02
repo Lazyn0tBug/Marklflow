@@ -674,7 +674,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 ⇒⇒ 卡是**定高**的 ⇒⇒ 换目标时下面的东西不跳 ✓ ⇒⇒ ⇒⇒ */}
             <Card
               data-export-target-detail
-              className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-2 border-t-teal-600 bg-neutral-950/40 p-4 text-neutral-100 ring-0"
+              className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-[0.125rem] border-t-teal-600 bg-neutral-950/40 p-4 text-neutral-100 ring-0"
             >
               <CardHeader className="px-0">
                 <CardTitle className="text-[0.9375rem] font-semibold text-neutral-100">
