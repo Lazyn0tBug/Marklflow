@@ -65,9 +65,9 @@ function ImageCodecChoice(props: {
 }) {
   return (
     <div role="radiogroup" aria-label={props.groupLabel} className="flex items-center gap-3">
-      <span className="text-[0.625rem] text-neutral-500 shrink-0">图片格式</span>
+      <span className="text-[0.6875rem] text-neutral-500 shrink-0">图片格式</span>
       {(['png', 'avif'] as const).map((value) => (
-        <label key={value} className="flex items-center gap-1.5 text-[0.6875rem] text-neutral-400">
+        <label key={value} className="flex items-center gap-1.5 text-xs text-neutral-400">
           <input
             type="radio"
             name={props.name}
@@ -196,11 +196,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     'image-pages': '与打印同一份分页结果，逐页截图后打包成 ZIP，内含 名称_页号.扩展名。',
   };
   /**
+   * **每个目标产出的东西** ✓ ⇒ ⇒ **按目标查** ✓ ⇒ ⇒ 一句话说清**落盘的是什么** ✓ ⇒⇒ ⇒⇒
+   * ⇒⇒ 加一个目标 ⇒⇒ 这里加一条 ✓ ⇒⇒ ⇒⇒
+   */
+  const targetProduct: Record<ExportTarget, string> = {
+    html: '一个自包含的 .html 文件',
+    pdf: `一个按 ${doc.theme.paperSize} 排版的 .pdf 文件，正文可选可检索`,
+    docx: '一个真正的 OpenXML .docx 文件，标题、段落、列表与表格都是原生对象',
+    markdown: '一个 .md 源文（勾选打包则是含资源清单的 .zip）',
+    'image-whole': '一张把整篇合成的图，格式由下面的选择定',
+    'image-pages': '一个 .zip 包，内含每页一张图，格式由下面的选择定',
+  };
+  /**
    * **每个目标自己的选项** ✓ ⇒ ⇒ **按目标查** ✓ ⇒ ⇒ 没有选项的目标**没有这一项** ✓ ⇒⇒ ⇒⇒
    */
   const targetOptions: Record<ExportTarget, React.ReactNode> = {
     html: (
-      <label className="flex items-center gap-2 text-[0.6875rem] text-neutral-400">
+      <label className="flex items-center gap-2 text-xs text-neutral-400">
         <input
           type="checkbox"
           disabled={isExporting}
@@ -213,7 +225,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     pdf: null,
     docx: null,
     markdown: (
-      <label className="flex items-center gap-2 text-[0.6875rem] text-neutral-400">
+      <label className="flex items-center gap-2 text-xs text-neutral-400">
         <input
           type="checkbox"
           disabled={isExporting}
@@ -665,17 +677,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-2 border-t-teal-600 bg-neutral-950/40 p-4 text-neutral-100 ring-0"
             >
               <CardHeader className="px-0">
-                <CardTitle className="text-[0.8125rem] font-semibold text-neutral-100">
+                <CardTitle className="text-[0.9375rem] font-semibold text-neutral-100">
                   {selectedChoice.full}
                 </CardTitle>
-                <CardDescription className="text-[0.75rem] leading-relaxed text-neutral-400">
+                <CardDescription className="text-[0.8125rem] leading-relaxed text-neutral-400">
                   {targetDescription[target]}
                 </CardDescription>
               </CardHeader>
-              {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
-              {targetOptions[target] ? (
-                <CardContent className="px-0">{targetOptions[target]}</CardContent>
-              ) : null}
+              <CardContent className="space-y-2.5 px-0">
+                {/* **产物是什么** ✓ ⇒ ⇒ 一句话说清**落盘的是什么** ✓ ⇒ ⇒ ⇒⇒ */}
+                <p className="text-xs leading-relaxed text-neutral-300">
+                  <span className="text-neutral-500">产物：</span>
+                  {targetProduct[target]}
+                </p>
+                {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
+                {targetOptions[target] ? targetOptions[target] : null}
+              </CardContent>
             </Card>
           </div>
         </div>

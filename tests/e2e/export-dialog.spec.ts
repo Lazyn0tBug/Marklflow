@@ -28,17 +28,42 @@ for (const width of [1280, 390])
       await dialog.getByRole('radio', {name: /^Markdown 源/}).check();
       await expect(dialog.getByRole('radio', {name: /^Markdown 源/})).toBeChecked();
       await expect(dialog.getByRole('radio', {name: /^HTML 网页/})).not.toBeChecked();
-      // **卡宽是定值** ✓ ⇒ ⇒ 窄屏下它也不变宽 ✓ ⇒ ⇒ 名字不截断 ✓ ⇒ ⇒ ⇒⇒
+      // **卡宽跟着内容走** ✓ ⇒ ⇒ 卡里不空着 ✓ ⇒ ⇒ ⇒⇒
       const card = await dialog.getByRole('radio', {name: /^HTML 网页/}).boundingBox();
       const panel = await dialog.boundingBox();
-      expect(card!.width).toBeLessThanOrEqual(154);
-      // **对话框到了它的设计宽度时** ⇒ ⇒ **上下两块的宽度比不到 1:3** ✓ ⇒ ⇒ 卡看着还像按钮 ✓ ⇒ ⇒ ⇒⇒
+      // **箭头与卡等高** ✓ ⇒ ⇒ 它是这条轨的一部分 ✓ ⇒ ⇒ ⇒⇒
+      const arrow = await dialog.getByRole('button', {name: '向后查看目标'}).boundingBox();
+      expect(arrow!.height).toBe(card!.height);
+      // **对话框到了它的设计宽度时** ⇒ ⇒ **上下两块的宽度比不到 1/3** ✓ ⇒ ⇒ 卡看着还像按钮 ✓ ⇒ ⇒ ⇒⇒
       if (width >= 512) {
         expect(panel!.width).toBe(512);
         expect(card!.width).toBeLessThanOrEqual((panel!.width - 48) / 3);
       }
       await expect(dialog.getByRole('button', {name: '关闭', exact: true})).toBeVisible();
       await page.screenshot({path: info.outputPath('export-dialog-' + width + '.png')});
+      // **选中的那张自己走到中间** ✓ ⇒ ⇒ 轨上只露出一部分时 ⇒ ⇒ **选中的那个看得见** ✓ ⇒ ⇒ ⇒⇒
+      // **两边都有余量的那张** ⇒ ⇒ 居中得了 ⇒ ⇒ 就居中 ✓ ⇒ ⇒ ⇒⇒
+      await dialog.getByRole('radio', {name: /^Word 原生文档/}).check();
+      const rail = dialog.locator('[data-export-target-rail]');
+      await expect
+        .poll(async () => {
+          const railBox = await rail.boundingBox();
+          const cardBox = await dialog.getByRole('radio', {name: /^Word 原生文档/}).boundingBox();
+          return Math.abs(cardBox!.x + cardBox!.width / 2 - (railBox!.x + railBox!.width / 2));
+        })
+        .toBeLessThanOrEqual(3);
+      // **末尾那张居中不了** ⇒ ⇒ **它得显示完全** ✓ ⇒ ⇒ ⇒⇒
+      await dialog.getByRole('radio', {name: /^导出分页图/}).check();
+      await expect
+        .poll(async () => {
+          const railBox = await rail.boundingBox();
+          const cardBox = await dialog.getByRole('radio', {name: /^导出分页图/}).boundingBox();
+          return (
+            cardBox!.x >= railBox!.x - 1 &&
+            cardBox!.x + cardBox!.width <= railBox!.x + railBox!.width + 1
+          );
+        })
+        .toBe(true);
       const bounds = await dialog.boundingBox();
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.width).toBeLessThanOrEqual(width);

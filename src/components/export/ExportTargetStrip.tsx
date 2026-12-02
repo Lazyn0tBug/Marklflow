@@ -1,4 +1,4 @@
-import {useRef} from 'react';
+import {useEffect, useRef} from 'react';
 import {ChevronLeft, ChevronRight, type LucideIcon} from 'lucide-react';
 import {Badge} from '../ui/badge';
 import {ToggleGroup, ToggleGroupItem} from '../ui/toggle-group';
@@ -30,9 +30,6 @@ export interface ExportTargetChoice {
 /** 卡与卡之间的那道缝 ✓ ⇒ ⇒ 箭头一次滚过一张卡 ✓ ⇒ ⇒ ⇒⇒ */
 const GAP = 8;
 
-/** 卡的宽 ✓ ⇒ ⇒ **上面那排与下面那张卡的宽度比不到 1:3** ✓ ⇒ ⇒ 卡看着还像按钮 ✓ ⇒ ⇒ ⇒⇒ */
-const CARD_WIDTH = 'w-[9.625rem]';
-
 export function ExportTargetStrip(props: {
   choices: readonly ExportTargetChoice[];
   value: ExportTarget;
@@ -46,13 +43,40 @@ export function ExportTargetStrip(props: {
     const card = rail.querySelector<HTMLElement>('[data-slot="toggle-group-item"]');
     rail.scrollBy({left: direction * ((card?.offsetWidth ?? 144) + GAP), behavior: 'smooth'});
   };
+  /**
+   * **选中的那张自己进视野** ✓ ⇒ ⇒ 轨上只露出一部分时 ⇒ ⇒ **选中的那个看得见** ✓ ⇒ ⇒ ⇒⇒
+   *
+   * **居中不是绝对的** ✓ ⇒ ⇒ **优先居中** ✓ ⇒ ⇒ 居中得了 ⇒⇒ 就居中 ✓ ⇒ ⇒ ⇒⇒
+   * ⇒ ⇒ **末尾那张** ⇒ ⇒ 后面没有内容 ⇒ ⇒ 居中不成立 ⇒ ⇒ **改成完全显示** ✓ ⇒ ⇒ ⇒⇒
+   * ⇒ ⇒ **它本就显示完全** ⇒ ⇒ 那也不必居中 ⇒ ⇒ ⇒⇒
+   * ⇒ ⇒ 用**位置差**算 ⇒ ⇒ 不碰别的滚动容器 ⇒ ⇒ 弹窗那一列不会跟着动 ✓ ⇒ ⇒ ⇒⇒
+   */
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const selected = rail.querySelector<HTMLElement>(
+      '[data-slot="toggle-group-item"][data-state="on"]',
+    );
+    if (!selected) return;
+    const railBox = rail.getBoundingClientRect();
+    const cardBox = selected.getBoundingClientRect();
+    const max = rail.scrollWidth - rail.clientWidth;
+    // **优先居中** ✓ ⇒ ⇒ ⇒⇒
+    const center =
+      rail.scrollLeft + (cardBox.left - railBox.left) - (rail.clientWidth - cardBox.width) / 2;
+    // **夹到两头 ⇒⇒ 居中不成立** ⇒⇒ 那就**贴着边显示** ⇒⇒ 它也就显示完全了 ✓ ⇒⇒ ⇒⇒
+    const target = Math.max(0, Math.min(center, max));
+    if (Math.abs(target - rail.scrollLeft) < 1) return;
+    rail.scrollBy({left: target - rail.scrollLeft, behavior: 'smooth'});
+  }, [props.value]);
   return (
     <div className="flex items-stretch gap-2">
+      {/* **箭头与卡等高** ✓ ⇒ ⇒ 它是这条轨的一部分 ✓ ⇒ ⇒ ⇒⇒ */}
       <button
         type="button"
         aria-label="向前查看目标"
         onClick={() => scroll(-1)}
-        className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+        className="flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
       >
         <ChevronLeft className="size-4" aria-hidden="true" />
       </button>
@@ -62,6 +86,7 @@ export function ExportTargetStrip(props: {
        */}
       <div
         ref={railRef}
+        data-export-target-rail
         className="min-w-0 flex-1 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none]"
       >
         <ToggleGroup
@@ -81,7 +106,7 @@ export function ExportTargetStrip(props: {
               // **焦点落到哪张卡 ⇒ ⇒ 哪张卡就是选中的** ✓ ⇒ ⇒ 这是单选组该有的样子 ✓ ⇒ ⇒ ⇒⇒
               onFocus={() => props.onChange(choice.id)}
               aria-label={choice.badge ? `${choice.full}（${choice.badge}）` : choice.full}
-              className={`group/target relative grid ${CARD_WIDTH} h-[3.75rem] shrink-0 snap-start grid-cols-[auto_1fr_auto] items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/70 px-3 text-left text-[0.8125rem] text-neutral-300 transition-colors hover:border-neutral-600 hover:bg-neutral-800/80 focus-visible:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400/40 disabled:pointer-events-none disabled:opacity-45 data-[state=on]:border-teal-500/80 data-[state=on]:bg-teal-500/10 data-[state=on]:text-neutral-100`}
+              className="group/target relative h-[3.75rem] shrink-0 snap-center items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/70 px-3 text-left text-[0.8125rem] text-neutral-300 transition-colors hover:border-neutral-600 hover:bg-neutral-800/80 focus-visible:border-teal-400 focus-visible:ring-2 focus-visible:ring-teal-400/40 disabled:pointer-events-none disabled:opacity-45 data-[state=on]:border-teal-500/80 data-[state=on]:bg-teal-500/10 data-[state=on]:text-neutral-100"
             >
               <choice.icon
                 className="size-4 shrink-0 text-neutral-500 group-data-[state=on]/target:text-teal-300"
@@ -106,7 +131,7 @@ export function ExportTargetStrip(props: {
         type="button"
         aria-label="向后查看目标"
         onClick={() => scroll(1)}
-        className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+        className="flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
       >
         <ChevronRight className="size-4" aria-hidden="true" />
       </button>
