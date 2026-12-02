@@ -39,6 +39,7 @@
 | 消息语义与独立呈现         | [应用消息](design/app-messaging-plan-2026-11-07.md)、[消息样式](design/message-surface-2026-11-07.md)                                                                  |
 | 大纲与工作台               | [大纲折叠](design/outline-collapse-2026-11-06.md)、[工作台界面](design/workbench-ui-design-2026-11-13.md)、[间距契约](design/workbench-spacing-contract-2026-11-01.md) |
 | 界面原语与色板             | [界面原语层](design/ui-primitive-layer-2026-12-02.md)（色板角色 token ✓、Button/Input/Dialog 外壳 ✓、迁移批次 ✓）                                                      |
+| 滚动同步                   | [滚动同步的目标模型](design/scroll-sync-model-2026-12-03.md)（协调器带 origin 与用户意图序号 ✓、组件为滚动位置的唯一主人 ✓、映射对不上时暂停 ✓、目标形状与验收条目 ✓） |
 
 `docs/contracts/` 的预算、文件读取和能力 JSON 被应用或检查读取；`docs/acceptance/` 也含被冻结的比较输入。它们不是普通说明副本，禁止随文档整理直接移动或删除。具体调用方见指南。
 

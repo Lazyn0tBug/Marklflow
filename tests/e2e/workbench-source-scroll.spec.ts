@@ -128,6 +128,86 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
   await expect.poll(() => page.locator('textarea').evaluate((el) => el.scrollTop)).toBe(before);
 });
 
+test("keeps the app's placement when the editor geometry changes in the same frame", async ({
+  page,
+}) => {
+  await boot(page);
+  const line = lineOf('Paragraph 5_2');
+  /*
+   * **预览滚动 ⇒⇒ 应用把编辑器放到那一行 ⇒⇒ 同一拍里把编辑器的宽度改掉 ⇒⇒ ⇒④**
+   *
+   * 几何在下一帧才变 ⇒⇒ 那时滚动事件还没派发 ⇒⇒ 编辑器只听得见"布局变了" ⇒⇒ ⇒④
+   * ⇒⇒ 若锚点没跟着应用这次放置走 ⇒⇒ 编辑器会按**旧锚点**贴回去 ⇒⇒ ⇒④
+   * ⇒⇒ **应用刚放下的位置被撤掉** ⇒⇒ 这一条就是钉它的 ⇒⇒ ⇒④
+   */
+  await page.evaluate((line) => {
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    if (!view) throw new Error('Missing reading view');
+    const target = view.querySelector<HTMLElement>('[data-line="' + line + '"]');
+    if (!target) throw new Error('Missing source node ' + line);
+    view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top;
+    const editor = document.querySelector<HTMLTextAreaElement>('textarea');
+    if (!editor) throw new Error('Missing editor');
+    const frame = editor.parentElement!;
+    frame.style.width = '520px';
+    frame.style.flex = 'none';
+    void editor.clientWidth;
+  }, line);
+  await expect.poll(async () => Math.abs((await editorLine(page)) - line)).toBeLessThan(1.1);
+});
+
+test("does not overwrite the user's preview scroll with the editor's own placement", async ({
+  page,
+}) => {
+  await boot(page);
+  const line = lineOf('Paragraph 4_3');
+  /*
+   * **同一拍里：编辑器先滚 ⇒⇒ 预览再滚 ⇒⇒ 两个滚动事件在同一帧到达 ⇒⇒ ⇒④**
+   *
+   * 编辑器那一条先处理 ⇒⇒ 应用会把预览放回编辑器那一行 ⇒⇒ ⇒④
+   * ⇒⇒ **用户的预览滚动就此消失** ⇒⇒ 浏览器只上报应用那个位置 ⇒⇒ ⇒④
+   * ⇒⇒ 事件又被判成"应用自己的" ⇒⇒ 用户的滚动彻底没了 ⇒⇒ 这一条就是钉它的 ⇒⇒ ⇒④
+   */
+  await page.evaluate((line) => {
+    const editor = document.querySelector<HTMLTextAreaElement>('textarea');
+    if (!editor) throw new Error('Missing editor');
+    editor.scrollTop += 120;
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    if (!view) throw new Error('Missing reading view');
+    const target = view.querySelector<HTMLElement>('[data-line="' + line + '"]');
+    if (!target) throw new Error('Missing source node ' + line);
+    view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top;
+  }, line);
+  await expect.poll(async () => Math.abs((await editorLine(page)) - line)).toBeLessThan(1.1);
+});
+
+test('keeps the last viewable frame while the preview re-renders', async ({page}) => {
+  await boot(page);
+  // **把预览的渲染按住** ✓ ⇒⇒ 预览停在"更新中" ✓ ⇒⇒ ⇒④
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    let hold = true;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: unknown,
+      options?: StructuredSerializeOptions | Transferable[],
+    ) {
+      const args = [message, options];
+      if (hold) {
+        hold = false;
+        setTimeout(() => Reflect.apply(post, this, args), 1200);
+      } else Reflect.apply(post, this, args);
+    };
+  });
+  await page.locator('textarea').fill(source + '\nPENDING_END');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
+  // **画面还在** ✓ ⇒⇒ 不留白 ✓ ⇒⇒（设计：预览重渲染优化 §2 V1 ✓）⇒⇒ ⇒④
+  const chars = await page
+    .locator('[data-render-state]')
+    .evaluate((el) => (el.textContent ?? '').length);
+  expect(chars).toBeGreaterThan(10000);
+});
+
 test('keeps an explicit wheel scroll made before a wrapped geometry refresh', async ({page}) => {
   await boot(page);
   const value = Array.from(

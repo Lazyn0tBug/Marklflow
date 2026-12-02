@@ -6,14 +6,16 @@
 
 import React, {useRef, useLayoutEffect, useState} from 'react';
 import {
+  clearEditorAnchor,
+  editorAnchor,
   editorGeometry,
   invalidateEditorGeometry,
+  setEditorAnchor,
   setEditorComposing,
   sourceAnchorAt,
   sourceAnchorTop,
   type EditorGeometry,
 } from '../workspace/sourceScroll';
-import type {SourceAnchor} from '../../core/model/sourceLayout';
 import {generateMarkdownTable} from '../../core/parse/markdown';
 
 interface EditorProps {
@@ -52,6 +54,8 @@ export const Editor: React.FC<EditorProps> = ({
   useLayoutEffect(() => {
     const editor = activeTextareaRef.current;
     setComposition(null);
+    // **换文档 ⇒ ⇒ 锚点作废** ✓ ⇒⇒ 新文档的位置由应用给 ✓ ⇒⇒ ⇒④
+    if (editor) clearEditorAnchor(editor);
     return () => {
       composing.current = false;
       directScroll.current = false;
@@ -59,8 +63,7 @@ export const Editor: React.FC<EditorProps> = ({
     };
   }, [sessionId, activeTextareaRef]);
   const lastLayout = useRef<
-    | {value: string; geometry: EditorGeometry; sessionId: string | undefined; anchor: SourceAnchor}
-    | undefined
+    {value: string; geometry: EditorGeometry; sessionId: string | undefined} | undefined
   >(undefined);
   useLayoutEffect(() => {
     const textarea = activeTextareaRef.current,
@@ -78,13 +81,20 @@ export const Editor: React.FC<EditorProps> = ({
       gutter.style.paddingTop = geometry.paddingTop + 'px';
       gutter.style.paddingBottom = (parseFloat(style.paddingBottom) || 0) + 'px';
       if (previous?.sessionId === sessionId && previous?.geometry === geometry) return;
-      if (previous?.sessionId === sessionId && previous?.value === value)
-        textarea.scrollTop = sourceAnchorTop(previous.anchor, geometry);
+      if (previous?.sessionId === sessionId && previous?.value === value) {
+        /*
+         * **按锚点还原** ✓ ⇒ ⇒ 还原的是逻辑位置 ✓ ⇒ ⇒ 换算成新几何下的像素 ✓ ⇒ ⇒ ⇒④
+         *
+         * **锚点是模块里的那一份** ✓ ⇒ ⇒ 用户滚动与应用放置都写它 ✓ ⇒ ⇒ 这里读到的
+         * ⇒ ⇒ 一定是**当前该在的地方** ✓ ⇒ ⇒ ⇒④
+         */
+        const anchor = editorAnchor(textarea);
+        if (anchor) textarea.scrollTop = sourceAnchorTop(anchor, geometry);
+      }
       lastLayout.current = {
         value,
         geometry,
         sessionId,
-        anchor: sourceAnchorAt(textarea.scrollTop, geometry),
       };
       Array.from(gutter.children).forEach((row, index) => {
         if (row instanceof HTMLElement) {
@@ -135,14 +145,14 @@ export const Editor: React.FC<EditorProps> = ({
         layout = lastLayout.current;
       if (layout && layout.geometry !== geometry) {
         if (directScroll.current) {
-          layout.anchor = sourceAnchorAt(textarea.scrollTop, geometry);
+          setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));
           const max = textarea.scrollHeight - textarea.clientHeight;
           onScroll?.(max > 0 ? textarea.scrollTop / max : 0, textarea.scrollTop);
         }
         refreshLayout.current();
         return;
       }
-      if (layout) layout.anchor = sourceAnchorAt(textarea.scrollTop, geometry);
+      if (layout) setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));
       lineNumbersRef.current.scrollTop = textarea.scrollTop;
       if (onScroll) {
         const maxScroll = textarea.scrollHeight - textarea.clientHeight;

@@ -1,5 +1,5 @@
 import {sourceLayout, sourceLineAt, sourceTopAt} from '../../core/model/sourceLayout';
-import type {SourceGeometry} from '../../core/model/sourceLayout';
+import type {SourceAnchor, SourceGeometry} from '../../core/model/sourceLayout';
 export {sourceAnchorAt, sourceAnchorTop} from '../../core/model/sourceLayout';
 /** Source-line coordinates shared by editor, flow and paginated presentation. */
 export interface SourcePoint {
@@ -14,6 +14,33 @@ const layouts = new WeakMap<
 export function invalidateEditorGeometry(editor: HTMLTextAreaElement): void {
   const cached = layouts.get(editor);
   if (cached) cached.key = '';
+}
+
+/**
+ * **编辑器位置的锚点** ✓ ⇒⇒ 一个事实一处存放 ✓ ⇒⇒ 组件与应用共用这一份 ✓ ⇒⇒ ⇒④
+ *
+ * **谁挪了滚动谁改它** ✓ ⇒⇒ 用户滚动 ⇒⇒ 滚动事件改 ✓ ⇒⇒ 应用放下位置 ⇒⇒ 应用改 ✓ ⇒⇒ ⇒④
+ * **一处都不改时布局变了** ⇒⇒ 按它还原 ✓ ⇒⇒ 还原的是逻辑位置 ✓ ⇒⇒ 换算成新几何下的像素 ✓ ⇒⇒ ⇒④
+ *
+ * **它为什么不能只活在组件里** ✓ ⇒⇒ 组件只听得见滚动事件 ✓ ⇒⇒ 事件晚到一帧 ✓ ⇒⇒
+ * ⇒⇒ 而应用放下位置时不等那一帧 ✓ ⇒⇒ ⇒⇒ 那一帧里布局变了 ⇒⇒ 组件按**旧锚点**贴回去 ✓ ⇒⇒
+ * ⇒⇒ **把应用刚放下的位置撤掉** ✓ ⇒⇒ ⇒④
+ */
+const anchors = new WeakMap<HTMLTextAreaElement, SourceAnchor>();
+
+/** **读锚点** ✓ ⇒⇒ 没有就是没有 ✓ ⇒⇒ ⇒④ */
+export function editorAnchor(editor: HTMLTextAreaElement): SourceAnchor | undefined {
+  return anchors.get(editor);
+}
+
+/** **写锚点** ✓ ⇒⇒ 谁挪了滚动谁写 ✓ ⇒⇒ ⇒④ */
+export function setEditorAnchor(editor: HTMLTextAreaElement, anchor: SourceAnchor): void {
+  anchors.set(editor, anchor);
+}
+
+/** **换文档时锚点作废** ✓ ⇒⇒ 新文档的位置由应用给 ✓ ⇒⇒ ⇒④ */
+export function clearEditorAnchor(editor: HTMLTextAreaElement): void {
+  anchors.delete(editor);
 }
 let layoutVersion = 0;
 const composingEditors = new WeakSet<HTMLTextAreaElement>();

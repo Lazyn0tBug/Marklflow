@@ -101,6 +101,7 @@ import {
   editorGeometry,
   editorLineAt,
   editorTopAt,
+  setEditorAnchor,
   sourceAnchorAt,
   sourceAnchorTop,
   previewSourcePoints,
@@ -399,6 +400,15 @@ export default function App() {
   ) => {
     const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
     placements.current[pane] = {top: clamped, line};
+    /*
+     * **应用放下的位置就是编辑器现在该在的地方** ✓ ⇒ ⇒ 锚点跟着它走 ✓ ⇒ ⇒ ⇒④
+     *
+     * **不写锚点会怎样** ✓ ⇒ ⇒ 锚点只听得见滚动事件 ✓ ⇒ ⇒ 那一帧还没到 ✓ ⇒ ⇒
+     * ⇒ ⇒ 这一帧里布局变了 ⇒ ⇒ 编辑器按**旧锚点**贴回去 ✓ ⇒ ⇒
+     * ⇒ ⇒ **把应用刚放下的位置撤掉** ✓ ⇒ ⇒ ⇒④
+     */
+    if (pane === 'editor' && el instanceof HTMLTextAreaElement)
+      setEditorAnchor(el, sourceAnchorAt(clamped, editorGeometry(el)));
     el.scrollTop = clamped;
   };
   // 事件的位置与记忆的位置一致 ⇒ 这是应用自己造成的，忽略它：往返因此精确，不漂。
@@ -409,6 +419,20 @@ export default function App() {
     if (Math.abs(placed.top - top) < 1) return true;
     placements.current[pane] = null;
     return false;
+  };
+  /*
+   * **这个面板被用户挪过 ⇒ ⇒ 应用这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
+   *
+   * **为什么要有这一条** ✓ ⇒ ⇒ 应用在编辑器上的一次放置 ⇒ ⇒ 可能落在用户刚滚过的
+   * ⇒ ⇒ 预览上 ⇒ ⇒ 浏览器把两次滚动合成一个事件上报 ✓ ⇒ ⇒ 上报的是**应用那个位置** ✓ ⇒ ⇒
+   * ⇒ ⇒ 用户的滚动就此消失 ✓ ⇒ ⇒ ⇒④
+   *
+   * **判据是位置** ✓ ⇒ ⇒ 应用自己放的位置会原样报回来 ✓ ⇒ ⇒ 对不上就是用户挪的 ✓ ⇒ ⇒ ⇒④
+   * **用户那次滚动若已被处理，记忆早已作废** ✓ ⇒ ⇒ 这时判据放行 ✓ ⇒ ⇒ 两边不打架 ✓ ⇒ ⇒ ⇒④
+   */
+  const userMoved = (el: HTMLElement, pane: 'editor' | 'preview') => {
+    const placed = placements.current[pane];
+    return placed !== null && Math.abs(placed.top - el.scrollTop) >= 1;
   };
 
   const pendingSaves = useRef(
@@ -1372,6 +1396,8 @@ export default function App() {
     if (!syncScroll || previewView.state !== 'ready') return;
     const view = previewContainerRef.current;
     if (!view) return;
+    // **用户刚在预览上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
+    if (userMoved(view, 'preview')) return;
     const max = editor.scrollHeight - editor.clientHeight;
     if (top <= 2) syncPosition(view, 'preview', 0, 1);
     else if (max > 0 && top >= max - 3)
@@ -1380,8 +1406,15 @@ export default function App() {
   };
   const handlePreviewScroll = (_ratio: number, top: number) => {
     const view = previewContainerRef.current;
-    if (!view || !currentDoc || previewView.state !== 'ready') return;
+    if (!view || !currentDoc) return;
     if (isOwnScroll('preview', top)) return;
+    /*
+     * **预览的重渲染还没完 ⇒ ⇒ 这一档的映射对不上 ⇒ ⇒ 暂停双向同步** ✓ ⇒ ⇒ ⇒④
+     *
+     * **不暂停会怎样** ✓ ⇒ ⇒ 拿旧映射算行 ⇒ ⇒ 那一行是错的 ⇒ ⇒ 编辑器被放到错的地方 ✓ ⇒ ⇒ ⇒④
+     * **设计里写着这条** ✓ ⇒ ⇒「新旧源映射不匹配时暂停双向同步，就绪后按源码行恢复」✓ ⇒ ⇒ ⇒④
+     */
+    if (previewView.state !== 'ready') return;
     const points = previewPoints(),
       startLine = interpolate(points, top, 'top');
     previewLine.current = startLine;
@@ -1400,6 +1433,8 @@ export default function App() {
       });
       return;
     }
+    // **用户刚在编辑器上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
+    if (userMoved(editor, 'editor')) return;
     const max = view.scrollHeight - view.clientHeight;
     if (top <= 2) syncPosition(editor, 'editor', 0, 1);
     else if (max > 0 && top >= max - 3)

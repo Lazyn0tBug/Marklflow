@@ -125,7 +125,22 @@ export class WorkbenchPreviewRuntime {
   }
   activate(documentId: string, kind: PreviewCacheKey['previewKind']): void {
     const priorTaskId = this.taskId;
-    this.view = {documentId, kind, state: 'pending'};
+    /*
+     * **同一份文档的同一档 ⇒ ⇒ 保留上次可展示画面** ✓ ⇒ ⇒ ⇒④
+     *
+     * **不保留会怎样** ✓ ⇒ ⇒ 预览每改一次就空一次 ✓ ⇒ ⇒ 用户看到的是留白 ✓ ⇒ ⇒ ⇒④
+     * ⇒ ⇒ 而设计写着「同一文档等待时保留上次可展示画面」✓ ⇒ ⇒（预览重渲染优化 §2 V1 ✓）⇒ ⇒ ⇒④
+     * **换文档或换档不保留** ✓ ⇒ ⇒ 那是另一份内容 ✓ ⇒ ⇒ 留着就是错的 ✓ ⇒ ⇒ ⇒④
+     */
+    const same = this.view.documentId === documentId && this.view.kind === kind;
+    this.view = {
+      documentId,
+      kind,
+      state: 'pending',
+      ...(same && this.view.rendered
+        ? {rendered: this.view.rendered, referenceId: this.view.referenceId}
+        : {}),
+    };
     this.taskId = undefined;
     const result = this.worker.activate(documentId, kind);
     if (result.unchanged) this.taskId = priorTaskId;
