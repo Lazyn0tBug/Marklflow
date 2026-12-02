@@ -40,7 +40,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             aria-pressed={previewMode === 'flow'}
             className={`px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
               previewMode === 'flow'
-                ? 'bg-neutral-800 text-teal-300 font-medium'
+                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
             }`}
             title="流式：连续排布，不分页"
@@ -53,7 +53,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             aria-pressed={previewMode === 'a4'}
             className={`px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
               previewMode === 'a4'
-                ? 'bg-neutral-800 text-teal-300 font-medium'
+                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
             }`}
             title="分页：按文档的纸张尺寸分页仿真"
@@ -72,7 +72,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             aria-pressed={mathMode === 'mathml'}
             className={`px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
               mathMode === 'mathml'
-                ? 'bg-neutral-800 text-teal-300 font-medium'
+                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
             }`}
             title="原生 MathML：公式直接写入文档，可被阅读器读取"
@@ -85,7 +85,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             aria-pressed={mathMode === 'svg'}
             className={`px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
               mathMode === 'svg'
-                ? 'bg-neutral-800 text-teal-300 font-medium'
+                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
                 : 'text-neutral-400 hover:text-neutral-200'
             }`}
             title="SVG 矢量：公式按矢量渲染"
@@ -106,7 +106,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
               title={syncScroll ? '双向同步滚动：已开启' : '双向同步滚动：已暂停'}
               className={`w-7 h-7 shrink-0 flex items-center justify-center rounded border transition-colors ${
                 syncScroll
-                  ? 'bg-teal-950/80 text-teal-300 border border-teal-700/60 shadow-xs'
+                  ? 'bg-primary-surface-deep/80 text-primary-ink-highlight border border-primary-deep/60 shadow-xs'
                   : 'border-transparent text-neutral-500 hover:text-neutral-100 hover:bg-neutral-800'
               }`}
             >
@@ -115,7 +115,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-neutral-950/80 border border-neutral-800 text-[0.6875rem] text-neutral-400">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  syncScroll ? 'bg-teal-400 animate-pulse' : 'bg-neutral-600'
+                  syncScroll ? 'bg-primary-ink animate-pulse' : 'bg-neutral-600'
                 }`}
               />
               <span className="font-mono text-[0.625rem]">

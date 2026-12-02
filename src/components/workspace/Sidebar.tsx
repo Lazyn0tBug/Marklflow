@@ -86,7 +86,7 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
           value={filter}
           onChange={(e) => onFilter(e.target.value)}
           placeholder="搜索标题大纲..."
-          className="w-full pl-7 pr-2 py-1 rounded bg-neutral-950/80 border border-neutral-800 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-teal-500"
+          className="w-full pl-7 pr-2 py-1 rounded bg-neutral-950/80 border border-neutral-800 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-primary-bright"
         />
       </div>
       <button
@@ -111,7 +111,7 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
               style={{paddingLeft: `${indent}rem`}}
               className={`flex items-center rounded transition-colors ${
                 isActive
-                  ? 'bg-teal-950/80 border border-teal-500/60 shadow-sm ring-1 ring-teal-500/30'
+                  ? 'bg-primary-surface-deep/80 border border-primary-bright/60 shadow-sm ring-1 ring-primary-bright/30'
                   : 'border border-transparent hover:bg-neutral-800/60'
               }`}
             >
@@ -123,8 +123,10 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
                   data-contains-active={marked ? 'true' : undefined}
                   aria-label={`${isCollapsed ? '展开' : '折叠'} ${item.text}（第 ${item.line} 行）`}
                   title={`${isCollapsed ? '展开' : '折叠'}：${item.text}`}
-                  className={`shrink-0 w-6 h-6 flex items-center justify-center rounded text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-400 ${
-                    marked ? 'text-teal-300' : 'text-neutral-500 hover:text-teal-300'
+                  className={`shrink-0 w-6 h-6 flex items-center justify-center rounded text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-ink ${
+                    marked
+                      ? 'text-primary-ink-highlight'
+                      : 'text-neutral-500 hover:text-primary-ink-highlight'
                   }`}
                 >
                   {/* 图标比文字的光学对齐偏移，随字号走（见 index.css 的 --mf-icon-optical-offset）。 */}
@@ -149,18 +151,20 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
                 onClick={() => onJump(item.id, item.line)}
                 style={{paddingLeft: '0.5rem'}}
                 className={`flex-1 min-w-0 text-left py-1.5 pr-2 rounded text-xs truncate transition-all flex items-center gap-1.5 ${
-                  isActive ? 'text-teal-200 font-semibold' : 'text-neutral-400 hover:text-teal-300'
+                  isActive
+                    ? 'text-primary-ink-current font-semibold'
+                    : 'text-neutral-400 hover:text-primary-ink-highlight'
                 }`}
                 title={`${item.text} (第 ${item.line} 行)`}
               >
                 <span
                   ref={index === 0 ? textRef : null}
-                  className={`truncate ${isActive ? 'text-teal-100 font-medium' : ''}`}
+                  className={`truncate ${isActive ? 'text-primary-ink-bright font-medium' : ''}`}
                 >
                   {item.text}
                 </span>
                 {isActive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-teal-400 shrink-0 ml-auto mr-1 shadow-[0_0_0.375rem_rgba(45,212,191,0.8)] animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-ink shrink-0 ml-auto mr-1 shadow-[0_0_0.375rem_rgba(45,212,191,0.8)] animate-pulse" />
                 )}
               </button>
             </div>
@@ -274,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           disabled={importBusy}
           onClick={onCreateDoc}
-          className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-teal-600/90 hover:bg-teal-600 text-white text-xs font-medium transition-colors"
+          className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-primary/90 hover:bg-primary text-white text-xs font-medium transition-colors"
           title="创建新空白 Markdown 文档"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -336,7 +340,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {onToggleCollapse && (
         <button
           onClick={onToggleCollapse}
-          className="absolute -right-3 top-1/2 -translate-y-1/2 w-3.5 h-10 bg-neutral-800 hover:bg-teal-700 text-neutral-400 hover:text-white border border-neutral-700/80 rounded-r flex items-center justify-center opacity-60 hover:opacity-100 transition-all z-20 shadow-md group cursor-pointer"
+          className="absolute -right-3 top-1/2 -translate-y-1/2 w-3.5 h-10 bg-neutral-800 hover:bg-primary-deep text-neutral-400 hover:text-white border border-neutral-700/80 rounded-r flex items-center justify-center opacity-60 hover:opacity-100 transition-all z-20 shadow-md group cursor-pointer"
           title="点击侧边：收起侧边栏"
         >
           <ChevronLeft className="w-3 h-3 group-hover:scale-125 transition-transform" />
@@ -381,14 +385,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => onSelectDoc(doc.id)}
                   className={`group relative flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors ${
                     isActive
-                      ? 'bg-teal-950/60 text-teal-200 border border-teal-700/60'
+                      ? 'bg-primary-surface-deep/60 text-primary-ink-current border border-primary-deep/60'
                       : 'hover:bg-neutral-800/60 text-neutral-300 border border-transparent'
                   }`}
                 >
                   <div className="flex items-start gap-2 overflow-hidden pr-6">
                     <FileCode
                       className={`w-4 h-4 shrink-0 mt-0.5 ${
-                        isActive ? 'text-teal-400' : 'text-neutral-500 group-hover:text-neutral-400'
+                        isActive
+                          ? 'text-primary-ink'
+                          : 'text-neutral-500 group-hover:text-neutral-400'
                       }`}
                     />
                     <div className="overflow-hidden">
