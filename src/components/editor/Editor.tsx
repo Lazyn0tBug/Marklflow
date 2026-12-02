@@ -281,7 +281,7 @@ export const Editor: React.FC<EditorProps> = ({
             autoComplete="off"
             autoCorrect="off"
             placeholder="在此键入 Markdown 正文..."
-            className="mf-source-inset flex-1 h-full resize-none bg-transparent text-neutral-200 outline-none leading-6 font-mono overflow-y-auto selection:bg-teal-900/60 selection:text-teal-100"
+            className="mf-source-inset flex-1 h-full resize-none bg-transparent text-neutral-200 outline-none leading-6 font-mono overflow-y-auto selection:bg-primary-surface/60 selection:text-primary-ink-bright"
           />
         </div>
       </div>

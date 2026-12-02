@@ -22,7 +22,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
           <div
             key={tab.id}
             role="presentation"
-            className={`flex items-center border-r border-neutral-800 ${activeId === tab.id ? 'bg-neutral-950 text-teal-300' : 'text-neutral-300 hover:bg-neutral-800'}`}
+            className={`flex items-center border-r border-neutral-800 ${activeId === tab.id ? 'bg-neutral-950 text-primary-ink-highlight' : 'text-neutral-300 hover:bg-neutral-800'}`}
           >
             <button
               type="button"
@@ -52,12 +52,15 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
                   }
                 }
               }}
-              className="flex items-center gap-2 px-3 h-full max-w-56 text-xs focus-visible:outline-2 focus-visible:outline-teal-400 focus-visible:-outline-offset-2"
+              className="flex items-center gap-2 px-3 h-full max-w-56 text-xs focus-visible:outline-2 focus-visible:outline-primary-ink focus-visible:-outline-offset-2"
             >
               <FileText aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">{tab.title || '未命名文档'}</span>
               {tab.dirty && (
-                <span className="size-1.5 rounded-full bg-teal-300 shrink-0" aria-label="未保存" />
+                <span
+                  className="size-1.5 rounded-full bg-primary-ink-highlight shrink-0"
+                  aria-label="未保存"
+                />
               )}
             </button>
             <button
@@ -66,7 +69,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
               aria-label={'关闭 ' + tab.title}
               title="关闭标签页（不删除文档）"
               onClick={() => onClose(tab.id)}
-              className="mr-1 p-1.5 hover:bg-neutral-700 rounded focus-visible:outline-2 focus-visible:outline-teal-400"
+              className="mr-1 p-1.5 hover:bg-neutral-700 rounded focus-visible:outline-2 focus-visible:outline-primary-ink"
             >
               <X aria-hidden="true" className="size-3.5" />
             </button>

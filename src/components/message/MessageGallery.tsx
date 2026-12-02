@@ -263,7 +263,7 @@ export function MessageGallery({
             type="button"
             data-demo-case={item.id}
             onClick={() => onPick(item.demos)}
-            className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-neutral-200 hover:border-teal-600 hover:text-teal-200"
+            className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-neutral-200 hover:border-primary hover:text-primary-ink-current"
           >
             {item.label}
           </button>

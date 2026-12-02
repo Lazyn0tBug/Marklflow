@@ -53,7 +53,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       <div className="flex flex-col gap-0.5 leading-tight min-w-0 shrink">
         <div className="flex items-center gap-1.5">
           <div className="flex items-center gap-1.5" title="草稿与文档缓存在这台设备上，不上传">
-            <Database className="w-3 h-3 text-teal-400" />
+            <Database className="w-3 h-3 text-primary-ink" />
             <span>本地缓存</span>
           </div>
           <div className="flex items-center gap-1">
@@ -61,7 +61,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
               <span className="text-amber-400">{DRAFT_STATUS_TEXTS.updated}</span>
             ) : (
               <span className="text-neutral-500 flex items-center gap-1">
-                <CheckCircle className="w-3 h-3 text-teal-500" />
+                <CheckCircle className="w-3 h-3 text-primary-bright" />
                 {DRAFT_STATUS_TEXTS.saved}
               </span>
             )}
@@ -70,7 +70,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {syncStatus !== 'none' && (
           <div className="flex items-center gap-1">
             {syncStatus === 'synced' ? (
-              <span className="text-teal-400 flex items-center gap-1">
+              <span className="text-primary-ink flex items-center gap-1">
                 <CheckCircle className="w-3 h-3" />
                 {SYNC_STATUS_TEXTS.synced}
               </span>
@@ -124,7 +124,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <span>{lineCount} 行</span>
         </div>
 
-        <div className="hidden sm:flex items-center gap-1 text-teal-400 whitespace-nowrap">
+        <div className="hidden sm:flex items-center gap-1 text-primary-ink whitespace-nowrap">
           <Cpu className="w-3 h-3" />
           <span>{mathMode === 'mathml' ? 'MathML 原生' : 'SVG 矢量'}</span>
         </div>
