@@ -97,6 +97,16 @@ describe('界面层有没有直写 teal-N', () => {
     expect(failures).toEqual([]);
   });
 
+  it('换个前缀也算直写', () => {
+    // **`outline-` 那些前缀** ✓ ⇒ ⇒ 漏掉一个就等于门有洞 ✓ ⇒ ⇒ ⇒④
+    for (const usage of ['outline-teal-400', 'focus-visible:outline-teal-400', 'divide-teal-500']) {
+      const failures = checkRawTeal([
+        {path: 'src/components/x.tsx', source: `className="${usage}"`},
+      ]);
+      expect(failures.join('\n'), usage).toContain(usage.replace(/^focus-visible:/, ''));
+    }
+  });
+
   it('角色类不算直写', () => {
     expect(
       checkRawTeal([

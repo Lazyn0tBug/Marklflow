@@ -9,6 +9,7 @@ import {Toggle as TogglePrimitive} from 'radix-ui';
  * **模型**：一枚按钮 ✓ ⇒ ⇒ 两种态（开 ✓ 关 ✓）⇒ ⇒ ⇒④
  * **不变量**：**焦点环看得见** ✓ ⇒ ⇒ 用强调墨 ✓ ⇒ ⇒ ⇒④
  * **出处**：shadcn/ui 的开关实现（MIT ✓）+ Radix 的行为（`role="radio"` ✓ `aria-checked` ✓ 漫游焦点 ✓）⇒ ⇒ **行为留着 ✓ 样式换成应用自己的** ✓ ⇒ ⇒ ⇒④
+ * **许可**：见仓库根的 [第三方许可声明](../../../THIRD_PARTY_NOTICES.md) ✓ ⇒ ⇒ ⇒④
  */
 const toggleVariants = cva(
   "group/toggle inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-neutral-800 hover:text-neutral-100 focus-visible:border-primary-ink focus-visible:ring-2 focus-visible:ring-primary-ink/40 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-primary/10 data-[state=on]:text-neutral-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

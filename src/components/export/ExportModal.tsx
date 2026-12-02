@@ -101,8 +101,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   messageRegionId,
   returnFocusRef,
 }) => {
-  const dialogRef = useRef<HTMLDivElement>(null),
-    closeRef = useRef(onClose);
+  const closeRef = useRef(onClose);
   const reviewDismissed = useRef(false),
     openRef = useRef(isOpen),
     reviewResolver = useRef<((accepted: boolean) => void) | null>(null);

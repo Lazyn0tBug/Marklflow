@@ -86,7 +86,8 @@ export function checkRawTeal(
   const allowed = new Set(pending);
   for (const file of files) {
     if (allowed.has(file.path)) continue;
-    const matches = file.source.match(/(?:bg|text|border|ring|shadow|from|to|via)-teal-\d+/g);
+    // **任何前缀都算** ✓ ⇒ ⇒ `outline-` ✓ `divide-` ✓ `decoration-` ✓ 那些也算直写 ✓ ⇒ ⇒ ⇒④
+    const matches = file.source.match(/\b[a-z-]+-teal-\d+/g);
     if (matches) failures.push(`${file.path} 直写了 ${[...new Set(matches)].join(' ')}`);
   }
   return failures;
