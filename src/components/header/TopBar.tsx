@@ -204,7 +204,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={sidebarOpen && visibleCount === 1}
             aria-pressed={sidebarOpen}
             onClick={onToggleSidebar}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
+            className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               sidebarOpen
                 ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
@@ -225,7 +225,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={showEditor && visibleCount === 1}
             aria-pressed={editorOn}
             onClick={onToggleEditor}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
+            className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               showEditor
                 ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
@@ -246,7 +246,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={showPreview && visibleCount === 1}
             aria-pressed={previewOn}
             onClick={onTogglePreview}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
+            className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               showPreview
                 ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
@@ -374,7 +374,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {onOpenMessages ? (
           <button
             onClick={onOpenMessages}
-            className="flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-neutral-800 bg-neutral-950/70 hover:bg-neutral-800 text-neutral-300 hover:text-neutral-100 transition-colors whitespace-nowrap"
+            className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-neutral-800 bg-neutral-950/70 hover:bg-neutral-800 text-neutral-300 hover:text-neutral-100 transition-colors whitespace-nowrap"
             title="打开消息视觉页：点一个按钮，右下角就会出现那条消息"
           >
             <MessageSquare className="w-3.5 h-3.5 text-primary-ink" />
@@ -385,7 +385,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* 1.0 准入审查看板 */}
         <button
           onClick={onOpenRoadmap}
-          className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary-surface-edge/60 bg-primary-surface-deep/30 hover:bg-primary-surface/50 text-primary-ink-highlight text-xs font-medium transition-colors whitespace-nowrap"
+          className="mf-button flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary-surface-edge/60 bg-primary-surface-deep/30 hover:bg-primary-surface/50 text-primary-ink-highlight text-xs font-medium transition-colors whitespace-nowrap"
           title="查看 0.1 至 0.9 版本实施记录与 1.0 准入审查看板"
         >
           <ShieldCheck className="w-3.5 h-3.5 text-primary-ink" />
@@ -397,7 +397,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-2 shrink-0">
         <button
           onClick={onThemeToggle}
-          className="p-1.5 rounded-lg border border-neutral-800 bg-neutral-950/70 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
+          className="mf-button p-1.5 rounded-lg border border-neutral-800 bg-neutral-950/70 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
           title={isDark ? '切换浅色模式' : '切换深色模式'}
         >
           {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
@@ -409,7 +409,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           onClick={onOpenExport}
           ref={exportButtonRef}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-bright text-white text-xs font-medium shadow-md shadow-primary-surface-deep/40 transition-colors whitespace-nowrap cursor-pointer"
+          className="mf-button flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-bright text-white text-xs font-medium shadow-md shadow-primary-surface-deep/40 transition-colors whitespace-nowrap cursor-pointer"
           title="导出单文件 HTML、DOCX 或打印 PDF"
         >
           <FileDown className="w-4 h-4" />

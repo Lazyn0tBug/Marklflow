@@ -11,7 +11,7 @@ import {cn} from '../../lib/utils';
  * **边界**：**不决定做什么** ✓ ⇒ ⇒ 动作由调用方给 ✓ ⇒ ⇒ ⇒④
  */
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-ink disabled:pointer-events-none disabled:opacity-50',
+  'mf-button inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium',
   {
     variants: {
       variant: {
