@@ -23,6 +23,7 @@ import {
 import {SYNC_STATUS_TEXTS} from '../../application/messages';
 import type {SyncStatus} from '../../application/workspace/documentFileContext';
 import type {SaveControlView} from '../../application/workspace/saveControl';
+import {Button} from '../controls/Button';
 import {SaveSplitButton} from './SaveSplitButton';
 import {PAPER_SIZE_NAMES, PAPER_SIZES, type PaperSize} from '../../core/model/paperSizes';
 
@@ -359,13 +360,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           <p id="soft-wrap-description" className="mt-2 text-xs text-neutral-400">
             仅调整编辑器显示，不改变正文换行。关闭后可水平滚动。
           </p>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
+            className="mt-5"
             onClick={() => setWidthMenuOpen(false)}
-            className="mt-5 rounded bg-neutral-700 px-3 py-2 text-sm"
           >
             完成
-          </button>
+          </Button>
         </dialog>
 
         {/* 消息视觉页：把三种形状与四种语气都点出来 ✓（只在开发构建里 ✓）。 */}
