@@ -45,16 +45,20 @@ const render = () => {
   return {onConfirm, onCancel};
 };
 
+/**
+ * **对话框走的是共用的外壳** ✓ ⇒ ⇒ 外壳把它挂在 body 上 ✓ ⇒ ⇒ ⇒④
+ * ⇒ ⇒ 因此这些断言**在文档里找** ✓ ⇒ ⇒ 找的是同一个东西 ✓ ⇒ ⇒ ⇒④
+ */
 const button = (text: string) =>
-  [...host.querySelectorAll('button')].find((node) => node.textContent?.includes(text))!;
+  [...document.querySelectorAll('button')].find((node) => node.textContent?.includes(text))!;
 
 it('是对话框，不是通知', () => {
   render();
-  const dialog = host.querySelector('[role="dialog"]');
+  const dialog = document.querySelector('[role="dialog"]');
   expect(dialog).toBeTruthy();
   expect(dialog?.getAttribute('aria-modal')).toBe('true');
   // **说清是哪一份** ✓ ⇒ ⇒ 用户知道自己在决定哪一件事 ✓。
-  expect(host.textContent).toContain('报告.md');
+  expect(document.body.textContent).toContain('报告.md');
 });
 
 it('两个答案各落到自己那一个上', () => {

@@ -1,4 +1,3 @@
-import {createPortal} from 'react-dom';
 import {webExportService} from '../../core/platform/web/exportService';
 import {nativeExportService} from '../../core/platform/tauri/exportService';
 import {resolveExportRoot, type ExportRootChoice} from '../../core/platform/exportRoot';
@@ -24,6 +23,7 @@ import {openPageCall} from '../../core/platform/callSpan';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {X, Download, FileCode, FileText, FileType, Globe, Image, Images} from 'lucide-react';
 import {Button} from '../controls/Button';
+import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
 import {DocumentRecord} from '../../core/model/document';
@@ -343,69 +343,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     };
   }, []);
   useEffect(() => {
-    if (reviewing)
-      dialogRef.current?.querySelector<HTMLInputElement>('#export-docx-consent')?.focus();
+    if (reviewing) window.document.getElementById('export-docx-consent')?.focus();
   }, [reviewing]);
-  useEffect(() => {
-    if (!isOpen) return;
-    const panel = dialogRef.current;
-    const previous = window.document.activeElement;
-    if (!panel) return;
-    const region = messageRegionId ? window.document.getElementById(messageRegionId) : null;
-    const selector = 'button:not(:disabled),input:not(:disabled),a[href],summary,[tabindex="0"]';
-    const controls = (root: Element) =>
-      Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
-        (item) =>
-          item.tabIndex >= 0 && item.getClientRects().length > 0 && !item.closest('[inert]'),
-      );
-    let lastPanelFocus = panel.querySelector<HTMLElement>('#export-file-name');
-    const returnToPanel = () => {
-      const target =
-        lastPanelFocus?.isConnected && !lastPanelFocus.matches(':disabled')
-          ? lastPanelFocus
-          : controls(panel)[0];
-      target?.focus();
-    };
-    returnToPanel();
-    const focusin = (event: FocusEvent) => {
-      const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
-      if (panel.contains(target)) lastPanelFocus = target;
-      else if (!region?.contains(target) || (target === region && controls(region).length === 0))
-        returnToPanel();
-    };
-    const keydown = (event: KeyboardEvent) => {
-      const active = window.document.activeElement;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        // Leaving the message island must not cancel the export dialog or acknowledge an error.
-        if (region?.contains(active)) returnToPanel();
-        else closeRef.current();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const items = [...controls(panel), ...(region ? controls(region) : [])];
-      if (!items.length) return;
-      event.preventDefault();
-      const index = items.findIndex((item) => item === active);
-      const next =
-        index < 0
-          ? event.shiftKey
-            ? items.length - 1
-            : 0
-          : (index + (event.shiftKey ? -1 : 1) + items.length) % items.length;
-      items[next]?.focus();
-    };
-    window.document.addEventListener('keydown', keydown, true);
-    window.document.addEventListener('focusin', focusin, true);
-    return () => {
-      window.document.removeEventListener('keydown', keydown, true);
-      window.document.removeEventListener('focusin', focusin, true);
-      const target = returnFocusRef?.current ?? previous;
-      if (target instanceof HTMLElement && target.isConnected) target.focus();
-    };
-  }, [isOpen, messageRegionId, returnFocusRef]);
   if (!isOpen) return null;
 
   const handleExport = async () => {
@@ -543,199 +482,194 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   };
 
-  return createPortal(
-    <div
-      data-export-overlay
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print animate-in fade-in duration-200"
+  return (
+    <DialogShell
+      titleId="export-dialog-title"
+      initialFocus="#export-file-name"
+      onClose={() => closeRef.current()}
+      coordinatedRegionId={messageRegionId}
+      returnFocusRef={returnFocusRef}
+      overlayId="export-overlay"
+      className="w-full max-w-lg max-h-[90dvh] border-neutral-700/80 overflow-hidden flex flex-col"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-owns={messageRegionId}
-        aria-labelledby="export-dialog-title"
-        className="w-full max-w-lg max-h-[90dvh] rounded-xl bg-neutral-900 border border-neutral-700/80 shadow-2xl text-neutral-100 overflow-hidden flex flex-col"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950/40">
-          <div className="flex items-center justify-end gap-2.5">
-            <div className="p-1.5 rounded-lg bg-primary-bright/10 text-primary-ink border border-primary-bright/20">
-              <Download className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 id="export-dialog-title" className="text-base font-semibold text-neutral-100">
-                导出与发布文档
-              </h2>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                {isExporting && service.sourceLabel
-                  ? (reviewing ? '等待确认：' : '正在导出：') + service.sourceLabel
-                  : '基于冻结修订快照 (Rev ' + doc.revision + ')'}
-              </p>
-            </div>
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950/40">
+        <div className="flex items-center justify-end gap-2.5">
+          <div className="p-1.5 rounded-lg bg-primary-bright/10 text-primary-ink border border-primary-bright/20">
+            <Download className="w-5 h-5" />
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => closeRef.current()}
-            aria-label="关闭导出窗口"
-          >
-            <X className="w-5 h-5" />
-          </Button>
+          <div>
+            <h2 id="export-dialog-title" className="text-base font-semibold text-neutral-100">
+              导出与发布文档
+            </h2>
+            <p className="text-xs text-neutral-400 mt-0.5">
+              {isExporting && service.sourceLabel
+                ? (reviewing ? '等待确认：' : '正在导出：') + service.sourceLabel
+                : '基于冻结修订快照 (Rev ' + doc.revision + ')'}
+            </p>
+          </div>
         </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => closeRef.current()}
+          aria-label="关闭导出窗口"
+        >
+          <X className="w-5 h-5" />
+        </Button>
+      </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-5 overflow-y-auto min-h-0">
-          {selectedFormat === 'docx' && docxIssues.length > 0 && (
-            <section
-              className="text-xs text-amber-200 space-y-3"
-              aria-label="DOCX 兼容性提示"
-              aria-live="polite"
-            >
-              <ul className="space-y-1">
-                {docxGroups.map((group, index) => (
+      {/* Content */}
+      <div className="p-6 space-y-5 overflow-y-auto min-h-0">
+        {selectedFormat === 'docx' && docxIssues.length > 0 && (
+          <section
+            className="text-xs text-amber-200 space-y-3"
+            aria-label="DOCX 兼容性提示"
+            aria-live="polite"
+          >
+            <ul className="space-y-1">
+              {docxGroups.map((group, index) => (
+                <li key={index}>
+                  {group.adaptation === 'unsupported' ? '不支持：' : ''}
+                  {group.summary}
+                </li>
+              ))}
+            </ul>
+            {docxBlocked && (
+              <p role="alert">存在不支持的内容，请修改后再导出；勾选降级确认不会绕过此限制。</p>
+            )}
+            <details>
+              <summary className="cursor-pointer underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-ink">
+                查看兼容性详情（{docxIssues.length}项）
+              </summary>
+              <ul className="mt-3 space-y-1 wrap-anywhere">
+                {docxIssues.map((issue, index) => (
                   <li key={index}>
-                    {group.adaptation === 'unsupported' ? '不支持：' : ''}
-                    {group.summary}
+                    {issue.nodeId}：{issue.message}
+                    {issue.detail && <span className="ml-1 opacity-70">（{issue.detail}）</span>}
                   </li>
                 ))}
               </ul>
-              {docxBlocked && (
-                <p role="alert">存在不支持的内容，请修改后再导出；勾选降级确认不会绕过此限制。</p>
-              )}
-              <details>
-                <summary className="cursor-pointer underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-ink">
-                  查看兼容性详情（{docxIssues.length}项）
-                </summary>
-                <ul className="mt-3 space-y-1 wrap-anywhere">
-                  {docxIssues.map((issue, index) => (
-                    <li key={index}>
-                      {issue.nodeId}：{issue.message}
-                      {issue.detail && <span className="ml-1 opacity-70">（{issue.detail}）</span>}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-              {reviewing && !docxBlocked && (
-                <label className="flex items-start gap-2">
-                  <input
-                    id="export-docx-consent"
-                    type="checkbox"
-                    className="mt-0.5 shrink-0"
-                    checked={allowSourceFallback}
-                    onChange={(event) => setAllowSourceFallback(event.target.checked)}
-                  />
-                  接受图片静态化及语义重排
-                </label>
-              )}
-            </section>
-          )}
-          {/* File Name */}
-          <div>
-            <label
-              htmlFor="export-file-name"
-              className="block text-xs font-medium text-neutral-300 mb-1.5"
-            >
-              导出文件名称
-            </label>
-            <input
-              id="export-file-name"
-              aria-describedby="export-suggested-name"
-              disabled={isExporting}
-              type="text"
-              value={fileName}
-              onChange={(e) => setFileName(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700/80 text-sm text-neutral-100 focus:outline-none focus:border-primary-bright transition-colors"
-              placeholder="输入文件名..."
-            />
-            <p id="export-suggested-name" className="mt-1.5 text-xs text-neutral-400 wrap-anywhere">
-              建议文件名：{exportFile(fileName, selectedFormat).name}
-            </p>
-          </div>
+            </details>
+            {reviewing && !docxBlocked && (
+              <label className="flex items-start gap-2">
+                <input
+                  id="export-docx-consent"
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  checked={allowSourceFallback}
+                  onChange={(event) => setAllowSourceFallback(event.target.checked)}
+                />
+                接受图片静态化及语义重排
+              </label>
+            )}
+          </section>
+        )}
+        {/* File Name */}
+        <div>
+          <label
+            htmlFor="export-file-name"
+            className="block text-xs font-medium text-neutral-300 mb-1.5"
+          >
+            导出文件名称
+          </label>
+          <input
+            id="export-file-name"
+            aria-describedby="export-suggested-name"
+            disabled={isExporting}
+            type="text"
+            value={fileName}
+            onChange={(e) => setFileName(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700/80 text-sm text-neutral-100 focus:outline-none focus:border-primary-bright transition-colors"
+            placeholder="输入文件名..."
+          />
+          <p id="export-suggested-name" className="mt-1.5 text-xs text-neutral-400 wrap-anywhere">
+            建议文件名：{exportFile(fileName, selectedFormat).name}
+          </p>
+        </div>
 
-          {/* 导出目标：**横着的一排** ✓ ⇒ ⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒ ⇒ ⇒⇒ */}
-          <div>
-            <div className="mb-2 text-xs font-medium text-neutral-300">选择导出目标格式</div>
-            <ExportTargetStrip
-              choices={targetChoices.map((choice) => ({
-                ...choice,
-                disabled: isExporting || choice.disabled === true,
-              }))}
-              value={target}
-              onChange={setTarget}
-            />
-            {/* **禁用的理由** ✓ ⇒⇒ 那个目标**选不中** ⇒⇒ 它的详情区**看不到** ⇒⇒ ⇒⇒
+        {/* 导出目标：**横着的一排** ✓ ⇒ ⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒ ⇒ ⇒⇒ */}
+        <div>
+          <div className="mb-2 text-xs font-medium text-neutral-300">选择导出目标格式</div>
+          <ExportTargetStrip
+            choices={targetChoices.map((choice) => ({
+              ...choice,
+              disabled: isExporting || choice.disabled === true,
+            }))}
+            value={target}
+            onChange={setTarget}
+          />
+          {/* **禁用的理由** ✓ ⇒⇒ 那个目标**选不中** ⇒⇒ 它的详情区**看不到** ⇒⇒ ⇒⇒
                 ⇒⇒ 理由写在**看得见的地方** ⇒⇒ 才是理由 ✓ ⇒⇒ ⇒⇒ */}
-            {wholeTooLong ? (
-              <p className="mt-2 text-[0.625rem] text-amber-300/90">
-                导出图（整篇一张）用不了：整篇一张限 {IMAGE_WHOLE_PAGE_LIMIT} 页（本文 {pageCount}{' '}
-                页），请改用导出分页图。
-              </p>
-            ) : null}
-            {/* **说明与选项** ✓ ⇒ ⇒ 那是**刚选中的那一个的展开** ✓ ⇒ ⇒ ⇒⇒
+          {wholeTooLong ? (
+            <p className="mt-2 text-[0.625rem] text-amber-300/90">
+              导出图（整篇一张）用不了：整篇一张限 {IMAGE_WHOLE_PAGE_LIMIT} 页（本文 {pageCount}{' '}
+              页），请改用导出分页图。
+            </p>
+          ) : null}
+          {/* **说明与选项** ✓ ⇒ ⇒ 那是**刚选中的那一个的展开** ✓ ⇒ ⇒ ⇒⇒
                 ⇒⇒ **全名、说明、选项都在这张卡里** ✓ ⇒⇒ 轨上只有短名 ✓ ⇒⇒ ⇒⇒
                 ⇒⇒ 卡是**定高**的 ⇒⇒ 换目标时下面的东西不跳 ✓ ⇒⇒ ⇒⇒ */}
-            <Card
-              data-export-target-detail
-              className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-[0.125rem] border-t-primary bg-neutral-950/40 p-4 text-neutral-100 ring-0"
-            >
-              <CardHeader>
-                <CardTitle className="text-[0.9375rem] font-semibold text-neutral-100">
-                  {selectedChoice.full}
-                </CardTitle>
-                <CardDescription className="text-[0.8125rem] leading-relaxed text-neutral-400">
-                  {targetDescription[target]}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2.5">
-                {/* **产物是什么** ✓ ⇒ ⇒ 一句话说清**落盘的是什么** ✓ ⇒ ⇒ ⇒⇒ */}
-                <p className="text-xs leading-relaxed text-neutral-300">
-                  <span className="text-neutral-500">产物：</span>
-                  {targetProduct[target]}
-                </p>
-                {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
-                {targetOptions[target] ? targetOptions[target] : null}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-        {/* Footer Actions —— 勾选框按习惯在下面 ✓ */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-t border-neutral-800 bg-neutral-950/40">
-          <label className="flex items-center gap-2 text-xs text-neutral-400">
-            <input
-              type="checkbox"
-              disabled={isExporting}
-              checked={allowRemoteAssets}
-              onChange={(e) => setAllowRemoteAssets(e.target.checked)}
-            />
-            允许联网收集文档外部图片（受 CORS 限制）
-          </label>
-          <div className="flex items-center justify-end gap-2.5">
-            <Button
-              variant="secondary"
-              size="md"
-              className="shrink-0"
-              onClick={() => closeRef.current()}
-            >
-              关闭
-            </Button>
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={handleExport}
-              disabled={
-                reviewing
-                  ? docxBlocked || !allowSourceFallback
-                  : isExporting || (selectedFormat === 'docx' && docxBlocked)
-              }
-            >
-              <Download className="w-4 h-4" />
-              {reviewing ? '确认并导出' : isExporting ? '正在生成...' : '立即导出并保存'}
-            </Button>
-          </div>
+          <Card
+            data-export-target-detail
+            className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-[0.125rem] border-t-primary bg-neutral-950/40 p-4 text-neutral-100 ring-0"
+          >
+            <CardHeader>
+              <CardTitle className="text-[0.9375rem] font-semibold text-neutral-100">
+                {selectedChoice.full}
+              </CardTitle>
+              <CardDescription className="text-[0.8125rem] leading-relaxed text-neutral-400">
+                {targetDescription[target]}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {/* **产物是什么** ✓ ⇒ ⇒ 一句话说清**落盘的是什么** ✓ ⇒ ⇒ ⇒⇒ */}
+              <p className="text-xs leading-relaxed text-neutral-300">
+                <span className="text-neutral-500">产物：</span>
+                {targetProduct[target]}
+              </p>
+              {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
+              {targetOptions[target] ? targetOptions[target] : null}
+            </CardContent>
+          </Card>
         </div>
       </div>
-    </div>,
-    window.document.body,
+
+      {/* Footer Actions —— 勾选框按习惯在下面 ✓ */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-t border-neutral-800 bg-neutral-950/40">
+        <label className="flex items-center gap-2 text-xs text-neutral-400">
+          <input
+            type="checkbox"
+            disabled={isExporting}
+            checked={allowRemoteAssets}
+            onChange={(e) => setAllowRemoteAssets(e.target.checked)}
+          />
+          允许联网收集文档外部图片（受 CORS 限制）
+        </label>
+        <div className="flex items-center justify-end gap-2.5">
+          <Button
+            variant="secondary"
+            size="md"
+            className="shrink-0"
+            onClick={() => closeRef.current()}
+          >
+            关闭
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={handleExport}
+            disabled={
+              reviewing
+                ? docxBlocked || !allowSourceFallback
+                : isExporting || (selectedFormat === 'docx' && docxBlocked)
+            }
+          >
+            <Download className="w-4 h-4" />
+            {reviewing ? '确认并导出' : isExporting ? '正在生成...' : '立即导出并保存'}
+          </Button>
+        </div>
+      </div>
+    </DialogShell>
   );
 };

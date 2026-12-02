@@ -35,9 +35,7 @@ async function openDialog(): Promise<() => Promise<void>> {
 
 /** 目标那一组 ✓ ⇒ ⇒ 就是那**一个** radiogroup ✓ ⇒ ⇒ ⇒⇒ */
 function targetGroup(): HTMLElement {
-  const group = document.body.querySelector<HTMLElement>(
-    '[data-export-overlay] [role="radiogroup"]',
-  );
+  const group = document.body.querySelector<HTMLElement>('#export-overlay [role="radiogroup"]');
   expect(group, '导出目标那组单选不在').not.toBeNull();
   return group!;
 }
@@ -90,9 +88,7 @@ it('卡上只有**短名** ✓ ⇒⇒ 全名在下面那张卡里 ⇒⇒ ⇒⇒'
 it('推荐角标**不进格子的格位** ✓ ⇒⇒ 有没有它，卡的主内容一样 ⇒⇒ ⇒⇒', async () => {
   const close = await openDialog();
   try {
-    const badge = document.body.querySelector<HTMLElement>(
-      '[data-export-overlay] [data-slot="badge"]',
-    );
+    const badge = document.body.querySelector<HTMLElement>('#export-overlay [data-slot="badge"]');
     expect(badge, '推荐角标不在').not.toBeNull();
     // **它是浮在卡上的** ✓ ⇒ ⇒ 它不进流 ⇒ ⇒ 卡的主内容不挪位 ✓ ⇒ ⇒ ⇒⇒
     expect(badge!.className).toContain('absolute');

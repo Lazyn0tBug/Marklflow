@@ -39,12 +39,12 @@ it('does not leave export busy if the dialog unmounts before preparation asks fo
     }),
   );
   const button = (text: string) =>
-    [...document.body.querySelectorAll<HTMLButtonElement>('[data-export-overlay] button')].find(
-      (node) => node.textContent?.includes(text),
+    [...document.body.querySelectorAll<HTMLButtonElement>('#export-overlay button')].find((node) =>
+      node.textContent?.includes(text),
     )!;
   // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒ ⇒⇒
   const radio = (text: string) =>
-    [...document.body.querySelectorAll<HTMLElement>('[data-export-overlay] [role="radio"]')].find(
+    [...document.body.querySelectorAll<HTMLElement>('#export-overlay [role="radio"]')].find(
       (node) => node.getAttribute('aria-label')?.includes(text),
     )!;
   try {
@@ -105,12 +105,12 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
       createElement(ExportModal, {isOpen, onClose: () => {}, document: doc, mathMode: 'svg'}),
     );
   const button = (text: string) =>
-    [...document.body.querySelectorAll<HTMLButtonElement>('[data-export-overlay] button')].find(
-      (node) => node.textContent?.includes(text),
+    [...document.body.querySelectorAll<HTMLButtonElement>('#export-overlay button')].find((node) =>
+      node.textContent?.includes(text),
     )!;
   // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒ ⇒⇒
   const radio = (text: string) =>
-    [...document.body.querySelectorAll<HTMLElement>('[data-export-overlay] [role="radio"]')].find(
+    [...document.body.querySelectorAll<HTMLElement>('#export-overlay [role="radio"]')].find(
       (node) => node.getAttribute('aria-label')?.includes(text),
     )!;
   try {
@@ -140,7 +140,7 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
     });
     expect(webExportService.busy, 'export trace:\n' + diagnosticTrace()).toBe(false);
     expect(
-      document.body.querySelector('[data-export-overlay] #export-docx-consent'),
+      document.body.querySelector('#export-overlay #export-docx-consent'),
       'export trace:\n' + diagnosticTrace(),
     ).toBeNull();
   } finally {

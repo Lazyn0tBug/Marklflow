@@ -58,8 +58,8 @@ it('waits for the root to resolve and then uses the one the configuration chose'
     }),
   );
   const button = (text: string) =>
-    [...document.body.querySelectorAll<HTMLButtonElement>('[data-export-overlay] button')].find(
-      (node) => node.textContent?.includes(text),
+    [...document.body.querySelectorAll<HTMLButtonElement>('#export-overlay button')].find((node) =>
+      node.textContent?.includes(text),
     )!;
   try {
     await act(async () => {
@@ -73,7 +73,7 @@ it('waits for the root to resolve and then uses the one the configuration chose'
       );
     });
     expect(host.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.body.querySelector('[data-export-overlay]')?.parentElement).toBe(document.body);
+    expect(document.body.querySelector('#export-overlay')?.parentElement).toBe(document.body);
     await act(async () => {
       button('立即导出并保存').click();
     });
