@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import {Database, CheckCircle, Clock, Cpu, AlertTriangle} from 'lucide-react';
+import {Database, CheckCircle, Clock, Cpu, AlertTriangle, FileText} from 'lucide-react';
 import {
   DRAFT_STATUS_TEXTS,
   SYNC_STATUS_TEXTS,
@@ -33,6 +33,12 @@ interface StatusBarProps {
    * **失败是常驻状态** ✓ ⇒ ⇒ **给重试入口** ✓ ⇒ ⇒ 用户不必关掉页面重来 ✓。
    */
   onRetrySync?: (() => void) | undefined;
+  /**
+   * **取日志的入口** ✓（日志基座 §6.1 ✓）。
+   *
+   * **日志在应用当前目录下** ✓ ⇒ ⇒ 小工具的定位 ✓ ⇒ ⇒ 入口把那个目录打开 ✓ ⇒ ⇒ ⇒④
+   */
+  onOpenLogs?: (() => void) | undefined;
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -44,6 +50,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   isDirty,
   syncStatus,
   onRetrySync,
+  onOpenLogs,
 }) => {
   const estimatedReadingMinutes = Math.max(Math.ceil(charCount / 400), 1);
 
@@ -56,6 +63,18 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <Database className="w-3 h-3 text-primary-ink" />
             <span>本地缓存</span>
           </div>
+          {onOpenLogs ? (
+            // **取日志** ✓ ⇒⇒ 路径只在这里露 ✓ ⇒⇒ 记录里不写它 ✓ ⇒⇒ ⇒④
+            <button
+              type="button"
+              onClick={onOpenLogs}
+              className="mf-button flex items-center gap-1.5 text-neutral-400 hover:text-neutral-200"
+              title="打开日志目录：日志就在应用当前目录下的 log 子目录"
+            >
+              <FileText className="w-3 h-3 text-primary-ink" />
+              <span>日志</span>
+            </button>
+          ) : null}
           <div className="flex items-center gap-1">
             {isDirty ? (
               <span className="text-amber-400">{DRAFT_STATUS_TEXTS.updated}</span>

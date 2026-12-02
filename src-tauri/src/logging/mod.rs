@@ -134,8 +134,9 @@ pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
     let _ = HEALTH.set(health.clone());
     // 日志目录：**当前目录下的 log 子目录** ✓。
     //
-    // 不再走平台约定的 app_log_dir() ✓ —— 那把日志埋进用户配置目录里 ✓，
-    // 跑一次要找一次 ✓，交付宿主上取日志尤其别扭 ✓。
+    // **这是小工具的定位** ✓ ⇒ ⇒ 应用带在哪儿 ✓ 配置与日志就在哪儿 ✓ ⇒ ⇒
+    // ⇒ ⇒ 不换地方 ✓ ⇒ ⇒ 不走平台约定的 app_log_dir() ✓ ⇒ ⇒ 那把日志埋进
+    // ⇒ ⇒ 用户配置目录里 ✓ ⇒ ⇒ 与配置分家 ✓ ⇒ ⇒ ⇒④
     // 现在它与配置同一个根 ✓：当前目录下 `conf\` 是配置 ✓、`log\` 是日志 ✓。
     //
     // **目录不可用时应用照常运行** ✓：只把文件 sink 标为不可用 ✓，
@@ -230,8 +231,17 @@ pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
             log_call_timeout_ms = config.call_timeout_ms,
             log_retention_days = retention_days,
             log_rotation = "daily_utc",
+            // **目录来源** ✓ ⇒ ⇒ 只有一处答案 ✓ ⇒⇒ 换地方就换应用所在目录 ✓ ⇒⇒ ⇒④
+            log_directory_source = "current_directory",
         );
     });
+}
+
+/// **日志目录的路径** ✓ ⇒ ⇒ 只给本机入口用 ✓ ⇒ ⇒ 实际路径不进记录 ✓ ⇒ ⇒ ⇒④
+///
+/// **它在应用当前目录下** ✓ ⇒ ⇒ 小工具的定位 ✓ ⇒ ⇒ 换地方就换应用所在目录 ✓ ⇒ ⇒ ⇒④
+pub fn log_directory_path() -> Option<String> {
+    log_directory().map(|path| path.to_string_lossy().into_owned())
 }
 
 /// 日志目录：当前目录下的 `log` 子目录。

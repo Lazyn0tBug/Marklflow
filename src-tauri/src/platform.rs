@@ -8,6 +8,7 @@
 //! **契约清单**：
 //! - [`fs_permissions`]：文件权限与目录落盘 ✓（Unix 有 mode ✓，Windows 靠目录的 ACL ✓）。
 //! - [`silent_print`]：静默 PDF 输出这个能力 ✓（Windows 有 ✓，别的平台明确说没有 ✓）。
+//! - [`open_directory`]：打开一个目录 ✓（让文件管理器替用户打开 ✓）。
 //!
 //! **为什么现在收** ✓：此前平台差异散在业务文件里（`files.rs`、`pdf_print.rs`）⇒ ⇒
 //! 业务文件读起来要懂平台 ⇒ ⇒ 而"平台机制"是**可以整体换掉**的东西 ✓ ⇒ ⇒
@@ -63,6 +64,49 @@ pub mod silent_print {
             let _ = (window, temp);
             Err(UNAVAILABLE.to_owned())
         }
+    }
+}
+
+/// **打开一个目录** ✓ ⇒⇒ 让文件管理器替用户打开它 ✓ ⇒⇒ 机制按平台不同 ✓。
+///
+/// **契约**（每个平台都成立 ✓，机制不同 ✓）：打开成功答一句 ✓，
+/// 失败给一句人话 ✓ ⇒⇒ 不是"试试看失败" ✓ ⇒⇒ 同一句话只有一处 ✓。
+pub mod open_directory {
+    use super::Path;
+
+    /// 打开目录 ✓ ⇒⇒ 失败给一句人话 ✓ ⇒⇒ ⇒④
+    pub fn open(path: &Path) -> Result<(), String> {
+        if !path.is_dir() {
+            return Err("日志目录不在了".to_owned());
+        }
+        let mut command = std::process::Command::new(opener());
+        #[cfg(target_os = "windows")]
+        {
+            // **explorer 把逗号当参数分隔** ✓ ⇒⇒ 不转义就开错地方 ✓ ⇒⇒ ⇒④
+            command.arg(format!("{}", path.display()).replace(',', "^,"));
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            command.arg(path);
+        }
+        command
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("打不开日志目录：{error}"))
+    }
+
+    /// **各平台那个"打开"的东西** ✓ ⇒⇒ 机制按平台不同 ✓ ⇒⇒ 契约只有一句 ✓ ⇒⇒ ⇒④
+    #[cfg(target_os = "macos")]
+    fn opener() -> &'static str {
+        "open"
+    }
+    #[cfg(target_os = "windows")]
+    fn opener() -> &'static str {
+        "explorer"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    fn opener() -> &'static str {
+        "xdg-open"
     }
 }
 

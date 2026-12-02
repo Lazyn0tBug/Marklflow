@@ -49,6 +49,10 @@ pub enum WebCommand {
     /// **它在枚举里** ✓ ⇒⇒ 页面回传的允许清单就是这份 ✓ ⇒⇒
     /// ⇒⇒ 不在清单里的名字**整条载荷被拒收** ✓ ⇒⇒ ⇒⇒
     PageExport,
+    /// **打开日志目录** ✓ ⇒⇒ 给本机入口用 ✓ ⇒⇒ 它只报应用自己的目录 ✓ ⇒⇒ ⇒④
+    ///
+    /// **它在枚举里** ✓ ⇒⇒ 命令名有一处事实 ✓ ⇒⇒ 日志与页面回传的名字必然一致 ✓。
+    OpenLogDirectory,
     /// 产品形态的静默打印（D7 的入口）。
     ///
     /// **它必须在枚举里**：枚举是页面回传的允许清单，不在清单里的命令值
@@ -75,6 +79,7 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::IsNativeSameDirectory => "is_native_same_directory",
         WebCommand::IsNativeTargetPresent => "is_native_target_present",
         WebCommand::ReleaseNativeFile => "release_native_file",
+        WebCommand::OpenLogDirectory => "open_log_directory",
         WebCommand::PrintNativePdf => "print_native_pdf",
         WebCommand::PageExport => "page_export",
     }

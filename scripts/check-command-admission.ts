@@ -38,6 +38,7 @@ export const UNGUARDED: Record<string, string> = {
     '只报应用自己的运行期配置（导出的根、平台有没有静默 PDF 能力），不碰文件、不铸授权',
   log_event: '只写日志；准入看 logging::log_writer_allowed（主窗口与已登记的探针实例）',
   encode_avif: '只做编码：把交给它的 PNG 字节编成 AVIF 字节，不碰文件、不弹框、不铸授权',
+  open_log_directory: '只报应用自己的日志目录并把它交给文件管理器，不碰文件、不铸授权',
 };
 
 /** 枚举变体名 → serde 的 snake_case（枚举上写的是 `rename_all = "snake_case"` ✓）。 */
