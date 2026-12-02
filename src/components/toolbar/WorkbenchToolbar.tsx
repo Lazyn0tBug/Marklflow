@@ -82,11 +82,11 @@ const ToolbarButton: React.FC<ToolbarButtonProps> = ({
   const getAccentStyles = () => {
     if (disabled) return 'text-neutral-600 opacity-40 cursor-not-allowed';
     if (active) {
-      return 'bg-teal-950/80 text-teal-300 border border-teal-700/60 shadow-xs';
+      return 'bg-primary-surface-deep/80 text-primary-ink-highlight border border-primary-deep/60 shadow-xs';
     }
     switch (accent) {
       case 'teal':
-        return 'text-neutral-400 hover:text-teal-300 hover:bg-teal-950/40 hover:border-teal-800/50';
+        return 'text-neutral-400 hover:text-primary-ink-highlight hover:bg-primary-surface-deep/40 hover:border-primary-surface-edge/50';
       case 'sky':
         return 'text-neutral-400 hover:text-sky-300 hover:bg-sky-950/40 hover:border-sky-800/50';
       case 'indigo':
@@ -363,7 +363,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               syntax="$$ ... $$"
               accent="teal"
             >
-              <Sigma className="w-3.5 h-3.5 text-teal-400" />
+              <Sigma className="w-3.5 h-3.5 text-primary-ink" />
             </ToolbarButton>
 
             <ToolbarButton
@@ -372,7 +372,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               syntax="$ ... $"
               accent="teal"
             >
-              <span className="font-mono text-[0.6875rem] font-semibold text-teal-400 leading-none">
+              <span className="font-mono text-[0.6875rem] font-semibold text-primary-ink leading-none">
                 $x$
               </span>
             </ToolbarButton>
@@ -483,7 +483,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               }}
               className="w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
             >
-              <Heading4 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+              <Heading4 className="w-3.5 h-3.5 text-primary-ink shrink-0" />
               <span className="flex-1 font-medium">四级标题</span>
               <span className="text-[0.625rem] text-neutral-400 font-mono">####</span>
             </button>
@@ -495,7 +495,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               }}
               className="w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
             >
-              <Heading5 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+              <Heading5 className="w-3.5 h-3.5 text-primary-ink shrink-0" />
               <span className="flex-1 font-medium">五级标题</span>
               <span className="text-[0.625rem] text-neutral-400 font-mono">#####</span>
             </button>
@@ -507,7 +507,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               }}
               className="w-full px-2.5 py-1.5 text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/90 flex items-center gap-2 transition-colors cursor-pointer text-left"
             >
-              <Heading6 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+              <Heading6 className="w-3.5 h-3.5 text-primary-ink shrink-0" />
               <span className="flex-1 font-medium">六级标题</span>
               <span className="text-[0.625rem] text-neutral-400 font-mono">######</span>
             </button>
@@ -530,7 +530,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
           >
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-neutral-800 text-xs">
               <span className="font-medium text-neutral-200">插入表格</span>
-              <span className="px-1.5 py-0.5 rounded bg-teal-950/90 border border-teal-700/70 text-teal-300 font-mono text-[0.6875rem] font-semibold">
+              <span className="px-1.5 py-0.5 rounded bg-primary-surface-deep/90 border border-primary-deep/70 text-primary-ink-highlight font-mono text-[0.6875rem] font-semibold">
                 {hoveredGrid.cols} 列 × {hoveredGrid.rows} 行
               </span>
             </div>
@@ -557,7 +557,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
                       }}
                       className={`w-5 h-5 rounded-sm border transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-teal-500/50 border-teal-400 scale-105'
+                          ? 'bg-primary-bright/50 border-primary-ink scale-105'
                           : 'bg-neutral-800/70 border-neutral-700/60 hover:border-neutral-500'
                       }`}
                     />
@@ -621,7 +621,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               <div className="flex items-center gap-1.5 whitespace-nowrap">
                 <span className="font-medium text-neutral-200">{tooltip.title}</span>
                 {tooltip.syntax && (
-                  <span className="font-mono text-teal-300 bg-neutral-950 px-1.5 py-0.5 rounded border border-neutral-800 text-[0.625rem]">
+                  <span className="font-mono text-primary-ink-highlight bg-neutral-950 px-1.5 py-0.5 rounded border border-neutral-800 text-[0.625rem]">
                     {tooltip.syntax}
                   </span>
                 )}

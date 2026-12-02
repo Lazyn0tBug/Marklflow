@@ -1549,7 +1549,7 @@ export default function App() {
               <p>选择文档以打开标签页，或新建文档。</p>
               <button
                 onClick={handleCreateDoc}
-                className="px-4 py-2 rounded bg-teal-700 text-white"
+                className="px-4 py-2 rounded bg-primary-deep text-white"
               >
                 新建独立文档
               </button>
@@ -1671,10 +1671,10 @@ export default function App() {
         {!sidebarOpen && (
           <button
             onClick={handleToggleSidebar}
-            className="w-5 hover:w-7 h-full bg-neutral-900 border-r border-neutral-800 flex flex-col items-center justify-center gap-2 text-neutral-500 hover:text-teal-300 hover:bg-neutral-800 transition-all z-20 shrink-0 select-none cursor-pointer group"
+            className="w-5 hover:w-7 h-full bg-neutral-900 border-r border-neutral-800 flex flex-col items-center justify-center gap-2 text-neutral-500 hover:text-primary-ink-highlight hover:bg-neutral-800 transition-all z-20 shrink-0 select-none cursor-pointer group"
             title="侧边点击：展开大纲与文档工作区"
           >
-            <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-teal-400 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-primary-ink transition-transform group-hover:translate-x-0.5" />
             <span className="text-[0.625rem] [writing-mode:vertical-rl] tracking-widest text-neutral-400 group-hover:text-neutral-200 font-medium">
               大纲与文档
             </span>

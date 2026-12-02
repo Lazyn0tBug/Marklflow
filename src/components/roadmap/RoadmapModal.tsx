@@ -200,7 +200,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
       {/* Modal Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950/40">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-teal-500/10 text-teal-400 border border-teal-500/20">
+          <div className="p-2 rounded-lg bg-primary-bright/10 text-primary-ink border border-primary-bright/20">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
@@ -208,7 +208,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
               <h2 id="roadmap-modal-title" className="text-base font-semibold text-neutral-100">
                 MarkFlow 版本规划与 1.0 验收审查看板
               </h2>
-              <span className="text-[0.6875rem] font-mono px-2 py-0.5 rounded bg-teal-950/80 text-teal-300 border border-teal-700/60">
+              <span className="text-[0.6875rem] font-mono px-2 py-0.5 rounded bg-primary-surface-deep/80 text-primary-ink-highlight border border-primary-deep/60">
                 当前：{APP_VERSION} · HTML 兼容性修复
               </span>
             </div>
@@ -232,7 +232,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
           onClick={() => setActiveTab('roadmap')}
           className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'roadmap'
-              ? 'border-teal-500 text-teal-300'
+              ? 'border-primary-bright text-primary-ink-highlight'
               : 'border-transparent text-neutral-400 hover:text-neutral-200'
           }`}
         >
@@ -243,7 +243,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
           onClick={() => setActiveTab('audit')}
           className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'audit'
-              ? 'border-teal-500 text-teal-300'
+              ? 'border-primary-bright text-primary-ink-highlight'
               : 'border-transparent text-neutral-400 hover:text-neutral-200'
           }`}
         >
@@ -254,7 +254,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
           onClick={() => setActiveTab('diagnostics')}
           className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'diagnostics'
-              ? 'border-teal-500 text-teal-300'
+              ? 'border-primary-bright text-primary-ink-highlight'
               : 'border-transparent text-neutral-400 hover:text-neutral-200'
           }`}
         >
@@ -267,8 +267,8 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
         {activeTab === 'roadmap' && (
           <div className="space-y-3">
-            <div className="p-3 rounded-lg bg-teal-950/30 border border-teal-800/40 text-xs text-teal-200 flex items-start gap-2">
-              <span className="font-semibold text-teal-400 shrink-0">设计准则：</span>
+            <div className="p-3 rounded-lg bg-primary-surface-deep/30 border border-primary-surface-edge/40 text-xs text-primary-ink-current flex items-start gap-2">
+              <span className="font-semibold text-primary-ink shrink-0">设计准则：</span>
               <span>
                 本应用已全面覆盖 0.1 至 0.9 所有核心需求，功能开发已进入 0.9 冻结态。所有在 1.3
                 节规划的编辑、公式、图表、分页、单文件 HTML、打印 PDF 与 DOCX 导出均已落地！
@@ -284,7 +284,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
                     key={m.version}
                     className={`p-3.5 rounded-lg border transition-all ${
                       isCurrent
-                        ? 'bg-neutral-800/90 border-teal-500/80 shadow-lg shadow-teal-950/20 ring-1 ring-teal-500/30'
+                        ? 'bg-neutral-800/90 border-primary-bright/80 shadow-lg shadow-primary-surface-deep/20 ring-1 ring-primary-bright/30'
                         : isDone
                           ? 'bg-neutral-900/80 border-neutral-800 hover:border-neutral-700'
                           : 'bg-neutral-950/60 border-neutral-800/80 opacity-80'
@@ -292,7 +292,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-sm text-teal-400">
+                        <span className="font-mono font-bold text-sm text-primary-ink">
                           {m.version}
                         </span>
                         <span className="text-[0.6875rem] font-medium text-neutral-400">
@@ -300,12 +300,12 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
                         </span>
                       </div>
                       {isCurrent && (
-                        <span className="text-[0.625rem] font-mono uppercase px-2 py-0.5 rounded bg-teal-500 text-neutral-950 font-bold">
+                        <span className="text-[0.625rem] font-mono uppercase px-2 py-0.5 rounded bg-primary-bright text-neutral-950 font-bold">
                           Feature Freeze 0.9
                         </span>
                       )}
                       {isDone && (
-                        <span className="text-[0.625rem] text-teal-400/90 flex items-center gap-1">
+                        <span className="text-[0.625rem] text-primary-ink/90 flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" /> 已就绪
                         </span>
                       )}
@@ -341,7 +341,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
                   key={check.id}
                   className="p-3 rounded-lg bg-neutral-950/40 border border-neutral-800/80 flex items-start gap-3"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-primary-ink shrink-0 mt-0.5" />
                   <div className="flex-1 text-xs">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="font-semibold text-neutral-200">{check.item}</span>
@@ -353,7 +353,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
                       {check.detail}
                     </p>
                   </div>
-                  <span className="text-[0.625rem] font-mono text-teal-400 shrink-0">
+                  <span className="text-[0.625rem] font-mono text-primary-ink shrink-0">
                     待独立验收
                   </span>
                 </div>
@@ -378,7 +378,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
                 <button
                   onClick={runDiagnostics}
                   disabled={testing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-600 hover:bg-teal-500 text-white transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary hover:bg-primary-bright text-white transition-colors disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
                   {testing ? '正在测试...' : '执行一键验证'}
@@ -386,7 +386,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
               </div>
 
               {testLog.length > 0 ? (
-                <div className="p-3 rounded bg-neutral-900 border border-neutral-800/80 font-mono text-[0.6875rem] text-teal-300 space-y-1 max-h-60 overflow-y-auto">
+                <div className="p-3 rounded bg-neutral-900 border border-neutral-800/80 font-mono text-[0.6875rem] text-primary-ink-highlight space-y-1 max-h-60 overflow-y-auto">
                   {testLog.map((log, i) => (
                     <div key={i}>{log}</div>
                   ))}

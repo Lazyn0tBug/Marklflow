@@ -160,11 +160,11 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* 左：侧栏侧边触发 + 品牌 & 当前文档 ✓ ⇒ ⇒ 按钮右置时这里放得下文档名 ✓。 */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <a href="/" className="flex items-center gap-2 group">
-          <div className="w-7 h-7 rounded-lg bg-teal-600 flex items-center justify-center text-white font-bold text-sm shadow-md shadow-teal-900/40">
+          <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-sm shadow-md shadow-primary-surface/40">
             墨
           </div>
           <span className="text-sm font-bold tracking-tight text-neutral-100 whitespace-nowrap hidden sm:inline">
-            MarkFlow <span className="text-teal-400 font-normal">墨流</span>
+            MarkFlow <span className="text-primary-ink font-normal">墨流</span>
           </span>
         </a>
 
@@ -205,7 +205,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToggleSidebar}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               sidebarOpen
-                ? 'bg-neutral-800 text-teal-300 shadow-xs'
+                ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
             }`}
             title={sidebarOpen ? '点击隐藏大纲' : '点击开启大纲'}
@@ -214,7 +214,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>大纲</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                sidebarOpen ? 'bg-teal-400 shadow-xs shadow-teal-400/50' : 'bg-neutral-700'
+                sidebarOpen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
               }`}
             />
           </button>
@@ -226,7 +226,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToggleEditor}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               showEditor
-                ? 'bg-neutral-800 text-teal-300 shadow-xs'
+                ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
             }`}
             title={showEditor ? '点击隐藏编辑器' : '点击开启编辑器'}
@@ -235,7 +235,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>编辑器</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                showEditor ? 'bg-teal-400 shadow-xs shadow-teal-400/50' : 'bg-neutral-700'
+                showEditor ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
               }`}
             />
           </button>
@@ -247,7 +247,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onTogglePreview}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               showPreview
-                ? 'bg-neutral-800 text-teal-300 shadow-xs'
+                ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
             }`}
             title={showPreview ? '点击隐藏 HTML 预览' : '点击开启 HTML 预览'}
@@ -256,7 +256,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>预览</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                showPreview ? 'bg-teal-400 shadow-xs shadow-teal-400/50' : 'bg-neutral-700'
+                showPreview ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
               }`}
             />
           </button>
@@ -352,7 +352,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               checked={softWrap}
               onChange={(e) => onSoftWrapChange(e.target.checked)}
               aria-describedby="soft-wrap-description"
-              className="accent-teal-500"
+              className="accent-primary-bright"
             />
             自动换行
           </label>
@@ -375,7 +375,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-neutral-800 bg-neutral-950/70 hover:bg-neutral-800 text-neutral-300 hover:text-neutral-100 transition-colors whitespace-nowrap"
             title="打开消息视觉页：点一个按钮，右下角就会出现那条消息"
           >
-            <MessageSquare className="w-3.5 h-3.5 text-teal-400" />
+            <MessageSquare className="w-3.5 h-3.5 text-primary-ink" />
             <span className="hidden sm:inline">消息</span>
           </button>
         ) : null}
@@ -383,10 +383,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* 1.0 准入审查看板 */}
         <button
           onClick={onOpenRoadmap}
-          className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-teal-800/60 bg-teal-950/30 hover:bg-teal-900/50 text-teal-300 text-xs font-medium transition-colors whitespace-nowrap"
+          className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary-surface-edge/60 bg-primary-surface-deep/30 hover:bg-primary-surface/50 text-primary-ink-highlight text-xs font-medium transition-colors whitespace-nowrap"
           title="查看 0.1 至 0.9 版本实施记录与 1.0 准入审查看板"
         >
-          <ShieldCheck className="w-3.5 h-3.5 text-teal-400" />
+          <ShieldCheck className="w-3.5 h-3.5 text-primary-ink" />
           <span className="hidden sm:inline">1.0 看板</span>
         </button>
       </div>
@@ -407,7 +407,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           onClick={onOpenExport}
           ref={exportButtonRef}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-medium shadow-md shadow-teal-950/40 transition-colors whitespace-nowrap cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-bright text-white text-xs font-medium shadow-md shadow-primary-surface-deep/40 transition-colors whitespace-nowrap cursor-pointer"
           title="导出单文件 HTML、DOCX 或打印 PDF"
         >
           <FileDown className="w-4 h-4" />

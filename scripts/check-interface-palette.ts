@@ -27,21 +27,9 @@ export const ROLE_SOURCES: Record<string, string> = {
 
 /**
  * **还没迁完的文件** ✓ ⇒ ⇒ 迁完一个划掉一个 ✓ ⇒ ⇒ 最后这份清单空掉 ✓ ⇒ ⇒ ⇒④
- * ⇒ ⇒ 清单空掉之后 ⇒ ⇒ 断言自动变成**绝对的** ✓ ⇒ ⇒ ⇒④
+ * ⇒ ⇒ **清单空着** ⇒ ⇒ 断言就是**绝对的** ✓ ⇒ ⇒ 界面层一处 `teal-N` 都不许有 ✓ ⇒ ⇒ ⇒④
  */
-export const PENDING_RAW_TEAL: readonly string[] = [
-  'src/App.tsx',
-  'src/components/editor/Editor.tsx',
-  'src/components/footer/StatusBar.tsx',
-  'src/components/header/TopBar.tsx',
-  'src/components/message/MessageGallery.tsx',
-  'src/components/preview/HtmlToolbar.tsx',
-  'src/components/roadmap/RoadmapModal.tsx',
-  'src/components/toolbar/WorkbenchToolbar.tsx',
-  'src/components/workspace/DocumentTabs.tsx',
-  'src/components/workspace/ResizablePanes.tsx',
-  'src/components/workspace/Sidebar.tsx',
-];
+export const PENDING_RAW_TEAL: readonly string[] = [];
 
 /** 界面层 ✓ ⇒ ⇒ 工具外壳的那些地方 ✓ ⇒ ⇒ 核心与应用层不在其中 ✓ ⇒ ⇒ ⇒④ */
 export const INTERFACE_ROOTS = ['src/components', 'src/App.tsx'];
@@ -133,8 +121,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (failures.length) {
     console.error('界面层的色板不成立：\n' + failures.join('\n'));
     process.exitCode = 1;
-  } else
-    console.log(
-      '界面层色板：角色 token 与那一档逐值相等 ✓；直写的 teal-N 只在待迁清单里 ✓（清单在脚本顶部 ✓）',
-    );
+  } else console.log('界面层色板：角色 token 与那一档逐值相等 ✓；界面层没有直写的 teal-N ✓');
 }
