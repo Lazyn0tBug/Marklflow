@@ -6,6 +6,7 @@ import {cn} from '../../lib/utils';
  * **输入框** ✓ ⇒ ⇒ 应用里唯一的那个输入框 ✓ ⇒ ⇒ ⇒④
  *
  * **模型**：一个单行输入 ✓ ⇒ ⇒ 变体只管**高矮** ✓ ⇒ ⇒ ⇒④
+ * **边界**：原生那个 `size` 属性**让给变体** ✓ ⇒ ⇒ 免得两个意思撞在一个名字上 ✓ ⇒ ⇒ ⇒④
  * **不变量**：**焦点看得见** ✓ ⇒ ⇒ 边用强调色 ✓ ⇒ ⇒ 与按钮那一条一致 ✓ ⇒ ⇒ ⇒④
  * **边界**：**不猜它是什么** ✓ ⇒ ⇒ 标签与错误文案由调用方给 ✓ ⇒ ⇒ ⇒④
  */
@@ -29,7 +30,7 @@ function Input({
   size,
   type = 'text',
   ...props
-}: React.ComponentProps<'input'> & VariantProps<typeof inputVariants>) {
+}: Omit<React.ComponentProps<'input'>, 'size'> & VariantProps<typeof inputVariants>) {
   return (
     <input
       type={type}

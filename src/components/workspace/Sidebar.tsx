@@ -27,6 +27,7 @@ import {
   type OutlineView,
 } from '../../application/workspace/outlineState';
 import {measureOpticalShift} from '../../core/platform/web/textMetrics';
+import {Input} from '../controls/Input';
 
 interface SidebarProps {
   documents: DocumentRecord[];
@@ -81,12 +82,12 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
     <div className="relative mb-2 flex items-center gap-1">
       <div className="relative flex-1">
         <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-neutral-500" />
-        <input
-          type="text"
+        <Input
+          size="sm"
           value={filter}
           onChange={(e) => onFilter(e.target.value)}
           placeholder="搜索标题大纲..."
-          className="w-full pl-7 pr-2 py-1 rounded bg-neutral-950/80 border border-neutral-800 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-primary-bright"
+          className="w-full pl-7 pr-2 bg-neutral-950/80 border-neutral-800"
         />
       </div>
       <button

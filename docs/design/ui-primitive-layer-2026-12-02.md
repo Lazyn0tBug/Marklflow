@@ -117,25 +117,27 @@
 
 ### 已完成
 
-| 步  | 意图                          | 文件                                     | 验证                            |
-| --- | ----------------------------- | ---------------------------------------- | ------------------------------- |
-| a   | 角色 token 落地               | `src/index.css`                          | build + 截图对比 ✓              |
-| d–f | 组件换应用名                  | `controls/{badge,card,toggle}.tsx`       | build ✓                         |
-| g   | 轨道换角色类                  | `ExportTargetStrip.tsx`                  | 导出框那 15 条 e2e ✓            |
-| h   | 导出框换角色类                | `ExportModal.tsx`                        | 同上 + 截图 ✓                   |
-| i   | Button 原语                   | `controls/Button.tsx`                    | build ✓                         |
-| j   | 导出框采用 Button             | `ExportModal.tsx`                        | 导出框 e2e ✓                    |
-| k   | 确认框采用 Button             | `ConfirmDialog.tsx`                      | 确认框单测 ✓                    |
-| l   | Dialog 外壳                   | `controls/Dialog.tsx`                    | 外壳自带焦点单测 ✓              |
-| m   | 导出框搬进外壳                | `ExportModal.tsx`                        | 导出框 e2e（焦点那条 ✓）✓       |
-| n   | 确认框搬进外壳                | `ConfirmDialog.tsx`                      | 确认框单测 ✓                    |
-| o   | 冲突框搬进外壳                | `ConflictDialog.tsx`                     | 冲突框那条单测 ✓                |
-| p   | 路线图搬进外壳                | `RoadmapModal.tsx`                       | 路线图那条单测 ✓                |
-| b   | 色板那条规矩立成门            | `scripts/check-interface-palette.ts`     | 脚本自带单测 ✓                  |
-| c   | 不直写 `teal-N` 立成门        | 同上（同一个脚本两条断言 ✓）             | 同上 ✓                          |
-| q   | Input 原语与采用              | `controls/Input.tsx` + `ExportModal.tsx` | 导出框 e2e ✓                    |
-| r   | 剩下 11 个文件的 teal 迁移    | **一个文件一步**                         | 每步 build ✓；收口一次全量 ✓    |
-| s   | 剩下的普通动作按钮收进 Button | **一个文件一步**（空态 ✓ 路线图页脚 ✓）  | 每步 build + 覆盖它的那条 e2e ✓ |
+| 步  | 意图                                                                                                              | 文件                                     | 验证                            |
+| --- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------- |
+| a   | 角色 token 落地                                                                                                   | `src/index.css`                          | build + 截图对比 ✓              |
+| d–f | 组件换应用名                                                                                                      | `controls/{badge,card,toggle}.tsx`       | build ✓                         |
+| g   | 轨道换角色类                                                                                                      | `ExportTargetStrip.tsx`                  | 导出框那 15 条 e2e ✓            |
+| h   | 导出框换角色类                                                                                                    | `ExportModal.tsx`                        | 同上 + 截图 ✓                   |
+| i   | Button 原语                                                                                                       | `controls/Button.tsx`                    | build ✓                         |
+| j   | 导出框采用 Button                                                                                                 | `ExportModal.tsx`                        | 导出框 e2e ✓                    |
+| k   | 确认框采用 Button                                                                                                 | `ConfirmDialog.tsx`                      | 确认框单测 ✓                    |
+| l   | Dialog 外壳                                                                                                       | `controls/Dialog.tsx`                    | 外壳自带焦点单测 ✓              |
+| m   | 导出框搬进外壳                                                                                                    | `ExportModal.tsx`                        | 导出框 e2e（焦点那条 ✓）✓       |
+| n   | 确认框搬进外壳                                                                                                    | `ConfirmDialog.tsx`                      | 确认框单测 ✓                    |
+| o   | 冲突框搬进外壳                                                                                                    | `ConflictDialog.tsx`                     | 冲突框那条单测 ✓                |
+| p   | 路线图搬进外壳                                                                                                    | `RoadmapModal.tsx`                       | 路线图那条单测 ✓                |
+| b   | 色板那条规矩立成门                                                                                                | `scripts/check-interface-palette.ts`     | 脚本自带单测 ✓                  |
+| c   | 不直写 `teal-N` 立成门                                                                                            | 同上（同一个脚本两条断言 ✓）             | 同上 ✓                          |
+| q   | Input 原语与采用                                                                                                  | `controls/Input.tsx` + `ExportModal.tsx` | 导出框 e2e ✓                    |
+| r   | 剩下 11 个文件的 teal 迁移                                                                                        | **一个文件一步**                         | 每步 build ✓；收口一次全量 ✓    |
+| s   | 剩下的普通动作按钮收进 Button                                                                                     | **一个文件一步**（空态 ✓ 路线图页脚 ✓）  | 每步 build + 覆盖它的那条 e2e ✓ |
+| t   | **按钮的状态只有一处** ✓ ⇒ ⇒ 一条契约（焦点 ✓ 过渡 ✓ 禁用 ✓）✓ ⇒ ⇒ 界面层每个按钮都带上 ✓ ⇒ ⇒ **成了门** ✓ ⇒ ⇒ ⇒④ |
+| u   | 最后一个普通文本框收进 Input ✓ ⇒ ⇒ 其余是单选 ✓ 勾选 ✓ 滑块 ✓ 原生 select ✓ ⇒ ⇒ 保持原样 ✓ ⇒ ⇒ ⇒④                 |
 
 ### 待做
 
