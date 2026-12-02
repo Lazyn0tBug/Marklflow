@@ -38,6 +38,7 @@
 | 原生侧（Rust）技术选型     | [Rust 特性引入判据](development/rust-feature-criteria.md)；模块组织见[模块整理方案](design/rust-module-organization-plan-2026-11-11.md)                                |
 | 消息语义与独立呈现         | [应用消息](design/app-messaging-plan-2026-11-07.md)、[消息样式](design/message-surface-2026-11-07.md)                                                                  |
 | 大纲与工作台               | [大纲折叠](design/outline-collapse-2026-11-06.md)、[工作台界面](design/workbench-ui-design-2026-11-13.md)、[间距契约](design/workbench-spacing-contract-2026-11-01.md) |
+| 界面原语与色板             | [界面原语层](design/ui-primitive-layer-2026-12-02.md)（色板角色 token ✓、Button/Input/Dialog 外壳 ✓、迁移批次 ✓）                                                      |
 
 `docs/contracts/` 的预算、文件读取和能力 JSON 被应用或检查读取；`docs/acceptance/` 也含被冻结的比较输入。它们不是普通说明副本，禁止随文档整理直接移动或删除。具体调用方见指南。
 
