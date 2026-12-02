@@ -64,3 +64,12 @@ it('应用自己的放置不推进意图序号', () => {
   coordinator.notePlacement('preview', 800);
   expect(coordinator.intent).toBe(1);
 });
+
+it('清空之后，上一份的放置与动作都不算数', () => {
+  const coordinator = createScrollCoordinator();
+  const action = coordinator.noteUserAction('editor');
+  coordinator.notePlacement('preview', 800);
+  coordinator.reset();
+  expect(coordinator.intent).toBe(0);
+  expect(coordinator.accepts('preview', action, 1200)).toBe(true);
+});

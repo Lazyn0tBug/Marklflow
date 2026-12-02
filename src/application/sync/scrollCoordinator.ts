@@ -57,6 +57,8 @@ export interface ScrollCoordinator {
   accepts(pane: ScrollPane, action: number, liveTop: number): boolean;
   /** **当前的意图序号** ✓ ⇒⇒ ⇒④ */
   readonly intent: number;
+  /** **清空** ✓ ⇒⇒ 换文档 ⇒⇒ 上一份的放置与动作都不算数 ✓ ⇒⇒ ⇒④ */
+  reset(): void;
 }
 
 /** 造一个协调器 ✓ ⇒⇒ 序号从零起 ✓ ⇒⇒ ⇒④ */
@@ -85,6 +87,13 @@ export function createScrollCoordinator(): ScrollCoordinator {
       if (Math.abs(placed.top - liveTop) < 1) return true;
       // **位置对不上 ⇒⇒ 是还没上报的用户滚动** ✓ ⇒⇒ 放下去会把它抹掉 ⇒⇒ 这次放置作废 ✓ ⇒⇒ ⇒④
       return userAction[pane] !== placed.userAction;
+    },
+    reset(): void {
+      intent = 0;
+      userAction.editor = 0;
+      userAction.preview = 0;
+      placements.editor = null;
+      placements.preview = null;
     },
     get intent() {
       return intent;

@@ -107,7 +107,6 @@ import {
   interpolate,
   type EditorGeometry,
   type ScrollHandle,
-  type ScrollPlacement,
 } from './components/workspace/sourceScroll';
 import {createScrollCoordinator, type ScrollOrigin} from './application/sync/scrollCoordinator';
 
@@ -395,10 +394,7 @@ export default function App() {
   //   行——这次放置对应哪一行（内容坐标），是同步的落点。
   /** **同步的规则** ✓ ⇒ ⇒ 收在协调器里 ✓ ⇒ ⇒ ⇒④ */
   const coordinator = useRef(createScrollCoordinator()).current;
-  const placements = useRef<{editor: ScrollPlacement | null; preview: ScrollPlacement | null}>({
-    editor: null,
-    preview: null,
-  });
+
   const syncPosition = (
     el: HTMLElement,
     pane: 'editor' | 'preview',
@@ -406,7 +402,6 @@ export default function App() {
     line: number | null,
   ) => {
     const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
-    placements.current[pane] = {top: clamped, line};
     coordinator.notePlacement(pane, clamped);
     /*
      * **滚动位置归编辑器所有** ✓ ⇒ ⇒ 应用发请求 ✓ ⇒ ⇒ 编辑器自己写 ✓ ⇒ ⇒
@@ -644,7 +639,7 @@ export default function App() {
       setPreviewMode(tabModes.current.get(id) ?? 'flow');
       setActiveHeadingId(tabHeadings.current.get(id) ?? null);
       restorePreview.current = id;
-      placements.current = {editor: null, preview: null};
+      coordinator.reset();
       pendingPreviewLine.current = undefined;
     } catch (error) {
       setActionError('这个文档没能打开：' + String(error));
@@ -666,7 +661,7 @@ export default function App() {
       if (next) setMathMode(sessions.read(next).document.options.mathMode);
       setActiveHeadingId(next ? (tabHeadings.current.get(next) ?? null) : null);
       restorePreview.current = next;
-      placements.current = {editor: null, preview: null};
+      coordinator.reset();
       pendingPreviewLine.current = undefined;
     }
     if (!sessions.documentIds.length) runtime.current?.clear();
