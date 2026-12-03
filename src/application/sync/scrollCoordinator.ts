@@ -38,23 +38,15 @@ export interface ScrollCoordinator {
    */
   noteUserAction(pane: ScrollPane): number;
   /**
-   * **记下一次放置** ✓ ⇒⇒ 放在哪个面板、哪个像素 ✓ ⇒⇒ ⇒④
-   *
-   * **记的是应用自己放的** ✓ ⇒⇒ 别人的滚动不算放置 ✓ ⇒⇒ ⇒④
-   */
-  notePlacement(pane: ScrollPane, top: number): void;
-  /**
    * **这次放置还作数吗** ✓ ⇒⇒ ⇒④
    *
-   * **作数的两种情形** ✓ ⇒⇒ ① 目标面板没有更新的用户动作 ✓ ⇒⇒ ② 目标面板还在应用放的位置上 ✓ ⇒⇒ ⇒④
-   * **作废的情形** ✓ ⇒⇒ 目标面板有**更新的用户动作**（用户那一下更新 ✓ ⇒⇒ 用户优先 ✓ ⇒⇒）
-   * ⇒⇒ 或者目标面板的位置已经**不是应用放的那个**（还没上报的用户滚动 ✓ ⇒⇒ 放下去会把它抹掉 ✓ ⇒⇒）⇒⇒ ⇒④
+   * **作废的情形** ✓ ⇒⇒ 目标面板有**更新的用户动作**（用户那一下更新 ✓ ⇒⇒ 用户优先 ✓ ⇒⇒）⇒⇒ ⇒④
+   * **目标有没有被挪过，是面板自己的事** ✓ ⇒⇒ 面板答"我被挪过吗" ✓ ⇒⇒ ⇒④
    *
    * @param pane 放在哪个面板 ✓
    * @param action 派生这次放置的那次用户动作 ✓
-   * @param liveTop 那个面板现在的像素 ✓
    */
-  accepts(pane: ScrollPane, action: number, liveTop: number): boolean;
+  accepts(pane: ScrollPane, action: number): boolean;
   /** **当前的意图序号** ✓ ⇒⇒ ⇒④ */
   readonly intent: number;
   /** **清空** ✓ ⇒⇒ 换文档 ⇒⇒ 上一份的放置与动作都不算数 ✓ ⇒⇒ ⇒④ */
@@ -65,35 +57,20 @@ export interface ScrollCoordinator {
 export function createScrollCoordinator(): ScrollCoordinator {
   let intent = 0;
   const userAction: Record<ScrollPane, number> = {editor: 0, preview: 0};
-  const placements: Record<ScrollPane, {top: number; userAction: number} | null> = {
-    editor: null,
-    preview: null,
-  };
   return {
     noteUserAction(pane: ScrollPane): number {
       intent += 1;
       userAction[pane] = intent;
       return intent;
     },
-    notePlacement(pane: ScrollPane, top: number): void {
-      placements[pane] = {top, userAction: userAction[pane]};
-    },
-    accepts(pane: ScrollPane, action: number, liveTop: number): boolean {
-      const placed = placements[pane];
-      if (!placed) return true;
+    accepts(pane: ScrollPane, action: number): boolean {
       // **目标面板有更新的用户动作** ✓ ⇒⇒ 用户那一下更新 ⇒⇒ 这次放置作废 ✓ ⇒⇒ ⇒④
-      if (userAction[pane] > action) return false;
-      // **目标面板还在应用放的位置上** ✓ ⇒⇒ 这次放置作数 ✓ ⇒⇒ ⇒④
-      if (Math.abs(placed.top - liveTop) < 1) return true;
-      // **位置对不上 ⇒⇒ 是还没上报的用户滚动** ✓ ⇒⇒ 放下去会把它抹掉 ⇒⇒ 这次放置作废 ✓ ⇒⇒ ⇒④
-      return userAction[pane] !== placed.userAction;
+      return userAction[pane] <= action;
     },
     reset(): void {
       intent = 0;
       userAction.editor = 0;
       userAction.preview = 0;
-      placements.editor = null;
-      placements.preview = null;
     },
     get intent() {
       return intent;

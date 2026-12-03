@@ -3,14 +3,26 @@ import type {ThemeSpec} from '../../core/model/document';
 import {documentStyle} from '../../core/render/documentPresentation';
 import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
 import {escapeHtml} from '../../core/render/htmlPolicy';
-import {createScrollOwner, type ScrollHandle} from '../workspace/sourceScroll';
+import {
+  createScrollOwner,
+  interpolate,
+  previewSourcePoints,
+  type ScrollHandle,
+} from '../workspace/sourceScroll';
 import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
 interface Props {
   view: PreviewView;
   theme: ThemeSpec;
   containerRef?: React.RefObject<HTMLDivElement | null>;
   handleRef?: React.RefObject<ScrollHandle | null>;
-  onScroll?: (report: {origin: ScrollOrigin; ratio: number; top: number}) => void;
+  onScroll?: (report: {
+    origin: ScrollOrigin;
+    line: number;
+    center: number;
+    generation: string;
+  }) => void;
+  /** **文档的行数** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒ ⇒④ */
+  totalLines: number;
   maxWidth?: number | 'full';
 }
 /** Presentation only; all production generation belongs to WorkbenchPreviewRuntime. */
@@ -20,6 +32,7 @@ export function ReadingPreview({
   containerRef,
   handleRef,
   onScroll,
+  totalLines,
   maxWidth = 1024,
 }: Props) {
   const internal = useRef<HTMLDivElement>(null);
@@ -27,15 +40,40 @@ export function ReadingPreview({
   useImperativeHandle(
     handleRef,
     () => ({
-      place(top: number) {
+      /**
+       * **显示第几行** ✓ ⇒⇒ 像素自己算 ✓ ⇒⇒ ⇒④
+       *
+       * **为什么像素不出这个面板** ✓ ⇒⇒ 几何是它自己的 ✓ ⇒⇒ ⇒④
+       */
+      movedByUser() {
+        const el = (containerRef ?? internal).current;
+        return el ? owner.movedByUser(el.scrollTop) : false;
+      },
+      place(line: number) {
+        const el = (containerRef ?? internal).current;
+        if (!el) return;
+        const points = previewSourcePoints(el, totalLines);
+        const last = points.at(-1);
+        const top =
+          last && line >= last.line
+            ? el.scrollHeight - el.clientHeight
+            : interpolate(points, line, 'line');
+        this.placePixel(top);
+      },
+      placePixel(top: number) {
         const el = (containerRef ?? internal).current;
         if (!el) return;
         const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
         owner.notePlacement(clamped);
         el.scrollTop = clamped;
       },
+      lineAt() {
+        const el = (containerRef ?? internal).current;
+        if (!el) return 1;
+        return interpolate(previewSourcePoints(el, totalLines), el.scrollTop, 'top');
+      },
     }),
-    [containerRef, internal, owner],
+    [containerRef, internal, owner, totalLines],
   );
   const busy = view.state === 'pending',
     html =
@@ -47,10 +85,12 @@ export function ReadingPreview({
       ref={containerRef ?? internal}
       onScroll={(event) => {
         const el = event.currentTarget;
+        const points = previewSourcePoints(el, totalLines);
         onScroll?.({
           origin: owner.originOf(el.scrollTop),
-          ratio: el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight),
-          top: el.scrollTop,
+          line: interpolate(points, el.scrollTop, 'top'),
+          center: interpolate(points, el.scrollTop + el.clientHeight / 2, 'top'),
+          generation: view.referenceId ?? '',
         });
       }}
       className="mf-view flex-1 h-full overflow-auto bg-neutral-100 dark:bg-neutral-900 select-text"

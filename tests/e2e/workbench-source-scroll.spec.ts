@@ -135,10 +135,29 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
   await expect.poll(() => page.locator('textarea').evaluate((el) => el.scrollTop)).toBe(before);
 });
 
+test("the outline follows the preview's scroll", async ({page}) => {
+  await boot(page);
+  /*
+   * **预览滚到哪儿 ⇒ ⇒ 大纲就强调哪一章** ✓ ⇒⇒（设计 §4.3.1 的表 ✓）⇒⇒ ⇒④
+   *
+   * 选第四章里的一段 ✓ ⇒⇒ 视口中心仍在第四章或跨到第五章 ✓ ⇒⇒ 断言稳 ✓ ⇒⇒ ⇒④
+   */
+  await previewAt(page, lineOf('Paragraph 4_0'));
+  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section [45] /);
+});
+
 test("keeps the app's placement when the editor geometry changes in the same frame", async ({
   page,
+  pageErrors,
+  consoleErrors,
 }) => {
-  await boot(page);
+  try {
+    await boot(page);
+  } catch (error) {
+    expect(pageErrors, '页面错误').toEqual([]);
+    expect(consoleErrors.join('\n'), '控制台错误').toBe('');
+    throw error;
+  }
   const line = lineOf('Paragraph 5_2');
   /*
    * **预览滚动 ⇒⇒ 应用把编辑器放到那一行 ⇒⇒ 同一拍里把编辑器的宽度改掉 ⇒⇒ ⇒④**

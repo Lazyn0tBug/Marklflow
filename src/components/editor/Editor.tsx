@@ -10,6 +10,8 @@ import {
   createScrollOwner,
   editorAnchor,
   editorGeometry,
+  editorLineAt,
+  editorTopAt,
   invalidateEditorGeometry,
   setEditorAnchor,
   setEditorComposing,
@@ -40,8 +42,13 @@ interface EditorProps {
   canRedo?: boolean;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   handleRef?: React.RefObject<EditorHandle | null>;
-  /** **这次滚动是谁的** ✓ ⇒⇒ 程序写的**不得成为反向同步源** ✓ ⇒⇒ ⇒④ */
-  onScroll?: (report: {origin: ScrollOrigin; ratio: number; top: number}) => void;
+  /**
+   * **这次滚动是谁的，以及用户在看第几行** ✓ ⇒⇒ ⇒④
+   *
+   * **回报的是行，不是像素** ✓ ⇒⇒ 换算是编辑器自己的事 ✓ ⇒⇒ ⇒④
+   * **line** ✓ ⇒⇒ 视口顶部对着的那一行 ✓ ⇒⇒ **center** ✓ ⇒⇒ 视口中心对着的那一行 ✓ ⇒⇒ ⇒④
+   */
+  onScroll?: (report: {origin: ScrollOrigin; line: number; center: number}) => void;
   maxWidth?: number | 'full';
 }
 
@@ -164,7 +171,22 @@ export const Editor: React.FC<EditorProps> = ({
   useImperativeHandle(
     handleRef,
     () => ({
-      place(top: number) {
+      /**
+       * **显示第几行** ✓ ⇒⇒ 像素自己算 ✓ ⇒⇒ ⇒④
+       *
+       * **为什么像素不出这个面板** ✓ ⇒⇒ 几何是它自己的 ✓ ⇒⇒ ⇒④
+       */
+      movedByUser() {
+        const textarea = activeTextareaRef.current;
+        return textarea ? owner.movedByUser(textarea.scrollTop) : false;
+      },
+      place(line: number) {
+        const textarea = activeTextareaRef.current;
+        if (!textarea) return;
+        const geometry = editorGeometry(textarea);
+        this.placePixel(editorTopAt(line, geometry));
+      },
+      placePixel(top: number) {
         const textarea = activeTextareaRef.current;
         if (!textarea) return;
         const geometry = editorGeometry(textarea),
@@ -173,6 +195,11 @@ export const Editor: React.FC<EditorProps> = ({
         setEditorAnchor(textarea, sourceAnchorAt(clamped, geometry));
         owner.notePlacement(clamped);
         textarea.scrollTop = clamped;
+      },
+      lineAt() {
+        const textarea = activeTextareaRef.current;
+        if (!textarea) return 1;
+        return editorLineAt(textarea.scrollTop, editorGeometry(textarea));
       },
     }),
     [activeTextareaRef],
@@ -190,26 +217,19 @@ export const Editor: React.FC<EditorProps> = ({
       const origin: ScrollOrigin = owner.originOf(textarea.scrollTop);
       const geometry = editorGeometry(textarea),
         layout = lastLayout.current;
+      const line = editorLineAt(textarea.scrollTop, geometry);
+      const center = editorLineAt(textarea.scrollTop + textarea.clientHeight / 2, geometry);
       if (layout && layout.geometry !== geometry) {
         if (directScroll.current) {
           setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));
-          const max = textarea.scrollHeight - textarea.clientHeight;
-          onScroll?.({
-            origin,
-            ratio: max > 0 ? textarea.scrollTop / max : 0,
-            top: textarea.scrollTop,
-          });
+          onScroll?.({origin, line, center});
         }
         refreshLayout.current();
         return;
       }
       if (layout) setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));
       lineNumbersRef.current.scrollTop = textarea.scrollTop;
-      if (onScroll) {
-        const maxScroll = textarea.scrollHeight - textarea.clientHeight;
-        const ratio = maxScroll > 0 ? textarea.scrollTop / maxScroll : 0;
-        onScroll({origin, ratio, top: textarea.scrollTop});
-      }
+      if (onScroll) onScroll({origin, line, center});
     }
   };
 

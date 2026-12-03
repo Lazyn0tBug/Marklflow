@@ -395,40 +395,29 @@ export default function App() {
   /** **同步的规则** ✓ ⇒ ⇒ 收在协调器里 ✓ ⇒ ⇒ ⇒④ */
   const coordinator = useRef(createScrollCoordinator()).current;
 
-  const syncPosition = (
-    el: HTMLElement,
-    pane: 'editor' | 'preview',
-    top: number,
-    line: number | null,
-  ) => {
-    const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
-    coordinator.notePlacement(pane, clamped);
-    /*
-     * **滚动位置归编辑器所有** ✓ ⇒ ⇒ 应用发请求 ✓ ⇒ ⇒ 编辑器自己写 ✓ ⇒ ⇒
-     * ⇒ ⇒ **同时更新锚点** ✓ ⇒ ⇒ 谁挪了滚动谁改它 ✓ ⇒ ⇒ ⇒④
-     *
-     * **为什么不再由应用写** ✓ ⇒ ⇒ 应用写完，编辑器那边还是旧的 ✓ ⇒ ⇒
-     * ⇒ ⇒ 那一帧里几何变了 ⇒ ⇒ 编辑器按**旧锚点**贴回去 ✓ ⇒ ⇒
-     * ⇒ ⇒ **把应用刚放下的位置撤掉** ✓ ⇒ ⇒ ⇒④
-     */
-    if (pane === 'editor') {
-      editorHandleRef.current?.place(top);
-      return;
-    }
-    previewHandleRef.current?.place(top);
-  };
-  /*
-   * **这个面板被用户挪过 ⇒ ⇒ 应用这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
+  /**
+   * **恢复一个面板的位置** ✓ ⇒⇒ **两段** ✓ ⇒⇒ ⇒④
    *
-   * **为什么要有这一条** ✓ ⇒ ⇒ 应用在编辑器上的一次放置 ⇒ ⇒ 可能落在用户刚滚过的
-   * ⇒ ⇒ 预览上 ⇒ ⇒ 浏览器把两次滚动合成一个事件上报 ✓ ⇒ ⇒ 上报的是**应用那个位置** ✓ ⇒ ⇒
-   * ⇒ ⇒ 用户的滚动就此消失 ✓ ⇒ ⇒ ⇒④
-   *
-   * **判据是位置** ✓ ⇒ ⇒ 应用自己放的位置会原样报回来 ✓ ⇒ ⇒ 对不上就是用户挪的 ✓ ⇒ ⇒ ⇒④
-   * **用户那次滚动若已被处理，记忆早已作废** ✓ ⇒ ⇒ 这时判据放行 ✓ ⇒ ⇒ 两边不打架 ✓ ⇒ ⇒ ⇒④
+   * **第一段：按像素放** ✓ ⇒⇒ 会话里存的就是像素 ✓ ⇒⇒ 布局没变时最准 ✓ ⇒⇒ ⇒④
+   * **第二段：核对那一行还在不在原处** ✓ ⇒⇒ 不在 ⇒⇒ 按锚点校正 ✓ ⇒⇒ ⇒④
+   *   ⇒⇒ 布局变了的时候像素指错地方 ✓ ⇒⇒ 那时以锚点为准 ✓ ⇒⇒ ⇒④
    */
-  const userMoved = (el: HTMLElement, pane: 'editor' | 'preview', sourceAction: number) =>
-    !coordinator.accepts(pane, sourceAction, el.scrollTop);
+  const restorePane = (handle: ScrollHandle | null, pixel: number, line: number | null) => {
+    if (!handle) return;
+    handle.placePixel(pixel);
+    if (line != null && Math.abs(handle.lineAt() - line) > 1) handle.place(line);
+  };
+  /** **请编辑器显示第几行** ✓ ⇒ ⇒ 像素由编辑器自己算 ✓ ⇒ ⇒ ⇒④ */
+  const placeEditor = (top: number, line: number | null) => {
+    const editor = editorTextareaRef.current;
+    if (!editor) return;
+    editorHandleRef.current?.place(line ?? editorLineAt(top, editorGeometry(editor)));
+  };
+  const userMoved = (pane: 'editor' | 'preview', sourceAction: number) => {
+    if (!coordinator.accepts(pane, sourceAction)) return true;
+    const handle = pane === 'editor' ? editorHandleRef.current : previewHandleRef.current;
+    return handle?.movedByUser() ?? false;
+  };
 
   const pendingSaves = useRef(
     new Map<string, {timer: ReturnType<typeof setTimeout>; doc: DocumentRecord}>(),
@@ -729,7 +718,7 @@ export default function App() {
             ? sourceAnchorTop(position.sourceAnchor, geometry)
             : position.scrollTop;
       editor.setSelectionRange(position.selectionStart, position.selectionEnd);
-      syncPosition(editor, 'editor', top, position.sourceAnchor?.line ?? null);
+      restorePane(editorHandleRef.current, position.scrollTop, position.sourceAnchor?.line ?? null);
       editor.scrollLeft = position.scrollLeft;
       lastEditorGeometry.current = geometry;
       tabEditorGeometry.current.set(currentDoc.id, geometry);
@@ -748,7 +737,7 @@ export default function App() {
     const view = previewContainerRef.current;
     if (view) {
       previewLine.current = line;
-      syncPosition(view, 'preview', interpolate(previewPoints(), line, 'line'), line);
+      previewHandleRef.current?.place(line);
     }
   };
   useLayoutEffect(() => {
@@ -762,7 +751,11 @@ export default function App() {
       restorePreview.current = undefined;
     } else if (restorePreview.current === currentDoc.id) {
       const saved = sessions.read(currentDoc.id).position;
-      syncPosition(view, 'preview', saved.previewScrollTop, saved.sourceAnchor?.line ?? null);
+      restorePane(
+        previewHandleRef.current,
+        saved.previewScrollTop,
+        saved.sourceAnchor?.line ?? null,
+      );
       previewLine.current = interpolate(previewPoints(), view.scrollTop, 'top');
       restorePreview.current = undefined;
     } else if (syncScroll && editorTextareaRef.current) {
@@ -1368,7 +1361,7 @@ export default function App() {
       ? editorGeometry(editor)
       : (tabEditorGeometry.current.get(currentDoc.id) ?? {lineHeight: 24, paddingTop: 12});
     const top = editorTopAt(target, geometry);
-    if (editor) syncPosition(editor, 'editor', top, target);
+    placeEditor(top, target);
     const saved = sessions.read(currentDoc.id).position;
     sessions.setPosition(currentDoc.id, {
       ...saved,
@@ -1379,10 +1372,9 @@ export default function App() {
     if (previewView.state === 'ready' && previewContainerRef.current) positionPreview(target);
     else pendingPreviewLine.current = {documentId: currentDoc.id, line: target};
   };
-  const handleEditorScroll = (report: {origin: ScrollOrigin; ratio: number; top: number}) => {
+  const handleEditorScroll = (report: {origin: ScrollOrigin; line: number; center: number}) => {
     const editor = editorTextareaRef.current;
     if (!editor || !currentDoc) return;
-    const top = report.top;
     const geometry = editorGeometry(editor);
     lastEditorGeometry.current = geometry;
     tabEditorGeometry.current.set(currentDoc.id, geometry);
@@ -1392,23 +1384,23 @@ export default function App() {
      */
     if (report.origin !== 'user') return;
     const action = coordinator.noteUserAction('editor');
-    const startLine = editorLineAt(top, geometry);
-    highlightLine(editorLineAt(top + editor.clientHeight / 2, geometry));
+    highlightLine(report.center);
     if (!syncScroll || previewView.state !== 'ready') return;
     const view = previewContainerRef.current;
     if (!view) return;
     // **用户刚在预览上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
-    if (userMoved(view, 'preview', action)) return;
-    const max = editor.scrollHeight - editor.clientHeight;
-    if (top <= 2) syncPosition(view, 'preview', 0, 1);
-    else if (max > 0 && top >= max - 3)
-      syncPosition(view, 'preview', view.scrollHeight - view.clientHeight, totalLines);
-    else positionPreview(startLine);
+    if (userMoved('preview', action)) return;
+    // **请预览显示第几行** ✓ ⇒ ⇒ 像素由预览自己算 ✓ ⇒ ⇒ ⇒④
+    positionPreview(report.line);
   };
-  const handlePreviewScroll = (report: {origin: ScrollOrigin; ratio: number; top: number}) => {
+  const handlePreviewScroll = (report: {
+    origin: ScrollOrigin;
+    line: number;
+    center: number;
+    generation: string;
+  }) => {
     const view = previewContainerRef.current;
     if (!view || !currentDoc) return;
-    const top = report.top;
     if (report.origin !== 'user') return;
     const action = coordinator.noteUserAction('preview');
     /*
@@ -1418,10 +1410,10 @@ export default function App() {
      * **设计里写着这条** ✓ ⇒ ⇒「新旧源映射不匹配时暂停双向同步，就绪后按源码行恢复」✓ ⇒ ⇒ ⇒④
      */
     if (previewView.state !== 'ready') return;
-    const points = previewPoints(),
-      startLine = interpolate(points, top, 'top');
+    const startLine = report.line;
     previewLine.current = startLine;
-    highlightLine(interpolate(points, top + view.clientHeight / 2, 'top'));
+    // **预览滚到哪儿 ⇒ ⇒ 大纲就强调哪一章** ✓ ⇒⇒（设计 §4.3.1 的表 ✓）⇒⇒ ⇒④
+    highlightLine(report.center);
     const editor = editorTextareaRef.current;
     if (!syncScroll) return;
     if (!editor) {
@@ -1437,12 +1429,9 @@ export default function App() {
       return;
     }
     // **用户刚在编辑器上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
-    if (userMoved(editor, 'editor', action)) return;
-    const max = view.scrollHeight - view.clientHeight;
-    if (top <= 2) syncPosition(editor, 'editor', 0, 1);
-    else if (max > 0 && top >= max - 3)
-      syncPosition(editor, 'editor', editor.scrollHeight - editor.clientHeight, totalLines);
-    else syncPosition(editor, 'editor', editorTopAt(startLine, editorGeometry(editor)), startLine);
+    if (userMoved('editor', action)) return;
+    // **请编辑器显示第几行** ✓ ⇒ ⇒ 像素由编辑器自己算 ✓ ⇒ ⇒ ⇒④
+    editorHandleRef.current?.place(startLine);
   };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
     capturePosition();
@@ -1787,6 +1776,7 @@ export default function App() {
                       containerRef={previewContainerRef}
                       handleRef={previewHandleRef}
                       onScroll={handlePreviewScroll}
+                      totalLines={totalLines}
                     />
                   ) : (
                     <PagedPreview
@@ -1794,6 +1784,7 @@ export default function App() {
                       containerRef={previewContainerRef}
                       handleRef={previewHandleRef}
                       onScroll={handlePreviewScroll}
+                      totalLines={totalLines}
                     />
                   )}
                 </>

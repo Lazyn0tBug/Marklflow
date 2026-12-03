@@ -37,17 +37,32 @@ const anchors = new WeakMap<HTMLTextAreaElement, SourceAnchor>();
  */
 /** **挪动一个面板的把手** ✓ ⇒⇒ 自己写、自己记账 ✓ ⇒⇒ ⇒④ */
 export interface ScrollHandle {
-  /** **放到哪个像素** ✓ ⇒⇒ ⇒④ */
-  place(top: number): void;
+  /** **显示第几行** ✓ ⇒⇒ 像素自己算 ✓ ⇒⇒ ⇒④ */
+  place(line: number): void;
+  /**
+   * **放到哪个像素** ✓ ⇒⇒ 原样放回 ✓ ⇒⇒ 布局没变时最准 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么要有这一支** ✓ ⇒⇒ 会话里存的就是像素 ✓ ⇒⇒ 切回页签时布局没变 ✓ ⇒⇒ ⇒④
+   */
+  placePixel(top: number): void;
+  /** **我现在视口顶部对着第几行** ✓ ⇒⇒ 面板自己答 ✓ ⇒⇒ ⇒④ */
+  lineAt(): number;
+  /** **用户挪过我吗，而且我还没上报** ✓ ⇒⇒ ⇒④ */
+  movedByUser(): boolean;
 }
 
 export interface ScrollOwner {
   /** **这次滚动是谁的** ✓ ⇒⇒ 自己刚写的那一下是**应用自己的** ✓ ⇒⇒ 别的是用户的 ✓ ⇒⇒ ⇒④ */
   originOf(top: number): ScrollOrigin;
-  /** **用户挪过我吗** ✓ ⇒⇒ **还没上报的那一下才算** ✓ ⇒⇒ 已上报的 ⇒⇒ 那是旧消息 ✓ ⇒⇒ ⇒④ */
-  movedByUser(): boolean;
   /** **记下这次放置** ✓ ⇒⇒ ⇒④ */
   notePlacement(top: number): void;
+  /**
+   * **用户挪过我吗，而且我还没上报** ✓ ⇒⇒ ⇒④
+   *
+   * **已上报的那一下不算** ✓ ⇒⇒ 那是旧消息 ✓ ⇒⇒ 应用的新放置不必为它让路 ✓ ⇒⇒ ⇒④
+   * **没上报的那一下算** ✓ ⇒⇒ 应用这次放置会把它抹掉 ⇒⇒ ⇒④
+   */
+  movedByUser(top: number): boolean;
 }
 
 /** 造一个滚动位置的主人 ✓ ⇒⇒ ⇒④ */
@@ -61,13 +76,14 @@ export function createScrollOwner(): ScrollOwner {
       reported = top;
       return mine ? 'app' : 'user';
     },
-    movedByUser(): boolean {
-      if (placement === null) return false;
-      if (reported !== null && Math.abs(reported - placement) < 1) return false;
-      return true;
-    },
     notePlacement(top: number): void {
       placement = top;
+      reported = top;
+    },
+    movedByUser(top: number): boolean {
+      if (placement === null) return false;
+      if (Math.abs(placement - top) < 1) return false;
+      return reported === null || Math.abs(reported - top) >= 1;
     },
   };
 }
