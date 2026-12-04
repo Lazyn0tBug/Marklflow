@@ -518,12 +518,17 @@ test('defers wrapped row measurement during IME composition and measures the com
 });
 
 /**
+ * **拖分隔条时不做位置同步** ✓ ⇒⇒ 拖动是一件正在进行的事 ⇒⇒ 应用知道 ⇒⇒ ⇒④
+ *
+ * **期间视口在变** ⇒⇒ 那不是读者的滚动 ⇒⇒ 拖完按当前状态对齐一次 ⇒⇒ ⇒④
+ */
+/**
  * **已知未修** ✓ ⇒⇒ 诊断在下面 ⇒⇒ ⇒④
  *
- * **现象** ✓ ⇒⇒ 拖分隔条 ⇒⇒ 编辑器落到预览那一块的行上 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 定位：编辑器的版面变了 ⇒⇒ 浏览器挪了它的滚动位置 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 面板没认领那一下 ⇒⇒ 事实把它当成读者滚动 ⇒⇒ 编辑器被拉走 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 预览那侧已经认领了（`ResizeObserver` ⇒⇒ `noteCausedMove` ✓）⇒⇒ 编辑器那侧还差一处 ⇒⇒ ⇒④
+ * **闸门已经接上拖动** ✓ ⇒⇒ 拖动期间不做位置同步 ✓ ⇒⇒ 拖完按当前状态对齐一次 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 剩下的那一步：编辑器的位置**在拖动开始之前**就变了 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 量到的顺序：编辑器的滚动（line 201）⇒⇒ 然后才是 resizeActive=true ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
  */
 test.fixme('a pane dragged to a new width does not look like the reader moved', async ({page}) => {
   await boot(page);

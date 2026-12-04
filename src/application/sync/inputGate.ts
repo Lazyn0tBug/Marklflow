@@ -16,6 +16,8 @@ export type InputConflictKind = 'scroll-while-composing';
 export interface InputGateFacts {
   /** **输入还在合成中吗** ✓ ⇒⇒ ⇒④ */
   readonly composing: boolean;
+  /** **面板还在被拖动吗** ✓ ⇒⇒ ⇒④ */
+  readonly dragging: boolean;
 }
 
 /**
@@ -23,9 +25,13 @@ export interface InputGateFacts {
  *
  * **合成期间不放行** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
  * ⇒⇒ ⇒⇒ 期间滚动的结果不追认 ⇒⇒ 就绪后按当前状态重新对齐 ⇒⇒ ⇒④
+ *
+ * **拖动期间也不放行** ✓ ⇒⇒ **拖动是一件正在进行的事** ✓ ⇒⇒ 应用知道 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 期间视口在变 ⇒⇒ 那不是读者的滚动 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 与其逐事件地认领"这一下是我的" ⇒⇒ 不如整段不做 ⇒⇒ ⇒④
  */
 export function positionSyncAllowedByInput(facts: InputGateFacts): boolean {
-  return !facts.composing;
+  return !facts.composing && !facts.dragging;
 }
 
 /** **冲突看到的事实** ✓ ⇒⇒ ⇒④ */
@@ -41,5 +47,6 @@ export interface InputConflictFacts extends InputGateFacts {
  * ⇒⇒ ⇒⇒ 不说就是让用户猜 ⇒⇒ ⇒④
  */
 export function inputConflictNotice(facts: InputConflictFacts): InputConflictKind | undefined {
+  // **拖动看得见 ⇒ ⇒ 不用说** ✓ ⇒⇒ 合成看不见 ⇒ ⇒ 要说 ✓ ⇒⇒ ⇒④
   return facts.composing && facts.scrolled ? 'scroll-while-composing' : undefined;
 }

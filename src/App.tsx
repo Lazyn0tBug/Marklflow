@@ -437,7 +437,21 @@ export default function App() {
    * ⇒⇒ ⇒④ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒ ⇒④
    */
   const [composing, setComposing] = useState(false);
+  /**
+   * **面板正在被拖动** ✓ ⇒⇒ 期间视口在变 ⇒⇒ 那不是读者的滚动 ⇒⇒ ⇒④
+   */
+  const [resizing, setResizing] = useState(false);
   const conflictNotified = useRef(false);
+  const handleResizeActive = (active: boolean) => {
+    setResizing(active);
+    if (active || !currentDocId) return;
+    /**
+     * **拖完了 ⇒ ⇒ 按当前状态重新对齐** ✓ ⇒⇒ 期间那一下不追认 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 映射变了（预览的内容重排了）⇒⇒ 由编辑器定位置 ⇒⇒ ⇒④
+     */
+    truthFor(currentDocId).realign();
+    scheduleTruthFlush();
+  };
   const handleCompositionChange = (active: boolean) => {
     setComposing(active);
     if (!active) {
@@ -447,8 +461,8 @@ export default function App() {
     }
   };
   const positionSyncAllowedNow = () => {
-    if (positionSyncAllowedByInput({composing})) return true;
-    const kind = inputConflictNotice({composing, scrolled: true});
+    if (positionSyncAllowedByInput({composing, dragging: resizing})) return true;
+    const kind = inputConflictNotice({composing, dragging: resizing, scrolled: true});
     if (kind && !conflictNotified.current) {
       conflictNotified.current = true;
       noticeStore.push({
@@ -889,7 +903,7 @@ export default function App() {
     const docId = currentDocId;
     if (!docId) return;
     // **合成期间不落位** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
-    if (!positionSyncAllowedByInput({composing})) return;
+    if (!positionSyncAllowedByInput({composing, dragging: resizing})) return;
     const truth = truthFor(docId),
       placed = truth.flush(),
       follow = outlineFollow.current;
@@ -1893,6 +1907,7 @@ export default function App() {
           <ResizablePanes
             labelledBy={'tab-' + encodeURIComponent(currentDocId)}
             onBeforeResize={capturePosition}
+            onResizeActive={handleResizeActive}
             geometry={paneGeometry}
             editor={
               effectiveShowEditor ? (

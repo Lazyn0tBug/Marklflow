@@ -17,6 +17,8 @@
     "test:unit": "vitest run",
     "test:unit:changed": "vitest run --changed",
     "test:e2e": "bun run --bun build && playwright test",
+    "test:e2e:scroll": "bun run --bun build && playwright test tests/e2e/workbench-source-scroll.spec.ts",
+    "check:sync": "bun run typecheck && bun run format:check && bun run lint && bun run test:unit && bun run build && bun run test:e2e:scroll",
     "check": "bun run typecheck && bun run format:check && bun run lint && bun run test:unit && bun run build",
     "check:rust": "bun run check:toolchain && cargo fmt --check --manifest-path src-tauri/Cargo.toml && cargo test --manifest-path src-tauri/Cargo.toml --locked && cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings",
     "check:full": "bun run check && bun run test:e2e && bun run check:rust",
