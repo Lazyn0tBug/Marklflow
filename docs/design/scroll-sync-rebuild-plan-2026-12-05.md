@@ -2,160 +2,162 @@
 
 - 日期：2026-12-05
 - 状态：计划中（U0 设计已写，待审）
-- 关联：[总体设计 §4.3 视图同步](Markdown编辑器总体设计方案_V0.2.11.md#43-视图同步三栏联动)（规则与 `INV-SYNC-n`，以它为准）/ [上一份落地计划](scroll-sync-model-2026-12-03.md)（已被本计划取代）/ [CI-19](../ci-incidents.md)
+- 关联：[总体设计 §4.3 视图同步](Markdown编辑器总体设计方案_V0.2.11.md#43-视图同步三栏联动)（前提、规则与 `INV-SYNC-n`，以它为准）/ [上一份落地计划](scroll-sync-model-2026-12-03.md)（已被本计划取代）/ [CI-19](../ci-incidents.md)
 - 分支：从 `architecture-refactor` 的 `c11dc9f` 开 `scroll-sync-rebuild`
 
 ## 一、摘要
 
-把滚动同步的前提从"滚动事件是读者的动作，除非证明是应用造成的"换成"读者位置是源坐标里的一个值 `P`，只有读者的输入能改它；编辑器与预览是它的投影"。新模块先在旁边写好并单测，再用**一次提交**接线、删掉旧机制。现在做，是因为 12-03 到 12-04 的 25 个提交一直在旧前提上补洞，而且还欠着一个洞（改宽度时两栏错位）。
+按总体设计 §4.3（2026-12-05 修订）重建滚动同步：顶层输入门限保证单一操作；位置只记在每个 docId 一份的唯一事实里，由上层在触发时测量；位置同步只响应输入视图上的视口变化；内容同步与位置同步各有 ready。新模块先写好并单测，再用**一次提交**接线并删除旧机制。现在做，是因为 12-03 到 12-04 的 25 个提交一直在"判断滚动来源"这个前提上补洞，而且还欠着一个洞。
 
 ## 二、问题界定
 
-**现状**：位置同步靠滚动事件反推"这一下是谁造成的"，叠了 5 层过滤，每层只挡一部分：
+**现状**：位置同步靠判断滚动事件的来源，叠了五层过滤，每层只挡一部分：
 
 | 过滤 | 位置 | 挡的是 |
 | --- | --- | --- |
-| `ScrollOwner.originOf` | `src/components/workspace/sourceScroll.ts:67`，在 Editor/ReadingPreview/PagedPreview 各用一份 | 应用自己刚写的那一下 |
+| `ScrollOwner.originOf` | `src/components/workspace/sourceScroll.ts:67`，Editor/ReadingPreview/PagedPreview 各用一份 | 应用自己刚写的那一下 |
 | 内容替换后认领 | `ReadingPreview.tsx:52`、`PagedPreview.tsx:40` | 换内容后浏览器挪的那一下 |
 | `directScroll` + `layoutKey` 分支 | `Editor.tsx:80`、`sourceLayout.ts:115` | 编辑器重排 |
 | 闸门的拖动分支 | `inputGate.ts:34`、`App.tsx:445` | 拖分隔条期间 |
 | 测量值没变就不派 | `positionTruth.ts` 的 `flush` | 程序落位的回环 |
 
-**痛在哪**（都有证据）：
+**痛在哪**：
 
-1. **非用户滚动的来源是开放集合**：内容替换、宽度重排、字体、图片、侧栏过渡、浏览器滚动锚定（两个面板都没设 `overflow-anchor`）。每多一种就要多一处认领。上一份计划 §3.2 记的"面板只认领了一半"就是这样来的：改宽度 → 预览重排 → 被判为 `origin=user` → 编辑器被拉走 → 两栏停在不同源行。
+1. **非用户滚动的来源列不完**，每多一种就要多一处认领。上一份计划 §3.2 记的"面板只认领了一半"就是这样来的。
 2. **过滤彼此重叠**：上一份计划 §3.2 记录了两处"摘掉仍然绿"。
-3. **位置存了 6 份**：DOM 的 `scrollTop`、模块级 `anchors`（`sourceScroll.ts:31`）、`positionTruth` 里的两份、`previewLine`（`App.tsx:402`）、`sessions.position`、`tabEditorGeometry`（`App.tsx:404`）。它们之间靠带容差的比较同步：`sourceScroll.ts:71` 的 `< 1`、`App.tsx:420` 的 `> 1`。
-4. **闭包过期**（读代码得出，未实测）：`handleResizeActive(false)`（`App.tsx:445`）和 `handleCompositionChange(false)`（`App.tsx:455`）交给 rAF 的 `flushTruth`（`App.tsx:901`）是旧闭包，看到的 `resizing`/`composing` 仍为 `true`，直接返回。所以拖完、输入完之后的对齐会推迟到下一次用户滚动。
-5. **错误前提早于这一串提交**：基线 `2dfbf21` 的 `App.tsx:406` 已经有 `isOwnScroll`（位置等值判断身份）。
+3. **位置存了六份**：DOM `scrollTop`、模块级 `anchors`（`sourceScroll.ts:31`）、`positionTruth` 里两份、`previewLine`（`App.tsx:402`）、`sessions.position`、`tabEditorGeometry`（`App.tsx:404`）。它们之间靠带容差的比较同步：`sourceScroll.ts:71` 的 `< 1`、`App.tsx:420` 的 `> 1`。
+4. **门限实现错了**：设计意图是全局单一操作、并发输入打断用户（上一份计划 §6 写的"全局单一行为：滚动 ✓ 键入 ✓ 拖拽分隔条 ✓"）。实现只覆盖了合成期间的滚动（`inputGate.ts:13`），用的是通知（`App.tsx:469`），打断不了用户。
+5. **闭包过期**（读代码得出，未实测）：`handleResizeActive(false)`（`App.tsx:445`）和 `handleCompositionChange(false)`（`App.tsx:455`）交给 rAF 的 `flushTruth`（`App.tsx:901`）是旧闭包，看到的 `resizing`/`composing` 仍为 `true`，直接返回。
+6. **前提问题早于这一串提交**：V0.2.10 §4.3 写的就是"程序性滚动加来源标记避免循环"，基线 `2dfbf21` 的 `App.tsx:406` 已有 `isOwnScroll`。
 
-**期望**：读者位置一份；几何变化不跨栏；程序落位天然不是意图；不需要逐个认领。
+**期望**：单一操作由顶层门限保证；位置只记在唯一事实里（每个 docId 一份，只留必要、有限的信息）；视口的变化来源有限；两栏互不监听。
 
 ## 三、需求
 
 | 编号 | 需求（做完之后能观察到什么） |
 | --- | --- |
-| R1 | 用宽度对话框、拖分隔条、改窗口、侧栏展开改变面板宽度后，两栏仍停在改变前的源位置 |
-| R2 | 预览停在块中间时改宽度，预览回到同一块的同一比例处（不跳到块顶） |
-| R3 | 读者在一栏滚动，另一栏跟到对应源位置（编辑器 → 预览：含该行的块；预览 → 编辑器：块起始行） |
-| R4 | 读者的滚动在任何时序下都不会被应用的落位吞掉（CI-19 缺陷 ①） |
-| R5 | 应用的落位不会被同帧的布局变化撤回（CI-19 缺陷 ②） |
-| R6 | 没有读者输入的滚动（程序写入、浏览器自己挪）不会让另一栏移动 |
-| R7 | 内容未同步时预览不被投影、预览滚动不带动编辑器；同步后按当时位置对齐，不追认 |
-| R8 | IME 合成期间不同步，期间的预览滚动被丢弃并提示；合成结束后对齐 |
-| R9 | 大纲点击：编辑器与预览都把标题放在视口顶；预览未就绪时，就绪后落到该标题 |
-| R10 | 大纲当前章节随编辑器视口中心变化；点击后显示选中项，直到下一次读者输入 |
-| R11 | 同步开关关闭时两栏各自独立；打开后预览跟到编辑器 |
-| R12 | 切换文档、A4/阅读档位切换、隐藏再显示面板后回到各自文档的源位置 |
-| R13 | 现有 19 条滚动端到端用例在不改断言的前提下全部通过 |
+| R1 | 并发输入（任意两路输入交叠，无论落在哪个视图）弹出对话框打断用户 |
+| R2 | 拖分隔条、改窗口宽度、用宽度对话框改宽度后，两栏视口顶部的源行不变 |
+| R3 | 用户在一栏滚动，另一栏跟到对应源位置（编辑器 → 预览：含该行的块；预览 → 编辑器：块起始行） |
+| R4 | 程序放置引起的滚动不会让另一栏移动 |
+| R5 | 用户滚动编辑器时，编辑器的视口不被任何程序写入改变（CI-19 缺陷 ①） |
+| R6 | 应用放置编辑器后，编辑器自身的几何变化不撤回这次放置（CI-19 缺陷 ②） |
+| R7 | 内容同步或位置同步未 ready 时，预览的滚动不带动编辑器；ready 时预览对齐编辑器的当前位置，不追认 |
+| R8 | 大纲点击：编辑器与预览都把标题放在视口顶；预览未就绪时，就绪后落到该标题 |
+| R9 | 大纲当前章节随编辑器视口中心变化，包括视口高度变化；点击后显示选中项，直到下一次用户输入 |
+| R10 | 同步开关关闭时两栏各自独立；打开后预览对齐编辑器 |
+| R11 | 切换文档、档位，隐藏再显示面板后，编辑器回到该文档自己的位置，预览对齐编辑器 |
+| R12 | 现有滚动端到端用例除第九节列出的、因设计改变而必须改断言的以外，断言不改全部通过 |
 
 ## 四、关键决定
 
-**选中：位置是值，意图来自输入，面板是投影**（规则见总体设计 §4.3）。
+**选中**：总体设计 §4.3（2026-12-05 修订）。要点：单一操作由门限保证；唯一事实（docId、line、pixel、block、chapter）由上层测量、取代其他位置副本；位置同步只响应输入视图上的视口变化；两个触发；两个 ready。
 
 **否掉的选项**：
 
 | 选项 | 为什么否掉 |
 | --- | --- |
-| 沿上一份计划的"可能的形状"，把 §4.3.7 的认领推广到重排 | 仍是在开放集合上逐个认领；修完重排还有字体、图片、滚动锚定，这些一样在旧前提里 |
-| 回退到 `2dfbf21`（这一串开始之前） | 那里已经有 `isOwnScroll`，是同一个错误前提加上更少的修补；CI-19 会回来 |
-| 逐个 `git revert` | 要保留的部分（`mdHash`、`snapToPixel`、块坐标、按文档存储）和要去掉的 `positionTruth` 同在 `85e3593` 里，撤销会一起撤掉 |
-| 从 HEAD 逐步改，每步保持全绿 | 前提只能二选一。中间态必然新旧两套前提共存，还得为每个中间态写守卫，最后再删掉，这就是补丁形态 |
-| 用序号区分"应用的落位"和"读者的滚动" | 已经试过（`scrollCoordinator.ts` 的意图序号，`85e3593` 已删）；仍然是从滚动事件反推身份 |
-| 只在帧回调里结算 | `ResizeObserver` 在帧回调之后、绘制之前触发，再排到下一帧就会闪一帧错位。决定让布局观察回调也作为结算点（§4.3.5） |
+| 沿上一份计划的"可能的形状"，把面板认领推广到重排 | 仍在列不完的来源上逐个认领 |
+| 第三方位置值加每栏意图窗口（本轮讨论中先提出过） | 在给一个本可以不存在的状态空间设计规则；有了单一操作前提就不需要 |
+| 回退到 `2dfbf21` 或 V0.2.10 的设计 | 两者都以"判断滚动来源"为前提，CI-19 会回来 |
+| 逐个 `git revert` | 要保留的部分（`mdHash`、`snapToPixel`、块坐标、按文档存储）和要去掉的 `positionTruth` 同在 `85e3593` 里 |
+| 从 HEAD 逐步改，每步保持全绿 | 前提只能二选一，中间态必然两套前提共存，还要为中间态写守卫 |
+| 门限用通知、不打断 | 通知打断不了用户，并发状态仍然存在，下游就得为它设计状态 |
 
-**做法：逐模块写，一次切换**。U1–U3 新模块不接线（"暗"着放），主干每一步都是绿的；U5 用一次提交完成接线和删除，前提一次换完。
+**做法：逐模块写，一次切换**。U1–U3 的新代码不接线；U5 用一次提交完成接线和删除。
 
-**以哪份为准**：规则以总体设计 §4.3 为准；本计划只写实施。上一份落地计划状态改为"已被本计划取代"，正文保留。
+**退路**：U5 只包含接线和删除，不夹带其他改动。出问题时 `git revert <U5>` 即回到旧模型。回退提交里同时把 U4 中在旧代码上本来就红的用例标为 `test.fixme` 并登记到 `docs/contracts/known-failures.md`，保证主干仍是绿的。U1–U3 是没接线的模块，可以保留。
 
 ## 五、总体设计
 
 ### 5.1 模块
 
-| 模块 | 职责 | DOM | 依赖 |
-| --- | --- | --- | --- |
-| `src/core/model/readerPosition.ts` | `P` 的类型；读数（像素 → `P`）与投影（`P` → 像素）规则；文首文尾 | 无 | `sourceLayout.ts` 的 `snapToPixel`、`sourceLineIndexAt` |
-| `src/application/sync/scrollSync.ts` | 状态机：每份文档的 `P`、意图窗口、需要重新投影的标记、合成、基线、开关；`settle()` | 无 | `readerPosition`、`inputGate` |
-| `src/application/sync/inputGate.ts` | 只留合成：放不放行、要不要提示 | 无 | 无 |
-| `src/application/sync/contentBaseline.ts` | 不变 | 无 | 无 |
-| `src/components/workspace/scrollPane.ts` | 唯一的面板适配器：监听输入与 `scrollend`、观察几何、`read`/`show`、设 `overflow-anchor: none`；几何提供者分编辑器（行盒表）与预览（块表） | 有 | `readerPosition`、`sourceScroll.ts` 的几何函数 |
-| `src/components/workspace/useScrollSync.ts` | 接线：建状态机、挂两个面板、帧回调与布局回调里调 `settle`、把基线/开关/合成/文档切换喂进去、把大纲行交回 App | 有 | 以上全部 |
+| 模块 | 职责 | DOM |
+| --- | --- | --- |
+| `src/application/input/inputGate.ts`（新，取代 `application/sync/inputGate.ts`） | 记录进行中的输入（按键、指针、合成）与输入视图；判定并发 | 无 |
+| `src/components/workspace/InputConflictDialog.tsx`（新） | 并发时打断用户的对话框，用共享对话框外壳 | 有 |
+| `src/application/sync/viewSync.ts`（新，取代 `positionTruth.ts`） | 每个 docId 一份唯一事实；两个触发、两个 ready、帧末结算；触发时经端口测量、写事实、按事实放置 | 无 |
+| `src/application/sync/contentBaseline.ts` | 不变 | 无 |
+| `src/core/model/sourceLayout.ts` | 按 `line + pixel` 求放置像素（`pixel` 夹到当前行高以内）；去掉锚点与 `layoutKey` | 无 |
+| `src/components/editor/Editor.tsx` | 提供测量（line、pixel、中心行）与放置端口；自身几何变化时按事实重新放置（用户输入期间暂停） | 有 |
+| `ReadingPreview.tsx`、`PagedPreview.tsx` | 提供"读当前块起始行""对齐到某行"；`overflow-anchor: none` | 有 |
+| `App.tsx` | 只做接线：门限、同步规则、内容基线、大纲派生 | 有 |
 
 ### 5.2 接口形状（草案，U1/U2 定稿）
 
 ```ts
-// readerPosition.ts
-export type ReaderPosition =
-  | {readonly kind: 'line'; readonly line: number; readonly frac: number}
-  | {readonly kind: 'block'; readonly start: number; readonly end: number; readonly frac: number};
-export function readLines(top: number, lineTops: readonly number[]): ReaderPosition;
-export function readBlocks(top: number, blocks: readonly SourceBlock[]): ReaderPosition;
-export function projectLines(p: ReaderPosition, lineTops: readonly number[]): number; // 目标 scrollTop
-export function projectBlocks(p: ReaderPosition, blocks: readonly SourceBlock[]): number;
+// application/input/inputGate.ts
+export type View = 'editor' | 'preview' | 'outline';
+export type GateInput =
+  | {type: 'press'; view: View; source: 'key' | 'pointer' | 'composition'}   // 开始按住
+  | {type: 'release'; source: 'key' | 'pointer' | 'composition'}
+  | {type: 'instant'; view: View};                                           // wheel、touchstart 等没有按住状态的输入
+export interface InputGate {
+  accept(input: GateInput): 'accepted' | 'conflict';   // conflict ⇒ App 弹对话框
+  inputView(): View | null;
+  clearInputView(): void;                              // 程序放置之后调用
+  reset(): void;                                       // 对话框关闭后
+}
 
-// scrollSync.ts
-export type Pane = 'editor' | 'preview';
-export type SyncInput =
-  | {type: 'input'; pane: Pane; holding: boolean}   // 打开/续上意图窗口
-  | {type: 'pointer-outside'}                         // 带头栏之外按下指针
-  | {type: 'pointer-release'}
-  | {type: 'scroll'; pane: Pane}
-  | {type: 'scroll-end'; pane: Pane}
-  | {type: 'layout'; pane: Pane}                      // 几何或内容变了
-  | {type: 'visibility'; pane: Pane; visible: boolean}
-  | {type: 'editor-content'}                          // 编辑器内容变了（任何来源）
-  | {type: 'preview-replaced'}
-  | {type: 'baseline'; synced: boolean}
-  | {type: 'composition'; active: boolean}
-  | {type: 'navigate'; line: number}
+// application/sync/viewSync.ts
+export interface Truth {
+  readonly docId: string;
+  readonly line: number;                                    // 编辑器视口顶部所落的源行
+  readonly pixel: number;                                   // 该行行盒内的偏移
+  readonly block: {readonly start: number; readonly end: number} | null; // 无效时 null
+  readonly chapter: string | null;                          // 编辑器视口中心所属章节的标题 id
+}
+export interface ViewSyncPorts {                            // 视图只提供端口，不提交位置
+  measureEditor(): {line: number; pixel: number; chapter: string | null};
+  measurePreview(): {start: number; end: number} | null;    // 不可测时 null
+  placeEditor(line: number, pixel: number): void;
+  alignPreview(line: number): void;
+}
+export type SyncEvent =                                     // 事件不携带位置
+  | {type: 'scrolled'; view: 'editor' | 'preview'}          // 只有输入视图上的才会被送进来
+  | {type: 'edited'}                                        // 编辑器内容变了（编辑是编辑器上的输入）
+  | {type: 'navigated'}                                     // 大纲点击已放好编辑器
+  | {type: 'editor-reshaped'}                               // 编辑器自身几何变了：按事实重新放置、重测 chapter
+  | {type: 'content-synced'; synced: boolean}               // false 时 block 置 null
+  | {type: 'preview-alignable'}                             // 就绪、显示、档位切换
   | {type: 'sync-enabled'; enabled: boolean}
-  | {type: 'document'; id: string};
-export interface SyncPorts {
-  read(pane: Pane): ReaderPosition | null;   // 不可见或无法测量时为 null
-  show(pane: Pane, p: ReaderPosition): void;
-  editorCenterLine(): number | null;
-  now(): number;                             // 空闲兜底用；单测注入假时钟
-}
-export interface SettleResult {
-  readonly outlineLine?: number;             // 有读者输入或导航时给出
-  readonly dropped?: 'scroll-while-composing';
-}
-export interface ScrollSync {
-  dispatch(input: SyncInput): void;
-  settle(): SettleResult;
-  position(docId: string): ReaderPosition;   // 会话保存用
+  | {type: 'document-switched'; docId: string};             // 按该文档的事实放置两栏
+export interface ViewSync {
+  dispatch(event: SyncEvent): void;
+  settle(): {placed: 'editor' | 'preview' | null};          // 帧末调用；placed 非空时 App 清空输入视图
+  ready(): boolean;                                         // 内容同步与位置同步都 ready
+  truth(docId: string): Truth;                              // 读事实（大纲、会话切换用）
 }
 ```
 
 ### 5.3 数据流
 
 ```
-输入事件 ─┐
-scrollend ─┼─▶ scrollPane ─▶ dispatch ─▶ scrollSync（只记标记，不写位置）
-几何变化 ─┘                                   │
-                                  帧回调 / 布局回调
-                                              ▼
-                              settle：读带头栏 → 写 P → show 其余栏 → 大纲行
+输入事件 ──▶ 输入门限 ──conflict──▶ 对话框（打断用户）
+                │ accepted
+                ▼
+          输入视图 = X
+滚动事件(X) ──▶ viewSync.dispatch('scrolled', X)      滚动事件(非 X) ──▶ 丢弃
+                │
+           帧末 settle：两个 ready 都成立 ⇒ 另一栏跟上一跳 ⇒ 清空输入视图
 ```
-
-滚动事件只用来续上意图窗口和判断空闲，永远不直接写 `P`。
 
 ### 5.4 会话
 
-`EditorPosition`（`src/application/sessions/documentSessions.ts`）里的 `scrollTop`、`previewScrollTop`、`sourceAnchor`、`editorLayoutKey` 换成 `reader: {editor: ReaderPosition; preview?: ReaderPosition}`（`preview` 只在同步关闭时有值）。选区与 `scrollLeft` 不变。会话只在内存，不需要兼容旧形状。
+`EditorPosition`（`src/application/sessions/documentSessions.ts`）里的 `scrollTop`、`sourceAnchor`、`editorLayoutKey` 删除，位置只在 `viewSync` 的事实里；选区与 `scrollLeft` 留在会话；`previewScrollTop` 只在同步关闭时使用，不进事实。会话只在内存，不需要兼容旧形状。
 
 ### 5.5 逐提交去留（`2dfbf21..c11dc9f`）
 
 | 提交 | 内容 | 去留 |
 | --- | --- | --- |
 | `ebbeae4` | CI-19 修法：判据是位置；锚点归模块 | 去（用例 `:190`、`:226` 留作验收） |
-| `b8db327` `72dd781` `20383ae` `dd7e108` | scrollCoordinator、面板持有位置 | 去（`85e3593` 已删 coordinator，`ScrollOwner` 仍在） |
-| `7db5d24` | 行缝对齐；两段式还原 | 行缝对齐的思想留（进 `readerPosition`）；两段式还原去 |
-| `85e3593` | `positionTruth`、`contentBaseline`、`mdHash`、`snapToPixel`、`previewSourceBlocks`、`layoutKey`、按文档的 Map、V0.2.11 正文 | `contentBaseline`、`mdHash`、`snapToPixel`、`previewSourceBlocks`、按文档存储留；`positionTruth`、`layoutKey`、`previewLine` 去 |
+| `b8db327` `72dd781` `20383ae` `dd7e108` | scrollCoordinator、面板持有位置 | 去（coordinator 已在 `85e3593` 删除，`ScrollOwner` 仍在） |
+| `7db5d24` | 行缝对齐；两段式还原 | 行缝对齐留；两段式还原去 |
+| `85e3593` | `positionTruth`、`contentBaseline`、`mdHash`、`snapToPixel`、`previewSourceBlocks`、`layoutKey`、按文档的 Map | `contentBaseline`、`mdHash`、`snapToPixel`、`previewSourceBlocks` 留；`positionTruth`、`layoutKey`、`previewLine` 去 |
 | `8c89aac` | 两个槽；预览认领内容替换 | 去 |
-| `a43d374` | IME 合成闸门与提示 | 留 |
-| `84ffb79` | 位置上报收成一处 | 去（被 `settle` 取代） |
-| `ef4f079` `c25278a` `27606b9` | 拖动闸门；`editorAt` 读数修正；`check:sync` 脚本 | 闸门与 `ResizablePanes` 的 `onResizeActive` 去；测试读数修正与脚本留 |
+| `a43d374` | 合成期间滚动丢弃并通知 | 去（被门限取代）；文案按对话框改写 |
+| `84ffb79` | 位置上报收成一处 | 去 |
+| `ef4f079` `c25278a` `27606b9` | 拖动闸门；`editorAt` 读数修正；`check:sync` 脚本 | 闸门与 `onResizeActive` 去；读数修正与脚本留 |
 | `d3cfd04` | 大纲按中心判章节的用例 | 留 |
 | `412fff7` | 先落定再记账 | 去 |
 
@@ -165,49 +167,49 @@ scrollend ─┼─▶ scrollPane ─▶ dispatch ─▶ scrollSync（只记标�
 
 | 字段 | 内容 |
 | --- | --- |
-| 目标 | 总体设计 §4.3 换成新模型；本计划；上一份计划标为已取代；文档导航更新 |
-| 改动面 | `docs/design/Markdown编辑器总体设计方案_V0.2.11.md` §4.3 与文首修订说明；本文件；`docs/design/scroll-sync-model-2026-12-03.md` 状态行；`docs/README.md` 滚动同步那一行 |
+| 目标 | 总体设计 §4.3 按单一操作模型重写；本计划；上一份计划标为已取代；文档导航更新 |
+| 改动面 | 总体设计 §4.3 与文首修订说明；本文件；`scroll-sync-model-2026-12-03.md` 状态行；`docs/README.md` |
 | 验收 | 你审过；`bun run format:check` 通过 |
 | 依赖 | 无 |
 | 落点文档 | 总体设计 §4.3 |
 
-### U1 `readerPosition.ts`（不接线）
+### U1 输入门限（不接线）
 
 | 字段 | 内容 |
 | --- | --- |
-| 目标 | `P` 的读数与投影规则成为纯函数 |
-| 改动面 | 新增 `src/core/model/readerPosition.ts`、`tests/unit/reader-position.test.ts` |
-| 验收 | 单测覆盖：包含判定（行首、行中、末行之后）；块跨度到下一块顶（块间留白、页间空白归前一块）；投给自己无损（几何变化后同一 `frac` 回到同一处）；跨栏规则（编辑器 ← block 取 `start` 行首；预览 ← line 取含该行的块，没有取之前最近，再没有取第一块）；预览 ← block 找不到同一 `[start,end]` 时按 `start` 投影；文首 → 0；`frac` 范围 `[0,1)`；`snapToPixel` 后往返一致。对应 `INV-SYNC-3/5/13/14/19` |
+| 目标 | 单一操作的判定成为纯模块；对话框组件写好 |
+| 改动面 | 新增 `src/application/input/inputGate.ts`、`tests/unit/input-gate.test.ts`（重写）、`InputConflictDialog.tsx`、`application/messages.ts` 里的对话框文案 |
+| 验收 | 单测：按住一路时另一路到来 ⇒ conflict（键 + 指针、合成 + 滚轮、指针 + 键，跨视图与同视图都算）；没有按住时连续输入 ⇒ accepted，输入视图跟着最后一次输入；`clearInputView` 之后输入视图为空；`reset` 后状态清零。对应 `INV-SYNC-16`、`INV-SYNC-7` 的门限一侧 |
 | 依赖 | U0 |
-| 落点文档 | 总体设计 §4.3.2、§4.3.3 |
+| 落点文档 | 总体设计 §4.3.1 |
 
-### U2 `scrollSync.ts` 状态机（不接线）
-
-| 字段 | 内容 |
-| --- | --- |
-| 目标 | 意图窗口、`P` 的三个写入点、结算顺序、基线、合成、开关、文档切换成为纯状态机 |
-| 改动面 | 新增 `src/application/sync/scrollSync.ts`、`tests/unit/scroll-sync.test.ts`；`inputGate.ts` 去掉 `dragging`，相应改 `tests/unit/input-gate.test.ts` |
-| 验收 | 用假面板（记录 `show` 调用）加假时钟的单测，每条对应一个不变量：窗口外的 `scroll` 不写 `P`（7）；带头栏在窗口内不被 `show`（18）；后到接管（16）；`scroll-end`、空闲 150ms、带头栏外按下指针、导航、切换文档关闭窗口；`buttons=0` 的按下不算按住（16）；`layout` 只让那一栏重新投影，`P` 不变（13）；`editor-content` 写 `P` 为编辑器读数（15）；基线不成立时预览不被 `show`、预览读数不写 `P`，基线成立后补投（11）；导航写 `P`、两栏都投、不记目标（2/10）；合成期间不结算、预览输入给出 `dropped`、合成结束按编辑器读数对齐（21）；`outlineLine` 只在有输入或导航的结算里给出（9）；开关关闭时各自一份、打开时预览采编辑器的（22）；同一结算里重复 `show` 结果相同（6） |
-| 依赖 | U1 |
-| 落点文档 | 总体设计 §4.3.4–§4.3.6 |
-
-### U3 `scrollPane.ts` 与 `useScrollSync.ts`（不接线）
+### U2 同步规则（不接线）
 
 | 字段 | 内容 |
 | --- | --- |
-| 目标 | 唯一的面板适配器和接线 hook 写好，但 App 还不用 |
-| 改动面 | 新增 `src/components/workspace/scrollPane.ts`、`src/components/workspace/useScrollSync.ts`；单测只覆盖能脱离布局的部分（事件 → `dispatch` 的翻译、`overflow-anchor` 已设、块表按布局版本缓存） |
-| 验收 | `bun run typecheck`、`bun run lint`、`bun run test:unit` 通过；`scripts/check-module-boundaries.ts` 通过（`application/sync/` 仍是纯模块） |
-| 依赖 | U2 |
-| 落点文档 | 总体设计 §4.3.7 |
+| 目标 | 唯一事实、两个触发、两个 ready、帧末结算成为纯模块 |
+| 改动面 | 新增 `src/application/sync/viewSync.ts`、`tests/unit/view-sync.test.ts` |
+| 验收 | 用假端口（记录测量与放置调用）的单测：事实每个 docId 一份、只有五个字段、切换文档后原文档的事实保持不变（1）；视图从不写事实，事实只在触发时经端口测量（15）；`content-synced: false` 把 `block` 置 `null`、`preview-alignable` 后重新测量 `block`；`editor-reshaped` 按事实重新放置编辑器、`line` 不变、只重测 `chapter`（13）；编辑器 `scrolled` ⇒ 预览对齐编辑器行（18）；预览 `scrolled` ⇒ 编辑器放到块起始行（18）；同一帧多次 `scrolled` 只结算一次（6）；内容不同步时不响应，`content-synced: true` 后按编辑器当前行对齐预览、不追认之前的预览滚动（11/17）；结算放置的那一帧内位置同步不 ready，期间的 `scrolled` 不响应（17）；`preview-alignable` ⇒ 预览对齐编辑器（18）；`navigated` ⇒ 预览对齐编辑器（2/10）；同步关闭时不放置，打开时预览对齐编辑器；`document-switched` ⇒ 清空待办 |
+| 依赖 | U0 |
+| 落点文档 | 总体设计 §4.3.5、§4.3.6 |
+
+### U3 面板的纯函数部分（不接线）
+
+| 字段 | 内容 |
+| --- | --- |
+| 目标 | 按 `line + pixel` 求放置像素的纯函数；测量 line、pixel 的纯函数 |
+| 改动面 | `src/core/model/sourceLayout.ts`：新增 `placementTop(line, pixel, geometry)`（`pixel` 夹到当前行高以内）与 `measureAt(top, geometry)`；锚点与 `layoutKey` 相关函数先保留（U5 删）；`tests/unit/source-scroll.test.ts` 增加对应用例 |
+| 验收 | 单测：几何变化后按 `line + pixel` 放置仍落在同一逻辑行；行高变小时 `pixel` 不越过本行；行高不变时放置与原像素一致；`snapToPixel` 与包含判定的用例保持通过 |
+| 依赖 | U0 |
+| 落点文档 | 总体设计 §4.3.8 |
 
 ### U4 先写判别用例，在旧代码上跑
 
 | 字段 | 内容 |
 | --- | --- |
-| 目标 | 新增 5 条用例，在**旧代码**上跑一遍并记录红绿，作为切换前后的对照 |
-| 改动面 | `tests/e2e/workbench-source-scroll.spec.ts` 新增：(a) 用宽度对话框改编辑器宽度，断言两栏源行不变（R1，预期旧代码红）；(b) 预览停在块中间，改宽度后回到同一块同一比例（R2，预期旧代码红）；(c) 不派任何输入，直接写预览 `scrollTop`，断言编辑器不动（R6，旧代码预期红：会被判为 `origin=user`）；(d) 读者在编辑器滚动的同时侧栏在过渡，断言读者的位置保留（R4/R5，加强版 `:190`）；(e) 关闭同步后两栏各自滚动互不带动，再打开时预览跟到编辑器（R11，旧代码预期绿，作为回归保护） |
-| 验收 | 每条在旧代码上的结果写进本计划第九节；预期红而实际绿的，说明用例没有判别力，改用例，不进 U5 |
+| 目标 | 新增用例在**旧代码**上跑一遍并记录红绿，作为切换前后的对照 |
+| 改动面 | `tests/e2e/workbench-source-scroll.spec.ts` 新增：(a) 用宽度对话框改编辑器宽度，两栏源行不变（R2，预期红）；(b) 不派任何输入，直接写预览 `scrollTop`，编辑器不动（R4，预期红）；(c) 按住键时在预览里滚轮 ⇒ 出现对话框（R1，预期红）；(d) 合成期间点击大纲 ⇒ 出现对话框（R1，预期红）；(e) 窗口高度变化后大纲当前章节按新中心更新（R9，预期红）；(f) 关闭同步各自滚动、打开后预览对齐编辑器（R10，预期绿，作回归保护） |
+| 验收 | 每条在旧代码上的结果写进第九节；预期红而实际绿的，说明用例没有判别力，改用例，不进 U5 |
 | 依赖 | 无（可与 U1–U3 并行） |
 | 落点文档 | 本计划第九节 |
 
@@ -215,98 +217,102 @@ scrollend ─┼─▶ scrollPane ─▶ dispatch ─▶ scrollSync（只记标�
 
 | 字段 | 内容 |
 | --- | --- |
-| 目标 | App 改用 `useScrollSync`；旧机制全部删除 |
-| 改动面 | **接线**：`App.tsx`、`Editor.tsx`、`ReadingPreview.tsx`、`PagedPreview.tsx`、`documentSessions.ts`。**删除**：`positionTruth.ts` 与 `tests/unit/position-truth.test.ts`；`sourceScroll.ts` 里的 `ScrollOwner`、`createScrollOwner`、`ScrollHandle`、`anchors` 及其读写、`ScrollPlacement`；`sourceLayout.ts` 里的 `SourceAnchor`、`sourceAnchorAt`、`sourceAnchorTop`、`layoutKey`；`tests/unit/source-scroll.test.ts` 里对应的用例（`snapToPixel` 与包含判定的留下）；Editor 的 `owner`、`directScroll`、`markScrollIntent`、布局效果里的锚点还原、`handleScroll` 的身份判断、`handleRef`；两个预览组件的 `owner`、内容替换认领、`useImperativeHandle`、`onScroll` 的身份判断；App 的 `previewLine`、`lastEditorGeometry`、`tabEditorGeometry`、`restorePane`、`placeEditor`、`positionPreview`、`resizing`/`handleResizeActive`、`positionSyncAllowedNow`、`reportPosition`、`truths`/`truthImpl`/`truthPorts`/`truthFor`、`flushTruth`、`scheduleTruthFlush`、`previewOwnLine`、重新对齐的 `useLayoutEffect`、`handleEditorScroll`、`handlePreviewScroll`，以及 `handleScrollToHeading`、`changePreviewMode`、`capturePosition` 里的位置部分；`ResizablePanes` 的 `onResizeActive`（确认没有别的用途后再删）。**代码注释**里的 `INV-SYNC-n` 按新编号对齐 |
-| 验收 | `bun run check:sync` 通过；19 条旧用例断言不改全部通过（R13）；U4 的 5 条在新代码上通过；`grep` 不到 `ScrollOwner`、`originOf`、`notePlacement`、`positionTruth`、`layoutKey`、`previewLine`、`dragging` |
+| 目标 | App 接上门限与同步规则；旧机制全部删除 |
+| 改动面 | **接线**：`App.tsx`、`Editor.tsx`、`ReadingPreview.tsx`、`PagedPreview.tsx`、`documentSessions.ts`；输入事件进门限；滚动事件只在输入视图上送进 `viewSync`；帧末 `settle`；对话框。**删除**：`application/sync/positionTruth.ts` 与 `tests/unit/position-truth.test.ts`（事实改由 `viewSync` 持有）；`application/sync/inputGate.ts`；`sourceScroll.ts` 的 `ScrollOwner`、`createScrollOwner`、`anchors` 及其读写、`ScrollPlacement`；`sourceLayout.ts` 的 `SourceAnchor`、`sourceAnchorAt`、`sourceAnchorTop` 与 `layoutKey`；Editor 的 `owner`、`directScroll`、`markScrollIntent`、`handleScroll` 的来源判断；两个预览组件的 `owner`、内容替换认领、`onScroll` 的来源判断；App 的 `previewLine`（同步关闭时的预览位置改用会话的 `previewScrollTop`）、`lastEditorGeometry`、`tabEditorGeometry`、`restorePane`、`resizing`/`handleResizeActive`、`positionSyncAllowedNow`、`reportPosition`、`truths` 一族、`flushTruth`、`previewOwnLine`、`handleEditorScroll`/`handlePreviewScroll` 里的来源判断；`ResizablePanes` 的 `onResizeActive`（确认无其他用途后）。**搬移**（不是删除）：Editor 的几何观察（`ResizeObserver`、`MutationObserver`、`document.fonts`）留在编辑器内，只服务于保持逻辑行。代码注释里的 `INV-SYNC-n` 按新编号对齐 |
+| 验收 | `bun run check:sync` 通过；R12；U4 的 6 条在新代码上通过；`grep` 不到 `ScrollOwner`、`originOf`、`notePlacement`、`positionTruth`、`layoutKey`、`dragging` |
 | 依赖 | U1、U2、U3、U4 |
-| 落点文档 | 总体设计 §4.3.8（强制点列与代码一致） |
+| 落点文档 | 总体设计 §4.3.9（强制点列与代码一致） |
 
 ### U6 判别复核与收口
 
 | 字段 | 内容 |
 | --- | --- |
 | 目标 | 每个强制点摘掉都能变红；文档收口 |
-| 改动面 | 只临时改代码，复原后不提交；收口改 `CHANGELOG.md`、`docs/ci-incidents.md` 的 CI-19（补"根因在前提"一句并指向本计划）、本计划状态、`docs/README.md` |
-| 验收 | 第九节判别表每一行都实际变红过；复原后全绿；全量端到端连续跑两次通过；滚动 spec 重复 20 次全过（CI-19 的规则） |
+| 改动面 | 只临时改代码，复原后不提交；收口改 `CHANGELOG.md`、`docs/ci-incidents.md` 的 CI-19（补"根因在前提"并指向本计划）、本计划状态、`docs/README.md` |
+| 验收 | 第九节判别表每一行都实际变红过；复原后全绿；全量端到端连续两次通过；滚动 spec 重复 20 次全过 |
 | 依赖 | U5 |
 | 落点文档 | 本计划第九节；CHANGELOG |
 
-**顺序**：U0 → U1 → U2 → U3 → U5 → U6；U4 可以与 U1–U3 并行，但必须在 U5 之前。
+**顺序**：U0 → U1、U2、U3（三者互不依赖）→ U5 → U6；U4 可与 U1–U3 并行，但必须在 U5 之前。
 
 ## 七、范围边界
 
-**本轮做**：U0–U6；`inputGate` 去掉拖动；会话位置换形状。
+**本轮做**：U0–U6。
 
 **延后做**：
-- 键盘焦点导航（Tab 让元素滚进视口）算不算意图：本轮按"预览有焦点时的 keydown 打开窗口"处理，Tab 落进预览会被这条规则覆盖；Tab 落进编辑器同理。别的非手势跳转（例如以后加页内查找）到时候再定。
-- `PagedPreview` 与 `ReadingPreview` 的其余重复（与滚动无关的部分）。
-- 上一份计划正文的瘦身（按文档生命周期指南，收口后再处理）。
+- 第 452 行"内容实际宽度为面板宽度和最大宽度的较小值"与 §4.3.4"拖动宽度不改变视口"的文字是否需要统一：按设计讨论结论，以 §4.3.4 为准；若实现里预览在窄面板下会重排，在 U5 按设计修实现，第 452 行的措辞收口时一并复核。
+- `PagedPreview` 与 `ReadingPreview` 与滚动无关的重复。
+- 上一份计划正文的瘦身（按文档生命周期指南，收口后处理）。
 
 **明确不做**：
-- 不改共享坐标（块起始源行）、像素网格、内容基线的判据、大纲读编辑器中心：这些是对的。
-- 不引入状态库；状态机是纯模块。
+- 不改共享坐标、像素网格、内容基线判据、大纲读编辑器中心。
+- 不引入状态库。
 - 不改导出与预览产物的内容契约。
-- 不放松端到端断言。
+- 不放松端到端断言（第九节列出的、因设计改变而改断言的除外，每条写明原因）。
 
 ## 八、风险与依赖
 
 | 风险 | 触发条件 / 迹象 | 应对 |
 | --- | --- | --- |
-| macOS WKWebView 不支持 `scrollend` | 在 macOS 上窗口靠空闲兜底才关，尾部惯性可能多算或少算一帧 | 兜底 150ms 已在设计里；U6 在 macOS 实测一次，记入验收 |
-| 端到端辅助函数的合成事件 | `editorAt`/`previewAt` 派 `buttons=0` 的 `pointerdown`、不派 `pointerup` | 设计已规定 `buttons=0` 不算按住；仍不行就让辅助函数补一个 `pointerup`，**不改断言** |
-| 没有输入的程序滚动在用例里被当成读者 | 有用例只写 `scrollTop`、不派任何输入，却断言另一栏跟随 | U4 先盘点；这类用例测的就是旧前提，按新规则改成派输入，并在提交说明里逐条列出 |
-| 在布局回调里写 `scrollTop` 引起观察循环 | 控制台出现 ResizeObserver loop 警告 | 写滚动位置不改变盒尺寸，理论上不会循环；出现就把那一次投影推迟到下一帧 |
-| 编辑器键入时光标跟随滚动 | 键入后预览不跟 | `input`/`keydown` 都打开编辑器的窗口，且 `editor-content` 本身写 `P`；U5 用现有键入相关用例覆盖 |
-| 预览块表读取成本 | 手势期间每帧 `querySelectorAll` | 块表按布局版本缓存，`layout` 事件时作废 |
-| 执行环境 | 这次会话不能在本机跑 `bun` 与 Playwright | U0–U3 在这里写；U4–U6 在本机跑（本机的 Claude Code，或我写、你跑并贴结果） |
+| 合成线程先滚动，主线程晚一帧才知道输入视图 | 用户刚开始滚预览的第一下，预览随即被拉回 | 两栏的 `wheel`、`touchstart` 监听注册为 `passive: false`（不调用 `preventDefault`），保证输入事件先于滚动被处理 |
+| 拖滚动条可能也在合成线程 | 拖预览滚动条时编辑器不跟 | U4 补一条用真实鼠标拖滚动条的用例；不行再看 `pointerdown` 的时序 |
+| 端到端辅助函数的合成事件 | `editorAt`/`previewAt` 派 `pointerdown` 但不派 `pointerup`，门限会认为指针一直按着 | 辅助函数补派 `pointerup`；这是测试驱动方式的修正，不改断言 |
+| 用例只写 `scrollTop`、不派输入，却断言另一栏跟随 | U4 盘点时发现 | 这类用例测的是旧前提，按新规则改成派输入，并在 U5 提交说明里逐条列出 |
+| `:611` 断言的是通知 | 设计改为对话框 | 断言改为对话框出现，属于设计改变，在第九节列出 |
+| `:226` 可能落在位置同步未 ready 的那一帧里 | U5 后 `:226` 红 | 先确认用例的预览滚动是否发生在放置那一帧内；是的话属于设计改变（不 ready 不追认），否则是实现问题 |
+| 执行环境 | 这次会话不能在本机跑 `bun` 与 Playwright | U0–U3 在这里写；U4–U6 在本机跑 |
 
 ## 九、验证
 
 **命令**：
 
 - 每个单元：`bun run typecheck`、`bun run lint`、`bun run format:check`、`bun run test:unit`
-- U4、U5：`bun run check:sync`（含滚动端到端）
+- U4、U5：`bun run check:sync`
 - U6：`bun run test:e2e` 连续两次；`bunx playwright test tests/e2e/workbench-source-scroll.spec.ts --repeat-each=20`
 
-**判定**：全部退出码为 0；U4 的旧代码结果与预期一致（不一致时先改用例）。
+**判定**：全部退出码为 0；U4 在旧代码上的结果与预期一致。
+
+**U4 在旧代码上的结果**：待填。
+
+**因设计改变而改断言的用例**：`:611`（通知 → 对话框）。其余如有，U5 时补在这里并写明原因。
 
 **判别表**（U6 逐条摘、只摘一处、摘完复原）：
 
 | 强制点 | 摘掉的方式 | 必须变红的 |
 | --- | --- | --- |
-| 带头栏不被落位（18） | 结算时也 `show` 带头栏 | `:226`、U4(d) |
-| 意图只来自输入（7） | 窗口外的 `scroll` 也写 `P` | U4(c)、U4(a) |
-| 几何变化只重投那一栏（13） | 不响应 `layout` | `:571`、`:591`、U4(a) |
-| 投给自己无损（19） | 自投影丢掉 `frac` | U4(b) |
-| 基线（11） | 基线不成立也投影预览 | `:251` |
-| 合成（21） | 合成期间照常结算 | `:611` |
+| 门限打断（16） | 冲突时不弹对话框 | U4(c)、U4(d) |
+| 只响应输入视图（7） | 非输入视图的滚动也送进同步 | U4(b) |
+| 放置后清空输入视图（7） | 不清空 | `:226`（预期） |
+| 两个 ready（17） | 位置同步不设 ready | `:251` |
+| 基线（11） | 基线不成立也同步 | `:251` |
+| 预览可对齐时对齐（18） | 去掉 `preview-alignable` | `:713`、`:802` |
+| 编辑器按事实重新放置（13/19） | 编辑器几何变化不按事实放置 | U4(a)、`:571`、`:591` |
+| 事实按文档保有（1） | 切换文档时丢弃原文档的事实 | `:656` |
+| 大纲随视口重算（9） | 只在滚动时重算 | U4(e) |
 | 大纲按中心（9） | 按视口顶判章节 | `:162` |
-| 导航写 `P`（2/10） | 导航只写编辑器 | `:802` |
-| 滚动锚定关闭（20） | 去掉 `overflow-anchor: none` | U4(b)（预期；不红就记为冗余，并说明为什么） |
 
-**未验项**：macOS 上的 `scrollend` 行为（U6 补一次手动验证）；A4 七种面板组合由 `:713` 覆盖，其余平台差异本轮不验。
+**未验项**：macOS 上 `passive: false` 与 `scrollend` 的行为（U6 手动验证一次）。
 
 **需求-验证对照**：
 
 | 需求 | 由哪条验证证明 | 证据落点 |
 | --- | --- | --- |
-| R1 | U4(a)、`:571`、`:591`、`:713` | U5 提交说明 + 本节 |
-| R2 | U4(b)、U1 单测 | 同上 |
+| R1 | U4(c)(d)、U1 单测 | U5 提交说明 + 本节 |
+| R2 | U4(a)、`:571`、`:591`、`:713` | 同上 |
 | R3 | `:99`、`:151` | 同上 |
-| R4 | `:226`、U4(d)、U2 单测（18） | 同上 |
-| R5 | `:190`、U4(d) | 同上 |
-| R6 | U4(c)、U2 单测（7） | 同上 |
-| R7 | `:251`、`:290`、U2 单测（11） | 同上 |
-| R8 | `:518`、`:611`、U2 单测（21） | 同上 |
-| R9 | `:802`、U2 单测（2/10） | 同上 |
-| R10 | `:99`、`:162`、U2 单测（9） | 同上 |
-| R11 | U4(e)、U2 单测（22） | 同上 |
-| R12 | `:656`、`:713` | 同上 |
-| R13 | 全量端到端 | U6 记录 |
+| R4 | U4(b)、U2 单测 | 同上 |
+| R5 | `:190`、`:317` | 同上 |
+| R6 | `:190` | 同上 |
+| R7 | `:251`、`:290`、U2 单测 | 同上 |
+| R8 | `:802`、U2 单测 | 同上 |
+| R9 | `:99`、`:162`、U4(e) | 同上 |
+| R10 | U4(f)、U2 单测 | 同上 |
+| R11 | `:656`、`:713` | 同上 |
+| R12 | 全量端到端 | U6 记录 |
 
 ## 十、资料与来源
 
-- 总体设计 §4.3（本次改写）。
+- 总体设计 §4.3（2026-12-05 修订）；V0.2.10 §4.3（对照）。
 - 提交历史 `2dfbf21..c11dc9f`（从本机仓库的 pack 只读读取）。
 - [CI-19](../ci-incidents.md)。
-- 外部：[`scrollend` 事件](https://developer.mozilla.org/docs/Web/API/Element/scrollend_event)、[CSS `overflow-anchor`](https://developer.mozilla.org/docs/Web/CSS/overflow-anchor)、[`ResizeObserver` 的触发时机](https://www.w3.org/TR/resize-observer/)。
+- 外部：[`passive` 事件监听](https://developer.mozilla.org/docs/Web/API/EventTarget/addEventListener#passive)、[CSS `overflow-anchor`](https://developer.mozilla.org/docs/Web/CSS/overflow-anchor)。
