@@ -458,6 +458,14 @@ export default function App() {
     }
     return false;
   };
+  /**
+   * **位置上报只有这一处** ✓ ⇒⇒ 输入与滚动撞上时只有一处判定 ✓ ⇒⇒ ⇒④
+   */
+  const reportPosition = (side: 'editor' | 'preview') => {
+    if (!positionSyncAllowedNow()) return;
+    truthFor(currentDocId).report(side);
+    scheduleTruthFlush();
+  };
 
   // 初始化加载文档
   useEffect(() => {
@@ -1523,8 +1531,7 @@ export default function App() {
      * **导航是命令，不是同步** ✓ ⇒⇒ 大纲不写事实 ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 但编辑器确实动了 ⇒⇒ 事实要重新量 ⇒⇒ 下一跳才跟得上 ⇒⇒ ⇒④
      */
-    truthFor(currentDocId).report('editor');
-    scheduleTruthFlush();
+    reportPosition('editor');
   };
   const handleEditorScroll = (report: {origin: ScrollOrigin; line: number; center: number}) => {
     const editor = editorTextareaRef.current;
@@ -1538,7 +1545,6 @@ export default function App() {
      */
     if (report.origin !== 'user') return;
     highlightLine(report.center);
-    if (!positionSyncAllowedNow()) return;
     if (!syncScroll) return;
     const view = previewContainerRef.current;
     if (!view) return;
@@ -1553,8 +1559,7 @@ export default function App() {
      *
      * **为什么** ⇒⇒ 同一拍里后面还有用户滚动 ⇒⇒ 现在写就把那条抹掉了 ⇒⇒ ⇒④
      */
-    truthFor(currentDocId).report('editor');
-    scheduleTruthFlush();
+    reportPosition('editor');
   };
   const handlePreviewScroll = (report: {
     origin: ScrollOrigin;
@@ -1598,8 +1603,7 @@ export default function App() {
      * **大纲跟的是编辑器中心** ⇒⇒ 编辑器还没跟上 ⇒⇒ 等它落位后再算 ⇒⇒ ⇒④
      */
     outlineFollow.current = true;
-    truthFor(currentDocId).report('preview');
-    scheduleTruthFlush();
+    reportPosition('preview');
   };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
     capturePosition();

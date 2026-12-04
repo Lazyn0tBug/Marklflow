@@ -517,6 +517,26 @@ test('defers wrapped row measurement during IME composition and measures the com
   ).toEqual(result.selection);
 });
 
+test('a pane whose width changes does not look like the reader moved', async ({page}) => {
+  await boot(page);
+  const editor = page.locator('textarea');
+  await editorAt(page, lineOf('Paragraph 4_5'));
+  const before = await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
+  /*
+   * **预览那一栏变窄** ⇒⇒ 内容重排 ⇒⇒ 浏览器挪动滚动位置 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 那是版面造成的 ⇒⇒ 不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
+   */
+  await page.evaluate(() => {
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    if (!view) throw new Error('Missing reading view');
+    view.style.width = '520px';
+  });
+  await page.waitForTimeout(400);
+  await expect
+    .poll(async () => editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop))
+    .toBe(before);
+});
+
 test('ignores a scroll made while the editor is composing, and says so', async ({page}) => {
   await boot(page);
   const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});

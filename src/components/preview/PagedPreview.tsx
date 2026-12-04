@@ -25,7 +25,8 @@ interface Props {
 export function PagedPreview({view, containerRef, handleRef, onScroll, totalLines}: Props) {
   const internal = useRef<HTMLDivElement>(null),
     pages = view.rendered;
-  const owner = useRef(createScrollOwner()).current; /**
+  const owner = useRef(createScrollOwner()).current;
+  /**
    * **内容换了 ⇒ ⇒ 浏览器会挪一下滚动位置 ⇒ ⇒ 那是内容造成的，不是读者 ⇒ ⇒ ⇒④
    *
    * **为什么记在换完之后** ⇒ ⇒ 挪动发生在渲染之后 ⇒ ⇒ 那时看到的就是挪完的值 ⇒ ⇒ ⇒④
