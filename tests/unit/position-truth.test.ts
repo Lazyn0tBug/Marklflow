@@ -101,3 +101,23 @@ it('事实带着四样东西：行、像素、中心与预览那一级的块', (
   truth.flush();
   expect(truth.read()).toEqual({line: 20, pixel: 6, center: 22, block: {line: 20, end: 20}});
 });
+
+it('同一帧里读者动了与映射变了，位置取读者的', () => {
+  const {ports, placed, movePreview} = harness();
+  const truth = createPositionTruth(ports);
+  movePreview({line: 30, end: 32, pixel: 0});
+  truth.report('preview');
+  // **映射也变了** ✓ ⇒⇒ 但读者刚动过 ⇒⇒ 位置是他的 ⇒⇒ ⇒④
+  truth.realign();
+  truth.flush();
+  expect(placed).toEqual([{side: 'editor', line: 30}]);
+});
+
+it('只有映射变了，位置不变，但另一栏仍要按新映射重新落位', () => {
+  const {ports, placed} = harness();
+  const truth = createPositionTruth(ports);
+  truth.realign();
+  truth.flush();
+  // **行没变也要重新落位** ✓ ⇒⇒ 那一栏的块表可能已经变了 ⇒⇒ ⇒④
+  expect(placed).toEqual([{side: 'preview', line: 10}]);
+});

@@ -79,17 +79,21 @@ export type TruthPlacement = 'editor' | 'preview' | null;
 
 export interface PositionTruth {
   /**
-   * **视图说"我这边变了"** ✓ ⇒⇒ 事实自己测量 ⇒⇒ ⇒④
+   * **读者动了这一侧** ✓ ⇒⇒ 这一侧说了算 ⇒⇒ 事实取它的测量值 ⇒⇒ ⇒④
+   *
+   * **滚动与跳转是同一类** ✓ ⇒⇒ 都是读者动 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 怎么动的不分路 ⇒⇒ ⇒④
    *
    * **为什么不由视图把位置报上来** ✓ ⇒⇒ 报上来就是视图在写事实 ⇒⇒ ⇒④
    * ⇒⇒ ⇒⇒ 谁也不写 ⇒⇒ 没有作者 ⇒⇒ 没有自我触发 ⇒⇒ ⇒④
    */
   report(side: TruthSide): void;
   /**
-   * **内容或布局变了** ✓ ⇒⇒ 按**当前状态**重新对齐 ⇒⇒ ⇒④
+   * **映射变了**（内容或布局）✓ ⇒⇒ 位置不变 ⇒⇒ 用新映射重新表达 ⇒⇒ ⇒④
    *
-   * **不追认** ✓ ⇒⇒ 这不是一次用户动作 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 编辑器是内容的权威 ⇒⇒ 由它定位置 ⇒⇒ ⇒④
+   * **这不是一次用户动作** ✓ ⇒⇒ 读者没动 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 编辑器是行号的权威 ⇒⇒ 重新量它 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 另一栏按新映射重新落位 ⇒⇒ 它的块表可能已经变了 ⇒⇒ ⇒④
    */
   realign(): void;
   /**
@@ -106,8 +110,17 @@ export interface PositionTruth {
  * **造一个事实** ✓ ⇒⇒ 纯函数 ⇒⇒ 可单测 ⇒⇒ ⇒④
  */
 export function createPositionTruth(ports: PositionTruthPorts): PositionTruth {
+  /**
+   * **两个槽，各管一件事** ✓ ⇒⇒ ⇒④
+   *
+   * **读者动的** ⇒⇒ 哪一侧说了算 ⇒⇒ 事实取它的测量值 ⇒⇒ ⇒④
+   * **映射变了** ⇒⇒ 位置不变，用新映射重新表达 ⇒⇒ ⇒④
+   *
+   * **为什么不能共用一个** ⇒⇒ 共用时"映射变了"会盖掉读者刚动的那一下 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 读者的意图是**位置**，映射的变化只是**表达** ⇒⇒ 两者不互相覆盖 ⇒⇒ ⇒④
+   */
   let pending: TruthSide | null = null,
-    forced = false,
+    remapped = false,
     editor = ports.measureEditor(),
     preview = ports.measurePreview();
   return {
@@ -116,25 +129,32 @@ export function createPositionTruth(ports: PositionTruthPorts): PositionTruth {
       pending = side;
     },
     realign(): void {
-      // **内容变了 ⇒⇒ 不是用户动作 ⇒⇒ 强制按当前状态对齐 ⇒⇒ ⇒④
-      pending = 'editor';
-      forced = true;
+      // **映射变了 ⇒⇒ 读者没动 ⇒⇒ 位置不变 ⇒⇒ ⇒④
+      // ⇒⇒ ⇒⇒ 另一栏按新映射重新落位 ⇒⇒ 那一栏的块表可能已经变了 ⇒⇒ ⇒④
+      remapped = true;
     },
     flush(): TruthPlacement {
       const side = pending,
-        force = forced;
+        remap = remapped;
       pending = null;
-      forced = false;
-      if (!side) return null;
-      if (side === 'preview' && !force) {
+      remapped = false;
+      if (side === 'preview') {
+        // **读者动了预览 ⇒⇒ 编辑器跟到那一块的起始行 ⇒⇒ ⇒④
         const measured = ports.measurePreview();
         if (measured.line === preview.line && measured.end === preview.end) return null;
         preview = measured;
-        // **预览动了 ⇒⇒ 编辑器跟到那一块的起始行 ⇒⇒ ⇒④
         ports.placeEditor(measured.line);
         editor = ports.measureEditor();
         return 'editor';
       }
+      /**
+       * **编辑器是行号的权威** ⇒⇒ 由它定位置 ⇒⇒ ⇒④
+       *
+       * **读者动过编辑器 ⇒⇒ 它说了算** ⇒⇒ ⇒④
+       * **只有映射变了 ⇒⇒ 位置不变，但仍要重新表达** ⇒⇒ ⇒④
+       */
+      const force = remap && side !== 'editor';
+      if (!side && !force) return null;
       const measured = ports.measureEditor();
       if (!force && measured.line === editor.line) return null;
       editor = measured;

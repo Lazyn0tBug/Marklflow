@@ -101,7 +101,6 @@ import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
 import {
   editorAlignedLineAt,
   editorGeometry,
-  editorLineAt,
   editorTopAt,
   sourceAnchorAt,
   sourceAnchorTop,
@@ -421,7 +420,7 @@ export default function App() {
   const placeEditor = (top: number, line: number | null) => {
     const editor = editorTextareaRef.current;
     if (!editor) return;
-    editorHandleRef.current?.place(line ?? editorLineAt(top, editorGeometry(editor)));
+    editorHandleRef.current?.place(line ?? editorAlignedLineAt(top, editorGeometry(editor)));
   };
 
   const pendingSaves = useRef(
@@ -896,7 +895,7 @@ export default function App() {
        *
        * **这不是一次用户动作** ⇒⇒ 编辑器是内容的权威 ⇒⇒ 由它定位置 ⇒⇒ ⇒④
        */
-      truthFor(currentDoc.id).realign();
+      truthFor(currentDocId).realign();
       scheduleTruthFlush();
     } else {
       // **同步关着 ⇒ ⇒ 预览停在它自己的位置** ✓ ⇒⇒ 按文档存 ✓ ⇒⇒ ⇒④
@@ -1490,7 +1489,7 @@ export default function App() {
      * **导航是命令，不是同步** ✓ ⇒⇒ 大纲不写事实 ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 但编辑器确实动了 ⇒⇒ 事实要重新量 ⇒⇒ 下一跳才跟得上 ⇒⇒ ⇒④
      */
-    truthFor(currentDoc.id).report('editor');
+    truthFor(currentDocId).report('editor');
     scheduleTruthFlush();
   };
   const handleEditorScroll = (report: {origin: ScrollOrigin; line: number; center: number}) => {
@@ -1519,7 +1518,7 @@ export default function App() {
      *
      * **为什么** ⇒⇒ 同一拍里后面还有用户滚动 ⇒⇒ 现在写就把那条抹掉了 ⇒⇒ ⇒④
      */
-    truthFor(currentDoc.id).report('editor');
+    truthFor(currentDocId).report('editor');
     scheduleTruthFlush();
   };
   const handlePreviewScroll = (report: {
@@ -1563,7 +1562,7 @@ export default function App() {
      * **大纲跟的是编辑器中心** ⇒⇒ 编辑器还没跟上 ⇒⇒ 等它落位后再算 ⇒⇒ ⇒④
      */
     outlineFollow.current = true;
-    truthFor(currentDoc.id).report('preview');
+    truthFor(currentDocId).report('preview');
     scheduleTruthFlush();
   };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
