@@ -517,6 +517,35 @@ test('defers wrapped row measurement during IME composition and measures the com
   ).toEqual(result.selection);
 });
 
+/**
+ * **已知未修** ✓ ⇒⇒ 诊断在下面 ⇒⇒ ⇒④
+ *
+ * **现象** ✓ ⇒⇒ 拖分隔条 ⇒⇒ 编辑器落到预览那一块的行上 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 定位：编辑器的版面变了 ⇒⇒ 浏览器挪了它的滚动位置 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 面板没认领那一下 ⇒⇒ 事实把它当成读者滚动 ⇒⇒ 编辑器被拉走 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 预览那侧已经认领了（`ResizeObserver` ⇒⇒ `noteCausedMove` ✓）⇒⇒ 编辑器那侧还差一处 ⇒⇒ ⇒④
+ */
+test.fixme('a pane dragged to a new width does not look like the reader moved', async ({page}) => {
+  await boot(page);
+  const editor = page.locator('textarea'),
+    handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});
+  await editorAt(page, lineOf('Paragraph 4_5'));
+  const before = await editorLine(page);
+  /*
+   * **真的拖一次分隔条** ⇒⇒ 宽度连续变 ⇒⇒ 内容连续重排 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 浏览器每一次都挪滚动位置 ⇒⇒ 那不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 断言的是**行** ⇒⇒ 像素随宽度变是正常的 ⇒⇒ ⇒④
+   */
+  const box = await handle.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + 120, box!.y + box!.height / 2, {steps: 8});
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect.poll(async () => editorLine(page)).toBeCloseTo(before, 1);
+});
+
 test('a pane whose width changes does not look like the reader moved', async ({page}) => {
   await boot(page);
   const editor = page.locator('textarea');
