@@ -78,19 +78,22 @@ async function previewAt(page: Page, line: number) {
     el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top;
   }, line);
 }
-async function editorLine(page: Page) {
-  return page.locator('textarea').evaluate((el: HTMLTextAreaElement) => {
+async function editorLine(page: Page, ratio = 0) {
+  return page.locator('textarea').evaluate((el: HTMLTextAreaElement, r: number) => {
     const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
       rows = [...gutter.children] as HTMLElement[],
       style = getComputedStyle(el);
-    const viewTop = el.getBoundingClientRect().top + parseFloat(style.borderTopWidth || '0');
+    const viewTop =
+      el.getBoundingClientRect().top +
+      parseFloat(style.borderTopWidth || '0') +
+      r * el.clientHeight;
     for (let i = 0; i < rows.length; i++) {
       const rect = rows[i]!.getBoundingClientRect();
       if (viewTop < rect.bottom || i === rows.length - 1)
         return i + 1 + Math.max(0, Math.min(1, (viewTop - rect.top) / (rect.height || 1)));
     }
     return 1;
-  });
+  }, ratio);
 }
 
 test('synchronizes mapped paragraphs and long code, and highlights the editor center chapter', async ({
@@ -154,6 +157,34 @@ test("the outline follows the preview's scroll", async ({page}) => {
    */
   await previewAt(page, lineOf('Paragraph 4_0'));
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section [45] /);
+});
+
+test('the outline follows the editor viewport centre, not its top', async ({page}) => {
+  await boot(page);
+  /*
+   * **视口顶在第四章，中心在第五章** ✓ ⇒⇒ 两者的章节不同 ⇒⇒ ⇒④
+   * ⇒⇒ 大纲的当前章节由**中心**判定 ⇒⇒ 它该是第五章 ⇒⇒ ⇒④
+   * ⇒⇒ 若按顶判定 ⇒⇒ 会答成第四章 ⇒⇒ ⇒④
+   */
+  await editorAt(page, lineOf('Paragraph 4_12'));
+  const section4 = lineOf('## Section 4'),
+    section5 = lineOf('## Section 5');
+  const top = await editorLine(page),
+    centre = await editorLine(page, 0.5);
+  // **前提** ⇒⇒ 顶在第四章，中心在第五章 ⇒⇒ 这一条才分得开 ⇒⇒ ⇒④
+  expect(top).toBeGreaterThan(section4);
+  expect(top).toBeLessThan(section5);
+  expect(centre).toBeGreaterThanOrEqual(section5);
+  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 5 /);
+  /*
+   * **另一条路：读者动的是预览** ⇒⇒ 编辑器被链带过去 ⇒⇒ ⇒④
+   * ⇒⇒ 大纲跟的仍是**编辑器中心** ⇒⇒ 仍是第五章 ⇒⇒ ⇒④
+   * ⇒⇒ 先把编辑器挪开 ⇒⇒ 预览那一下才是真的移动 ⇒⇒ ⇒④
+   */
+  await editorAt(page, lineOf('Paragraph 1_0'));
+  await previewAt(page, lineOf('Paragraph 4_12'));
+  await expect.poll(async () => await editorLine(page)).toBeGreaterThan(section4);
+  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 5 /);
 });
 
 test("keeps the app's placement when the editor geometry changes in the same frame", async ({
