@@ -8,9 +8,9 @@ import React, {useRef, useLayoutEffect, useImperativeHandle, useState} from 'rea
 import {
   clearEditorAnchor,
   createScrollOwner,
+  editorAlignedLineAt,
   editorAnchor,
   editorGeometry,
-  editorLineAt,
   editorTopAt,
   invalidateEditorGeometry,
   setEditorAnchor,
@@ -21,7 +21,7 @@ import {
   type ScrollHandle,
 } from '../workspace/sourceScroll';
 import {generateMarkdownTable} from '../../core/parse/markdown';
-import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
+import type {ScrollOrigin} from '../../application/sync/positionTruth';
 
 /**
  * **编辑器对外的把手** ✓ ⇒⇒ 应用要挪编辑器时用它 ✓ ⇒⇒ ⇒④
@@ -176,10 +176,6 @@ export const Editor: React.FC<EditorProps> = ({
        *
        * **为什么像素不出这个面板** ✓ ⇒⇒ 几何是它自己的 ✓ ⇒⇒ ⇒④
        */
-      movedByUser() {
-        const textarea = activeTextareaRef.current;
-        return textarea ? owner.movedByUser(textarea.scrollTop) : false;
-      },
       place(line: number) {
         const textarea = activeTextareaRef.current;
         if (!textarea) return;
@@ -199,7 +195,7 @@ export const Editor: React.FC<EditorProps> = ({
       lineAt() {
         const textarea = activeTextareaRef.current;
         if (!textarea) return 1;
-        return editorLineAt(textarea.scrollTop, editorGeometry(textarea));
+        return editorAlignedLineAt(textarea.scrollTop, editorGeometry(textarea));
       },
     }),
     [activeTextareaRef],
@@ -217,8 +213,8 @@ export const Editor: React.FC<EditorProps> = ({
       const origin: ScrollOrigin = owner.originOf(textarea.scrollTop);
       const geometry = editorGeometry(textarea),
         layout = lastLayout.current;
-      const line = editorLineAt(textarea.scrollTop, geometry);
-      const center = editorLineAt(textarea.scrollTop + textarea.clientHeight / 2, geometry);
+      const line = editorAlignedLineAt(textarea.scrollTop, geometry);
+      const center = editorAlignedLineAt(textarea.scrollTop + textarea.clientHeight / 2, geometry);
       if (layout && layout.geometry !== geometry) {
         if (directScroll.current) {
           setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));

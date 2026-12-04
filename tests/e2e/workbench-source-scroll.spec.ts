@@ -111,6 +111,11 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 4 /);
   const codeLine = lineOf('```ts');
   await editorAt(page, codeLine + 25);
+  /*
+   * **共享坐标是块起始源行** ✓ ⇒⇒ 编辑器落在代码块里的第 25 行 ⇒⇒ ⇒④
+   * ⇒⇒ 预览落在**含它的那一块**的开头 ⇒⇒ 代码块的开头就在视口顶 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 这就是块级近似的代价（设计 §4.3.2「预览显示段落开头、编辑器显示段落中间」✓）⇒⇒ ⇒④
+   */
   await expect
     .poll(() =>
       page
@@ -120,7 +125,7 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
             el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
         ),
     )
-    .toBeLessThan(-100);
+    .toBeLessThan(3);
   const reverse = lineOf('Paragraph 2_6');
   await previewAt(page, reverse);
   try {
@@ -205,6 +210,45 @@ test("does not overwrite the user's preview scroll with the editor's own placeme
     view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top;
   }, line);
   await expect.poll(async () => Math.abs((await editorLine(page)) - line)).toBeLessThan(1.1);
+});
+
+test('does not sync the position while the content is not synced, and aligns on the current state', async ({
+  page,
+}) => {
+  await boot(page);
+  // **把预览的渲染按住** ✓ ⇒⇒ 预览停在"更新中" ⇒⇒ ⇒④
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    let hold = true;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: unknown,
+      options?: StructuredSerializeOptions | Transferable[],
+    ) {
+      const args = [message, options];
+      if (hold) {
+        hold = false;
+        setTimeout(() => Reflect.apply(post, this, args), 1200);
+      } else Reflect.apply(post, this, args);
+    };
+  });
+  await page.locator('textarea').fill(source + '\nPENDING_END');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
+  // **预览还在显示上一份内容** ✓ ⇒⇒ 两边不是同一份内容 ⇒⇒ ⇒④
+  const before = await editorLine(page);
+  const target = lineOf('Paragraph 4_5');
+  await page.evaluate((line) => {
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    if (!view) throw new Error('Missing reading view');
+    const node = view.querySelector<HTMLElement>('[data-line="' + line + '"]');
+    if (!node) throw new Error('Missing source node ' + line);
+    view.scrollTop += node.getBoundingClientRect().top - view.getBoundingClientRect().top;
+  }, target);
+  // **内容没同步完 ⇒⇒ 不做位置同步** ✓ ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
+  await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
+  await ready(page);
+  // **就绪后按当前状态重新对齐** ✓ ⇒⇒ 不追认 pending 那一下 ⇒⇒ ⇒④
+  await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
 });
 
 test('keeps the last viewable frame while the preview re-renders', async ({page}) => {

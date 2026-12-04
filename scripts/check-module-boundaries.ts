@@ -14,6 +14,7 @@ const htmlFormats = new Set([
 ]);
 const taskRoot = 'src/application/tasks/';
 const exportRoot = 'src/application/exports/';
+const syncRoot = 'src/application/sync/';
 // **共享的封闭词表** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 导出层可以用它 ✓ ⇒⇒ ⇒⇒
 // **目标路径没有扩展名** ✓ ⇒⇒ 比较时不带 `.ts` ✓ ⇒⇒ ⇒⇒
 const categoryRoot = 'src/application/messagecategories';
@@ -62,7 +63,9 @@ export function checkModuleSource(file: string, source: string, root = process.c
     sessionPure = path.startsWith(sessionRoot),
     workspacePure = path.startsWith(workspaceRoot),
     cachePure = path.startsWith(cacheRoot),
-    applicationPure = taskPure || exportPure || sessionPure || workspacePure || cachePure,
+    syncPure = path.startsWith(syncRoot),
+    applicationPure =
+      taskPure || exportPure || sessionPure || workspacePure || cachePure || syncPure,
     pure = corePure || applicationPure,
     applicationLayer = path.startsWith(applicationLayerRoot),
     platformLayer = path.startsWith(platformLayerRoot);

@@ -96,19 +96,27 @@ import {
   type PreviewView,
 } from './core/platform/web/workbenchPreviewRuntime';
 import {extractOutline} from './core/parse/markdown';
+import {markdownSha256} from './application/tasks/previewIdentity';
 import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
 import {
+  editorAlignedLineAt,
   editorGeometry,
   editorLineAt,
   editorTopAt,
   sourceAnchorAt,
   sourceAnchorTop,
-  previewSourcePoints,
-  interpolate,
+  previewBlockAtTop,
+  previewSourceBlocks,
   type EditorGeometry,
   type ScrollHandle,
 } from './components/workspace/sourceScroll';
-import {createScrollCoordinator, type ScrollOrigin} from './application/sync/scrollCoordinator';
+import {
+  createPositionTruth,
+  type PositionTruth,
+  type PositionTruthPorts,
+  type ScrollOrigin,
+} from './application/sync/positionTruth';
+import {previewScrollTrusted, contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -316,7 +324,6 @@ export default function App() {
     kind: 'preview.flow',
     state: 'pending',
   });
-  const restorePreview = useRef<string | undefined>(undefined);
   const tabModes = useRef(new Map<string, 'flow' | 'a4'>());
   const tabHeadings = useRef(new Map<string, string | null>());
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
@@ -384,16 +391,19 @@ export default function App() {
   const messageRegionRef = useRef<HTMLDivElement | null>(null);
   const messageRegionId = useId();
   const exportButtonRef = useRef<HTMLButtonElement>(null);
-  const pendingPreviewLine = useRef<{documentId: string; line: number} | undefined>(undefined);
-  const previewLine = useRef(1);
+  /**
+   * **预览自己的位置** ✓ ⇒⇒ 按**文档**存 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么按文档存** ✓ ⇒⇒ 切文档时它还留着上一个文档的行 ✓ ⇒⇒ 落到别处 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 与编辑器那侧的 `tabEditorGeometry` 一样按文档存 ✓ ⇒⇒ ⇒④
+   */
+  const previewLine = useRef(new Map<string, number>());
   const lastEditorGeometry = useRef<EditorGeometry>({lineHeight: 24, paddingTop: 12});
   const tabEditorGeometry = useRef(new Map<string, EditorGeometry>());
   // 滚动的模型：内容是源文档的行序列，视口是内容上的一个窗口，滚动就是移动这个窗口。
   // 状态是应用上次对这个面板做过的一次放置，记两样：
   //   位置——应用自己设的，浏览器会原样报回来，等值比较即可判身份；
   //   行——这次放置对应哪一行（内容坐标），是同步的落点。
-  /** **同步的规则** ✓ ⇒ ⇒ 收在协调器里 ✓ ⇒ ⇒ ⇒④ */
-  const coordinator = useRef(createScrollCoordinator()).current;
 
   /**
    * **恢复一个面板的位置** ✓ ⇒⇒ **两段** ✓ ⇒⇒ ⇒④
@@ -412,11 +422,6 @@ export default function App() {
     const editor = editorTextareaRef.current;
     if (!editor) return;
     editorHandleRef.current?.place(line ?? editorLineAt(top, editorGeometry(editor)));
-  };
-  const userMoved = (pane: 'editor' | 'preview', sourceAction: number) => {
-    if (!coordinator.accepts(pane, sourceAction)) return true;
-    const handle = pane === 'editor' ? editorHandleRef.current : previewHandleRef.current;
-    return handle?.movedByUser() ?? false;
   };
 
   const pendingSaves = useRef(
@@ -548,6 +553,27 @@ export default function App() {
     preview.documentId === currentDocId && preview.kind === kind
       ? preview
       : {documentId: currentDocId, kind, state: 'pending'};
+  /**
+   * **编辑器当前 md 的内容身份** ✓ ⇒⇒ 全文 SHA-256 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么 memo** ✓ ⇒⇒ 全文哈希不便宜 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒④ md 变了才算一次 ✓ ⇒⇒ 滚动时命中缓存 ✓ ⇒⇒ ⇒④
+   */
+  const editorContentHash = useMemo(
+    () => (currentDoc ? markdownSha256(currentDoc.markdown) : ''),
+    [currentDoc?.markdown],
+  );
+  /**
+   * **基线成立没有** ✓ ⇒⇒ 两侧看的是**同一份内容** ✓ ⇒⇒ ⇒④
+   *
+   * **怎么判** ✓ ⇒⇒ 比**内容身份** ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒④ 预览那份产物依据的 md ✓ ⇒⇒ 与编辑器当前 md 同一份 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么不能只看 state** ✓ ⇒⇒ 编辑之后 ✓ 产物切换之前还有一帧 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 那时 state 仍是 ready 而内容已经变了 ✓ ⇒⇒ ⇒④
+   */
+  const previewContentSynced = () =>
+    previewView.state === 'ready' && previewView.mdHash === editorContentHash;
 
   const persist = async (doc: DocumentRecord): Promise<boolean> => {
     try {
@@ -627,9 +653,6 @@ export default function App() {
       setMathMode(sessions.read(id).document.options.mathMode);
       setPreviewMode(tabModes.current.get(id) ?? 'flow');
       setActiveHeadingId(tabHeadings.current.get(id) ?? null);
-      restorePreview.current = id;
-      coordinator.reset();
-      pendingPreviewLine.current = undefined;
     } catch (error) {
       setActionError('这个文档没能打开：' + String(error));
       void reportFailure({category: 'document-open-failed', detail: String(error), cause: error});
@@ -649,9 +672,6 @@ export default function App() {
       setPreviewMode(next ? (tabModes.current.get(next) ?? 'flow') : 'flow');
       if (next) setMathMode(sessions.read(next).document.options.mathMode);
       setActiveHeadingId(next ? (tabHeadings.current.get(next) ?? null) : null);
-      restorePreview.current = next;
-      coordinator.reset();
-      pendingPreviewLine.current = undefined;
     }
     if (!sessions.documentIds.length) runtime.current?.clear();
     /*
@@ -706,7 +726,27 @@ export default function App() {
         setPreview({documentId: currentDoc.id, kind, state: 'error', error: String(error)});
       }
     }
-  }, [currentDocId, currentDoc?.revision, kind, tabs.join('|')]);
+    /*
+     * **视口与显隐关联内容同步** ✓ ⇒⇒ ⇒④
+     *
+     * **为什么** ✓ ⇒⇒ 宽度变了 ✓ 大纲展开了 ✓ 面板显隐了 ⇒⇒ 同一份内容的**映射**变了 ✓ ⇒⇒ ⇒④
+     * ⇒⇒ ⇒④ 那是**内容同步**的事 ⇒⇒ 由这里重做 ✓ ⇒⇒ ⇒④
+     *
+     * **位置同步不在这条线上** ✓ ⇒⇒ 它只关联内容同步 ✓ ⇒⇒ ⇒④
+     * ⇒⇒ ⇒④ 视口与显隐**不产生**位置同步 ✓ ⇒⇒ ⇒④
+     */
+  }, [
+    currentDocId,
+    currentDoc?.revision,
+    kind,
+    tabs.join('|'),
+    // **视口与显隐** ✓ ⇒⇒ 它们改变内容同步要重做的理由 ✓ ⇒⇒ ⇒④
+    contentMaxWidth,
+    sidebarOpen,
+    showEditor,
+    showPreview,
+    softWrap,
+  ]);
   useLayoutEffect(() => {
     if (!currentDoc) return;
     const position = sessions.read(currentDoc.id).position,
@@ -729,82 +769,158 @@ export default function App() {
     () => (currentDoc ? currentDoc.markdown.split('\n').length : 0),
     [currentDoc?.markdown],
   );
-  const previewPoints = () => {
+  const previewBlocks = () => {
     const view = previewContainerRef.current;
-    return view && currentDoc ? previewSourcePoints(view, totalLines) : [];
+    return view && currentDoc ? previewSourceBlocks(view, totalLines) : [];
   };
   const positionPreview = (line: number) => {
     const view = previewContainerRef.current;
     if (view) {
-      previewLine.current = line;
+      if (currentDoc) previewLine.current.set(currentDoc.id, line);
       previewHandleRef.current?.place(line);
     }
   };
+  /**
+   * **大纲当前章节** ⇒ ⇒ 由编辑器视口中心派生 ⇒ ⇒ ⇒④（设计 §4.3.5 ✓）⇒⇒ ⇒④
+   */
+  const highlightLine = (line: number) => {
+    if (!currentDoc) return;
+    const outline = extractOutline(currentDoc.markdown);
+    const heading = [...outline].reverse().find((value) => value.line <= line) ?? outline[0];
+    setActiveHeadingId(heading?.id ?? null);
+  };
+  /**
+   * **位置同步的唯一事实** ⇒ ⇒ 每份文档一份 ⇒ ⇒ 视图只通知，事实自己测量 ⇒ ⇒ ⇒④
+   *
+   * **测量与落位都是注入的** ⇒ ⇒ 事实因此不碰 DOM ⇒ ⇒ 可单测 ⇒ ⇒ ⇒④
+   *
+   * **谁也不写事实** ⇒ ⇒ 视图只说"我变了" ⇒ ⇒ 事实自己量 ⇒ ⇒ ⇒④
+   */
+  const truths = useRef(new Map<string, PositionTruth>()).current;
+  const truthImpl = useRef<PositionTruthPorts | null>(null);
+  truthImpl.current = {
+    measureEditor: () => {
+      const editor = editorTextareaRef.current;
+      if (!editor) return {line: 1, pixel: 0, center: 1};
+      const geometry = editorGeometry(editor),
+        anchor = sourceAnchorAt(editor.scrollTop, geometry);
+      return {
+        line: anchor.line,
+        pixel: anchor.offset,
+        center: editorAlignedLineAt(editor.scrollTop + editor.clientHeight / 2, geometry),
+      };
+    },
+    measurePreview: () => {
+      const view = previewContainerRef.current;
+      if (!view || !currentDoc) return {line: 1, end: 1, pixel: 0};
+      const block = previewBlockAtTop(previewSourceBlocks(view, totalLines), view.scrollTop);
+      return {
+        line: block?.line ?? 1,
+        end: block?.end ?? 1,
+        pixel: view.scrollTop - (block?.top ?? 0),
+      };
+    },
+    placeEditor: (line: number) => editorHandleRef.current?.place(line),
+    placePreview: (line: number) => positionPreview(line),
+  };
+  const truthPorts: PositionTruthPorts = {
+    measureEditor: () => truthImpl.current!.measureEditor(),
+    measurePreview: () => truthImpl.current!.measurePreview(),
+    placeEditor: (line) => truthImpl.current!.placeEditor(line),
+    placePreview: (line) => truthImpl.current!.placePreview(line),
+  };
+  const truthFor = (docId: string): PositionTruth => {
+    const existing = truths.get(docId);
+    if (existing) return existing;
+    const created = createPositionTruth(truthPorts);
+    truths.set(docId, created);
+    return created;
+  };
+  /**
+   * **帧末结算** ⇒ ⇒ 一帧只写一次 ⇒ ⇒ 一次只写一栏 ⇒ ⇒ ⇒④
+   *
+   * **为什么不能在滚动事件里写** ⇒ ⇒ 同一拍里用户先滚编辑器再滚预览 ⇒⇒ ⇒④
+   * ⇒⇒ 先处理的那条立刻写出去 ⇒⇒ 后一条的用户滚动就被抹掉 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 帧末才写 ⇒⇒ 写的是**最后一条用户意图** ⇒⇒ ⇒④
+   */
+  const truthFrame = useRef<number | null>(null);
+  const outlineFollow = useRef(false);
+  const flushTruth = () => {
+    truthFrame.current = null;
+    const docId = currentDocId;
+    if (!docId) return;
+    const truth = truthFor(docId),
+      placed = truth.flush(),
+      follow = outlineFollow.current;
+    outlineFollow.current = false;
+    /**
+     * **预览滚动引起的那次编辑器落位 ⇒ ⇒ 大纲跟的是编辑器中心** ⇒ ⇒ ⇒④
+     *
+     * **为什么** ⇒⇒ 大纲的当前章节由编辑器视口中心判定 ⇒⇒ ⇒④
+     */
+    if (placed === 'editor' && follow) highlightLine(truth.read().center);
+  };
+  const scheduleTruthFlush = () => {
+    if (truthFrame.current !== null) return;
+    truthFrame.current = requestAnimationFrame(flushTruth);
+  };
+  useEffect(
+    () => () => {
+      if (truthFrame.current !== null) cancelAnimationFrame(truthFrame.current);
+    },
+    [],
+  );
+  /** **预览自己的位置** ✓ ⇒⇒ 没有就是第一行 ✓ ⇒⇒ ⇒④ */
+  const previewOwnLine = () => (currentDoc ? (previewLine.current.get(currentDoc.id) ?? 1) : 1);
+  /**
+   * **位置同步只做一次** ✓ ⇒⇒ 无论什么触发了重跑 ✓ ⇒⇒ ⇒④
+   *
+   * **它只关联内容同步** ✓ ⇒⇒ 内容同步 ready 之后才做 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒④ **视口与显隐不在这条线上** ✓ ⇒⇒ 它们走内容同步 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么依赖里只有内容维度** ✓ ⇒⇒ 文档 ✓ 修订 ✓ 档位 ✓ 产物 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 视口与显隐挂在位置同步上 ⇒⇒ 就是**接错了管道** ✓ ⇒⇒ ⇒④
+   *
+   * **基线不成立就不做** ✓ ⇒⇒ 两侧不是同一份内容 ⇒⇒ 同一行指的不是同一段文字 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 依赖里有 `previewView.state` ⇒⇒ 就绪后自动重做 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 依赖里有 `previewView.mdHash` ⇒⇒ 内容身份换了就自动重做 ✓ ⇒⇒ ⇒④
+   */
   useLayoutEffect(() => {
-    if (!currentDoc || previewView.state !== 'ready' || !showPreview) return;
+    if (!currentDoc || !showPreview) return;
     const view = previewContainerRef.current;
     if (!view) return;
-    const target = pendingPreviewLine.current;
-    if (target?.documentId === currentDoc.id) {
-      positionPreview(target.line);
-      pendingPreviewLine.current = undefined;
-      restorePreview.current = undefined;
-    } else if (restorePreview.current === currentDoc.id) {
-      const saved = sessions.read(currentDoc.id).position;
-      restorePane(
-        previewHandleRef.current,
-        saved.previewScrollTop,
-        saved.sourceAnchor?.line ?? null,
-      );
-      previewLine.current = interpolate(previewPoints(), view.scrollTop, 'top');
-      restorePreview.current = undefined;
-    } else if (syncScroll && editorTextareaRef.current) {
-      positionPreview(
-        editorLineAt(
-          editorTextareaRef.current.scrollTop,
-          editorGeometry(editorTextareaRef.current),
-        ),
-      );
-    } else positionPreview(previewLine.current);
+    if (!contentSyncedSyncAllowed({contentSynced: previewContentSynced()})) return;
+    if (syncScroll && editorTextareaRef.current) {
+      /**
+       * **内容变了 ⇒ ⇒ 按当前状态重新对齐** ✓ ⇒⇒ ⇒④（设计 §4.3.3 ✓）⇒⇒ ⇒④
+       *
+       * **这不是一次用户动作** ⇒⇒ 编辑器是内容的权威 ⇒⇒ 由它定位置 ⇒⇒ ⇒④
+       */
+      truthFor(currentDoc.id).realign();
+      scheduleTruthFlush();
+    } else {
+      // **同步关着 ⇒ ⇒ 预览停在它自己的位置** ✓ ⇒⇒ 按文档存 ✓ ⇒⇒ ⇒④
+      positionPreview(previewOwnLine());
+    }
   }, [
     currentDocId,
     previewView.state,
     previewView.referenceId,
+    previewView.mdHash,
     showPreview,
-    showEditor,
-    previewMode,
-    contentMaxWidth,
-    sidebarOpen,
-    softWrap,
+    kind,
   ]);
-  useEffect(() => {
-    const view = previewContainerRef.current,
-      editor = editorTextareaRef.current;
-    if (!view || previewView.state !== 'ready') return;
-    let frame: number | undefined;
-    const observer = new ResizeObserver(() => {
-      if (frame === undefined)
-        frame = requestAnimationFrame(() => {
-          frame = undefined;
-          if (syncScroll && editor)
-            positionPreview(editorLineAt(editor.scrollTop, editorGeometry(editor)));
-          else positionPreview(previewLine.current);
-        });
-    });
-    observer.observe(view);
-    if (editor) observer.observe(editor);
-    return () => {
-      observer.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
-  }, [
-    currentDocId,
-    previewView.state,
-    previewView.referenceId,
-    showPreview,
-    showEditor,
-    syncScroll,
-  ]);
+  /*
+   * **视口变化不直接做位置同步** ✓ ⇒⇒ ⇒④
+   *
+   * **它走内容同步** ✓ ⇒⇒ 宽度变了 ✓ 大纲展开了 ✓ 面板显隐了 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 那是**内容同步**要重做的理由 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 内容同步 ready 之后 ⇒⇒ 位置同步那一支自然重跑 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么不在这里做** ✓ ⇒⇒ 位置同步只关联内容同步 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 视口变化的当帧就抢着做 ⇒⇒ 与内容同步重做的时机撞车 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 而两栏不是同一份内容时，那个位置是错的 ✓ ⇒⇒ ⇒④
+   */
 
   // 文档切换或加载时，确保大纲高亮同步指向当前有效章节
   useEffect(() => {
@@ -1115,7 +1231,6 @@ export default function App() {
     setCurrentDocId(doc.id);
     setMathMode(doc.options.mathMode);
     setPreviewMode('flow');
-    restorePreview.current = doc.id;
   };
   const addDocument = async (doc: DocumentRecord): Promise<OpenResult> => {
     const inSession = sessions.documentIds.includes(doc.id);
@@ -1340,12 +1455,6 @@ export default function App() {
     if (next) selectDocument(next.id);
   };
 
-  const highlightLine = (line: number) => {
-    if (!currentDoc) return;
-    const outline = extractOutline(currentDoc.markdown);
-    const heading = [...outline].reverse().find((value) => value.line <= line) ?? outline[0];
-    setActiveHeadingId(heading?.id ?? null);
-  };
   const handleScrollToHeading = (headingId: string, line?: number) => {
     if (!currentDoc) return;
     const target =
@@ -1369,8 +1478,20 @@ export default function App() {
       sourceAnchor: {line: target, offset: 0},
       editorLayoutKey: geometry.layoutKey ?? '',
     });
-    if (previewView.state === 'ready' && previewContainerRef.current) positionPreview(target);
-    else pendingPreviewLine.current = {documentId: currentDoc.id, line: target};
+    /*
+     * **显式导航** ✓ ⇒⇒ 目标是**一个具体的块** ✓ ⇒⇒ 不是"对齐到编辑器那侧" ✓ ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 预览还没就绪 ⇒⇒ 先记下这个位置 ✓ ⇒⇒ 就绪后落在它上面 ✓ ⇒⇒ ⇒④
+     *
+     * **大纲只写编辑器** ✓ ⇒⇒ 预览由链的下一跳跟上 ✓ ⇒⇒ 不会一对二 ✓ ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 下一跳的落点取编辑器写完之后的当前视口位置 ✓ ⇒⇒ ⇒④
+     */
+    if (currentDoc) previewLine.current.set(currentDoc.id, target);
+    /**
+     * **导航是命令，不是同步** ✓ ⇒⇒ 大纲不写事实 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 但编辑器确实动了 ⇒⇒ 事实要重新量 ⇒⇒ 下一跳才跟得上 ⇒⇒ ⇒④
+     */
+    truthFor(currentDoc.id).report('editor');
+    scheduleTruthFlush();
   };
   const handleEditorScroll = (report: {origin: ScrollOrigin; line: number; center: number}) => {
     const editor = editorTextareaRef.current;
@@ -1383,15 +1504,23 @@ export default function App() {
      * **这里不用再比对位置** ✓ ⇒ ⇒ 位置比对是猜 ✓ ⇒ ⇒ 猜错就是吞掉用户的滚动 ✓ ⇒ ⇒ ⇒④
      */
     if (report.origin !== 'user') return;
-    const action = coordinator.noteUserAction('editor');
     highlightLine(report.center);
-    if (!syncScroll || previewView.state !== 'ready') return;
+    if (!syncScroll) return;
     const view = previewContainerRef.current;
     if (!view) return;
-    // **用户刚在预览上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
-    if (userMoved('preview', action)) return;
-    // **请预览显示第几行** ✓ ⇒ ⇒ 像素由预览自己算 ✓ ⇒ ⇒ ⇒④
-    positionPreview(report.line);
+    /*
+     * **基线不成立就不做位置同步** ✓ ⇒ ⇒ 没有补偿 ✓ ⇒ ⇒ ⇒④
+     *
+     * **依据** ✓ ⇒ ⇒ 总体设计 §4.3.6「同步的隔离」✓ ⇒ ⇒ ⇒④
+     */
+    if (!contentSyncedSyncAllowed({contentSynced: previewContentSynced()})) return;
+    /**
+     * **只通知，不写** ✓ ⇒⇒ 事实自己量 ⇒⇒ ⇒④
+     *
+     * **为什么** ⇒⇒ 同一拍里后面还有用户滚动 ⇒⇒ 现在写就把那条抹掉了 ⇒⇒ ⇒④
+     */
+    truthFor(currentDoc.id).report('editor');
+    scheduleTruthFlush();
   };
   const handlePreviewScroll = (report: {
     origin: ScrollOrigin;
@@ -1402,18 +1531,18 @@ export default function App() {
     const view = previewContainerRef.current;
     if (!view || !currentDoc) return;
     if (report.origin !== 'user') return;
-    const action = coordinator.noteUserAction('preview');
     /*
-     * **预览的重渲染还没完 ⇒ ⇒ 这一档的映射对不上 ⇒ ⇒ 暂停双向同步** ✓ ⇒ ⇒ ⇒④
+     * **预览显示的不是当前内容 ⇒ ⇒ 它报的行号本身不可信** ✓ ⇒ ⇒ ⇒④
+     * ⇒⇒ 所以这一下连**记账**与**章节强调**都不做 ✓ ⇒ ⇒ ⇒④
+     * ⇒⇒ ⇒④ 这不是位置同步那一条门 ⇒⇒ 是**预览这次滚动采不采信** ✓ ⇒ ⇒ ⇒④
      *
-     * **不暂停会怎样** ✓ ⇒ ⇒ 拿旧映射算行 ⇒ ⇒ 那一行是错的 ⇒ ⇒ 编辑器被放到错的地方 ✓ ⇒ ⇒ ⇒④
-     * **设计里写着这条** ✓ ⇒ ⇒「新旧源映射不匹配时暂停双向同步，就绪后按源码行恢复」✓ ⇒ ⇒ ⇒④
+     * **不做会怎样** ✓ ⇒ ⇒ 两边的行号指的不是同一段文字 ⇒ ⇒ 编辑器被放到错的地方 ✓ ⇒ ⇒ ⇒④
+     * **没有补偿** ✓ ⇒ ⇒ 这期间不挪动编辑器 ✓ ⇒ ⇒ 就绪后按当前状态重新对齐 ✓ ⇒ ⇒ ⇒④
+     * **依据** ✓ ⇒ ⇒ 总体设计 §4.3.6「同步的分工」与「同步的隔离」✓ ⇒ ⇒ ⇒④
      */
-    if (previewView.state !== 'ready') return;
+    if (!previewScrollTrusted({contentSynced: previewContentSynced()})) return;
     const startLine = report.line;
-    previewLine.current = startLine;
-    // **预览滚到哪儿 ⇒ ⇒ 大纲就强调哪一章** ✓ ⇒⇒（设计 §4.3.1 的表 ✓）⇒⇒ ⇒④
-    highlightLine(report.center);
+    if (currentDoc) previewLine.current.set(currentDoc.id, startLine);
     const editor = editorTextareaRef.current;
     if (!syncScroll) return;
     if (!editor) {
@@ -1428,10 +1557,14 @@ export default function App() {
       });
       return;
     }
-    // **用户刚在编辑器上滚过 ⇒ ⇒ 这次放置作废** ✓ ⇒ ⇒ 用户的滚动优先 ✓ ⇒ ⇒ ⇒④
-    if (userMoved('editor', action)) return;
-    // **请编辑器显示第几行** ✓ ⇒ ⇒ 像素由编辑器自己算 ✓ ⇒ ⇒ ⇒④
-    editorHandleRef.current?.place(startLine);
+    /**
+     * **用户动了预览 ⇒ ⇒ 事实要知道 ⇒⇒ ⇒④**
+     *
+     * **大纲跟的是编辑器中心** ⇒⇒ 编辑器还没跟上 ⇒⇒ 等它落位后再算 ⇒⇒ ⇒④
+     */
+    outlineFollow.current = true;
+    truthFor(currentDoc.id).report('preview');
+    scheduleTruthFlush();
   };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
     capturePosition();
@@ -1439,13 +1572,13 @@ export default function App() {
       const editor = editorTextareaRef.current;
       const line =
         previewView.state === 'ready' && previewContainerRef.current
-          ? interpolate(previewPoints(), previewContainerRef.current.scrollTop, 'top')
+          ? (previewBlockAtTop(previewBlocks(), previewContainerRef.current.scrollTop)?.line ?? 1)
           : editor
-            ? editorLineAt(editor.scrollTop, editorGeometry(editor))
+            ? editorAlignedLineAt(editor.scrollTop, editorGeometry(editor))
             : 1;
       tabModes.current.set(currentDoc.id, mode);
-      pendingPreviewLine.current = {documentId: currentDoc.id, line};
-      restorePreview.current = undefined;
+      // **切档 ⇒⇒ 预览的位置由它自己留着** ✓ ⇒⇒ 落回它原来那块 ✓ ⇒⇒ ⇒④
+      previewLine.current.set(currentDoc.id, line);
     }
     setPreviewMode(mode);
   };
@@ -1528,17 +1661,13 @@ export default function App() {
   };
   const handleTogglePreview = () => {
     capturePosition();
-    restorePreview.current = currentDocId;
-    if (!showPreview && syncScroll && editorTextareaRef.current) {
-      pendingPreviewLine.current = {
-        documentId: currentDocId,
-        line: editorLineAt(
-          editorTextareaRef.current.scrollTop,
-          editorGeometry(editorTextareaRef.current),
-        ),
-      };
-      restorePreview.current = undefined;
-    }
+    /*
+     * **预览的位置不单独记** ✓ ⇒⇒ 它由**编辑器那侧的行**决定 ✓ ⇒⇒ ⇒④
+     * ⇒⇒ 显示时按同一源行对齐 ✓ ⇒⇒ 不还原"隐藏那一刻的像素" ✓ ⇒⇒ ⇒④
+     *
+     * **为什么不还原那一份像素** ✓ ⇒⇒ 隐藏期间宽度会变 ✓ ⇒⇒ 同一像素已是另一块 ✓ ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 还原它就等于**拿旧位置当新位置** ✓ ⇒⇒ ⇒④
+     */
     if (narrow) {
       setFocusedView('preview');
       if (!showPreview) setShowPreview(true);

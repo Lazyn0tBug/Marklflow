@@ -25,21 +25,21 @@
 
 这些是规则的归属入口，部分文件仍混有旧步骤或未实施范围；引用不意味着所有内容已经实现或验证。文件职责与建议精简去向见生命周期指南，不在这里再维护第二套实施进度。
 
-| 主题                       | 入口                                                                                                                                                                   |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 设计判断与决策定位         | [设计原则与决策索引](design/design-principles.md)                                                                                                                      |
-| 架构、会话、预览任务与缓存 | [架构重构方案](design/architecture-refactor-plan-2026-10-25.md)；目前仍混有阶段规划，待收敛为当前架构说明                                                              |
-| HTML 内容与目标能力        | [能力说明](contracts/html-capabilities.md)、[机器矩阵](contracts/html-capabilities.json)、[HTML技术决策](design/adr-html-001.md)                                       |
-| 输出、公式与交付边界       | [统一输出方案](design/export-outputs-formula-and-print-plan-2026-10-30.md)、[文件名契约](design/export-filename-contract-2026-10-29.md)                                |
-| 平台端口与授权             | [平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md)；历史M0与现行规则需区分                                                                               |
-| 文档打开、绑定、保存与确认 | [本地文档支持](design/local-document-support-2026-11-05.md)                                                                                                            |
-| 本地资源与资产权限         | [本地资源支持](design/local-resource-support-2026-11-09.md)，独立于文档读写方案，包含未实施范围                                                                        |
-| 日志和配置                 | [日志基座](design/log-base-plan-2026-11-03.md)、[运行期配置](design/runtime-config-2026-11-05.md)                                                                      |
-| 原生侧（Rust）技术选型     | [Rust 特性引入判据](development/rust-feature-criteria.md)；模块组织见[模块整理方案](design/rust-module-organization-plan-2026-11-11.md)                                |
-| 消息语义与独立呈现         | [应用消息](design/app-messaging-plan-2026-11-07.md)、[消息样式](design/message-surface-2026-11-07.md)                                                                  |
-| 大纲与工作台               | [大纲折叠](design/outline-collapse-2026-11-06.md)、[工作台界面](design/workbench-ui-design-2026-11-13.md)、[间距契约](design/workbench-spacing-contract-2026-11-01.md) |
-| 界面原语与色板             | [界面原语层](design/ui-primitive-layer-2026-12-02.md)（色板角色 token ✓、Button/Input/Dialog 外壳 ✓、迁移批次 ✓）                                                      |
-| 滚动同步                   | [滚动同步的目标模型](design/scroll-sync-model-2026-12-03.md)（协调器带 origin 与用户意图序号 ✓、组件为滚动位置的唯一主人 ✓、映射对不上时暂停 ✓、目标形状与验收条目 ✓） |
+| 主题                       | 入口                                                                                                                                                                                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 设计判断与决策定位         | [设计原则与决策索引](design/design-principles.md)                                                                                                                                                                                                                                       |
+| 架构、会话、预览任务与缓存 | [架构重构方案](design/architecture-refactor-plan-2026-10-25.md)；目前仍混有阶段规划，待收敛为当前架构说明                                                                                                                                                                               |
+| HTML 内容与目标能力        | [能力说明](contracts/html-capabilities.md)、[机器矩阵](contracts/html-capabilities.json)、[HTML技术决策](design/adr-html-001.md)                                                                                                                                                        |
+| 输出、公式与交付边界       | [统一输出方案](design/export-outputs-formula-and-print-plan-2026-10-30.md)、[文件名契约](design/export-filename-contract-2026-10-29.md)                                                                                                                                                 |
+| 平台端口与授权             | [平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md)；历史M0与现行规则需区分                                                                                                                                                                                                |
+| 文档打开、绑定、保存与确认 | [本地文档支持](design/local-document-support-2026-11-05.md)                                                                                                                                                                                                                             |
+| 本地资源与资产权限         | [本地资源支持](design/local-resource-support-2026-11-09.md)，独立于文档读写方案，包含未实施范围                                                                                                                                                                                         |
+| 日志和配置                 | [日志基座](design/log-base-plan-2026-11-03.md)、[运行期配置](design/runtime-config-2026-11-05.md)                                                                                                                                                                                       |
+| 原生侧（Rust）技术选型     | [Rust 特性引入判据](development/rust-feature-criteria.md)；模块组织见[模块整理方案](design/rust-module-organization-plan-2026-11-11.md)                                                                                                                                                 |
+| 消息语义与独立呈现         | [应用消息](design/app-messaging-plan-2026-11-07.md)、[消息样式](design/message-surface-2026-11-07.md)                                                                                                                                                                                   |
+| 大纲与工作台               | [大纲折叠](design/outline-collapse-2026-11-06.md)、[工作台界面](design/workbench-ui-design-2026-11-13.md)、[间距契约](design/workbench-spacing-contract-2026-11-01.md)                                                                                                                  |
+| 界面原语与色板             | [界面原语层](design/ui-primitive-layer-2026-12-02.md)（色板角色 token ✓、Button/Input/Dialog 外壳 ✓、迁移批次 ✓）                                                                                                                                                                       |
+| 滚动同步                   | [总体设计 §4.3 视图同步](design/Markdown编辑器总体设计方案_V0.2.11.md#43-视图同步三栏联动)（四条有向边与链 ✓、块起始源行的共享坐标 ✓、两个触发与帧末结算 ✓、内容同步基线 ✓、`INV-SYNC-n` 验收清单 ✓）、[滚动同步的落地计划](design/scroll-sync-model-2026-12-03.md)（实施步骤与欠项 ✓） |
 
 `docs/contracts/` 的预算、文件读取和能力 JSON 被应用或检查读取；`docs/acceptance/` 也含被冻结的比较输入。它们不是普通说明副本，禁止随文档整理直接移动或删除。具体调用方见指南。
 
@@ -72,7 +72,7 @@
 
 ## 历史基线与过程记录
 
-- [总体设计V0.2.10](design/Markdown编辑器总体设计方案_V0.2.10.md)、[0.1–0.9版本规划](design/产品版本规划_0.1至0.9与1.0验证_V0.2.10.md)是早期需求/规划；选型与“尚未实现”描述不能覆盖后来变更。
+- [总体设计V0.2.11](design/Markdown编辑器总体设计方案_V0.2.11.md)、[0.1–0.9版本规划](design/产品版本规划_0.1至0.9与1.0验证_V0.2.10.md)是早期需求/规划；选型与“尚未实现”描述不能覆盖后来变更。上一版 [V0.2.10](design/Markdown编辑器总体设计方案_V0.2.10.md) 保留原文；**同步滚动的口径以 V0.2.11 §4.3 为准**，其余部分仍以 V0.2.11 为准。
 - [第16章摘录](design/html-compatibility-baseline.md)、[HTML执行计划](design/html-compatibility-plan.md)、[实施状态](design/html-implementation-status.md)、[HTML审查](reviews/html-review-2026-10-24.md)属于历史改造依据。
 - 架构A/R/U/P/V、输出EX-H/EX-W、迁移M/E、边界F/P/C/X、日志LS等逐步报告见现有 `reviews/` 与 `acceptance/`；不再逐份列作新人必读。如何分组收口与哪些不能删，见[具体分类及处理时机](development/documentation-lifecycle.md)。
 

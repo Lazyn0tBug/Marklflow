@@ -5,11 +5,12 @@ import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime'
 import {escapeHtml} from '../../core/render/htmlPolicy';
 import {
   createScrollOwner,
-  interpolate,
-  previewSourcePoints,
+  previewBlockAtTop,
+  previewPlacementTop,
+  previewSourceBlocks,
   type ScrollHandle,
 } from '../workspace/sourceScroll';
-import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
+import type {ScrollOrigin} from '../../application/sync/positionTruth';
 interface Props {
   view: PreviewView;
   theme: ThemeSpec;
@@ -40,24 +41,20 @@ export function ReadingPreview({
   useImperativeHandle(
     handleRef,
     () => ({
-      /**
-       * **显示第几行** ✓ ⇒⇒ 像素自己算 ✓ ⇒⇒ ⇒④
-       *
-       * **为什么像素不出这个面板** ✓ ⇒⇒ 几何是它自己的 ✓ ⇒⇒ ⇒④
-       */
-      movedByUser() {
-        const el = (containerRef ?? internal).current;
-        return el ? owner.movedByUser(el.scrollTop) : false;
-      },
       place(line: number) {
         const el = (containerRef ?? internal).current;
         if (!el) return;
-        const points = previewSourcePoints(el, totalLines);
-        const last = points.at(-1);
+        /**
+         * **落在块边界上** ⇒ ⇒ 块顶像素原样放进去 ⇒ ⇒ 两栏落在同一行上 ⇒ ⇒ ⇒④
+         *
+         * **为什么不按比例插值** ⇒ ⇒ 插值落不到任何一行的行首 ⇒ ⇒ ⇒④
+         */
+        const blocks = previewSourceBlocks(el, totalLines);
+        const last = blocks.at(-1);
         const top =
-          last && line >= last.line
+          last && line >= last.end
             ? el.scrollHeight - el.clientHeight
-            : interpolate(points, line, 'line');
+            : previewPlacementTop(blocks, line);
         this.placePixel(top);
       },
       placePixel(top: number) {
@@ -70,7 +67,8 @@ export function ReadingPreview({
       lineAt() {
         const el = (containerRef ?? internal).current;
         if (!el) return 1;
-        return interpolate(previewSourcePoints(el, totalLines), el.scrollTop, 'top');
+        const block = previewBlockAtTop(previewSourceBlocks(el, totalLines), el.scrollTop);
+        return block?.line ?? 1;
       },
     }),
     [containerRef, internal, owner, totalLines],
@@ -85,11 +83,11 @@ export function ReadingPreview({
       ref={containerRef ?? internal}
       onScroll={(event) => {
         const el = event.currentTarget;
-        const points = previewSourcePoints(el, totalLines);
+        const blocks = previewSourceBlocks(el, totalLines);
         onScroll?.({
           origin: owner.originOf(el.scrollTop),
-          line: interpolate(points, el.scrollTop, 'top'),
-          center: interpolate(points, el.scrollTop + el.clientHeight / 2, 'top'),
+          line: previewBlockAtTop(blocks, el.scrollTop)?.line ?? 1,
+          center: previewBlockAtTop(blocks, el.scrollTop + el.clientHeight / 2)?.line ?? 1,
           generation: view.referenceId ?? '',
         });
       }}

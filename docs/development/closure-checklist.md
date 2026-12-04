@@ -42,7 +42,7 @@
 
 - **问句**：这一轮有没有引入新的行为契约（新结果、新状态、新消息、新文件格式、新平台分支）？
 - **判定**：有 ⇒ 先写进 [设计文档](../design/) 或 [契约](../contracts/)，再写实现。写完之后要能从 [文档导航](../README.md) 找到它。
-- **落点**：[总体设计](../design/Markdown编辑器总体设计方案_V0.2.10.md)、[平台接口契约](../design/tauri-migration-m0-contract-2026-10-29.md)、[能力说明](../contracts/html-capabilities.md)。
+- **落点**：[总体设计](../design/Markdown编辑器总体设计方案_V0.2.11.md)、[平台接口契约](../design/tauri-migration-m0-contract-2026-10-29.md)、[能力说明](../contracts/html-capabilities.md)。
 - **不适用**：纯重构，行为契约一个字没改 ⇒ 不需要新文档，但要在报告里说清"没改契约"。
 
 ### 2.2 文档里标为完成的条目，指向真实存在的东西

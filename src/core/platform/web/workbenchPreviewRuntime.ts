@@ -18,6 +18,14 @@ export interface PreviewView {
   kind: PreviewCacheKey['previewKind'];
   state: 'pending' | 'ready' | 'error';
   referenceId?: string;
+  /**
+   * **这份产物依据的是哪份 md** ✓ ⇒⇒ 内容身份 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么要有它** ✓ ⇒⇒ 显示侧要判"两侧是不是同一份内容" ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒④ 光看 `state` 不够 ⇒⇒ 编辑之后产物切换之前还有一帧 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒④ 这个值说的就是**屏幕上这份**依据的 md ✓ ⇒⇒ ⇒④
+   */
+  mdHash?: string;
   rendered?: RenderedPreview;
   error?: string;
 }
@@ -107,6 +115,7 @@ export class WorkbenchPreviewRuntime {
         kind: this.view.kind,
         state: 'ready',
         referenceId: reference.id,
+        mdHash: reference.key.mdHash,
         rendered: renderedPreviewSchema.parse(JSON.parse(cached.artifact.content)),
       };
     } else {
@@ -138,7 +147,12 @@ export class WorkbenchPreviewRuntime {
       kind,
       state: 'pending',
       ...(same && this.view.rendered
-        ? {rendered: this.view.rendered, referenceId: this.view.referenceId}
+        ? {
+            rendered: this.view.rendered,
+            referenceId: this.view.referenceId,
+            // **这份产物依据的 md 一起留着** ✓ ⇒⇒ 屏幕上是旧的 ✓ ⇒⇒ 它的 md 也是旧的 ✓ ⇒⇒ ⇒④
+            mdHash: this.view.mdHash,
+          }
         : {}),
     };
     this.taskId = undefined;

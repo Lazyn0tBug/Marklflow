@@ -1,12 +1,13 @@
-import {sourceLayout, sourceLineAt, sourceTopAt} from '../../core/model/sourceLayout';
+import {
+  sourceLayout,
+  sourceLineAt,
+  sourceLineIndexAt,
+  sourceTopAt,
+  snapToPixel,
+} from '../../core/model/sourceLayout';
 import type {SourceAnchor, SourceGeometry} from '../../core/model/sourceLayout';
-import type {ScrollOrigin} from '../../application/sync/scrollCoordinator';
+import type {ScrollOrigin} from '../../application/sync/positionTruth';
 export {sourceAnchorAt, sourceAnchorTop} from '../../core/model/sourceLayout';
-/** Source-line coordinates shared by editor, flow and paginated presentation. */
-export interface SourcePoint {
-  line: number;
-  top: number;
-}
 export type EditorGeometry = SourceGeometry;
 const layouts = new WeakMap<
   HTMLTextAreaElement,
@@ -47,8 +48,6 @@ export interface ScrollHandle {
   placePixel(top: number): void;
   /** **我现在视口顶部对着第几行** ✓ ⇒⇒ 面板自己答 ✓ ⇒⇒ ⇒④ */
   lineAt(): number;
-  /** **用户挪过我吗，而且我还没上报** ✓ ⇒⇒ ⇒④ */
-  movedByUser(): boolean;
 }
 
 export interface ScrollOwner {
@@ -56,34 +55,25 @@ export interface ScrollOwner {
   originOf(top: number): ScrollOrigin;
   /** **记下这次放置** ✓ ⇒⇒ ⇒④ */
   notePlacement(top: number): void;
-  /**
-   * **用户挪过我吗，而且我还没上报** ✓ ⇒⇒ ⇒④
-   *
-   * **已上报的那一下不算** ✓ ⇒⇒ 那是旧消息 ✓ ⇒⇒ 应用的新放置不必为它让路 ✓ ⇒⇒ ⇒④
-   * **没上报的那一下算** ✓ ⇒⇒ 应用这次放置会把它抹掉 ⇒⇒ ⇒④
-   */
-  movedByUser(top: number): boolean;
 }
 
-/** 造一个滚动位置的主人 ✓ ⇒⇒ ⇒④ */
+/**
+ * **造一个滚动位置的主人** ✓ ⇒⇒ ⇒④
+ *
+ * **它只记一件事** ✓ ⇒⇒ 自己刚写下、还没被浏览器回报的那一次位置 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ 别的位置一概不留 ⇒⇒ ⇒④（总体设计 §4.3.4「面板不保留更早的位置」✓）⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 比位置来猜"用户动过没有"就是拿旧位置当新位置 ⇒⇒ ⇒④
+ */
 export function createScrollOwner(): ScrollOwner {
-  let placement: number | null = null,
-    reported: number | null = null;
+  let placement: number | null = null;
   return {
     originOf(top: number): ScrollOrigin {
       const mine = placement !== null && Math.abs(placement - top) < 1;
       placement = null;
-      reported = top;
       return mine ? 'app' : 'user';
     },
     notePlacement(top: number): void {
       placement = top;
-      reported = top;
-    },
-    movedByUser(top: number): boolean {
-      if (placement === null) return false;
-      if (Math.abs(placement - top) < 1) return false;
-      return reported === null || Math.abs(reported - top) >= 1;
     },
   };
 }
@@ -200,31 +190,82 @@ export function editorGeometry(editor: HTMLTextAreaElement): EditorGeometry {
 export function editorLineAt(top: number, geometry: EditorGeometry): number {
   return sourceLineAt(top, geometry);
 }
+/**
+ * **跨栏共享的行** ⇒ ⇒ 先算像素，后算行 ⇒ ⇒ ⇒④
+ *
+ * **像素只用来缩小匹配空间** ⇒ ⇒ 视口顶落在哪一行的行盒里 ⇒ ⇒ 就是哪一行 ⇒ ⇒ ⇒④
+ * ⇒⇒ 行首与滚动偏移同网格 ⇒⇒ 一个像素只属于一行 ⇒⇒ 不用容差去猜 ⇒⇒ ⇒④
+ */
+export function editorAlignedLineAt(top: number, geometry: EditorGeometry): number {
+  return sourceLineIndexAt(top, geometry);
+}
 export function editorTopAt(line: number, geometry: EditorGeometry): number {
   return sourceTopAt(line, geometry);
 }
-/** Coordinates must be ordered on both axes; flat sections resolve to their first edge. */
-export function interpolate(
-  points: readonly SourcePoint[],
-  value: number,
-  from: 'line' | 'top',
-): number {
-  const to = from === 'line' ? 'top' : 'line',
-    first = points[0],
-    last = points.at(-1);
-  if (!first || !last) return from === 'line' ? 0 : 1;
-  if (value <= first[from]) return first[to];
-  for (let i = 1; i < points.length; i++) {
-    const next = points[i],
-      previous = points[i - 1];
-    if (next && previous && value <= next[from]) {
-      const span = next[from] - previous[from];
-      return span > 0
-        ? previous[to] + ((value - previous[from]) / span) * (next[to] - previous[to])
-        : previous[to];
+
+/**
+ * **预览侧的一块** ⇒ ⇒ 段落、标题、代码块这些 ⇒ ⇒ 每一块有起始行、结束行与顶底像素 ⇒ ⇒
+ */
+export interface SourceBlock {
+  /** 块的起始源行 ⇒ ⇒ */
+  readonly line: number;
+  /** 块的结束源行（含）⇒ ⇒ */
+  readonly end: number;
+  /** 块顶像素（该栏内容坐标）⇒ ⇒ */
+  readonly top: number;
+  /** 块底像素 ⇒ ⇒ */
+  readonly bottom: number;
+}
+
+/**
+ * **含这一行的块** ⇒ ⇒ 找不到就取最近的一块 ⇒ ⇒
+ *
+ * 跨栏对齐要落在**块边界**上 ⇒ ⇒ 块内没有边界可落 ⇒ ⇒ 落在含它的那一块 ⇒ ⇒
+ */
+export function previewBlockAtLine(
+  blocks: readonly SourceBlock[],
+  line: number,
+): SourceBlock | undefined {
+  let containing: SourceBlock | undefined, before: SourceBlock | undefined;
+  for (const block of blocks) {
+    if (block.line > line) break;
+    before = block;
+    if (line <= block.end) {
+      containing = block;
+      break;
     }
   }
-  return last[to];
+  return containing ?? before ?? blocks[0];
+}
+
+/**
+ * **预览的落位像素** ⇒ ⇒ 落在块边界上 ⇒ ⇒ ⇒④
+ *
+ * **第一块落在文档开头** ⇒ ⇒ 它上方的留白是文档的一部分 ⇒ ⇒ 不切掉它 ⇒ ⇒ ⇒④
+ * ⇒⇒ 回到开头 ⇒⇒ 预览回到开头 ⇒⇒ 滚动位置是零 ⇒⇒ ⇒④
+ */
+export function previewPlacementTop(blocks: readonly SourceBlock[], line: number): number {
+  const block = previewBlockAtLine(blocks, line);
+  if (!block) return 0;
+  return block === blocks[0] ? 0 : block.top;
+}
+
+/**
+ * **视口顶所在的那一块** ⇒ ⇒ 包含关系 ⇒ ⇒ 不用容差 ⇒ ⇒ ⇒④
+ *
+ * **块顶落在像素网格上** ⇒ ⇒ 滚动偏移也落在那儿 ⇒ ⇒ 一个像素只属于一块 ⇒ ⇒ ⇒④
+ * ⇒⇒ 块按行排 ⇒⇒ 这里按像素找 ⇒⇒ 不依赖那个顺序 ⇒⇒ ⇒④
+ */
+export function previewBlockAtTop(
+  blocks: readonly SourceBlock[],
+  top: number,
+): SourceBlock | undefined {
+  let containing: SourceBlock | undefined, earliest: SourceBlock | undefined;
+  for (const block of blocks) {
+    if (!earliest || block.top < earliest.top) earliest = block;
+    if (block.top <= top && (!containing || block.top >= containing.top)) containing = block;
+  }
+  return containing ?? earliest;
 }
 /**
  * 应用自己造成的一次放置。
@@ -239,8 +280,28 @@ export interface ScrollPlacement {
   userAction?: number;
 }
 
-/** Read current geometry instead of caching stale positions across widths, fonts or pagination mounts. */
-export function previewSourcePoints(preview: HTMLElement, totalLines: number): SourcePoint[] {
+/**
+ * **预览侧的块** ⇒ ⇒ 按起始行排序 ⇒ ⇒ 同一段源码被分页切开时合成一块 ⇒ ⇒
+ *
+ * 落位与回报都走它 ⇒ ⇒ 块边界才是两栏都能精确命中的位置 ⇒ ⇒
+ *
+ * **块顶落在像素网格上** ⇒ ⇒ 浏览器的滚动偏移也落在那儿 ⇒ ⇒ ⇒④
+ * ⇒⇒ 落位原样保留 ⇒⇒ 回报的块与落位的块是同一块 ⇒⇒ ⇒④
+ */
+export function previewSourceBlocks(preview: HTMLElement, totalLines: number): SourceBlock[] {
+  const groups = previewGroups(preview, totalLines);
+  return [...groups.values()]
+    .sort((a, b) => a.line - b.line || a.top - b.top)
+    .map((block) => {
+      const top = snapToPixel(block.top);
+      return {...block, top, bottom: Math.max(top, snapToPixel(block.bottom))};
+    });
+}
+
+function previewGroups(
+  preview: HTMLElement,
+  totalLines: number,
+): Map<string, {line: number; end: number; top: number; bottom: number}> {
   const selector =
     'h1[data-line],h2[data-line],h3[data-line],h4[data-line],h5[data-line],h6[data-line],p[data-line],pre[data-line],figure[data-line],.mf-math[data-line],tr[data-line],li[data-line],hr[data-line]';
   const groups = new Map<string, {line: number; end: number; top: number; bottom: number}>();
@@ -271,17 +332,5 @@ export function previewSourcePoints(preview: HTMLElement, totalLines: number): S
       old.bottom = Math.max(old.bottom, bottom);
     } else groups.set(key, {line, end: Math.min(end, totalLines), top, bottom});
   }
-  const starts = new Map<number, number>([[1, 0]]),
-    ends = new Map<number, number>();
-  for (const group of groups.values()) {
-    starts.set(group.line, Math.min(starts.get(group.line) ?? Infinity, group.top));
-    ends.set(group.end + 1, Math.max(ends.get(group.end + 1) ?? 0, group.bottom));
-  }
-  const combined = new Map(ends);
-  for (const [line, top] of starts) combined.set(line, top);
-  combined.set(totalLines + 1, preview.scrollHeight);
-  let previousTop = 0;
-  return [...combined]
-    .sort(([a], [b]) => a - b)
-    .map(([line, top]) => ({line, top: (previousTop = Math.max(previousTop, top))}));
+  return groups;
 }
