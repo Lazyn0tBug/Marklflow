@@ -64,6 +64,8 @@ import {exportFile} from './application/exports/exportFile';
 import {
   SYNC_FEEDBACK_TEXTS,
   SYNC_FEEDBACK_TONES,
+  INPUT_CONFLICT_TEXTS,
+  INPUT_CONFLICT_TONES,
   SAVE_AS_TEXTS,
   SAVE_TO_TEXTS,
   GATE_TEXTS,
@@ -116,6 +118,7 @@ import {
   type ScrollOrigin,
 } from './application/sync/positionTruth';
 import {previewScrollTrusted, contentSyncedSyncAllowed} from './application/sync/contentBaseline';
+import {inputConflictNotice, positionSyncAllowedByInput} from './application/sync/inputGate';
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -426,6 +429,35 @@ export default function App() {
   const pendingSaves = useRef(
     new Map<string, {timer: ReturnType<typeof setTimeout>; doc: DocumentRecord}>(),
   );
+
+  /**
+   * **输入与滚动撞上了怎么办** ✓ ⇒⇒ 判定放在应用侧 ✓ ⇒⇒ ⇒④
+   *
+   * **合成期间不做位置同步** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒④ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒ ⇒④
+   */
+  const [composing, setComposing] = useState(false);
+  const conflictNotified = useRef(false);
+  const handleCompositionChange = (active: boolean) => {
+    setComposing(active);
+    if (!active) {
+      conflictNotified.current = false;
+      // **输入完了 ⇒ ⇒ 位置同步接着走** ✓ ⇒⇒ ⇒④
+      scheduleTruthFlush();
+    }
+  };
+  const positionSyncAllowedNow = () => {
+    if (positionSyncAllowedByInput({composing})) return true;
+    const kind = inputConflictNotice({composing, scrolled: true});
+    if (kind && !conflictNotified.current) {
+      conflictNotified.current = true;
+      noticeStore.push({
+        tone: INPUT_CONFLICT_TONES[kind],
+        message: INPUT_CONFLICT_TEXTS[kind],
+      });
+    }
+    return false;
+  };
 
   // 初始化加载文档
   useEffect(() => {
@@ -848,6 +880,8 @@ export default function App() {
     truthFrame.current = null;
     const docId = currentDocId;
     if (!docId) return;
+    // **合成期间不落位** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
+    if (!positionSyncAllowedByInput({composing})) return;
     const truth = truthFor(docId),
       placed = truth.flush(),
       follow = outlineFollow.current;
@@ -1504,6 +1538,7 @@ export default function App() {
      */
     if (report.origin !== 'user') return;
     highlightLine(report.center);
+    if (!positionSyncAllowedNow()) return;
     if (!syncScroll) return;
     const view = previewContainerRef.current;
     if (!view) return;
@@ -1540,6 +1575,7 @@ export default function App() {
      * **依据** ✓ ⇒ ⇒ 总体设计 §4.3.6「同步的分工」与「同步的隔离」✓ ⇒ ⇒ ⇒④
      */
     if (!previewScrollTrusted({contentSynced: previewContentSynced()})) return;
+    if (!positionSyncAllowedNow()) return;
     const startLine = report.line;
     if (currentDoc) previewLine.current.set(currentDoc.id, startLine);
     const editor = editorTextareaRef.current;
@@ -1877,6 +1913,7 @@ export default function App() {
                     textareaRef={editorTextareaRef}
                     handleRef={editorHandleRef}
                     onScroll={handleEditorScroll}
+                    onComposition={handleCompositionChange}
                     maxWidth={contentMaxWidth}
                   />
                   {tabBar}

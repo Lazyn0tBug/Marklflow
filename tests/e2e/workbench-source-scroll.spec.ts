@@ -517,6 +517,25 @@ test('defers wrapped row measurement during IME composition and measures the com
   ).toEqual(result.selection);
 });
 
+test('ignores a scroll made while the editor is composing, and says so', async ({page}) => {
+  await boot(page);
+  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  const before = await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
+  /*
+   * **合成期间滚动 ⇒ ⇒ 位置同步不放行** ✓ ⇒⇒ 输入的那一下更重要 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒ ⇒④
+   */
+  await editor.evaluate((el: HTMLTextAreaElement) => {
+    el.focus();
+    el.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true, data: ''}));
+  });
+  await previewAt(page, lineOf('Paragraph 2_6'));
+  await expect(page.getByRole('status').filter({hasText: '正在输入'})).toHaveCount(1);
+  await expect
+    .poll(async () => editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop))
+    .toBe(before);
+});
+
 test('keeps the wrap setting clear and operable in desktop and narrow settings dialogs', async ({
   page,
 }, info) => {

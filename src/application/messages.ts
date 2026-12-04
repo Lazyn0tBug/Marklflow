@@ -15,6 +15,7 @@
 
 import type {SyncStatus} from './workspace/documentFileContext';
 import type {SyncFeedbackKind} from './workspace/syncFeedback';
+import type {InputConflictKind} from './sync/inputGate';
 import type {CloseTabReason} from './workspace/closeTab';
 import {formatBytes} from '../core/model/limits';
 import type {ExportFormat} from '../core/model/exportFormats';
@@ -226,6 +227,20 @@ export const SYNC_FEEDBACK_TONES: Record<
   reloaded: 'success',
   'reloaded-discarding': 'warning',
   cancelled: 'info',
+};
+
+/**
+ * **输入冲突的那一句** ✓ ⇒⇒ **滚动被丢掉时说的** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么在这里** ✓ ⇒⇒ 字与语气在文案表里 ✓ ⇒⇒ 界面不自己拼句子 ✓ ⇒⇒ ⇒④
+ */
+export const INPUT_CONFLICT_TEXTS: Record<InputConflictKind, string> = {
+  'scroll-while-composing': '正在输入，忽略了这次滚动',
+};
+
+/** **那一句的语气** ✓ ⇒⇒ 一句告知 ⇒⇒ 不打断正在做的事 ✓ ⇒⇒ ⇒④ */
+export const INPUT_CONFLICT_TONES: Record<InputConflictKind, 'info'> = {
+  'scroll-while-composing': 'info',
 };
 
 /**

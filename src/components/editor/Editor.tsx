@@ -49,6 +49,12 @@ interface EditorProps {
    * **line** ✓ ⇒⇒ 视口顶部对着的那一行 ✓ ⇒⇒ **center** ✓ ⇒⇒ 视口中心对着的那一行 ✓ ⇒⇒ ⇒④
    */
   onScroll?: (report: {origin: ScrollOrigin; line: number; center: number}) => void;
+  /**
+   * **合成开始/结束** ✓ ⇒⇒ 应用据此判断输入与滚动是否撞上 ✓ ⇒⇒ ⇒④
+   *
+   * **为什么由编辑器说** ✓ ⇒⇒ 只有它知道合成期 ✓ ⇒⇒ ⇒④
+   */
+  onComposition?: (active: boolean) => void;
   maxWidth?: number | 'full';
 }
 
@@ -62,6 +68,7 @@ export const Editor: React.FC<EditorProps> = ({
   textareaRef: externalTextareaRef,
   handleRef,
   onScroll,
+  onComposition,
   maxWidth = 1024,
 }) => {
   const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -343,10 +350,12 @@ export const Editor: React.FC<EditorProps> = ({
               composing.current = true;
               const editor = activeTextareaRef.current;
               if (editor) setEditorComposing(editor, true);
+              onComposition?.(true);
             }}
             onCompositionEnd={(e) => {
               composing.current = false;
               setComposition(null);
+              onComposition?.(false);
               const editor = activeTextareaRef.current;
               if (editor) setEditorComposing(editor, false);
               onChange(e.currentTarget.value);
