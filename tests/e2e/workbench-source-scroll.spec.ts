@@ -50,6 +50,11 @@ async function editorAt(page: Page, line: number) {
     },
     await row.evaluate((el) => el.getBoundingClientRect().top),
   );
+  /*
+   * **等这一次滚动被应用处理完** ✓ ⇒⇒ 行号列是滚动事件的镜子 ⇒⇒ 事件没到之前它停在上一帧 ⇒⇒ ⇒④
+   * ⇒⇒ 不等 ⇒⇒ 读到的是旧位置 ⇒⇒ 后面比对的才是"有没有被动过" ⇒⇒ ⇒④
+   */
+  await expect.poll(async () => editorLine(page)).toBeCloseTo(line, 0);
 }
 async function previewAt(page: Page, line: number) {
   // 前提：预览正在显示当前内容。预览未就绪时它还是旧内容，滚动落在旧内容上，
@@ -523,17 +528,18 @@ test('defers wrapped row measurement during IME composition and measures the com
  * **期间视口在变** ⇒⇒ 那不是读者的滚动 ⇒⇒ 拖完按当前状态对齐一次 ⇒⇒ ⇒④
  */
 /**
- * **已知未修** ✓ ⇒⇒ 诊断在下面 ⇒⇒ ⇒④
+ * **拖动时的位置** ✓ ⇒⇒ 闸门接上拖动 ⇒⇒ 期间不做位置同步 ⇒⇒ 拖完按当前状态对齐一次 ⇒⇒ ⇒④
  *
- * **闸门已经接上拖动** ✓ ⇒⇒ 拖动期间不做位置同步 ✓ ⇒⇒ 拖完按当前状态对齐一次 ✓ ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 剩下的那一步：编辑器的位置**在拖动开始之前**就变了 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 量到的顺序：编辑器的滚动（line 201）⇒⇒ 然后才是 resizeActive=true ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+ * **这一条曾经读作"未修"** ✓ ⇒⇒ 查下来是**读数的问题** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 拖动之前编辑器已经停在读者要的那一行（line 201）⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 那一行的位置是应用自己写的（测试里 `editorAt` 直接写 scrollTop）⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 断言取的"拖动前位置"却是在**滚动事件到达之前**读的 ⇒⇒ 行号列还停在上一帧 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 于是比的是"上一帧的行"与"现在的行" ⇒⇒ 差 90 行 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 现在 `editorAt` 等这一次滚动被处理完再返回 ⇒⇒ 读到的才是那一位读者 ⇒⇒ ⇒④
  */
-test.fixme('a pane dragged to a new width does not look like the reader moved', async ({page}) => {
+test('a pane dragged to a new width does not look like the reader moved', async ({page}) => {
   await boot(page);
-  const editor = page.locator('textarea'),
-    handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});
+  const handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});
   await editorAt(page, lineOf('Paragraph 4_5'));
   const before = await editorLine(page);
   /*

@@ -122,6 +122,8 @@ export const Editor: React.FC<EditorProps> = ({
           const restored = sourceAnchorTop(anchor, geometry);
           owner.notePlacement(restored);
           textarea.scrollTop = restored;
+          // **行号列跟着一起挪** ✓ ⇒⇒ 否则它停在上一帧的位置 ✓ ⇒⇒ ⇒④
+          gutter.scrollTop = restored;
         }
       }
       lastLayout.current = {
@@ -198,6 +200,8 @@ export const Editor: React.FC<EditorProps> = ({
         setEditorAnchor(textarea, sourceAnchorAt(clamped, geometry));
         owner.notePlacement(clamped);
         textarea.scrollTop = clamped;
+        // **行号列跟着一起挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
+        if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = clamped;
       },
       lineAt() {
         const textarea = activeTextareaRef.current;
