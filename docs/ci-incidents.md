@@ -373,6 +373,28 @@ error: Expected windows-x64, macos-universal, or linux-x64
 
 **依据**：2026-12-02 的两轮 `bun run test:e2e` 输出；`bunx playwright test tests/e2e/workbench-source-scroll.spec.ts`（修前重复 20 次红 2 次 ✓ ⇒ ⇒ 单跑十次全过 ✓）；修后同一条重复 40 次全过 ✓；全量端到端 208 过 ✓（新增两条用例 ✓）。
 
+### CI-20 全量端到端里偶发红一条，报错落在产物收尾（**未定位**）
+
+**现象**（2026-12-04，滚动同步那轮收口）：`bun run check:full` ⇒ ⇒ 端到端那一档红一条 ⇒ ⇒ 是 `tests/e2e/web-native-pdf-baseline.spec.ts` 的「built mathml」⇒ ⇒ 214 过、1 跳过、1 红 ⇒ ⇒ 而**报错不在断言上** ⇒ ⇒ 落在 Playwright 收自己录像产物的那一段 ⇒ ⇒：
+
+```
+Error: browserContext.close: ENOENT: no such file or directory, open
+'.../test-results/.playwright-artifacts-0/traces/79b47864763f63c9819c-bdafc19311de0b258acd-recording280.trace'
+```
+
+**原因**：**未定位** ⇒ ⇒ **已排除的范围** ⇒ ⇒
+
+- **不是断言失败** ⇒ ⇒ 那一条 spec 单独跑 **9/9 全过** ✓ ⇒ ⇒ 含红的那一条 ✓ ⇒ ⇒ ⇒④
+- **不是应用行为** ⇒ ⇒ 报错发生在 `browserContext.close` ⇒ ⇒ 是 Playwright 收产物那一段 ⇒ ⇒ ⇒④
+- **不是这一轮的改动** ⇒ ⇒ 同一份树上 2026-12-04 的三轮全量端到端 ⇒ ⇒ 215 过 ✓ ⇒⇒ 214 过 1 红 ✓ ⇒⇒ 215 过 ✓ ⇒⇒ ⇒④
+- **与 CI-19 不是同一类** ⇒ ⇒ CI-19 红的是断言（应用覆盖了用户刚做的滚动 ⇒ ⇒ 已由这一轮改掉 ✓）⇒ ⇒ 这一条红在**产物收尾** ⇒ ⇒ ⇒④
+
+**修法**：**未修**（未定位）⇒ ⇒ 不拿"重跑就过"当修法 ⇒ ⇒ 单跑全过不能结案（CI-19 的规矩 ✓）⇒ ⇒ ⇒④
+
+**下次怎么早发现**：**收口档连续跑两次全量端到端** ✓ ⇒ ⇒ 红了就**单独跑那条 spec** ✓ ⇒ ⇒ 单独跑过 ⇒ ⇒ 记成负载敏感 ⇒ ⇒ **不动断言** ⇒ ⇒ ⇒④ ⇒ ⇒ 偶发的那条 spec 重复跑 20 次 ⇒ ⇒ 偶发的东西在重复里现形 ✓ ⇒ ⇒ 单跑十次全过不能结案 ✓ ⇒ ⇒ ⇒④
+
+**依据**：2026-12-04 的三轮 `bun run test:e2e` 输出（215 过 ✓ / 214 过 1 红 ✓ / 215 过 ✓）；`bun run test:e2e -- tests/e2e/web-native-pdf-baseline.spec.ts`（9/9 全过 ✓）；`bun run check:full` 那一轮的输出 ⇒ ⇒ 那一轮因为这一条红**没有跑到 Rust 那一档** ⇒ ⇒ 补跑 `bun run check:rust` ⇒ ⇒ 退出码 0 ✓（工具链核对 ✓、fmt ✓、两种 feature 形状各一次测试与 clippy ✓）。
+
 ## 新增条目的规则
 
 - **编号稳定，不重用**。删掉的条目留编号，标注"已作废"，不回收。
