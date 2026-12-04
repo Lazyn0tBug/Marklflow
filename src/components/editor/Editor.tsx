@@ -120,10 +120,16 @@ export const Editor: React.FC<EditorProps> = ({
         if (anchor) {
           // **这一下也是程序写的** ✓ ⇒⇒ 不是用户又滚了一次 ✓ ⇒⇒ ⇒④
           const restored = sourceAnchorTop(anchor, geometry);
-          owner.notePlacement(restored);
           textarea.scrollTop = restored;
-          // **行号列跟着一起挪** ✓ ⇒⇒ 否则它停在上一帧的位置 ✓ ⇒⇒ ⇒④
-          gutter.scrollTop = restored;
+          /**
+           * **记下浏览器真正取到的那个值** ✓ ⇒⇒ 浏览器会夹住 ⇒⇒ 记夹住的那个 ⇒⇒ ⇒④
+           *
+           * **为什么不能记自己写下去的那个** ✓ ⇒⇒ 夹住以后两者对不上 ⇒⇒ ⇒④
+           * ⇒⇒ ⇒⇒ 对不上就被判成读者的滚动 ⇒⇒ 程序自己的落位成了新意图 ⇒⇒ ⇒④
+           */
+          owner.notePlacement(textarea.scrollTop);
+          // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
+          gutter.scrollTop = textarea.scrollTop;
         }
       }
       lastLayout.current = {
@@ -194,14 +200,20 @@ export const Editor: React.FC<EditorProps> = ({
       placePixel(top: number) {
         const textarea = activeTextareaRef.current;
         if (!textarea) return;
-        const geometry = editorGeometry(textarea),
-          clamped = Math.max(0, Math.min(top, textarea.scrollHeight - textarea.clientHeight));
+        const geometry = editorGeometry(textarea);
+        textarea.scrollTop = top;
+        /**
+         * **落定之后才记账** ✓ ⇒⇒ 记浏览器真正取到的那个值 ⇒⇒ ⇒④
+         *
+         * **为什么不再自己夹** ⇒⇒ 浏览器会夹 ⇒⇒ 夹完再读回来就是实际值 ⇒⇒ ⇒④
+         * ⇒⇒ ⇒④ 记下的与回报的是同一个 ⇒⇒ 判身份是等值比较 ⇒⇒ ⇒④
+         */
+        const landed = textarea.scrollTop;
         // **锚点跟着这次放置走** ✓ ⇒⇒ 谁挪了滚动谁改它 ✓ ⇒⇒ ⇒④
-        setEditorAnchor(textarea, sourceAnchorAt(clamped, geometry));
-        owner.notePlacement(clamped);
-        textarea.scrollTop = clamped;
-        // **行号列跟着一起挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
-        if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = clamped;
+        setEditorAnchor(textarea, sourceAnchorAt(landed, geometry));
+        owner.notePlacement(landed);
+        // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
+        if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
       },
       lineAt() {
         const textarea = activeTextareaRef.current;
