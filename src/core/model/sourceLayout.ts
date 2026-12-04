@@ -117,3 +117,38 @@ export function sourceAnchorTop(anchor: SourceAnchor, geometry: SourceGeometry):
   const height = geometry.lineTops ? geometry.lineTops[line]! - start : geometry.lineHeight;
   return Math.max(0, start + Math.min(anchor.offset, Math.max(0, height - 0.001)));
 }
+
+/**
+ * **编辑器的一次读数** ⇒ ⇒ 视口顶落在哪一行、在这一行的行盒里偏移多少 ⇒ ⇒ ⇒④（总体设计 §4.3.3 ✓）
+ *
+ * **判定用包含** ⇒ ⇒ 行首与滚动偏移同网格 ⇒ ⇒ 一个像素只属于一行 ⇒ ⇒ ⇒④（`INV-SYNC-14`）
+ * ⇒⇒ 视口顶在首行之上时偏移是负的 ⇒⇒ 那是内容还没到行首（文首留白）⇒⇒ 保留 ⇒⇒ ⇒④
+ */
+export function measureAt(top: number, geometry: SourceGeometry): {line: number; pixel: number} {
+  const count = geometry.lineTops ? geometry.lineTops.length - 1 : Infinity;
+  const line = Math.max(1, Math.min(sourceLineIndexAt(top, geometry), count));
+  const start = sourceTopAt(line, geometry);
+  return {line, pixel: Math.min(top - start, lastPixel(line, start, geometry))};
+}
+
+/**
+ * **按事实放编辑器** ⇒ ⇒ 第 line 行的行首加上 pixel ⇒ ⇒ ⇒④（`INV-SYNC-13`）
+ *
+ * **pixel 夹到当前行高以内** ⇒ ⇒ 行高没变时不起作用 ⇒ ⇒ 软换行让这一行变矮时不越过本行 ⇒ ⇒ ⇒④
+ * ⇒⇒ 不需要另记"这个偏移是在哪份几何下量的" ⇒⇒ 夹一下就够 ⇒⇒ ⇒④
+ */
+export function placementTop(line: number, pixel: number, geometry: SourceGeometry): number {
+  const count = geometry.lineTops ? geometry.lineTops.length - 1 : Infinity;
+  const target = Math.max(1, Math.min(line, count)),
+    start = sourceTopAt(target, geometry);
+  return Math.max(0, start + Math.min(pixel, lastPixel(target, start, geometry)));
+}
+
+/**
+ * **这一行里最后一个像素** ⇒ ⇒ 行首落在整像素上 ⇒ ⇒ 行高是整数 ⇒ ⇒ 最后一个像素是行高减一 ⇒ ⇒ ⇒④
+ * ⇒⇒ 再往下一个像素就属于下一行了 ⇒⇒ ⇒④
+ */
+function lastPixel(line: number, start: number, geometry: SourceGeometry): number {
+  const height = geometry.lineTops ? geometry.lineTops[line]! - start : geometry.lineHeight;
+  return Math.max(0, height - 1);
+}

@@ -1,7 +1,7 @@
 # 滚动同步重建计划（2026-12-05）
 
 - 日期：2026-12-05
-- 状态：计划中（U0 设计已写，待审）
+- 状态：实施中（U0 已定；U1–U3 已写，待本机 `bun run check`）
 - 关联：[总体设计 §4.3 视图同步](Markdown编辑器总体设计方案_V0.2.11.md#43-视图同步三栏联动)（前提、规则与 `INV-SYNC-n`，以它为准）/ [上一份落地计划](scroll-sync-model-2026-12-03.md)（已被本计划取代）/ [CI-19](../ci-incidents.md)
 - 分支：从 `architecture-refactor` 的 `c11dc9f` 开 `scroll-sync-rebuild`
 
@@ -92,10 +92,11 @@ export type GateInput =
   | {type: 'press'; view: View; source: 'key' | 'pointer' | 'composition'}   // 开始按住
   | {type: 'release'; source: 'key' | 'pointer' | 'composition'}
   | {type: 'instant'; view: View};                                           // wheel、touchstart 等没有按住状态的输入
+// createInputGate(now?: () => number)：时钟注入，用于判断滚轮是否同一串
 export interface InputGate {
   accept(input: GateInput): 'accepted' | 'conflict';   // conflict ⇒ App 弹对话框
   inputView(): View | null;
-  clearInputView(): void;                              // 程序放置之后调用
+  clearInputView(): void;                              // 放置写到了输入视图时调用
   reset(): void;                                       // 对话框关闭后
 }
 
@@ -124,7 +125,8 @@ export type SyncEvent =                                     // 事件不携带�
   | {type: 'document-switched'; docId: string};             // 按该文档的事实放置两栏
 export interface ViewSync {
   dispatch(event: SyncEvent): void;
-  settle(): {placed: 'editor' | 'preview' | null};          // 帧末调用；placed 非空时 App 清空输入视图
+  settle(): {placed: readonly ('editor' | 'preview')[]; chapterChanged: boolean};
+                                                            // 帧末调用；placed 含输入视图时 App 清空输入视图
   ready(): boolean;                                         // 内容同步与位置同步都 ready
   truth(docId: string): Truth;                              // 读事实（大纲、会话切换用）
 }
@@ -139,7 +141,7 @@ export interface ViewSync {
           输入视图 = X
 滚动事件(X) ──▶ viewSync.dispatch('scrolled', X)      滚动事件(非 X) ──▶ 丢弃
                 │
-           帧末 settle：两个 ready 都成立 ⇒ 另一栏跟上一跳 ⇒ 清空输入视图
+           帧末 settle：另一栏按事实跟上一跳 ⇒ 放置写到输入视图时才清空输入视图
 ```
 
 ### 5.4 会话
@@ -179,7 +181,7 @@ export interface ViewSync {
 | --- | --- |
 | 目标 | 单一操作的判定成为纯模块；对话框组件写好 |
 | 改动面 | 新增 `src/application/input/inputGate.ts`、`tests/unit/input-gate.test.ts`（重写）、`InputConflictDialog.tsx`、`application/messages.ts` 里的对话框文案 |
-| 验收 | 单测：按住一路时另一路到来 ⇒ conflict（键 + 指针、合成 + 滚轮、指针 + 键，跨视图与同视图都算）；没有按住时连续输入 ⇒ accepted，输入视图跟着最后一次输入；`clearInputView` 之后输入视图为空；`reset` 后状态清零。对应 `INV-SYNC-16`、`INV-SYNC-7` 的门限一侧 |
+| 验收 | 单测：按住一路时另一路到来 ⇒ conflict（键 + 指针、合成 + 滚轮、指针 + 键，跨视图与同视图都算）；没有按住时连续输入 ⇒ accepted，输入视图跟着最后一次输入；另一个指针按下 ⇒ conflict；一串滚轮只在开头判冲突、后续不改输入视图；`clearInputView` 之后输入视图为空；`resume` 后状态清零。对应 `INV-SYNC-16`、`INV-SYNC-7` 的门限一侧 |
 | 依赖 | U0 |
 | 落点文档 | 总体设计 §4.3.1 |
 
@@ -189,7 +191,7 @@ export interface ViewSync {
 | --- | --- |
 | 目标 | 唯一事实、两个触发、两个 ready、帧末结算成为纯模块 |
 | 改动面 | 新增 `src/application/sync/viewSync.ts`、`tests/unit/view-sync.test.ts` |
-| 验收 | 用假端口（记录测量与放置调用）的单测：事实每个 docId 一份、只有五个字段、切换文档后原文档的事实保持不变（1）；视图从不写事实，事实只在触发时经端口测量（15）；`content-synced: false` 把 `block` 置 `null`、`preview-alignable` 后重新测量 `block`；`editor-reshaped` 按事实重新放置编辑器、`line` 不变、只重测 `chapter`（13）；编辑器 `scrolled` ⇒ 预览对齐编辑器行（18）；预览 `scrolled` ⇒ 编辑器放到块起始行（18）；同一帧多次 `scrolled` 只结算一次（6）；内容不同步时不响应，`content-synced: true` 后按编辑器当前行对齐预览、不追认之前的预览滚动（11/17）；结算放置的那一帧内位置同步不 ready，期间的 `scrolled` 不响应（17）；`preview-alignable` ⇒ 预览对齐编辑器（18）；`navigated` ⇒ 预览对齐编辑器（2/10）；同步关闭时不放置，打开时预览对齐编辑器；`document-switched` ⇒ 清空待办 |
+| 验收 | 用假端口（记录测量与放置调用）的单测：事实每个 docId 一份、只有五个字段、切换文档后原文档的事实保持不变（1）；视图从不写事实，事实只在触发时经端口测量（15）；`content-synced: false` 把 `block` 置 `null`、`preview-alignable` 后重新测量 `block`；`editor-reshaped` 按事实重新放置编辑器、`line` 不变、只重测 `chapter`（13）；编辑器 `scrolled` ⇒ 预览对齐编辑器行（18）；预览 `scrolled` ⇒ 编辑器放到块起始行（18）；同一帧多次 `scrolled` 只结算一次（6）；内容不同步时不响应，`content-synced: true` 后按编辑器当前行对齐预览、不追认之前的预览滚动（11/17）；欠着放置时位置同步不 ready、预览上的 `scrolled` 不响应（17）；就绪时先量编辑器再对齐预览（10/17）；`preview-alignable` ⇒ 预览对齐编辑器（18）；`navigated` ⇒ 预览对齐编辑器（2/10）；同步关闭时不放置，打开时预览对齐编辑器；`document-switched` ⇒ 原文档的事实保留、两栏按新文档的事实放置 |
 | 依赖 | U0 |
 | 落点文档 | 总体设计 §4.3.5、§4.3.6 |
 
@@ -260,6 +262,7 @@ export interface ViewSync {
 | 用例只写 `scrollTop`、不派输入，却断言另一栏跟随 | U4 盘点时发现 | 这类用例测的是旧前提，按新规则改成派输入，并在 U5 提交说明里逐条列出 |
 | `:611` 断言的是通知 | 设计改为对话框 | 断言改为对话框出现，属于设计改变，在第九节列出 |
 | `:226` 可能落在位置同步未 ready 的那一帧里 | U5 后 `:226` 红 | 先确认用例的预览滚动是否发生在放置那一帧内；是的话属于设计改变（不 ready 不追认），否则是实现问题 |
+| 一边主动滚动一边开始打字不被拦下 | 一串滚轮只在开头判冲突 | 这是有意的取舍：它与惯性滚动在事件上分不开，拦下它就会把惯性滚动后的打字也误判成冲突（设计 §4.3.1） |
 | 执行环境 | 这次会话不能在本机跑 `bun` 与 Playwright | U0–U3 在这里写；U4–U6 在本机跑 |
 
 ## 九、验证
@@ -282,7 +285,7 @@ export interface ViewSync {
 | --- | --- | --- |
 | 门限打断（16） | 冲突时不弹对话框 | U4(c)、U4(d) |
 | 只响应输入视图（7） | 非输入视图的滚动也送进同步 | U4(b) |
-| 放置后清空输入视图（7） | 不清空 | `:226`（预期） |
+| 放置写到输入视图时清空（7） | 不清空 | `:226`（预期） |
 | 两个 ready（17） | 位置同步不设 ready | `:251` |
 | 基线（11） | 基线不成立也同步 | `:251` |
 | 预览可对齐时对齐（18） | 去掉 `preview-alignable` | `:713`、`:802` |

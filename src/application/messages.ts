@@ -234,6 +234,19 @@ export const SYNC_FEEDBACK_TONES: Record<
  *
  * **为什么在这里** ✓ ⇒⇒ 字与语气在文案表里 ✓ ⇒⇒ 界面不自己拼句子 ✓ ⇒⇒ ⇒④
  */
+/**
+ * **并发输入被打断** ⇒⇒ 文案 ✓（总体设计 §4.3.1 ✓）⇒⇒ ⇒④
+ *
+ * **是对话框，不是通知** ⇒⇒ 通知打断不了用户 ⇒⇒ 打断了，两路交织的状态才不存在 ⇒⇒ ⇒④
+ * **说清发生了什么、接下来怎么做** ⇒⇒ 用户知道刚才那一下没有生效 ⇒⇒ ⇒④
+ */
+export const INPUT_INTERRUPT_TEXTS = {
+  title: '一次只能进行一个操作',
+  description:
+    '刚才有两路输入同时在进行（例如按着键时滚动或点击），这次操作没有生效。请松开后重新操作。',
+  acknowledge: '知道了',
+};
+
 export const INPUT_CONFLICT_TEXTS: Record<InputConflictKind, string> = {
   'scroll-while-composing': '正在输入，忽略了这次滚动',
 };
