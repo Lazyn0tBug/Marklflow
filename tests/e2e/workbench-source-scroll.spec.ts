@@ -576,6 +576,35 @@ test('defers wrapped row measurement during IME composition and measures the com
  * ⇒⇒ ⇒⇒ 于是比的是"上一帧的行"与"现在的行" ⇒⇒ 差 90 行 ⇒⇒ ⇒④
  * ⇒⇒ ⇒⇒ 现在 `editorAt` 等这一次滚动被处理完再返回 ⇒⇒ 读到的才是那一位读者 ⇒⇒ ⇒④
  */
+test('the preview comes back aligned when it is shown again', async ({page}) => {
+  await boot(page);
+  const line = lineOf('Paragraph 4_5');
+  await editorAt(page, line);
+  /*
+   * **藏起编辑器 ⇒⇒ 那一栏不在场 ⇒⇒ 事实不动 ⇒⇒ ⇒④**
+   *
+   * **为什么先藏编辑器** ⇒⇒ 编辑器在场的宽度变化会带出一次滚动 ⇒⇒ 那条路会把预览对齐掉 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 藏起它 ⇒⇒ 只剩"预览可对齐"这一条路 ⇒⇒ ⇒④
+   */
+  await page.getByRole('button', {name: '编辑器', exact: true}).click();
+  await expect(page.locator('[data-view=editor]')).toBeHidden();
+  // **藏起再打开预览 ⇒⇒ 预览按事实落位 ⇒⇒ ⇒④（`INV-SYNC-18` ✓）
+  await page.getByRole('button', {name: '预览', exact: true}).click();
+  await expect(page.locator('[data-view=html]')).toBeHidden();
+  await page.getByRole('button', {name: '预览', exact: true}).click();
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-view=html] p[data-line="' + line + '"]')
+        .evaluate((el) =>
+          Math.abs(
+            el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+          ),
+        ),
+    )
+    .toBeLessThan(3);
+});
+
 test('a pane dragged to a new width does not look like the reader moved', async ({page}) => {
   await boot(page);
   const handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});

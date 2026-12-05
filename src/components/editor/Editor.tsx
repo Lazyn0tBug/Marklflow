@@ -136,7 +136,15 @@ export const Editor: React.FC<EditorProps> = ({
         previous.height !== textarea.clientHeight;
       if (previous?.sessionId === sessionId && previous?.geometry === geometry && !heightChanged)
         return;
-      if (previous?.sessionId === sessionId && previous?.value === value) {
+      /**
+       * **内容没变 ⇒⇒ 按事实放回** ✓ ⇒⇒ 几何变了 ⇒⇒ 逻辑行不变 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+       *
+       * **刚挂上来也要放** ✓ ⇒⇒ 面板重新显示 ⇒⇒ 按当前状态对齐 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
+       * ⇒⇒ ⇒⇒ 没有上一份排布 ⇒⇒ 没有可还原的位置 ⇒⇒ 由事实给 ⇒⇒ ⇒④
+       *
+       * **内容变了不放** ✓ ⇒⇒ 光标在哪就是哪 ⇒⇒ ⇒④
+       */
+      if (previous === undefined || previous.value === value) {
         /*
          * **按事实还原** ✓ ⇒ ⇒ 还原的是逻辑位置 ✓ ⇒ ⇒ 换算成新几何下的像素 ✓ ⇒ ⇒ ⇒④
          *

@@ -244,7 +244,7 @@ it('预览未就绪时导航：就绪后预览按事实落位', () => {
   expect(view.preview()).toEqual({start: 45, end: 48});
 });
 
-it('编辑器自身几何变了：按事实放回，行不变，只重量章节（INV-SYNC-13）', () => {
+it('编辑器自身几何变了：应用不替它放位置，只重量章节（INV-SYNC-13、9）', () => {
   const {view, sync} = ready();
   view.userEditor(20, 9);
   sync.dispatch({type: 'scrolled', view: 'editor'});
@@ -255,7 +255,10 @@ it('编辑器自身几何变了：按事实放回，行不变，只重量章节�
   view.editor.height = 50;
   sync.dispatch({type: 'editor-reshaped'});
   const result = sync.settle();
-  expect(view.calls).toContain('placeEditor:20:9');
+  /**
+   * **放回是编辑器面板自己的事** ⇒⇒ 应用不重复写一遍 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   */
+  expect(view.calls.some((call) => call.startsWith('placeEditor'))).toBe(false);
   expect(sync.truth('a')).toMatchObject({line: 20, pixel: 9});
   expect(result.chapterChanged).toBe(true);
   expect(view.calls.some((call) => call.startsWith('alignPreview'))).toBe(false);

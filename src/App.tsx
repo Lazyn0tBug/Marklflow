@@ -106,6 +106,7 @@ import {
   type ScrollHandle,
 } from './components/workspace/sourceScroll';
 import {createViewSync, type ViewSync, type ViewSyncPorts} from './application/sync/viewSync';
+import {admitSync} from './application/sync/admission';
 import {previewScrollTrusted, contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {createInputGate, type GateVerdict, type GateView} from './application/input/inputGate';
 
@@ -401,12 +402,6 @@ export default function App() {
    * **合成期间不做位置同步** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
    */
   /**
-   * **合成由编辑器说** ✓ ⇒⇒ 合成期的滚动编辑器自己不报 ⇒⇒ ⇒④
-   *
-   * **为什么应用不再按住同步** ✓ ⇒⇒ 编辑与合成也是输入视图上的输入 ⇒⇒ ⇒④（设计 §4.3.5 ✓）
-   */
-  const [composing, setComposing] = useState(false);
-  /**
    * **输入门限** ✓ ⇒⇒ 顶层只有一个 ⇒⇒ 冲突在这里打断用户 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
    *
    * **输入视图** ⇒⇒ 位置同步只认这个视图上的视口变化 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
@@ -414,18 +409,16 @@ export default function App() {
   const gate = useRef(createInputGate()).current;
   const [inputInterrupted, setInputInterrupted] = useState(false);
   const handleCompositionChange = (active: boolean) => {
-    setComposing(active);
+    /**
+     * **合成由编辑器说** ✓ ⇒⇒ 合成期的滚动编辑器自己不报 ⇒⇒ ⇒④
+     *
+     * **为什么应用不再按住同步** ✓ ⇒⇒ 编辑与合成也是输入视图上的输入 ⇒⇒ ⇒④（设计 §4.3.5 ✓）
+     */
     if (!active) {
       // **输入完了 ⇒ ⇒ 位置同步接着走** ✓ ⇒⇒ ⇒④
       scheduleSettle();
     }
   };
-  /**
-   * **位置同步让位给合成** ✓ ⇒⇒ 合成期的滚动编辑器不报 ⇒⇒ 这里也不必再按 ⇒⇒ ⇒④
-   *
-   * **为什么拖动期间不再按住** ✓ ⇒⇒ 拖宽度不改视口 ⇒⇒ 编辑器自己按事实放回去 ⇒⇒ ⇒④
-   */
-  const positionSyncAllowedNow = () => !composing;
   /**
    * **输入事件进门限** ✓ ⇒⇒ 键、指针、滚轮、合成、失焦 ⇒⇒ ⇒④
    *
@@ -891,7 +884,15 @@ export default function App() {
     },
     placeEditor: (line: number, pixel: number) => editorHandleRef.current?.place(line, pixel),
     alignPreview: (line: number) => {
-      if (!previewContainerRef.current) return false;
+      const view = previewContainerRef.current;
+      if (!view) return false;
+      /**
+       * **量不出块 ⇒⇒ 对不齐** ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
+       *
+       * **为什么** ⇒⇒ 预览刚挂上来时内容还没渲染 ⇒⇒ 那时放下去是放到文首 ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ 报成功 ⇒⇒ 欠着的放置被销掉 ⇒⇒ 预览永远停在文首 ⇒⇒ ⇒④
+       */
+      if (!previewSourceBlocks(view, totalLines).length) return false;
       previewHandleRef.current?.place(line, 0);
       return true;
     },
@@ -923,8 +924,6 @@ export default function App() {
     settleFrame.current = null;
     const docId = currentDocId;
     if (!docId) return;
-    // **输入期间不落位** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
-    if (!positionSyncAllowedNow()) return;
     const result = viewSync.settle();
     /**
      * **大纲当前章节跟着事实走** ⇒ ⇒ 事实的章节变了才改 ⇒ ⇒ ⇒④（`INV-SYNC-9` ✓）
@@ -973,7 +972,13 @@ export default function App() {
      * **预览有了可测量的映射** ⇒ ⇒ 事实欠着一次对齐 ⇒ ⇒ ⇒④（`INV-SYNC-18` ✓）
      */
     if (synced) viewSync.dispatch({type: 'preview-alignable'});
-    if (synced && syncScroll && editorTextareaRef.current) {
+    /**
+     * **结算不挑哪一栏在场** ⇒⇒ 事实够用就行 ⇒⇒ ⇒④
+     *
+     * **为什么** ⇒⇒ 编辑器不在场时预览也要对齐 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 卡着编辑器 ⇒⇒ 那一栏不在就不结算 ⇒⇒ 预览永远对不齐 ⇒⇒ ⇒④
+     */
+    if (synced && syncScroll) {
       /**
        * **内容变了 ⇒ ⇒ 按当前状态重新对齐** ✓ ⇒⇒ ⇒④（设计 §4.3.3 ✓）⇒⇒ ⇒④
        *
@@ -1594,12 +1599,16 @@ export default function App() {
   };
   const handleEditorScroll = () => {
     /**
-     * **只有输入视图上的视口变化算数** ✓ ⇒ ⇒ ⇒④（`INV-SYNC-7` ✓）
-     *
-     * **程序写的滚动不算** ✓ ⇒ ⇒ 门限记着输入落在哪一栏 ⇒ ⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 事实只收输入视图上的视口变化 ⇒⇒ ⇒④
+     * **这一下算不算输入** ✓ ⇒⇒ 判据只有一处 ⇒⇒ ⇒④（`admitSync` ✓）
      */
-    if (gate.inputView() !== 'editor') return;
+    if (
+      !admitSync({
+        view: 'editor',
+        inputView: gate.inputView(),
+        contentSynced: previewContentSynced(),
+      }).admitted
+    )
+      return;
     /**
      * **只通知，不写** ✓ ⇒⇒ 事实自己量 ⇒⇒ ⇒④
      *
@@ -1609,20 +1618,21 @@ export default function App() {
     scheduleSettle();
   };
   const handlePreviewScroll = () => {
-    /*
-     * **预览显示的不是当前内容 ⇒ ⇒ 它的位置本身不可信** ✓ ⇒ ⇒ ⇒④
-     * ⇒⇒ 所以这一下连**记账**与**章节强调**都不做 ✓ ⇒ ⇒ ⇒④
-     * ⇒⇒ ⇒④ 这不是位置同步那一条门 ⇒⇒ 是**预览这次滚动采不采信** ✓ ⇒ ⇒ ⇒④
-     *
-     * **不做会怎样** ✓ ⇒ ⇒ 两边的行号指的不是同一段文字 ⇒ ⇒ 编辑器被放到错的地方 ✓ ⇒ ⇒ ⇒④
-     * **没有补偿** ✓ ⇒ ⇒ 这期间不挪动编辑器 ✓ ⇒ ⇒ 就绪后按当前状态重新对齐 ✓ ⇒ ⇒ ⇒④
-     * **依据** ✓ ⇒ ⇒ 总体设计 §4.3.6「同步的分工」与「同步的隔离」✓ ⇒ ⇒ ⇒④
-     */
-    if (!previewScrollTrusted({contentSynced: previewContentSynced()})) return;
     /**
-     * **只有输入视图上的视口变化算数** ✓ ⇒ ⇒ ⇒④（`INV-SYNC-7` ✓）
+     * **这一下算不算输入** ✓ ⇒⇒ 判据只有一处 ⇒⇒ ⇒④（`admitSync` ✓）
+     *
+     * **为否时带着理由** ✓ ⇒⇒ 哪一条不成立说得清 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 不追认也不补偿 ⇒⇒ 预览回到事实的位置 ⇒⇒ ⇒④（`INV-SYNC-11` ✓）
+     * ⇒⇒ ⇒⇒ 依据 ⇒⇒ 总体设计 §4.3.6「同步的分工」与「同步的隔离」✓ ⇒ ⇒ ⇒④
      */
-    if (gate.inputView() !== 'preview') return;
+    if (
+      !admitSync({
+        view: 'preview',
+        inputView: gate.inputView(),
+        contentSynced: previewContentSynced(),
+      }).admitted
+    )
+      return;
     /**
      * **用户动了预览 ⇒ ⇒ 事实要知道 ⇒⇒ ⇒④**
      *

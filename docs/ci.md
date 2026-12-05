@@ -12,7 +12,7 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 - Ubuntu 24.04，Bun 1.4.2，15 分钟超时；同分支/PR 的旧运行由新运行取消。
 - `bun install --frozen-lockfile`，不更新锁文件。
 - **格式检查是这一档的一个节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓ ⇒ ⇒ CI 与本地日常档跑的是同一串节点（typecheck → format:check → lint → 单元/契约测试 → 构建）✓ ⇒ ⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒ ⇒ CI 少一个节点 ⇒ ⇒ 那条测试就红 ✓。
-- `bun run --bun lint`：类型检查（`tsc --noEmit`）+ 源码/边界/原生隔离/命令准入/词表/版本六道本地检查 + Oxlint；**不是 ESLint** ⇒ ⇒ 换工具要有意识地改这一行与本地脚本 ⇒ ⇒ ⇒⇒
+- `bun run --bun lint`：类型检查（`tsc --noEmit`）+ 源码/旧位置机制/边界/原生隔离/命令准入/词表/色板/按钮/版本九道本地检查 + Oxlint；**不是 ESLint** ⇒ ⇒ 换工具要有意识地改这一行与本地脚本 ⇒ ⇒ ⇒⇒ 节点清单的**事实来源是 `tests/unit/verification-gates.test.ts`** ⇒ ⇒ 少一个节点就红 ⇒ ⇒ ⇒④
 - `bun run --bun build`：使用 Bun 运行现有 Vite 构建；类型检查失败后仍收集构建结果，但整体不会变绿。
 - 验证 dist/index.html、JavaScript 构建资产及清单/锁文件没有被改写。
 - 全部成功才上传带提交 SHA 的 dist 产物，保存14天。
