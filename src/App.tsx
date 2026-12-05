@@ -108,6 +108,7 @@ import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
+import {usePositionEvents} from './presentation/workbench/usePositionEvents';
 import {admitSync} from './application/sync/admission';
 import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {useInputGate} from './presentation/workbench/useInputGate';
@@ -406,17 +407,6 @@ export default function App() {
    * **输入视图** ⇒⇒ 位置同步只认这个视图上的视口变化 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
    */
   const gate = useInputGate();
-  const handleCompositionChange = (active: boolean) => {
-    /**
-     * **合成由编辑器说** ✓ ⇒⇒ 合成期的滚动编辑器自己不报 ⇒⇒ ⇒④
-     *
-     * **为什么应用不再按住同步** ✓ ⇒⇒ 编辑与合成也是输入视图上的输入 ⇒⇒ ⇒④（设计 §4.3.5 ✓）
-     */
-    if (!active) {
-      // **输入完了 ⇒ ⇒ 位置同步接着走** ✓ ⇒⇒ ⇒④
-      scheduleSettle();
-    }
-  };
   // 初始化加载文档
   useEffect(() => {
     // 工作台起来了 ✓：崩在这一次提交之前的 ⇒ 类别是"起不来" ✓。
@@ -849,6 +839,14 @@ export default function App() {
     currentDocId,
     gate,
     onChapterChanged: setActiveHeadingId,
+  });
+  /**
+   * **位置同步的视图事件** ✓ ⇒⇒ 用户一侧的动作 ⇒⇒ ⇒④
+   */
+  const positionEvents = usePositionEvents({
+    sync: {viewSync, scheduleSettle},
+    gate,
+    contentSynced: previewContentSynced,
   });
   /**
    * **位置同步的程序侧触发** ⇒⇒ 内容同步成立、文档切换、同步开关 ⇒⇒ ⇒④
@@ -1457,67 +1455,19 @@ export default function App() {
      * **导航是命令，不是同步** ✓ ⇒⇒ 大纲不写事实 ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 但编辑器确实动了 ⇒⇒ 事实要重新量 ⇒⇒ 下一跳才跟得上 ⇒⇒ ⇒④
      */
-    viewSync.dispatch({type: 'navigated'});
-    scheduleSettle();
+    positionEvents.navigated();
   };
-  const handleEditorGeometryChange = () => {
-    /**
-     * **编辑器自己的几何变了** ⇒ ⇒ 事实重新量一次 ⇒ ⇒ ⇒④（`INV-SYNC-13` ✓）
-     *
-     * **报的是"我变了"** ⇒⇒ 位置由事实自己量 ⇒⇒ ⇒④（`INV-SYNC-15` ✓）
-     */
-    viewSync.dispatch({type: 'editor-reshaped'});
-    scheduleSettle();
-  };
-  const handleEditorScroll = () => {
-    /**
-     * **这一下算不算输入** ✓ ⇒⇒ 判据只有一处 ⇒⇒ ⇒④（`admitSync` ✓）
-     */
-    if (
-      !admitSync({
-        view: 'editor',
-        inputView: gate.inputView(),
-        contentSynced: previewContentSynced(),
-      }).admitted
-    )
-      return;
-    /**
-     * **只通知，不写** ✓ ⇒⇒ 事实自己量 ⇒⇒ ⇒④
-     *
-     * **为什么** ⇒⇒ 同一拍里后面还有用户滚动 ⇒⇒ 现在写就把那条抹掉了 ⇒⇒ ⇒④
-     */
-    viewSync.dispatch({type: 'scrolled', view: 'editor'});
-    scheduleSettle();
-  };
+  const handleEditorGeometryChange = positionEvents.onEditorGeometryChange;
+  const handleEditorScroll = positionEvents.onEditorScroll;
+  /**
+   * **预览滚了** ✓ ⇒⇒ 先记下自己的位置 ⇒⇒ 再交给位置同步 ⇒⇒ ⇒④
+   *
+   * **为什么是这个顺序** ⇒⇒ 位置变化的时刻就是滚动 ⇒⇒ 准入与否都算数 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 与原来一致 ⇒⇒ ⇒④
+   */
   const handlePreviewScroll = () => {
-    /**
-     * **预览自己的位置先记下来** ✓ ⇒⇒ 同步关着时它保留自己的滚动位置 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
-     *
-     * **为什么在准入之前** ⇒⇒ 位置变化的时刻就是滚动 ⇒⇒ 准入与否都算数 ⇒⇒ ⇒④
-     */
     rememberPreviewScroll();
-    /**
-     * **这一下算不算输入** ✓ ⇒⇒ 判据只有一处 ⇒⇒ ⇒④（`admitSync` ✓）
-     *
-     * **为否时带着理由** ✓ ⇒⇒ 哪一条不成立说得清 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 不追认也不补偿 ⇒⇒ 预览回到事实的位置 ⇒⇒ ⇒④（`INV-SYNC-11` ✓）
-     * ⇒⇒ ⇒⇒ 依据 ⇒⇒ 总体设计 §4.3.6「同步的分工」与「同步的隔离」✓ ⇒ ⇒ ⇒④
-     */
-    if (
-      !admitSync({
-        view: 'preview',
-        inputView: gate.inputView(),
-        contentSynced: previewContentSynced(),
-      }).admitted
-    )
-      return;
-    /**
-     * **用户动了预览 ⇒ ⇒ 事实要知道 ⇒⇒ ⇒④**
-     *
-     * **大纲跟的是编辑器中心** ⇒⇒ 编辑器还没跟上 ⇒⇒ 等它落位后再算 ⇒⇒ ⇒④
-     */
-    viewSync.dispatch({type: 'scrolled', view: 'preview'});
-    scheduleSettle();
+    positionEvents.onPreviewScroll();
   };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
     capturePosition();
@@ -1820,7 +1770,7 @@ export default function App() {
                     textareaRef={editorTextareaRef}
                     handleRef={editorHandleRef}
                     onScroll={handleEditorScroll}
-                    onComposition={handleCompositionChange}
+                    onComposition={positionEvents.onCompositionChange}
                     fact={() => {
                       const truth = viewSync.truth(currentDoc.id);
                       return {line: truth.line, pixel: truth.pixel};
