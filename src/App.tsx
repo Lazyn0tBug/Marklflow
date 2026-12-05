@@ -836,6 +836,19 @@ export default function App() {
     if (saved > 0) previewHandleRef.current?.placePixel(saved);
   };
   /**
+   * **预览自己的位置，滚动时就记** ⇒⇒ 同步关着时它保留自己的滚动位置 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
+   *
+   * **为什么不能等切面板才记** ⇒⇒ 位置变化的时刻就是滚动 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 只在离散时刻记 ⇒⇒ 存档与读者当前位置脱节 ⇒⇒ 一恢复就丢位置 ⇒⇒ ⇒④
+   */
+  const rememberPreviewScroll = () => {
+    if (!currentDoc || syncScroll) return;
+    const view = previewContainerRef.current;
+    if (!view) return;
+    const saved = sessions.read(currentDoc.id).position;
+    sessions.setPosition(currentDoc.id, {...saved, previewScrollTop: view.scrollTop});
+  };
+  /**
    * **大纲当前章节** ⇒ ⇒ 由编辑器视口中心派生 ⇒ ⇒ ⇒④（设计 §4.3.8 ✓）⇒⇒ ⇒④
    *
    * **章节取中心源位置之前最近的那个标题** ⇒ ⇒ 文首无标题区域不假指向第一章 ⇒ ⇒ ⇒④
@@ -843,7 +856,10 @@ export default function App() {
   const chapterIdOf = (line: number): string | null => {
     if (!currentDoc) return null;
     const outline = extractOutline(currentDoc.markdown);
-    const heading = [...outline].reverse().find((value) => value.line <= line) ?? outline[0];
+    /**
+     * **没有标题在它之前 ⇒⇒ 没有章节** ⇒⇒ 不假指向第一章 ⇒⇒ ⇒④（设计 §4.3.8 ✓）
+     */
+    const heading = [...outline].reverse().find((value) => value.line <= line);
     return heading?.id ?? null;
   };
   /**
@@ -874,22 +890,19 @@ export default function App() {
     measurePreview: () => {
       const view = previewContainerRef.current;
       if (!view || !currentDoc) return null;
-      const block = previewBlockAtTop(previewSourceBlocks(view, totalLines), view.scrollTop);
+      const block = previewBlockAtTop(previewBlocks(), view.scrollTop);
       return block ? {start: block.line, end: block.end} : null;
     },
     placeEditor: (line: number, pixel: number) => editorHandleRef.current?.place(line, pixel),
     alignPreview: (line: number) => {
-      const view = previewContainerRef.current;
-      if (!view) return false;
+      const handle = previewHandleRef.current;
+      if (!handle) return false;
       /**
-       * **量不出块 ⇒⇒ 对不齐** ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
+       * **对不齐由预览自己说** ⇒⇒ 量不出块它报否 ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
        *
-       * **为什么** ⇒⇒ 预览刚挂上来时内容还没渲染 ⇒⇒ 那时放下去是放到文首 ⇒⇒ ⇒④
-       * ⇒⇒ ⇒⇒ 报成功 ⇒⇒ 欠着的放置被销掉 ⇒⇒ 预览永远停在文首 ⇒⇒ ⇒④
+       * **为什么不在这儿再量一遍** ⇒⇒ 预览落位时本来就要量块 ⇒⇒ ⇒④
        */
-      if (!previewSourceBlocks(view, totalLines).length) return false;
-      previewHandleRef.current?.place(line, 0);
-      return true;
+      return handle.place(line, 0);
     },
   };
   const viewSyncRef = useRef<ViewSync | null>(null);
@@ -915,9 +928,16 @@ export default function App() {
    * ⇒⇒ ⇒⇒ 帧末才写 ⇒⇒ 写的是**最后一条用户意图** ⇒⇒ ⇒④
    */
   const settleFrame = useRef<number | null>(null);
+  /**
+   * **当下的那一份文档** ✓ ⇒⇒ 帧末结算读它 ⇒⇒ ⇒④
+   *
+   * **为什么不读闭包里的** ⇒⇒ rAF 捕获的是排队那一刻的渲染 ⇒⇒ 换文档后会读到旧的 ⇒⇒ ⇒④
+   */
+  const currentDocIdRef = useRef(currentDocId);
+  currentDocIdRef.current = currentDocId;
   const settleSync = () => {
     settleFrame.current = null;
-    const docId = currentDocId;
+    const docId = currentDocIdRef.current;
     if (!docId) return;
     const result = viewSync.settle();
     /**
@@ -1613,6 +1633,12 @@ export default function App() {
     scheduleSettle();
   };
   const handlePreviewScroll = () => {
+    /**
+     * **预览自己的位置先记下来** ✓ ⇒⇒ 同步关着时它保留自己的滚动位置 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
+     *
+     * **为什么在准入之前** ⇒⇒ 位置变化的时刻就是滚动 ⇒⇒ 准入与否都算数 ⇒⇒ ⇒④
+     */
+    rememberPreviewScroll();
     /**
      * **这一下算不算输入** ✓ ⇒⇒ 判据只有一处 ⇒⇒ ⇒④（`admitSync` ✓）
      *

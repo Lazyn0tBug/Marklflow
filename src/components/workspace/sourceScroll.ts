@@ -17,20 +17,21 @@ export function invalidateEditorGeometry(editor: HTMLTextAreaElement): void {
 }
 
 /**
- * **滚动位置的主人** ✓ ⇒⇒ 自己写的位置自己知道 ✓ ⇒⇒ ⇒④
+ * **挪动一个面板的把手** ✓ ⇒⇒ 自己写位置 ✓ ⇒⇒ ⇒④
  *
- * **它回答两件事** ✓ ⇒⇒ 这次滚动**是谁的** ✓ ⇒⇒ 用户**挪过我吗** ✓ ⇒⇒ ⇒④
- * **为什么要有它** ✓ ⇒⇒ 应用在别处比对位置 ⇒⇒ 那是猜 ✓ ⇒⇒ 猜错就是吞掉用户的滚动 ✓ ⇒⇒ ⇒④
+ * **它不再回答"这次滚动是谁的"** ✓ ⇒⇒ 位置同步只认输入视图上的视口变化 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
+ * ⇒⇒ 判定在门限与应用层 ⇒⇒ 面板不必记账 ⇒⇒ ⇒④
  */
-/** **挪动一个面板的把手** ✓ ⇒⇒ 自己写、自己记账 ✓ ⇒⇒ ⇒④ */
 export interface ScrollHandle {
   /**
    * **按源行放** ✓ ⇒⇒ 像素由事实给 ⇒⇒ ⇒④
    *
    * **预览忽略 pixel** ⇒⇒ 预览对齐到块边界 ⇒⇒ ⇒④
    * ⇒⇒ 编辑器用 line + pixel ⇒⇒ 落点落在行内的哪一处 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   *
+   * **对齐了没有** ⇒⇒ 量不出块就放不了 ⇒⇒ 报否 ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
    */
-  place(line: number, pixel: number): void;
+  place(line: number, pixel: number): boolean;
   /**
    * **放到哪个像素** ✓ ⇒⇒ 原样放回 ✓ ⇒⇒ 布局没变时最准 ✓ ⇒⇒ ⇒④
    *
@@ -39,7 +40,6 @@ export interface ScrollHandle {
   placePixel(top: number): void;
 }
 
-let layoutVersion = 0;
 const composingEditors = new WeakSet<HTMLTextAreaElement>();
 export function setEditorComposing(editor: HTMLTextAreaElement, active: boolean): void {
   if (active) composingEditors.add(editor);
@@ -133,9 +133,6 @@ export function editorGeometry(editor: HTMLTextAreaElement): EditorGeometry {
   layouts.set(editor, {value: editor.value, key, geometry});
   return geometry;
 }
-export function editorLineAt(top: number, geometry: EditorGeometry): number {
-  return sourceLineAt(top, geometry);
-}
 /**
  * **跨栏共享的行** ⇒ ⇒ 先算像素，后算行 ⇒ ⇒ ⇒④
  *
@@ -144,9 +141,6 @@ export function editorLineAt(top: number, geometry: EditorGeometry): number {
  */
 export function editorAlignedLineAt(top: number, geometry: EditorGeometry): number {
   return sourceLineIndexAt(top, geometry);
-}
-export function editorTopAt(line: number, geometry: EditorGeometry): number {
-  return sourceTopAt(line, geometry);
 }
 
 /**

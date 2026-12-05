@@ -1,10 +1,9 @@
-import React, {useRef, useImperativeHandle, useLayoutEffect} from 'react';
+import React, {useRef, useImperativeHandle} from 'react';
 import type {ThemeSpec} from '../../core/model/document';
 import {documentStyle} from '../../core/render/documentPresentation';
 import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
 import {escapeHtml} from '../../core/render/htmlPolicy';
 import {
-  previewBlockAtTop,
   previewPlacementTop,
   previewSourceBlocks,
   type ScrollHandle,
@@ -41,19 +40,26 @@ export function ReadingPreview({
        */
       place(line: number, _pixel: number) {
         const el = (containerRef ?? internal).current;
-        if (!el) return;
+        if (!el) return false;
         /**
          * **落在块边界上** ⇒ ⇒ 块顶像素原样放进去 ⇒ ⇒ 两栏落在同一行上 ⇒ ⇒ ⇒④
          *
          * **为什么不按比例插值** ⇒ ⇒ 插值落不到任何一行的行首 ⇒ ⇒ ⇒④
          */
         const blocks = previewSourceBlocks(el, totalLines);
+        /**
+         * **量不出块 ⇒⇒ 对不齐** ⇒⇒ 报否 ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
+         *
+         * **为什么** ⇒⇒ 预览刚挂上来时内容还没渲染 ⇒⇒ 那时放下去是放到文首 ⇒⇒ ⇒④
+         */
+        if (!blocks.length) return false;
         const last = blocks.at(-1);
         const top =
           last && line >= last.end
             ? el.scrollHeight - el.clientHeight
             : previewPlacementTop(blocks, line);
         this.placePixel(top);
+        return true;
       },
       placePixel(top: number) {
         const el = (containerRef ?? internal).current;

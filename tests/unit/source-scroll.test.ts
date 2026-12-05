@@ -1,8 +1,6 @@
 import {it, expect, vi} from 'vitest';
 import {
   editorGeometry,
-  editorLineAt,
-  editorTopAt,
   previewBlockAtLine,
   previewBlockAtTop,
   previewSourceBlocks,
@@ -44,9 +42,9 @@ it('counts the editor line by containment, without a pixel tolerance', () => {
 });
 it('uses measured editor line height and padding with fractional lines', () => {
   const geometry = {lineHeight: 30, paddingTop: 16};
-  expect(editorTopAt(20, geometry)).toBe(586);
-  expect(editorLineAt(586, geometry)).toBe(20);
-  expect(editorLineAt(0, geometry)).toBe(1);
+  expect(sourceTopAt(20, geometry)).toBe(586);
+  expect(sourceLineAt(586, geometry)).toBe(20);
+  expect(sourceLineAt(0, geometry)).toBe(1);
 });
 it('reuses editor geometry and invalidates it for source, width and font metrics', () => {
   const editor = document.createElement('textarea');

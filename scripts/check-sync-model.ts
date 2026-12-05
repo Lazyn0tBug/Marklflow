@@ -29,6 +29,12 @@ const retired = [
   'directScroll',
   'markScrollIntent',
   'document-switched',
+  'previewLine',
+  'positionSyncAllowedNow',
+  'positionSyncAllowedByInput',
+  'previewScrollTrusted',
+  'inputConflictNotice',
+  'setResizing',
 ];
 
 /**
@@ -38,6 +44,10 @@ const retired = [
  */
 const required = [
   {file: 'src/application/sync/viewSync.ts', text: 'currentDocId(): string | null'},
+  /**
+   * **应用端也要答** ⇒⇒ 端口答错 ⇒⇒ 事实落到别的文档上 ⇒⇒ ⇒④
+   */
+  {file: 'src/App.tsx', text: 'currentDocId: () => currentDocId'},
 ];
 
 const roots = ['src', 'tests', 'scripts'];

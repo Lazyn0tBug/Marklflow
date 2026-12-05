@@ -1,7 +1,6 @@
-import React, {useRef, useImperativeHandle, useLayoutEffect} from 'react';
+import React, {useRef, useImperativeHandle} from 'react';
 import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
 import {
-  previewBlockAtTop,
   previewPlacementTop,
   previewSourceBlocks,
   type ScrollHandle,
@@ -29,19 +28,26 @@ export function PagedPreview({view, containerRef, handleRef, onScroll, totalLine
        */
       place(line: number, _pixel: number) {
         const el = (containerRef ?? internal).current;
-        if (!el) return;
+        if (!el) return false;
         /**
          * **落在块边界上** ⇒ ⇒ 块顶像素原样放进去 ⇒ ⇒ 两栏落在同一行上 ⇒ ⇒ ⇒④
          *
          * **分页把一块切开时取那一块的最上边** ⇒ ⇒ ⇒④
          */
         const blocks = previewSourceBlocks(el, totalLines);
+        /**
+         * **量不出块 ⇒⇒ 对不齐** ⇒⇒ 报否 ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
+         *
+         * **为什么** ⇒⇒ 预览刚挂上来时内容还没渲染 ⇒⇒ 那时放下去是放到文首 ⇒⇒ ⇒④
+         */
+        if (!blocks.length) return false;
         const last = blocks.at(-1);
         const top =
           last && line >= last.end
             ? el.scrollHeight - el.clientHeight
             : previewPlacementTop(blocks, line);
         this.placePixel(top);
+        return true;
       },
       placePixel(top: number) {
         const el = (containerRef ?? internal).current;

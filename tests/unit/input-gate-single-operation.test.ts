@@ -42,6 +42,22 @@ it('合成期间来了滚轮或点击大纲，都是冲突', () => {
   );
 });
 
+it('合成结束后键盘这一路不残留：输入法吞掉的键没有配对的抬起', () => {
+  const gate = createInputGate();
+  // **合成开始** ⇒⇒ 键盘这一路在进行 ⇒⇒ ⇒④
+  expect(gate.accept({kind: 'composition-start', view: 'editor'})).toBe('accepted');
+  /**
+   * **合成期按下的键** ⇒⇒ 输入法吞掉了抬起 ⇒⇒ 不进"按着的键" ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 留下来 ⇒⇒ 合成结束后键盘这一路一直被占着 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 下一个键被判成第二台设备 ⇒⇒ 用户在正常打字时被弹窗打断 ⇒⇒ ⇒④
+   */
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
+  expect(gate.accept({kind: 'composition-end'})).toBe('accepted');
+  // **合成结束后按另一个键** ⇒⇒ 不判冲突 ⇒⇒ ⇒④
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyB'})).toBe('accepted');
+});
+
 it('按着指针时来了滚轮，是冲突', () => {
   const gate = createInputGate();
   gate.accept({kind: 'pointer-down', view: 'preview', pointerId: 1, buttons: 1});

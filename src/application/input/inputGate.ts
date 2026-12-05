@@ -146,7 +146,13 @@ export function createInputGate(now: () => number = () => Date.now()): InputGate
            */
           const sameDevice = keys.has(input.code) || composing;
           if ((!sameDevice && keys.size > 0) || pointerActive() || wheelActive()) return conflict();
-          keys.add(input.code);
+          /**
+           * **合成期的按键不进"按着的键"** ⇒⇒ 合成这一段由 `composing` 记着 ⇒⇒ ⇒④
+           *
+           * **为什么** ⇒⇒ 输入法吞掉的键不一定有配对的抬起 ⇒⇒ ⇒④
+           * ⇒⇒ ⇒⇒ 留下来 ⇒⇒ 合成结束后键盘这一路一直被占着 ⇒⇒ 下一个键被判成第二台设备 ⇒⇒ ⇒④
+           */
+          if (!composing) keys.add(input.code);
           view = input.view;
           return 'accepted';
         }

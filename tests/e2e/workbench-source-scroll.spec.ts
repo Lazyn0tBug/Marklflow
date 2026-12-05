@@ -605,6 +605,47 @@ test('the preview comes back aligned when it is shown again', async ({page}) => 
     .toBeLessThan(3);
 });
 
+test('the preview keeps its own place while the sync is off', async ({page}) => {
+  await boot(page);
+  await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
+  await expect(page.getByRole('button', {name: '双向同步滚动：已暂停'})).toBeVisible();
+  const view = page.locator('[data-view=html] > .mf-view');
+  await previewAt(page, lineOf('Paragraph 4_3'));
+  /*
+   * **先存一次** ⇒⇒ 存档里那个像素是这时候的 ⇒⇒ ⇒④
+   *
+   * **为什么要先存一次** ⇒⇒ 存档值为 0 时压根不还原 ⇒⇒ 那样这条钉不住 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 拖分隔条会存档 ⇒⇒ 面板开关也会（但它会把预览重建 ⇒⇒ 存档归零 ⇒⇒ ⇒④
+   */
+  const handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});
+  const box = await handle.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + 120, box!.y + box!.height / 2, {steps: 4});
+  await page.mouse.up();
+  /*
+   * **再滚一段** ⇒⇒ 存档里那个像素已经旧了 ⇒⇒ ⇒④
+   *
+   * **为什么要有这一段** ⇒⇒ 只在离散时刻记 ⇒⇒ 存档与读者当前位置脱节 ⇒⇒ ⇒④
+   */
+  await view.evaluate((el: HTMLElement) => {
+    el.scrollTop += 400;
+  });
+  const before = await view.evaluate((el: HTMLElement) => el.scrollTop);
+  expect(before).toBeGreaterThan(0);
+  /**
+   * **改一个字** ⇒⇒ 产物换身份 ⇒⇒ 那个布局效果重跑 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
+   *
+   * **同步关着 ⇒⇒ 预览保留自己的滚动位置** ⇒⇒ 不回旧存档 ⇒⇒ ⇒④
+   */
+  await page.locator('textarea').fill(source + '\n改动');
+  await ready(page);
+  await expect
+    .poll(async () => await view.evaluate((el: HTMLElement) => el.scrollTop))
+    .toBeCloseTo(before, 1);
+});
+
 test('a pane dragged to a new width does not look like the reader moved', async ({page}) => {
   await boot(page);
   const handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});
