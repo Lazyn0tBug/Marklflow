@@ -107,7 +107,7 @@ import {
 } from './components/workspace/sourceScroll';
 import {createViewSync, type ViewSync, type ViewSyncPorts} from './application/sync/viewSync';
 import {admitSync} from './application/sync/admission';
-import {previewScrollTrusted, contentSyncedSyncAllowed} from './application/sync/contentBaseline';
+import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {createInputGate, type GateVerdict, type GateView} from './application/input/inputGate';
 
 export default function App() {
