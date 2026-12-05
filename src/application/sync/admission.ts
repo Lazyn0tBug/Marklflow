@@ -31,7 +31,7 @@ export type SyncRejection =
    */
   | 'content-not-synced';
 
-/** **准入的判据** ⇒⇒ 三项 ⇒⇒ ⇒④ */
+/** **准入的输入** ⇒⇒ 三项（哪一栏、输入视图、基线）⇒⇒ ⇒④ */
 export interface SyncAdmissionInput {
   /** **视口变化发生在哪一栏** ⇒⇒ 会移动视口的那两栏 ⇒⇒ ⇒④ */
   readonly view: 'editor' | 'preview';

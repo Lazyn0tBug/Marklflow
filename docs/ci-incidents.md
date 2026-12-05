@@ -401,6 +401,25 @@ Error: browserContext.close: ENOENT: no such file or directory, open
 
 **依据**：2026-12-04 的三轮 `bun run test:e2e` 输出（215 过 ✓ / 214 过 1 红 ✓ / 215 过 ✓）；`bun run test:e2e -- tests/e2e/web-native-pdf-baseline.spec.ts`（9/9 全过 ✓）；`bun run check:full` 那一轮的输出 ⇒ ⇒ 那一轮因为这一条红**没有跑到 Rust 那一档** ⇒ ⇒ 补跑 `bun run check:rust` ⇒ ⇒ 退出码 0 ✓（工具链核对 ✓、fmt ✓、两种 feature 形状各一次测试与 clippy ✓）。
 
+**补记**（2026-12-05，滚动同步重建那轮的收口验证）：**同一类又出现一次，红在别的 spec 上** ⇒ ⇒ `tests/e2e/message-region.spec.ts` 的「body portal notifications stay above the open export dialog at 1600px」⇒ ⇒ 报错同样是 `browserContext.close: ENOENT … recording152.trace` ⇒ ⇒ ⇒④
+⇒ ⇒ **单独跑那条 spec 15/15 全过** ✓ ⇒ ⇒ **不是断言失败** ✓ ⇒ ⇒ ⇒④
+⇒ ⇒ **这一条每次落在不同的 spec 上** ⇒ ⇒ 与"某条 spec 有问题"那种形状不同 ⇒ ⇒ ⇒④
+
+**这一类已定位一种机制，不是"随机"** ⇒⇒ 收尾要打开的是 `test-results/.playwright-artifacts-0/traces/<id>-recording*.trace` ⇒⇒ 那是**本次运行的暂存目录** ⇒⇒ 文件在收尾前不在了 ⇒⇒ ⇒④：
+
+- **机制 A：同一个检出目录里同时跑了两个 Playwright** ⇒⇒ 第二个 runner 建产物目录并在收尾时清空 ⇒⇒ 把第一个正在写的录像删了 ⇒⇒ ⇒④
+  ⇒⇒ **这一轮的红就是它** ⇒⇒ 当时后台在跑全量端到端 ✓ ⇒⇒ 同一检出里又起了 `check:sync` 的端到端 ✓ ⇒⇒ ⇒④
+  ⇒⇒ **证据** ⇒⇒ 串行重跑 ⇒⇒ 全量端到端 223 过 ✓、退出码 0 ✓ ⇒⇒ ⇒④
+  ⇒⇒ **修法** ⇒⇒ 一个检出目录一次只跑一个 Playwright ✓ ⇒⇒ 不并发 ⇒⇒ ⇒④
+
+- **"保留失败录像的搬运与收尾次序"那个猜测不成立** ⇒⇒ 单独把红过的那条 spec 重复跑 20 次（300 条）⇒⇒ **全过** ✓ ⇒⇒ 收尾错误一次都没出现 ⇒⇒ ⇒④
+  ⇒⇒ ⇒⇒ 它不是那条 spec 自己的竞态 ⇒⇒ 撤掉这个机制 ⇒⇒ ⇒④
+
+- **2026-12-04 那一次仍未定位** ⇒⇒ 已排除：CI 里每个 job 各自一份检出且只跑一次端到端 ✓ ⇒⇒ 仓库里没有嵌套的 Playwright runner ✓ ⇒⇒ ⇒④
+  ⇒⇒ ⇒⇒ 只用库启动浏览器的脚本不写 runner 的暂存目录 ✓ ⇒⇒ ⇒④
+
+⇒ ⇒ **依据**：2026-12-05 的 `bun run test:e2e` 输出（222 过 ✓、1 跳过 ✓、1 红 ✓ ⇒ ⇒ 红的那条报错落在产物收尾 ✓）；`npx playwright test tests/e2e/message-region.spec.ts`（15/15 全过 ✓）；`npx playwright test tests/e2e/message-region.spec.ts --repeat-each=20`（**300 条全过** ✓ ⇒ ⇒ 那个猜测不成立 ✓）；串行重跑的全量端到端（223 过 ✓、退出码 0 ✓）。
+
 ## 新增条目的规则
 
 - **编号稳定，不重用**。删掉的条目留编号，标注"已作废"，不回收。
