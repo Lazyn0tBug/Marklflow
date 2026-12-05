@@ -104,8 +104,9 @@ import {
   previewSourceBlocks,
   type ScrollHandle,
 } from './components/workspace/sourceScroll';
-import {createViewSync, type ViewSync, type ViewSyncPorts} from './application/sync/viewSync';
+import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
+import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {admitSync} from './application/sync/admission';
 import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {useInputGate} from './presentation/workbench/useInputGate';
@@ -797,8 +798,12 @@ export default function App() {
    *
    * **谁也不写事实** ⇒ ⇒ 视图只说"我变了" ⇒ ⇒ 事实自己量 ⇒ ⇒ ⇒④
    */
-  const syncPorts = useRef<ViewSyncPorts | null>(null);
-  syncPorts.current = {
+  /**
+   * **测量与放置的端口** ⇒⇒ 每次渲染一份 ⇒⇒ 读的是当下的文档与派生信息 ⇒⇒ ⇒④
+   *
+   * **为什么不是建一次就够** ⇒⇒ 端口闭包读的是上一份文档 ⇒⇒ 切 Tab 后位置错 ⇒⇒ ⇒④
+   */
+  const syncPorts: ViewSyncPorts = {
     /**
      * **当前是哪份文档** ⇒⇒ 端口答 ⇒⇒ ⇒④
      *
@@ -833,62 +838,17 @@ export default function App() {
       return handle.place(line, 0);
     },
   };
-  const viewSyncRef = useRef<ViewSync | null>(null);
-  if (!viewSyncRef.current)
-    viewSyncRef.current = createViewSync({
-      /**
-       * **当前是哪份文档** ⇒⇒ 端口答 ⇒⇒ ⇒④
-       *
-       * **为什么不是事件** ⇒⇒ 事件可以忘派 ⇒⇒ 端口问不到就没有 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
-       */
-      currentDocId: () => syncPorts.current!.currentDocId(),
-      measureEditor: () => syncPorts.current!.measureEditor(),
-      measurePreview: () => syncPorts.current!.measurePreview(),
-      placeEditor: (line, pixel) => syncPorts.current!.placeEditor(line, pixel),
-      alignPreview: (line) => syncPorts.current!.alignPreview(line),
-    });
-  const viewSync = viewSyncRef.current;
   /**
-   * **帧末结算** ⇒ ⇒ 一帧只写一次 ⇒ ⇒ 一次只写一栏 ⇒ ⇒ ⇒④
+   * **位置同步的引擎** ⇒⇒ 事实 ＋ 帧末结算 ⇒⇒ ⇒④
    *
-   * **为什么不能在滚动事件里写** ⇒ ⇒ 同一拍里用户先滚编辑器再滚预览 ⇒⇒ ⇒④
-   * ⇒⇒ 先处理的那条立刻写出去 ⇒⇒ 后一条的用户滚动就被抹掉 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 帧末才写 ⇒⇒ 写的是**最后一条用户意图** ⇒⇒ ⇒④
+   * **端口留在应用** ⇒⇒ 它们读应用的手势与派生信息 ⇒⇒ ⇒④
    */
-  const settleFrame = useRef<number | null>(null);
-  /**
-   * **当下的那一份文档** ✓ ⇒⇒ 帧末结算读它 ⇒⇒ ⇒④
-   *
-   * **为什么不读闭包里的** ⇒⇒ rAF 捕获的是排队那一刻的渲染 ⇒⇒ 换文档后会读到旧的 ⇒⇒ ⇒④
-   */
-  const currentDocIdRef = useRef(currentDocId);
-  currentDocIdRef.current = currentDocId;
-  const settleSync = () => {
-    settleFrame.current = null;
-    const docId = currentDocIdRef.current;
-    if (!docId) return;
-    const result = viewSync.settle();
-    /**
-     * **大纲当前章节跟着事实走** ⇒ ⇒ 事实的章节变了才改 ⇒ ⇒ ⇒④（`INV-SYNC-9` ✓）
-     */
-    if (result.chapterChanged) setActiveHeadingId(viewSync.truth(docId).chapter);
-    /**
-     * **放置写到了输入视图 ⇒ ⇒ 清空它** ⇒ ⇒ 放置不成为同步的源 ⇒ ⇒ ⇒④（`INV-SYNC-7` ✓）
-     */
-    const inputView = gate.inputView();
-    if (inputView && inputView !== 'outline' && result.placed.includes(inputView))
-      gate.clearInputView();
-  };
-  const scheduleSettle = () => {
-    if (settleFrame.current !== null) return;
-    settleFrame.current = requestAnimationFrame(settleSync);
-  };
-  useEffect(
-    () => () => {
-      if (settleFrame.current !== null) cancelAnimationFrame(settleFrame.current);
-    },
-    [],
-  );
+  const {viewSync, scheduleSettle} = usePositionSync({
+    ports: syncPorts,
+    currentDocId,
+    gate,
+    onChapterChanged: setActiveHeadingId,
+  });
   /**
    * **位置同步只做一次** ✓ ⇒⇒ 无论什么触发了重跑 ✓ ⇒⇒ ⇒④
    *
