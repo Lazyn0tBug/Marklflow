@@ -1,4 +1,5 @@
 import {test, expect, type Page} from './fixtures';
+import type {Locator} from '@playwright/test';
 import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 test.use({viewport: {width: 1440, height: 960}});
@@ -40,6 +41,20 @@ async function boot(page: Page) {
   await ready(page);
   await page.getByRole('button', {name: /^大纲 \(/}).click();
 }
+/**
+ * **等排布落定** ✓ ⇒⇒ 两帧之后行号列的高度才是真的 ✓ ⇒⇒ ⇒④
+ *
+ * **为什么** ⇒⇒ 面板宽度一变 ⇒⇒ 软换行重排 ⇒⇒ 行号列的高度在**下一次布局**才更新 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 量到旧行高 ⇒⇒ 滚到错的地方 ⇒⇒ 编辑器的还原再把它拉回来 ⇒⇒ ⇒④
+ */
+async function settledRowTop(row: Locator): Promise<number> {
+  return row.evaluate(async (el: HTMLElement) => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+    );
+    return el.getBoundingClientRect().top;
+  });
+}
 async function editorAt(page: Page, line: number) {
   const editor = page.locator('textarea'),
     row = page.locator('[data-view=editor] [data-line-numbers] > div').nth(line - 1);
@@ -48,7 +63,7 @@ async function editorAt(page: Page, line: number) {
     (el: HTMLTextAreaElement, rowTop) => {
       el.scrollTop = Math.max(0, el.scrollTop + rowTop - el.getBoundingClientRect().top);
     },
-    await row.evaluate((el) => el.getBoundingClientRect().top),
+    await settledRowTop(row),
   );
   /*
    * **等这一次滚动被应用处理完** ✓ ⇒⇒ 行号列是滚动事件的镜子 ⇒⇒ 事件没到之前它停在上一帧 ⇒⇒ ⇒④
@@ -72,9 +87,13 @@ async function previewAt(page: Page, line: number) {
     .toBeGreaterThan(0);
   const view = page.locator('[data-view=html] > .mf-view');
   await view.dispatchEvent('pointerdown');
-  await view.evaluate((el: HTMLElement, line) => {
+  await view.evaluate(async (el: HTMLElement, line) => {
     const target = el.querySelector<HTMLElement>('[data-line="' + line + '"]');
     if (!target) throw new Error('Missing source node ' + line);
+    // **等产物重排落定** ✓ ⇒⇒ 目标的像素才是现在的 ⇒⇒ ⇒④
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+    );
     el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top;
   }, line);
 }
