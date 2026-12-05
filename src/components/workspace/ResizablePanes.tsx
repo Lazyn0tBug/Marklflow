@@ -7,11 +7,6 @@ interface Props {
   labelledBy: string;
   onBeforeResize: () => void;
   /**
-   * **面板正在被拖动** ✓ ⇒⇒ 开始与结束各说一次 ✓ ⇒⇒ ⇒④
-   *
-   * **为什么由它说** ✓ ⇒⇒ 只有它知道拖动在进行 ⇒⇒ ⇒④
-   */
-  onResizeActive?: (active: boolean) => void;
   /** 面板几何 ✓：宿主从 CSS 的 token 解析后给这里 ✓（原则 1.4 ✓）。 */
   geometry: PaneGeometry;
 }
@@ -23,14 +18,7 @@ interface Drag {
   latestX: number;
   moved: boolean;
 }
-export function ResizablePanes({
-  editor,
-  preview,
-  labelledBy,
-  onBeforeResize,
-  onResizeActive,
-  geometry,
-}: Props) {
+export function ResizablePanes({editor, preview, labelledBy, onBeforeResize, geometry}: Props) {
   const container = useRef<HTMLDivElement>(null),
     handle = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined),
@@ -40,12 +28,9 @@ export function ResizablePanes({
   const enabled = Boolean(editor && preview),
     bounds = splitBounds(width, geometry),
     effective = constrainSplit(ratio, width, geometry);
-  const resizing = useRef(onResizeActive);
-  resizing.current = onResizeActive;
   const stop = useCallback((restore: boolean) => {
     const active = drag.current;
     drag.current = undefined;
-    resizing.current?.(false);
     if (frame.current !== undefined) {
       cancelAnimationFrame(frame.current);
       frame.current = undefined;
@@ -175,7 +160,6 @@ export function ResizablePanes({
               latestX: event.clientX,
               moved: false,
             };
-            resizing.current?.(true);
             try {
               event.currentTarget.setPointerCapture(event.pointerId);
             } catch {

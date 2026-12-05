@@ -4,24 +4,18 @@ import {documentStyle} from '../../core/render/documentPresentation';
 import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
 import {escapeHtml} from '../../core/render/htmlPolicy';
 import {
-  createScrollOwner,
   previewBlockAtTop,
   previewPlacementTop,
   previewSourceBlocks,
   type ScrollHandle,
 } from '../workspace/sourceScroll';
-import type {ScrollOrigin} from '../../application/sync/positionTruth';
 interface Props {
   view: PreviewView;
   theme: ThemeSpec;
   containerRef?: React.RefObject<HTMLDivElement | null>;
   handleRef?: React.RefObject<ScrollHandle | null>;
-  onScroll?: (report: {
-    origin: ScrollOrigin;
-    line: number;
-    center: number;
-    generation: string;
-  }) => void;
+  /** **视口动了** ✓ ⇒⇒ 只说"我变了"，不带位置 ⇒⇒ ⇒④（`INV-SYNC-7` ✓） */
+  onScroll?: () => void;
   /** **文档的行数** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒ ⇒④ */
   totalLines: number;
   maxWidth?: number | 'full';
@@ -37,21 +31,6 @@ export function ReadingPreview({
   maxWidth = 1024,
 }: Props) {
   const internal = useRef<HTMLDivElement>(null);
-  const owner = useRef(createScrollOwner()).current;
-  /**
-   * **内容换了 ⇒ ⇒ 浏览器会挪一下滚动位置 ⇒ ⇒ 那是内容造成的，不是读者 ⇒ ⇒ ⇒④
-   *
-   * **为什么记在换完之后** ⇒ ⇒ 挪动发生在渲染之后 ⇒ ⇒ 那时看到的就是挪完的值 ⇒ ⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 记下它 ⇒⇒ 随后那一次滚动事件就被认成自己的 ⇒⇒ 不成为读者的动作 ⇒⇒ ⇒④
-   */
-  const contentRef = useRef(view.referenceId);
-  useLayoutEffect(() => {
-    if (contentRef.current === view.referenceId) return;
-    contentRef.current = view.referenceId;
-    const el = (containerRef ?? internal).current;
-    if (el) owner.notePlacement(el.scrollTop);
-  }, [view.referenceId, containerRef, internal, owner]);
-
   useImperativeHandle(
     handleRef,
     () => ({
@@ -80,7 +59,6 @@ export function ReadingPreview({
         const el = (containerRef ?? internal).current;
         if (!el) return;
         const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
-        owner.notePlacement(clamped);
         el.scrollTop = clamped;
       },
       lineAt() {
@@ -90,7 +68,7 @@ export function ReadingPreview({
         return block?.line ?? 1;
       },
     }),
-    [containerRef, internal, owner, totalLines],
+    [containerRef, internal, totalLines],
   );
   const busy = view.state === 'pending',
     html =
@@ -100,16 +78,7 @@ export function ReadingPreview({
   return (
     <div
       ref={containerRef ?? internal}
-      onScroll={(event) => {
-        const el = event.currentTarget;
-        const blocks = previewSourceBlocks(el, totalLines);
-        onScroll?.({
-          origin: owner.originOf(el.scrollTop),
-          line: previewBlockAtTop(blocks, el.scrollTop)?.line ?? 1,
-          center: previewBlockAtTop(blocks, el.scrollTop + el.clientHeight / 2)?.line ?? 1,
-          generation: view.referenceId ?? '',
-        });
-      }}
+      onScroll={() => onScroll?.()}
       className="mf-view flex-1 h-full overflow-auto bg-neutral-100 dark:bg-neutral-900 select-text"
       aria-busy={busy}
     >

@@ -147,7 +147,6 @@ it('stores only expirable references in sessions without altering draft, undo or
   sessions.setPosition(doc.id, {
     selectionStart: 1,
     selectionEnd: 2,
-    scrollTop: 42,
     scrollLeft: 0,
     previewScrollTop: 50,
   });
@@ -160,7 +159,7 @@ it('stores only expirable references in sessions without altering draft, undo or
   expect(view).toMatchObject({
     dirty: true,
     canUndo: true,
-    position: {scrollTop: 42},
+    position: {previewScrollTop: 50},
     document: {markdown: 'draft'},
   });
   expect('artifact' in view.previewReferences['preview.flow']!).toBe(false);

@@ -7,7 +7,7 @@ import {measureAt, placementTop, sourceLayout} from '../../src/core/model/source
  *
  * **几何** ⇒⇒ 上内边距 12 ⇒⇒ 三行，行高 24、48（软换行折成两行）、24 ⇒⇒ 行首 12、36、84，末尾 108 ⇒⇒ ⇒④
  */
-const wide = sourceLayout([24, 48, 24], 12, 'wide');
+const wide = sourceLayout([24, 48, 24], 12);
 
 it('读数：视口顶落在哪一行的行盒里就是哪一行，偏移是行内像素', () => {
   expect(measureAt(36, wide)).toEqual({line: 2, pixel: 0});
@@ -29,7 +29,7 @@ it('放置：行高没变时与读数往返一致', () => {
 
 it('放置：几何变了仍落在同一逻辑行，偏移夹到新行高以内，不越过本行', () => {
   // **变宽 ⇒⇒ 第 2 行不再折行** ⇒⇒ 行高 24 ⇒⇒ 行首 12、36、60 ⇒⇒
-  const narrowed = sourceLayout([24, 24, 24], 12, 'narrow');
+  const narrowed = sourceLayout([24, 24, 24], 12);
   const at = measureAt(70, wide);
   const top = placementTop(at.line, at.pixel, narrowed);
   expect(top).toBe(59);

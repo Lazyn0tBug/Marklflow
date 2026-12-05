@@ -203,13 +203,18 @@ test("keeps the app's placement when the editor geometry changes in the same fra
   /*
    * **预览滚动 ⇒⇒ 应用把编辑器放到那一行 ⇒⇒ 同一拍里把编辑器的宽度改掉 ⇒⇒ ⇒④**
    *
+   * **预览的滚动要先有输入** ⇒⇒ 输入视图是预览 ⇒⇒ 这一栏的视口变化算数 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
+   * ⇒⇒ 不派输入直接写 scrollTop ⇒⇒ 那一栏不是输入视图 ⇒⇒ 不算数 ⇒⇒ ⇒④（U4(b) ✓）
+   *
    * 几何在下一帧才变 ⇒⇒ 那时滚动事件还没派发 ⇒⇒ 编辑器只听得见"布局变了" ⇒⇒ ⇒④
-   * ⇒⇒ 若锚点没跟着应用这次放置走 ⇒⇒ 编辑器会按**旧锚点**贴回去 ⇒⇒ ⇒④
+   * ⇒⇒ 若事实没跟着应用这次放置走 ⇒⇒ 编辑器会按**旧事实**贴回去 ⇒⇒ ⇒④
    * ⇒⇒ **应用刚放下的位置被撤掉** ⇒⇒ 这一条就是钉它的 ⇒⇒ ⇒④
    */
   await page.evaluate((line) => {
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
     if (!view) throw new Error('Missing reading view');
+    // **先派一次指针输入** ⇒⇒ 预览成为输入视图 ⇒⇒ ⇒④
+    view.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
     const target = view.querySelector<HTMLElement>('[data-line="' + line + '"]');
     if (!target) throw new Error('Missing source node ' + line);
     view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top;
@@ -231,9 +236,10 @@ test("does not overwrite the user's preview scroll with the editor's own placeme
   /*
    * **同一拍里：编辑器先滚 ⇒⇒ 预览再滚 ⇒⇒ 两个滚动事件在同一帧到达 ⇒⇒ ⇒④**
    *
-   * 编辑器那一条先处理 ⇒⇒ 应用会把预览放回编辑器那一行 ⇒⇒ ⇒④
-   * ⇒⇒ **用户的预览滚动就此消失** ⇒⇒ 浏览器只上报应用那个位置 ⇒⇒ ⇒④
-   * ⇒⇒ 事件又被判成"应用自己的" ⇒⇒ 用户的滚动彻底没了 ⇒⇒ 这一条就是钉它的 ⇒⇒ ⇒④
+   * **编辑器的滚动没有输入** ⇒⇒ 它不是输入视图上的视口变化 ⇒⇒ 不算数 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
+   * ⇒⇒ 应用不因此放置预览 ⇒⇒ 预览的滚动不会被抹掉 ⇒⇒ ⇒④
+   *
+   * **预览的滚动有输入** ⇒⇒ 预览是输入视图 ⇒⇒ 编辑器跟到那一块的开头 ⇒⇒ ⇒④
    */
   await page.evaluate((line) => {
     const editor = document.querySelector<HTMLTextAreaElement>('textarea');
@@ -241,6 +247,8 @@ test("does not overwrite the user's preview scroll with the editor's own placeme
     editor.scrollTop += 120;
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
     if (!view) throw new Error('Missing reading view');
+    // **先派一次指针输入** ⇒⇒ 预览成为输入视图 ⇒⇒ ⇒④
+    view.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
     const target = view.querySelector<HTMLElement>('[data-line="' + line + '"]');
     if (!target) throw new Error('Missing source node ' + line);
     view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top;

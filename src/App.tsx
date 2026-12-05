@@ -101,22 +101,11 @@ import {extractOutline} from './core/parse/markdown';
 import {markdownSha256} from './application/tasks/previewIdentity';
 import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
 import {
-  editorAlignedLineAt,
-  editorGeometry,
-  editorTopAt,
-  sourceAnchorAt,
-  sourceAnchorTop,
   previewBlockAtTop,
   previewSourceBlocks,
-  type EditorGeometry,
   type ScrollHandle,
 } from './components/workspace/sourceScroll';
-import {
-  createPositionTruth,
-  type PositionTruth,
-  type PositionTruthPorts,
-  type ScrollOrigin,
-} from './application/sync/positionTruth';
+import {createViewSync, type ViewSync, type ViewSyncPorts} from './application/sync/viewSync';
 import {previewScrollTrusted, contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {createInputGate, type GateVerdict, type GateView} from './application/input/inputGate';
 
@@ -394,36 +383,12 @@ export default function App() {
   const messageRegionId = useId();
   const exportButtonRef = useRef<HTMLButtonElement>(null);
   /**
-   * **预览自己的位置** ✓ ⇒⇒ 按**文档**存 ✓ ⇒⇒ ⇒④
+   * **请编辑器显示第几行** ✓ ⇒ ⇒ 像素由编辑器自己算 ✓ ⇒ ⇒ ⇒④
    *
-   * **为什么按文档存** ✓ ⇒⇒ 切文档时它还留着上一个文档的行 ✓ ⇒⇒ 落到别处 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 与编辑器那侧的 `tabEditorGeometry` 一样按文档存 ✓ ⇒⇒ ⇒④
+   * **位置只此一处** ✓ ⇒⇒ 纵向位置由事实管 ⇒⇒ 这里只发命令 ⇒⇒ ⇒④
    */
-  const previewLine = useRef(new Map<string, number>());
-  const lastEditorGeometry = useRef<EditorGeometry>({lineHeight: 24, paddingTop: 12});
-  const tabEditorGeometry = useRef(new Map<string, EditorGeometry>());
-  // 滚动的模型：内容是源文档的行序列，视口是内容上的一个窗口，滚动就是移动这个窗口。
-  // 状态是应用上次对这个面板做过的一次放置，记两样：
-  //   位置——应用自己设的，浏览器会原样报回来，等值比较即可判身份；
-  //   行——这次放置对应哪一行（内容坐标），是同步的落点。
-
-  /**
-   * **恢复一个面板的位置** ✓ ⇒⇒ **两段** ✓ ⇒⇒ ⇒④
-   *
-   * **第一段：按像素放** ✓ ⇒⇒ 会话里存的就是像素 ✓ ⇒⇒ 布局没变时最准 ✓ ⇒⇒ ⇒④
-   * **第二段：核对那一行还在不在原处** ✓ ⇒⇒ 不在 ⇒⇒ 按锚点校正 ✓ ⇒⇒ ⇒④
-   *   ⇒⇒ 布局变了的时候像素指错地方 ✓ ⇒⇒ 那时以锚点为准 ✓ ⇒⇒ ⇒④
-   */
-  const restorePane = (handle: ScrollHandle | null, pixel: number, line: number | null) => {
-    if (!handle) return;
-    handle.placePixel(pixel);
-    if (line != null && Math.abs(handle.lineAt() - line) > 1) handle.place(line, 0);
-  };
-  /** **请编辑器显示第几行** ✓ ⇒ ⇒ 像素由编辑器自己算 ✓ ⇒ ⇒ ⇒④ */
-  const placeEditor = (top: number, line: number | null) => {
-    const editor = editorTextareaRef.current;
-    if (!editor) return;
-    editorHandleRef.current?.place(line ?? editorAlignedLineAt(top, editorGeometry(editor)), 0);
+  const placeEditor = (line: number) => {
+    editorHandleRef.current?.place(line, 0);
   };
 
   const pendingSaves = useRef(
@@ -435,11 +400,12 @@ export default function App() {
    *
    * **合成期间不做位置同步** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
    */
-  const [composing, setComposing] = useState(false);
   /**
-   * **面板正在被拖动** ✓ ⇒⇒ 期间视口在变 ⇒⇒ 那不是读者的滚动 ⇒⇒ ⇒④
+   * **合成由编辑器说** ✓ ⇒⇒ 合成期的滚动编辑器自己不报 ⇒⇒ ⇒④
+   *
+   * **为什么应用不再按住同步** ✓ ⇒⇒ 编辑与合成也是输入视图上的输入 ⇒⇒ ⇒④（设计 §4.3.5 ✓）
    */
-  const [resizing, setResizing] = useState(false);
+  const [composing, setComposing] = useState(false);
   /**
    * **输入门限** ✓ ⇒⇒ 顶层只有一个 ⇒⇒ 冲突在这里打断用户 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
    *
@@ -447,27 +413,19 @@ export default function App() {
    */
   const gate = useRef(createInputGate()).current;
   const [inputInterrupted, setInputInterrupted] = useState(false);
-  const handleResizeActive = (active: boolean) => {
-    setResizing(active);
-    if (active || !currentDocId) return;
-    /**
-     * **拖完了 ⇒ ⇒ 按当前状态重新对齐** ✓ ⇒⇒ 期间那一下不追认 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 映射变了（预览的内容重排了）⇒⇒ 由编辑器定位置 ⇒⇒ ⇒④
-     */
-    truthFor(currentDocId).realign();
-    scheduleTruthFlush();
-  };
   const handleCompositionChange = (active: boolean) => {
     setComposing(active);
     if (!active) {
       // **输入完了 ⇒ ⇒ 位置同步接着走** ✓ ⇒⇒ ⇒④
-      scheduleTruthFlush();
+      scheduleSettle();
     }
   };
   /**
-   * **位置同步让位给输入** ✓ ⇒⇒ 合成或拖动期间不做 ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
+   * **位置同步让位给合成** ✓ ⇒⇒ 合成期的滚动编辑器不报 ⇒⇒ 这里也不必再按 ⇒⇒ ⇒④
+   *
+   * **为什么拖动期间不再按住** ✓ ⇒⇒ 拖宽度不改视口 ⇒⇒ 编辑器自己按事实放回去 ⇒⇒ ⇒④
    */
-  const positionSyncAllowedNow = () => !composing && !resizing;
+  const positionSyncAllowedNow = () => !composing;
   /**
    * **输入事件进门限** ✓ ⇒⇒ 键、指针、滚轮、合成、失焦 ⇒⇒ ⇒④
    *
@@ -543,14 +501,6 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
     };
   }, [gate]);
-  /**
-   * **位置上报只有这一处** ✓ ⇒⇒ 输入与滚动撞上时只有一处判定 ✓ ⇒⇒ ⇒④
-   */
-  const reportPosition = (side: 'editor' | 'preview') => {
-    if (!positionSyncAllowedNow()) return;
-    truthFor(currentDocId).report(side);
-    scheduleTruthFlush();
-  };
 
   // 初始化加载文档
   useEffect(() => {
@@ -742,24 +692,18 @@ export default function App() {
   const capturePosition = () => {
     if (!currentDoc || !sessions.documentIds.includes(currentDoc.id)) return;
     tabHeadings.current.set(currentDoc.id, activeHeadingId);
-    if (editorTextareaRef.current) {
-      lastEditorGeometry.current = editorGeometry(editorTextareaRef.current);
-      tabEditorGeometry.current.set(currentDoc.id, lastEditorGeometry.current);
-    }
     const old = sessions.read(currentDoc.id).position,
       editor = editorTextareaRef.current,
       view = previewContainerRef.current;
+    /**
+     * **会话只留选择与横向滚动** ⇒⇒ 纵向位置由事实管 ⇒⇒ ⇒④
+     *
+     * **预览自己的位置** ⇒⇒ 同步关着时它待在自己的地方 ⇒⇒ ⇒④
+     */
     sessions.setPosition(currentDoc.id, {
       ...old,
-      ...(editor
-        ? {
-            sourceAnchor: sourceAnchorAt(editor.scrollTop, editorGeometry(editor)),
-            editorLayoutKey: editorGeometry(editor).layoutKey ?? '',
-          }
-        : {}),
       selectionStart: editor?.selectionStart ?? old.selectionStart,
       selectionEnd: editor?.selectionEnd ?? old.selectionEnd,
-      scrollTop: editor?.scrollTop ?? old.scrollTop,
       scrollLeft: editor?.scrollLeft ?? old.scrollLeft,
       previewScrollTop: view?.scrollTop ?? old.previewScrollTop,
     });
@@ -788,7 +732,6 @@ export default function App() {
     runtime.current?.forget(id);
     tabModes.current.delete(id);
     tabHeadings.current.delete(id);
-    tabEditorGeometry.current.delete(id);
     setTabs(sessions.documentIds);
     if (active) {
       const next = sessions.activeDocumentId;
@@ -875,17 +818,14 @@ export default function App() {
     if (!currentDoc) return;
     const position = sessions.read(currentDoc.id).position,
       editor = editorTextareaRef.current;
+    /**
+     * **纵向位置不在这里恢复** ⇒⇒ 事实管它 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
+     *
+     * **编辑器重新出现时** ⇒⇒ 事实按自己的行与像素放它 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+     */
     if (editor) {
-      const geometry = editorGeometry(editor),
-        top =
-          position.sourceAnchor && position.editorLayoutKey !== geometry.layoutKey
-            ? sourceAnchorTop(position.sourceAnchor, geometry)
-            : position.scrollTop;
       editor.setSelectionRange(position.selectionStart, position.selectionEnd);
-      restorePane(editorHandleRef.current, position.scrollTop, position.sourceAnchor?.line ?? null);
       editor.scrollLeft = position.scrollLeft;
-      lastEditorGeometry.current = geometry;
-      tabEditorGeometry.current.set(currentDoc.id, geometry);
     }
   }, [currentDocId, showEditor, softWrap, contentMaxWidth, sidebarOpen, showPreview]);
   // 行数按修订 memo 一份 ✓：滚动事件可达 60Hz ✓，每个事件都把全文切一遍是白扔的垃圾 ✓。
@@ -897,21 +837,26 @@ export default function App() {
     const view = previewContainerRef.current;
     return view && currentDoc ? previewSourceBlocks(view, totalLines) : [];
   };
-  const positionPreview = (line: number) => {
-    const view = previewContainerRef.current;
-    if (view) {
-      if (currentDoc) previewLine.current.set(currentDoc.id, line);
-      previewHandleRef.current?.place(line, 0);
-    }
+  /**
+   * **同步关着时预览待在自己的地方** ⇒⇒ 那个地方按文档存 ⇒⇒ ⇒④
+   *
+   * **为什么不用行** ⇒⇒ 同步关着时没有事实管它 ⇒⇒ ⇒④
+   */
+  const positionPreview = () => {
+    if (!currentDoc) return;
+    const saved = sessions.read(currentDoc.id).position.previewScrollTop;
+    if (saved > 0) previewHandleRef.current?.placePixel(saved);
   };
   /**
-   * **大纲当前章节** ⇒ ⇒ 由编辑器视口中心派生 ⇒ ⇒ ⇒④（设计 §4.3.5 ✓）⇒⇒ ⇒④
+   * **大纲当前章节** ⇒ ⇒ 由编辑器视口中心派生 ⇒ ⇒ ⇒④（设计 §4.3.8 ✓）⇒⇒ ⇒④
+   *
+   * **章节取中心源位置之前最近的那个标题** ⇒ ⇒ 文首无标题区域不假指向第一章 ⇒ ⇒ ⇒④
    */
-  const highlightLine = (line: number) => {
-    if (!currentDoc) return;
+  const chapterIdOf = (line: number): string | null => {
+    if (!currentDoc) return null;
     const outline = extractOutline(currentDoc.markdown);
     const heading = [...outline].reverse().find((value) => value.line <= line) ?? outline[0];
-    setActiveHeadingId(heading?.id ?? null);
+    return heading?.id ?? null;
   };
   /**
    * **位置同步的唯一事实** ⇒ ⇒ 每份文档一份 ⇒ ⇒ 视图只通知，事实自己测量 ⇒ ⇒ ⇒④
@@ -920,36 +865,40 @@ export default function App() {
    *
    * **谁也不写事实** ⇒ ⇒ 视图只说"我变了" ⇒ ⇒ 事实自己量 ⇒ ⇒ ⇒④
    */
-  const truths = useRef(new Map<string, PositionTruth>()).current;
-  const truthImpl = useRef<PositionTruthPorts | null>(null);
-  truthImpl.current = {
-    measureEditor: () => editorHandleRef.current?.measure() ?? {line: 1, pixel: 0, center: 1},
+  const syncPorts = useRef<ViewSyncPorts | null>(null);
+  syncPorts.current = {
+    measureEditor: () => {
+      /**
+       * **编辑器没挂载 ⇒⇒ 没有视口可量** ⇒⇒ 事实不因此被改写 ⇒⇒ ⇒④
+       *
+       * **为什么不能给文首** ⇒⇒ 那一栏不在场 ⇒⇒ 它的位置不是事实 ⇒⇒ ⇒④
+       */
+      const editor = editorHandleRef.current?.measure();
+      if (!editor) return null;
+      return {line: editor.line, pixel: editor.pixel, chapter: chapterIdOf(editor.center)};
+    },
     measurePreview: () => {
       const view = previewContainerRef.current;
-      if (!view || !currentDoc) return {line: 1, end: 1, pixel: 0};
+      if (!view || !currentDoc) return null;
       const block = previewBlockAtTop(previewSourceBlocks(view, totalLines), view.scrollTop);
-      return {
-        line: block?.line ?? 1,
-        end: block?.end ?? 1,
-        pixel: view.scrollTop - (block?.top ?? 0),
-      };
+      return block ? {start: block.line, end: block.end} : null;
     },
-    placeEditor: (line: number) => editorHandleRef.current?.place(line, 0),
-    placePreview: (line: number) => positionPreview(line),
+    placeEditor: (line: number, pixel: number) => editorHandleRef.current?.place(line, pixel),
+    alignPreview: (line: number) => {
+      if (!previewContainerRef.current) return false;
+      previewHandleRef.current?.place(line, 0);
+      return true;
+    },
   };
-  const truthPorts: PositionTruthPorts = {
-    measureEditor: () => truthImpl.current!.measureEditor(),
-    measurePreview: () => truthImpl.current!.measurePreview(),
-    placeEditor: (line) => truthImpl.current!.placeEditor(line),
-    placePreview: (line) => truthImpl.current!.placePreview(line),
-  };
-  const truthFor = (docId: string): PositionTruth => {
-    const existing = truths.get(docId);
-    if (existing) return existing;
-    const created = createPositionTruth(truthPorts);
-    truths.set(docId, created);
-    return created;
-  };
+  const viewSyncRef = useRef<ViewSync | null>(null);
+  if (!viewSyncRef.current)
+    viewSyncRef.current = createViewSync({
+      measureEditor: () => syncPorts.current!.measureEditor(),
+      measurePreview: () => syncPorts.current!.measurePreview(),
+      placeEditor: (line, pixel) => syncPorts.current!.placeEditor(line, pixel),
+      alignPreview: (line) => syncPorts.current!.alignPreview(line),
+    });
+  const viewSync = viewSyncRef.current;
   /**
    * **帧末结算** ⇒ ⇒ 一帧只写一次 ⇒ ⇒ 一次只写一栏 ⇒ ⇒ ⇒④
    *
@@ -957,37 +906,35 @@ export default function App() {
    * ⇒⇒ 先处理的那条立刻写出去 ⇒⇒ 后一条的用户滚动就被抹掉 ⇒⇒ ⇒④
    * ⇒⇒ ⇒⇒ 帧末才写 ⇒⇒ 写的是**最后一条用户意图** ⇒⇒ ⇒④
    */
-  const truthFrame = useRef<number | null>(null);
-  const outlineFollow = useRef(false);
-  const flushTruth = () => {
-    truthFrame.current = null;
+  const settleFrame = useRef<number | null>(null);
+  const settleSync = () => {
+    settleFrame.current = null;
     const docId = currentDocId;
     if (!docId) return;
-    // **合成期间不落位** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
+    // **输入期间不落位** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
     if (!positionSyncAllowedNow()) return;
-    const truth = truthFor(docId),
-      placed = truth.flush(),
-      follow = outlineFollow.current;
-    outlineFollow.current = false;
+    const result = viewSync.settle();
     /**
-     * **预览滚动引起的那次编辑器落位 ⇒ ⇒ 大纲跟的是编辑器中心** ⇒ ⇒ ⇒④
-     *
-     * **为什么** ⇒⇒ 大纲的当前章节由编辑器视口中心判定 ⇒⇒ ⇒④
+     * **大纲当前章节跟着事实走** ⇒ ⇒ 事实的章节变了才改 ⇒ ⇒ ⇒④（`INV-SYNC-9` ✓）
      */
-    if (placed === 'editor' && follow) highlightLine(truth.read().center);
+    if (result.chapterChanged) setActiveHeadingId(viewSync.truth(docId).chapter);
+    /**
+     * **放置写到了输入视图 ⇒ ⇒ 清空它** ⇒ ⇒ 放置不成为同步的源 ⇒ ⇒ ⇒④（`INV-SYNC-7` ✓）
+     */
+    const inputView = gate.inputView();
+    if (inputView && inputView !== 'outline' && result.placed.includes(inputView))
+      gate.clearInputView();
   };
-  const scheduleTruthFlush = () => {
-    if (truthFrame.current !== null) return;
-    truthFrame.current = requestAnimationFrame(flushTruth);
+  const scheduleSettle = () => {
+    if (settleFrame.current !== null) return;
+    settleFrame.current = requestAnimationFrame(settleSync);
   };
   useEffect(
     () => () => {
-      if (truthFrame.current !== null) cancelAnimationFrame(truthFrame.current);
+      if (settleFrame.current !== null) cancelAnimationFrame(settleFrame.current);
     },
     [],
   );
-  /** **预览自己的位置** ✓ ⇒⇒ 没有就是第一行 ✓ ⇒⇒ ⇒④ */
-  const previewOwnLine = () => (currentDoc ? (previewLine.current.get(currentDoc.id) ?? 1) : 1);
   /**
    * **位置同步只做一次** ✓ ⇒⇒ 无论什么触发了重跑 ✓ ⇒⇒ ⇒④
    *
@@ -1005,18 +952,25 @@ export default function App() {
     if (!currentDoc || !showPreview) return;
     const view = previewContainerRef.current;
     if (!view) return;
-    if (!contentSyncedSyncAllowed({contentSynced: previewContentSynced()})) return;
-    if (syncScroll && editorTextareaRef.current) {
+    /**
+     * **内容同步的成立与否** ⇒ ⇒ 事实据此知道内容是不是同一份 ⇒ ⇒ ⇒④（`INV-SYNC-17` ✓）
+     */
+    const synced = contentSyncedSyncAllowed({contentSynced: previewContentSynced()});
+    viewSync.dispatch({type: 'content-synced', synced});
+    /**
+     * **预览有了可测量的映射** ⇒ ⇒ 事实欠着一次对齐 ⇒ ⇒ ⇒④（`INV-SYNC-18` ✓）
+     */
+    if (synced) viewSync.dispatch({type: 'preview-alignable'});
+    if (synced && syncScroll && editorTextareaRef.current) {
       /**
        * **内容变了 ⇒ ⇒ 按当前状态重新对齐** ✓ ⇒⇒ ⇒④（设计 §4.3.3 ✓）⇒⇒ ⇒④
        *
        * **这不是一次用户动作** ⇒⇒ 编辑器是内容的权威 ⇒⇒ 由它定位置 ⇒⇒ ⇒④
        */
-      truthFor(currentDocId).realign();
-      scheduleTruthFlush();
-    } else {
+      scheduleSettle();
+    } else if (!syncScroll) {
       // **同步关着 ⇒ ⇒ 预览停在它自己的位置** ✓ ⇒⇒ 按文档存 ✓ ⇒⇒ ⇒④
-      positionPreview(previewOwnLine());
+      positionPreview();
     }
   }, [
     currentDocId,
@@ -1026,6 +980,26 @@ export default function App() {
     showPreview,
     kind,
   ]);
+  /**
+   * **切到哪一份文档** ⇒ ⇒ 事实知道它 ⇒ ⇒ ⇒④（`INV-SYNC-1` ✓）
+   *
+   * **每份文档的事实各自留着** ⇒⇒ 切回来时按它的那份放 ⇒⇒ ⇒④
+   */
+  useEffect(() => {
+    if (!currentDocId) return;
+    viewSync.dispatch({type: 'document-switched', docId: currentDocId});
+    scheduleSettle();
+  }, [currentDocId]);
+
+  /**
+   * **同步开关** ⇒ ⇒ 事实知道它 ⇒ ⇒ ⇒④（`INV-SYNC-18` ✓）
+   *
+   * **打开的那一刻 ⇒ ⇒ 预览对齐编辑器** ⇒⇒ 按当前状态，不追认 ⇒⇒ ⇒④（`INV-SYNC-10` ✓）
+   */
+  useEffect(() => {
+    viewSync.dispatch({type: 'sync-enabled', enabled: syncScroll});
+    scheduleSettle();
+  }, [syncScroll]);
   /*
    * **视口变化不直接做位置同步** ✓ ⇒⇒ ⇒④
    *
@@ -1073,6 +1047,12 @@ export default function App() {
       const doc = {...currentDoc, revision: currentDoc.revision + 1, markdown};
       const title = deriveDocumentTitle(markdown);
       if (title) doc.meta = {...doc.meta, title};
+      /**
+       * **编辑就是编辑器上的输入** ⇒ ⇒ 事实要知道内容变了 ⇒ ⇒ ⇒④（`INV-SYNC-15` ✓）
+       *
+       * **内容一变，预览那份产物就不再是当前内容** ⇒ ⇒ 事实据此不再认它 ⇒ ⇒ ⇒④
+       */
+      viewSync.dispatch({type: 'edited'});
       applyDocument(doc);
     },
     [currentDoc],
@@ -1577,23 +1557,7 @@ export default function App() {
       line ?? extractOutline(currentDoc.markdown).find((value) => value.id === headingId)?.line;
     if (!target) return;
     setActiveHeadingId(headingId);
-    const editor = editorTextareaRef.current;
-    if (editor) {
-      lastEditorGeometry.current = editorGeometry(editor);
-      tabEditorGeometry.current.set(currentDoc.id, lastEditorGeometry.current);
-    }
-    const geometry = editor
-      ? editorGeometry(editor)
-      : (tabEditorGeometry.current.get(currentDoc.id) ?? {lineHeight: 24, paddingTop: 12});
-    const top = editorTopAt(target, geometry);
-    placeEditor(top, target);
-    const saved = sessions.read(currentDoc.id).position;
-    sessions.setPosition(currentDoc.id, {
-      ...saved,
-      scrollTop: top,
-      sourceAnchor: {line: target, offset: 0},
-      editorLayoutKey: geometry.layoutKey ?? '',
-    });
+    placeEditor(target);
     /*
      * **显式导航** ✓ ⇒⇒ 目标是**一个具体的块** ✓ ⇒⇒ 不是"对齐到编辑器那侧" ✓ ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 预览还没就绪 ⇒⇒ 先记下这个位置 ✓ ⇒⇒ 就绪后落在它上面 ✓ ⇒⇒ ⇒④
@@ -1601,52 +1565,41 @@ export default function App() {
      * **大纲只写编辑器** ✓ ⇒⇒ 预览由链的下一跳跟上 ✓ ⇒⇒ 不会一对二 ✓ ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 下一跳的落点取编辑器写完之后的当前视口位置 ✓ ⇒⇒ ⇒④
      */
-    if (currentDoc) previewLine.current.set(currentDoc.id, target);
     /**
      * **导航是命令，不是同步** ✓ ⇒⇒ 大纲不写事实 ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 但编辑器确实动了 ⇒⇒ 事实要重新量 ⇒⇒ 下一跳才跟得上 ⇒⇒ ⇒④
      */
-    reportPosition('editor');
+    viewSync.dispatch({type: 'navigated'});
+    scheduleSettle();
   };
-  const handleEditorScroll = (report: {origin: ScrollOrigin; line: number; center: number}) => {
-    const editor = editorTextareaRef.current;
-    if (!editor || !currentDoc) return;
-    const geometry = editorGeometry(editor);
-    lastEditorGeometry.current = geometry;
-    tabEditorGeometry.current.set(currentDoc.id, geometry);
-    /*
-     * **程序写的滚动不得成为反向同步源** ✓ ⇒ ⇒ 编辑器自己知道那一下是谁写的 ✓ ⇒ ⇒ ⇒④
-     * **这里不用再比对位置** ✓ ⇒ ⇒ 位置比对是猜 ✓ ⇒ ⇒ 猜错就是吞掉用户的滚动 ✓ ⇒ ⇒ ⇒④
-     */
-    if (report.origin !== 'user') return;
-    highlightLine(report.center);
-    if (!syncScroll) return;
-    const view = previewContainerRef.current;
-    if (!view) return;
-    /*
-     * **基线不成立就不做位置同步** ✓ ⇒ ⇒ 没有补偿 ✓ ⇒ ⇒ ⇒④
+  const handleEditorGeometryChange = () => {
+    /**
+     * **编辑器自己的几何变了** ⇒ ⇒ 事实重新量一次 ⇒ ⇒ ⇒④（`INV-SYNC-13` ✓）
      *
-     * **依据** ✓ ⇒ ⇒ 总体设计 §4.3.6「同步的隔离」✓ ⇒ ⇒ ⇒④
+     * **报的是"我变了"** ⇒⇒ 位置由事实自己量 ⇒⇒ ⇒④（`INV-SYNC-15` ✓）
      */
-    if (!contentSyncedSyncAllowed({contentSynced: previewContentSynced()})) return;
+    viewSync.dispatch({type: 'editor-reshaped'});
+    scheduleSettle();
+  };
+  const handleEditorScroll = () => {
+    /**
+     * **只有输入视图上的视口变化算数** ✓ ⇒ ⇒ ⇒④（`INV-SYNC-7` ✓）
+     *
+     * **程序写的滚动不算** ✓ ⇒ ⇒ 门限记着输入落在哪一栏 ⇒ ⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 事实只收输入视图上的视口变化 ⇒⇒ ⇒④
+     */
+    if (gate.inputView() !== 'editor') return;
     /**
      * **只通知，不写** ✓ ⇒⇒ 事实自己量 ⇒⇒ ⇒④
      *
      * **为什么** ⇒⇒ 同一拍里后面还有用户滚动 ⇒⇒ 现在写就把那条抹掉了 ⇒⇒ ⇒④
      */
-    reportPosition('editor');
+    viewSync.dispatch({type: 'scrolled', view: 'editor'});
+    scheduleSettle();
   };
-  const handlePreviewScroll = (report: {
-    origin: ScrollOrigin;
-    line: number;
-    center: number;
-    generation: string;
-  }) => {
-    const view = previewContainerRef.current;
-    if (!view || !currentDoc) return;
-    if (report.origin !== 'user') return;
+  const handlePreviewScroll = () => {
     /*
-     * **预览显示的不是当前内容 ⇒ ⇒ 它报的行号本身不可信** ✓ ⇒ ⇒ ⇒④
+     * **预览显示的不是当前内容 ⇒ ⇒ 它的位置本身不可信** ✓ ⇒ ⇒ ⇒④
      * ⇒⇒ 所以这一下连**记账**与**章节强调**都不做 ✓ ⇒ ⇒ ⇒④
      * ⇒⇒ ⇒④ 这不是位置同步那一条门 ⇒⇒ 是**预览这次滚动采不采信** ✓ ⇒ ⇒ ⇒④
      *
@@ -1655,45 +1608,21 @@ export default function App() {
      * **依据** ✓ ⇒ ⇒ 总体设计 §4.3.6「同步的分工」与「同步的隔离」✓ ⇒ ⇒ ⇒④
      */
     if (!previewScrollTrusted({contentSynced: previewContentSynced()})) return;
-    if (!positionSyncAllowedNow()) return;
-    const startLine = report.line;
-    if (currentDoc) previewLine.current.set(currentDoc.id, startLine);
-    const editor = editorTextareaRef.current;
-    if (!syncScroll) return;
-    if (!editor) {
-      const saved = sessions.read(currentDoc.id).position,
-        geometry = tabEditorGeometry.current.get(currentDoc.id) ?? {lineHeight: 24, paddingTop: 12},
-        top = editorTopAt(startLine, geometry);
-      sessions.setPosition(currentDoc.id, {
-        ...saved,
-        scrollTop: top,
-        sourceAnchor: sourceAnchorAt(top, geometry),
-        editorLayoutKey: '',
-      });
-      return;
-    }
+    /**
+     * **只有输入视图上的视口变化算数** ✓ ⇒ ⇒ ⇒④（`INV-SYNC-7` ✓）
+     */
+    if (gate.inputView() !== 'preview') return;
     /**
      * **用户动了预览 ⇒ ⇒ 事实要知道 ⇒⇒ ⇒④**
      *
      * **大纲跟的是编辑器中心** ⇒⇒ 编辑器还没跟上 ⇒⇒ 等它落位后再算 ⇒⇒ ⇒④
      */
-    outlineFollow.current = true;
-    reportPosition('preview');
+    viewSync.dispatch({type: 'scrolled', view: 'preview'});
+    scheduleSettle();
   };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
     capturePosition();
-    if (currentDoc) {
-      const editor = editorTextareaRef.current;
-      const line =
-        previewView.state === 'ready' && previewContainerRef.current
-          ? (previewBlockAtTop(previewBlocks(), previewContainerRef.current.scrollTop)?.line ?? 1)
-          : editor
-            ? editorAlignedLineAt(editor.scrollTop, editorGeometry(editor))
-            : 1;
-      tabModes.current.set(currentDoc.id, mode);
-      // **切档 ⇒⇒ 预览的位置由它自己留着** ✓ ⇒⇒ 落回它原来那块 ✓ ⇒⇒ ⇒④
-      previewLine.current.set(currentDoc.id, line);
-    }
+    if (currentDoc) tabModes.current.set(currentDoc.id, mode);
     setPreviewMode(mode);
   };
 
@@ -1968,7 +1897,6 @@ export default function App() {
           <ResizablePanes
             labelledBy={'tab-' + encodeURIComponent(currentDocId)}
             onBeforeResize={capturePosition}
-            onResizeActive={handleResizeActive}
             geometry={paneGeometry}
             editor={
               effectiveShowEditor ? (
@@ -1994,6 +1922,11 @@ export default function App() {
                     handleRef={editorHandleRef}
                     onScroll={handleEditorScroll}
                     onComposition={handleCompositionChange}
+                    fact={() => {
+                      const truth = viewSync.truth(currentDoc.id);
+                      return {line: truth.line, pixel: truth.pixel};
+                    }}
+                    onGeometryChange={handleEditorGeometryChange}
                     maxWidth={contentMaxWidth}
                   />
                   {tabBar}

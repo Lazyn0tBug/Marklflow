@@ -1,17 +1,18 @@
 import type {DocumentRecord} from '../../core/model/document';
 import {documentSchema} from '../../core/model/documentSchema';
-import type {SourceAnchor} from '../../core/model/sourceLayout';
 import type {PreviewReference} from '../previewCache/contracts';
 type PreviewKind = PreviewReference['key']['previewKind'];
 type PreviewReferences = Partial<Record<PreviewKind, PreviewReference>>;
+/**
+ * **会话只留选择与横向滚动** ⇒⇒ 纵向位置由事实管 ⇒⇒ ⇒④
+ *
+ * **预览自己的位置** ⇒⇒ 同步关着时它待在自己的地方 ⇒⇒ ⇒④
+ */
 export interface EditorPosition {
   selectionStart: number;
   selectionEnd: number;
-  scrollTop: number;
   scrollLeft: number;
   previewScrollTop: number;
-  sourceAnchor?: SourceAnchor;
-  editorLayoutKey?: string;
 }
 export interface DocumentSession {
   document: DocumentRecord;
@@ -32,7 +33,6 @@ interface Entry {
 const origin = (): EditorPosition => ({
   selectionStart: 0,
   selectionEnd: 0,
-  scrollTop: 0,
   scrollLeft: 0,
   previewScrollTop: 0,
 });
@@ -105,7 +105,6 @@ export class DocumentSessions {
       [
         position.selectionStart,
         position.selectionEnd,
-        position.scrollTop,
         position.scrollLeft,
         position.previewScrollTop,
       ].some((value) => !Number.isFinite(value) || value < 0) ||
@@ -114,15 +113,6 @@ export class DocumentSessions {
       position.selectionStart > position.selectionEnd
     )
       throw new Error('Invalid editor position');
-    if (
-      position.sourceAnchor &&
-      (!Number.isInteger(position.sourceAnchor.line) ||
-        position.sourceAnchor.line < 1 ||
-        !Number.isFinite(position.sourceAnchor.offset))
-    )
-      throw new Error('Invalid source anchor');
-    if (position.editorLayoutKey !== undefined && typeof position.editorLayoutKey !== 'string')
-      throw new Error('Invalid layout key');
     entry.position = {
       ...structuredClone(position),
       selectionStart: Math.min(position.selectionStart, entry.document.markdown.length),

@@ -118,14 +118,30 @@ it('用户滚动预览：编辑器放到块起始行，预览不被拉回（INV-
   expect(sync.truth('a')).toMatchObject({line: 29, pixel: 0, block: {start: 29, end: 32}});
 });
 
-it('视图不写事实：事件不带位置，只有结算时经端口测量（INV-SYNC-15）', () => {
+it('视图不写事实：事件不带位置，事实在触发时经端口测量（INV-SYNC-15）', () => {
   const {view, sync} = ready();
   view.userEditor(40);
   sync.dispatch({type: 'scrolled', view: 'editor'});
-  expect(view.calls).toEqual([]);
-  expect(sync.truth('a').line).toBe(1);
-  sync.settle();
+  /**
+   * **触发时就量** ⇒⇒ 事实记的是读者那一刻的位置 ⇒⇒ ⇒④
+   *
+   * **为什么不能留到帧末** ⇒⇒ 布局一变浏览器会把光标滚回来 ⇒⇒ ⇒④
+   * ⇒⇒ 帧末再量 ⇒⇒ 量到的是浏览器改过的位置 ⇒⇒ 读者的滚动就被撤掉 ⇒⇒ ⇒④
+   */
+  expect(view.calls).toEqual(['measureEditor']);
   expect(sync.truth('a').line).toBe(40);
+});
+
+it('同一拍里两栏都滚过：帧末写的是最后那条用户意图', () => {
+  const {view, sync} = ready();
+  view.userEditor(40);
+  sync.dispatch({type: 'scrolled', view: 'editor'});
+  view.userPreview(70);
+  sync.dispatch({type: 'scrolled', view: 'preview'});
+  sync.settle();
+  /** **后到的是预览** ⇒⇒ 编辑器落到预览那一块的开头 ⇒⇒ ⇒④ */
+  expect(view.calls).toContain('placeEditor:69:0');
+  expect(sync.truth('a')).toMatchObject({line: 69, block: {start: 69, end: 72}});
 });
 
 it('同一帧的多次滚动只结算一次（INV-SYNC-6）', () => {

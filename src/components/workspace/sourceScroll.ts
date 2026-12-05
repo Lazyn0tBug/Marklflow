@@ -5,9 +5,7 @@ import {
   sourceTopAt,
   snapToPixel,
 } from '../../core/model/sourceLayout';
-import type {SourceAnchor, SourceGeometry} from '../../core/model/sourceLayout';
-import type {ScrollOrigin} from '../../application/sync/positionTruth';
-export {sourceAnchorAt, sourceAnchorTop} from '../../core/model/sourceLayout';
+import type {SourceGeometry} from '../../core/model/sourceLayout';
 export type EditorGeometry = SourceGeometry;
 const layouts = new WeakMap<
   HTMLTextAreaElement,
@@ -17,18 +15,6 @@ export function invalidateEditorGeometry(editor: HTMLTextAreaElement): void {
   const cached = layouts.get(editor);
   if (cached) cached.key = '';
 }
-
-/**
- * **编辑器位置的锚点** ✓ ⇒⇒ 一个事实一处存放 ✓ ⇒⇒ 组件与应用共用这一份 ✓ ⇒⇒ ⇒④
- *
- * **谁挪了滚动谁改它** ✓ ⇒⇒ 用户滚动 ⇒⇒ 滚动事件改 ✓ ⇒⇒ 应用放下位置 ⇒⇒ 应用改 ✓ ⇒⇒ ⇒④
- * **一处都不改时布局变了** ⇒⇒ 按它还原 ✓ ⇒⇒ 还原的是逻辑位置 ✓ ⇒⇒ 换算成新几何下的像素 ✓ ⇒⇒ ⇒④
- *
- * **它为什么不能只活在组件里** ✓ ⇒⇒ 组件只听得见滚动事件 ✓ ⇒⇒ 事件晚到一帧 ✓ ⇒⇒
- * ⇒⇒ 而应用放下位置时不等那一帧 ✓ ⇒⇒ ⇒⇒ 那一帧里布局变了 ⇒⇒ 组件按**旧锚点**贴回去 ✓ ⇒⇒
- * ⇒⇒ **把应用刚放下的位置撤掉** ✓ ⇒⇒ ⇒④
- */
-const anchors = new WeakMap<HTMLTextAreaElement, SourceAnchor>();
 
 /**
  * **滚动位置的主人** ✓ ⇒⇒ 自己写的位置自己知道 ✓ ⇒⇒ ⇒④
@@ -55,48 +41,6 @@ export interface ScrollHandle {
   lineAt(): number;
 }
 
-export interface ScrollOwner {
-  /** **这次滚动是谁的** ✓ ⇒⇒ 自己刚写的那一下是**应用自己的** ✓ ⇒⇒ 别的是用户的 ✓ ⇒⇒ ⇒④ */
-  originOf(top: number): ScrollOrigin;
-  /** **记下这次放置** ✓ ⇒⇒ ⇒④ */
-  notePlacement(top: number): void;
-}
-
-/**
- * **造一个滚动位置的主人** ✓ ⇒⇒ ⇒④
- *
- * **它只记一件事** ✓ ⇒⇒ 自己刚写下、还没被浏览器回报的那一次位置 ✓ ⇒⇒ ⇒④
- * ⇒⇒ 别的位置一概不留 ⇒⇒ ⇒④（总体设计 §4.3.4「面板不保留更早的位置」✓）⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 比位置来猜"用户动过没有"就是拿旧位置当新位置 ⇒⇒ ⇒④
- */
-export function createScrollOwner(): ScrollOwner {
-  let placement: number | null = null;
-  return {
-    originOf(top: number): ScrollOrigin {
-      const mine = placement !== null && Math.abs(placement - top) < 1;
-      placement = null;
-      return mine ? 'app' : 'user';
-    },
-    notePlacement(top: number): void {
-      placement = top;
-    },
-  };
-}
-
-/** **读锚点** ✓ ⇒⇒ 没有就是没有 ✓ ⇒⇒ ⇒④ */
-export function editorAnchor(editor: HTMLTextAreaElement): SourceAnchor | undefined {
-  return anchors.get(editor);
-}
-
-/** **写锚点** ✓ ⇒⇒ 谁挪了滚动谁写 ✓ ⇒⇒ ⇒④ */
-export function setEditorAnchor(editor: HTMLTextAreaElement, anchor: SourceAnchor): void {
-  anchors.set(editor, anchor);
-}
-
-/** **换文档时锚点作废** ✓ ⇒⇒ 新文档的位置由应用给 ✓ ⇒⇒ ⇒④ */
-export function clearEditorAnchor(editor: HTMLTextAreaElement): void {
-  anchors.delete(editor);
-}
 let layoutVersion = 0;
 const composingEditors = new WeakSet<HTMLTextAreaElement>();
 export function setEditorComposing(editor: HTMLTextAreaElement, active: boolean): void {
@@ -187,8 +131,7 @@ export function editorGeometry(editor: HTMLTextAreaElement): EditorGeometry {
     editor.wrap === 'off'
       ? Array.from({length: count}, () => lineHeight)
       : wrappedHeights(editor, style, editor.value.split('\n'), lineHeight);
-  // A new generation may restore an equivalent layout by its lossless logical anchor.
-  const geometry = {...sourceLayout(heights, paddingTop, key + '#' + ++layoutVersion), lineHeight};
+  const geometry = {...sourceLayout(heights, paddingTop), lineHeight};
   layouts.set(editor, {value: editor.value, key, geometry});
   return geometry;
 }
@@ -272,19 +215,6 @@ export function previewBlockAtTop(
   }
   return containing ?? earliest;
 }
-/**
- * 应用自己造成的一次放置。
- *
- * `top` 是应用设的位置，浏览器会原样报回来 ⇒ 判身份是等值比较，不是猜测。
- * `line` 是这次放置对应哪一行（内容坐标），是同步的落点。
- */
-export interface ScrollPlacement {
-  top: number;
-  line: number | null;
-  /** **放下它时，这个面板的用户动作序号** ✓ ⇒ ⇒ ⇒④ */
-  userAction?: number;
-}
-
 /**
  * **预览侧的块** ⇒ ⇒ 按起始行排序 ⇒ ⇒ 同一段源码被分页切开时合成一块 ⇒ ⇒
  *

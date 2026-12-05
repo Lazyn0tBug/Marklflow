@@ -14,7 +14,11 @@
  * 两者都 ready 才响应预览上的输入 ⇒⇒ 不 ready 期间预览上的输入不追认 ⇒⇒ ⇒④（`INV-SYNC-17`）
  * ⇒⇒ 编辑器上的输入在任何时候都记进事实 ⇒⇒ 那就是当前状态，不会丢 ⇒⇒ ready 后预览按事实对齐 ⇒⇒ ⇒④
  *
- * **帧末结算** ⇒⇒ `dispatch` 只记标记，`settle` 在帧末做一次 ⇒⇒ 同一帧的多次滚动合并 ⇒⇒ ⇒④（`INV-SYNC-6`）
+ * **帧末结算** ⇒⇒ `settle` 在帧末做一次 ⇒⇒ 同一帧的多次滚动合并 ⇒⇒ ⇒④（`INV-SYNC-6` ✓）
+ *
+ * **触发时测量，帧末放置** ⇒⇒ 事实记的是读者那一刻的位置 ⇒⇒ ⇒④（`INV-SYNC-15` ✓）
+ * ⇒⇒ 布局一变浏览器会把光标滚回来 ⇒⇒ 留到帧末再量 ⇒⇒ 量到的是浏览器改过的位置 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 读者的滚动就此被撤掉 ⇒⇒ ⇒④
  *
  * **不归它管** ⇒⇒ 输入是否冲突、输入视图是谁（门限的事，这里只收已经筛过的事件）⇒⇒
  * 内容是否同步（应用按内容身份判定）⇒⇒ 大纲的显式选中 ⇒⇒ ⇒④
@@ -60,8 +64,12 @@ export interface EditorMeasure {
  * **视图提供的端口** ⇒⇒ 只有测量与放置 ⇒⇒ 视图不提交位置 ⇒⇒ ⇒④
  */
 export interface ViewSyncPorts {
-  /** 量编辑器：视口顶部的行与行内偏移、视口中心所属章节 ⇒⇒ */
-  measureEditor(): EditorMeasure;
+  /**
+   * 量编辑器：视口顶部的行与行内偏移、视口中心所属章节 ⇒⇒
+   *
+   * **编辑器没有挂载时给 `null`** ⇒⇒ 那一栏没有视口可量 ⇒⇒ 事实不因此被改写 ⇒⇒ ⇒④
+   */
+  measureEditor(): EditorMeasure | null;
   /** 量预览：视口顶部所落的块 ⇒⇒ 不可测（隐藏、未挂载）时为 `null` ⇒⇒ */
   measurePreview(): TruthBlock | null;
   /** 放编辑器：把第 line 行、行内 pixel 处放到视口顶部（pixel 由编辑器夹到当前行高以内）⇒⇒ */
@@ -103,9 +111,11 @@ export interface SettleResult {
 }
 
 export interface ViewSync {
-  /** **记下一个事件** ⇒⇒ 不测量、不放置 ⇒⇒ ⇒④ */
+  /**
+   * **记下一个事件** ⇒⇒ 触发时经端口测量，写进事实 ⇒⇒ 不放置 ⇒⇒ ⇒④（`INV-SYNC-15` ✓）
+   */
   dispatch(event: SyncEvent): void;
-  /** **帧末结算** ⇒⇒ 测量、写事实、放置 ⇒⇒ ⇒④ */
+  /** **帧末结算** ⇒⇒ 只做放置 ⇒⇒ ⇒④ */
   settle(): SettleResult;
   /** **内容同步与位置同步都 ready 吗** ⇒⇒ ⇒④ */
   ready(): boolean;
@@ -115,16 +125,24 @@ export interface ViewSync {
 
 /** **这一帧攒下的标记** ⇒⇒ 只记发生了什么，不记位置 ⇒⇒ ⇒④ */
 interface Pending {
-  editorInput: boolean;
-  previewScrolled: boolean;
+  /** **内容变了** ⇒⇒ 编辑器的位置就是当前状态 ⇒⇒ ⇒④ */
+  edited: boolean;
+  /**
+   * **本帧最后一次滚动来自哪一栏** ⇒⇒ 帧末写的是**最后一条用户意图** ⇒⇒ ⇒④
+   *
+   * **为什么只留最后一个** ⇒⇒ 同一拍里用户先滚编辑器再滚预览 ⇒⇒ ⇒④
+   * ⇒⇒ 先处理的那条会写出去 ⇒⇒ 后一条的用户滚动就被抹掉 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 留下哪一个 ⇒⇒ 留下的那个是**后到的** ⇒⇒ ⇒④
+   */
+  scrollView: SyncView | null;
   navigated: boolean;
   editorReshaped: boolean;
   switched: boolean;
 }
 
 const nothing = (): Pending => ({
-  editorInput: false,
-  previewScrolled: false,
+  edited: false,
+  scrollView: null,
   navigated: false,
   editorReshaped: false,
   switched: false,
@@ -140,17 +158,29 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
     contentSynced = false,
     /** **欠着一次预览放置** ⇒⇒ 欠着时位置同步不 ready ⇒⇒ ⇒④ */
     previewOwed = false,
-    syncEnabled = true;
+    syncEnabled = true,
+    /** **事实里的章节变了没有** ⇒⇒ 变了才报给大纲 ⇒⇒ ⇒④ */
+    chapterChanged = false;
 
   const read = (id: string): Truth => truths.get(id) ?? origin(id);
   const write = (patch: Partial<Omit<Truth, 'docId'>>) => {
     if (docId === null) return;
     truths.set(docId, {...read(docId), ...patch});
   };
-  /** **量编辑器，写进事实** ⇒⇒ ⇒④ */
+  /**
+   * **量编辑器，写进事实** ⇒⇒ ⇒④
+   *
+   * **量不到就不写** ⇒⇒ 编辑器没挂载时没有视口 ⇒⇒ 事实停在原处 ⇒⇒ ⇒④
+   *
+   * **章节变了就记下** ⇒⇒ 大纲据此重算当前章节 ⇒⇒ ⇒④
+   */
   const recordEditor = () => {
+    if (docId === null) return;
     const measured = ports.measureEditor();
+    if (!measured) return;
+    const before = read(docId).chapter;
     write({line: measured.line, pixel: measured.pixel, chapter: measured.chapter});
+    if (measured.chapter !== before) chapterChanged = true;
   };
   const isReady = () => contentSynced && !previewOwed;
 
@@ -158,15 +188,39 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
     dispatch(event: SyncEvent): void {
       switch (event.type) {
         case 'scrolled':
-          if (event.view === 'editor') pending.editorInput = true;
-          else pending.previewScrolled = true;
+          /**
+           * **触发时就量** ⇒⇒ 事实记的是读者那一刻的位置 ⇒⇒ ⇒④（`INV-SYNC-15` ✓）
+           *
+           * **为什么不留到帧末** ⇒⇒ 布局一变浏览器会把光标滚回来 ⇒⇒ ⇒④
+           * ⇒⇒ 帧末再量 ⇒⇒ 量到的是浏览器改过的位置 ⇒⇒ 读者的滚动就此被撤掉 ⇒⇒ ⇒④
+           */
+          if (event.view === 'editor') {
+            /**
+             * **编辑器上的输入任何时候都记进事实** ⇒⇒ 不 ready 时也不丢 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
+             *
+             * **后到的覆盖先到的** ⇒⇒ 帧末写的是最后一条用户意图 ⇒⇒ ⇒④
+             */
+            pending.scrollView = 'editor';
+            recordEditor();
+            return;
+          }
+          /**
+           * **预览上的输入只在 ready 时算数** ⇒⇒ 不追认 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
+           *
+           * **同步关着时预览自己待着** ⇒⇒ 编辑器不跟 ⇒⇒ ⇒④（`INV-SYNC-18` ✓）
+           */
+          if (!isReady() || !syncEnabled) return;
+          const block = ports.measurePreview();
+          if (!block) return;
+          pending.scrollView = 'preview';
+          write({block});
           return;
         case 'edited':
           /**
            * **编辑就是编辑器上的输入** ⇒⇒ 并且内容一变，预览那份产物就不再是当前内容 ⇒⇒
            * 这里直接认定内容同步不成立 ⇒⇒ 不等应用下一次告知 ⇒⇒ 堵住"新行号去旧块表里找块"那一帧 ⇒⇒ ⇒④
            */
-          pending.editorInput = true;
+          pending.edited = true;
           contentSynced = false;
           write({block: null});
           return;
@@ -207,9 +261,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
       const marks = pending;
       pending = nothing();
       if (docId === null) return {placed: [], chapterChanged: false};
-      const before = read(docId).chapter,
-        wasReady = isReady(),
-        placed = new Set<SyncView>();
+      const placed = new Set<SyncView>();
 
       if (marks.switched) {
         // **切回文档 ⇒⇒ 编辑器按事实放置，再量一次** ⇒⇒ 位置取自实际排布 ⇒⇒ ⇒④
@@ -223,24 +275,41 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
         recordEditor();
         previewOwed = true;
       }
-      if (marks.editorInput) {
-        // **编辑器上的输入任何时候都记进事实** ⇒⇒ 不 ready 时也不丢 ⇒⇒ ⇒④
+      if (marks.edited) {
+        /**
+         * **编辑就是编辑器上的输入** ⇒⇒ 编辑器的位置就是当前状态 ⇒⇒ ⇒④
+         */
         recordEditor();
         previewOwed = true;
-      } else if (marks.previewScrolled && syncEnabled && wasReady) {
+      } else if (marks.scrollView === 'editor') {
         /**
-         * **用户滚动预览** ⇒⇒ 量预览的块 ⇒⇒ 编辑器放到块起始行 ⇒⇒ 再量编辑器 ⇒⇒ ⇒④
+         * **编辑器上的输入** ⇒⇒ 事实在触发时已经写好 ⇒⇒ 这里只欠一次预览对齐 ⇒⇒ ⇒④
+         */
+        previewOwed = true;
+      } else if (marks.scrollView === 'preview') {
+        /**
+         * **用户滚动预览** ⇒⇒ 块在触发时已经量好 ⇒⇒ 编辑器放到块起始行 ⇒⇒ 再量编辑器 ⇒⇒ ⇒④
          * ⇒⇒ 预览是用户手里那一栏 ⇒⇒ 不把它再对齐回块顶 ⇒⇒ ⇒④
          */
-        const block = ports.measurePreview();
+        const block = read(docId).block;
         if (block) {
-          write({block});
+          /**
+           * **逻辑位置跟着块走** ⇒⇒ 编辑器不在场时事实也记着这一行 ⇒⇒ ⇒④
+           *
+           * **为什么** ⇒⇒ 编辑器回来时按事实放 ⇒⇒ 事实不能停在别人的位置上 ⇒⇒ ⇒④
+           */
+          write({line: block.start, pixel: 0});
           ports.placeEditor(block.start, 0);
           placed.add('editor');
           recordEditor();
         }
       }
-      if (marks.editorReshaped && !marks.editorInput && !marks.switched) {
+      if (
+        marks.editorReshaped &&
+        marks.scrollView !== 'editor' &&
+        !marks.edited &&
+        !marks.switched
+      ) {
         /**
          * **编辑器自己的几何变了** ⇒⇒ 按事实的 line + pixel 放回 ⇒⇒ 事实的行不变 ⇒⇒ 只重量章节 ⇒⇒ ⇒④（`INV-SYNC-13`）
          * ⇒⇒ 同一帧里用户在操作编辑器时不做 ⇒⇒ 用户的输入就是位置 ⇒⇒ ⇒④
@@ -248,7 +317,16 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
         const truth = read(docId);
         ports.placeEditor(truth.line, truth.pixel);
         placed.add('editor');
-        write({chapter: ports.measureEditor().chapter});
+        /**
+         * **只重量章节** ⇒⇒ 行与像素是事实给的，不重写 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+         *
+         * **量不到就不动它** ⇒⇒ 编辑器不在场 ⇒⇒ 章节无从重算 ⇒⇒ ⇒④
+         */
+        const measured = ports.measureEditor();
+        if (measured && measured.chapter !== read(docId).chapter) {
+          write({chapter: measured.chapter});
+          chapterChanged = true;
+        }
       }
       if (previewOwed && syncEnabled && contentSynced) {
         /**
@@ -263,7 +341,14 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
           placed.add('preview');
         }
       }
-      return {placed: [...placed], chapterChanged: read(docId).chapter !== before};
+      /**
+       * **章节变了才报** ⇒⇒ 大纲据此重算当前章节 ⇒⇒ ⇒④（`INV-SYNC-9` ✓）
+       *
+       * **报的是这一轮攒下的** ⇒⇒ 触发时的写入也算在内 ⇒⇒ ⇒④
+       */
+      const changed = chapterChanged;
+      chapterChanged = false;
+      return {placed: [...placed], chapterChanged: changed};
     },
 
     ready: isReady,

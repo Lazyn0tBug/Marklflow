@@ -6,27 +6,20 @@
 
 import React, {useRef, useLayoutEffect, useImperativeHandle, useState} from 'react';
 import {
-  clearEditorAnchor,
-  createScrollOwner,
   editorAlignedLineAt,
-  editorAnchor,
   editorGeometry,
   invalidateEditorGeometry,
-  setEditorAnchor,
   setEditorComposing,
-  sourceAnchorAt,
-  sourceAnchorTop,
   type EditorGeometry,
   type ScrollHandle,
 } from '../workspace/sourceScroll';
 import {measureAt, placementTop} from '../../core/model/sourceLayout';
 import {generateMarkdownTable} from '../../core/parse/markdown';
-import type {ScrollOrigin} from '../../application/sync/positionTruth';
 
 /**
  * **编辑器对外的把手** ✓ ⇒⇒ 应用要挪编辑器时用它 ✓ ⇒⇒ ⇒④
  *
- * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒ 同时更新锚点 ✓ ⇒⇒ ⇒④
+ * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒ ⇒④
  * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒ ⇒④
  */
 export interface EditorHandle extends ScrollHandle {
@@ -50,12 +43,22 @@ interface EditorProps {
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   handleRef?: React.RefObject<EditorHandle | null>;
   /**
-   * **这次滚动是谁的，以及用户在看第几行** ✓ ⇒⇒ ⇒④
+   * **视口动了** ✓ ⇒⇒ 只说"我变了"，不带位置 ⇒⇒ ⇒④
    *
-   * **回报的是行，不是像素** ✓ ⇒⇒ 换算是编辑器自己的事 ✓ ⇒⇒ ⇒④
-   * **line** ✓ ⇒⇒ 视口顶部对着的那一行 ✓ ⇒⇒ **center** ✓ ⇒⇒ 视口中心对着的那一行 ✓ ⇒⇒ ⇒④
+   * **为什么不再报来源** ✓ ⇒⇒ 位置同步只认输入视图上的视口变化 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
+   * ⇒⇒ ⇒⇒ 来源由门限判断 ⇒⇒ 面板不必再记账 ⇒⇒ ⇒④
    */
-  onScroll?: (report: {origin: ScrollOrigin; line: number; center: number}) => void;
+  onScroll?: () => void;
+  /**
+   * **事实里的位置** ✓ ⇒⇒ 几何变了按它重新放置自己 ✓ ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   *
+   * **要的是当下的那份** ✓ ⇒⇒ 事实随时在变 ⇒⇒ ⇒④
+   */
+  fact?: () => {line: number; pixel: number} | undefined;
+  /**
+   * **自己的几何变了** ✓ ⇒⇒ 事实要重新量一次章节 ⇒⇒ ⇒④（`INV-SYNC-9` ✓）
+   */
+  onGeometryChange?: () => void;
   /**
    * **合成开始/结束** ✓ ⇒⇒ 应用据此判断输入与滚动是否撞上 ✓ ⇒⇒ ⇒④
    *
@@ -76,6 +79,8 @@ export const Editor: React.FC<EditorProps> = ({
   handleRef,
   onScroll,
   onComposition,
+  fact,
+  onGeometryChange,
   maxWidth = 1024,
 }) => {
   const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -84,16 +89,12 @@ export const Editor: React.FC<EditorProps> = ({
 
   const composing = useRef(false);
   const [composition, setComposition] = useState<string | null>(null);
-  const directScroll = useRef(false);
   const refreshLayout = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const editor = activeTextareaRef.current;
     setComposition(null);
-    // **换文档 ⇒ ⇒ 锚点作废** ✓ ⇒⇒ 新文档的位置由应用给 ✓ ⇒⇒ ⇒④
-    if (editor) clearEditorAnchor(editor);
     return () => {
       composing.current = false;
-      directScroll.current = false;
       if (editor) setEditorComposing(editor, false);
     };
   }, [sessionId, activeTextareaRef]);
@@ -108,7 +109,6 @@ export const Editor: React.FC<EditorProps> = ({
     const update = () => {
       frame = undefined;
       if (composing.current) return;
-      directScroll.current = false;
       const previous = lastLayout.current,
         geometry = editorGeometry(textarea);
       const style = getComputedStyle(textarea);
@@ -118,27 +118,24 @@ export const Editor: React.FC<EditorProps> = ({
       if (previous?.sessionId === sessionId && previous?.geometry === geometry) return;
       if (previous?.sessionId === sessionId && previous?.value === value) {
         /*
-         * **按锚点还原** ✓ ⇒ ⇒ 还原的是逻辑位置 ✓ ⇒ ⇒ 换算成新几何下的像素 ✓ ⇒ ⇒ ⇒④
+         * **按事实还原** ✓ ⇒ ⇒ 还原的是逻辑位置 ✓ ⇒ ⇒ 换算成新几何下的像素 ✓ ⇒ ⇒ ⇒④
          *
-         * **锚点是模块里的那一份** ✓ ⇒ ⇒ 用户滚动与应用放置都写它 ✓ ⇒ ⇒ 这里读到的
-         * ⇒ ⇒ 一定是**当前该在的地方** ✓ ⇒ ⇒ ⇒④
+         * **事实是上层给的** ✓ ⇒ ⇒ 编辑器只管自己的滚动位置 ✓ ⇒ ⇒ ⇒④（`INV-SYNC-13` ✓）
          */
-        const anchor = editorAnchor(textarea);
-        if (anchor) {
-          // **这一下也是程序写的** ✓ ⇒⇒ 不是用户又滚了一次 ✓ ⇒⇒ ⇒④
-          const restored = sourceAnchorTop(anchor, geometry);
+        const position = fact?.();
+        if (position) {
+          const restored = placementTop(position.line, position.pixel, geometry);
           textarea.scrollTop = restored;
-          /**
-           * **记下浏览器真正取到的那个值** ✓ ⇒⇒ 浏览器会夹住 ⇒⇒ 记夹住的那个 ⇒⇒ ⇒④
-           *
-           * **为什么不能记自己写下去的那个** ✓ ⇒⇒ 夹住以后两者对不上 ⇒⇒ ⇒④
-           * ⇒⇒ ⇒⇒ 对不上就被判成读者的滚动 ⇒⇒ 程序自己的落位成了新意图 ⇒⇒ ⇒④
-           */
-          owner.notePlacement(textarea.scrollTop);
           // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
           gutter.scrollTop = textarea.scrollTop;
         }
       }
+      /**
+       * **几何变了 ⇒ ⇒ 事实要重新量一次** ✓ ⇒⇒ 视口高度变了中心就变 ⇒⇒ 章节会跟着变 ⇒⇒ ⇒④
+       *
+       * **报的是"我变了"，不是位置** ✓ ⇒⇒ 位置由事实自己量 ⇒⇒ ⇒④（`INV-SYNC-15` ✓）
+       */
+      onGeometryChange?.();
       lastLayout.current = {
         value,
         geometry,
@@ -179,17 +176,11 @@ export const Editor: React.FC<EditorProps> = ({
   const lines = value.split('\n');
   const lineCount = lines.length;
 
-  const markScrollIntent = () => {
-    directScroll.current = true;
+  /** **量一次排布** ✓ ⇒⇒ 输入之后按最新的一行量 ⇒⇒ ⇒④ */
+  const measureLayout = () => {
     refreshLayout.current();
   };
 
-  /*
-   * **应用放下的那一次滚动** ✓ ⇒⇒ 下一次滚动事件是**应用自己的** ✓ ⇒⇒ ⇒④
-   *
-   * **为什么记在这里** ✓ ⇒⇒ 只有组件知道自己写没写过 ✓ ⇒⇒ 应用不用比对位置来猜 ✓ ⇒⇒ ⇒④
-   */
-  const owner = useRef(createScrollOwner()).current;
   useImperativeHandle(
     handleRef,
     () => ({
@@ -220,9 +211,6 @@ export const Editor: React.FC<EditorProps> = ({
         const geometry = editorGeometry(textarea);
         textarea.scrollTop = placementTop(line, pixel, geometry);
         const landed = textarea.scrollTop;
-        // **锚点跟着这次放置走** ✓ ⇒⇒ 谁挪了滚动谁改它 ✓ ⇒⇒ ⇒④
-        setEditorAnchor(textarea, sourceAnchorAt(landed, geometry));
-        owner.notePlacement(landed);
         // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
         if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
       },
@@ -238,9 +226,6 @@ export const Editor: React.FC<EditorProps> = ({
          * ⇒⇒ ⇒④ 记下的与回报的是同一个 ⇒⇒ 判身份是等值比较 ⇒⇒ ⇒④
          */
         const landed = textarea.scrollTop;
-        // **锚点跟着这次放置走** ✓ ⇒⇒ 谁挪了滚动谁改它 ✓ ⇒⇒ ⇒④
-        setEditorAnchor(textarea, sourceAnchorAt(landed, geometry));
-        owner.notePlacement(landed);
         // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
         if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
       },
@@ -258,26 +243,25 @@ export const Editor: React.FC<EditorProps> = ({
     const textarea = activeTextareaRef.current;
     if (textarea && lineNumbersRef.current) {
       if (composing.current) return;
-      /*
-       * **这次滚动是谁的** ✓ ⇒⇒ 自己写的那一下 ⇒⇒ 程序写的 ✓ ⇒⇒ 不作同步源 ✓ ⇒⇒ ⇒④
-       * **别的一律算用户的** ✓ ⇒⇒ 拖滚动条、滚轮、键盘都算 ✓ ⇒⇒ ⇒④
-       */
-      const origin: ScrollOrigin = owner.originOf(textarea.scrollTop);
       const geometry = editorGeometry(textarea),
         layout = lastLayout.current;
-      const line = editorAlignedLineAt(textarea.scrollTop, geometry);
-      const center = editorAlignedLineAt(textarea.scrollTop + textarea.clientHeight / 2, geometry);
       if (layout && layout.geometry !== geometry) {
-        if (directScroll.current) {
-          setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));
-          onScroll?.({origin, line, center});
-        }
+        /**
+         * **几何变了 ⇒ ⇒ 排布要重算** ✓ ⇒⇒ ⇒④
+         *
+         * **为什么还要往下报** ⇒⇒ 这一次滚动可能是读者的 ⇒⇒ 几何重算会把位置还回去 ⇒⇒ ⇒④
+         * ⇒⇒ ⇒⇒ 不报 ⇒⇒ 事实停在旧位置 ⇒⇒ 还原按旧位置走 ⇒⇒ 读者的滚动被撤掉 ⇒⇒ ⇒④
+         */
         refreshLayout.current();
-        return;
       }
-      if (layout) setEditorAnchor(textarea, sourceAnchorAt(textarea.scrollTop, geometry));
+      // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
       lineNumbersRef.current.scrollTop = textarea.scrollTop;
-      if (onScroll) onScroll({origin, line, center});
+      /**
+       * **视口动了就说一声** ✓ ⇒⇒ 不带位置 ⇒⇒ ⇒④（`INV-SYNC-15` ✓）
+       *
+       * **报不报算数由上层定** ⇒⇒ 上层按输入视图判断 ⇒⇒ 这里不猜 ⇒⇒ ⇒④
+       */
+      onScroll?.();
     }
   };
 
@@ -303,7 +287,7 @@ export const Editor: React.FC<EditorProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (composing.current || e.nativeEvent.isComposing) return;
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key))
-      markScrollIntent();
+      measureLayout();
     // 快捷键支持: Ctrl/Cmd + B, Ctrl/Cmd + I, Ctrl/Cmd + Z
     if ((e.ctrlKey || e.metaKey) && (e.key === 'Home' || e.key === 'End')) {
       e.preventDefault();
@@ -378,10 +362,10 @@ export const Editor: React.FC<EditorProps> = ({
             }}
             onKeyDown={handleKeyDown}
             onScroll={handleScroll}
-            onWheel={markScrollIntent}
-            onPointerDown={markScrollIntent}
+            onWheel={measureLayout}
+            onPointerDown={measureLayout}
             onPointerMove={(event) => {
-              if (event.buttons === 1) markScrollIntent();
+              if (event.buttons === 1) measureLayout();
             }}
             wrap={softWrap ? 'soft' : 'off'}
             style={{

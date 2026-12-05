@@ -10,8 +10,6 @@ import {
   setEditorComposing,
 } from '../../src/components/workspace/sourceScroll';
 import {
-  sourceAnchorAt,
-  sourceAnchorTop,
   sourceLayout,
   sourceLineAt,
   sourceLineIndexAt,
@@ -35,7 +33,7 @@ it('resolves empty block maps safely', () => {
   expect(previewBlockAtTop([], 10)).toBeUndefined();
 });
 it('counts the editor line by containment, without a pixel tolerance', () => {
-  const geometry = sourceLayout([24, 48, 30], 12, 'grid');
+  const geometry = sourceLayout([24, 48, 30], 12);
   expect(sourceLineIndexAt(12, geometry)).toBe(1);
   expect(sourceLineIndexAt(35, geometry)).toBe(1);
   expect(sourceLineIndexAt(36, geometry)).toBe(2);
@@ -161,30 +159,20 @@ it('measures wrapped logical rows from safe text and reuses the result until lay
   expect([...document.body.querySelectorAll('[aria-hidden="true"]')]).toHaveLength(0);
   vi.restoreAllMocks();
 });
-it('maps variable logical line heights monotonically and preserves within-line anchors', () => {
-  const geometry = sourceLayout([24, 48, 30, 18], 12, 'variable');
+it('maps variable logical line heights monotonically', () => {
+  const geometry = sourceLayout([24, 48, 30, 18], 12);
   expect([1, 2, 3, 4, 5].map((line) => sourceTopAt(line, geometry))).toEqual([
     12, 36, 84, 114, 132,
   ]);
   for (const top of [12, 18, 35.5, 36, 61, 83.9, 84, 113, 131.5])
     expect(sourceTopAt(sourceLineAt(top, geometry), geometry)).toBeCloseTo(top, 6);
-  const anchor = sourceAnchorAt(68, geometry);
-  expect(anchor).toEqual({line: 2, offset: 32, layoutKey: 'variable'});
-  const resized = sourceLayout([24, 60, 30, 18], 12, 'resized');
-  // **几何变了 ⇒ ⇒ 旧像素偏移失去意义 ⇒ ⇒ 只按行重建** ⇒ ⇒ ⇒④
-  expect(sourceAnchorTop(anchor, resized)).toBe(sourceTopAt(2, resized));
-  expect(sourceAnchorTop({line: 2, offset: 1000}, resized)).toBeLessThan(sourceTopAt(3, resized));
 });
-it('clamps source anchors at document boundaries and rejects invalid row geometry', () => {
-  const geometry = sourceLayout([24, 36], 8, 'two-lines');
+it('clamps source lines at document boundaries and rejects invalid row geometry', () => {
+  const geometry = sourceLayout([24, 36], 8);
   expect(sourceLineAt(-50, geometry)).toBe(1);
   expect(sourceLineAt(1000, geometry)).toBe(3);
-  expect(sourceAnchorAt(1000, geometry).offset).toBeLessThan(36);
-  expect(sourceAnchorAt(1000, geometry).offset).toBeGreaterThanOrEqual(0);
-  expect(sourceAnchorTop(sourceAnchorAt(0, geometry), geometry)).toBe(0);
-  expect(sourceAnchorTop({line: 99, offset: 0}, geometry)).toBe(32);
-  expect(() => sourceLayout([], 0, 'empty')).toThrow();
-  expect(() => sourceLayout([24, 0], 0, 'zero')).toThrow();
+  expect(() => sourceLayout([], 0)).toThrow();
+  expect(() => sourceLayout([24, 0], 0)).toThrow();
 });
 function fixture(html: string) {
   const view = document.createElement('div');
