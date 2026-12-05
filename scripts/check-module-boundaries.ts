@@ -130,7 +130,9 @@ export function checkModuleSource(file: string, source: string, root = process.c
             ].includes(target))
         ) &&
         !(exportPure && (target.startsWith(exportRoot) || target === categoryRoot)) &&
-        !(taskPure && target.startsWith(taskRoot))
+        !(taskPure && target.startsWith(taskRoot)) &&
+        // **输入门限那一层可以引同层** ⇒⇒ 门限的词汇（视图、输入）就在那儿 ⇒⇒ ⇒④
+        !(inputPure && target.startsWith(inputRoot))
       )
         failures.push('pure module cannot import ' + name);
     } else if (

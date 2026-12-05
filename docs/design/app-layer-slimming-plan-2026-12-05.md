@@ -83,12 +83,17 @@
 | 目标     | 浏览器事件 → 门限这段接线搬出 App ⇒⇒ 门限本身已经是好模块（纯 ＋ 26 条单测 ✓）⇒⇒ ⇒④                                                                                                                                             |
 | 改动面   | 事件监听、视图映射 `viewOf`、冲突 → 打断对话框 ⇒⇒ 全部搬走 ⇒⇒ 行为不变 ⇒⇒ ⇒④                                                                                                                                                    |
 | 新文件   | `src/presentation/workbench/useInputGate.ts`（React 生命周期）＋ `src/application/input/viewOf.ts`（纯：事件落点 → 视图）＋ `src/application/input/toGateInput.ts`（纯：浏览器事件的字段 → 门限输入，入参用结构类型，不引 DOM） |
-| 改的文件 | `src/App.tsx` ⇒⇒ 纯模块落在已有的纯目录 `src/application/input/` ⇒⇒ 边界脚本不用改                                                                                                                                              |
+| 改的文件 | `src/App.tsx` ⇒⇒ 纯模块落在已有的纯目录 `src/application/input/` ⇒⇒ **边界脚本要改一处**（见下）                                                                                                                                |
 | 验收     | `viewOf`、`toGateInput` 单测 ✓；`check:sync` ✓；全量端到端 ✓；**diff 中搬移的部分逐行只有位置变了** ✓                                                                                                                           |
 | 依赖     | U1（无强依赖，可并行）                                                                                                                                                                                                          |
 | 风险     | hook 参数变多 ⇒⇒ hook 自己长成新的 App ⇒⇒ 护栏：一个 hook 只管一件事；参数超过六个就是缝选错了 ⇒⇒ ⇒④                                                                                                                            |
 
 ⇒⇒ **纯的那部分单独成模块** ⇒⇒ `viewOf` 是纯函数 ⇒⇒ 可以单测 ⇒⇒ 事件监听是 React 的 ⇒⇒ 进 hook ⇒⇒ ⇒④
+
+⇒⇒ **边界脚本要改一处** ⇒⇒ `application/input/` 这一层原先**不能引同层**（`task`/`export`/`session` 都可以 ⇒⇒ `input` 是例外中的例外 ⇒⇒ ⇒④）
+⇒⇒ ⇒⇒ 而这两个纯模块要引门限的词汇（`GateView`）⇒⇒ ⇒④ ⇒⇒ ⇒⇒ 所以给 input 层补一条与 `task` 同形的例外 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **这与计划里"边界脚本不用改"不符** ⇒⇒ 计划那句假设落点能看见门限 ⇒⇒ 实际不能 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **判据** ⇒⇒ 纯模块之间共享**词汇**（类型）⇒⇒ 是允许的 ⇒⇒ `workspace`/`session`/`export`/`task` 都是这样 ⇒⇒ ⇒④
 
 ### U3 位置同步接线（含预览的接线）
 
