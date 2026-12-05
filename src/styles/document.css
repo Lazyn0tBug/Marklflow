@@ -239,8 +239,3 @@
 .mf-doc .mf-diagram {
   overscroll-behavior-inline: contain;
 }
-.mf-doc .mf-code,
-.mf-doc .mf-diagram,
-.mf-doc .mf-math {
-  overflow-anchor: auto;
-}
