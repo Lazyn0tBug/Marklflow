@@ -845,3 +845,207 @@ test('applies an outline jump selected while the replacement artifact is pending
     .poll(() => page.locator('[data-view=html] > .mf-view').evaluate((el) => el.scrollTop))
     .toBeGreaterThan(500);
 });
+
+/**
+ * **U4 判别用例** ✓ ⇒⇒ 在**旧代码**上跑一遍记红绿 ⇒⇒ 计划 §六 U4、§九 判别表 ✓ ⇒⇒ ⇒④
+ *
+ * **它们测的是新规则** ⇒⇒ 旧代码按旧前提 ⇒⇒ 预期红 ⇒⇒ ⇒④
+ * ⇒⇒ 预期红而实际绿的 ⇒⇒ 用例没有判别力 ⇒⇒ 改用例 ⇒⇒ 不进 U5 ⇒⇒ ⇒④
+ */
+
+/** **预览视口顶所在的那一块** ✓ ⇒⇒ 只取叶子块（与应用的块表同一条规则）⇒⇒ ⇒④ */
+async function previewTopBlock(page: Page) {
+  return page.locator('[data-view=html] > .mf-view').evaluate((view: HTMLElement) => {
+    const top = view.getBoundingClientRect().top;
+    for (const el of view.querySelectorAll<HTMLElement>('[data-line]')) {
+      if (el.querySelector('[data-line]')) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > top + 1) return Number(el.dataset.line);
+    }
+    return null;
+  });
+}
+
+/** **预览那一块覆盖到哪一行** ✓ ⇒⇒ ⇒④ */
+async function previewTopBlockEnd(page: Page) {
+  return page.locator('[data-view=html] > .mf-view').evaluate((view: HTMLElement) => {
+    const top = view.getBoundingClientRect().top;
+    for (const el of view.querySelectorAll<HTMLElement>('[data-line]')) {
+      if (el.querySelector('[data-line]')) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > top + 1) return Number(el.dataset.sourceEnd ?? el.dataset.line);
+    }
+    return null;
+  });
+}
+
+/** **编辑器视口中心落在第几行** ✓ ⇒⇒ 与大纲判章节的参照点同一个 ⇒⇒ ⇒④ */
+async function editorCentreLine(page: Page) {
+  return page.locator('textarea').evaluate((el: HTMLTextAreaElement) => {
+    const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
+      rows = [...gutter.children] as HTMLElement[];
+    const centre = el.getBoundingClientRect().top + el.clientHeight / 2;
+    for (let i = 0; i < rows.length; i++) {
+      const rect = rows[i]!.getBoundingClientRect();
+      if (centre < rect.bottom || i === rows.length - 1) return i + 1;
+    }
+    return 1;
+  });
+}
+
+/** **把某一行放到编辑器视口的中心** ✓ ⇒⇒ 行号列量行盒的位置 ⇒⇒ ⇒④ */
+async function centreAt(page: Page, line: number) {
+  const editor = page.locator('textarea');
+  await editor.dispatchEvent('pointerdown');
+  await editor.evaluate((el: HTMLTextAreaElement, index) => {
+    const rows = [...el.parentElement!.querySelectorAll<HTMLElement>('[data-line-numbers] > div')];
+    const row = rows[index - 1];
+    if (!row) throw new Error('Missing gutter row ' + index);
+    const rect = row.getBoundingClientRect();
+    const centre = el.getBoundingClientRect().top + el.clientHeight / 2;
+    el.scrollTop += rect.top + rect.height / 2 - centre;
+  }, line);
+  await expect
+    .poll(async () => Math.abs((await editorCentreLine(page)) - line))
+    .toBeLessThanOrEqual(1);
+}
+
+/** **大纲里各章的标题与行号（应用自己的行号）** ✓ ⇒⇒ 章节边界以它为准 ⇒⇒ ⇒④ */
+async function outlineChapters(page: Page) {
+  const titles = await page
+    .locator('button[title]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? ''));
+  return titles
+    .map((title) => {
+      const matched = /^(.*) \(第 (\d+) 行\)$/.exec(title);
+      return matched ? {text: matched[1]!, line: Number(matched[2])} : null;
+    })
+    .filter((entry): entry is {text: string; line: number} => entry !== null);
+}
+
+/** **某一行属于哪一章** ✓ ⇒⇒ 章节边界取自大纲 ⇒⇒ ⇒④ */
+function chapterAt(line: number, chapters: readonly {text: string; line: number}[]): string {
+  let chapter = '';
+  for (const entry of chapters) if (entry.line <= line) chapter = entry.text;
+  return chapter;
+}
+
+/** **大纲当前章节的标题** ✓ ⇒⇒ ⇒④ */
+async function outlineChapter(page: Page) {
+  return (await page.locator('[aria-current=location]').getAttribute('title')) ?? '';
+}
+
+test('U4(a) a width change keeps both panes on the same source lines', async ({page}) => {
+  // **面板要宽过宽度上限** ⇒⇒ 改宽度上限才真的改到排布 ⇒⇒ ⇒④
+  await page.setViewportSize({width: 2000, height: 960});
+  await boot(page);
+  await editorAt(page, lineOf('Paragraph 4_5'));
+  const editorBefore = await editorLine(page),
+    previewBefore = await previewTopBlock(page);
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  await page.getByLabel('编辑器与 HTML 内容最大宽度').selectOption('800');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await expect.poll(async () => await editorLine(page)).toBeCloseTo(editorBefore, 1);
+  expect(await previewTopBlock(page)).toBe(previewBefore);
+});
+
+test('U4(b) a scroll the program wrote does not move the other pane', async ({page}) => {
+  await boot(page);
+  await editorAt(page, lineOf('Paragraph 4_5'));
+  const before = await editorLine(page);
+  // **不派任何输入** ⇒⇒ 直接写预览的滚动位置 ⇒⇒ ⇒④
+  await page.evaluate(() => {
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    if (!view) throw new Error('Missing reading view');
+    view.scrollTop += 400;
+  });
+  await page.waitForTimeout(400);
+  await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
+});
+
+test('U4(c) scrolling the preview while a key is held interrupts the reader', async ({page}) => {
+  await boot(page);
+  const editor = page.locator('textarea'),
+    view = page.locator('[data-view=html] > .mf-view');
+  await editor.click();
+  // **按着一个非修饰键** ⇒⇒ 键盘那一路在进行 ⇒⇒ ⇒④
+  await page.keyboard.down('ArrowDown');
+  const box = await view.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.wheel(0, 200);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
+  await page.keyboard.up('ArrowDown');
+});
+
+test('U4(d) clicking the outline while an IME composition is active interrupts the reader', async ({
+  page,
+}) => {
+  await boot(page);
+  const editor = page.locator('textarea');
+  await editor.click();
+  await editor.dispatchEvent('compositionstart');
+  await page.getByRole('button', {name: 'Section 5', exact: true}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
+  await editor.dispatchEvent('compositionend');
+});
+
+test('U4(e) the outline chapter follows the editor centre when the viewport height changes', async ({
+  page,
+}) => {
+  await boot(page);
+  const chapters = await outlineChapters(page);
+  const boundary = chapters.find((entry) => entry.text === 'Section 5')?.line;
+  expect(boundary).toBeDefined();
+  /*
+   * **视口一矮 ⇒⇒ 中心上移 ⇒⇒ 落点会跨过章节边界** ⇒⇒ ⇒④
+   * ⇒⇒ 上移多少行取决于行高与视口 ⇒⇒ 先量出来 ⇒⇒ 后面照它挑位置 ⇒⇒ ⇒④
+   */
+  await centreAt(page, boundary! + 2);
+  await page.setViewportSize({width: 1440, height: 500});
+  await page.waitForTimeout(300);
+  const delta = boundary! + 2 - (await editorCentreLine(page));
+  expect(delta).toBeGreaterThan(0);
+  await page.setViewportSize({width: 1440, height: 960});
+  await page.waitForTimeout(300);
+  /*
+   * **中心放在边界下移一半的地方** ⇒⇒ 一矮就退回上一章 ⇒⇒ 两边都留出余量 ⇒⇒ ⇒④
+   */
+  await centreAt(page, boundary! + Math.floor(delta / 2));
+  // **等应用把这一次滚动算完** ⇒⇒ 否则缩放抢在结算前面 ⇒⇒ ⇒④
+  await expect.poll(async () => await outlineChapter(page)).toContain('Section 5');
+  await page.waitForTimeout(500);
+  const centreBefore = await editorCentreLine(page);
+  expect(chapterAt(centreBefore, chapters)).toBe('Section 5');
+  await page.setViewportSize({width: 1440, height: 500});
+  await page.waitForTimeout(500);
+  const centreAfter = await editorCentreLine(page);
+  // **中心跨过了章节边界** ⇒⇒ 这一条才分得开"重算"与"停在旧值" ⇒⇒ ⇒④
+  expect(chapterAt(centreAfter, chapters)).toBe('Section 4');
+  await expect.poll(async () => await outlineChapter(page)).toContain('Section 4');
+});
+
+test('U4(f) with the sync off each pane keeps its own place, and turning it on aligns the preview', async ({
+  page,
+}) => {
+  await boot(page);
+  await editorAt(page, lineOf('Paragraph 4_5'));
+  const editorBefore = await editorLine(page);
+  await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
+  await expect(page.getByRole('button', {name: '双向同步滚动：已暂停'})).toBeVisible();
+  // **同步关着 ⇒⇒ 预览自己滚 ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
+  await previewAt(page, lineOf('Paragraph 2_6'));
+  await page.waitForTimeout(400);
+  await expect.poll(async () => await editorLine(page)).toBeCloseTo(editorBefore, 1);
+  // **打开同步 ⇒⇒ 预览跟到编辑器那一行** ⇒⇒ ⇒④
+  await page.getByRole('button', {name: '双向同步滚动：已暂停'}).click();
+  await page.waitForTimeout(500);
+  const blockLine = await previewTopBlock(page),
+    blockEnd = await previewTopBlockEnd(page);
+  expect(blockLine).not.toBeNull();
+  expect(blockLine!).toBeLessThanOrEqual(Math.round(editorBefore));
+  expect(blockEnd!).toBeGreaterThanOrEqual(Math.round(editorBefore));
+});
