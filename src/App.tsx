@@ -107,6 +107,7 @@ import {
 import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
+import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
 import {admitSync} from './application/sync/admission';
 import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {useInputGate} from './presentation/workbench/useInputGate';
@@ -850,48 +851,36 @@ export default function App() {
     onChapterChanged: setActiveHeadingId,
   });
   /**
-   * **位置同步只做一次** ✓ ⇒⇒ 无论什么触发了重跑 ✓ ⇒⇒ ⇒④
+   * **位置同步的程序侧触发** ⇒⇒ 内容同步成立、文档切换、同步开关 ⇒⇒ ⇒④
    *
-   * **它只关联内容同步** ✓ ⇒⇒ 内容同步 ready 之后才做 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒④ **视口与显隐不在这条线上** ✓ ⇒⇒ 它们走内容同步 ✓ ⇒⇒ ⇒④
+   * **端口与门限留在应用** ⇒⇒ 它们读应用的手势与派生信息 ⇒⇒ ⇒④
+   */
+  usePositionTriggers({
+    sync: {viewSync, scheduleSettle},
+    doc: {id: currentDocId, loaded: Boolean(currentDoc)},
+    preview: {
+      view: previewView,
+      contentSynced: previewContentSynced(),
+      container: () => previewContainerRef.current,
+      shown: showPreview,
+    },
+    syncScroll,
+    kind,
+  });
+  /**
+   * **同步关着 ⇒ ⇒ 预览停在它自己的位置** ✓ ⇒⇒ 按文档存 ✓ ⇒⇒ ⇒④
    *
-   * **为什么依赖里只有内容维度** ✓ ⇒⇒ 文档 ✓ 修订 ✓ 档位 ✓ 产物 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 视口与显隐挂在位置同步上 ⇒⇒ 就是**接错了管道** ✓ ⇒⇒ ⇒④
+   * **为什么留在应用** ⇒⇒ 那不是位置同步 ⇒⇒ 是"每份文档的 UI 状态" ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 归 U4"每份文档的 UI 状态"一并设计 ⇒⇒ ⇒④
    *
-   * **基线不成立就不做** ✓ ⇒⇒ 两侧不是同一份内容 ⇒⇒ 同一行指的不是同一段文字 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 依赖里有 `previewView.state` ⇒⇒ 就绪后自动重做 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 依赖里有 `previewView.mdHash` ⇒⇒ 内容身份换了就自动重做 ✓ ⇒⇒ ⇒④
+   * **依赖与前置判断照旧** ⇒⇒ 与内容同步那一个一样 ⇒⇒ 两支本来互斥 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 开着结算、关着恢复 ⇒⇒ 同一次提交里执行 ⇒⇒ 先后不影响结果 ⇒⇒ ⇒④
    */
   useLayoutEffect(() => {
     if (!currentDoc || !showPreview) return;
-    const view = previewContainerRef.current;
-    if (!view) return;
-    /**
-     * **内容同步的成立与否** ⇒ ⇒ 事实据此知道内容是不是同一份 ⇒ ⇒ ⇒④（`INV-SYNC-17` ✓）
-     */
-    const synced = contentSyncedSyncAllowed({contentSynced: previewContentSynced()});
-    viewSync.dispatch({type: 'content-synced', synced});
-    /**
-     * **预览有了可测量的映射** ⇒ ⇒ 事实欠着一次对齐 ⇒ ⇒ ⇒④（`INV-SYNC-18` ✓）
-     */
-    if (synced) viewSync.dispatch({type: 'preview-alignable'});
-    /**
-     * **结算不挑哪一栏在场** ⇒⇒ 事实够用就行 ⇒⇒ ⇒④
-     *
-     * **为什么** ⇒⇒ 编辑器不在场时预览也要对齐 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 卡着编辑器 ⇒⇒ 那一栏不在就不结算 ⇒⇒ 预览永远对不齐 ⇒⇒ ⇒④
-     */
-    if (synced && syncScroll) {
-      /**
-       * **内容变了 ⇒ ⇒ 按当前状态重新对齐** ✓ ⇒⇒ ⇒④（设计 §4.3.3 ✓）⇒⇒ ⇒④
-       *
-       * **这不是一次用户动作** ⇒⇒ 编辑器是内容的权威 ⇒⇒ 由它定位置 ⇒⇒ ⇒④
-       */
-      scheduleSettle();
-    } else if (!syncScroll) {
-      // **同步关着 ⇒ ⇒ 预览停在它自己的位置** ✓ ⇒⇒ 按文档存 ✓ ⇒⇒ ⇒④
-      positionPreview();
-    }
+    if (!previewContainerRef.current) return;
+    if (syncScroll) return;
+    positionPreview();
   }, [
     currentDocId,
     previewView.state,
@@ -900,25 +889,6 @@ export default function App() {
     showPreview,
     kind,
   ]);
-  /**
-   * **切到哪一份文档** ⇒ ⇒ 按当前状态重新对齐 ⇒ ⇒ ⇒④（`INV-SYNC-1` ✓）
-   *
-   * **事实自己知道现在是哪一份** ⇒⇒ 端口答 ⇒⇒ 应用只说要结算 ⇒⇒ ⇒④
-   */
-  useEffect(() => {
-    if (!currentDocId) return;
-    scheduleSettle();
-  }, [currentDocId]);
-
-  /**
-   * **同步开关** ⇒ ⇒ 事实知道它 ⇒ ⇒ ⇒④（`INV-SYNC-18` ✓）
-   *
-   * **打开的那一刻 ⇒ ⇒ 预览对齐编辑器** ⇒⇒ 按当前状态，不追认 ⇒⇒ ⇒④（`INV-SYNC-10` ✓）
-   */
-  useEffect(() => {
-    viewSync.dispatch({type: 'sync-enabled', enabled: syncScroll});
-    scheduleSettle();
-  }, [syncScroll]);
   /*
    * **视口变化不直接做位置同步** ✓ ⇒⇒ ⇒④
    *
