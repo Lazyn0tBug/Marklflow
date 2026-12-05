@@ -42,3 +42,4 @@
 - 关键代码怎么描述：同上 §10 ⇒ ⇒ 模块头一段**模型**（有什么、什么关系、什么必须成立、什么不归它管）+ 决策点一句**为什么** + 检查给证据 ⇒ ⇒ 每条事实标**来源编号** ⇒ ⇒ 本仓库的事实来源是设计文档的**不变量清单**（§8.6 的 `INV-IMG-n` ✓）⇒ ⇒ 代码里按编号引用 ⇒ ⇒ 复审时按编号逐条对 ⇒ ⇒ ⇒⇒
 - CI 与门禁：[CI 说明](docs/ci.md)、[CI 脚本的分段模型](docs/development/ci-script-model.md)、[故障档案](docs/ci-incidents.md)。
 - 改 CI、工作流或门禁前先读分段模型；出红时按规范 §2 划区间，别直接改。
+- 验证只走 `package.json` 的脚本（`bun run check:sync` / `bun run test:e2e:scroll` / `bun run lint` / `bun run test:unit`）⇒ ⇒ 直接 `npx`/`bunx`/`oxlint` 调工具会被 `.claude/hooks/repo_scripts.py` 拦下 ⇒ ⇒ 因为脚本自带前提（构建、lint 链）⇒ ⇒ 绕开就测了上一次的产物。
