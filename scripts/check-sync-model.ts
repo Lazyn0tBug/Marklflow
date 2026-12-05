@@ -40,7 +40,7 @@ const required = [
   {file: 'src/application/sync/viewSync.ts', text: 'currentDocId(): string | null'},
 ];
 
-const roots = ['src', 'tests'];
+const roots = ['src', 'tests', 'scripts'];
 const failures: string[] = [];
 
 async function files(directory: string): Promise<string[]> {
