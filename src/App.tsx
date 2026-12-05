@@ -430,7 +430,14 @@ export default function App() {
       if (verdict === 'conflict') setInputInterrupted(true);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      interrupt(gate.accept({kind: 'key-down', view: viewOf(event.target), code: event.code}));
+      interrupt(
+        gate.accept({
+          kind: 'key-down',
+          view: viewOf(event.target),
+          code: event.code,
+          repeat: event.repeat,
+        }),
+      );
     };
     const onKeyUp = (event: KeyboardEvent) => {
       gate.accept({kind: 'key-up', code: event.code});

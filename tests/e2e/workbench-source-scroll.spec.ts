@@ -1167,3 +1167,36 @@ test('U4(g) a key pressed in the middle of a wheel in the preview interrupts the
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
 });
+
+/*
+ * **U0 门限的键盘规则** ⇒⇒ 总体设计 §4.3.1「两个普通键同时按着是两个操作」、`INV-SYNC-16` ⇒⇒ ⇒④
+ * ⇒⇒ Playwright 对已经按下的键再调一次 `keyboard.down` ⇒⇒ 派发 `repeat = true` ⇒⇒ 用它模拟自动重复 ⇒⇒ ⇒④
+ */
+test('U0(a) a second key pressed after the first has auto-repeated interrupts the reader', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.locator('textarea').focus();
+  await page.keyboard.down('KeyB');
+  // **B 自动重复** ⇒⇒ 它被按住了超过系统的重复延迟 ⇒⇒ ⇒④
+  await page.keyboard.down('KeyB');
+  await page.keyboard.down('KeyD');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
+  await page.keyboard.up('KeyD');
+  await page.keyboard.up('KeyB');
+});
+
+test('U0(b) rolling over from one key to the next while typing does not interrupt', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.locator('textarea').focus();
+  // **滚键** ⇒⇒ B 还没抬、D 已按下 ⇒⇒ 都没有自动重复 ⇒⇒ ⇒④
+  await page.keyboard.down('KeyB');
+  await page.keyboard.down('KeyD');
+  await page.keyboard.up('KeyB');
+  await page.keyboard.up('KeyD');
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
