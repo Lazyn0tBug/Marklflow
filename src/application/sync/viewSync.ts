@@ -65,6 +65,13 @@ export interface EditorMeasure {
  */
 export interface ViewSyncPorts {
   /**
+   * **当前是哪份文档** ⇒⇒ 由端口问 ⇒⇒ ⇒④
+   *
+   * **为什么不用事件** ⇒⇒ 事件可以忘派 ⇒⇒ 端口问不到就没有 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 事实按 docId 分开 ⇒⇒ 问错就落在别人那份上 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
+   */
+  currentDocId(): string | null;
+  /**
    * 量编辑器：视口顶部的行与行内偏移、视口中心所属章节 ⇒⇒
    *
    * **编辑器没有挂载时给 `null`** ⇒⇒ 那一栏没有视口可量 ⇒⇒ 事实不因此被改写 ⇒⇒ ⇒④
@@ -95,9 +102,7 @@ export type SyncEvent =
   /** 预览有了可测量的映射（从隐藏变为显示、档位切换完成）⇒⇒ */
   | {readonly type: 'preview-alignable'}
   /** 同步开关 ⇒⇒ */
-  | {readonly type: 'sync-enabled'; readonly enabled: boolean}
-  /** 切到另一份文档 ⇒⇒ 两栏按它的事实放置 ⇒⇒ */
-  | {readonly type: 'document-switched'; readonly docId: string};
+  | {readonly type: 'sync-enabled'; readonly enabled: boolean};
 
 /** **一次结算做了什么** ⇒⇒ ⇒④ */
 export interface SettleResult {
@@ -184,8 +189,32 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
   };
   const isReady = () => contentSynced && !previewOwed;
 
+  /**
+   * **当前是哪份文档** ⇒⇒ 问端口 ⇒⇒ ⇒④
+   *
+   * **换文档 ⇒⇒ 事实换一份** ⇒⇒ 内容同步不成立 ⇒⇒ 欠着一次放置 ⇒⇒ ⇒④
+   *
+   * **为什么每次都问** ⇒⇒ 调用方可能忘了说 ⇒⇒ 问一次就问对 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 没有这一问 ⇒⇒ 事实停在上一份 ⇒⇒ 结算全部落空 ⇒⇒ ⇒④
+   */
+  const resolveDoc = (): string | null => {
+    const id = ports.currentDocId();
+    if (id === null) {
+      docId = null;
+      return null;
+    }
+    if (id === docId) return id;
+    docId = id;
+    pending.switched = true;
+    contentSynced = false;
+    previewOwed = true;
+    write({block: null});
+    return id;
+  };
+
   return {
     dispatch(event: SyncEvent): void {
+      resolveDoc();
       switch (event.type) {
         case 'scrolled':
           /**
@@ -243,29 +272,19 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
           if (event.enabled && !syncEnabled) previewOwed = true;
           syncEnabled = event.enabled;
           return;
-        case 'document-switched':
-          /**
-           * **换文档 ⇒⇒ 上一份文档的事实原样留着** ⇒⇒ 新文档的内容同步尚未成立 ⇒⇒ 欠着一次预览放置 ⇒⇒ ⇒④
-           * ⇒⇒ 这一帧里上一份文档留下的标记不用清：预览上的会被 ready 挡住，编辑器上的只是在新文档的位置上再量一次 ⇒⇒ ⇒④
-           */
-          docId = event.docId;
-          pending.switched = true;
-          contentSynced = false;
-          previewOwed = true;
-          write({block: null});
-          return;
       }
     },
 
     settle(): SettleResult {
+      const id = resolveDoc();
       const marks = pending;
       pending = nothing();
-      if (docId === null) return {placed: [], chapterChanged: false};
+      if (id === null) return {placed: [], chapterChanged: false};
       const placed = new Set<SyncView>();
 
       if (marks.switched) {
         // **切回文档 ⇒⇒ 编辑器按事实放置，再量一次** ⇒⇒ 位置取自实际排布 ⇒⇒ ⇒④
-        const truth = read(docId);
+        const truth = read(id);
         ports.placeEditor(truth.line, truth.pixel);
         placed.add('editor');
         recordEditor();
@@ -291,7 +310,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
          * **用户滚动预览** ⇒⇒ 块在触发时已经量好 ⇒⇒ 编辑器放到块起始行 ⇒⇒ 再量编辑器 ⇒⇒ ⇒④
          * ⇒⇒ 预览是用户手里那一栏 ⇒⇒ 不把它再对齐回块顶 ⇒⇒ ⇒④
          */
-        const block = read(docId).block;
+        const block = read(id).block;
         if (block) {
           /**
            * **逻辑位置跟着块走** ⇒⇒ 编辑器不在场时事实也记着这一行 ⇒⇒ ⇒④
@@ -314,7 +333,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
          * **编辑器自己的几何变了** ⇒⇒ 按事实的 line + pixel 放回 ⇒⇒ 事实的行不变 ⇒⇒ 只重量章节 ⇒⇒ ⇒④（`INV-SYNC-13`）
          * ⇒⇒ 同一帧里用户在操作编辑器时不做 ⇒⇒ 用户的输入就是位置 ⇒⇒ ⇒④
          */
-        const truth = read(docId);
+        const truth = read(id);
         ports.placeEditor(truth.line, truth.pixel);
         placed.add('editor');
         /**
@@ -323,7 +342,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
          * **量不到就不动它** ⇒⇒ 编辑器不在场 ⇒⇒ 章节无从重算 ⇒⇒ ⇒④
          */
         const measured = ports.measureEditor();
-        if (measured && measured.chapter !== read(docId).chapter) {
+        if (measured && measured.chapter !== read(id).chapter) {
           write({chapter: measured.chapter});
           chapterChanged = true;
         }
@@ -334,7 +353,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
          * ⇒⇒ 欠着的这段时间里编辑器可能动过而没有送进来 ⇒⇒ 不量就会对齐到过时的行 ⇒⇒ 不可对齐就继续欠着 ⇒⇒ ⇒④
          */
         recordEditor();
-        const truth = read(docId);
+        const truth = read(id);
         if (ports.alignPreview(truth.line)) {
           write({block: ports.measurePreview()});
           previewOwed = false;

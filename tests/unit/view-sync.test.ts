@@ -16,7 +16,8 @@ import {
 function panes() {
   const editor = {line: 1, pixel: 0, height: 30};
   let preview: TruthBlock | null = {start: 1, end: 4},
-    previewVisible = true;
+    previewVisible = true,
+    docId: string | null = null;
   const calls: string[] = [];
   const blockOf = (line: number): TruthBlock => {
     const start = Math.floor((line - 1) / 4) * 4 + 1;
@@ -24,6 +25,12 @@ function panes() {
   };
   const chapterOf = (line: number) => (line < 10 ? null : 'h' + Math.floor((line - 10) / 5));
   const ports: ViewSyncPorts = {
+    /**
+     * **当前是哪份文档** ⇒⇒ 假端口答 ⇒⇒ ⇒④
+     *
+     * **怎么答** ⇒⇒ 测试改 `docId` 就是换文档 ⇒⇒ ⇒④
+     */
+    currentDocId: () => docId,
     measureEditor: (): EditorMeasure => {
       calls.push('measureEditor');
       return {
@@ -52,6 +59,10 @@ function panes() {
     ports,
     calls,
     editor,
+    /** **换到哪份文档** ⇒⇒ 端口这样答 ⇒⇒ ⇒④ */
+    switchDoc(id: string) {
+      docId = id;
+    },
     /** 用户在编辑器里滚到某处 ⇒⇒ */
     userEditor(line: number, pixel = 0) {
       editor.line = line;
@@ -68,11 +79,11 @@ function panes() {
   };
 }
 
-/** 一份已经就绪的文档 ⇒⇒ 切过去、内容同步成立、结算一次 ⇒⇒ */
+/** 一份已经就绪的文档 ⇒⇒ 端口答哪一份、内容同步成立、结算一次 ⇒⇒ */
 function ready(docId = 'a') {
   const view = panes();
   const sync = createViewSync(view.ports);
-  sync.dispatch({type: 'document-switched', docId});
+  view.switchDoc(docId);
   sync.dispatch({type: 'content-synced', synced: true});
   sync.settle();
   view.calls.length = 0;
@@ -308,7 +319,7 @@ it('切换文档：原文档的事实原样留着；切回来两栏按它放置�
   sync.settle();
   const kept = sync.truth('a');
 
-  sync.dispatch({type: 'document-switched', docId: 'b'});
+  view.switchDoc('b');
   sync.dispatch({type: 'content-synced', synced: true});
   sync.settle();
   expect(sync.truth('b').line).toBe(1);
@@ -318,7 +329,7 @@ it('切换文档：原文档的事实原样留着；切回来两栏按它放置�
   expect(sync.truth('a')).toEqual(kept);
 
   view.calls.length = 0;
-  sync.dispatch({type: 'document-switched', docId: 'a'});
+  view.switchDoc('a');
   sync.settle();
   expect(view.calls).toContain('placeEditor:31:4');
   expect(view.calls.some((call) => call.startsWith('alignPreview'))).toBe(false);

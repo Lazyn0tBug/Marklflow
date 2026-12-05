@@ -101,6 +101,23 @@ async function create(page: Page, name: string) {
 }
 const tab = (page: Page, name: string) => page.getByRole('tab', {name: new RegExp('^' + name)});
 
+/**
+ * **编辑器视口顶部对着第几行** ✓ ⇒⇒ 行号列是滚动位置的镜子 ⇒⇒ ⇒④
+ */
+function editorTopLine(el: HTMLTextAreaElement): number {
+  const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
+    rows = [...gutter.children] as HTMLElement[],
+    viewTop = el.getBoundingClientRect().top;
+  for (let i = 0; i < rows.length; i++) {
+    const rect = rows[i]!.getBoundingClientRect();
+    if (viewTop < rect.bottom) return i + 1;
+  }
+  return 1;
+}
+async function editorLine(page: Page): Promise<number> {
+  return page.getByRole('textbox', {name: 'Markdown 编辑器'}).evaluate(editorTopLine);
+}
+
 test('keeps bottom tabs, independent history/selection/scroll and restores cache without generation', async ({
   page,
 }, info) => {
@@ -335,21 +352,27 @@ test('production tabs and their compute pipeline run on ordinary HTTP', async ({
   expect(await page.evaluate(() => isSecureContext)).toBe(false);
 });
 
-test('restores the active source anchor after editor geometry changes across a Tab switch', async ({
+test("restores the reader's place across a Tab switch after the geometry changed", async ({
   page,
 }) => {
   await boot(page);
   const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
     line = 37;
+  /*
+   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒ ⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
+   *
+   * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒ ⇒④
+   */
+  await editor.dispatchEvent('pointerdown');
   await editor.evaluate((el: HTMLTextAreaElement, line) => {
     const style = getComputedStyle(el);
     el.scrollTop = (line - 1) * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + 8;
     el.dispatchEvent(new Event('scroll'));
   }, line);
-  const before = await editor.evaluate((el: HTMLTextAreaElement) => ({
-    top: el.scrollTop,
-    value: el.value,
-  }));
+  const before = {
+    value: await editor.inputValue(),
+    line: await editor.evaluate(editorTopLine),
+  };
   await create(page, 'Beta');
   const starts = await page.evaluate(() => window.__u6e.starts.length);
   await page.getByRole('button', {name: '设置', exact: true}).click();
@@ -357,11 +380,13 @@ test('restores the active source anchor after editor geometry changes across a T
   await page.keyboard.press('Escape');
   await tab(page, 'Alpha').click();
   await ready(page, 'Alpha');
-  await expect
-    .poll(async () =>
-      Math.abs((await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop)) - before.top),
-    )
-    .toBeLessThan(1);
+  /**
+   * **切回来按事实放** ⇒⇒ 落在**同一逻辑行** ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
+   *
+   * **为什么不是同一个像素** ⇒⇒ 宽度变了 ⇒⇒ 那一行的顶像素变了 ⇒⇒ ⇒④
+   * ⇒⇒ 行内的偏移夹到新行高以内 ⇒⇒ 行不变 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   */
+  await expect.poll(async () => await editorLine(page)).toBeCloseTo(before.line, 0);
   expect(await editor.inputValue()).toBe(before.value);
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(starts);
 });

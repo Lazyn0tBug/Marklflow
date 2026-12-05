@@ -49,12 +49,6 @@ export function PagedPreview({view, containerRef, handleRef, onScroll, totalLine
         const clamped = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
         el.scrollTop = clamped;
       },
-      lineAt() {
-        const el = (containerRef ?? internal).current;
-        if (!el) return 1;
-        const block = previewBlockAtTop(previewSourceBlocks(el, totalLines), el.scrollTop);
-        return block?.line ?? 1;
-      },
     }),
     [containerRef, internal, totalLines],
   );

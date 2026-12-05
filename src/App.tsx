@@ -867,6 +867,12 @@ export default function App() {
    */
   const syncPorts = useRef<ViewSyncPorts | null>(null);
   syncPorts.current = {
+    /**
+     * **当前是哪份文档** ⇒⇒ 端口答 ⇒⇒ ⇒④
+     *
+     * **为什么不是事件** ⇒⇒ 事件可以忘派 ⇒⇒ 端口问不到就没有 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
+     */
+    currentDocId: () => currentDocId || null,
     measureEditor: () => {
       /**
        * **编辑器没挂载 ⇒⇒ 没有视口可量** ⇒⇒ 事实不因此被改写 ⇒⇒ ⇒④
@@ -893,6 +899,12 @@ export default function App() {
   const viewSyncRef = useRef<ViewSync | null>(null);
   if (!viewSyncRef.current)
     viewSyncRef.current = createViewSync({
+      /**
+       * **当前是哪份文档** ⇒⇒ 端口答 ⇒⇒ ⇒④
+       *
+       * **为什么不是事件** ⇒⇒ 事件可以忘派 ⇒⇒ 端口问不到就没有 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
+       */
+      currentDocId: () => syncPorts.current!.currentDocId(),
       measureEditor: () => syncPorts.current!.measureEditor(),
       measurePreview: () => syncPorts.current!.measurePreview(),
       placeEditor: (line, pixel) => syncPorts.current!.placeEditor(line, pixel),
@@ -981,13 +993,12 @@ export default function App() {
     kind,
   ]);
   /**
-   * **切到哪一份文档** ⇒ ⇒ 事实知道它 ⇒ ⇒ ⇒④（`INV-SYNC-1` ✓）
+   * **切到哪一份文档** ⇒ ⇒ 按当前状态重新对齐 ⇒ ⇒ ⇒④（`INV-SYNC-1` ✓）
    *
-   * **每份文档的事实各自留着** ⇒⇒ 切回来时按它的那份放 ⇒⇒ ⇒④
+   * **事实自己知道现在是哪一份** ⇒⇒ 端口答 ⇒⇒ 应用只说要结算 ⇒⇒ ⇒④
    */
   useEffect(() => {
     if (!currentDocId) return;
-    viewSync.dispatch({type: 'document-switched', docId: currentDocId});
     scheduleSettle();
   }, [currentDocId]);
 

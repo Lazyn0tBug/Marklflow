@@ -962,7 +962,7 @@ test('U4(a) a width change keeps both panes on the same source lines', async ({p
   expect(await previewTopBlock(page)).toBe(previewBefore);
 });
 
-test.fixme('U4(b) a scroll the program wrote does not move the other pane', async ({page}) => {
+test('U4(b) a scroll the program wrote does not move the other pane', async ({page}) => {
   await boot(page);
   await editorAt(page, lineOf('Paragraph 4_5'));
   const before = await editorLine(page);
@@ -976,9 +976,7 @@ test.fixme('U4(b) a scroll the program wrote does not move the other pane', asyn
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
 });
 
-test.fixme('U4(c) scrolling the preview while a key is held interrupts the reader', async ({
-  page,
-}) => {
+test('U4(c) scrolling the preview while a key is held interrupts the reader', async ({page}) => {
   await boot(page);
   const editor = page.locator('textarea'),
     view = page.locator('[data-view=html] > .mf-view');
@@ -994,7 +992,7 @@ test.fixme('U4(c) scrolling the preview while a key is held interrupts the reade
   await page.keyboard.up('ArrowDown');
 });
 
-test.fixme('U4(d) clicking the outline while an IME composition is active interrupts the reader', async ({
+test('U4(d) clicking the outline while an IME composition is active interrupts the reader', async ({
   page,
 }) => {
   await boot(page);
@@ -1007,7 +1005,7 @@ test.fixme('U4(d) clicking the outline while an IME composition is active interr
   await editor.dispatchEvent('compositionend');
 });
 
-test.fixme('U4(e) the outline chapter follows the editor centre when the viewport height changes', async ({
+test('U4(e) the outline chapter follows the editor centre when the viewport height changes', async ({
   page,
 }) => {
   await boot(page);
@@ -1042,7 +1040,7 @@ test.fixme('U4(e) the outline chapter follows the editor centre when the viewpor
   await expect.poll(async () => await outlineChapter(page)).toContain('Section 4');
 });
 
-test.fixme('U4(f) with the sync off each pane keeps its own place, and turning it on aligns the preview', async ({
+test('U4(f) with the sync off each pane keeps its own place, and turning it on aligns the preview', async ({
   page,
 }) => {
   await boot(page);
@@ -1064,7 +1062,7 @@ test.fixme('U4(f) with the sync off each pane keeps its own place, and turning i
   expect(blockEnd!).toBeGreaterThanOrEqual(Math.round(editorBefore));
 });
 
-test.fixme('U4(g) a key pressed in the middle of a wheel in the preview interrupts the reader', async ({
+test('U4(g) a key pressed in the middle of a wheel in the preview interrupts the reader', async ({
   page,
 }) => {
   await boot(page);

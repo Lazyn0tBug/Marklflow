@@ -87,6 +87,7 @@ it('pins the nodes of the lint chain so the tier cannot lose one silently', () =
   // **这条链以前只写在文档里** ✓ ⇒ ⇒ 少一个节点没人知道 ⇒ ⇒ ⇒⇒ 下面这行把它钉住 ✓。
   expect(steps(scripts['lint'] ?? '')).toEqual([
     'check:source',
+    'check:sync-model',
     'check:boundaries',
     'check:native',
     'check:commands',

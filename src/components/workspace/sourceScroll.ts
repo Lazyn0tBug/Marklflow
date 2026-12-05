@@ -34,11 +34,9 @@ export interface ScrollHandle {
   /**
    * **放到哪个像素** ✓ ⇒⇒ 原样放回 ✓ ⇒⇒ 布局没变时最准 ✓ ⇒⇒ ⇒④
    *
-   * **为什么要有这一支** ✓ ⇒⇒ 会话里存的就是像素 ✓ ⇒⇒ 切回页签时布局没变 ✓ ⇒⇒ ⇒④
+   * **谁在用** ⇒⇒ 预览自己的位置（同步关着时）⇒⇒ ⇒④
    */
   placePixel(top: number): void;
-  /** **我现在视口顶部对着第几行** ✓ ⇒⇒ 面板自己答 ✓ ⇒⇒ ⇒④ */
-  lineAt(): number;
 }
 
 let layoutVersion = 0;

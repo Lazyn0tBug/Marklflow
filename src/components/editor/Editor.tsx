@@ -11,7 +11,6 @@ import {
   invalidateEditorGeometry,
   setEditorComposing,
   type EditorGeometry,
-  type ScrollHandle,
 } from '../workspace/sourceScroll';
 import {measureAt, placementTop} from '../../core/model/sourceLayout';
 import {generateMarkdownTable} from '../../core/parse/markdown';
@@ -22,7 +21,11 @@ import {generateMarkdownTable} from '../../core/parse/markdown';
  * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒ ⇒④
  * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒ ⇒④
  */
-export interface EditorHandle extends ScrollHandle {
+export interface EditorHandle {
+  /**
+   * **按事实放编辑器** ✓ ⇒⇒ 第 line 行的行首加上 pixel ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   */
+  place(line: number, pixel: number): void;
   /**
    * **量编辑器** ✓ ⇒⇒ 行、行内偏移、中心行 ⇒⇒ ⇒④
    *
@@ -99,7 +102,14 @@ export const Editor: React.FC<EditorProps> = ({
     };
   }, [sessionId, activeTextareaRef]);
   const lastLayout = useRef<
-    {value: string; geometry: EditorGeometry; sessionId: string | undefined} | undefined
+    | {
+        value: string;
+        geometry: EditorGeometry;
+        sessionId: string | undefined;
+        /** **视口高度** ✓ ⇒⇒ 高度变了中心就变了 ⇒⇒ ⇒④（`INV-SYNC-9` ✓） */
+        height: number;
+      }
+    | undefined
   >(undefined);
   useLayoutEffect(() => {
     const textarea = activeTextareaRef.current,
@@ -115,7 +125,17 @@ export const Editor: React.FC<EditorProps> = ({
       gutter.style.height = textarea.clientHeight + 'px';
       gutter.style.paddingTop = geometry.paddingTop + 'px';
       gutter.style.paddingBottom = (parseFloat(style.paddingBottom) || 0) + 'px';
-      if (previous?.sessionId === sessionId && previous?.geometry === geometry) return;
+      /**
+       * **视口高度变了 ⇒⇒ 中心就变了 ⇒⇒ 章节要重算** ✓ ⇒⇒ ⇒④（`INV-SYNC-9` ✓）
+       *
+       * **高度不在几何里** ⇒⇒ 排布没变 ⇒⇒ 只是中心挪了 ⇒⇒ ⇒④
+       */
+      const heightChanged =
+        previous !== undefined &&
+        previous.sessionId === sessionId &&
+        previous.height !== textarea.clientHeight;
+      if (previous?.sessionId === sessionId && previous?.geometry === geometry && !heightChanged)
+        return;
       if (previous?.sessionId === sessionId && previous?.value === value) {
         /*
          * **按事实还原** ✓ ⇒ ⇒ 还原的是逻辑位置 ✓ ⇒ ⇒ 换算成新几何下的像素 ✓ ⇒ ⇒ ⇒④
@@ -140,6 +160,7 @@ export const Editor: React.FC<EditorProps> = ({
         value,
         geometry,
         sessionId,
+        height: textarea.clientHeight,
       };
       Array.from(gutter.children).forEach((row, index) => {
         if (row instanceof HTMLElement) {
@@ -213,26 +234,6 @@ export const Editor: React.FC<EditorProps> = ({
         const landed = textarea.scrollTop;
         // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
         if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
-      },
-      placePixel(top: number) {
-        const textarea = activeTextareaRef.current;
-        if (!textarea) return;
-        const geometry = editorGeometry(textarea);
-        textarea.scrollTop = top;
-        /**
-         * **落定之后才记账** ✓ ⇒⇒ 记浏览器真正取到的那个值 ⇒⇒ ⇒④
-         *
-         * **为什么不再自己夹** ⇒⇒ 浏览器会夹 ⇒⇒ 夹完再读回来就是实际值 ⇒⇒ ⇒④
-         * ⇒⇒ ⇒④ 记下的与回报的是同一个 ⇒⇒ 判身份是等值比较 ⇒⇒ ⇒④
-         */
-        const landed = textarea.scrollTop;
-        // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
-        if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
-      },
-      lineAt() {
-        const textarea = activeTextareaRef.current;
-        if (!textarea) return 1;
-        return editorAlignedLineAt(textarea.scrollTop, editorGeometry(textarea));
       },
     }),
     [activeTextareaRef],
