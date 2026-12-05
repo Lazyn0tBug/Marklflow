@@ -1049,3 +1049,20 @@ test('U4(f) with the sync off each pane keeps its own place, and turning it on a
   expect(blockLine!).toBeLessThanOrEqual(Math.round(editorBefore));
   expect(blockEnd!).toBeGreaterThanOrEqual(Math.round(editorBefore));
 });
+
+test('U4(g) a key pressed in the middle of a wheel in the preview interrupts the reader', async ({
+  page,
+}) => {
+  await boot(page);
+  // **聚焦编辑器但不按下指针** ⇒⇒ 不产生指针路 ⇒⇒ 后面那一下才只是键盘路 ⇒⇒ ⇒④
+  await page.locator('textarea').focus();
+  const view = page.locator('[data-view=html] > .mf-view');
+  const box = await view.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.wheel(0, 200);
+  // **滚轮串还在进行时按键** ⇒⇒ 另一路 ⇒⇒ 打断 ⇒⇒ ⇒④
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
+});

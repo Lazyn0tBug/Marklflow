@@ -40,7 +40,10 @@ export interface Truth {
   readonly line: number;
   /** 视口顶部在该行行盒内的偏移 ⇒⇒ */
   readonly pixel: number;
-  /** 预览里含该行的块 ⇒⇒ 内容同步不成立时为 `null` ⇒⇒ */
+  /**
+   * **预览视口顶部所在的块（最近一次测量）** ⇒⇒ 内容同步不成立时为 `null` ⇒⇒
+   * **不参与放置，目前没有读取方，为扩展保留** ⇒⇒ ⇒④（总体设计 §4.3.3 ✓）
+   */
   readonly block: TruthBlock | null;
   /** 编辑器视口**中心**所属章节的标题 id ⇒⇒ 无标题区域为 `null` ⇒⇒ */
   readonly chapter: string | null;

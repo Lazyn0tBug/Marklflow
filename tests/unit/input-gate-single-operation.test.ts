@@ -48,13 +48,26 @@ it('按着指针时来了滚轮，是冲突', () => {
   expect(gate.accept({kind: 'wheel', view: 'preview'})).toBe('conflict');
 });
 
-it('同一路里的连续输入不算冲突：打字时的键位重叠、合成中的按键', () => {
+it('同一台设备：同一个键的自动重复、合成期间的按键，都不算冲突', () => {
   const gate = createInputGate();
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
-  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyB'})).toBe('accepted');
+  // **同一个键再按 ⇒⇒ 自动重复 ⇒⇒ 同一台设备** ⇒⇒ ⇒④
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
   expect(gate.accept({kind: 'composition-start', view: 'editor'})).toBe('accepted');
-  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyC'})).toBe('accepted');
+  // **合成期间的按键 ⇒⇒ 还是那一台** ⇒⇒ ⇒④
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyB'})).toBe('accepted');
   expect(gate.interrupted()).toBe(false);
+});
+
+it('同一路里的第二台设备：另一个键同时按着，是冲突', () => {
+  const gate = createInputGate();
+  gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'});
+  /**
+   * **同一个键盘不按修饰键的同时按键（B+D）也是这个形状** ⇒⇒ 两个 code ⇒⇒ 两台设备 ⇒⇒ 冲突 ⇒⇒ ⇒④
+   * ⇒⇒ 放过它就得放过"两台键盘同时打字" ⇒⇒ 所以不放过 ⇒⇒ ⇒④
+   */
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyB'})).toBe('conflict');
+  expect(gate.interrupted()).toBe(true);
 });
 
 it('修饰键不算一路：按着 Shift 或 Ctrl 滚动是一个操作', () => {
@@ -86,6 +99,14 @@ it('buttons 为 0 的按下不算按住：之后的输入不会因此冲突', ()
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
 });
 
+it('buttons 为 0 的按下撞上键盘那一路，是冲突：它是一次性的指针信号', () => {
+  const gate = createInputGate();
+  gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'});
+  expect(gate.accept({kind: 'pointer-down', view: 'preview', pointerId: 1, buttons: 0})).toBe(
+    'conflict',
+  );
+});
+
 it('窗口失去焦点后，按着的状态作废', () => {
   const gate = createInputGate();
   gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'});
@@ -93,6 +114,16 @@ it('窗口失去焦点后，按着的状态作废', () => {
   expect(gate.accept({kind: 'pointer-down', view: 'preview', pointerId: 1, buttons: 1})).toBe(
     'accepted',
   );
+});
+
+it('窗口失去焦点后，滚轮串也作废', () => {
+  let clock = 0;
+  const gate = createInputGate(() => clock);
+  gate.accept({kind: 'wheel', view: 'preview'});
+  gate.accept({kind: 'blur'});
+  // **串已经作废 ⇒⇒ 这一下是新的一串 ⇒⇒ 与键盘不冲突** ⇒⇒ ⇒④
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
+  clock += WHEEL_STREAM_GAP_MS + 1;
 });
 
 it('打断期间的抬起照样记账，resume 后从干净的状态开始', () => {
@@ -109,14 +140,18 @@ it('打断期间的抬起照样记账，resume 后从干净的状态开始', () 
 
 it('输入视图跟着最近一次被接受的输入；冲突的那次不改它；清空后为空', () => {
   let clock = 0;
-  const gate = createInputGate(() => (clock += WHEEL_STREAM_GAP_MS + 1));
+  const gate = createInputGate(() => clock);
   expect(gate.inputView()).toBeNull();
   gate.accept({kind: 'wheel', view: 'editor'});
   expect(gate.inputView()).toBe('editor');
+  clock += WHEEL_STREAM_GAP_MS + 1;
   gate.accept({kind: 'wheel', view: 'preview'});
   expect(gate.inputView()).toBe('preview');
+  clock += WHEEL_STREAM_GAP_MS + 1;
   gate.accept({kind: 'key-down', view: 'preview', code: 'PageDown'});
-  gate.accept({kind: 'pointer-down', view: 'outline', pointerId: 1, buttons: 1});
+  expect(gate.accept({kind: 'pointer-down', view: 'outline', pointerId: 1, buttons: 1})).toBe(
+    'conflict',
+  );
   expect(gate.inputView()).toBe('preview');
   gate.resume();
   gate.accept({kind: 'wheel', view: 'editor'});
@@ -144,26 +179,85 @@ it('门限是纯模块：不能引用组件、同步层或 DOM', () => {
   ).not.toEqual([]);
 });
 
-it('一串滚轮只算一个输入：惯性滚轮撞上刚开始的打字不打断', () => {
+it('滚轮串进行中来了按键，是冲突', () => {
+  let clock = 0;
+  const gate = createInputGate(() => clock);
+  expect(gate.accept({kind: 'wheel', view: 'preview'})).toBe('accepted');
+  clock += 16;
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('conflict');
+  expect(gate.interrupted()).toBe(true);
+});
+
+it('按着键开始滚轮，是冲突', () => {
+  const gate = createInputGate();
+  gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'});
+  expect(gate.accept({kind: 'wheel', view: 'preview'})).toBe('conflict');
+});
+
+it('滚轮串进行中来了指针按下，是冲突', () => {
   let clock = 0;
   const gate = createInputGate(() => clock);
   gate.accept({kind: 'wheel', view: 'preview'});
   clock += 16;
-  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
-  clock += 16;
+  expect(gate.accept({kind: 'pointer-down', view: 'preview', pointerId: 1, buttons: 1})).toBe(
+    'conflict',
+  );
+});
+
+it('同一串里的后续滚轮不冲突，落在别的视图也一样，并把输入视图更新为它落的那一栏', () => {
+  let clock = 0;
+  const gate = createInputGate(() => clock);
   expect(gate.accept({kind: 'wheel', view: 'preview'})).toBe('accepted');
+  expect(gate.inputView()).toBe('preview');
+  clock += 16;
+  expect(gate.accept({kind: 'wheel', view: 'editor'})).toBe('accepted');
   expect(gate.interrupted()).toBe(false);
-  // **同一串的后续滚轮不改输入视图** ⇒⇒ 键盘已经把它设成了编辑器 ⇒⇒
+  // **同一串的下一圈落在哪一栏 ⇒⇒ 输入视图就跟着走到那一栏** ⇒⇒ ⇒④
   expect(gate.inputView()).toBe('editor');
+});
+
+it('滚轮串结束（超过 100ms）后按键不冲突', () => {
+  let clock = 0;
+  const gate = createInputGate(() => clock);
+  gate.accept({kind: 'wheel', view: 'preview'});
+  clock += WHEEL_STREAM_GAP_MS + 1;
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
+  expect(gate.interrupted()).toBe(false);
 });
 
 it('间隔超过阈值的滚轮是新的一串：按着键时开始滚动仍是冲突', () => {
   let clock = 0;
   const gate = createInputGate(() => clock);
   gate.accept({kind: 'wheel', view: 'preview'});
-  gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'});
   clock += WHEEL_STREAM_GAP_MS + 1;
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
   expect(gate.accept({kind: 'wheel', view: 'preview'})).toBe('conflict');
+});
+
+it('平台标明的惯性滚轮不算输入：不冲突、不改输入视图', () => {
+  let clock = 0;
+  const gate = createInputGate(() => clock);
+  gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'});
+  expect(gate.accept({kind: 'wheel', view: 'preview', momentum: true})).toBe('accepted');
+  expect(gate.interrupted()).toBe(false);
+  expect(gate.inputView()).toBe('editor');
+  /**
+   * **惯性不是输入 ⇒⇒ 没有开始滚轮串** ⇒⇒ 这一下用户滚轮是新的一串 ⇒⇒ 与按着的键冲突 ⇒⇒ ⇒④
+   */
+  expect(gate.accept({kind: 'wheel', view: 'preview'})).toBe('conflict');
+});
+
+it('平台标明的惯性滚轮不延续滚轮串：串仍按用户滚轮那一下定生死', () => {
+  let clock = 0;
+  const gate = createInputGate(() => clock);
+  gate.accept({kind: 'wheel', view: 'preview'});
+  clock += 16;
+  expect(gate.accept({kind: 'wheel', view: 'preview', momentum: true})).toBe('accepted');
+  /**
+   * **从用户滚轮那一下算起已经超过 100ms** ⇒⇒ 串早就结束了 ⇒⇒ 惯性没有把它续上 ⇒⇒ 按键不冲突 ⇒⇒ ⇒④
+   */
+  clock += WHEEL_STREAM_GAP_MS;
+  expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA'})).toBe('accepted');
 });
 
 it('另一个指针按下是另一个操作：判为冲突', () => {
