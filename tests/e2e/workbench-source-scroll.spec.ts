@@ -621,7 +621,11 @@ test('ignores a scroll made while the editor is composing, and says so', async (
     el.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true, data: ''}));
   });
   await previewAt(page, lineOf('Paragraph 2_6'));
-  await expect(page.getByRole('status').filter({hasText: '正在输入'})).toHaveCount(1);
+  /*
+   * **告知变成打断** ✓ ⇒⇒ 并发输入弹对话框 ⇒⇒ 不再是一句通知 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
+   */
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
   await expect
     .poll(async () => editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop))
     .toBe(before);

@@ -15,7 +15,6 @@
 
 import type {SyncStatus} from './workspace/documentFileContext';
 import type {SyncFeedbackKind} from './workspace/syncFeedback';
-import type {InputConflictKind} from './sync/inputGate';
 import type {CloseTabReason} from './workspace/closeTab';
 import {formatBytes} from '../core/model/limits';
 import type {ExportFormat} from '../core/model/exportFormats';
@@ -245,15 +244,6 @@ export const INPUT_INTERRUPT_TEXTS = {
   description:
     '刚才有两路输入同时在进行（例如按着键时滚动或点击），这次操作没有生效。请松开后重新操作。',
   acknowledge: '知道了',
-};
-
-export const INPUT_CONFLICT_TEXTS: Record<InputConflictKind, string> = {
-  'scroll-while-composing': '正在输入，忽略了这次滚动',
-};
-
-/** **那一句的语气** ✓ ⇒⇒ 一句告知 ⇒⇒ 不打断正在做的事 ✓ ⇒⇒ ⇒④ */
-export const INPUT_CONFLICT_TONES: Record<InputConflictKind, 'info'> = {
-  'scroll-while-composing': 'info',
 };
 
 /**

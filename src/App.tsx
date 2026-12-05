@@ -64,8 +64,7 @@ import {exportFile} from './application/exports/exportFile';
 import {
   SYNC_FEEDBACK_TEXTS,
   SYNC_FEEDBACK_TONES,
-  INPUT_CONFLICT_TEXTS,
-  INPUT_CONFLICT_TONES,
+  INPUT_INTERRUPT_TEXTS,
   SAVE_AS_TEXTS,
   SAVE_TO_TEXTS,
   GATE_TEXTS,
@@ -73,6 +72,7 @@ import {
 } from './application/messages';
 import {SaveSplitButton} from './components/header/SaveSplitButton';
 import {ConflictDialog} from './components/workspace/ConflictDialog';
+import {InputConflictDialog} from './components/workspace/InputConflictDialog';
 import {useConflictPrompt} from './components/workspace/conflictPrompt';
 import {ConfirmDialog} from './components/workspace/ConfirmDialog';
 import {useConfirmPrompt} from './components/workspace/confirmPrompt';
@@ -118,7 +118,7 @@ import {
   type ScrollOrigin,
 } from './application/sync/positionTruth';
 import {previewScrollTrusted, contentSyncedSyncAllowed} from './application/sync/contentBaseline';
-import {inputConflictNotice, positionSyncAllowedByInput} from './application/sync/inputGate';
+import {createInputGate, type GateVerdict, type GateView} from './application/input/inputGate';
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -434,14 +434,19 @@ export default function App() {
    * **输入与滚动撞上了怎么办** ✓ ⇒⇒ 判定放在应用侧 ✓ ⇒⇒ ⇒④
    *
    * **合成期间不做位置同步** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒④ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒ ⇒④
    */
   const [composing, setComposing] = useState(false);
   /**
    * **面板正在被拖动** ✓ ⇒⇒ 期间视口在变 ⇒⇒ 那不是读者的滚动 ⇒⇒ ⇒④
    */
   const [resizing, setResizing] = useState(false);
-  const conflictNotified = useRef(false);
+  /**
+   * **输入门限** ✓ ⇒⇒ 顶层只有一个 ⇒⇒ 冲突在这里打断用户 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
+   *
+   * **输入视图** ⇒⇒ 位置同步只认这个视图上的视口变化 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
+   */
+  const gate = useRef(createInputGate()).current;
+  const [inputInterrupted, setInputInterrupted] = useState(false);
   const handleResizeActive = (active: boolean) => {
     setResizing(active);
     if (active || !currentDocId) return;
@@ -455,23 +460,89 @@ export default function App() {
   const handleCompositionChange = (active: boolean) => {
     setComposing(active);
     if (!active) {
-      conflictNotified.current = false;
       // **输入完了 ⇒ ⇒ 位置同步接着走** ✓ ⇒⇒ ⇒④
       scheduleTruthFlush();
     }
   };
-  const positionSyncAllowedNow = () => {
-    if (positionSyncAllowedByInput({composing, dragging: resizing})) return true;
-    const kind = inputConflictNotice({composing, dragging: resizing, scrolled: true});
-    if (kind && !conflictNotified.current) {
-      conflictNotified.current = true;
-      noticeStore.push({
-        tone: INPUT_CONFLICT_TONES[kind],
-        message: INPUT_CONFLICT_TEXTS[kind],
-      });
-    }
-    return false;
-  };
+  /**
+   * **位置同步让位给输入** ✓ ⇒⇒ 合成或拖动期间不做 ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
+   */
+  const positionSyncAllowedNow = () => !composing && !resizing;
+  /**
+   * **输入事件进门限** ✓ ⇒⇒ 键、指针、滚轮、合成、失焦 ⇒⇒ ⇒④
+   *
+   * **视图从落点认** ⇒⇒ 大纲、预览、编辑器 ⇒⇒ ⇒④
+   */
+  useEffect(() => {
+    const viewOf = (target: EventTarget | null): GateView => {
+      const element = target instanceof Element ? target : null;
+      if (element?.closest('[data-view=outline]')) return 'outline';
+      if (element?.closest('[data-view=html]')) return 'preview';
+      return 'editor';
+    };
+    const interrupt = (verdict: GateVerdict) => {
+      if (verdict === 'conflict') setInputInterrupted(true);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      interrupt(gate.accept({kind: 'key-down', view: viewOf(event.target), code: event.code}));
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      gate.accept({kind: 'key-up', code: event.code});
+    };
+    const onCompositionStart = (event: CompositionEvent) => {
+      interrupt(gate.accept({kind: 'composition-start', view: viewOf(event.target)}));
+    };
+    const onCompositionEnd = () => {
+      gate.accept({kind: 'composition-end'});
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      interrupt(
+        gate.accept({
+          kind: 'pointer-down',
+          view: viewOf(event.target),
+          pointerId: event.pointerId,
+          buttons: event.buttons,
+        }),
+      );
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      gate.accept({kind: 'pointer-up', pointerId: event.pointerId});
+    };
+    const onWheel = (event: WheelEvent) => {
+      /**
+       * **平台标明的惯性** ⇒⇒ macOS 的 WKWebView 不给这个字段 ⇒⇒ 读不到就不填 ⇒⇒ ⇒④
+       */
+      const momentum = (event as WheelEvent & {momentum?: boolean}).momentum;
+      interrupt(
+        gate.accept(
+          momentum === undefined
+            ? {kind: 'wheel', view: viewOf(event.target)}
+            : {kind: 'wheel', view: viewOf(event.target), momentum},
+        ),
+      );
+    };
+    const onBlur = () => {
+      gate.accept({kind: 'blur'});
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('compositionstart', onCompositionStart);
+    window.addEventListener('compositionend', onCompositionEnd);
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('wheel', onWheel, {passive: true});
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('compositionstart', onCompositionStart);
+      window.removeEventListener('compositionend', onCompositionEnd);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [gate]);
   /**
    * **位置上报只有这一处** ✓ ⇒⇒ 输入与滚动撞上时只有一处判定 ✓ ⇒⇒ ⇒④
    */
@@ -903,7 +974,7 @@ export default function App() {
     const docId = currentDocId;
     if (!docId) return;
     // **合成期间不落位** ✓ ⇒⇒ 输入的那一下更重要 ⇒⇒ ⇒④
-    if (!positionSyncAllowedByInput({composing, dragging: resizing})) return;
+    if (!positionSyncAllowedNow()) return;
     const truth = truthFor(docId),
       placed = truth.flush(),
       follow = outlineFollow.current;
@@ -1996,6 +2067,22 @@ export default function App() {
         <ConflictDialog
           displayName={conflict.request.displayName}
           onChoose={(choice) => conflict.answer(choice)}
+        />
+      ) : null}
+
+      {/*
+       * **并发输入 ⇒ ⇒ 打断用户** ✓ ⇒ ⇒ 走对话框不走通知 ✓ ⇒ ⇒ 交织的状态不存在 ✓。
+       * ⇒⇒ ⇒⇒ 知道了就恢复接受输入 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓、`INV-SYNC-16` ✓）
+       */}
+      {inputInterrupted ? (
+        <InputConflictDialog
+          title={INPUT_INTERRUPT_TEXTS.title}
+          description={INPUT_INTERRUPT_TEXTS.description}
+          acknowledgeLabel={INPUT_INTERRUPT_TEXTS.acknowledge}
+          onAcknowledge={() => {
+            setInputInterrupted(false);
+            gate.resume();
+          }}
         />
       ) : null}
 
