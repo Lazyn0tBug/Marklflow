@@ -63,6 +63,16 @@ export function textOf(node: RootContent): string {
   return 'children' in node ? node.children.map((c) => textOf(c as RootContent)).join('') : '';
 }
 export const createMarkdownReader = () => unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+/**
+ * **文档有多少行** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒ ⇒④
+ *
+ * **为什么与大纲同源** ⇒⇒ 它是文档的形状 ⇒⇒ 形状只有一处算 ⇒⇒ ⇒④
+ *
+ * **空文档没有行** ✓ ⇒⇒ 没有内容就没有行 ⇒⇒ ⇒④
+ */
+export function countLines(markdown: string): number {
+  return markdown.length === 0 ? 0 : markdown.split('\n').length;
+}
 export function extractOutline(markdown: string): HeadingItem[] {
   const tree = parseMarkdownSyntax(markdown),
     out: HeadingItem[] = [];

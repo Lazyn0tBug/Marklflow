@@ -97,7 +97,6 @@ import {
   WorkbenchPreviewRuntime,
   type PreviewView,
 } from './core/platform/web/workbenchPreviewRuntime';
-import {extractOutline} from './core/parse/markdown';
 import {markdownSha256} from './application/tasks/previewIdentity';
 import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
 import {
@@ -106,6 +105,7 @@ import {
   type ScrollHandle,
 } from './components/workspace/sourceScroll';
 import {createViewSync, type ViewSync, type ViewSyncPorts} from './application/sync/viewSync';
+import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {admitSync} from './application/sync/admission';
 import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {createInputGate, type GateVerdict, type GateView} from './application/input/inputGate';
@@ -824,10 +824,13 @@ export default function App() {
     }
   }, [currentDocId, showEditor, softWrap, contentMaxWidth, sidebarOpen, showPreview]);
   // 行数按修订 memo 一份 ✓：滚动事件可达 60Hz ✓，每个事件都把全文切一遍是白扔的垃圾 ✓。
-  const totalLines = useMemo(
-    () => (currentDoc ? currentDoc.markdown.split('\n').length : 0),
-    [currentDoc?.markdown],
-  );
+  /**
+   * **当前文档的派生信息** ✓ ⇒⇒ 大纲与行数一处算、一处存 ⇒⇒ ⇒④
+   *
+   * **为什么不在这里各算各的** ⇒⇒ 大纲要解析整篇 markdown ⇒⇒ 每帧算一次就是每帧解析一次 ⇒⇒ ⇒④
+   */
+  const derived = useDocumentDerived(currentDoc?.markdown);
+  const totalLines = derived.totalLines;
   const previewBlocks = () => {
     const view = previewContainerRef.current;
     return view && currentDoc ? previewSourceBlocks(view, totalLines) : [];
@@ -862,7 +865,7 @@ export default function App() {
    */
   const chapterIdOf = (line: number): string | null => {
     if (!currentDoc) return null;
-    const outline = extractOutline(currentDoc.markdown);
+    const outline = derived.outline;
     /**
      * **没有标题在它之前 ⇒⇒ 没有章节** ⇒⇒ 不假指向第一章 ⇒⇒ ⇒④（设计 §4.3.8 ✓）
      */
@@ -1055,7 +1058,7 @@ export default function App() {
     if (currentDoc) {
       if (currentDoc.id !== currentDocId) setCurrentDocId(currentDoc.id);
       setMathMode(currentDoc.options.mathMode);
-      const outline = extractOutline(currentDoc.markdown);
+      const outline = derived.outline;
       const firstHeading = outline[0];
       if (firstHeading) {
         setActiveHeadingId((prev) => {
@@ -1066,7 +1069,7 @@ export default function App() {
         setActiveHeadingId(null);
       }
     }
-  }, [currentDocId, currentDoc?.id, currentDoc?.markdown]);
+  }, [currentDocId, currentDoc?.id, currentDoc?.markdown, derived.outline]);
 
   const applyDocument = (doc: DocumentRecord) => {
     sessions.update(doc);
@@ -1591,8 +1594,7 @@ export default function App() {
 
   const handleScrollToHeading = (headingId: string, line?: number) => {
     if (!currentDoc) return;
-    const target =
-      line ?? extractOutline(currentDoc.markdown).find((value) => value.id === headingId)?.line;
+    const target = line ?? derived.outline.find((value) => value.id === headingId)?.line;
     if (!target) return;
     setActiveHeadingId(headingId);
     placeEditor(target);

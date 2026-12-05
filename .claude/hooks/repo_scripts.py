@@ -82,6 +82,9 @@ def offending(command, tools):
         base = token.split("/")[-1]
         if base in ("npx", "bunx"):
             rest = segment[segment.index(token) + len(token) :].strip().split()
+            # **跳过标志** ⇒⇒ `npx --no-install playwright` 调的还是那个工具 ⇒⇒ ⇒④
+            while rest and rest[0].startswith("-"):
+                rest = rest[1:]
             tool = rest[0] if rest else ""
         else:
             tool = base
