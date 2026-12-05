@@ -417,13 +417,13 @@ export default function App() {
   const restorePane = (handle: ScrollHandle | null, pixel: number, line: number | null) => {
     if (!handle) return;
     handle.placePixel(pixel);
-    if (line != null && Math.abs(handle.lineAt() - line) > 1) handle.place(line);
+    if (line != null && Math.abs(handle.lineAt() - line) > 1) handle.place(line, 0);
   };
   /** **请编辑器显示第几行** ✓ ⇒ ⇒ 像素由编辑器自己算 ✓ ⇒ ⇒ ⇒④ */
   const placeEditor = (top: number, line: number | null) => {
     const editor = editorTextareaRef.current;
     if (!editor) return;
-    editorHandleRef.current?.place(line ?? editorAlignedLineAt(top, editorGeometry(editor)));
+    editorHandleRef.current?.place(line ?? editorAlignedLineAt(top, editorGeometry(editor)), 0);
   };
 
   const pendingSaves = useRef(
@@ -901,7 +901,7 @@ export default function App() {
     const view = previewContainerRef.current;
     if (view) {
       if (currentDoc) previewLine.current.set(currentDoc.id, line);
-      previewHandleRef.current?.place(line);
+      previewHandleRef.current?.place(line, 0);
     }
   };
   /**
@@ -923,17 +923,7 @@ export default function App() {
   const truths = useRef(new Map<string, PositionTruth>()).current;
   const truthImpl = useRef<PositionTruthPorts | null>(null);
   truthImpl.current = {
-    measureEditor: () => {
-      const editor = editorTextareaRef.current;
-      if (!editor) return {line: 1, pixel: 0, center: 1};
-      const geometry = editorGeometry(editor),
-        anchor = sourceAnchorAt(editor.scrollTop, geometry);
-      return {
-        line: anchor.line,
-        pixel: anchor.offset,
-        center: editorAlignedLineAt(editor.scrollTop + editor.clientHeight / 2, geometry),
-      };
-    },
+    measureEditor: () => editorHandleRef.current?.measure() ?? {line: 1, pixel: 0, center: 1},
     measurePreview: () => {
       const view = previewContainerRef.current;
       if (!view || !currentDoc) return {line: 1, end: 1, pixel: 0};
@@ -944,7 +934,7 @@ export default function App() {
         pixel: view.scrollTop - (block?.top ?? 0),
       };
     },
-    placeEditor: (line: number) => editorHandleRef.current?.place(line),
+    placeEditor: (line: number) => editorHandleRef.current?.place(line, 0),
     placePreview: (line: number) => positionPreview(line),
   };
   const truthPorts: PositionTruthPorts = {

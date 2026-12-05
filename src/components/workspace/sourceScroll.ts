@@ -38,8 +38,13 @@ const anchors = new WeakMap<HTMLTextAreaElement, SourceAnchor>();
  */
 /** **挪动一个面板的把手** ✓ ⇒⇒ 自己写、自己记账 ✓ ⇒⇒ ⇒④ */
 export interface ScrollHandle {
-  /** **显示第几行** ✓ ⇒⇒ 像素自己算 ✓ ⇒⇒ ⇒④ */
-  place(line: number): void;
+  /**
+   * **按源行放** ✓ ⇒⇒ 像素由事实给 ⇒⇒ ⇒④
+   *
+   * **预览忽略 pixel** ⇒⇒ 预览对齐到块边界 ⇒⇒ ⇒④
+   * ⇒⇒ 编辑器用 line + pixel ⇒⇒ 落点落在行内的哪一处 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   */
+  place(line: number, pixel: number): void;
   /**
    * **放到哪个像素** ✓ ⇒⇒ 原样放回 ✓ ⇒⇒ 布局没变时最准 ✓ ⇒⇒ ⇒④
    *

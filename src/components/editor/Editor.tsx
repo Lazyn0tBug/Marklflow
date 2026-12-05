@@ -11,7 +11,6 @@ import {
   editorAlignedLineAt,
   editorAnchor,
   editorGeometry,
-  editorTopAt,
   invalidateEditorGeometry,
   setEditorAnchor,
   setEditorComposing,
@@ -20,6 +19,7 @@ import {
   type EditorGeometry,
   type ScrollHandle,
 } from '../workspace/sourceScroll';
+import {measureAt, placementTop} from '../../core/model/sourceLayout';
 import {generateMarkdownTable} from '../../core/parse/markdown';
 import type {ScrollOrigin} from '../../application/sync/positionTruth';
 
@@ -29,7 +29,14 @@ import type {ScrollOrigin} from '../../application/sync/positionTruth';
  * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒ 同时更新锚点 ✓ ⇒⇒ ⇒④
  * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒ ⇒④
  */
-export type EditorHandle = ScrollHandle;
+export interface EditorHandle extends ScrollHandle {
+  /**
+   * **量编辑器** ✓ ⇒⇒ 行、行内偏移、中心行 ⇒⇒ ⇒④
+   *
+   * **位置取自实际排布** ✓ ⇒⇒ 不用几何模型推算 ⇒⇒ ⇒④（`INV-SYNC-4` ✓）
+   */
+  measure(): {line: number; pixel: number; center: number};
+}
 
 interface EditorProps {
   sessionId?: string;
@@ -187,15 +194,37 @@ export const Editor: React.FC<EditorProps> = ({
     handleRef,
     () => ({
       /**
-       * **显示第几行** ✓ ⇒⇒ 像素自己算 ✓ ⇒⇒ ⇒④
+       * **量编辑器** ✓ ⇒⇒ 行、行内偏移、中心行 ⇒⇒ ⇒④
        *
-       * **为什么像素不出这个面板** ✓ ⇒⇒ 几何是它自己的 ✓ ⇒⇒ ⇒④
+       * **行内偏移取自实际排布** ✓ ⇒⇒ 不用几何模型推算 ⇒⇒ ⇒④（`INV-SYNC-4` ✓）
        */
-      place(line: number) {
+      measure() {
+        const textarea = activeTextareaRef.current;
+        if (!textarea) return {line: 1, pixel: 0, center: 1};
+        const geometry = editorGeometry(textarea),
+          top = measureAt(textarea.scrollTop, geometry);
+        return {
+          line: top.line,
+          pixel: top.pixel,
+          center: editorAlignedLineAt(textarea.scrollTop + textarea.clientHeight / 2, geometry),
+        };
+      },
+      /**
+       * **按事实放编辑器** ✓ ⇒⇒ 第 line 行的行首加上 pixel ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+       *
+       * **pixel 由事实给、夹在当前行高以内** ✓ ⇒⇒ 几何是编辑器自己的 ⇒⇒ ⇒④
+       */
+      place(line: number, pixel: number) {
         const textarea = activeTextareaRef.current;
         if (!textarea) return;
         const geometry = editorGeometry(textarea);
-        this.placePixel(editorTopAt(line, geometry));
+        textarea.scrollTop = placementTop(line, pixel, geometry);
+        const landed = textarea.scrollTop;
+        // **锚点跟着这次放置走** ✓ ⇒⇒ 谁挪了滚动谁改它 ✓ ⇒⇒ ⇒④
+        setEditorAnchor(textarea, sourceAnchorAt(landed, geometry));
+        owner.notePlacement(landed);
+        // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
+        if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
       },
       placePixel(top: number) {
         const textarea = activeTextareaRef.current;

@@ -55,7 +55,12 @@ export function ReadingPreview({
   useImperativeHandle(
     handleRef,
     () => ({
-      place(line: number) {
+      /**
+       * **对齐到某行** ✓ ⇒⇒ 落在含它的那一块的开头 ⇒⇒ ⇒④
+       *
+       * **pixel 在预览这边没有意义** ⇒⇒ 预览对齐的是块边界 ⇒⇒ ⇒④
+       */
+      place(line: number, _pixel: number) {
         const el = (containerRef ?? internal).current;
         if (!el) return;
         /**
