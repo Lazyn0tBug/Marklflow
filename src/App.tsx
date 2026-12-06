@@ -4,7 +4,16 @@
  * 整合：三栏工作台、多文档与大纲、双模公式与图表、流式/分页预览、导出中心与 1.0 审查看板
  */
 
-import {useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect, useId} from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+  useId,
+  useSyncExternalStore,
+} from 'react';
 import {ChevronRight} from 'lucide-react';
 import {Button} from './components/controls/Button';
 import {TopBar} from './components/header/TopBar';
@@ -106,6 +115,7 @@ import {
 } from './components/workspace/sourceScroll';
 import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
+import {createWorkbenchStore} from './application/workbench/store';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
 import {usePositionEvents} from './presentation/workbench/usePositionEvents';
@@ -115,7 +125,6 @@ import {useInputGate} from './presentation/workbench/useInputGate';
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
-  const [currentDocId, setCurrentDocId] = useState<string>('');
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [importBusy, setImportBusy] = useState(false);
@@ -305,21 +314,50 @@ export default function App() {
     minimumPaneWidth: 0,
     splitHandleWidth: 0,
   });
-  const [previewMode, setPreviewMode] = useState<'flow' | 'a4'>('flow');
   const [softWrap, setSoftWrap] = useState(readSoftWrapPreference);
   const [contentMaxWidth, setContentMaxWidth] = useState<number | 'full'>(1024);
 
   const [mathMode, setMathMode] = useState<'mathml' | 'svg'>('mathml');
   const sessions = useRef(new DocumentSessions()).current;
   const runtime = useRef<WorkbenchPreviewRuntime | null>(null);
-  const [tabs, setTabs] = useState<string[]>([]);
-  const [, sessionChanged] = useState(0);
+  /**
+   * **会话变了就重渲染** ✓ ⇒⇒ 订阅会话的版本 ⇒⇒ ⇒④
+   *
+   * **为什么不用计数器** ✓ ⇒⇒ 计数器要有人记得 `+1` ⇒⇒ 漏一处就显示旧的 ⇒⇒ ⇒④
+   */
+  const sessionVersion = useSyncExternalStore(
+    useCallback((listener: () => void) => sessions.subscribe(listener), [sessions]),
+    () => sessions.version(),
+  );
+  /**
+   * **当前是哪一份文档** ✓ ⇒⇒ 从会话派生 ⇒⇒ ⇒④
+   *
+   * **为什么不是自己存一份** ⇒⇒ 那是会话当前文档的拷贝 ⇒⇒ ⇒④
+   */
+  const currentDocId = useMemo(() => sessions.activeDocumentId ?? '', [sessionVersion, sessions]);
+  /**
+   * **打开着的文档** ✓ ⇒⇒ 从会话派生 ⇒⇒ ⇒④
+   */
+  const tabs = useMemo(() => sessions.documentIds, [sessionVersion, sessions]);
   const [preview, setPreview] = useState<PreviewView>({
     documentId: '',
     kind: 'preview.flow',
     state: 'pending',
   });
-  const tabModes = useRef(new Map<string, 'flow' | 'a4'>());
+  /**
+   * **工作台容器** ✓ ⇒⇒ 文档库与档位表的主人 ⇒⇒ ⇒④
+   *
+   * **它只管这两样** ✓ ⇒⇒ 布局与流程是后面阶段的事 ⇒⇒ ⇒④
+   */
+  const workbench = useRef(createWorkbenchStore({opened: () => sessions.documentIds})).current;
+  const workbenchState = useSyncExternalStore(
+    useCallback((listener: () => void) => workbench.subscribe(listener), [workbench]),
+    () => workbench.getState(),
+  );
+  /**
+   * **当前文档的预览档位** ✓ ⇒⇒ 从容器的档位表派生 ⇒⇒ ⇒④
+   */
+  const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
   const tabHeadings = useRef(new Map<string, string | null>());
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
@@ -433,9 +471,6 @@ export default function App() {
         const first = docs[0];
         if (first) {
           sessions.open(first);
-          setTabs(sessions.documentIds);
-          setCurrentDocId(first.id);
-          setMathMode(first.options.mathMode);
         }
       })
       .catch((error) => {
@@ -557,7 +592,6 @@ export default function App() {
   const persist = async (doc: DocumentRecord): Promise<boolean> => {
     try {
       await saveSource(sessions, doc, saveDocument);
-      sessionChanged((value) => value + 1);
       return true;
     } catch (error) {
       // **不再弹窗** ✓ ⇒ ⇒ 不打断正在做的事 ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看一句可行动的话 ✓。
@@ -622,10 +656,6 @@ export default function App() {
     if (!doc) return;
     try {
       sessions.open(doc);
-      setTabs(sessions.documentIds);
-      setCurrentDocId(id);
-      setMathMode(sessions.read(id).document.options.mathMode);
-      setPreviewMode(tabModes.current.get(id) ?? 'flow');
       setActiveHeadingId(tabHeadings.current.get(id) ?? null);
     } catch (error) {
       setActionError('这个文档没能打开：' + String(error));
@@ -636,14 +666,10 @@ export default function App() {
     const active = sessions.activeDocumentId === id;
     if (sessions.documentIds.includes(id)) sessions.close(id, true);
     runtime.current?.forget(id);
-    tabModes.current.delete(id);
+    workbench.dispatch({type: 'mode.dropped', id});
     tabHeadings.current.delete(id);
-    setTabs(sessions.documentIds);
     if (active) {
       const next = sessions.activeDocumentId;
-      setCurrentDocId(next ?? '');
-      setPreviewMode(next ? (tabModes.current.get(next) ?? 'flow') : 'flow');
-      if (next) setMathMode(sessions.read(next).document.options.mathMode);
       setActiveHeadingId(next ? (tabHeadings.current.get(next) ?? null) : null);
     }
     if (!sessions.documentIds.length) runtime.current?.clear();
@@ -907,15 +933,12 @@ export default function App() {
   // 文档切换或加载时，确保当前文档与公式模式跟上
   useEffect(() => {
     if (currentDoc) {
-      if (currentDoc.id !== currentDocId) setCurrentDocId(currentDoc.id);
-      setMathMode(currentDoc.options.mathMode);
     }
   }, [currentDocId, currentDoc?.id]);
 
   const applyDocument = (doc: DocumentRecord) => {
     sessions.update(doc);
     setDocuments((previous) => previous.map((value) => (value.id === doc.id ? doc : value)));
-    sessionChanged((value) => value + 1);
     queueSave(doc);
   };
   const handleMarkdownChange = useCallback(
@@ -944,7 +967,6 @@ export default function App() {
     if (sessions[direction](currentDoc.id)) {
       const doc = sessions.read(currentDoc.id).document;
       setDocuments((previous) => previous.map((value) => (value.id === doc.id ? doc : value)));
-      sessionChanged((value) => value + 1);
       setMathMode(doc.options.mathMode);
       queueSave(doc);
     }
@@ -998,7 +1020,6 @@ export default function App() {
     const title = deriveDocumentTitle(markdown);
     if (title) doc.meta = {...doc.meta, title};
     sessions.update(doc);
-    sessionChanged((value) => value + 1);
     setDocuments((previous) => previous.map((value) => (value.id === doc.id ? doc : value)));
     return doc.revision;
   };
@@ -1045,7 +1066,6 @@ export default function App() {
         tone: SYNC_FEEDBACK_TONES[feedback.kind],
         message: SYNC_FEEDBACK_TEXTS[feedback.kind],
       });
-    sessionChanged((value) => value + 1);
     return outcome.writeBack;
   };
   /**
@@ -1102,7 +1122,6 @@ export default function App() {
       return undefined;
     }
     pushNotice({tone: 'success', message: SAVE_TO_TEXTS.saved});
-    sessionChanged((value) => value + 1);
     return result;
   };
 
@@ -1205,10 +1224,7 @@ export default function App() {
     capturePosition();
     sessions.open(doc);
     setDocuments((previous) => [doc, ...previous.filter((value) => value.id !== doc.id)]);
-    setTabs(sessions.documentIds);
-    setCurrentDocId(doc.id);
-    setMathMode(doc.options.mathMode);
-    setPreviewMode('flow');
+    workbench.dispatch({type: 'mode.set', id: doc.id, mode: 'flow'});
   };
   const addDocument = async (doc: DocumentRecord): Promise<OpenResult> => {
     const inSession = sessions.documentIds.includes(doc.id);
@@ -1465,8 +1481,7 @@ export default function App() {
   };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
     capturePosition();
-    if (currentDoc) tabModes.current.set(currentDoc.id, mode);
-    setPreviewMode(mode);
+    if (currentDoc) workbench.dispatch({type: 'mode.set', id: currentDoc.id, mode});
   };
 
   /** 分段控件给的是**目标模式** ✓ ⇒ ⇒ 不再自己取反 ✓。 */
