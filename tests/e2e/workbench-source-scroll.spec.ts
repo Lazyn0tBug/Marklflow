@@ -665,6 +665,59 @@ test('the preview keeps its own place while the sync is off', async ({page}) => 
     .toBeCloseTo(before, 1);
 });
 
+/**
+ * **U6b 的两条行为** ⇒⇒ 章节只来自事实、预览自己的位置只有一个写入点 ⇒⇒ ⇒④
+ */
+test('the outline does not point at the first heading while the reader is above it', async ({
+  page,
+}) => {
+  await boot(page);
+  /*
+   * **文首是一段没有标题的文字** ⇒⇒ 第一个标题在下面 ⇒⇒ ⇒④
+   *
+   * **中心也在文首** ⇒⇒ 它之前没有标题 ⇒⇒ 没有章节 ⇒⇒ ⇒④（设计 §4.3.8 ✓）
+   */
+  await page.locator('textarea').fill('引言段落。\n'.repeat(200) + source);
+  await ready(page);
+  /**
+   * **回到文首** ⇒⇒ 读者的中心也在文首 ⇒⇒ ⇒④
+   *
+   * **为什么要有这一步** ⇒⇒ 换了内容 ⇒⇒ 编辑器的位置留着 ⇒⇒ 中心还在下面 ⇒⇒ ⇒④
+   */
+  await editorAt(page, 1);
+  await expect(page.locator('[aria-current=location]')).toHaveCount(0);
+});
+
+test('the preview keeps its own place when the sync is turned off again', async ({page}) => {
+  await boot(page);
+  /*
+   * **同步关着时读者在预览里滚** ⇒⇒ 自己的位置被记下 ⇒⇒ ⇒④
+   */
+  await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
+  await previewAt(page, lineOf('Paragraph 2_3'));
+  const own = await page.locator('[data-view=html] > .mf-view').evaluate((el) => el.scrollTop);
+  expect(own).toBeGreaterThan(0);
+  /**
+   * **同步开着 ⇒⇒ 预览跟着编辑器** ⇒⇒ 它的位置不再由读者决定 ⇒⇒ ⇒④
+   */
+  await page.getByRole('button', {name: '双向同步滚动：已暂停', exact: true}).click();
+  await editorAt(page, lineOf('Paragraph 4_5'));
+  /**
+   * **切面板** ⇒⇒ 那是离散时刻 ⇒⇒ 以前会在这里把预览自己的位置覆盖掉 ⇒⇒ ⇒④
+   */
+  await page.getByRole('button', {name: '预览', exact: true}).click();
+  await page.getByRole('button', {name: '预览', exact: true}).click();
+  /**
+   * **再关同步** ⇒⇒ 预览回到自己的位置 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
+   */
+  await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
+  await expect
+    .poll(
+      async () => await page.locator('[data-view=html] > .mf-view').evaluate((el) => el.scrollTop),
+    )
+    .toBeCloseTo(own, 1);
+});
+
 test('a pane dragged to a new width does not look like the reader moved', async ({page}) => {
   await boot(page);
   const handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});

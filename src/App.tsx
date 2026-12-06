@@ -603,14 +603,15 @@ export default function App() {
     /**
      * **会话只留选择与横向滚动** ⇒⇒ 纵向位置由事实管 ⇒⇒ ⇒④
      *
-     * **预览自己的位置** ⇒⇒ 同步关着时它待在自己的地方 ⇒⇒ ⇒④
+     * **预览自己的位置不在这儿写** ⇒⇒ 它的写入点只有"同步关着时的滚动" ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 在这儿写 ⇒⇒ 同步开着时也会写 ⇒⇒ 写进去的是编辑器带过来的位置 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 读者自己的位置就被覆盖了 ⇒⇒ ⇒④
      */
     sessions.setPosition(currentDoc.id, {
       ...old,
       selectionStart: editor?.selectionStart ?? old.selectionStart,
       selectionEnd: editor?.selectionEnd ?? old.selectionEnd,
       scrollLeft: editor?.scrollLeft ?? old.scrollLeft,
-      previewScrollTop: view?.scrollTop ?? old.previewScrollTop,
     });
   };
   const selectDocument = (id: string) => {
@@ -873,6 +874,9 @@ export default function App() {
    *
    * **依赖与前置判断照旧** ⇒⇒ 与内容同步那一个一样 ⇒⇒ 两支本来互斥 ⇒⇒ ⇒④
    * ⇒⇒ ⇒⇒ 开着结算、关着恢复 ⇒⇒ 同一次提交里执行 ⇒⇒ 先后不影响结果 ⇒⇒ ⇒④
+   *
+   * **依赖里多一个开关** ⇒⇒ 关掉同步的那一刻要还原 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 少了它 ⇒⇒ 关同步不重跑 ⇒⇒ 预览停在上一次同步带过来的位置 ⇒⇒ ⇒④
    */
   useLayoutEffect(() => {
     if (!currentDoc || !showPreview) return;
@@ -886,6 +890,7 @@ export default function App() {
     previewView.mdHash,
     showPreview,
     kind,
+    syncScroll,
   ]);
   /*
    * **视口变化不直接做位置同步** ✓ ⇒⇒ ⇒④
@@ -899,23 +904,13 @@ export default function App() {
    * ⇒⇒ ⇒⇒ 而两栏不是同一份内容时，那个位置是错的 ✓ ⇒⇒ ⇒④
    */
 
-  // 文档切换或加载时，确保大纲高亮同步指向当前有效章节
+  // 文档切换或加载时，确保当前文档与公式模式跟上
   useEffect(() => {
     if (currentDoc) {
       if (currentDoc.id !== currentDocId) setCurrentDocId(currentDoc.id);
       setMathMode(currentDoc.options.mathMode);
-      const outline = derived.outline;
-      const firstHeading = outline[0];
-      if (firstHeading) {
-        setActiveHeadingId((prev) => {
-          const exists = outline.some((h) => h.id === prev);
-          return exists ? prev : firstHeading.id;
-        });
-      } else {
-        setActiveHeadingId(null);
-      }
     }
-  }, [currentDocId, currentDoc?.id, currentDoc?.markdown, derived.outline]);
+  }, [currentDocId, currentDoc?.id]);
 
   const applyDocument = (doc: DocumentRecord) => {
     sessions.update(doc);
@@ -1442,7 +1437,6 @@ export default function App() {
     if (!currentDoc) return;
     const target = line ?? derived.outline.find((value) => value.id === headingId)?.line;
     if (!target) return;
-    setActiveHeadingId(headingId);
     placeEditor(target);
     /*
      * **显式导航** ✓ ⇒⇒ 目标是**一个具体的块** ✓ ⇒⇒ 不是"对齐到编辑器那侧" ✓ ⇒⇒ ⇒④
