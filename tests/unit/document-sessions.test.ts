@@ -197,4 +197,38 @@ describe('document sessions', () => {
       ),
     ).toEqual([]);
   });
+
+  it('订阅会话的变动：React 看得见的变动加版本，快照类的��加', () => {
+    const s = new DocumentSessions(),
+      a = doc('A');
+    const seen: number[] = [];
+    const unsubscribe = s.subscribe(() => seen.push(s.version()));
+    const before = s.version();
+    s.open(a);
+    expect(s.version()).toBeGreaterThan(before);
+    expect(seen.length).toBeGreaterThan(0);
+
+    const afterOpen = s.version();
+    // **选区与预览自己的位置是快照** ⇒⇒ 界面不读 ⇒⇒ 不加版本 ⇒⇒ ⇒④
+    s.setPosition('A', {
+      selectionStart: 0,
+      selectionEnd: 1,
+      scrollLeft: 0,
+      previewScrollTop: 10,
+    });
+    expect(s.version()).toBe(afterOpen);
+
+    // **改内容、撤销、标记已存 ⇒⇒ React 看得见 ⇒⇒ 加版本** ⇒⇒ ⇒④
+    s.update({...a, revision: 2});
+    expect(s.version()).toBeGreaterThan(afterOpen);
+    const afterUpdate = s.version();
+    s.undo('A');
+    expect(s.version()).toBeGreaterThan(afterUpdate);
+
+    unsubscribe();
+    const afterUnsubscribe = s.version();
+    s.activate('A');
+    expect(seen.length).toBeGreaterThan(0);
+    expect(s.version()).toBeGreaterThanOrEqual(afterUnsubscribe);
+  });
 });

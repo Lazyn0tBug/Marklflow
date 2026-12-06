@@ -40,6 +40,37 @@ const origin = (): EditorPosition => ({
 export class DocumentSessions {
   private entries = new Map<string, Entry>();
   private active: string | undefined;
+  private listeners = new Set<() => void>();
+  private revision = 0;
+  /**
+   * **订阅会话的变动** ✓ ⇒⇒ React 外面读当前状态靠它 ⇒⇒ ⇒④
+   *
+   * **为什么不用计数器** ✓ ⇒⇒ 计数器要有人记得 `+1` ⇒⇒ 漏一处就显示旧的 ⇒⇒ ⇒④
+   */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  /**
+   * **会话的版本** ✓ ⇒⇒ `useSyncExternalStore` 的快照 ⇒⇒ 没变就恒等 ⇒⇒ ⇒④
+   *
+   * **为什么用版本号** ⇒⇒ 会话是可变对象 ⇒⇒ 快照要是内容就每次都不同 ⇒⇒ ⇒④
+   */
+  version(): number {
+    return this.revision;
+  }
+  /**
+   * **有变动 ⇒⇒ 版本加一 ⇒⇒ 告诉订阅者** ✓ ⇒⇒ ⇒④
+   *
+   * **哪些变动不加** ⇒⇒ 选区、横向滚动、预览自己的位置、产物的簿记 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 加了的话，同步关着时每次滚动都要重渲染 ⇒⇒ ⇒④
+   */
+  private bump(): void {
+    this.revision += 1;
+    for (const listener of [...this.listeners]) listener();
+  }
   get activeDocumentId(): string | undefined {
     return this.active;
   }
@@ -82,6 +113,7 @@ export class DocumentSessions {
       previewReferences: {},
     });
     this.active = doc.id;
+    this.bump();
     return this.read(doc.id);
   }
   setPreviewReference(
@@ -98,6 +130,7 @@ export class DocumentSessions {
   activate(id: string): void {
     this.entry(id);
     this.active = id;
+    this.bump();
   }
   setPosition(id: string, position: EditorPosition): void {
     const entry = this.entry(id);
@@ -130,6 +163,7 @@ export class DocumentSessions {
     entry.redo = [];
     entry.document = doc;
     this.setPosition(doc.id, entry.position);
+    this.bump();
   }
   private move(id: string, direction: 'undo' | 'redo'): boolean {
     const entry = this.entry(id),
@@ -146,6 +180,7 @@ export class DocumentSessions {
       meta: {...previous.meta, updatedAt: entry.document.meta.updatedAt},
     };
     this.setPosition(id, entry.position);
+    this.bump();
     return true;
   }
   undo(id: string): boolean {
@@ -159,6 +194,7 @@ export class DocumentSessions {
     const entry = this.entry(id);
     if (revision !== entry.document.revision) return false;
     entry.savedRevision = revision;
+    this.bump();
     return true;
   }
   close(id: string, discardUnsaved = false): 'closed' | 'unsaved' {
@@ -168,6 +204,7 @@ export class DocumentSessions {
       index = ids.indexOf(id);
     this.entries.delete(id);
     if (this.active === id) this.active = ids[index + 1] ?? ids[index - 1];
+    this.bump();
     return 'closed';
   }
 }

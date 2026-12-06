@@ -22,6 +22,8 @@ const inputRoot = 'src/application/input/';
 const categoryRoot = 'src/application/messagecategories';
 const sessionRoot = 'src/application/sessions/';
 const workspaceRoot = 'src/application/workspace/';
+// **工作台容器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管状态与转换、不引 React、不碰 DOM ✓ ⇒⇒ ⇒④
+const workbenchRoot = 'src/application/workbench/';
 const applicationLayerRoot = 'src/application/';
 /** 平台层：端口住在这儿 ✓ ⇒ ⇒ 它的 console 是**出口本身** ✓ ⇒ ⇒ 规则不管它 ✓。 */
 const platformLayerRoot = 'src/core/platform/';
@@ -67,8 +69,16 @@ export function checkModuleSource(file: string, source: string, root = process.c
     cachePure = path.startsWith(cacheRoot),
     syncPure = path.startsWith(syncRoot),
     inputPure = path.startsWith(inputRoot),
+    workbenchPure = path.startsWith(workbenchRoot),
     applicationPure =
-      taskPure || exportPure || sessionPure || workspacePure || cachePure || syncPure || inputPure,
+      taskPure ||
+      exportPure ||
+      sessionPure ||
+      workspacePure ||
+      cachePure ||
+      syncPure ||
+      inputPure ||
+      workbenchPure,
     pure = corePure || applicationPure,
     applicationLayer = path.startsWith(applicationLayerRoot),
     platformLayer = path.startsWith(platformLayerRoot);
@@ -132,7 +142,9 @@ export function checkModuleSource(file: string, source: string, root = process.c
         !(exportPure && (target.startsWith(exportRoot) || target === categoryRoot)) &&
         !(taskPure && target.startsWith(taskRoot)) &&
         // **同一纯层内可以互引** ⇒⇒ 与 task/export/session 同形 ⇒⇒ 跨层仍走白名单 ⇒⇒ ⇒④
-        !(inputPure && target.startsWith(inputRoot))
+        !(inputPure && target.startsWith(inputRoot)) &&
+        // **工作台容器那一层也可以** ⇒⇒ 状态与机制都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
+        !(workbenchPure && target.startsWith(workbenchRoot))
       )
         failures.push('pure module cannot import ' + name);
     } else if (
