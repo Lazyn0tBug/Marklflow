@@ -24,6 +24,8 @@ const sessionRoot = 'src/application/sessions/';
 const workspaceRoot = 'src/application/workspace/';
 // **工作台容器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管状态与转换、不引 React、不碰 DOM ✓ ⇒⇒ ⇒④
 const workbenchRoot = 'src/application/workbench/';
+// **测量层的上半** ⇒⇒ 纯的 ⇒⇒ 版面读数的端口类型与"谁在定" ⇒⇒ 同步层的端口类型出自这里 ⇒⇒ ⇒④（测量层 §5）
+const layoutRoot = 'src/application/layout/';
 const applicationLayerRoot = 'src/application/';
 /** 平台层：端口住在这儿 ✓ ⇒ ⇒ 它的 console 是**出口本身** ✓ ⇒ ⇒ 规则不管它 ✓。 */
 const platformLayerRoot = 'src/core/platform/';
@@ -70,6 +72,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
     syncPure = path.startsWith(syncRoot),
     inputPure = path.startsWith(inputRoot),
     workbenchPure = path.startsWith(workbenchRoot),
+    layoutPure = path.startsWith(layoutRoot),
     applicationPure =
       taskPure ||
       exportPure ||
@@ -78,7 +81,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
       cachePure ||
       syncPure ||
       inputPure ||
-      workbenchPure,
+      workbenchPure ||
+      layoutPure,
     pure = corePure || applicationPure,
     applicationLayer = path.startsWith(applicationLayerRoot),
     platformLayer = path.startsWith(platformLayerRoot);
@@ -144,7 +148,9 @@ export function checkModuleSource(file: string, source: string, root = process.c
         // **同一纯层内可以互引** ⇒⇒ 与 task/export/session 同形 ⇒⇒ 跨层仍走白名单 ⇒⇒ ⇒④
         !(inputPure && target.startsWith(inputRoot)) &&
         // **工作台容器那一层也可以** ⇒⇒ 状态与机制都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
-        !(workbenchPure && target.startsWith(workbenchRoot))
+        !(workbenchPure && target.startsWith(workbenchRoot)) &&
+        // **测量层同层可互引；同步层可引测量层**（端口类型的唯一出处）⇒⇒ 反向不行 ⇒⇒ ⇒④
+        !((layoutPure || syncPure) && target.startsWith(layoutRoot))
       )
         failures.push('pure module cannot import ' + name);
     } else if (

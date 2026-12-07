@@ -152,6 +152,23 @@ export type ReadingSource =
 ⇒⇒ ⇒⇒ **白名单** ⇒⇒ 组件给**自己的**浮层定位不是版面读数（`ExportTargetStrip`、`WorkbenchToolbar`、`ResizablePanes`）⇒⇒ 它们本就不在上面的目录里 ⇒⇒ 若将来进来，逐条登记 ⇒⇒ ⇒④
 ⇒⇒ ⇒⇒ **打开时违规数为 0** ⇒⇒ L2、L3 已把 App 那三处收回 ⇒⇒ ⇒④
 
+### 6.1 L1 实施记录（2026-12-08）
+
+⇒⇒ **做了什么** ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 新纯模块 `src/application/layout/readings.ts` ⇒⇒ 端口 `EditorReadings`、`PreviewReadings`、`PaneReadings` ⇒⇒ 读数类型 `EditorReading`、`PreviewBlock` ⇒⇒ 登记 `READING_SOURCES`（七条读数，4a/4b 分开，每条今天由谁定）⇒⇒ ⇒④
+⇒⇒ ⇒⇒ `viewSync` 删掉自带的 `TruthBlock`，改从测量层引用 `PreviewBlock` ⇒⇒ 单测随之改 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ `Editor.tsx` 的 `EditorHandle` 改为 `EditorReadings` 的别名 ⇒⇒ 形状只在测量层写一处 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 边界脚本加 `src/application/layout/` 为纯目录 ⇒⇒ 同层可互引、同步层可引它，反向与其他层不行 ⇒⇒ ⇒④
+
+⇒⇒ **与 §5、§6 的偏差** ⇒⇒ ⇒④
+
+1. **`EditorMeasure` 留在 `viewSync`** ⇒⇒ 它带 `chapter`，章节由大纲派生，不是版面读数 ⇒⇒ 测量层给的是 `EditorReading`（行、行内偏移、**中心行**）⇒⇒ 中心行到章节的那一步仍是 `viewSync` 的端口胶水 ⇒⇒ ⇒④
+2. **登记加了两个"待收回"的来源** ⇒⇒ `own-conversion`（打印框自己换算，L2 收回）⇒⇒ `own-rerender`（图片导出第三次渲染，M3 评估）⇒⇒ 让"今天的真实情况"也写在数据里 ⇒⇒ ⇒④
+3. **编辑器读数的实现住在编辑器组件里** ⇒⇒ 替身要由 React 渲染 ⇒⇒ 不放平台层 ⇒⇒ 已写进端口注释 ⇒⇒ ⇒④
+4. **平台半边的目录 `src/core/platform/web/layout/` 暂不建** ⇒⇒ 空目录进不了 git ⇒⇒ L2、L3 把代码搬过去时再建 ⇒⇒ ⇒④
+
+⇒⇒ **证据** ⇒⇒ `tests/unit/layout-readings.test.ts` 四条（测量层纯、同步层可引而输入门限不可、登记完整）⇒⇒ 变异：去掉"同步层可引测量层"那条放行，用例变红 ⇒⇒ `view-sync` 单测 ✓ ⇒⇒ 类型检查与格式 ✓ ⇒⇒ 产品行为不变 ⇒⇒ 全量端到端待本机 ⇒⇒ ⇒④
+
 ## 7. M3 建在这一层上
 
 ⇒⇒ 《测量，不复刻》§3.2 的 E1–E3 是**评估项** ⇒⇒ 在这一层变成**逐条读数的结论** ⇒⇒ 每条三问：含义是谁的、量法有没有标准、实现可不可用 ⇒⇒ 外加：有没有可引用的第三方成果 ⇒⇒ ⇒④

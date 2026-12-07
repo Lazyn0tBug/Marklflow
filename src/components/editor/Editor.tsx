@@ -6,6 +6,7 @@
 
 import React, {useRef, useLayoutEffect, useImperativeHandle, useState} from 'react';
 import {editorAlignedLineAt, type EditorGeometry} from '../workspace/sourceScroll';
+import type {EditorReadings} from '../../application/layout/readings';
 import {
   alignLayer,
   measureSourceLayer,
@@ -22,20 +23,10 @@ import {generateMarkdownTable} from '../../core/parse/markdown';
  *
  * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒ ⇒④
  * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒ ⇒④
+ *
+ * **形状出自测量层** ⇒⇒ 编辑器读数的端口（`application/layout/readings.ts`）⇒⇒ 这里是它的实现 ⇒⇒ ⇒④
  */
-export interface EditorHandle {
-  /**
-   * **按事实放编辑器** ✓ ⇒⇒ 第 line 行的行首加上 pixel ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
-   */
-  place(line: number, pixel: number): void;
-  /**
-   * **量编辑器** ✓ ⇒⇒ 行、行内偏移、中心行 ⇒⇒ ⇒④
-   *
-   * **位置取自实际排布** ✓ ⇒⇒ 不用几何模型推算 ⇒⇒ ⇒④（`INV-SYNC-4` ✓）
-   */
-  /** **量不到返回 null** ⇒⇒ 编辑器不在场或替身没有宽度 ⇒⇒ 事实因此不变 ⇒⇒ ⇒④ */
-  measure(): {line: number; pixel: number; center: number} | null;
-}
+export type EditorHandle = EditorReadings;
 
 interface EditorProps {
   sessionId?: string;

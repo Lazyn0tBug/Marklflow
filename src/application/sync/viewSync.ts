@@ -26,14 +26,11 @@
  * **依据** ⇒⇒ 总体设计 §4.3.3「唯一事实」、§4.3.6「两个触发与 ready」⇒⇒ ⇒④
  */
 
+// **预览里的一块是版面读数** ⇒⇒ 类型出自测量层（唯一出处）⇒⇒ ⇒④（测量层 §5）
+import type {PreviewBlock} from '../layout/readings';
+
 /** **会被放置的两栏** ⇒⇒ ⇒④ */
 export type SyncView = 'editor' | 'preview';
-
-/** **预览里的一块** ⇒⇒ 起始与结束源行 ⇒⇒ ⇒④ */
-export interface TruthBlock {
-  readonly start: number;
-  readonly end: number;
-}
 
 /**
  * **唯一事实** ⇒⇒ 只留恢复两栏与大纲所必需的信息 ⇒⇒ ⇒④（`INV-SYNC-1`）
@@ -49,7 +46,7 @@ export interface Truth {
    *
    * **它参与放置** ⇒⇒ 用户滚动预览时 ⇒⇒ 编辑器放到这个块的起始行 ⇒⇒ ⇒④（总体设计 §4.3.3 ✓）
    */
-  readonly block: TruthBlock | null;
+  readonly block: PreviewBlock | null;
   /** 编辑器视口**中心**所属章节的标题 id ⇒⇒ 无标题区域为 `null` ⇒⇒ */
   readonly chapter: string | null;
 }
@@ -79,7 +76,7 @@ export interface ViewSyncPorts {
    */
   measureEditor(): EditorMeasure | null;
   /** 量预览：视口顶部所落的块 ⇒⇒ 不可测（隐藏、未挂载）时为 `null` ⇒⇒ */
-  measurePreview(): TruthBlock | null;
+  measurePreview(): PreviewBlock | null;
   /** 放编辑器：把第 line 行、行内 pixel 处放到视口顶部（pixel 由编辑器夹到当前行高以内）⇒⇒ */
   placeEditor(line: number, pixel: number): void;
   /** 对齐预览：把含第 line 行的块顶放到视口顶部 ⇒⇒ 不可对齐时返回 `false` ⇒⇒ */

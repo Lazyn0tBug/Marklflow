@@ -3,9 +3,9 @@ import {it, expect} from 'vitest';
 import {
   createViewSync,
   type EditorMeasure,
-  type TruthBlock,
   type ViewSyncPorts,
 } from '../../src/application/sync/viewSync';
+import type {PreviewBlock} from '../../src/application/layout/readings';
 
 /**
  * **位置同步** ✓ ⇒⇒ 纯模块 ⇒⇒ 单测即可 ⇒⇒ ⇒④（总体设计 §4.3.3、§4.3.6）
@@ -15,11 +15,11 @@ import {
  */
 function panes() {
   const editor = {line: 1, pixel: 0, height: 30};
-  let preview: TruthBlock | null = {start: 1, end: 4},
+  let preview: PreviewBlock | null = {start: 1, end: 4},
     previewVisible = true,
     docId: string | null = null;
   const calls: string[] = [];
-  const blockOf = (line: number): TruthBlock => {
+  const blockOf = (line: number): PreviewBlock => {
     const start = Math.floor((line - 1) / 4) * 4 + 1;
     return {start, end: start + 3};
   };
