@@ -231,6 +231,18 @@ export interface PaneReadings {
 
 ⇒⇒ **证据** ⇒⇒ `tests/unit/check-layout-readings.test.ts` 五条（三处管辖范围里七种量法都报、端口的方法调用不报、注释不报、测量层与组件不管、报出行号与编号）⇒⇒ 真树上跑门禁：改前报三处（App 两处、会话一处），改后 0 ⇒⇒ 变异：往 `presentation/workbench/usePositionSync.ts` 加一行 `document.body.offsetHeight` ⇒⇒ 门禁报出那一行并退出 1 ⇒⇒ `document-sessions` 单测随改名 ⇒⇒ 端到端待本机（横向滚动的会话保存与还原）⇒⇒ ⇒④
 
+⇒⇒ **复审补（2026-12-08）：五个侧门** ⇒⇒ 门禁按名字查 ⇒⇒ 名单外的量法会从侧门进来 ⇒⇒ 复审探出五个 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ `.scrollTo(…)`（写滚动最自然的写法，`Editor.tsx` 已在用）⇒⇒ `getBoxQuads()` ⇒⇒ `window.innerWidth/innerHeight` ⇒⇒ `offsetParent` ⇒⇒ `getComputedStyle(el).width`（`check-css-knowledge` 只管 `parseFloat` 那一支）⇒⇒ ⇒④
+⇒⇒ **决定：五个都加** ⇒⇒ 名单拆成两张 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **DOM 方法**（读盒子 `getBoundingClientRect`、`getClientRects`、`getBoxQuads`；读计算样式 `getComputedStyle`；写滚动 `scrollTo`、`scrollBy`、`scrollIntoView`；按坐标找元素）⇒⇒ 怎么出现都不许 ⇒⇒ 调用、取引用、字符串都算 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **DOM 版面属性**（`offset*` 含 `offsetParent`、`client*`、`scroll*` 含 `scrollX/Y`、视口 `inner*/outer*`、`visualViewport`、`devicePixelRatio`、观察器条目里的盒子 `contentRect`、`boundingClientRect` 等）⇒⇒ 读、写、解构、`el['…']` 都不许 ⇒⇒ 只放过调用形 ⇒⇒ ⇒④
+⇒⇒ **"端口的方法调用不算"与 `scrollTo` 的取舍怎么解** ⇒⇒ 放过调用形的根据是：这些名字在 DOM 里**只是属性、从不被调用** ⇒⇒ 所以 `x.scrollTop()` 只能是端口 ⇒⇒ `scrollTo` 在 DOM 里本来就是方法 ⇒⇒ 不在属性名单里，不享受放过 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 这条要一直成立 ⇒⇒ **端口的方法不许与 DOM 方法同名** ⇒⇒ 单测从 `readings.ts` 取端口方法名逐个核 ⇒⇒ 将来端口要"放到某处"就叫 `place…`，不叫 `scrollTo` ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 等价于复审给的另一种说法（"`scrollTo` 只许出现在平台半边"）⇒⇒ 门禁只管上层 ⇒⇒ 平台半边与组件本就不在内 ⇒⇒ ⇒④
+⇒⇒ **顺手补的** ⇒⇒ 原规则只认 `.名字` ⇒⇒ 解构 `const {offsetWidth} = el` 与 `el['scrollTop']` 也是侧门 ⇒⇒ 改为按整词查 ⇒⇒ 一并堵上 ⇒⇒ ⇒④
+⇒⇒ **仍查不到的**（写明，不假装）⇒⇒ 拼出来的名字（`el['scroll' + 'Top']`）⇒⇒ 经别名传进来的函数 ⇒⇒ `matchMedia`（那是断点知识，归 `check-css-knowledge` 的话题，不在版面读数里）⇒⇒ 这些靠审查 ⇒⇒ ⇒④
+⇒⇒ **证据** ⇒⇒ 单测八条（含五个侧门、解构与方括号、端口与 DOM 方法不同名）⇒⇒ 真树仍为 0 ⇒⇒ 变异：往工作台 hook 加 `scrollTo` ⇒⇒ 门禁报"写滚动位置"并退出 1；名单去掉 `scrollTo`、属性规则去掉"放过调用形" ⇒⇒ 各有用例变红 ⇒⇒ ⇒④
+
 ## 7. M3 建在这一层上
 
 ⇒⇒ 《测量，不复刻》§3.2 的 E1–E3 是**评估项** ⇒⇒ 在这一层变成**逐条读数的结论** ⇒⇒ 每条三问：含义是谁的、量法有没有标准、实现可不可用 ⇒⇒ 外加：有没有可引用的第三方成果 ⇒⇒ ⇒④

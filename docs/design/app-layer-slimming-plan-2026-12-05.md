@@ -287,7 +287,7 @@
 
 ⇒⇒ **L3（2026-12-08）** ⇒⇒ 块的读数搬到 `core/platform/web/layout/previewBlocks.ts` ⇒⇒ 流式与分页的落位与核对并成 `usePreviewPlacement` ⇒⇒ 预览把手改为 `PreviewReadings`（删 `ScrollHandle`）⇒⇒ App 的 `measurePreview`、`rememberPreviewScroll`、`alignPreview` 改经端口 ⇒⇒ 偏差：端口加 `placePixel`（快照还原）；分页预览里效果先后变了、互不依赖 ⇒⇒ 详见[测量层](layout-layer-2026-12-07.md) §6.3 ⇒⇒ 端到端待本机 ⇒⇒ ⇒④
 
-⇒⇒ **L4（2026-12-08）** ⇒⇒ 门禁 `check-layout-readings.ts` 接进 `lint` ⇒⇒ 管 `App.tsx`、`application/`、`presentation/workbench/` ⇒⇒ 编辑器端口加横向滚动的读与放（`scrollLeft()`、`placeScrollLeft()`），App 改经端口 ⇒⇒ 会话快照字段 `scrollLeft` 改名 `editorScrollLeft` ⇒⇒ 打开时违规数为 0、例外表为空 ⇒⇒ 偏差：规则比原写法宽（含 `client*`、`scroll*`、按坐标找元素）；横向滚动两处是 L2、L3 漏下的 ⇒⇒ 详见[测量层](layout-layer-2026-12-07.md) §6.4 ⇒⇒ 下一步 M3 ⇒⇒ ⇒④
+⇒⇒ **L4（2026-12-08）** ⇒⇒ 门禁 `check-layout-readings.ts` 接进 `lint` ⇒⇒ 管 `App.tsx`、`application/`、`presentation/workbench/` ⇒⇒ 编辑器端口加横向滚动的读与放（`scrollLeft()`、`placeScrollLeft()`），App 改经端口 ⇒⇒ 会话快照字段 `scrollLeft` 改名 `editorScrollLeft` ⇒⇒ 打开时违规数为 0、例外表为空 ⇒⇒ 偏差：规则比原写法宽（含 `client*`、`scroll*`、按坐标找元素）；横向滚动两处是 L2、L3 漏下的 ⇒⇒ 详见[测量层](layout-layer-2026-12-07.md) §6.4 ⇒⇒ 复审补五个侧门（`scrollTo`、`getBoxQuads`、视口尺寸、`offsetParent`、`getComputedStyle`）：名单拆成 DOM 方法（一律不许）与版面属性（只放过调用形），端口方法不许与 DOM 方法同名（单测核）⇒⇒ 下一步 M3 ⇒⇒ ⇒④
 
 ⇒⇒ **阶段 M 为什么排在 U7 之前** ⇒⇒ M1 改的是编辑器侧位置的来源 ⇒⇒ U7 要改位置同步引擎读当前文档的地方、把章节出口换成"当前章节" ⇒⇒ 先让测量站稳，U7 的端到端对账才有可信基线 ⇒⇒ M 只改"怎么量"，U 只改"谁存" ⇒⇒ 文件上只在窄屏判定（`App.tsx:398`）相交 ⇒⇒ M2 先改它，U8 搬的就是测量版 ⇒⇒ M3 是评估，不阻塞 U7，可与 U7 交错 ⇒⇒ ⇒④
 
