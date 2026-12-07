@@ -213,6 +213,24 @@ export interface PaneReadings {
 
 ⇒⇒ **证据** ⇒⇒ `tests/unit/preview-placement.test.ts` 四条（视口顶的块随滚动变、读自己的滚动偏移、对齐到块顶且量不出块时报否、放回像素时夹取）⇒⇒ 变异三处各有用例变红：`blockAtTop` 不看滚动、量不出块也报对齐、放回像素不夹取 ⇒⇒ `source-scroll` 单测随搬移改引用 ⇒⇒ 端到端待本机（流式与 A4 的同步、落位、同步关着时保位）⇒⇒ ⇒④
 
+### 6.4 L4 实施记录（2026-12-08）
+
+⇒⇒ **做了什么** ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 门禁 `scripts/check-layout-readings.ts` ⇒⇒ 与 `check-css-knowledge.ts` 同形：遍历 `src`、逐文件查、例外逐条登记且必须写为什么 ⇒⇒ 接进 `lint`（`bun run check:layout-readings`），随 `check:sync` 跑 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 管辖：`src/App.tsx`、`src/application/`、`src/presentation/workbench/` ⇒⇒ 测量层的平台半边与各组件不在内 ⇒⇒ 例外表打开时为空 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 编辑器端口加 `scrollLeft()`、`placeScrollLeft(left)` ⇒⇒ App 的 `capturePosition` 与恢复选区的效果改经端口 ⇒⇒ 不再碰 textarea 的横向滚动 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 会话快照字段 `EditorPosition.scrollLeft` 改名 `editorScrollLeft`（与 `previewScrollTop` 同形）⇒⇒ 会话只在内存里 ⇒⇒ 没有存储格式要迁 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **打开时违规数为 0** ✓ ⇒⇒ ⇒④
+
+⇒⇒ **偏差** ⇒⇒ ⇒④
+
+1. **规则比 §6 写的宽** ⇒⇒ §6 只列了 `getBoundingClientRect`、`offset*` 与读 `scrollTop` ⇒⇒ 实际不许的是：读盒子（含 `getClientRects`）、`offset*`、`client*`、`scroll*` 的属性读写、按坐标找元素（`elementFromPoint` 一类）⇒⇒ 理由：只靠 `scrollTop` 一项，`scrollLeft`、`clientHeight` 就能从侧门进来 ⇒⇒ 都是版面读数 ⇒⇒ ⇒④
+2. **"读编辑器或预览容器的"分不出来** ⇒⇒ 按文本查只认属性名，认不出接收者是谁 ⇒⇒ 所以规则按名字一律不许 ⇒⇒ **端口的方法调用不算**（名字后面跟括号，如 `previewHandleRef.current?.scrollTop()`）⇒⇒ 注释不算 ⇒⇒ ⇒④
+3. **§6 说"L2、L3 已收回 App 那三处、违规数为 0"不全对** ⇒⇒ 还剩横向滚动两处（原 `App.tsx:647` 读、`:759` 写）⇒⇒ 收进编辑器端口 ⇒⇒ ⇒④
+4. **快照字段改名而不是登记例外** ⇒⇒ 原字段名与 DOM 属性同名 ⇒⇒ 门禁按名字查会把读快照当成读盒子 ⇒⇒ 登记例外要整份豁免 `App.tsx` 与会话模块 ⇒⇒ 等于没有门 ⇒⇒ 改名只动三处 ⇒⇒ ⇒④
+
+⇒⇒ **证据** ⇒⇒ `tests/unit/check-layout-readings.test.ts` 五条（三处管辖范围里七种量法都报、端口的方法调用不报、注释不报、测量层与组件不管、报出行号与编号）⇒⇒ 真树上跑门禁：改前报三处（App 两处、会话一处），改后 0 ⇒⇒ 变异：往 `presentation/workbench/usePositionSync.ts` 加一行 `document.body.offsetHeight` ⇒⇒ 门禁报出那一行并退出 1 ⇒⇒ `document-sessions` 单测随改名 ⇒⇒ 端到端待本机（横向滚动的会话保存与还原）⇒⇒ ⇒④
+
 ## 7. M3 建在这一层上
 
 ⇒⇒ 《测量，不复刻》§3.2 的 E1–E3 是**评估项** ⇒⇒ 在这一层变成**逐条读数的结论** ⇒⇒ 每条三问：含义是谁的、量法有没有标准、实现可不可用 ⇒⇒ 外加：有没有可引用的第三方成果 ⇒⇒ ⇒④

@@ -11,7 +11,11 @@ type PreviewReferences = Partial<Record<PreviewKind, PreviewReference>>;
 export interface EditorPosition {
   selectionStart: number;
   selectionEnd: number;
-  scrollLeft: number;
+  /**
+   * **快照字段，不是 DOM 属性** ⇒⇒ 名字与 `previewScrollTop` 同形，带上"谁的" ⇒⇒ ⇒④（测量层 L4）
+   * ⇒⇒ 原名 `scrollLeft` 与 DOM 属性同名 ⇒⇒ 门禁按属性名查，分不出是读快照还是读盒子 ⇒⇒ 改名比登记例外干净 ⇒⇒ ⇒④
+   */
+  editorScrollLeft: number;
   previewScrollTop: number;
 }
 export interface DocumentSession {
@@ -33,7 +37,7 @@ interface Entry {
 const origin = (): EditorPosition => ({
   selectionStart: 0,
   selectionEnd: 0,
-  scrollLeft: 0,
+  editorScrollLeft: 0,
   previewScrollTop: 0,
 });
 /** In-memory editing only. No storage, rendering, task cancellation or UI ownership. */
@@ -138,7 +142,7 @@ export class DocumentSessions {
       [
         position.selectionStart,
         position.selectionEnd,
-        position.scrollLeft,
+        position.editorScrollLeft,
         position.previewScrollTop,
       ].some((value) => !Number.isFinite(value) || value < 0) ||
       !Number.isInteger(position.selectionStart) ||

@@ -12,7 +12,7 @@ describe('document sessions', () => {
     s.setPosition('A', {
       selectionStart: 2,
       selectionEnd: 4,
-      scrollLeft: 3,
+      editorScrollLeft: 3,
       previewScrollTop: 80,
     });
     s.open(doc('B'));
@@ -37,7 +37,7 @@ describe('document sessions', () => {
     s.setPosition('B', {
       selectionStart: 1,
       selectionEnd: 2,
-      scrollLeft: 0,
+      editorScrollLeft: 0,
       previewScrollTop: 30,
     });
     s.activate('A');
@@ -133,7 +133,7 @@ describe('document sessions', () => {
     s.setPosition('A', {
       selectionStart: 0,
       selectionEnd: 1000,
-      scrollLeft: 0,
+      editorScrollLeft: 0,
       previewScrollTop: 2,
     });
     s.update({...s.read('A').document, revision: 2, markdown: 'x'});
@@ -142,7 +142,7 @@ describe('document sessions', () => {
       s.setPosition('A', {
         selectionStart: 0,
         selectionEnd: 0,
-        scrollLeft: 0,
+        editorScrollLeft: 0,
         previewScrollTop: NaN,
       }),
     ).toThrow();
@@ -160,7 +160,7 @@ describe('document sessions', () => {
     const position = {
       selectionStart: 3,
       selectionEnd: 7,
-      scrollLeft: 4,
+      editorScrollLeft: 4,
       previewScrollTop: 80,
     };
     s.setPosition('A', position);
@@ -172,12 +172,12 @@ describe('document sessions', () => {
     s.setPosition('B', {
       selectionStart: 0,
       selectionEnd: 0,
-      scrollLeft: 0,
+      editorScrollLeft: 0,
       previewScrollTop: 24,
     });
     expect(s.read('A').position).toMatchObject({
       previewScrollTop: 80,
-      scrollLeft: 4,
+      editorScrollLeft: 4,
     });
   });
   it('keeps sessions free of storage, rendering and task governance dependencies', () => {
@@ -213,7 +213,7 @@ describe('document sessions', () => {
     s.setPosition('A', {
       selectionStart: 0,
       selectionEnd: 1,
-      scrollLeft: 0,
+      editorScrollLeft: 0,
       previewScrollTop: 10,
     });
     expect(s.version()).toBe(afterOpen);

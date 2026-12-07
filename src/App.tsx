@@ -644,7 +644,7 @@ export default function App() {
       ...old,
       selectionStart: editor?.selectionStart ?? old.selectionStart,
       selectionEnd: editor?.selectionEnd ?? old.selectionEnd,
-      scrollLeft: editor?.scrollLeft ?? old.scrollLeft,
+      editorScrollLeft: editorHandleRef.current?.scrollLeft() ?? old.editorScrollLeft,
     });
   };
   const selectDocument = (id: string) => {
@@ -756,7 +756,8 @@ export default function App() {
      */
     if (editor) {
       editor.setSelectionRange(position.selectionStart, position.selectionEnd);
-      editor.scrollLeft = position.scrollLeft;
+      // **横向滚动经编辑器读数放回** ⇒⇒ App 不碰 textarea 的滚动 ⇒⇒ ⇒④（测量层 L4，`INV-WB-10`）
+      editorHandleRef.current?.placeScrollLeft(position.editorScrollLeft);
     }
   }, [currentDocId, showEditor, softWrap, contentMaxWidth, sidebarOpen, showPreview]);
   // 行数按修订 memo 一份 ✓：滚动事件可达 60Hz ✓，每个事件都把全文切一遍是白扔的垃圾 ✓。

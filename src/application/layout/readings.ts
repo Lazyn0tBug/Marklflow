@@ -47,6 +47,13 @@ export interface EditorReadings {
    * ⇒⇒ **量不到返回 null** ⇒⇒ 编辑器不在场或替身没有宽度 ⇒⇒ 事实因此不变 ⇒⇒ ⇒④
    */
   measure(): EditorReading | null;
+  /**
+   * **横向滚动的读数与放回** ⇒⇒ 只供会话快照（选区与横向滚动）⇒⇒ 量不到返回 null、放不了就不放 ⇒⇒ ⇒④（L4）
+   *
+   * **为什么进端口** ⇒⇒ 原来 App 直接读写 textarea 的 `scrollLeft` ⇒⇒ 那是上层自己量 ⇒⇒ 门禁不许 ⇒⇒ ⇒④（`INV-WB-10`）
+   */
+  scrollLeft(): number | null;
+  placeScrollLeft(left: number): void;
 }
 
 /**

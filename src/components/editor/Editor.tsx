@@ -284,6 +284,12 @@ export const Editor: React.FC<EditorProps> = ({
         // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
         if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
       },
+      /** **横向滚动** ⇒⇒ 会话快照的读数与放回 ⇒⇒ 经端口，App 不碰 textarea 的滚动 ⇒⇒ ⇒④（L4） */
+      scrollLeft: () => activeTextareaRef.current?.scrollLeft ?? null,
+      placeScrollLeft(left: number) {
+        const textarea = activeTextareaRef.current;
+        if (textarea) textarea.scrollLeft = left;
+      },
     }),
     [activeTextareaRef],
   );
