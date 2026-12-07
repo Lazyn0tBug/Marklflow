@@ -13,10 +13,14 @@ import {pathToFileURL} from 'node:url';
  * ⇒⇒ 组件给**自己的**浮层定位（`ExportTargetStrip`、`WorkbenchToolbar`、`ResizablePanes`）不是版面读数 ⇒⇒
  * 它们不在这几处 ⇒⇒ 将来若进来，逐条登记例外 ⇒⇒ ⇒④
  *
- * **不许什么** ⇒⇒ 读盒子（`getBoundingClientRect`、`getClientRects`）⇒⇒ 读 `offset*`、`client*`、`scroll*` 属性 ⇒⇒
- * 按坐标找元素（`elementFromPoint` 一类）⇒⇒ ⇒④
- * ⇒⇒ **端口的方法调用不算** ⇒⇒ `previewHandleRef.current?.scrollTop()` 是经端口拿 ⇒⇒ 规则只看属性读写，不看后面跟着括号的调用 ⇒⇒ ⇒④
+ * **不许什么** ⇒⇒ 两张名单 ⇒⇒ ⇒④
+ * ⇒⇒ **DOM 的量法与写法（方法）** ⇒⇒ 怎么写都不许：调用、取引用、写成字符串 ⇒⇒ 读盒子、读计算样式、写滚动位置、按坐标找元素 ⇒⇒ ⇒④
+ * ⇒⇒ **DOM 的版面属性** ⇒⇒ 读、写、解构、`el['…']` 都不许 ⇒⇒ 只有后面跟着括号的调用形放过 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **为什么调用形可以放过** ⇒⇒ 这些名字在 DOM 里只是属性、从来不被调用 ⇒⇒ 写成 `x.scrollTop()` 的只能是端口的方法 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **这条放过要成立，端口就不许与 DOM 方法同名** ⇒⇒ 否则 `x.scrollTo()` 分不出是端口还是 DOM ⇒⇒
+ * 单测从 `readings.ts` 取端口的方法名逐个核 ⇒⇒ ⇒④
  * ⇒⇒ **注释不算** ⇒⇒ 文档里写到这些名字是在讲道理，不是在量 ⇒⇒ ⇒④
+ * ⇒⇒ **按名字查有上限** ⇒⇒ 拼出来的名字（`el['scroll' + 'Top']`）、经别名传进来的函数查不到 ⇒⇒ 名单补的是"自然会写出来的" ⇒⇒ 其余靠审查 ⇒⇒ ⇒④
  *
  * **不归它管** ⇒⇒ JS 里的 CSS 知识（`check-css-knowledge.ts`）⇒⇒ 纯模块碰不碰 DOM（`check-module-boundaries.ts`）⇒⇒ ⇒④
  */
@@ -26,18 +30,79 @@ const governed = (path: string) =>
   path.startsWith('src/application/') ||
   path.startsWith('src/presentation/workbench/');
 
-/** **不许的写法** ⇒⇒ 每条都写着为什么 ⇒⇒ */
-const rules: ReadonlyArray<{pattern: RegExp; why: string}> = [
-  {pattern: /\bget(?:BoundingClientRect|ClientRects)\b/, why: '读盒子'},
-  {pattern: /\.offset(?:Top|Left|Width|Height)\b/, why: '读 offset 尺寸'},
-  {pattern: /\.client(?:Top|Left|Width|Height)\b/, why: '读 client 尺寸'},
-  // **属性读写才算** ⇒⇒ 后面跟着括号的是端口的方法调用 ⇒⇒
-  {pattern: /\.scroll(?:Top|Left|Width|Height)\b(?!\s*\()/, why: '读写滚动位置或滚动尺寸'},
+/**
+ * **DOM 的量法与写法** ⇒⇒ 方法 ⇒⇒ 怎么出现都不许 ⇒⇒ 每组写着为什么 ⇒⇒
+ * 端口的方法名不许落在这里（单测核）⇒⇒
+ */
+export const domMethods: ReadonlyArray<{names: readonly string[]; why: string}> = [
+  {names: ['getBoundingClientRect', 'getClientRects', 'getBoxQuads'], why: '读盒子'},
+  {names: ['getComputedStyle'], why: '读计算样式（尺寸、位置都在里面）'},
+  {names: ['scrollTo', 'scrollBy', 'scrollIntoView', 'scrollIntoViewIfNeeded'], why: '写滚动位置'},
   {
-    pattern:
-      /\b(?:elementFromPoint|elementsFromPoint|caretRangeFromPoint|caretPositionFromPoint)\b/,
+    names: [
+      'elementFromPoint',
+      'elementsFromPoint',
+      'caretRangeFromPoint',
+      'caretPositionFromPoint',
+    ],
     why: '按坐标找元素',
   },
+];
+
+/** **DOM 的版面属性** ⇒⇒ 只放过调用形（那只能是端口）⇒⇒ 每组写着为什么 ⇒⇒ */
+export const domProperties: ReadonlyArray<{names: readonly string[]; why: string}> = [
+  {
+    names: ['offsetTop', 'offsetLeft', 'offsetWidth', 'offsetHeight', 'offsetParent'],
+    why: '读 offset 位置与尺寸',
+  },
+  {names: ['clientTop', 'clientLeft', 'clientWidth', 'clientHeight'], why: '读 client 尺寸'},
+  {
+    names: [
+      'scrollTop',
+      'scrollLeft',
+      'scrollWidth',
+      'scrollHeight',
+      'scrollX',
+      'scrollY',
+      'pageXOffset',
+      'pageYOffset',
+    ],
+    why: '读写滚动位置或滚动尺寸',
+  },
+  {
+    names: [
+      'innerWidth',
+      'innerHeight',
+      'outerWidth',
+      'outerHeight',
+      'visualViewport',
+      'devicePixelRatio',
+    ],
+    why: '读视口',
+  },
+  {
+    names: [
+      'contentRect',
+      'borderBoxSize',
+      'contentBoxSize',
+      'devicePixelContentBoxSize',
+      'boundingClientRect',
+      'intersectionRect',
+      'rootBounds',
+    ],
+    why: '读观察器条目里的盒子（观察器只该用来唤醒）',
+  },
+];
+
+const word = (names: readonly string[]) => '\\b(?:' + names.join('|') + ')\\b';
+/** **不许的写法** ⇒⇒ 由两张名单生成 ⇒⇒ */
+const rules: ReadonlyArray<{pattern: RegExp; why: string}> = [
+  ...domMethods.map(({names, why}) => ({pattern: new RegExp(word(names)), why})),
+  // **调用形放过** ⇒⇒ `x.scrollTop()`、`x.scrollTop?.()` 是端口 ⇒⇒
+  ...domProperties.map(({names, why}) => ({
+    pattern: new RegExp(word(names) + '(?!\\s*(?:\\?\\.)?\\()'),
+    why,
+  })),
 ];
 
 /**
