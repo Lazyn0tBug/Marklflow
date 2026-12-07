@@ -1,0 +1,134 @@
+/**
+ * **测量层的上半：版面读数的端口与"谁在定"** ⇒⇒ 纯的 ⇒⇒ ⇒④（测量层 §2、§5，步骤 L1）
+ *
+ * **模型** ⇒⇒ 应用需要的版面读数归一处 ⇒⇒ 上层只经这里的端口拿读数 ⇒⇒ 看不见探针、替身、观察器 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 端口按读数组织、按领域分组 ⇒⇒ 是函数，调用时现量 ⇒⇒ 不是状态对象 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 下半（浏览器的实现）在平台层或拥有替身的组件里 ⇒⇒ 这里只有类型与登记 ⇒⇒ ⇒④
+ *
+ * **什么必须成立** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 版面读数不存 ⇒⇒ 只有观察器负责失效的那一次测量可以缓存 ⇒⇒ 缓存与失效同处 ⇒⇒ ⇒④（`INV-WB-9`）
+ * ⇒⇒ ⇒⇒ 上层只经本层端口拿版面读数 ⇒⇒ 不自己量 ⇒⇒ ⇒④（`INV-WB-10`，门禁在 L4）
+ * ⇒⇒ ⇒⇒ 这里的端口类型是唯一出处 ⇒⇒ `viewSync` 从这里引用，不另写平行类型 ⇒⇒ ⇒④
+ *
+ * **用词** ⇒⇒ 叫"版面读数"，不叫"事实" ⇒⇒ "事实"是位置同步的专名（存下来的主人）⇒⇒ 读数正相反 ⇒⇒ ⇒④
+ *
+ * **不归它管** ⇒⇒ 位置怎么同步（`viewSync`）⇒⇒ 读数怎么量（各实现）⇒⇒ 换不换来源（M3 的结论，写回 `READING_SOURCES`）⇒⇒ ⇒④
+ *
+ * **标准依据**（按读数）⇒⇒ CSSOM View（盒子、滚动偏移、尺寸观察）⇒⇒ CSSOM（计算值）⇒⇒ CSS Paged Media（打印分页）⇒⇒
+ * CSS Inline Layout 4（`text-box`）⇒⇒ ⇒④
+ */
+import type {PaneGeometry} from '../../core/model/paneSplit';
+
+/**
+ * **编辑器的一次读数**（第 1 条）⇒⇒ 视口顶所落的源行、在该行行盒内的偏移、视口中心所落的源行 ⇒⇒ ⇒④
+ *
+ * **中心行不是章节** ⇒⇒ 章节由大纲派生（`viewSync` 的事，总体设计 §4.3.8）⇒⇒ 这里只给版面上的行 ⇒⇒ ⇒④
+ */
+export interface EditorReading {
+  readonly line: number;
+  readonly pixel: number;
+  readonly center: number;
+}
+
+/**
+ * **编辑器读数**（第 1 条）⇒⇒ 行 ↔ 像素 ⇒⇒ ⇒④
+ *
+ * **今天由谁定** ⇒⇒ 浏览器排版的替身（`src/components/editor/sourceMeasure.ts`）⇒⇒ 替身要由 React 渲染 ⇒⇒
+ * 所以实现住在编辑器组件里，不在平台层 ⇒⇒ ⇒④
+ */
+export interface EditorReadings {
+  /**
+   * **按事实放编辑器** ⇒⇒ 第 line 行的行首加上 pixel ⇒⇒ 量不到不放 ⇒⇒ ⇒④（`INV-SYNC-13`）
+   */
+  place(line: number, pixel: number): void;
+  /**
+   * **量编辑器** ⇒⇒ 位置取自实际排布 ⇒⇒ 不用几何模型推算 ⇒⇒ ⇒④（`INV-SYNC-4`）
+   * ⇒⇒ **量不到返回 null** ⇒⇒ 编辑器不在场或替身没有宽度 ⇒⇒ 事实因此不变 ⇒⇒ ⇒④
+   */
+  measure(): EditorReading | null;
+}
+
+/**
+ * **预览里的一块**（第 2 条）⇒⇒ 起始与结束源行 ⇒⇒ ⇒④
+ *
+ * **含义是我们的，量法是标准的** ⇒⇒ 块 = 带源码行号的元素 ⇒⇒ 用 CSSOM View 读盒子 ⇒⇒ ⇒④（测量层 §3）
+ */
+export interface PreviewBlock {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * **预览读数**（第 2 条）⇒⇒ 视口顶在哪一块、把某行放到视口顶、预览自己的滚动位置 ⇒⇒ ⇒④
+ *
+ * **L1 只定形状** ⇒⇒ 实现今天散在 `App.tsx` 与两份预览组件里 ⇒⇒ L3 并成一份后实现这个端口 ⇒⇒ ⇒④
+ */
+export interface PreviewReadings {
+  /** 视口顶所在的块 ⇒⇒ 量不到（预览不在场、内容未同步）返回 null ⇒⇒ */
+  blockAtTop(): PreviewBlock | null;
+  /** 把第 line 行所在的块放到视口顶 ⇒⇒ 放不了返回 false ⇒⇒ */
+  align(line: number): boolean;
+  /** 预览自己的滚动位置 ⇒⇒ 只供"同步关着时"的快照写入点读 ⇒⇒ 量不到返回 null ⇒⇒ */
+  scrollTop(): number | null;
+}
+
+/**
+ * **面板读数**（第 3 条）⇒⇒ 下限、分隔条、窄不窄 ⇒⇒ ⇒④
+ *
+ * **L1 只定形状** ⇒⇒ 实现今天在 `paneGeometry.ts` 与 `App.tsx` ⇒⇒ L2 收成一个探针原语后实现这个端口 ⇒⇒ ⇒④
+ */
+export interface PaneReadings {
+  geometry(): PaneGeometry | null;
+  narrow(): boolean | null;
+}
+
+/**
+ * **每条读数今天由谁定** ⇒⇒ ⇒④
+ *
+ * - `browser-box` ⇒⇒ 读浏览器排好的盒子（CSSOM View）⇒⇒
+ * - `browser-stand-in` ⇒⇒ 浏览器排版的替身（真身不暴露几何时）⇒⇒
+ * - `browser-probe` ⇒⇒ 探针元素，表达式交给浏览器解析 ⇒⇒
+ * - `browser-print` ⇒⇒ 打印引擎（CSS Paged Media）⇒⇒
+ * - `canvas` ⇒⇒ canvas 的字形度量 ⇒⇒
+ * - `library` ⇒⇒ 第三方库（如 paged.js）⇒⇒
+ * - `platform` ⇒⇒ 宿主平台的接口 ⇒⇒
+ * - `own-conversion` ⇒⇒ **我们自己换算**（复刻）⇒⇒ 待收回 ⇒⇒
+ * - `own-rerender` ⇒⇒ **我们自己再渲染一遍**（生成而非感知）⇒⇒ 待评估 ⇒⇒
+ */
+export type ReadingSource =
+  | 'browser-box'
+  | 'browser-stand-in'
+  | 'browser-probe'
+  | 'browser-print'
+  | 'canvas'
+  | 'library'
+  | 'platform'
+  | 'own-conversion'
+  | 'own-rerender';
+
+/** **清单里的读数**（测量层 §3）⇒⇒ 第 4 条拆成 4a 打印、4b 屏幕分页 ⇒⇒ */
+export type ReadingId =
+  | 'editor-lines'
+  | 'preview-blocks'
+  | 'pane-geometry'
+  | 'print-paper'
+  | 'screen-pages'
+  | 'ink-center'
+  | 'rendered-pixels';
+
+/**
+ * **登记：每条读数今天由谁定** ⇒⇒ L2、L3、M3 改了来源就改这里 ⇒⇒ 换来源时上层不动 ⇒⇒ ⇒④
+ *
+ * **为什么是数据而不是注释** ⇒⇒ 单测能核"清单完整" ⇒⇒ 来源变了，改动落在一处、看得见 ⇒⇒ ⇒④
+ */
+export const READING_SOURCES: Readonly<Record<ReadingId, ReadingSource>> = {
+  'editor-lines': 'browser-stand-in',
+  'preview-blocks': 'browser-box',
+  'pane-geometry': 'browser-probe',
+  // **M2 的漏网** ⇒⇒ 打印框仍按 96dpi 自己换算（`pdfDelivery.ts`）⇒⇒ L2 收回 ⇒⇒
+  'print-paper': 'own-conversion',
+  'screen-pages': 'library',
+  'ink-center': 'canvas',
+  // **第三次渲染** ⇒⇒ iframe ＋ SVG `foreignObject` 光栅化 ⇒⇒ M3 评估桌面端平台截图 ⇒⇒
+  'rendered-pixels': 'own-rerender',
+};
