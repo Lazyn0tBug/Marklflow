@@ -1,15 +1,5 @@
 import {afterEach, expect, it, vi} from 'vitest';
-const state = vi.hoisted(() => ({cssFailure: false, previewFailure: false, destroyFailure: false}));
-vi.mock('css-tree', async () => {
-  const actual = await vi.importActual<typeof import('css-tree')>('css-tree');
-  return {
-    ...actual,
-    parse: (...args: Parameters<typeof actual.parse>) => {
-      if (state.cssFailure && args[0].includes('@page')) throw new Error('CSS parsing failed');
-      return actual.parse(...args);
-    },
-  };
-});
+const state = vi.hoisted(() => ({previewFailure: false, destroyFailure: false}));
 vi.mock('pagedjs', () => ({
   Previewer: class {
     chunker = {
@@ -38,19 +28,24 @@ import {sharedDom} from '../../src/core/platform/web/sharedDom';
 import {paginateDocument} from '../../src/core/render/documentPaginator';
 import {createNewDocument} from '../../src/core/storage/storage';
 afterEach(async () => {
-  state.cssFailure = false;
   state.previewFailure = false;
   state.destroyFailure = false;
   await sharedDom.retryCleanup();
   for (const host of document.querySelectorAll('.mf-pagination')) host.remove();
 });
-it('removes the pagination host even when CSS preprocessing fails', async () => {
-  const doc = createNewDocument('CSS failure');
+it('removes the pagination host when the pagination fails', async () => {
+  /**
+   * **分页失败 ⇒⇒ 宿主被清掉 ⇒⇒ 之后还能再分页** ✓ ⇒⇒ ⇒④
+   *
+   * **为什么不再测"CSS 预处理失败"** ⇒⇒ 分页样式不再由 `css-tree` 改写 ⇒⇒ ⇒④
+   * ⇒⇒ 那条失败口子在分页路径上不存在了 ⇒⇒ 契约换成仍然成立的那一条 ⇒⇒ ⇒④
+   */
+  const doc = createNewDocument('pagination failure');
   doc.markdown = '# title';
-  state.cssFailure = true;
-  await expect(paginateDocument(doc)).rejects.toThrow('CSS parsing failed');
+  state.previewFailure = true;
+  await expect(paginateDocument(doc)).rejects.toThrow('preview failed');
   expect(document.querySelector('.mf-pagination')).toBeNull();
-  state.cssFailure = false;
+  state.previewFailure = false;
   expect((await paginateDocument(doc)).total).toBe(1);
 });
 it('preserves the render failure as well as cleanup failure and blocks reuse until explicit cleanup succeeds', async () => {

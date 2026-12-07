@@ -1,12 +1,11 @@
 import type {ExportHtmlArtifact} from '../model/exportHtml';
 import {loadPagedAdapter} from './pagedJsAdapter';
-import {parse, walk, generate} from 'css-tree';
 import {variableStyleAttribute} from './documentPresentation';
 import {pageCss} from './pagePresentation';
 import {waitForLayout} from '../export/documentPrint';
 import {sharedDom, type DomScheduling} from '../platform/web/sharedDom';
 import {throwIfAborted} from './renderCancellation';
-import {paperPixels} from '../model/paperSizes';
+import {PAPER_SIZES} from '../model/paperSizes';
 export interface PaginatedDocument {
   html: string;
   css: string;
@@ -36,10 +35,16 @@ export function paginatePreparedContent(
       resources.register('pagination-style', 'host', 0, () => {
         nativeStyle.remove();
       });
+      /**
+       * **舞台宽度写毫米** ⇒⇒ 换算交给浏览器 ⇒⇒ ⇒④
+       *
+       * **为什么** ⇒⇒ 自己按 96dpi 换算 ⇒⇒ 是复刻浏览器的单位定义 ⇒⇒ ⇒④
+       * ⇒⇒ CSS 的毫米本来就是浏览器定义的 ⇒⇒ 写进去就行 ⇒⇒ ⇒④
+       */
       stage.style.cssText =
         'position:fixed;left:-20000px;top:0;width:' +
-        paperPixels(input.presentation.page.size).width +
-        'px;visibility:hidden;pointer-events:none';
+        PAPER_SIZES[input.presentation.page.size].widthMm +
+        'mm;visibility:hidden;pointer-events:none';
       const source = document.createElement('div'),
         target = document.createElement('div');
       source.innerHTML =
@@ -54,23 +59,15 @@ export function paginatePreparedContent(
       // 分页样式只带页面几何：文档样式由 nativeStyle 提供一次。
       // 若把 presentation.css 也塞进分页样式，同一批规则会在导出 CSS 里出现两遍，
       // 而第二遍经 Paged.js 转换后缺 @container，层叠上反盖掉容器查询（两栏不塌成单栏）。
-      const printTree = parse(
-        pageCss(input.presentation.page.margins, input.presentation.page.size),
-      );
-      walk(printTree, {
-        visit: 'Rule',
-        enter(node, item, list) {
-          if (node.prelude.type === 'SelectorList' && item && list) {
-            let hidesUI = false;
-            walk(node.prelude, (n) => {
-              if (n.type === 'ClassSelector' && n.name === 'no-print') hidesUI = true;
-            });
-            if (hidesUI) list.remove(item);
-          }
-        },
-      });
-      // The page margins replace the content padding: a paged page must not carry both.
-      const paginationCss = generate(printTree) + '\n.mf-doc{padding:0}';
+      /**
+       * **分页不需要那条 `.no-print` 规则** ⇒⇒ 生成时不产出 ⇒⇒ 不改写样式表 ⇒⇒ ⇒④
+       *
+       * **为什么** ⇒⇒ 以前是解析样式表再把那条规则删掉 ⇒⇒ 改写 ⇒⇒ 多一套规则 ⇒⇒ ⇒④
+       */
+      const paginationCss =
+        pageCss(input.presentation.page.margins, input.presentation.page.size, {
+          printHidesUI: false,
+        }) + '\n.mf-doc{padding:0}';
       await waitForLayout(source);
       throwIfAborted(stepSignal);
       const paged = await loadPagedAdapter(undefined, resources);

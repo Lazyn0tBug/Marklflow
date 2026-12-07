@@ -1,6 +1,7 @@
 import {prepareExportContent} from '../../src/core/export/exportContent';
 import {expect, it} from 'vitest';
 import {documentStyle, DOCUMENT_CSS} from '../../src/core/render/documentPresentation';
+import {pageCss} from '../../src/core/render/pagePresentation';
 import {generateExportHtml} from '../../src/core/export/htmlExporter';
 import {createNewDocument} from '../../src/core/storage/storage';
 import {parse, walk} from 'css-tree';
@@ -44,4 +45,30 @@ it('exports approved layout semantics without workspace width settings', async (
   expect(declaredContainerNames(DOCUMENT_CSS)).toContain('mf-document');
   expect(html).not.toContain('contentMaxWidth');
   expect(html).not.toContain('1024px');
+});
+
+/**
+ * **打印样式按需产出** ✓ ⇒⇒ `.no-print` 那条规则由参数决定 ⇒⇒ ⇒④
+ *
+ * **为什么** ⇒⇒ 分页那一路以前用 `css-tree` **改写**样式表把它删掉 ⇒⇒ ⇒④
+ * ⇒⇒ 改写 ⇒⇒ 多一套规则 ⇒⇒ 改成"生成时不产出" ⇒⇒ ⇒④
+ */
+it('prints the no-print rule only when the caller asks for it', () => {
+  const margins = {top: 20, right: 18, bottom: 20, left: 18};
+  const withRule = pageCss(margins, 'A4');
+  const withoutRule = pageCss(margins, 'A4', {printHidesUI: false});
+  expect(withRule).toContain('.no-print{display:none!important}');
+  expect(withoutRule).not.toContain('.no-print');
+  /**
+   * **其余的打印规则一条不少** ⇒⇒ 去掉一条不能顺手去掉别的 ⇒⇒ ⇒④
+   */
+  expect(withoutRule).toContain('@page{size:A4');
+  expect(withoutRule).toContain('.mf-doc{padding:0!important}');
+  /**
+   * **两版只有 `@media print` 块不同** ⇒⇒ 去掉一条不能顺手去掉别的 ⇒⇒ ⇒④
+   */
+  const before = (css: string) => css.slice(0, css.indexOf('@media print{'));
+  const after = (css: string) => css.slice(css.indexOf('}.mf-doc .mf-diagram'));
+  expect(before(withoutRule)).toBe(before(withRule));
+  expect(after(withoutRule)).toBe(after(withRule));
 });
