@@ -308,11 +308,12 @@ export default function App() {
   /** **焦点在哪一侧** ✓ ⇒ ⇒ 窄屏时显示那一侧 ✓（设计 §6 ✓）。 */
   const [focusedView, setFocusedView] = useState<'editor' | 'preview'>('editor');
   /**
-   * 面板几何 ✓：**从 CSS 的 token 解析** ✓ ⇒ ⇒ 取值只有一处 ✓（原则 1.4 ✓）。
+   * 面板几何 ✓：**浏览器解析 CSS 的 token** ✓ ⇒ ⇒ 取值只有一处 ✓（原则 1.4 ✓）。
    */
   const [paneGeometry, setPaneGeometry] = useState<PaneGeometry>({
     minimumPaneWidth: 0,
     splitHandleWidth: 0,
+    narrowThreshold: 0,
   });
   const [softWrap, setSoftWrap] = useState(readSoftWrapPreference);
   const [contentMaxWidth, setContentMaxWidth] = useState<number | 'full'>(1024);
@@ -395,10 +396,10 @@ export default function App() {
     const measure = () => {
       const geometry = readPaneGeometry(element);
       setPaneGeometry(geometry);
-      setNarrow(
-        element.getBoundingClientRect().width <
-          geometry.minimumPaneWidth * 2 + geometry.splitHandleWidth,
-      );
+      /**
+       * **窄屏阈值是量出来的** ⇒⇒ 那是浏览器算的 `calc()` ⇒⇒ 应用不再自己乘加 ⇒⇒ ⇒④
+       */
+      setNarrow(element.getBoundingClientRect().width < geometry.narrowThreshold);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -1772,10 +1773,17 @@ export default function App() {
               sidebarTakesAll || (!effectiveShowEditor && !effectiveShowPreview)
                 ? 'none'
                 : undefined,
+            /**
+             * **下限取自量出来的数** ⇒⇒ 两栏并排用那个阈值 ⇒⇒ 一栏用面板自己的下限 ⇒⇒ ⇒④
+             *
+             * **为什么不再自己乘加** ⇒⇒ `calc()` 的意思由浏览器算 ⇒⇒ 应用只挑用哪个数 ⇒⇒ ⇒④
+             */
             minWidth:
-              (Number(effectiveShowEditor) + Number(effectiveShowPreview)) *
-                paneGeometry.minimumPaneWidth +
-              (effectiveShowEditor && effectiveShowPreview ? paneGeometry.splitHandleWidth : 0),
+              effectiveShowEditor && effectiveShowPreview
+                ? paneGeometry.narrowThreshold
+                : effectiveShowEditor || effectiveShowPreview
+                  ? paneGeometry.minimumPaneWidth
+                  : 0,
           }}
         >
           {/* Resizing changes workbench geometry only; content max-width remains independent. */}

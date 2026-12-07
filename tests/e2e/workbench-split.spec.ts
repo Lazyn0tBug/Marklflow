@@ -3,24 +3,30 @@ import {test, expect, type Page} from './fixtures';
 test.use({viewport: {width: 1440, height: 960}});
 
 /**
- * 面板几何 ✓：**从 CSS 的 token 按当前根字号算出来** ✓（设计 §6 ✓）。
+ * 面板几何 ✓：**让浏览器解析 CSS 的 token** ✓（设计 §6 ✓、测量不复刻 ✓）。
  *
  * 断言不写死数值 ✓ ⇒ ⇒ 契约的取值改了，测试按同一规则跟着算 ✓。
+ * **探针量的** ✓ ⇒ ⇒ token 写成 `calc()` / `em` 也照样读得出 ✓ ⇒ ⇒ ⇒④
  */
 const paneGeometry = (page: Page) =>
   page.evaluate(() => {
-    const style = getComputedStyle(document.documentElement);
-    const root = parseFloat(style.fontSize);
-    const rem = (token: string) => {
-      const raw = style.getPropertyValue(token).trim();
-      const value = parseFloat(raw);
-      return raw.endsWith('rem') ? value * root : value;
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;';
+    /** **探针要进 DOM 才有布局盒子** ⇒⇒ ⇒④ */
+    document.body.append(probe);
+    const measure = (expression: string) => {
+      const child = document.createElement('div');
+      child.style.cssText = 'height:0;inline-size:' + expression + ';';
+      probe.append(child);
+      return child.getBoundingClientRect().width;
     };
-    return {
-      root,
-      minimum: rem('--mf-pane-min'),
-      handle: rem('--mf-split-handle'),
-    };
+    const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const minimum = measure('var(--mf-pane-min)');
+    const handle = measure('var(--mf-split-handle)');
+    const threshold = measure('calc(var(--mf-pane-min)*2 + var(--mf-split-handle))');
+    probe.remove();
+    return {root, minimum, handle, threshold};
   });
 async function ready(page: Page) {
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
@@ -236,10 +242,7 @@ test('scales the pane limits and the narrow threshold with the root font size', 
   await page.goto('/');
   await expect(page.locator('textarea')).toBeVisible();
   const before = await paneGeometry(page);
-  await expect(page.locator('#workbench-document')).toHaveCSS(
-    'min-width',
-    `${before.minimum * 2 + before.handle}px`,
-  );
+  await expect(page.locator('#workbench-document')).toHaveCSS('min-width', `${before.threshold}px`);
 
   // 根字号放大 ⇒ ⇒ 面板下限**由 token 直接驱动** ⇒ ⇒ 跟着放大 ✓（设计 §6 ✓）。
   await page.evaluate(() => {
@@ -249,10 +252,7 @@ test('scales the pane limits and the narrow threshold with the root font size', 
   const scaled = await paneGeometry(page);
   expect(scaled.root).toBe(before.root * 1.5);
   expect(scaled.minimum).toBeCloseTo(before.minimum * 1.5);
-  await expect(page.locator('#workbench-document')).toHaveCSS(
-    'min-width',
-    `${scaled.minimum * 2 + scaled.handle}px`,
-  );
+  await expect(page.locator('#workbench-document')).toHaveCSS('min-width', `${scaled.threshold}px`);
 
   // 窄屏阈值**一起放大** ⇒ ⇒ 同一个窗口宽度现在放不下两个面板 ⇒ ⇒ 进入单视图 ✓。
   await page.evaluate(() => {
@@ -261,10 +261,44 @@ test('scales the pane limits and the narrow threshold with the root font size', 
   await page.setViewportSize({width: 1000, height: 900});
   await page.waitForTimeout(300);
   const widest = await paneGeometry(page);
-  expect(widest.minimum * 2 + widest.handle).toBeGreaterThan(1000);
+  expect(widest.threshold).toBeGreaterThan(1000);
   await expect(page.locator('[data-view=outline]')).toBeHidden();
   await expect(page.locator('[data-view=editor]')).toBeVisible();
   await expect(page.locator('[data-view=html]')).toBeHidden();
+});
+
+/**
+ * **token 写成 `calc()` / `em` 时窄屏切换仍正确** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么** ⇒⇒ 面板下限是 CSS 的 token ⇒⇒ 它可以是任何表达式 ⇒⇒ ⇒④
+ * ⇒⇒ JS 自己解析 token 字符串 ⇒⇒ 遇到 `calc()` / `em` 会**静默算成 0** ⇒⇒ ⇒④
+ * ⇒⇒ 让浏览器解析 ⇒⇒ 任何表达式都对 ⇒⇒ ⇒④
+ */
+test('the narrow threshold follows a token written as calc() or em', async ({page}) => {
+  await page.goto('/');
+  await expect(page.locator('textarea')).toBeVisible();
+  await page.addStyleTag({content: ':root{--mf-pane-min:calc(20rem + 4px)}'});
+  await page.waitForTimeout(300);
+  const calculated = await paneGeometry(page);
+  // **探针量到的就是浏览器解析出来的** ⇒ ⇒ 20rem + 4px ⇒ ⇒ ⇒④
+  expect(calculated.minimum).toBeCloseTo(calculated.root * 20 + 4, 1);
+  await expect(page.locator('#workbench-document')).toHaveCSS(
+    'min-width',
+    `${calculated.threshold}px`,
+  );
+
+  // **窗口放不下两个面板 ⇒ ⇒ 进入单视图** ⇒⇒ ⇒④
+  await page.setViewportSize({width: Math.round(calculated.threshold) - 40, height: 900});
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-view=editor]')).toBeVisible();
+  await expect(page.locator('[data-view=html]')).toBeHidden();
+
+  // **改成 `em`** ⇒ ⇒ 相对字号 ⇒ ⇒ 门槛跟着字号走 ⇒⇒ ⇒④
+  await page.addStyleTag({content: ':root{--mf-pane-min:24em}'});
+  await page.waitForTimeout(300);
+  const emBased = await paneGeometry(page);
+  expect(emBased.minimum).toBeCloseTo(emBased.root * 24, 1);
+  expect(emBased.minimum).toBeGreaterThan(calculated.minimum);
 });
 
 test('in narrow mode the displayed view follows the side the user last touched', async ({page}) => {

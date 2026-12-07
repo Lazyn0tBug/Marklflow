@@ -10,6 +10,13 @@ export interface PaneGeometry {
   minimumPaneWidth: number;
   /** 分隔条宽度（px，已解析）✓。 */
   splitHandleWidth: number;
+  /**
+   * **两栏并排的下限**（px）✓ ⇒ ⇒ 窄屏阈值 ✓。
+   *
+   * **为什么单独一个数** ⇒ ⇒ 它是 `calc(两个面板的下限 + 分隔条)` ⇒ ⇒ 交给浏览器算 ⇒⇒ ⇒④
+   * ⇒ ⇒ 应用里不再自己乘 2 再加 ⇒⇒ ⇒④
+   */
+  narrowThreshold: number;
 }
 
 export function splitBounds(
