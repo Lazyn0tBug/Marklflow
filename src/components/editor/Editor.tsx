@@ -111,7 +111,13 @@ export const Editor: React.FC<EditorProps> = ({
     };
   }, [sessionId, activeTextareaRef]);
   /**
-   * **当下的几何** ⇒⇒ 被叫醒过就重量，否则沿用 ⇒⇒ 合成期间沿用（合成中的文本不是提交的文本）⇒⇒ ⇒④
+   * **当下的几何** ⇒⇒ 每次都先对齐真身 ⇒⇒ 盒子变了就重量 ⇒⇒ 合成期间沿用（合成中的文本不是提交的文本）⇒⇒ ⇒④
+   *
+   * **为什么每次都对齐** ⇒⇒ 观察器是"叫醒" ⇒⇒ 它下一帧才响 ⇒⇒ ⇒④
+   * ⇒⇒ 而这一帧里应用可能已经在用**旧几何**量位置 ⇒⇒ 量出来的行与像素是错的 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 实测：视口变窄 ⇒⇒ 浏览器把视口锚到读者那一行（23000）⇒⇒ 那一刻替身还是旧宽度 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 量出"末行 + 夹到行内"⇒⇒ 事实被改写 ⇒⇒ 编辑器按错的事实放回 ⇒⇒ 读者位置丢失 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 对齐本身就是"真身盒子变了"的证据 ⇒⇒ 每问一次几何就对一次 ⇒⇒ ⇒④
    *
    * **量不到返回 undefined** ⇒⇒ 不拿行高去估 ⇒⇒ 仍记着"要重量" ⇒⇒ 下一次再试 ⇒⇒ ⇒④
    */
@@ -119,9 +125,10 @@ export const Editor: React.FC<EditorProps> = ({
     const textarea = activeTextareaRef.current,
       layer = layerRef.current;
     if (composing.current && measured.current) return measured.current;
-    if (!stale.current && measured.current) return measured.current;
     if (!textarea || !layer) return undefined;
-    alignLayer(layer, textarea);
+    /** **真身的盒子变了 ⇒⇒ 几何可能变了 ⇒⇒ 这次要重量** ⇒⇒ ⇒④ */
+    if (alignLayer(layer, textarea)) stale.current = true;
+    if (!stale.current && measured.current) return measured.current;
     const next = measureSourceLayer(layer);
     if (!next) return undefined;
     stale.current = false;

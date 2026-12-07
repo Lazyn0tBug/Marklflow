@@ -27,11 +27,16 @@ export const SOURCE_PROBE = 'data-source-probe';
  * **把替身摆到 textarea 的盒子上** ⇒⇒ 读真身量出来的盒子 ⇒⇒ 不读它的 CSS ⇒⇒ ⇒④
  *
  * **为什么不用 CSS 定位** ⇒⇒ 两者在同一个弹性行里，左边是行号列 ⇒⇒ 行号列宽度按它自己的字号走 ⇒⇒ 用 CSS 复写那个偏移就又是复刻 ⇒⇒ ⇒④
+ *
+ * **它回答"真身的盒子变了吗"** ⇒⇒ 变了就说明几何可能变了 ⇒⇒ 该重量了 ⇒⇒ ⇒④
+ * ⇒⇒ **为什么不用观察器来判断** ⇒⇒ 观察器是"叫醒" ⇒⇒ 它在下一帧才响 ⇒⇒
+ * ⇒⇒ 而这一帧里应用可能已经在用旧几何量位置 ⇒⇒ 量的结果会错 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ ��齐本身就是证据 ⇒⇒ 每问一次几何就对一次 ⇒⇒ ⇒④
  */
-export function alignLayer(layer: HTMLElement, textarea: HTMLTextAreaElement): void {
+export function alignLayer(layer: HTMLElement, textarea: HTMLTextAreaElement): boolean {
   // **取小数像素** ⇒⇒ 行号列宽按 ch 算，常落在小数上 ⇒⇒ 取整后的宽度差不到一个像素也会让断行不同 ⇒⇒ ⇒④
   const block = textarea.offsetParent;
-  if (!(block instanceof HTMLElement)) return;
+  if (!(block instanceof HTMLElement)) return false;
   const area = textarea.getBoundingClientRect(),
     frame = block.getBoundingClientRect();
   const box = {
@@ -40,8 +45,13 @@ export function alignLayer(layer: HTMLElement, textarea: HTMLTextAreaElement): v
     width: area.width + 'px',
     height: area.height + 'px',
   };
+  let changed = false;
   for (const key of ['left', 'top', 'width', 'height'] as const)
-    if (layer.style[key] !== box[key]) layer.style[key] = box[key];
+    if (layer.style[key] !== box[key]) {
+      layer.style[key] = box[key];
+      changed = true;
+    }
+  return changed;
 }
 
 /**
