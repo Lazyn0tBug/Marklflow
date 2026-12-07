@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "bun run check:source && bun run check:sync-model && bun run check:boundaries && bun run check:native && bun run check:commands && bun run check:vocabulary && bun run check:palette && bun run check:buttons && bun run check:version && oxlint --deny-warnings .",
+    "lint": "bun run check:source && bun run check:sync-model && bun run check:boundaries && bun run check:native && bun run check:commands && bun run check:vocabulary && bun run check:palette && bun run check:buttons && bun run check:version && bun run check:css-knowledge && oxlint --deny-warnings .",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test:unit": "vitest run",
@@ -36,7 +36,8 @@
     "check:build-fresh": "bun scripts/check-fresh-build.ts",
     "check:toolchain": "bun scripts/check-toolchain.ts",
     "check:windows": "bun scripts/check-windows-com.ts",
-    "check:version": "bun scripts/check-version.ts"
+    "check:version": "bun scripts/check-version.ts",
+    "check:css-knowledge": "bun scripts/check-css-knowledge.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

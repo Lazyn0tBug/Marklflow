@@ -31,8 +31,7 @@ export function inkCenterOffset(ascent: number, descent: number): number {
  */
 export function measureOpticalShift(text: HTMLElement, slot: HTMLElement): number {
   const style = getComputedStyle(text);
-  const fontSize = parseFloat(style.fontSize);
-  if (!(fontSize > 0)) return 0;
+  if (!style.fontSize) return 0;
 
   const probe = document.createElement('span');
   probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
@@ -51,7 +50,7 @@ export function measureOpticalShift(text: HTMLElement, slot: HTMLElement): numbe
    * **什么时候拿不到** ⇒⇒ `font` 简写表示不出来时（字号与行高不成比例之类）计算值是空串 ⇒⇒ ⇒④
    * ⇒⇒ 那时退回"字号 ＋ 字族"这条老路 ⇒⇒ ⇒④
    */
-  context.font = style.font || `${fontSize}px ${style.fontFamily}`;
+  context.font = style.font || `${style.fontSize} ${style.fontFamily}`;
   const metrics = context.measureText(text.textContent ?? '');
   const ascent = metrics.actualBoundingBoxAscent,
     descent = metrics.actualBoundingBoxDescent;
