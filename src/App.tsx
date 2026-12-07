@@ -776,9 +776,24 @@ export default function App() {
    * **同步关着时预览待在自己的地方** ⇒⇒ 那个地方按文档存 ⇒⇒ ⇒④
    *
    * **为什么不用行** ⇒⇒ 同步关着时没有事实管它 ⇒⇒ ⇒④
+   *
+   * **只在预览被重建时还原** ✓ ⇒⇒ 还活着就不动它 ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 存档靠 scroll 事件更新（异步）⇒⇒ 预览还活着时拿存档覆盖，
+   * ⇒⇒ 会把读者刚滚的那一段写回旧值 ⇒⇒ 实测：写完 scrollTop 立刻改内容，
+   * ⇒⇒ 10 次里 4 次被写回加 400 之前的存档（未改动的 HEAD 上同样红）⇒⇒ ⇒④
+   * ⇒⇒ 活着时浏览器自己就保持着位置 ⇒⇒ 再写一次是白写，而且是错的 ⇒⇒ ⇒④
+   *
+   * **怎么认"被重建"** ⇒⇒ 预览是条件渲染 ⇒⇒ 隐藏即卸载、重开换新节点；换 flow/A4 也换 ⇒⇒ ⇒④
    */
+  const positionedNode = useRef<HTMLElement | null>(null);
   const positionPreview = () => {
     if (!currentDoc) return;
+    const view = previewContainerRef.current;
+    if (!view) return;
+    const rebuilt = positionedNode.current !== view;
+    positionedNode.current = view;
+    if (!rebuilt) return;
     const saved = sessions.read(currentDoc.id).position.previewScrollTop;
     if (saved > 0) previewHandleRef.current?.placePixel(saved);
   };
@@ -1479,6 +1494,18 @@ export default function App() {
     rememberPreviewScroll();
     positionEvents.onPreviewScroll();
   };
+  /**
+   * **事实给预览的那一行** ✓ ⇒⇒ 排版变了预览自己按它放回 ⇒⇒ ⇒④
+   *
+   * **同步关着时给不出** ⇒⇒ 预览待在自己的地方 ⇒⇒ 不由事实管 ⇒⇒ ⇒④
+   *
+   * **为什么由预览自己放** ⇒⇒ 应用放在输入视图上 ⇒⇒ 输入视图被清掉 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 读者刚点进预览、刚滚了一下，那一下就没了 ⇒⇒ ⇒④
+   */
+  const previewFact = () => {
+    if (!syncScroll || !currentDoc) return undefined;
+    return {line: viewSync.truth(currentDoc.id).line};
+  };
   const changePreviewMode = (mode: 'flow' | 'a4') => {
     capturePosition();
     if (currentDoc) workbench.dispatch({type: 'mode.set', id: currentDoc.id, mode});
@@ -1812,6 +1839,7 @@ export default function App() {
                       containerRef={previewContainerRef}
                       handleRef={previewHandleRef}
                       onScroll={handlePreviewScroll}
+                      fact={previewFact}
                       totalLines={totalLines}
                     />
                   ) : (
@@ -1820,6 +1848,7 @@ export default function App() {
                       containerRef={previewContainerRef}
                       handleRef={previewHandleRef}
                       onScroll={handlePreviewScroll}
+                      fact={previewFact}
                       totalLines={totalLines}
                     />
                   )}

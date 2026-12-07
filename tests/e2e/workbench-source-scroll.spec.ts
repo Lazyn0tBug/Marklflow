@@ -1253,3 +1253,76 @@ test('U0(b) rolling over from one key to the next while typing does not interrup
   await page.waitForTimeout(200);
   await expect(page.getByRole('dialog')).toBeHidden();
 });
+
+/**
+ * **预览对齐的判据只看最终位置** ✓ ⇒⇒ 制造一个位移，量"那一行现在离视口顶多少" ⇒⇒ ⇒④
+ *
+ * **为什么不看原因** ⇒⇒ 位移可能来自内边距、兄弟节点、节点替换、字体、锚定、夹取 ⇒⇒
+ * ⇒⇒ 触发信号只负责"叫醒"，判据只有量出来的位置 ⇒⇒ ⇒④
+ */
+async function alignedPreview(page: Page, line: number) {
+  await boot(page);
+  await editorAt(page, line);
+  await page.getByRole('button', {name: '编辑器', exact: true}).click();
+  await expect(page.locator('[data-view=editor]')).toBeHidden();
+  await page.getByRole('button', {name: '预览', exact: true}).click();
+  await expect(page.locator('[data-view=html]')).toBeHidden();
+  await page.getByRole('button', {name: '预览', exact: true}).click();
+  await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);
+}
+
+async function previewOffset(page: Page, line: number) {
+  return page
+    .locator('[data-view=html] p[data-line="' + line + '"]')
+    .evaluate((el) =>
+      Math.abs(
+        el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+      ),
+    );
+}
+
+/**
+ * **容器内边距跳一档（6px）时预览仍然对齐** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么** ⇒⇒ `.mf-view` 的 `--mf-view-padding` 按 `mf-pane` 容器查询取 12 / 18 / 24px ⇒⇒
+ * ⇒⇒ 内边距在**容器**上 ⇒⇒ 内容的高度一个像素不变 ⇒⇒ 只看内容的观察器不报 ⇒⇒ ⇒④
+ *
+ * **证据** ⇒⇒ 这一档会让偏移变成 6.3281 并**永久保持**；锚定默认与 `none` 读数完全相同 ⇒⇒
+ * ⇒⇒ 所以它只能靠"量位置"来管 ⇒⇒ ⇒④
+ */
+test('the preview stays aligned when the view padding steps', async ({page}) => {
+  const line = lineOf('Paragraph 4_5');
+  await alignedPreview(page, line);
+  await page.evaluate(() => {
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    if (!view) throw new Error('Missing reading view');
+    const current = parseFloat(getComputedStyle(view).paddingTop) || 0;
+    const style = document.createElement('style');
+    style.textContent = '.mf-view { --mf-view-padding: ' + (current + 6) + 'px !important; }';
+    document.head.append(style);
+  });
+  await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);
+});
+
+/**
+ * **内容上方多出一个兄弟节点时预览仍然对齐** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么** ⇒⇒ 状态段那一类：容器里的兄弟变了 ⇒⇒ 内容高度与容器尺寸都可能不变 ⇒⇒
+ * ⇒⇒ 观察器都不报 ⇒⇒ 只有"节点变了"这一条能叫醒 ⇒⇒ ⇒④
+ *
+ * **证据** ⇒⇒ 锚定关掉时这一类原本永久停在 16.3281 ⇒⇒ ⇒④
+ */
+test('the preview stays aligned when a sibling appears above the content', async ({page}) => {
+  const line = lineOf('Paragraph 4_5');
+  await alignedPreview(page, line);
+  await page.evaluate(() => {
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    const article = view?.querySelector<HTMLElement>('article');
+    if (!view || !article) throw new Error('Missing reading view');
+    const shell = article.parentElement!;
+    const spacer = document.createElement('div');
+    spacer.style.height = '16px';
+    shell.parentElement!.insertBefore(spacer, shell);
+  });
+  await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);
+});
