@@ -147,7 +147,7 @@ it('stores only expirable references in sessions without altering draft, undo or
   sessions.setPosition(doc.id, {
     selectionStart: 1,
     selectionEnd: 2,
-    scrollLeft: 0,
+    editorScrollLeft: 0,
     previewScrollTop: 50,
   });
   const c = new MemoryPreviewCache({entries: 1}),
