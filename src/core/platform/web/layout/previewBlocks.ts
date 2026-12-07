@@ -1,0 +1,128 @@
+/**
+ * **预览的块：浏览器实现**（测量层第 2 条 `preview-blocks`）⇒⇒ 读盒子（CSSOM View）⇒⇒ ⇒④（测量层 §6 L3）
+ *
+ * **模型** ⇒⇒ 块 = 带源码行号（`data-line` / `data-source-end`）的元素 ⇒⇒ 含义是我们的、量法是标准的 ⇒⇒ ⇒④
+ * ⇒⇒ 流式与分页两种预览共用这一份 ⇒⇒ 原来在 `sourceScroll.ts`，L3 搬到测量层的平台半边 ⇒⇒ ⇒④
+ *
+ * **读数不存** ⇒⇒ 每次调用现量 ⇒⇒ ⇒④（`INV-WB-9`）
+ */
+import {snapToPixel} from '../../../model/sourceLayout';
+
+/**
+ * **预览侧的一块** ⇒ ⇒ 段落、标题、代码块这些 ⇒ ⇒ 每一块有起始行、结束行与顶底像素 ⇒ ⇒
+ */
+export interface SourceBlock {
+  /** 块的起始源行 ⇒ ⇒ */
+  readonly line: number;
+  /** 块的结束源行（含）⇒ ⇒ */
+  readonly end: number;
+  /** 块顶像素（该栏内容坐标）⇒ ⇒ */
+  readonly top: number;
+  /** 块底像素 ⇒ ⇒ */
+  readonly bottom: number;
+}
+
+/**
+ * **含这一行的块** ⇒ ⇒ 找不到就取最近的一块 ⇒ ⇒
+ *
+ * 跨栏对齐要落在**块边界**上 ⇒ ⇒ 块内没有边界可落 ⇒ ⇒ 落在含它的那一块 ⇒ ⇒
+ */
+export function previewBlockAtLine(
+  blocks: readonly SourceBlock[],
+  line: number,
+): SourceBlock | undefined {
+  let containing: SourceBlock | undefined, before: SourceBlock | undefined;
+  for (const block of blocks) {
+    if (block.line > line) break;
+    before = block;
+    if (line <= block.end) {
+      containing = block;
+      break;
+    }
+  }
+  return containing ?? before ?? blocks[0];
+}
+
+/**
+ * **预览的落位像素** ⇒ ⇒ 落在块边界上 ⇒ ⇒ ⇒④
+ *
+ * **第一块落在文档开头** ⇒ ⇒ 它上方的留白是文档的一部分 ⇒ ⇒ 不切掉它 ⇒ ⇒ ⇒④
+ * ⇒⇒ 回到开头 ⇒⇒ 预览回到开头 ⇒⇒ 滚动位置是零 ⇒⇒ ⇒④
+ */
+export function previewPlacementTop(blocks: readonly SourceBlock[], line: number): number {
+  const block = previewBlockAtLine(blocks, line);
+  if (!block) return 0;
+  return block === blocks[0] ? 0 : block.top;
+}
+
+/**
+ * **视口顶所在的那一块** ⇒ ⇒ 包含关系 ⇒ ⇒ 不用容差 ⇒ ⇒ ⇒④
+ *
+ * **块顶落在像素网格上** ⇒ ⇒ 滚动偏移也落在那儿 ⇒ ⇒ 一个像素只属于一块 ⇒ ⇒ ⇒④
+ * ⇒⇒ 块按行排 ⇒⇒ 这里按像素找 ⇒⇒ 不依赖那个顺序 ⇒⇒ ⇒④
+ */
+export function previewBlockAtTop(
+  blocks: readonly SourceBlock[],
+  top: number,
+): SourceBlock | undefined {
+  let containing: SourceBlock | undefined, earliest: SourceBlock | undefined;
+  for (const block of blocks) {
+    if (!earliest || block.top < earliest.top) earliest = block;
+    if (block.top <= top && (!containing || block.top >= containing.top)) containing = block;
+  }
+  return containing ?? earliest;
+}
+/**
+ * **预览侧的块** ⇒ ⇒ 按起始行排序 ⇒ ⇒ 同一段源码被分页切开时合成一块 ⇒ ⇒
+ *
+ * 落位与回报都走它 ⇒ ⇒ 块边界才是两栏都能精确命中的位置 ⇒ ⇒
+ *
+ * **块顶落在像素网格上** ⇒ ⇒ 浏览器的滚动偏移也落在那儿 ⇒ ⇒ ⇒④
+ * ⇒⇒ 落位原样保留 ⇒⇒ 回报的块与落位的块是同一块 ⇒⇒ ⇒④
+ */
+export function previewSourceBlocks(preview: HTMLElement, totalLines: number): SourceBlock[] {
+  const groups = previewGroups(preview, totalLines);
+  return [...groups.values()]
+    .sort((a, b) => a.line - b.line || a.top - b.top)
+    .map((block) => {
+      const top = snapToPixel(block.top);
+      return {...block, top, bottom: Math.max(top, snapToPixel(block.bottom))};
+    });
+}
+
+function previewGroups(
+  preview: HTMLElement,
+  totalLines: number,
+): Map<string, {line: number; end: number; top: number; bottom: number}> {
+  const selector =
+    'h1[data-line],h2[data-line],h3[data-line],h4[data-line],h5[data-line],h6[data-line],p[data-line],pre[data-line],figure[data-line],.mf-math[data-line],tr[data-line],li[data-line],hr[data-line]';
+  const groups = new Map<string, {line: number; end: number; top: number; bottom: number}>();
+  const origin = preview.getBoundingClientRect().top - preview.scrollTop;
+  for (const element of preview.querySelectorAll<HTMLElement>(selector)) {
+    // Prefer inner semantic blocks over list/table containers carrying the same source range.
+    if (element.querySelector(selector)) continue;
+    const rect = element.getBoundingClientRect();
+    if (!rect.height) continue;
+    const line = Number(element.dataset.line),
+      end = Number(element.dataset.sourceEnd ?? line);
+    if (
+      !Number.isInteger(line) ||
+      !Number.isInteger(end) ||
+      line < 1 ||
+      end < line ||
+      line > totalLines
+    )
+      continue;
+    const key = element.tagName + ':' + line + ':' + end,
+      old = groups.get(key);
+    // Paged.js repeats table headers; repeated headers do not advance the source document.
+    if (old && element.closest('thead')) continue;
+    const top = rect.top - origin,
+      bottom = rect.bottom - origin;
+    if (old) {
+      old.top = Math.min(old.top, top);
+      old.bottom = Math.max(old.bottom, bottom);
+    } else groups.set(key, {line, end: Math.min(end, totalLines), top, bottom});
+  }
+  return groups;
+}

@@ -62,15 +62,23 @@ export interface PreviewBlock {
 /**
  * **预览读数**（第 2 条）⇒⇒ 视口顶在哪一块、把某行放到视口顶、预览自己的滚动位置 ⇒⇒ ⇒④
  *
- * **L1 只定形状** ⇒⇒ 实现今天散在 `App.tsx` 与两份预览组件里 ⇒⇒ L3 并成一份后实现这个端口 ⇒⇒ ⇒④
+ * **实现** ⇒⇒ 流式与分页两种预览共用一份（`components/preview/usePreviewPlacement.ts`，块的读数在
+ * `core/platform/web/layout/previewBlocks.ts`）⇒⇒ 预览组件把它挂到把手上 ⇒⇒ ⇒④（L3）
  */
 export interface PreviewReadings {
-  /** 视口顶所在的块 ⇒⇒ 量不到（预览不在场、内容未同步）返回 null ⇒⇒ */
+  /** 视口顶所在的块 ⇒⇒ 量不到（预览不在场、没有块）返回 null ⇒⇒ */
   blockAtTop(): PreviewBlock | null;
-  /** 把第 line 行所在的块放到视口顶 ⇒⇒ 放不了返回 false ⇒⇒ */
+  /**
+   * **把第 line 行所在的块放到视口顶** ⇒⇒ 对齐到块边界 ⇒⇒ ⇒④
+   * ⇒⇒ **对齐了没有** ⇒⇒ 量不出块就放不了 ⇒⇒ 报否 ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17`）
+   */
   align(line: number): boolean;
   /** 预览自己的滚动位置 ⇒⇒ 只供"同步关着时"的快照写入点读 ⇒⇒ 量不到返回 null ⇒⇒ */
   scrollTop(): number | null;
+  /**
+   * **原样放回一个像素位置** ⇒⇒ 只供"同步关着时"的快照还原 ⇒⇒ 布局没变时最准 ⇒⇒ ⇒④
+   */
+  placePixel(top: number): void;
 }
 
 /**

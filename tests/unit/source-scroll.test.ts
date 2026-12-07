@@ -3,7 +3,7 @@ import {
   previewBlockAtLine,
   previewBlockAtTop,
   previewSourceBlocks,
-} from '../../src/components/workspace/sourceScroll';
+} from '../../src/core/platform/web/layout/previewBlocks';
 import {
   sourceLayout,
   sourceLineAt,

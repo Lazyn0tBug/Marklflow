@@ -285,6 +285,8 @@
 
 ⇒⇒ **L2（2026-12-08）** ⇒⇒ 平台半边目录 `src/core/platform/web/layout/` 建起 ⇒⇒ 探针原语 `lengthProbe` ＋ 面板读数 `paneReadings` ⇒⇒ App 窄屏判定改经端口 ⇒⇒ 打印框写毫米、`paperPixels` 删除 ⇒⇒ 契约 `print-paper` 改为 `browser-print` ⇒⇒ 偏差：旧 `paneGeometry.ts` 需本机 `git rm`；打印框差不到一像素，端到端核一次打印无多余空白页 ⇒⇒ 详见[测量层](layout-layer-2026-12-07.md) §6.2 ⇒⇒ ⇒④
 
+⇒⇒ **L3（2026-12-08）** ⇒⇒ 块的读数搬到 `core/platform/web/layout/previewBlocks.ts` ⇒⇒ 流式与分页的落位与核对并成 `usePreviewPlacement` ⇒⇒ 预览把手改为 `PreviewReadings`（删 `ScrollHandle`）⇒⇒ App 的 `measurePreview`、`rememberPreviewScroll`、`alignPreview` 改经端口 ⇒⇒ 偏差：端口加 `placePixel`（快照还原）；分页预览里效果先后变了、互不依赖 ⇒⇒ 详见[测量层](layout-layer-2026-12-07.md) §6.3 ⇒⇒ 端到端待本机 ⇒⇒ ⇒④
+
 ⇒⇒ **阶段 M 为什么排在 U7 之前** ⇒⇒ M1 改的是编辑器侧位置的来源 ⇒⇒ U7 要改位置同步引擎读当前文档的地方、把章节出口换成"当前章节" ⇒⇒ 先让测量站稳，U7 的端到端对账才有可信基线 ⇒⇒ M 只改"怎么量"，U 只改"谁存" ⇒⇒ 文件上只在窄屏判定（`App.tsx:398`）相交 ⇒⇒ M2 先改它，U8 搬的就是测量版 ⇒⇒ M3 是评估，不阻塞 U7，可与 U7 交错 ⇒⇒ ⇒④
 
 ⇒⇒ **U5 已完成**（2026-12-06）⇒⇒ [工作台模型（骨架设计）](workbench-model-2026-12-06.md) ⇒⇒ 映射表 57 行（`useState` 30、`useRef` 27）全部归类、归单元 ⇒⇒ 新增 `INV-WB-7`（档位表的键都是打开着的文档）、`INV-WB-8`（当前文档要么打开着、要么为空）⇒⇒ 三项待定分别归设计点 B、D ⇒⇒ ⇒④

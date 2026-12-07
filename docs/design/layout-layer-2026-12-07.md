@@ -58,19 +58,19 @@
 
 ⇒⇒ **"量法有没有标准"与"浏览器实现了没有"是两问** ⇒⇒ 还要再分出第三问：**"读数的含义是不是我们的模型"** ⇒⇒ 含义是我们的、量法是标准的，结论是"标准够用" ⇒⇒ 三问混成一问会误判 ⇒⇒ ⇒④
 
-| #   | id                | 读数                                   | 含义是谁的                          | 量法有没有标准                                | 实现                                                | 今天的做法                                                                        | 上层在哪问                                      |
-| --- | ----------------- | -------------------------------------- | ----------------------------------- | --------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 1   | `editor-lines`    | 编辑器的行 ↔ 像素（量、放）            | 标准的（行、像素）                  | **没有** —— textarea 不暴露行盒，规范不承诺   | —                                                   | 浏览器排版的替身 ＋ 读盒子（`sourceMeasure.ts`）                                  | `viewSync` 的 `measureEditor` / `placeEditor`   |
-| 2   | `preview-blocks`  | 预览的块（视口顶在哪一块、某行落在哪） | **我们的**（块 = 带源码行号的元素） | **有**：CSSOM View（读盒子、滚动偏移）        | 有                                                  | 读盒子（`previewSourceBlocks`）⇒⇒ **两份实现**（流式、分页）                      | `viewSync` 的 `measurePreview` / `alignPreview` |
-| 3   | `pane-geometry`   | 面板几何（下限、分隔条、窄屏阈值）     | 我们的（阈值是我们的表达式）        | **有**：CSSOM（计算值）                       | 有                                                  | 探针原语（`layout/lengthProbe.ts`）⇒⇒ 端口实现 `layout/paneReadings.ts`（L2 ✓）   | `App.tsx`                                       |
-| 4a  | `print-paper`     | 纸张与打印框（打印）                   | 标准的（毫米）                      | **有**：CSS Paged Media（`@page`、`break-*`） | 打印引擎有                                          | 分页舞台与打印框都写毫米（M2、L2 ✓）⇒⇒ 纸张由 `@page` 交给打印引擎                | 打印宿主                                        |
-| 4b  | `screen-pages`    | 屏幕上的分页                           | 标准的（页）                        | **没有**（Paged Media 只管打印）              | 屏幕上不分页                                        | paged.js（第三方的 Paged Media 补丁）                                             | `htmlPaginator`                                 |
-| 5   | `ink-center`      | 文字的墨迹中心（光学对齐）             | 标准的（字形）                      | **有**：CSS Inline Layout 4 的 `text-box`     | 有（版本记在 `src/index.css:55`），**这一处不适用** | canvas ＋ 基线探针（`textMetrics.ts`）                                            | `Sidebar.tsx`                                   |
-| 6   | `rendered-pixels` | 渲染出来的像素（图片导出）             | 标准的（像素）                      | 网页端**没有**免授权的接口；桌面端由平台给    | 桌面端平台有                                        | 第三次渲染：iframe ＋ paged.js ＋ SVG `foreignObject` 光栅化（`imageCapture.ts`） | 导出服务                                        |
+| #   | id                | 读数                                   | 含义是谁的                          | 量法有没有标准                                | 实现                                                | 今天的做法                                                                                           | 上层在哪问                                      |
+| --- | ----------------- | -------------------------------------- | ----------------------------------- | --------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 1   | `editor-lines`    | 编辑器的行 ↔ 像素（量、放）            | 标准的（行、像素）                  | **没有** —— textarea 不暴露行盒，规范不承诺   | —                                                   | 浏览器排版的替身 ＋ 读盒子（`sourceMeasure.ts`）                                                     | `viewSync` 的 `measureEditor` / `placeEditor`   |
+| 2   | `preview-blocks`  | 预览的块（视口顶在哪一块、某行落在哪） | **我们的**（块 = 带源码行号的元素） | **有**：CSSOM View（读盒子、滚动偏移）        | 有                                                  | 读盒子（`layout/previewBlocks.ts`）⇒⇒ 流式与分页共用一份落位与核对（`usePreviewPlacement.ts`，L3 ✓） | `viewSync` 的 `measurePreview` / `alignPreview` |
+| 3   | `pane-geometry`   | 面板几何（下限、分隔条、窄屏阈值）     | 我们的（阈值是我们的表达式）        | **有**：CSSOM（计算值）                       | 有                                                  | 探针原语（`layout/lengthProbe.ts`）⇒⇒ 端口实现 `layout/paneReadings.ts`（L2 ✓）                      | `App.tsx`                                       |
+| 4a  | `print-paper`     | 纸张与打印框（打印）                   | 标准的（毫米）                      | **有**：CSS Paged Media（`@page`、`break-*`） | 打印引擎有                                          | 分页舞台与打印框都写毫米（M2、L2 ✓）⇒⇒ 纸张由 `@page` 交给打印引擎                                   | 打印宿主                                        |
+| 4b  | `screen-pages`    | 屏幕上的分页                           | 标准的（页）                        | **没有**（Paged Media 只管打印）              | 屏幕上不分页                                        | paged.js（第三方的 Paged Media 补丁）                                                                | `htmlPaginator`                                 |
+| 5   | `ink-center`      | 文字的墨迹中心（光学对齐）             | 标准的（字形）                      | **有**：CSS Inline Layout 4 的 `text-box`     | 有（版本记在 `src/index.css:55`），**这一处不适用** | canvas ＋ 基线探针（`textMetrics.ts`）                                                               | `Sidebar.tsx`                                   |
+| 6   | `rendered-pixels` | 渲染出来的像素（图片导出）             | 标准的（像素）                      | 网页端**没有**免授权的接口；桌面端由平台给    | 桌面端平台有                                        | 第三次渲染：iframe ＋ paged.js ＋ SVG `foreignObject` 光栅化（`imageCapture.ts`）                    | 导出服务                                        |
 
 ⇒⇒ **清单的唯一出处是契约** `docs/contracts/layout-readings.json` ⇒⇒ 每条的来源、标准依据、实现位置都在那里 ⇒⇒ 本表按 `id` 引用它、只写讨论 ⇒⇒ 单测逐行对账（编号与 `id` 一一对应）⇒⇒ ⇒④
 
-⇒⇒ **第 2 条有两个实现** ⇒⇒ 流式预览与分页预览各写了一份量块与落位 ⇒⇒ 实测两份**逐行相同 153 行（占较小者 75%）** ⇒⇒ 还有 `App.tsx:860` 在端口里自己重算块、`:812` 自己读预览的 `scrollTop` ⇒⇒ ⇒④
+⇒⇒ **第 2 条有两个实现** ⇒⇒ 流式预览与分页预览各写了一份量块与落位 ⇒⇒ 实测两份**逐行相同 153 行（占较小者 75%）** ⇒⇒ 还有 `App.tsx:860` 在端口里自己重算块、`:812` 自己读预览的 `scrollTop` ⇒⇒ ⇒④ ⇒⇒ L3 已收（§6.3）
 ⇒⇒ **第 3 条的探针有两个用户** ⇒⇒ 面板下限与窄屏阈值 ⇒⇒ 同一个原语 ⇒⇒ L2 已收（§6.2）⇒⇒ ⇒④
 ⇒⇒ **第 4a 条是 M2 的漏网之鱼** ⇒⇒ 同一张纸两处换算会漂 ⇒⇒ L2 已收（§6.2）⇒⇒ ⇒④
 ⇒⇒ **第 1、4b、5、6 条各只有一处实现** ⇒⇒ 归拢不动它们 ⇒⇒ 换不换由 M3 回答 ⇒⇒ ⇒④
@@ -196,6 +196,22 @@ export interface PaneReadings {
 ⇒⇒ ⇒⇒ 变异：舞台宽度写死 794px ⇒⇒ 那条单测变红 ⇒⇒ ⇒④
 ⇒⇒ ⇒⇒ **端到端** ⇒⇒ 全量 236 通过、0 失败、1 跳过 ⇒⇒ ⇒④
 ⇒⇒ ⇒⇒ **偏差 2 的"打印不多出空白页"** ⇒⇒ 由 `pdf-export.spec.ts` 核（`data-export-pages` 与 `.pagedjs_page` 数量一致）⇒⇒ ⇒④
+
+### 6.3 L3 实施记录（2026-12-08）
+
+⇒⇒ **做了什么** ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 块的读数从 `components/workspace/sourceScroll.ts` 搬到平台半边 `core/platform/web/layout/previewBlocks.ts` ⇒⇒ `sourceScroll.ts` 只剩编辑器那一行（`editorAlignedLineAt`）⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 流式与分页两份逐行相同的落位与核对并成一份：`components/preview/usePreviewPlacement.ts` ⇒⇒ 两种预览只差"内容节点何时挂上" ⇒⇒ 由 `contentKey` 表达（分页传渲染状态，流式不传）⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 预览的把手改为测量层的 `PreviewReadings`（`blockAtTop`、`align`、`scrollTop`、`placePixel`）⇒⇒ 删掉 `ScrollHandle` ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ `App.tsx` 的 `measurePreview` 改经 `blockAtTop()`（原 `:860` 自己重算块）⇒⇒ `rememberPreviewScroll` 改经 `scrollTop()`（原 `:812` 自己读）⇒⇒ `alignPreview` 改调 `align()` ⇒⇒ `previewBlocks` 删除 ⇒⇒ 顺手删掉 `capturePosition` 里已不用的 `view` ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ 契约：`preview-blocks` 的实现位置改为新的两处 ⇒⇒ 来源不变（`browser-box`）⇒⇒ ⇒④
+
+⇒⇒ **偏差** ⇒⇒ ⇒④
+
+1. **端口加了 `placePixel`** ⇒⇒ §5 草案只有三个方法 ⇒⇒ "同步关着时预览自己的位置"那份快照要原样放回 ⇒⇒ 它也是预览一侧的放置 ⇒⇒ 写进端口、注明只供快照还原 ⇒⇒ ⇒④
+2. **分页预览里效果的先后变了** ⇒⇒ 原来自己放回自己的那个效果排在溢出诊断之后，核对与观察器排在之前 ⇒⇒ 并成一个 hook 后三者挨在一起、排在溢出诊断之后 ⇒⇒ 它们各自观察、互不读对方的结果 ⇒⇒ 同一次提交里执行 ⇒⇒ 行为不变 ⇒⇒ 端到端核 ⇒⇒ ⇒④
+
+⇒⇒ **证据** ⇒⇒ `tests/unit/preview-placement.test.ts` 四条（视口顶的块随滚动变、读自己的滚动偏移、对齐到块顶且量不出块时报否、放回像素时夹取）⇒⇒ 变异三处各有用例变红：`blockAtTop` 不看滚动、量不出块也报对齐、放回像素不夹取 ⇒⇒ `source-scroll` 单测随搬移改引用 ⇒⇒ 端到端待本机（流式与 A4 的同步、落位、同步关着时保位）⇒⇒ ⇒④
 
 ## 7. M3 建在这一层上
 

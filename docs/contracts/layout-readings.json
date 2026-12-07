@@ -17,7 +17,10 @@
       "reading": "预览的块（视口顶在哪一块、某行落在哪）",
       "source": "browser-box",
       "standard": "CSSOM View",
-      "implementation": ["src/components/workspace/sourceScroll.ts", "src/App.tsx"]
+      "implementation": [
+        "src/core/platform/web/layout/previewBlocks.ts",
+        "src/components/preview/usePreviewPlacement.ts"
+      ]
     },
     {
       "id": "pane-geometry",

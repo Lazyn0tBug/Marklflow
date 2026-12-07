@@ -108,11 +108,7 @@ import {
 } from './core/platform/web/workbenchPreviewRuntime';
 import {markdownSha256} from './application/tasks/previewIdentity';
 import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
-import {
-  previewBlockAtTop,
-  previewSourceBlocks,
-  type ScrollHandle,
-} from './components/workspace/sourceScroll';
+import type {PreviewReadings} from './application/layout/readings';
 import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {createWorkbenchStore} from './application/workbench/store';
@@ -381,7 +377,7 @@ export default function App() {
   /** **编辑器对外的把手** ✓ ⇒ ⇒ 滚动位置归编辑器所有 ✓ ⇒ ⇒ ⇒④ */
   const editorHandleRef = useRef<EditorHandle | null>(null);
   /** **预览对外的把手** ✓ ⇒ ⇒ 滚动位置归预览所有 ✓ ⇒ ⇒ ⇒④ */
-  const previewHandleRef = useRef<ScrollHandle | null>(null);
+  const previewHandleRef = useRef<PreviewReadings | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const workbenchObserver = useRef<ResizeObserver | null>(null);
   /**
@@ -636,8 +632,7 @@ export default function App() {
     if (!currentDoc || !sessions.documentIds.includes(currentDoc.id)) return;
     tabHeadings.current.set(currentDoc.id, activeHeadingId);
     const old = sessions.read(currentDoc.id).position,
-      editor = editorTextareaRef.current,
-      view = previewContainerRef.current;
+      editor = editorTextareaRef.current;
     /**
      * **会话只留选择与横向滚动** ⇒⇒ 纵向位置由事实管 ⇒⇒ ⇒④
      *
@@ -772,10 +767,6 @@ export default function App() {
    */
   const derived = useDocumentDerived(currentDoc?.markdown);
   const totalLines = derived.totalLines;
-  const previewBlocks = () => {
-    const view = previewContainerRef.current;
-    return view && currentDoc ? previewSourceBlocks(view, totalLines) : [];
-  };
   /**
    * **同步关着时预览待在自己的地方** ⇒⇒ 那个地方按文档存 ⇒⇒ ⇒④
    *
@@ -809,10 +800,11 @@ export default function App() {
    */
   const rememberPreviewScroll = () => {
     if (!currentDoc || syncScroll) return;
-    const view = previewContainerRef.current;
-    if (!view) return;
+    // **预览自己的滚动位置经预览读数拿** ⇒⇒ App 不读预览的 scrollTop ⇒⇒ ⇒④（测量层 L3，`INV-WB-10`）
+    const top = previewHandleRef.current?.scrollTop();
+    if (top === null || top === undefined) return;
     const saved = sessions.read(currentDoc.id).position;
-    sessions.setPosition(currentDoc.id, {...saved, previewScrollTop: view.scrollTop});
+    sessions.setPosition(currentDoc.id, {...saved, previewScrollTop: top});
   };
   /**
    * **大纲当前章节** ⇒ ⇒ 由编辑器视口中心派生 ⇒ ⇒ ⇒④（设计 §4.3.8 ✓）⇒⇒ ⇒④
@@ -857,12 +849,10 @@ export default function App() {
       if (!editor) return null;
       return {line: editor.line, pixel: editor.pixel, chapter: chapterIdOf(editor.center)};
     },
-    measurePreview: () => {
-      const view = previewContainerRef.current;
-      if (!view || !currentDoc) return null;
-      const block = previewBlockAtTop(previewBlocks(), view.scrollTop);
-      return block ? {start: block.line, end: block.end} : null;
-    },
+    /**
+     * **视口顶在哪一块由预览自己量** ⇒⇒ 经预览读数拿 ⇒⇒ App 不再自己重算块 ⇒⇒ ⇒④（测量层 L3，`INV-WB-10`）
+     */
+    measurePreview: () => (currentDoc ? (previewHandleRef.current?.blockAtTop() ?? null) : null),
     placeEditor: (line: number, pixel: number) => editorHandleRef.current?.place(line, pixel),
     alignPreview: (line: number) => {
       const handle = previewHandleRef.current;
@@ -872,7 +862,7 @@ export default function App() {
        *
        * **为什么不在这儿再量一遍** ⇒⇒ 预览落位时本来就要量块 ⇒⇒ ⇒④
        */
-      return handle.place(line, 0);
+      return handle.align(line);
     },
   };
   /**
