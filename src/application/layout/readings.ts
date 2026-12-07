@@ -12,12 +12,13 @@
  *
  * **用词** ⇒⇒ 叫"版面读数"，不叫"事实" ⇒⇒ "事实"是位置同步的专名（存下来的主人）⇒⇒ 读数正相反 ⇒⇒ ⇒④
  *
- * **不归它管** ⇒⇒ 位置怎么同步（`viewSync`）⇒⇒ 读数怎么量（各实现）⇒⇒ 换不换来源（M3 的结论，写回 `READING_SOURCES`）⇒⇒ ⇒④
+ * **不归它管** ⇒⇒ 位置怎么同步（`viewSync`）⇒⇒ 读数怎么量（各实现）⇒⇒ 换不换来源（M3 的结论，写回契约 `docs/contracts/layout-readings.json`）⇒⇒ ⇒④
  *
  * **标准依据**（按读数）⇒⇒ CSSOM View（盒子、滚动偏移、尺寸观察）⇒⇒ CSSOM（计算值）⇒⇒ CSS Paged Media（打印分页）⇒⇒
  * CSS Inline Layout 4（`text-box`）⇒⇒ ⇒④
  */
 import type {PaneGeometry} from '../../core/model/paneSplit';
+import contract from '../../../docs/contracts/layout-readings.json';
 
 /**
  * **编辑器的一次读数**（第 1 条）⇒⇒ 视口顶所落的源行、在该行行盒内的偏移、视口中心所落的源行 ⇒⇒ ⇒④
@@ -83,52 +84,66 @@ export interface PaneReadings {
 }
 
 /**
- * **每条读数今天由谁定** ⇒⇒ ⇒④
+ * **来源的取值**（每条读数今天由谁定）⇒⇒ ⇒④
  *
  * - `browser-box` ⇒⇒ 读浏览器排好的盒子（CSSOM View）⇒⇒
  * - `browser-stand-in` ⇒⇒ 浏览器排版的替身（真身不暴露几何时）⇒⇒
  * - `browser-probe` ⇒⇒ 探针元素，表达式交给浏览器解析 ⇒⇒
- * - `browser-print` ⇒⇒ 打印引擎（CSS Paged Media）⇒⇒
  * - `canvas` ⇒⇒ canvas 的字形度量 ⇒⇒
  * - `library` ⇒⇒ 第三方库（如 paged.js）⇒⇒
- * - `platform` ⇒⇒ 宿主平台的接口 ⇒⇒
  * - `own-conversion` ⇒⇒ **我们自己换算**（复刻）⇒⇒ 待收回 ⇒⇒
  * - `own-rerender` ⇒⇒ **我们自己再渲染一遍**（生成而非感知）⇒⇒ 待评估 ⇒⇒
+ *
+ * **只收有读数在用的取值** ⇒⇒ 打印引擎（L2 收回打印框时加）、平台接口（M3 若选平台截图时加）都等到有读数用它的那一步 ⇒⇒ ⇒④
+ * ⇒⇒ 单测核"每个取值至少一条读数在用" ⇒⇒ ⇒④
  */
-export type ReadingSource =
-  | 'browser-box'
-  | 'browser-stand-in'
-  | 'browser-probe'
-  | 'browser-print'
-  | 'canvas'
-  | 'library'
-  | 'platform'
-  | 'own-conversion'
-  | 'own-rerender';
-
-/** **清单里的读数**（测量层 §3）⇒⇒ 第 4 条拆成 4a 打印、4b 屏幕分页 ⇒⇒ */
-export type ReadingId =
-  | 'editor-lines'
-  | 'preview-blocks'
-  | 'pane-geometry'
-  | 'print-paper'
-  | 'screen-pages'
-  | 'ink-center'
-  | 'rendered-pixels';
+export const READING_SOURCE_KINDS = [
+  'browser-box',
+  'browser-stand-in',
+  'browser-probe',
+  'canvas',
+  'library',
+  'own-conversion',
+  'own-rerender',
+] as const;
+export type ReadingSource = (typeof READING_SOURCE_KINDS)[number];
 
 /**
- * **登记：每条读数今天由谁定** ⇒⇒ L2、L3、M3 改了来源就改这里 ⇒⇒ 换来源时上层不动 ⇒⇒ ⇒④
- *
- * **为什么是数据而不是注释** ⇒⇒ 单测能核"清单完整" ⇒⇒ 来源变了，改动落在一处、看得见 ⇒⇒ ⇒④
+ * **契约里的一条读数** ⇒⇒ 唯一出处是 `docs/contracts/layout-readings.json` ⇒⇒ ⇒④
  */
-export const READING_SOURCES: Readonly<Record<ReadingId, ReadingSource>> = {
-  'editor-lines': 'browser-stand-in',
-  'preview-blocks': 'browser-box',
-  'pane-geometry': 'browser-probe',
-  // **M2 的漏网** ⇒⇒ 打印框仍按 96dpi 自己换算（`pdfDelivery.ts`）⇒⇒ L2 收回 ⇒⇒
-  'print-paper': 'own-conversion',
-  'screen-pages': 'library',
-  'ink-center': 'canvas',
-  // **第三次渲染** ⇒⇒ iframe ＋ SVG `foreignObject` 光栅化 ⇒⇒ M3 评估桌面端平台截图 ⇒⇒
-  'rendered-pixels': 'own-rerender',
-};
+export interface ReadingEntry {
+  readonly id: string;
+  /** 测量层 §3 的编号（`1`、`4a`……）⇒⇒ */
+  readonly item: string;
+  readonly reading: string;
+  readonly source: ReadingSource;
+  /** 量法依据的标准 ⇒⇒ 没有就是 null ⇒⇒ */
+  readonly standard: string | null;
+  readonly implementation: readonly string[];
+}
+
+const isSource = (value: string): value is ReadingSource =>
+  (READING_SOURCE_KINDS as readonly string[]).includes(value);
+
+/**
+ * **读契约** ⇒⇒ 来源不是已知取值就当场报错 ⇒⇒ 不让一条读数带着未登记的来源进来 ⇒⇒ ⇒④
+ */
+function entriesOf(raw: typeof contract): readonly ReadingEntry[] {
+  return raw.readings.map((entry) => {
+    if (!isSource(entry.source))
+      throw new Error('layout-readings.json: unknown source ' + entry.source + ' for ' + entry.id);
+    return {...entry, source: entry.source};
+  });
+}
+
+/**
+ * **读数清单** ⇒⇒ 由契约派生 ⇒⇒ L2、L3、M3 改了来源就改契约 ⇒⇒ 换来源时上层不动 ⇒⇒ ⇒④
+ *
+ * **为什么是契约数据而不是代码里的表** ⇒⇒ 设计 §3、代码、测试读同一份 ⇒⇒ 单测三方对账 ⇒⇒ 同一件事只写一处 ⇒⇒ ⇒④
+ */
+export const READINGS: readonly ReadingEntry[] = entriesOf(contract);
+
+/** **按 id 查来源** ⇒⇒ 不在清单里返回 undefined ⇒⇒ */
+export const READING_SOURCES: ReadonlyMap<string, ReadingSource> = new Map(
+  READINGS.map((entry) => [entry.id, entry.source]),
+);

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "scope": "测量层的读数清单 ⇒⇒ 应用需要的版面读数、今天由谁定、量法依据的标准、实现在哪 ⇒⇒ 唯一出处 ⇒⇒ ⇒⇒",
+  "covers": "src/application/layout/readings.ts 读它（READING_SOURCES 由它派生）⇒⇒ docs/design/layout-layer-2026-12-07.md §3 按 id 引用它 ⇒⇒ tests/unit/layout-readings.test.ts 三方对账 ⇒⇒ 来源变了（L2、L3、M3）改这里 ⇒⇒ ⇒⇒",
+  "readings": [
+    {
+      "id": "editor-lines",
+      "item": "1",
+      "reading": "编辑器的行 ↔ 像素（量、放）",
+      "source": "browser-stand-in",
+      "standard": null,
+      "implementation": ["src/components/editor/sourceMeasure.ts"]
+    },
+    {
+      "id": "preview-blocks",
+      "item": "2",
+      "reading": "预览的块（视口顶在哪一块、某行落在哪）",
+      "source": "browser-box",
+      "standard": "CSSOM View",
+      "implementation": ["src/components/workspace/sourceScroll.ts", "src/App.tsx"]
+    },
+    {
+      "id": "pane-geometry",
+      "item": "3",
+      "reading": "面板几何（下限、分隔条、窄屏阈值）",
+      "source": "browser-probe",
+      "standard": "CSSOM",
+      "implementation": ["src/core/platform/web/paneGeometry.ts", "src/App.tsx"]
+    },
+    {
+      "id": "print-paper",
+      "item": "4a",
+      "reading": "纸张与打印框（打印）",
+      "source": "own-conversion",
+      "standard": "CSS Paged Media",
+      "implementation": ["src/core/platform/web/pdfDelivery.ts"]
+    },
+    {
+      "id": "screen-pages",
+      "item": "4b",
+      "reading": "屏幕上的分页",
+      "source": "library",
+      "standard": null,
+      "implementation": ["src/core/render/htmlPaginator.ts"]
+    },
+    {
+      "id": "ink-center",
+      "item": "5",
+      "reading": "文字的墨迹中心（光学对齐）",
+      "source": "canvas",
+      "standard": "CSS Inline Layout 4",
+      "implementation": ["src/core/platform/web/textMetrics.ts"]
+    },
+    {
+      "id": "rendered-pixels",
+      "item": "6",
+      "reading": "渲染出来的像素（图片导出）",
+      "source": "own-rerender",
+      "standard": null,
+      "implementation": ["src/core/export/imageCapture.ts"]
+    }
+  ]
+}
