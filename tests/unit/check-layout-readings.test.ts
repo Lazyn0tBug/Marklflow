@@ -65,7 +65,9 @@ it('lets the shell read through the ports: call forms of property names are port
 
 it('keeps port method names apart from DOM methods, so a call form is never ambiguous', () => {
   const source = readFileSync(process.cwd() + '/src/application/layout/readings.ts', 'utf8'),
-    portMethods = [...source.matchAll(/^\s+(\w+)\(/gm)].map((match) => match[1]),
+    portMethods = [...source.matchAll(/^\s+(\w+)\(/gm)]
+      .map((match) => match[1])
+      .filter((name): name is string => name !== undefined),
     banned = new Set(domMethods.flatMap((group) => group.names));
   expect(portMethods).toContain('scrollTop');
   expect(portMethods.filter((name) => banned.has(name))).toEqual([]);
