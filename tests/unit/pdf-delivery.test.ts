@@ -5,6 +5,8 @@ import {
   printFrameStyle,
   scheduleFrameRelease,
 } from '../../src/core/platform/web/pdfDelivery';
+import {paginationStageStyle} from '../../src/core/render/htmlPaginator';
+import {paperCssSize} from '../../src/core/model/paperSizes';
 
 const flush = async (count = 40) => {
   for (let i = 0; i < count; i++) await Promise.resolve();
@@ -79,6 +81,25 @@ it('keeps the print host inside the viewport so the browser can render it', () =
   expect(printFrameStyle('A3')).toContain('width:297mm');
   expect(printFrameStyle('B5')).toContain('height:250mm');
   expect(style).not.toMatch(/\d+px;height/);
+});
+
+it('gives the pagination stage and the print host the same sheet', () => {
+  /**
+   * **同一张纸两处** ⇒⇒ 改了一处就漂 ⇒⇒ 而漂了没人知道 ⇒⇒ ⇒④
+   *
+   * **为什么这条要写** ⇒⇒ 设计 §6 L2 的证据写的是"端到端：A4 打印框与分页舞台同尺寸"⇒⇒ ⇒④
+   * ⇒⇒ 端到端核不到（舞台是屏外的、量完就删）⇒⇒ 那就在单测里把两侧钉在一起 ⇒⇒ ⇒④
+   */
+  for (const size of ['A4', 'A3', 'B5'] as const) {
+    const stage = paginationStageStyle(size);
+    const frame = printFrameStyle(size);
+    const paper = paperCssSize(size);
+    expect(stage).toContain('width:' + paper.width);
+    expect(frame).toContain('width:' + paper.width);
+    expect(frame).toContain('height:' + paper.height);
+  }
+  /** **舞台与打印宿主的宽度取自同一处** ⇒⇒ 构造上就不会漂 ⇒⇒ ⇒④ */
+  expect(paginationStageStyle('A4')).toContain('width:' + paperCssSize('A4').width);
 });
 
 it('prints only after the frozen document is ready', async () => {

@@ -5,13 +5,30 @@ import {pageCss} from './pagePresentation';
 import {waitForLayout} from '../export/documentPrint';
 import {sharedDom, type DomScheduling} from '../platform/web/sharedDom';
 import {throwIfAborted} from './renderCancellation';
-import {PAPER_SIZES} from '../model/paperSizes';
+import {paperCssSize, type PaperSize} from '../model/paperSizes';
 export interface PaginatedDocument {
   html: string;
   css: string;
   total: number;
 }
 export type HtmlLayoutInput = Pick<ExportHtmlArtifact, 'html' | 'presentation'>;
+
+/**
+ * **屏外分页舞台的样式** ⇒⇒ 宽度是这张纸 ⇒⇒ 与打印宿主同一份 ⇒⇒ ⇒④
+ *
+ * **为什么提出来** ⇒⇒ "同一张纸两处"要能**被核** ⇒⇒ 提出来才能被单测对照 ⇒⇒ ⇒④
+ * ⇒⇒ 舞台与打印宿主都取 `paperCssSize` ⇒⇒ 构造上就不会漂 ⇒⇒ ⇒④
+ *
+ * **为什么写毫米** ⇒⇒ 换算交给浏览器 ⇒⇒ 应用不自己按 96dpi 换 ⇒⇒ ⇒④
+ */
+export function paginationStageStyle(size: PaperSize): string {
+  const paper = paperCssSize(size);
+  return (
+    'position:fixed;left:-20000px;top:0;width:' +
+    paper.width +
+    ';visibility:hidden;pointer-events:none'
+  );
+}
 /** Layout only; input content and resource bytes were already generated and frozen. */
 export function paginatePreparedContent(
   input: HtmlLayoutInput,
@@ -35,16 +52,7 @@ export function paginatePreparedContent(
       resources.register('pagination-style', 'host', 0, () => {
         nativeStyle.remove();
       });
-      /**
-       * **舞台宽度写毫米** ⇒⇒ 换算交给浏览器 ⇒⇒ ⇒④
-       *
-       * **为什么** ⇒⇒ 自己按 96dpi 换算 ⇒⇒ 是复刻浏览器的单位定义 ⇒⇒ ⇒④
-       * ⇒⇒ CSS 的毫米本来就是浏览器定义的 ⇒⇒ 写进去就行 ⇒⇒ ⇒④
-       */
-      stage.style.cssText =
-        'position:fixed;left:-20000px;top:0;width:' +
-        PAPER_SIZES[input.presentation.page.size].widthMm +
-        'mm;visibility:hidden;pointer-events:none';
+      stage.style.cssText = paginationStageStyle(input.presentation.page.size);
       const source = document.createElement('div'),
         target = document.createElement('div');
       source.innerHTML =

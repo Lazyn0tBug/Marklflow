@@ -11,3 +11,16 @@ export const PAPER_SIZES: Readonly<Record<PaperSize, {widthMm: number; heightMm:
   A3: {widthMm: 297, heightMm: 420},
   B5: {widthMm: 176, heightMm: 250},
 };
+
+/**
+ * **这张纸在屏幕上的 CSS 尺寸** ⇒⇒ 分页舞台与打印宿主都用它 ⇒⇒ ⇒④
+ *
+ * **为什么是一处** ⇒⇒ 同一张纸两处写 ⇒⇒ 改了一处就漂 ⇒⇒ ⇒④
+ * ⇒⇒ 两处都从这里取 ⇒⇒ 构造上就不会漂 ⇒⇒ ⇒④
+ *
+ * **为什么写毫米** ⇒⇒ 换算交给浏览器 ⇒⇒ 应用不自己按 96dpi 换 ⇒⇒ ⇒④
+ */
+export function paperCssSize(size: PaperSize): {width: string; height: string} {
+  const paper = PAPER_SIZES[size];
+  return {width: paper.widthMm + 'mm', height: paper.heightMm + 'mm'};
+}
