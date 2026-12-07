@@ -1,4 +1,4 @@
-import React, {useCallback, useLayoutEffect, useRef, useImperativeHandle} from 'react';
+import React, {useCallback, useLayoutEffect, useRef, useImperativeHandle, useState} from 'react';
 import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
 import {
   previewBlockAtLine,
@@ -11,6 +11,7 @@ import {
   createPreviewVerifier,
   type PreviewFact,
 } from './previewRestoration';
+import {overflowingPages} from './pageOverflow';
 interface Props {
   view: PreviewView;
   containerRef?: React.RefObject<HTMLDivElement | null>;
@@ -219,6 +220,59 @@ export function PagedPreview({view, containerRef, handleRef, onScroll, fact, tot
    */
   const contentRef = useRef<HTMLDivElement | null>(null);
   const restoration = useRef(createPreviewRestoration()).current;
+  /**
+   * **哪些页溢出了页框** ✓ ⇒⇒ 注入之后量的 ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 屏外分页 ⇒⇒ 字符串注回预览 ⇒⇒ 显示出来的那份没人检查过 ⇒⇒ ⇒④
+   * ⇒⇒ 原则 §2 第 5 条：**生成之后要感知** ⇒⇒ ⇒④
+   *
+   * **为什么不是失败** ⇒⇒ 页面照样能看 ⇒⇒ 它是**诊断** ⇒⇒ 报在状态行上 ⇒⇒ ⇒④
+   * ⇒⇒ 要不要重分页留给 M3 的结论 ⇒⇒ ⇒④
+   */
+  const [overflowPages, setOverflowPages] = useState<readonly number[]>([]);
+  const measureOverflow = useCallback(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    setOverflowPages(overflowingPages(content));
+  }, []);
+  useLayoutEffect(() => {
+    measureOverflow();
+  }, [measureOverflow, pages?.html, view.referenceId]);
+  /**
+   * **内容变了 ⇒⇒ 再量一次** ✓ ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 注入只是其中一次变化 ⇒⇒ 字体加载、图片加载、样式变化都会改页内排版 ⇒⇒ ⇒④
+   * ⇒⇒ 只在"注入那一刻"量 ⇒⇒ 后面变了就没人知道 ⇒⇒ ⇒④
+   *
+   * **触发只叫醒** ⇒⇒ 判据仍是量出来的那个伸出量 ⇒⇒ ⇒④
+   */
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    let frame: number | undefined;
+    const schedule = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        measureOverflow();
+      });
+    };
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(content, {childList: true, subtree: true, attributes: true});
+    const sizes = new ResizeObserver(schedule);
+    sizes.observe(content);
+    return () => {
+      mutations.disconnect();
+      sizes.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+    /**
+     * **依赖里带产物** ⇒⇒ 分页产物注入之后这个效果才跑 ⇒⇒ 观察器才挂得上 ⇒⇒ ⇒④
+     *
+     * **为什么** ⇒⇒ 内容那块在产物到达之前不在场 ⇒⇒ 效果先跑一次就返回了 ⇒⇒ ⇒④
+     * ⇒⇒ 之后依赖不变 ⇒⇒ 观察器一直没挂 ⇒⇒ 后面内容变了也没人重量 ⇒⇒ ⇒④
+     */
+  }, [measureOverflow, pages?.html]);
   useLayoutEffect(() => {
     const content = contentRef.current;
     if (!content) return;
@@ -254,7 +308,12 @@ export function PagedPreview({view, containerRef, handleRef, onScroll, fact, tot
           ? '排版更新中'
           : view.state === 'error'
             ? '排版失败：' + view.error
-            : '共 ' + pages?.total + ' 页'}
+            : '共 ' +
+              pages?.total +
+              ' 页' +
+              (overflowPages.length
+                ? '（第 ' + overflowPages.join('、') + ' 页内容超出页框）'
+                : '')}
       </p>
       {pages && view.state === 'ready' && (
         <>

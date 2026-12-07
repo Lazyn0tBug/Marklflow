@@ -1447,3 +1447,46 @@ test('M1 the gutter follows the native rows when a tenth line widens the line nu
     })
     .toBeLessThanOrEqual(1);
 });
+
+/**
+ * **A4 预览注入后没有页内溢出** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么** ⇒⇒ 屏外分页 ⇒⇒ 字符串注回预览 ⇒⇒ 显示出来的那份**没人检查过** ⇒⇒ ⇒④
+ * ⇒⇒ 两处的排版环境一旦不同 ⇒⇒ 页内就溢出 ⇒⇒ 没人知道 ⇒⇒ ⇒④
+ *
+ * **判据** ⇒⇒ 只断言最终结果 ⇒⇒ 溢出多少不算 ⇒⇒ 有没有算才算 ⇒⇒ ⇒④
+ */
+test('the paged preview reports no page overflowing its box', async ({page}) => {
+  await boot(page);
+  await page.getByTitle('分页：按文档的纸张尺寸分页仿真').click();
+  await expect(page.locator('.pagedjs_page').first()).toBeVisible();
+  const status = await page.locator('[data-view=html] [role=status]').innerText();
+  expect(status).toContain('共');
+  expect(status).not.toContain('超出页框');
+});
+
+/**
+ * **页内真的溢出时它要报出来** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么** ⇒⇒ 上一条是"没有溢出"的守门 ⇒⇒ 它证明不了检测器在工作 ⇒⇒ ⇒④
+ * ⇒⇒ 这里**造一个溢出** ⇒⇒ 检测器必须报出页码 ⇒⇒ ⇒④
+ */
+test('the paged preview reports the page whose content exceeds its box', async ({page}) => {
+  await boot(page);
+  await page.getByTitle('分页：按文档的纸张尺寸分页仿真').click();
+  await expect(page.locator('.pagedjs_page').first()).toBeVisible();
+  await page.evaluate(() => {
+    const content = document.querySelector<HTMLElement>('.pagedjs_page_content');
+    if (!content) throw new Error('No page content');
+    const box = content.getBoundingClientRect();
+    const tall = document.createElement('div');
+    tall.style.cssText =
+      'position:absolute;top:' +
+      (box.height - 20) +
+      'px;left:0;width:10px;height:200px;background:red';
+    content.append(tall);
+  });
+  await expect
+    .poll(async () => await page.locator('[data-view=html] [role=status]').innerText())
+    .toContain('第 1 页内容超出页框');
+});
