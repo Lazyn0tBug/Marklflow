@@ -42,7 +42,16 @@ export function measureOpticalShift(text: HTMLElement, slot: HTMLElement): numbe
 
   const context = document.createElement('canvas').getContext('2d');
   if (!context) return 0;
-  context.font = `${fontSize}px ${style.fontFamily}`;
+  /**
+   * **字体串用完整的 `font`** ⇒⇒ 字重、字形、字宽都在 ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 旧做法只拿字号与字族重拼 ⇒⇒ 字重与字形丢了 ⇒⇒ ⇒④
+   * ⇒⇒ 量到的就不是屏幕上那段字 ⇒⇒ ⇒④
+   *
+   * **什么时候拿不到** ⇒⇒ `font` 简写表示不出来时（字号与行高不成比例之类）计算值是空串 ⇒⇒ ⇒④
+   * ⇒⇒ 那时退回"字号 ＋ 字族"这条老路 ⇒⇒ ⇒④
+   */
+  context.font = style.font || `${fontSize}px ${style.fontFamily}`;
   const metrics = context.measureText(text.textContent ?? '');
   const ascent = metrics.actualBoundingBoxAscent,
     descent = metrics.actualBoundingBoxDescent;
