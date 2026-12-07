@@ -25,15 +25,18 @@
       "reading": "面板几何（下限、分隔条、窄屏阈值）",
       "source": "browser-probe",
       "standard": "CSSOM",
-      "implementation": ["src/core/platform/web/paneGeometry.ts", "src/App.tsx"]
+      "implementation": [
+        "src/core/platform/web/layout/paneReadings.ts",
+        "src/core/platform/web/layout/lengthProbe.ts"
+      ]
     },
     {
       "id": "print-paper",
       "item": "4a",
       "reading": "纸张与打印框（打印）",
-      "source": "own-conversion",
+      "source": "browser-print",
       "standard": "CSS Paged Media",
-      "implementation": ["src/core/platform/web/pdfDelivery.ts"]
+      "implementation": ["src/core/platform/web/pdfDelivery.ts", "src/core/export/pdfExporter.ts"]
     },
     {
       "id": "screen-pages",

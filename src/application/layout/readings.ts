@@ -89,21 +89,21 @@ export interface PaneReadings {
  * - `browser-box` ⇒⇒ 读浏览器排好的盒子（CSSOM View）⇒⇒
  * - `browser-stand-in` ⇒⇒ 浏览器排版的替身（真身不暴露几何时）⇒⇒
  * - `browser-probe` ⇒⇒ 探针元素，表达式交给浏览器解析 ⇒⇒
+ * - `browser-print` ⇒⇒ 打印引擎（CSS Paged Media 的 `@page`）定纸张，屏幕上的打印框写 CSS 毫米、由浏览器换算 ⇒⇒
  * - `canvas` ⇒⇒ canvas 的字形度量 ⇒⇒
  * - `library` ⇒⇒ 第三方库（如 paged.js）⇒⇒
- * - `own-conversion` ⇒⇒ **我们自己换算**（复刻）⇒⇒ 待收回 ⇒⇒
  * - `own-rerender` ⇒⇒ **我们自己再渲染一遍**（生成而非感知）⇒⇒ 待评估 ⇒⇒
  *
- * **只收有读数在用的取值** ⇒⇒ 打印引擎（L2 收回打印框时加）、平台接口（M3 若选平台截图时加）都等到有读数用它的那一步 ⇒⇒ ⇒④
+ * **只收有读数在用的取值** ⇒⇒ 打印引擎在 L2 收回打印框时加入，同一步撤掉"自己换算"（再无读数用它）⇒⇒ 平台接口（M3 若选平台截图时加）等到有读数用它的那一步 ⇒⇒ ⇒④
  * ⇒⇒ 单测核"每个取值至少一条读数在用" ⇒⇒ ⇒④
  */
 export const READING_SOURCE_KINDS = [
   'browser-box',
   'browser-stand-in',
   'browser-probe',
+  'browser-print',
   'canvas',
   'library',
-  'own-conversion',
   'own-rerender',
 ] as const;
 export type ReadingSource = (typeof READING_SOURCE_KINDS)[number];

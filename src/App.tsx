@@ -52,7 +52,7 @@ import {hereSource, markAppReady} from './core/platform/web/capture';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 import type {PaneGeometry} from './core/model/paneSplit';
 import type {PaperSize} from './core/model/paperSizes';
-import {readPaneGeometry} from './core/platform/web/paneGeometry';
+import {createPaneReadings} from './core/platform/web/layout/paneReadings';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {saveSource} from './application/workspace/sourceSave';
@@ -393,13 +393,16 @@ export default function App() {
     workbenchObserver.current?.disconnect();
     workbenchObserver.current = null;
     if (!element) return;
+    /**
+     * **面板读数经测量层的端口拿** ⇒⇒ 下限、分隔条、窄不窄都是浏览器给的 ⇒⇒ App 不自己量 ⇒⇒ ⇒④（测量层 §6 L2，`INV-WB-10`）
+     * ⇒⇒ 量不到（探针不在）就保持上一次的值 ⇒⇒
+     */
+    const readings = createPaneReadings(element);
     const measure = () => {
-      const geometry = readPaneGeometry(element);
-      setPaneGeometry(geometry);
-      /**
-       * **窄屏阈值是量出来的** ⇒⇒ 那是浏览器算的 `calc()` ⇒⇒ 应用不再自己乘加 ⇒⇒ ⇒④
-       */
-      setNarrow(element.getBoundingClientRect().width < geometry.narrowThreshold);
+      const geometry = readings.geometry();
+      if (geometry) setPaneGeometry(geometry);
+      const narrow = readings.narrow();
+      if (narrow !== null) setNarrow(narrow);
     };
     measure();
     const observer = new ResizeObserver(measure);

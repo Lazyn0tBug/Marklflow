@@ -73,10 +73,12 @@ it('keeps the print host inside the viewport so the browser can render it', () =
   expect(style).toContain('opacity:0');
   expect(style).toContain('pointer-events:none');
   // 打印宿主按**文档的纸张尺寸** ✓（设计 §7 ✓）。
-  expect(style).toContain('width:794px');
-  expect(style).toContain('height:1123px');
-  expect(printFrameStyle('A3')).toContain('width:1123px');
-  expect(printFrameStyle('B5')).toContain('height:945px');
+  // **写毫米，换算交给浏览器** ⇒⇒ 与分页舞台同一份纸（测量层第 4a 条，L2）⇒⇒
+  expect(style).toContain('width:210mm');
+  expect(style).toContain('height:297mm');
+  expect(printFrameStyle('A3')).toContain('width:297mm');
+  expect(printFrameStyle('B5')).toContain('height:250mm');
+  expect(style).not.toMatch(/\d+px;height/);
 });
 
 it('prints only after the frozen document is ready', async () => {

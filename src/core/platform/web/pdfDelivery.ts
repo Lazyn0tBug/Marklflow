@@ -1,6 +1,6 @@
 import {withDeadline, waitForLayout} from '../../export/documentPrint';
 import type {PdfDeliveryReceipt} from '../../../application/exports/exportService';
-import {paperPixels, type PaperSize} from '../../model/paperSizes';
+import {PAPER_SIZES, type PaperSize} from '../../model/paperSizes';
 /** Web-only native PDF handoff. Input is complete frozen HTML, never source or PDF bytes. */
 /** The system spooler keeps reading after the print dialog closes; destroying the frame too early truncates the output. */
 export const FRAME_RELEASE_DELAY = 1500;
@@ -10,13 +10,14 @@ export const FRAME_RELEASE_DELAY = 1500;
  */
 /** 打印宿主按**文档的纸张尺寸** ✓ ⇒ ⇒ 与分页预览同一张纸 ✓。 */
 export function printFrameStyle(paperSize: PaperSize = 'A4'): string {
-  const pixels = paperPixels(paperSize);
+  // **写纸张的毫米** ⇒⇒ 换算交给浏览器（CSS 的毫米由浏览器定义）⇒⇒ 与分页舞台同一份纸 ⇒⇒ ⇒④（测量层第 4a 条，L2）
+  const paper = PAPER_SIZES[paperSize];
   return (
     'position:fixed;left:0;top:0;width:' +
-    pixels.width +
-    'px;height:' +
-    pixels.height +
-    'px;border:0;opacity:0;pointer-events:none'
+    paper.widthMm +
+    'mm;height:' +
+    paper.heightMm +
+    'mm;border:0;opacity:0;pointer-events:none'
   );
 }
 let activeFrame: HTMLIFrameElement | null = null;
