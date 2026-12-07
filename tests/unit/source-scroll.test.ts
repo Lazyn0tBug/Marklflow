@@ -1,11 +1,8 @@
-import {it, expect, vi} from 'vitest';
+import {it, expect} from 'vitest';
 import {
-  editorGeometry,
   previewBlockAtLine,
   previewBlockAtTop,
   previewSourceBlocks,
-  invalidateEditorGeometry,
-  setEditorComposing,
 } from '../../src/components/workspace/sourceScroll';
 import {
   sourceLayout,
@@ -39,123 +36,6 @@ it('counts the editor line by containment, without a pixel tolerance', () => {
   expect(sourceLineIndexAt(84, geometry)).toBe(3);
   expect(sourceLineIndexAt(0, geometry)).toBe(1);
   expect(sourceLineIndexAt(9999, geometry)).toBe(3);
-});
-it('uses measured editor line height and padding with fractional lines', () => {
-  const geometry = {lineHeight: 30, paddingTop: 16};
-  expect(sourceTopAt(20, geometry)).toBe(586);
-  expect(sourceLineAt(586, geometry)).toBe(20);
-  expect(sourceLineAt(0, geometry)).toBe(1);
-});
-it('reuses editor geometry and invalidates it for source, width and font metrics', () => {
-  const editor = document.createElement('textarea');
-  editor.value = 'first\nsecond';
-  editor.style.fontFamily = 'monospace';
-  editor.style.fontSize = '14px';
-  editor.style.lineHeight = '24px';
-  editor.style.paddingTop = '12px';
-  let font = '14px monospace';
-  vi.spyOn(window, 'getComputedStyle').mockImplementation(
-    () =>
-      ({
-        font,
-        lineHeight: '24px',
-        paddingTop: '12px',
-        letterSpacing: 'normal',
-        tabSize: '8',
-      }) as CSSStyleDeclaration,
-  );
-  let width = 400;
-  Object.defineProperty(editor, 'clientWidth', {configurable: true, get: () => width});
-  const initial = editorGeometry(editor);
-  expect(editorGeometry(editor)).toBe(initial);
-  expect(initial.lineTops).toHaveLength(3);
-  width = 500;
-  const resized = editorGeometry(editor);
-  expect(resized).not.toBe(initial);
-  expect(editorGeometry(editor)).toBe(resized);
-  font = 'italic 16px monospace';
-  const restyled = editorGeometry(editor);
-  expect(restyled).not.toBe(resized);
-  editor.value += '\n';
-  const changed = editorGeometry(editor);
-  expect(changed).not.toBe(restyled);
-  expect(changed.lineTops).toHaveLength(4);
-  vi.restoreAllMocks();
-});
-it('measures wrapped logical rows from safe text and reuses the result until layout metrics change', () => {
-  const editor = document.createElement('textarea');
-  editor.value = '中文🙂long-url-123\n\n<img>';
-  editor.wrap = 'soft';
-  const styleValues: Record<string, string> = {
-    'font-family': 'monospace',
-    'font-size': '10px',
-    'font-weight': '400',
-    'font-style': 'normal',
-    'font-stretch': 'normal',
-    'font-variant': 'normal',
-    'font-feature-settings': 'normal',
-    'font-variation-settings': 'normal',
-    'letter-spacing': 'normal',
-    'word-spacing': 'normal',
-    'tab-size': '4',
-    'text-indent': '0px',
-    'text-transform': 'none',
-    direction: 'ltr',
-    'text-rendering': 'auto',
-  };
-  const style = {
-    font: '10px monospace',
-    lineHeight: '20px',
-    paddingTop: '8px',
-    paddingLeft: '8px',
-    paddingRight: '8px',
-    letterSpacing: 'normal',
-    tabSize: '4',
-    getPropertyValue: (name: string) => styleValues[name] ?? '',
-  } as unknown as CSSStyleDeclaration;
-  vi.spyOn(window, 'getComputedStyle').mockReturnValue(style);
-  Object.defineProperty(editor, 'clientWidth', {configurable: true, value: 80});
-  const original = HTMLElement.prototype.getBoundingClientRect;
-  let measured = 0,
-    glyphWidth = 10;
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    if (this.parentElement?.getAttribute('aria-hidden') === 'true') {
-      measured++;
-      expect(this.parentElement.style.width).toBe('64px');
-      expect(this.parentElement.style.getPropertyValue('tab-size')).toBe('4');
-      const length = [...this.textContent!].length || 1,
-        height = Math.ceil((length * glyphWidth) / 64) * 20;
-      return {
-        top: 0,
-        bottom: height,
-        left: 0,
-        right: 64,
-        width: 64,
-        height,
-        toJSON: () => ({}),
-      } as DOMRect;
-    }
-    return original.call(this);
-  });
-  const geometry = editorGeometry(editor);
-  expect(geometry.lineTops).toEqual([8, 68, 88, 108]);
-  expect(measured).toBe(3);
-  expect(editorGeometry(editor)).toBe(geometry);
-  expect(measured).toBe(3);
-  setEditorComposing(editor, true);
-  glyphWidth = 16;
-  invalidateEditorGeometry(editor);
-  expect(editorGeometry(editor)).toBe(geometry);
-  expect(measured).toBe(3);
-  setEditorComposing(editor, false);
-  const fontReady = editorGeometry(editor);
-  expect(fontReady).not.toBe(geometry);
-  expect(fontReady.lineTops![1]).toBeGreaterThan(geometry.lineTops![1]!);
-  expect(measured).toBe(6);
-  expect([...document.body.querySelectorAll('[aria-hidden="true"]')]).toHaveLength(0);
-  vi.restoreAllMocks();
 });
 it('maps variable logical line heights monotonically', () => {
   const geometry = sourceLayout([24, 48, 30, 18], 12);

@@ -173,6 +173,33 @@
   padding: 1ch;
 }
 
+/*
+ * 源码正文的排版：textarea 与它的测量替身共用这一个类（测量，不复刻：measure-not-replicate-2026-12-07.md）。
+ * 凡影响断行与行高的声明只写在这里；JS 不抄任何一条，替身靠层叠拿到同样的计算值。
+ */
+.mf-source-text {
+  font-family: var(--font-mono);
+  line-height: 1.5rem;
+  overflow-y: scroll;
+  word-break: normal;
+  /* textarea 的 UA 样式把这几项钉成固定值，div 却从祖先继承：在这里写明，两者才同源。 */
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-indent: 0;
+  text-transform: none;
+  text-align: start;
+}
+
+.mf-source-text[data-wrap='soft'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mf-source-text[data-wrap='off'] {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
 @container mf-pane (min-width: 43.75rem) {
   .mf-view {
     --mf-view-padding: 1.125rem;

@@ -5,13 +5,15 @@
  */
 
 import React, {useRef, useLayoutEffect, useImperativeHandle, useState} from 'react';
+import {editorAlignedLineAt, type EditorGeometry} from '../workspace/sourceScroll';
 import {
-  editorAlignedLineAt,
-  editorGeometry,
-  invalidateEditorGeometry,
-  setEditorComposing,
-  type EditorGeometry,
-} from '../workspace/sourceScroll';
+  alignLayer,
+  measureSourceLayer,
+  sameMeasurement,
+  SOURCE_PROBE,
+  SOURCE_ROWS,
+  type MeasuredSource,
+} from './sourceMeasure';
 import {measureAt, placementTop} from '../../core/model/sourceLayout';
 import {generateMarkdownTable} from '../../core/parse/markdown';
 
@@ -31,7 +33,8 @@ export interface EditorHandle {
    *
    * **位置取自实际排布** ✓ ⇒⇒ 不用几何模型推算 ⇒⇒ ⇒④（`INV-SYNC-4` ✓）
    */
-  measure(): {line: number; pixel: number; center: number};
+  /** **量不到返回 null** ⇒⇒ 编辑器不在场或替身没有宽度 ⇒⇒ 事实因此不变 ⇒⇒ ⇒④ */
+  measure(): {line: number; pixel: number; center: number} | null;
 }
 
 interface EditorProps {
@@ -89,18 +92,43 @@ export const Editor: React.FC<EditorProps> = ({
   const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const activeTextareaRef = externalTextareaRef || internalTextareaRef;
   const lineNumbersRef = useRef<HTMLDivElement>(null);
+  /**
+   * **替身** ⇒⇒ 与 textarea 共用样式类、由浏览器排版的那一层 ⇒⇒ 几何从它量 ⇒⇒ ⇒④（`sourceMeasure.ts`）
+   */
+  const layerRef = useRef<HTMLDivElement>(null);
+  /** **上一次量到的** ⇒⇒ 数不变就沿用同一个对象 ⇒⇒ */
+  const measured = useRef<MeasuredSource | undefined>(undefined);
+  /** **观察器叫醒过** ⇒⇒ 下一次取几何时重量 ⇒⇒ 没叫醒就沿用 ⇒⇒ */
+  const stale = useRef(true);
 
   const composing = useRef(false);
   const [composition, setComposition] = useState<string | null>(null);
   const refreshLayout = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    const editor = activeTextareaRef.current;
     setComposition(null);
     return () => {
       composing.current = false;
-      if (editor) setEditorComposing(editor, false);
     };
   }, [sessionId, activeTextareaRef]);
+  /**
+   * **当下的几何** ⇒⇒ 被叫醒过就重量，否则沿用 ⇒⇒ 合成期间沿用（合成中的文本不是提交的文本）⇒⇒ ⇒④
+   *
+   * **量不到返回 undefined** ⇒⇒ 不拿行高去估 ⇒⇒ 仍记着"要重量" ⇒⇒ 下一次再试 ⇒⇒ ⇒④
+   */
+  const currentLayout = (): MeasuredSource | undefined => {
+    const textarea = activeTextareaRef.current,
+      layer = layerRef.current;
+    if (composing.current && measured.current) return measured.current;
+    if (!stale.current && measured.current) return measured.current;
+    if (!textarea || !layer) return undefined;
+    alignLayer(layer, textarea);
+    const next = measureSourceLayer(layer);
+    if (!next) return undefined;
+    stale.current = false;
+    if (!sameMeasurement(measured.current, next)) measured.current = next;
+    return measured.current;
+  };
+  const currentGeometry = (): EditorGeometry | undefined => currentLayout()?.geometry;
   const lastLayout = useRef<
     | {
         value: string;
@@ -119,12 +147,14 @@ export const Editor: React.FC<EditorProps> = ({
     const update = () => {
       frame = undefined;
       if (composing.current) return;
-      const previous = lastLayout.current,
-        geometry = editorGeometry(textarea);
-      const style = getComputedStyle(textarea);
+      const layout = currentLayout();
       gutter.style.height = textarea.clientHeight + 'px';
+      if (!layout) return;
+      const previous = lastLayout.current,
+        geometry = layout.geometry;
+      // **行号列的留白也是量出来的** ⇒⇒ 首行行首、末行之后到内容底 ⇒⇒ 不读 textarea 的 CSS ⇒⇒ ⇒④
       gutter.style.paddingTop = geometry.paddingTop + 'px';
-      gutter.style.paddingBottom = (parseFloat(style.paddingBottom) || 0) + 'px';
+      gutter.style.paddingBottom = layout.paddingBottom + 'px';
       /**
        * **视口高度变了 ⇒⇒ 中心就变了 ⇒⇒ 章节要重算** ✓ ⇒⇒ ⇒④（`INV-SYNC-9` ✓）
        *
@@ -173,7 +203,7 @@ export const Editor: React.FC<EditorProps> = ({
       Array.from(gutter.children).forEach((row, index) => {
         if (row instanceof HTMLElement) {
           row.style.height =
-            (geometry.lineTops?.[index + 1] ?? 0) - (geometry.lineTops?.[index] ?? 0) + 'px';
+            (geometry.lineTops[index + 1] ?? 0) - (geometry.lineTops[index] ?? 0) + 'px';
           row.style.lineHeight = geometry.lineHeight + 'px';
         }
       });
@@ -182,16 +212,26 @@ export const Editor: React.FC<EditorProps> = ({
     const schedule = () => {
       if (frame === undefined) frame = requestAnimationFrame(update);
     };
-    refreshLayout.current = schedule;
-    update();
-    const observer = new ResizeObserver(schedule);
-    observer.observe(textarea);
-    const attributes = new MutationObserver(schedule);
-    attributes.observe(textarea, {attributes: true, attributeFilter: ['style', 'class']});
-    const fontsChanged = () => {
-      invalidateEditorGeometry(textarea);
+    /**
+     * **叫醒** ⇒⇒ 只说"可能变了" ⇒⇒ 变没变由下一次测量回答（`sameMeasurement`）⇒⇒ ⇒④
+     *
+     * **谁会叫醒** ⇒⇒ textarea 的尺寸、替身行区的尺寸（任何一行折行变了，它的高度就变）、
+     * textarea 的属性、字体加载、以及这个效果本身重跑（内容、换行、宽度、会话变了）⇒⇒ ⇒④
+     */
+    const wake = () => {
+      stale.current = true;
       schedule();
     };
+    refreshLayout.current = schedule;
+    stale.current = true;
+    update();
+    const observer = new ResizeObserver(wake);
+    observer.observe(textarea);
+    const rows = layerRef.current?.querySelector('[' + SOURCE_ROWS + ']');
+    if (rows) observer.observe(rows);
+    const attributes = new MutationObserver(wake);
+    attributes.observe(textarea, {attributes: true, attributeFilter: ['style', 'class']});
+    const fontsChanged = wake;
     document.fonts?.addEventListener('loadingdone', fontsChanged);
     return () => {
       refreshLayout.current = () => {};
@@ -204,6 +244,8 @@ export const Editor: React.FC<EditorProps> = ({
 
   const lines = value.split('\n');
   const lineCount = lines.length;
+  /** **替身显示的就是 textarea 显示的** ⇒⇒ 合成期间是合成中的文本（几何在合成期沿用，不重量）⇒⇒ */
+  const shownLines = (composition ?? value).split('\n');
 
   /** **量一次排布** ✓ ⇒⇒ 输入之后按最新的一行量 ⇒⇒ ⇒④ */
   const measureLayout = () => {
@@ -219,10 +261,10 @@ export const Editor: React.FC<EditorProps> = ({
        * **行内偏移取自实际排布** ✓ ⇒⇒ 不用几何模型推算 ⇒⇒ ⇒④（`INV-SYNC-4` ✓）
        */
       measure() {
-        const textarea = activeTextareaRef.current;
-        if (!textarea) return {line: 1, pixel: 0, center: 1};
-        const geometry = editorGeometry(textarea),
-          top = measureAt(textarea.scrollTop, geometry);
+        const textarea = activeTextareaRef.current,
+          geometry = currentGeometry();
+        if (!textarea || !geometry) return null;
+        const top = measureAt(textarea.scrollTop, geometry);
         return {
           line: top.line,
           pixel: top.pixel,
@@ -235,9 +277,10 @@ export const Editor: React.FC<EditorProps> = ({
        * **pixel 由事实给、夹在当前行高以内** ✓ ⇒⇒ 几何是编辑器自己的 ⇒⇒ ⇒④
        */
       place(line: number, pixel: number) {
-        const textarea = activeTextareaRef.current;
-        if (!textarea) return;
-        const geometry = editorGeometry(textarea);
+        const textarea = activeTextareaRef.current,
+          geometry = currentGeometry();
+        // **量不到就不放** ⇒⇒ 不按行高估一个位置 ⇒⇒ 编辑器回到场上、几何量得到时按事实自己放回 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+        if (!textarea || !geometry) return;
         textarea.scrollTop = placementTop(line, pixel, geometry);
         const landed = textarea.scrollTop;
         // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒ ⇒④
@@ -252,9 +295,9 @@ export const Editor: React.FC<EditorProps> = ({
     const textarea = activeTextareaRef.current;
     if (textarea && lineNumbersRef.current) {
       if (composing.current) return;
-      const geometry = editorGeometry(textarea),
+      const geometry = currentGeometry(),
         layout = lastLayout.current;
-      if (layout && layout.geometry !== geometry) {
+      if (layout && geometry && layout.geometry !== geometry) {
         /**
          * **几何变了 ⇒ ⇒ 排布要重算** ✓ ⇒⇒ ⇒④
          *
@@ -377,26 +420,18 @@ export const Editor: React.FC<EditorProps> = ({
               if (event.buttons === 1) measureLayout();
             }}
             wrap={softWrap ? 'soft' : 'off'}
-            style={{
-              whiteSpace: softWrap ? 'pre-wrap' : 'pre',
-              overflowWrap: softWrap ? 'anywhere' : 'normal',
-              wordBreak: 'normal',
-              overflowY: 'scroll',
-              minWidth: 0,
-            }}
+            data-wrap={softWrap ? 'soft' : 'off'}
+            style={{minWidth: 0}}
             onCompositionStart={() => {
               composing.current = true;
-              const editor = activeTextareaRef.current;
-              if (editor) setEditorComposing(editor, true);
               onComposition?.(true);
             }}
             onCompositionEnd={(e) => {
               composing.current = false;
               setComposition(null);
               onComposition?.(false);
-              const editor = activeTextareaRef.current;
-              if (editor) setEditorComposing(editor, false);
               onChange(e.currentTarget.value);
+              stale.current = true;
               refreshLayout.current();
             }}
             aria-label="Markdown 编辑器"
@@ -405,8 +440,29 @@ export const Editor: React.FC<EditorProps> = ({
             autoComplete="off"
             autoCorrect="off"
             placeholder="在此键入 Markdown 正文..."
-            className="mf-source-inset flex-1 h-full resize-none bg-transparent text-neutral-200 outline-none leading-6 font-mono overflow-y-auto selection:bg-primary-surface/60 selection:text-primary-ink-bright"
+            className="mf-source-text mf-source-inset flex-1 h-full resize-none bg-transparent text-neutral-200 outline-none selection:bg-primary-surface/60 selection:text-primary-ink-bright"
           />
+          {/*
+           * **替身** ⇒⇒ 与 textarea 共用 mf-source-text / mf-source-inset ⇒⇒ 样式由层叠给出 ⇒⇒ 盒子按 textarea 量出来的摆 ⇒⇒
+           * 每个逻辑行一行 ⇒⇒ 几何从这里量（sourceMeasure.ts）⇒⇒ 看不见、不接收指针、读屏跳过 ⇒⇒
+           */}
+          <div
+            ref={layerRef}
+            aria-hidden="true"
+            data-source-layer
+            data-wrap={softWrap ? 'soft' : 'off'}
+            className="mf-source-text mf-source-inset"
+            style={{position: 'absolute', visibility: 'hidden', pointerEvents: 'none'}}
+          >
+            <div {...{[SOURCE_PROBE]: ''}} style={{position: 'absolute', top: 0, left: 0}}>
+              {'\u200b'}
+            </div>
+            <div {...{[SOURCE_ROWS]: ''}} aria-hidden="true">
+              {shownLines.map((line, index) => (
+                <div key={index}>{line || '\u200b'}</div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

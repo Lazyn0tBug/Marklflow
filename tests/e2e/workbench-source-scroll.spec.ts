@@ -445,7 +445,7 @@ test('measures soft-wrapped logical rows against native textarea layout without 
   expect(await editor.inputValue()).toBe(value);
 });
 
-test('records one large-document mirror measurement without imposing a timing threshold', async ({
+test('records the large-document layer measurement without imposing a timing threshold', async ({
   page,
 }, info) => {
   await boot(page);
@@ -457,7 +457,8 @@ test('records one large-document mirror measurement without imposing a timing th
       state = {rows: 0, start: 0, end: 0};
     Object.defineProperty(window, '__e1MirrorMeasure', {configurable: true, value: state});
     HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-      if (this.parentElement?.getAttribute('aria-hidden') === 'true') {
+      // **只数替身里逻辑行的读数** ⇒⇒ 每一遍测量每行读一次 ⇒⇒ M1 起替身常驻，被叫醒几次就量几遍 ⇒⇒ ⇒④
+      if (this.parentElement?.hasAttribute('data-source-rows')) {
         if (state.rows === 0) state.start = performance.now();
         state.rows++;
         state.end = performance.now();
@@ -477,7 +478,9 @@ test('records one large-document mirror measurement without imposing a timing th
       (window as unknown as {__e1MirrorMeasure: {rows: number; start: number; end: number}})
         .__e1MirrorMeasure.start,
   }));
-  expect(metrics.rows).toBe(logicalLines);
+  // **每一遍都量全部逻辑行** ⇒⇒ 遍数只记录、不设上限（不加时间门槛，与原用例同）⇒⇒ ⇒④
+  expect(metrics.rows).toBeGreaterThanOrEqual(logicalLines);
+  expect(metrics.rows % logicalLines).toBe(0);
   expect(metrics.elapsedMs).toBeGreaterThanOrEqual(0);
   await writeFile(
     info.outputPath('e1-large-mirror-measurement.json'),
@@ -486,6 +489,7 @@ test('records one large-document mirror measurement without imposing a timing th
         fixture: 'tests/fixtures/architecture/large.md',
         bytes: Buffer.byteLength(large),
         logicalLines,
+        passes: metrics.rows / logicalLines,
         ...metrics,
       },
       null,
@@ -1325,4 +1329,121 @@ test('the preview stays aligned when a sibling appears above the content', async
     shell.parentElement!.insertBefore(spacer, shell);
   });
   await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);
+});
+
+/*
+ * **M1 编辑器几何改为测量**（measure-not-replicate-2026-12-07.md §4）⇒⇒ ⇒④
+ * ⇒⇒ 判据：行号列每一行的高度 = 原生 textarea 排出来的那一行的高度 ⇒⇒ 只断言最终结果 ⇒⇒ ⇒④
+ * ⇒⇒ 神谕：把 textarea 的全部计算样式抄给一个屏外 textarea，逐行量它的 scrollHeight ⇒⇒ 这是测试侧的对照，不是产品做法 ⇒⇒ ⇒④
+ * ⇒⇒ 判别力：产品侧若回到"抄一份属性清单"的镜像 ⇒⇒ 清单外的 `font-size-adjust` 一变就对不上 ⇒⇒ 第一条红 ⇒⇒ ⇒④
+ */
+async function gutterAgainstNativeRows(editor: Locator) {
+  return editor.evaluate((el: HTMLTextAreaElement) => {
+    const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
+      rows = [...gutter.children] as HTMLElement[],
+      style = getComputedStyle(el),
+      oracle = document.createElement('textarea');
+    for (let i = 0; i < style.length; i++) {
+      const key = style.item(i);
+      oracle.style.setProperty(key, style.getPropertyValue(key), style.getPropertyPriority(key));
+    }
+    oracle.wrap = el.wrap;
+    oracle.style.position = 'fixed';
+    oracle.style.left = '-100000px';
+    oracle.style.top = '0';
+    oracle.style.visibility = 'hidden';
+    oracle.style.display = 'block';
+    oracle.style.flex = 'none';
+    oracle.style.boxSizing = 'border-box';
+    oracle.style.width = el.getBoundingClientRect().width + 'px';
+    oracle.style.height = '1px';
+    oracle.style.minHeight = '0';
+    oracle.style.maxHeight = 'none';
+    oracle.style.overflowY = 'scroll';
+    oracle.style.resize = 'none';
+    document.body.append(oracle);
+    const pads = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom),
+      native = el.value.split('\n').map((line) => {
+        oracle.value = line || '\u200b';
+        return oracle.scrollHeight - pads;
+      });
+    oracle.remove();
+    const actual = rows.map((row) => row.getBoundingClientRect().height);
+    return {
+      count: actual.length === native.length,
+      worst: Math.max(0, ...native.map((height, i) => Math.abs((actual[i] ?? 0) - height))),
+      wrapped: native.filter((height) => height > native[native.length - 1]! + 1).length,
+    };
+  });
+}
+
+const wrapSample = [
+  '中文🙂'.repeat(30) + ' https://' + 'segment'.repeat(25),
+  "const tabbed = '\t\t" + 'x'.repeat(140) + "'",
+  '',
+  'plain '.repeat(40),
+  '短',
+].join('\n');
+
+test('M1 the gutter follows the native rows after the source typography changes', async ({
+  page,
+}) => {
+  await boot(page);
+  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  await editor.fill(wrapSample);
+  await expect
+    .poll(async () => (await gutterAgainstNativeRows(editor)).worst)
+    .toBeLessThanOrEqual(1);
+  // **改字号、字距与 font-size-adjust** ⇒⇒ 都写在两者共用的类上 ⇒⇒ 替身靠层叠拿到 ⇒⇒ ⇒④
+  await page.addStyleTag({
+    content: '.mf-source-text{font-size:17px;letter-spacing:0.5px;font-size-adjust:0.62}',
+  });
+  await expect
+    .poll(async () => {
+      const result = await gutterAgainstNativeRows(editor);
+      return result.count && result.wrapped > 0 ? result.worst : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
+});
+
+test('M1 the gutter follows the native rows when the pane gets narrow', async ({page}) => {
+  await boot(page);
+  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  await editor.fill(wrapSample);
+  await expect
+    .poll(async () => (await gutterAgainstNativeRows(editor)).worst)
+    .toBeLessThanOrEqual(1);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({width: 760, height: size.height});
+  await expect
+    .poll(async () => {
+      const result = await gutterAgainstNativeRows(editor);
+      return result.count && result.wrapped > 0 ? result.worst : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
+  await page.setViewportSize(size);
+});
+
+test('M1 the gutter follows the native rows when a tenth line widens the line numbers', async ({
+  page,
+}) => {
+  await boot(page);
+  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  // **九行到十行** ⇒⇒ 行号多一位 ⇒⇒ 行号列宽一个 ch（常落在小数像素上）⇒⇒ 正文变窄 ⇒⇒ 折行跟着变 ⇒⇒ ⇒④
+  const nine = Array.from({length: 9}, (_, i) =>
+    i === 0 ? 'w'.repeat(400) : 'line ' + (i + 1),
+  ).join('\n');
+  await editor.fill(nine);
+  await expect
+    .poll(async () => (await gutterAgainstNativeRows(editor)).worst)
+    .toBeLessThanOrEqual(1);
+  await editor.press('Control+End');
+  await editor.press('Enter');
+  await editor.pressSequentially('line 10');
+  await expect
+    .poll(async () => {
+      const result = await gutterAgainstNativeRows(editor);
+      return result.count ? result.worst : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
 });

@@ -2,7 +2,12 @@
 export interface SourceGeometry {
   lineHeight: number;
   paddingTop: number;
-  lineTops?: readonly number[];
+  /**
+   * **每个逻辑行的行首，外加最后一行的行尾** ⇒⇒ 必有 ⇒⇒ ⇒④
+   *
+   * **为什么必有** ⇒⇒ 行首是量出来的（测量文档 §3.1 第 3 处）⇒⇒ 量不到就没有几何 ⇒⇒ 不拿行高去估 ⇒⇒ ⇒④
+   */
+  lineTops: readonly number[];
 }
 
 /**
@@ -32,7 +37,6 @@ export function sourceLayout(heights: readonly number[], paddingTop: number): So
 }
 export function sourceTopAt(line: number, geometry: SourceGeometry): number {
   const tops = geometry.lineTops;
-  if (!tops?.length) return Math.max(0, (line - 1) * geometry.lineHeight + geometry.paddingTop);
   const coordinate = Math.max(0, Math.min(line - 1, tops.length - 1)),
     index = Math.floor(coordinate),
     start = tops[index]!;
@@ -40,7 +44,6 @@ export function sourceTopAt(line: number, geometry: SourceGeometry): number {
 }
 export function sourceLineAt(top: number, geometry: SourceGeometry): number {
   const tops = geometry.lineTops;
-  if (!tops?.length) return Math.max(1, (top - geometry.paddingTop) / geometry.lineHeight + 1);
   if (top <= tops[0]!) return 1;
   if (top >= tops[tops.length - 1]!) return tops.length;
   let low = 0,
@@ -62,8 +65,6 @@ export function sourceLineAt(top: number, geometry: SourceGeometry): number {
  */
 export function sourceLineIndexAt(top: number, geometry: SourceGeometry): number {
   const tops = geometry.lineTops;
-  if (!tops?.length)
-    return Math.max(1, Math.floor((top - geometry.paddingTop) / geometry.lineHeight + 1));
   const count = tops.length - 1;
   if (top <= tops[0]!) return 1;
   // **末行的起点之后都算末行** ⇒ ⇒ 没有第 count+1 行 ⇒ ⇒ ⇒④
@@ -84,7 +85,7 @@ export function sourceLineIndexAt(top: number, geometry: SourceGeometry): number
  * ⇒⇒ 视口顶在首行之上时偏移是负的 ⇒⇒ 那是内容还没到行首（文首留白）⇒⇒ 保留 ⇒⇒ ⇒④
  */
 export function measureAt(top: number, geometry: SourceGeometry): {line: number; pixel: number} {
-  const count = geometry.lineTops ? geometry.lineTops.length - 1 : Infinity;
+  const count = geometry.lineTops.length - 1;
   const line = Math.max(1, Math.min(sourceLineIndexAt(top, geometry), count));
   const start = sourceTopAt(line, geometry);
   return {line, pixel: Math.min(top - start, lastPixel(line, start, geometry))};
@@ -97,7 +98,7 @@ export function measureAt(top: number, geometry: SourceGeometry): {line: number;
  * ⇒⇒ 不需要另记"这个偏移是在哪份几何下量的" ⇒⇒ 夹一下就够 ⇒⇒ ⇒④
  */
 export function placementTop(line: number, pixel: number, geometry: SourceGeometry): number {
-  const count = geometry.lineTops ? geometry.lineTops.length - 1 : Infinity;
+  const count = geometry.lineTops.length - 1;
   const target = Math.max(1, Math.min(line, count)),
     start = sourceTopAt(target, geometry);
   return Math.max(0, start + Math.min(pixel, lastPixel(target, start, geometry)));
@@ -108,6 +109,6 @@ export function placementTop(line: number, pixel: number, geometry: SourceGeomet
  * ⇒⇒ 再往下一个像素就属于下一行了 ⇒⇒ ⇒④
  */
 function lastPixel(line: number, start: number, geometry: SourceGeometry): number {
-  const height = geometry.lineTops ? geometry.lineTops[line]! - start : geometry.lineHeight;
+  const height = (geometry.lineTops[line] ?? start) - start;
   return Math.max(0, height - 1);
 }
