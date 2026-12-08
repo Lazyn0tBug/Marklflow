@@ -189,7 +189,6 @@ export default function App() {
    * 草稿那边**自己报它自己** ✓（§6.1 ✓、§6.5 ✓）。
    */
   /** **当下是哪一个文档** ✓ ⇒ ⇒ 选目标时要知道拿哪一份比 ✓。 */
-  const currentDocument = useRef<string>('');
   const applyPulled = useRef<(documentId: string, markdown: string) => number>(() => 0);
   /** **待写字节从哪来** ✓ ⇒ ⇒ 按源格式而异 ✓（§6.1 ✓）。 */
   const sourceBytes = useRef(new SourceBytes({editableHtml: editableHtmlSource})).current;
@@ -243,7 +242,7 @@ export default function App() {
   const selectSaveTarget = async (suggestedName: string) => {
     const target = await diskPorts.current.saveAs.selectTarget(suggestedName);
     if (target === undefined) return undefined;
-    const source = contexts.read(currentDocument.current)?.file.handle;
+    const source = contexts.read(currentDocId)?.file.handle;
     // **没有原文件** ⇒ ⇒ 谈不上跨目录 ✓ ⇒ ⇒ 不问 ✓。
     if (source === undefined) return target;
     // **同目录由原生侧答** ✓ ⇒ ⇒ 路径不出原生侧 ✓（§3.4 ✓）。
@@ -314,7 +313,6 @@ export default function App() {
   const [softWrap, setSoftWrap] = useState(readSoftWrapPreference);
   const [contentMaxWidth, setContentMaxWidth] = useState<number | 'full'>(1024);
 
-  const [mathMode, setMathMode] = useState<'mathml' | 'svg'>('mathml');
   const sessions = useRef(new DocumentSessions()).current;
   const runtime = useRef<WorkbenchPreviewRuntime | null>(null);
   /**
@@ -365,7 +363,6 @@ export default function App() {
    * **当前文档的预览档位** ✓ ⇒⇒ 从容器的档位表派生 ⇒⇒ ⇒④
    */
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
-  const tabHeadings = useRef(new Map<string, string | null>());
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
   /** 消息视觉页 ✓：点一个用例 ⇒ ⇒ 消息出现在真实的右下区域里 ✓。 */
@@ -380,9 +377,8 @@ export default function App() {
     noticeStore.push({tone: notice.tone, message: notice.message});
   }, []);
 
-  // 同步滚动与大纲高亮状态
+  // 同步滚动与大纲高亮状态（当前章节是派生式，见下面的引擎读数）
   const [syncScroll, setSyncScroll] = useState<boolean>(true);
-  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const editorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   /** **编辑器对外的把手** ✓ ⇒ ⇒ 滚动位置归编辑器所有 ✓ ⇒ ⇒ ⇒④ */
   const editorHandleRef = useRef<EditorHandle | null>(null);
@@ -551,12 +547,17 @@ export default function App() {
     ) : null;
 
   // 当前活动文档
-  // **当下是哪一个文档** ✓ ⇒ ⇒ 选目标时要知道拿哪一份比 ✓。
-  currentDocument.current = currentDocId;
+  // **当下是哪一个文档** ✓ ⇒ ⇒ 选目标时要知道拿哪一份比 ✓（直接读 `currentDocId` ⇒⇒ 不用镜像的 ref ✓）。
   const currentSession = sessions.documentIds.includes(currentDocId)
     ? sessions.read(currentDocId)
     : undefined;
   const currentDoc = currentSession?.document;
+  /**
+   * **公式模式** ✓ ⇒⇒ 派生式 ⇒⇒ 文档自己那份选项 ⇒⇒ ⇒④（工作台模型 §7 ✓）
+   *
+   * **为什么** ⇒⇒ 真相在文档里 ⇒⇒ 应用另存一份就是第二个家 ⇒⇒ ⇒④
+   */
+  const mathMode = currentDoc?.options.mathMode ?? 'mathml';
   const isDirty = currentSession?.dirty ?? false;
   /**
    * **这个文档与磁盘的关系** ✓ ⇒ ⇒ 界面读它派生出来的那一个状态 ✓（§8.6 ✓）
@@ -645,7 +646,6 @@ export default function App() {
 
   const capturePosition = () => {
     if (!currentDoc || !sessions.documentIds.includes(currentDoc.id)) return;
-    tabHeadings.current.set(currentDoc.id, activeHeadingId);
     const old = sessions.read(currentDoc.id).position,
       editor = editorTextareaRef.current;
     /**
@@ -670,7 +670,6 @@ export default function App() {
     if (!doc) return;
     try {
       sessions.open(doc);
-      setActiveHeadingId(tabHeadings.current.get(id) ?? null);
     } catch (error) {
       setActionError('这个文档没能打开：' + String(error));
       void reportFailure({category: 'document-open-failed', detail: String(error), cause: error});
@@ -681,11 +680,6 @@ export default function App() {
     if (sessions.documentIds.includes(id)) sessions.close(id, true);
     runtime.current?.forget(id);
     workbench.dispatch({type: 'mode.dropped', id});
-    tabHeadings.current.delete(id);
-    if (active) {
-      const next = sessions.activeDocumentId;
-      setActiveHeadingId(next ? (tabHeadings.current.get(next) ?? null) : null);
-    }
     if (!sessions.documentIds.length) runtime.current?.clear();
     /*
      * **关掉标签页 ⇒ ⇒ 句柄放掉** ✓ ⇒ ⇒ 绑定不留着 ✓ ⇒ ⇒ 原生侧不留可用的凭据 ✓（M4-8 ✓）。
@@ -886,12 +880,23 @@ export default function App() {
    *
    * **端口留在应用** ⇒⇒ 它们读应用的手势与派生信息 ⇒⇒ ⇒④
    */
-  const {viewSync, scheduleSettle} = usePositionSync({
+  const {viewSync, scheduleSettle, currentChapter, subscribeChapter} = usePositionSync({
     ports: syncPorts,
-    currentDocId,
+    /**
+     * **当前是哪份文档** ⇒⇒ 从会话读 ⇒⇒ ⇒④
+     *
+     * **为什么不是传值** ⇒⇒ 帧末结算在 rAF 里跑 ⇒⇒ 值会被捕获 ⇒⇒ 切 Tab 后结算到旧文档 ⇒⇒ ⇒④
+     */
+    currentDocId: () => sessions.activeDocumentId ?? '',
     gate,
-    onChapterChanged: setActiveHeadingId,
   });
+  /**
+   * **当前章节** ✓ ⇒⇒ 从事实读 ⇒⇒ ⇒④（`INV-SYNC-9` ✓）
+   *
+   * **为什么是派生** ⇒⇒ 章节归事实 ⇒⇒ 应用只读它 ⇒⇒ ⇒④
+   * ⇒⇒ 订阅只是重渲染的信号 ⇒⇒ 章节本身是读数 ⇒⇒ ⇒④
+   */
+  const activeHeadingId = useSyncExternalStore(subscribeChapter, currentChapter, currentChapter);
   /**
    * **位置同步的视图事件** ✓ ⇒⇒ 用户一侧的动作 ⇒⇒ ⇒④
    */
@@ -997,7 +1002,6 @@ export default function App() {
     if (sessions[direction](currentDoc.id)) {
       const doc = sessions.read(currentDoc.id).document;
       workbench.dispatch({type: 'library.stored', doc});
-      setMathMode(doc.options.mathMode);
       queueSave(doc);
     }
   };
@@ -1530,7 +1534,6 @@ export default function App() {
   const handleMathModeToggle = (mode: 'mathml' | 'svg') => {
     if (mode === mathMode) return;
     const nextMode = mode;
-    setMathMode(nextMode);
     if (currentDoc) {
       const updatedDoc: DocumentRecord = {
         ...currentDoc,

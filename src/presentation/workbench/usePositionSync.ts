@@ -20,16 +20,19 @@ export interface PositionGate {
   readonly clearInputView: () => void;
 }
 
-/** **引擎的输入** ⇒⇒ 四项 ⇒⇒ ⇒④ */
+/** **引擎的输入** ⇒⇒ 三项 ⇒⇒ ⇒④ */
 export interface PositionSyncOptions {
   /** **测量与放置的端口** ⇒⇒ 由应用给 ⇒⇒ 它读应用的手势与派生信息 ⇒⇒ ⇒④ */
   readonly ports: ViewSyncPorts;
-  /** **当下的那一份文档** ⇒⇒ ⇒④ */
-  readonly currentDocId: string;
+  /**
+   * **当前是哪份文档** ⇒⇒ **从会话读** ⇒⇒ ⇒④
+   *
+   * **为什么是读不是值** ⇒⇒ 帧末结算在 rAF 里跑 ⇒⇒ 值会被捕获在排队那一刻 ⇒⇒ ⇒④
+   * ⇒⇒ 切 Tab 后会读到旧的 ⇒⇒ ⇒④
+   */
+  readonly currentDocId: () => string;
   /** **输入门限** ⇒⇒ 放置写到了输入视图就清空它 ⇒⇒ ⇒④ */
   readonly gate: PositionGate;
-  /** **事实的章节变了就告诉应用** ⇒⇒ 应用去更新大纲高亮 ⇒⇒ ⇒④ */
-  readonly onChapterChanged: (chapter: string | null) => void;
 }
 
 /** **引擎的出口** ⇒⇒ ⇒④ */
@@ -38,6 +41,20 @@ export interface PositionSyncEngine {
   readonly viewSync: ViewSync;
   /** **排一帧的结算** ⇒⇒ 一帧只写一次 ⇒⇒ ⇒④ */
   readonly scheduleSettle: () => void;
+  /**
+   * **当前章节** ✓ ⇒⇒ 事实里那份 ⇒⇒ ⇒④
+   *
+   * **为什么是读数不是事件** ⇒⇒ 事件可以忘派 ⇒⇒ 读数问就有 ⇒⇒ ⇒④
+   * ⇒⇒ 章节归事实（`INV-SYNC-9`）⇒⇒ 应用只读它 ⇒⇒ ⇒④
+   */
+  readonly currentChapter: () => string | null;
+  /**
+   * **订阅章节的变化** ✓ ⇒⇒ 只为让界面重渲染 ⇒⇒ ⇒④
+   *
+   * **为什么要有订阅** ⇒⇒ 读数不会自己让界面重渲染 ⇒⇒ ⇒④
+   * ⇒⇒ 但触发重渲染的**不是章节本身** ⇒⇒ 订阅只是信号 ⇒⇒ ⇒④
+   */
+  readonly subscribeChapter: (listener: () => void) => () => void;
 }
 
 /**
@@ -53,7 +70,6 @@ export function usePositionSync({
   ports,
   currentDocId,
   gate,
-  onChapterChanged,
 }: PositionSyncOptions): PositionSyncEngine {
   /**
    * **端口的当下那一份** ⇒⇒ 每次渲染换最新 ⇒⇒ ⇒④
@@ -84,21 +100,23 @@ export function usePositionSync({
    */
   const settleFrame = useRef<number | null>(null);
   /**
-   * **当下的那一份文档** ✓ ⇒⇒ 帧末结算读它 ⇒⇒ ⇒④
-   *
-   * **为什么不读闭包里的** ⇒⇒ rAF 捕获的是排队那一刻的渲染 ⇒⇒ 换文档后会读到旧的 ⇒⇒ ⇒④
+   * **章节的订阅者** ✓ ⇒⇒ 事实的章节变了就通知 ⇒⇒ ⇒④
    */
-  const currentDocIdRef = useRef(currentDocId);
-  currentDocIdRef.current = currentDocId;
+  const chapterListeners = useRef(new Set<() => void>());
   const settleSync = () => {
     settleFrame.current = null;
-    const docId = currentDocIdRef.current;
+    /**
+     * **当下的那一份文档** ✓ ⇒⇒ 从会话读 ⇒⇒ ⇒④
+     *
+     * **为什么不缓存** ⇒⇒ rAF 捕获的是排队那一刻的渲染 ⇒⇒ 缓存的值会过期 ⇒⇒ ⇒④
+     */
+    const docId = currentDocId();
     if (!docId) return;
     const result = viewSync.settle();
     /**
      * **大纲当前章节跟着事实走** ⇒ ⇒ 事实的章节变了才改 ⇒ ⇒ ⇒④（`INV-SYNC-9` ✓）
      */
-    if (result.chapterChanged) onChapterChanged(viewSync.truth(docId).chapter);
+    if (result.chapterChanged) for (const listener of [...chapterListeners.current]) listener();
     /**
      * **放置写到了输入视图 ⇒ ⇒ 清空它** ⇒ ⇒ 放置不成为同步的源 ⇒ ⇒ ⇒④（`INV-SYNC-7` ✓）
      */
@@ -116,5 +134,18 @@ export function usePositionSync({
     },
     [],
   );
-  return {viewSync, scheduleSettle};
+  return {
+    viewSync,
+    scheduleSettle,
+    currentChapter: () => {
+      const docId = currentDocId();
+      return docId ? viewSync.truth(docId).chapter : null;
+    },
+    subscribeChapter: (listener: () => void) => {
+      chapterListeners.current.add(listener);
+      return () => {
+        chapterListeners.current.delete(listener);
+      };
+    },
+  };
 }
