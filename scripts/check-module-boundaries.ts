@@ -24,6 +24,8 @@ const sessionRoot = 'src/application/sessions/';
 const workspaceRoot = 'src/application/workspace/';
 // **工作台容器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管状态与转换、不引 React、不碰 DOM ✓ ⇒⇒ ⇒④
 const workbenchRoot = 'src/application/workbench/';
+// **流程运行器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管编排、不碰 DOM、不引 React ✓ ⇒⇒ ⇒④（工作台模型 §11 ✓）
+const flowRoot = 'src/application/flows/';
 // **测量层的上半** ⇒⇒ 纯的 ⇒⇒ 版面读数的端口类型与"谁在定" ⇒⇒ 同步层的端口类型出自这里 ⇒⇒ ⇒④（测量层 §5）
 const layoutRoot = 'src/application/layout/';
 const applicationLayerRoot = 'src/application/';
@@ -72,6 +74,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
     syncPure = path.startsWith(syncRoot),
     inputPure = path.startsWith(inputRoot),
     workbenchPure = path.startsWith(workbenchRoot),
+    flowPure = path.startsWith(flowRoot),
     layoutPure = path.startsWith(layoutRoot),
     applicationPure =
       taskPure ||
@@ -82,6 +85,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
       syncPure ||
       inputPure ||
       workbenchPure ||
+      flowPure ||
       layoutPure,
     pure = corePure || applicationPure,
     applicationLayer = path.startsWith(applicationLayerRoot),
@@ -149,6 +153,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
         !(inputPure && target.startsWith(inputRoot)) &&
         // **工作台容器那一层也可以** ⇒⇒ 状态与机制都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
         !(workbenchPure && target.startsWith(workbenchRoot)) &&
+        // **流程运行器那一层也可以** ⇒⇒ 编排与端口都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
+        !(flowPure && target.startsWith(flowRoot)) &&
         // **测量层同层可互引；同步层可引测量层**（端口类型的唯一出处）⇒⇒ 反向不行 ⇒⇒ ⇒④
         !((layoutPure || syncPure) && target.startsWith(layoutRoot))
       )
