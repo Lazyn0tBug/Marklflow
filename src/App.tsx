@@ -111,6 +111,7 @@ import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
 import type {PreviewReadings} from './application/layout/readings';
 import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
+import {documentList} from './application/workspace/documentList';
 import {createWorkbenchStore} from './application/workbench/store';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
@@ -120,7 +121,6 @@ import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {useInputGate} from './presentation/workbench/useInputGate';
 
 export default function App() {
-  const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [importBusy, setImportBusy] = useState(false);
@@ -352,6 +352,16 @@ export default function App() {
     () => workbench.getState(),
   );
   /**
+   * **侧栏的文档列表** ✓ ⇒⇒ 派生式 ⇒⇒ ⇒④（工作台模型 §7 ✓）
+   *
+   * **库是存储的镜像（容器的）** ⇒⇒ 已打开的那份取会话（草稿）⇒⇒ ⇒④
+   * ⇒⇒ App 不再自己存一份列表 ⇒⇒ 列表只有一个主人 ⇒⇒ ⇒④
+   */
+  const documents = useMemo(
+    () => documentList(workbenchState.library, sessions.openedDocuments()),
+    [workbenchState.library, sessionVersion, sessions],
+  );
+  /**
    * **当前文档的预览档位** ✓ ⇒⇒ 从容器的档位表派生 ⇒⇒ ⇒④
    */
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
@@ -467,7 +477,7 @@ export default function App() {
       .then(({documents: docs, warnings}) => {
         if (!active) return;
         setStorageWarnings(warnings);
-        setDocuments(docs);
+        workbench.dispatch({type: 'library.loaded', documents: docs});
         const first = docs[0];
         if (first) {
           sessions.open(first);
@@ -592,6 +602,11 @@ export default function App() {
   const persist = async (doc: DocumentRecord): Promise<boolean> => {
     try {
       await saveSource(sessions, doc, saveDocument);
+      /**
+       * **库是存储的镜像** ⇒⇒ 存下去了 ⇒⇒ 库里那一条跟上去 ⇒⇒ ⇒④
+       * ⇒⇒ 未打开的文档在侧栏里显示的就是存盘的那一份 ⇒⇒ ⇒④
+       */
+      workbench.dispatch({type: 'library.stored', doc});
       return true;
     } catch (error) {
       // **不再弹窗** ✓ ⇒ ⇒ 不打断正在做的事 ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看一句可行动的话 ✓。
@@ -948,7 +963,12 @@ export default function App() {
 
   const applyDocument = (doc: DocumentRecord) => {
     sessions.update(doc);
-    setDocuments((previous) => previous.map((value) => (value.id === doc.id ? doc : value)));
+    /**
+     * **库里放每份文档"当前那一份"** ⇒⇒ 侧栏因此与今天一致 ⇒⇒ ⇒④
+     * ⇒⇒ 存盘失败时草稿只剩这一份 ⇒⇒ 它不能丢 ⇒⇒ ⇒④
+     * ⇒⇒ 已打开的那份由会话派生覆盖 ⇒⇒ 这一写是为**关掉之后**留的 ⇒⇒ ⇒④
+     */
+    workbench.dispatch({type: 'library.stored', doc});
     queueSave(doc);
   };
   const handleMarkdownChange = useCallback(
@@ -976,7 +996,7 @@ export default function App() {
     if (!currentDoc) return;
     if (sessions[direction](currentDoc.id)) {
       const doc = sessions.read(currentDoc.id).document;
-      setDocuments((previous) => previous.map((value) => (value.id === doc.id ? doc : value)));
+      workbench.dispatch({type: 'library.stored', doc});
       setMathMode(doc.options.mathMode);
       queueSave(doc);
     }
@@ -1030,7 +1050,7 @@ export default function App() {
     const title = deriveDocumentTitle(markdown);
     if (title) doc.meta = {...doc.meta, title};
     sessions.update(doc);
-    setDocuments((previous) => previous.map((value) => (value.id === doc.id ? doc : value)));
+    workbench.dispatch({type: 'library.stored', doc});
     return doc.revision;
   };
   applyPulled.current = applyPulledToDraft;
@@ -1233,7 +1253,7 @@ export default function App() {
   openSaved.current = (doc: DocumentRecord) => {
     capturePosition();
     sessions.open(doc);
-    setDocuments((previous) => [doc, ...previous.filter((value) => value.id !== doc.id)]);
+    workbench.dispatch({type: 'library.opened', doc});
     workbench.dispatch({type: 'mode.set', id: doc.id, mode: 'flow'});
   };
   const addDocument = async (doc: DocumentRecord): Promise<OpenResult> => {
@@ -1451,7 +1471,7 @@ export default function App() {
     pendingSaves.current.delete(id);
     await deleteDocument(id);
     removeSession(id);
-    setDocuments((previous) => previous.filter((value) => value.id !== id));
+    workbench.dispatch({type: 'library.removed', id});
     // **删掉的正是当前打开的那一份 ⇒ ⇒ 工作区不能空着** ✓ ⇒ ⇒ 打开列表里的下一个 ✓。
     // **还有别的会话开着** ✓ ⇒ ⇒ 落点已经切过去了 ✓ ⇒ ⇒ 这里不用管 ✓。
     if (sessions.activeDocumentId) return;

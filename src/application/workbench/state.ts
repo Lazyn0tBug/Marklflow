@@ -106,5 +106,9 @@ export function checkWorkbenchInvariants(
     if (!opened.includes(id)) failures.push(`档位表里有没打开的文档 ${id}`);
     if (mode !== 'flow' && mode !== 'a4') failures.push(`档位表里 ${id} 的档位不对`);
   }
+  /**
+   * **打开着的文档都要在库里** ⇒⇒ 侧栏的列表是"库逐条" ⇒⇒ 不在库的会被藏掉 ⇒⇒ ⇒④
+   */
+  for (const id of opened) if (!seen.has(id)) failures.push(`打开着的文档 ${id} 不在库里`);
   return failures;
 }

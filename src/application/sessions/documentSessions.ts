@@ -81,6 +81,15 @@ export class DocumentSessions {
   get documentIds(): string[] {
     return [...this.entries.keys()];
   }
+  /**
+   * **已打开的文档** ⇒⇒ 那是会话的主人性质 ⇒⇒ ⇒④
+   *
+   * **为什么不克隆** ⇒⇒ 列表每渲染一次就要 ⇒⇒ 克隆整份文档太贵 ⇒⇒ ⇒④
+   * ⇒⇒ 文档是**替换**不是**就地改**（`update` 与 `move` 都换新对象）⇒⇒ 交出去是安全的 ⇒⇒ ⇒④
+   */
+  openedDocuments(): readonly DocumentRecord[] {
+    return [...this.entries.values()].map((entry) => entry.document);
+  }
   private entry(id: string): Entry {
     const entry = this.entries.get(id);
     if (!entry) throw new Error('Unknown document session');
