@@ -53,9 +53,12 @@
      *
      * 试过但没用上的两条路（免得再走一遍）：
      * - `text-box: trim-both cap alphabetic`（Chrome 133+/Safari 18.4+/Firefox 154+）：
-     *   浏览器按字体度量裁剪文字盒，理论上零常数；但标题的 span 带 `truncate`
-     *   （overflow:hidden），裁到拉丁的 cap 高度会把中文字形顶部切掉。对 CJK 正确的
-     *   `ideographic` 边在实测的 Chromium 里没有生效。
+     *   浏览器按字体度量裁剪文字盒，理论上零常数；**但 cap 边量到的是拉丁的 cap 高度**：
+     *   实测（Chromium 156，12px CJK 标题）盒高只有 8.45px，而字形墨迹约 10.9px
+     *   ⇒⇒ **字形装不进自己的盒子**（墨迹高出盒子 1.22px）⇒⇒ 把 overflow 改成 visible
+     *   再量，读数不变 ⇒⇒ **不是裁剪造成的，是盒子太小** ⇒⇒ `text` 边也一样（下沿仍超 1.25px）；
+     *   对 CJK 正确的 `ideographic` 边**不被支持**（计算值回落成 `cap alphabetic`）⇒⇒
+     *   本机没有可用的边 ⇒⇒ 维持 canvas 那套。证据与读数见测量层 §7 第 5 条。
      * - `vertical-align: middle`：按拉丁的 x-height 对齐，中文的字身框整个在基线之上，
      *   差约 0.75em，比不校准还糟。
      */
