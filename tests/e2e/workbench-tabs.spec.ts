@@ -128,6 +128,13 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
   await editor.press('Enter');
   await editor.pressSequentially('ADRAFT_ALPHA');
   await ready(page, 'Alpha');
+  /*
+   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒ ⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
+   *
+   * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒ ⇒④
+   * ⇒⇒ 这一条与下面那条（`:366`）是同一件事 ⇒⇒ 少一次输入 ⇒⇒ 事实停在旧位置 ⇒⇒ ⇒④
+   */
+  await editor.dispatchEvent('pointerdown');
   await editor.evaluate((el: HTMLTextAreaElement) => {
     el.setSelectionRange(12, 22);
     el.scrollTop = 400;
