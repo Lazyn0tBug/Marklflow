@@ -5,6 +5,8 @@ import {
   type WorkbenchOperation,
   type WorkbenchState,
 } from './state';
+import type {LayoutState} from './layout';
+import type {PreferenceState} from './preferences';
 
 /**
  * **工作台容器：A 阶段的机制** ✓ ⇒⇒ 纯模块 ⇒⇒ ⇒④
@@ -39,6 +41,18 @@ export interface WorkbenchStoreOptions {
    * **为什么是回调** ⇒⇒ 容器不知道自己在开发还是测试构建 ⇒⇒ ⇒④
    */
   readonly onViolation?: (failures: readonly string[]) => void;
+  /**
+   * **布局的初值** ⇒⇒ 从外面给 ⇒⇒ ⇒④
+   *
+   * **为什么不给整个状态** ⇒⇒ 那样外面能塞进一份不合规矩的布局 ⇒⇒ ⇒④
+   */
+  readonly initialLayout?: Partial<LayoutState>;
+  /**
+   * **偏好的初值** ⇒⇒ 存着的偏好从外面给 ⇒⇒ ⇒④
+   *
+   * **为什么容器不读存储** ⇒⇒ 容器是纯的 ⇒⇒ 存储是端口的事 ⇒⇒ ⇒④
+   */
+  readonly initialPreferences?: Partial<PreferenceState>;
 }
 
 /**
@@ -47,7 +61,12 @@ export interface WorkbenchStoreOptions {
  * **状态只有一份** ✓ ⇒⇒ 派发时换掉 ⇒⇒ ⇒④
  */
 export function createWorkbenchStore(options: WorkbenchStoreOptions = {}): WorkbenchStore {
-  let state = initialWorkbenchState();
+  const initial = initialWorkbenchState();
+  let state: WorkbenchState = {
+    ...initial,
+    layout: {...initial.layout, ...options.initialLayout},
+    preferences: {...initial.preferences, ...options.initialPreferences},
+  };
   const listeners = new Set<() => void>();
   return {
     getState: () => state,

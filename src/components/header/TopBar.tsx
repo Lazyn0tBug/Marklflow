@@ -23,6 +23,7 @@ import {
 import {SYNC_STATUS_TEXTS} from '../../application/messages';
 import type {SyncStatus} from '../../application/workspace/documentFileContext';
 import type {SaveControlView} from '../../application/workspace/saveControl';
+import type {LayoutView} from '../../application/workbench/layout';
 import {Button} from '../controls/Button';
 import {SaveSplitButton} from './SaveSplitButton';
 import {PAPER_SIZE_NAMES, PAPER_SIZES, type PaperSize} from '../../core/model/paperSizes';
@@ -30,21 +31,18 @@ import {PAPER_SIZE_NAMES, PAPER_SIZES, type PaperSize} from '../../core/model/pa
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
 
 export interface TopBarProps {
+  /**
+   * **屏幕上的布局** ✓ ⇒ ⇒ 派生好的那一份 ⇒⇒ ⇒④（工作台模型 §10.3 ✓）
+   *
+   * **为什么不再各自算** ⇒⇒ 顶栏与 App 各算一遍就会有两份规则 ⇒⇒ ⇒④
+   */
+  layout: LayoutView;
   // 侧边栏/大纲独立控制
-  sidebarOpen: boolean;
   onToggleSidebar: () => void;
 
   // 编辑器与 HTML 视窗开关控制
-  showEditor: boolean;
-  showPreview: boolean;
   onToggleEditor: () => void;
   onTogglePreview: () => void;
-  /**
-   * **窄屏** ✓ ⇒ ⇒ 两个视图开关在窄屏下是**切换**而不是叠加 ✓（设计 §6 ✓）。
-   */
-  narrow?: boolean;
-  /** 窄屏下当前显示的是哪一个 ✓ ⇒ ⇒ 选中态跟着显示走 ✓。 */
-  displayedView?: 'editor' | 'preview';
 
   // 最大宽度配置 (默认 1024)
   softWrap: boolean;
@@ -98,14 +96,10 @@ const WIDTH_OPTIONS: {label: string; value: number | 'full'; desc: string}[] = [
 ];
 
 export const TopBar: React.FC<TopBarProps> = ({
-  sidebarOpen,
+  layout,
   onToggleSidebar,
-  showEditor,
-  showPreview,
   onToggleEditor,
   onTogglePreview,
-  narrow = false,
-  displayedView,
   softWrap,
   onSoftWrapChange,
   maxWidth,
@@ -144,12 +138,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
   // **文档里那份变了（别处改的 ✓、撤销回来的 ✓）** ⇒ ⇒ 跟着它 ✓ ⇒ ⇒ ⇒⇒
   useEffect(() => setQualityDraft(imageQuality), [imageQuality]);
-  const visibleCount = Number(sidebarOpen) + Number(showEditor) + Number(showPreview);
   /**
-   * 选中态 ✓：宽屏是“开没开” ✓，窄屏是“显示的是不是它” ✓（设计 §6 ✓）。
+   * **布局的派生值已经在上层算好了** ✓ ⇒⇒ 这里只读 ⇒⇒ ⇒④（工作台模型 §10.3 ✓）
+   *
+   * **"被选中"与"在屏幕上"是两回事** ✓ ⇒⇒ 宽屏两者一样、窄屏不一样 ⇒⇒ ⇒④
    */
-  const editorOn = narrow ? displayedView === 'editor' : showEditor;
-  const previewOn = narrow ? displayedView === 'preview' : showPreview;
+  const {sidebarVisible, editorChosen, previewChosen, editorOn, previewOn, visibleCount} = layout;
   useEffect(() => {
     const dialog = settingsRef.current;
     if (widthMenuOpen && !dialog?.open) dialog?.showModal();
@@ -201,63 +195,63 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center shrink-0 p-0.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs font-medium">
           {/* 大纲开关 ✓：与编辑器、预览**同为独立开关** ✓ ⇒ ⇒ 同一组、同一形状 ✓。 */}
           <button
-            disabled={sidebarOpen && visibleCount === 1}
-            aria-pressed={sidebarOpen}
+            disabled={sidebarVisible && visibleCount === 1}
+            aria-pressed={sidebarVisible}
             onClick={onToggleSidebar}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
-              sidebarOpen
+              sidebarVisible
                 ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
             }`}
-            title={sidebarOpen ? '点击隐藏大纲' : '点击开启大纲'}
+            title={sidebarVisible ? '点击隐藏大纲' : '点击开启大纲'}
           >
             <ListTree className="w-3.5 h-3.5" />
             <span>大纲</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                sidebarOpen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
+                sidebarVisible ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
               }`}
             />
           </button>
 
           {/* 编辑器开关 */}
           <button
-            disabled={showEditor && visibleCount === 1}
+            disabled={editorChosen && visibleCount === 1}
             aria-pressed={editorOn}
             onClick={onToggleEditor}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
-              showEditor
+              editorChosen
                 ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
             }`}
-            title={showEditor ? '点击隐藏编辑器' : '点击开启编辑器'}
+            title={editorChosen ? '点击隐藏编辑器' : '点击开启编辑器'}
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>编辑器</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                showEditor ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
+                editorChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
               }`}
             />
           </button>
 
           {/* HTML 预览开关 */}
           <button
-            disabled={showPreview && visibleCount === 1}
+            disabled={previewChosen && visibleCount === 1}
             aria-pressed={previewOn}
             onClick={onTogglePreview}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
-              showPreview
+              previewChosen
                 ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
                 : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
             }`}
-            title={showPreview ? '点击隐藏 HTML 预览' : '点击开启 HTML 预览'}
+            title={previewChosen ? '点击隐藏 HTML 预览' : '点击开启 HTML 预览'}
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>预览</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                showPreview ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
+                previewChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
               }`}
             />
           </button>

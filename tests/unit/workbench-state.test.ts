@@ -116,3 +116,70 @@ it('容器：派发改状态，订阅者被告知，破了不变量说出来', (
   expect(failures.length).toBe(1);
   expect(failures[0]?.[0]).toContain('没打开');
 });
+
+it('布局：点开关走规则，窄不窄只是当次的参数', () => {
+  let state = initialWorkbenchState();
+  state = apply(state, {type: 'layout.toggled', pane: 'preview', narrow: false});
+  expect(state.layout.previewVisible).toBe(false);
+  // **窄不窄不进状态** ⇒⇒ 它是读数 ⇒⇒ ⇒④（`INV-WB-9` ✓）
+  expect(Object.keys(state.layout)).not.toContain('narrow');
+
+  // **窄屏下同一个操作是切换** ⇒⇒ 焦点换到预览 ⇒⇒ ⇒④
+  state = apply(state, {type: 'layout.toggled', pane: 'preview', narrow: true});
+  expect(state.layout.focusedView).toBe('preview');
+  expect(state.layout.previewVisible).toBe(true);
+
+  state = apply(state, {type: 'layout.focused', view: 'editor'});
+  expect(state.layout.focusedView).toBe('editor');
+});
+
+it('布局：改不动的操作不换状态那一份', () => {
+  const state = initialWorkbenchState();
+  // **焦点本来就在编辑器** ⇒⇒ 再设一次是空操作 ⇒⇒ ⇒④
+  expect(apply(state, {type: 'layout.focused', view: 'editor'})).toBe(state);
+  // **软换行本来就是那个值** ⇒⇒ ⇒④
+  expect(apply(state, {type: 'preference.softWrap', value: true})).toBe(state);
+  // **关掉最后一个可见的面板被规则挡住** ⇒⇒ 状态不变 ⇒⇒ ⇒④
+  const onlySidebar = apply(
+    state,
+    {type: 'layout.toggled', pane: 'editor', narrow: false},
+    {type: 'layout.toggled', pane: 'preview', narrow: false},
+  );
+  const blocked = apply(onlySidebar, {type: 'layout.toggled', pane: 'sidebar', narrow: false});
+  expect(blocked).toBe(onlySidebar);
+});
+
+it('偏好：四样各有一个写入点', () => {
+  let state = initialWorkbenchState();
+  state = apply(state, {type: 'preference.softWrap', value: false});
+  state = apply(state, {type: 'preference.contentMaxWidth', value: 'full'});
+  state = apply(state, {type: 'preference.dark', value: false});
+  state = apply(state, {type: 'preference.syncScroll', value: false});
+  expect(state.preferences).toEqual({
+    softWrap: false,
+    contentMaxWidth: 'full',
+    dark: false,
+    syncScroll: false,
+  });
+});
+
+it('不变量：一个面板都不剩，说得清是哪一条', () => {
+  const state = apply(initialWorkbenchState(), {
+    type: 'layout.toggled',
+    pane: 'editor',
+    narrow: false,
+  });
+  // **规则挡住了这条路** ⇒⇒ 走不到"全关" ⇒⇒ ⇒④
+  expect(checkWorkbenchInvariants(state, []).some((text) => text.includes('不剩'))).toBe(false);
+
+  const broken = {
+    ...state,
+    layout: {
+      ...state.layout,
+      sidebarOpen: false,
+      editorVisible: false,
+      previewVisible: false,
+    },
+  };
+  expect(checkWorkbenchInvariants(broken, []).some((text) => text.includes('不剩'))).toBe(true);
+});

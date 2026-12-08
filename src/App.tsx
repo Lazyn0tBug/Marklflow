@@ -50,9 +50,8 @@ import {
 } from './core/platform/web/editorPreferences';
 import {hereSource, markAppReady} from './core/platform/web/capture';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
-import type {PaneGeometry} from './core/model/paneSplit';
 import type {PaperSize} from './core/model/paperSizes';
-import {createPaneReadings} from './core/platform/web/layout/paneReadings';
+import {observePaneLayout} from './core/platform/web/layout/paneObservation';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {saveSource} from './application/workspace/sourceSave';
@@ -113,6 +112,7 @@ import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {documentList} from './application/workspace/documentList';
 import {createWorkbenchStore} from './application/workbench/store';
+import {layoutView} from './application/workbench/layout';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
 import {usePositionEvents} from './presentation/workbench/usePositionEvents';
@@ -286,32 +286,12 @@ export default function App() {
   const [storageWarnings, setStorageWarnings] = useState<string[]>([]);
   const [recoveryCount, setRecoveryCount] = useState(0);
   const [loadComplete, setLoadComplete] = useState(false);
-  const [isDark, setIsDark] = useState<boolean>(true);
-
-  // 3 视图独立控制状态
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
-  const [showEditor, setShowEditor] = useState<boolean>(true);
-  const [showPreview, setShowPreview] = useState<boolean>(true);
   /**
-   * **窄屏** ✓ ⇒ ⇒ 两个面板的最小宽度都放不下时，一次只显示一个视图 ✓（设计 §6 ✓）。
+   * **显隐、焦点、窄屏、面板几何、偏好** ⇒⇒ 都不在 App 里了 ⇒⇒ ⇒④（工作台模型 §10 ✓）
    *
-   * **由宽度算出来** ✓ ⇒ ⇒ 不写回任何偏好 ✓ ⇒ ⇒ 窗口变宽回到并排 ✓。
+   * **为什么** ⇒⇒ 那些是工作台的状态 ⇒⇒ 主人是容器 ⇒⇒ App 留一份就又有了第二个主人 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **窄屏与面板几何是读数** ⇒⇒ 按测量层 §2.1 不存 ⇒⇒ 它们住在观察器那里 ⇒⇒ ⇒④（`INV-WB-9` ✓）
    */
-  const [narrow, setNarrow] = useState<boolean>(false);
-  /** 窄屏下用户手动展开左栏 ✓ ⇒ ⇒ 与宽屏的左栏偏好分开 ✓。 */
-  const [narrowSidebarOpen, setNarrowSidebarOpen] = useState<boolean>(false);
-  /** **焦点在哪一侧** ✓ ⇒ ⇒ 窄屏时显示那一侧 ✓（设计 §6 ✓）。 */
-  const [focusedView, setFocusedView] = useState<'editor' | 'preview'>('editor');
-  /**
-   * 面板几何 ✓：**浏览器解析 CSS 的 token** ✓ ⇒ ⇒ 取值只有一处 ✓（原则 1.4 ✓）。
-   */
-  const [paneGeometry, setPaneGeometry] = useState<PaneGeometry>({
-    minimumPaneWidth: 0,
-    splitHandleWidth: 0,
-    narrowThreshold: 0,
-  });
-  const [softWrap, setSoftWrap] = useState(readSoftWrapPreference);
-  const [contentMaxWidth, setContentMaxWidth] = useState<number | 'full'>(1024);
 
   const sessions = useRef(new DocumentSessions()).current;
   const runtime = useRef<WorkbenchPreviewRuntime | null>(null);
@@ -340,15 +320,40 @@ export default function App() {
     state: 'pending',
   });
   /**
-   * **工作台容器** ✓ ⇒⇒ 文档库与档位表的主人 ⇒⇒ ⇒④
+   * **工作台容器** ✓ ⇒⇒ 文档库、档位表、布局、偏好的主人 ⇒⇒ ⇒④
    *
-   * **它只管这两样** ✓ ⇒⇒ 布局与流程是后面阶段的事 ⇒⇒ ⇒④
+   * **初值从外面给** ✓ ⇒⇒ 存着的软换行偏好是存储的事 ⇒⇒ 容器不碰存储 ⇒⇒ ⇒④
    */
-  const workbench = useRef(createWorkbenchStore({opened: () => sessions.documentIds})).current;
+  const workbench = useRef(
+    createWorkbenchStore({
+      opened: () => sessions.documentIds,
+      initialPreferences: {softWrap: readSoftWrapPreference()},
+    }),
+  ).current;
   const workbenchState = useSyncExternalStore(
     useCallback((listener: () => void) => workbench.subscribe(listener), [workbench]),
     () => workbench.getState(),
   );
+  /**
+   * **面板读数** ✓ ⇒⇒ 窄不窄与面板几何 ⇒⇒ ⇒④
+   *
+   * **观察器住在平台半边** ✓ ⇒⇒ 缓存与失效同处 ⇒⇒ 上层不存读数 ⇒⇒ ⇒④（测量层 §2.1 ✓）
+   */
+  const paneObservation = useRef(observePaneLayout()).current;
+  const paneReading = useSyncExternalStore(
+    useCallback((listener: () => void) => paneObservation.subscribe(listener), [paneObservation]),
+    () => paneObservation.current(),
+  );
+  /**
+   * **屏幕上的布局** ✓ ⇒ ⇒ 派生式 ⇒ ⇒ 规则在应用层、这里是接线 ⇒ ⇒ ⇒④（工作台模型 §10.3 ✓）
+   *
+   * **窄不窄是读数** ⇒ ⇒ 它只当参数进来 ⇒ ⇒ 不存 ⇒ ⇒ ⇒④（测量层 §2.1 ✓）
+   */
+  const layout = layoutView(workbenchState.layout, paneReading.narrow);
+  /**
+   * **偏好** ✓ ⇒ ⇒ 容器的那一片 ⇒ ⇒ ⇒④
+   */
+  const {softWrap, contentMaxWidth, dark: isDark} = workbenchState.preferences;
   /**
    * **侧栏的文档列表** ✓ ⇒⇒ 派生式 ⇒⇒ ⇒④（工作台模型 §7 ✓）
    *
@@ -377,55 +382,50 @@ export default function App() {
     noticeStore.push({tone: notice.tone, message: notice.message});
   }, []);
 
-  // 同步滚动与大纲高亮状态（当前章节是派生式，见下面的引擎读数）
-  const [syncScroll, setSyncScroll] = useState<boolean>(true);
+  // 同步滚动（当前章节是派生式，见下面的引擎读数）
+  const syncScroll = workbenchState.preferences.syncScroll;
   const editorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   /** **编辑器对外的把手** ✓ ⇒ ⇒ 滚动位置归编辑器所有 ✓ ⇒ ⇒ ⇒④ */
   const editorHandleRef = useRef<EditorHandle | null>(null);
   /** **预览对外的把手** ✓ ⇒ ⇒ 滚动位置归预览所有 ✓ ⇒ ⇒ ⇒④ */
   const previewHandleRef = useRef<PreviewReadings | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
-  const workbenchObserver = useRef<ResizeObserver | null>(null);
   /**
+   * **工作台那个元素挂上去** ✓ ⇒ ⇒ 观察器与焦点监听都在那儿 ⇒⇒ ⇒④
+   *
    * **窄屏由宽度算出** ✓ ⇒ ⇒ 连两个面板的最小宽度都放不下时，一次只显示一个视图 ✓（设计 §6 ✓）。
    *
    * 判据取自既有的面板下限（两个面板各 360px 加分隔条）✓ ⇒ ⇒ 不另拍一个断点 ✓。
    */
-  const attachWorkbench = useCallback((element: HTMLDivElement | null) => {
-    workbenchObserver.current?.disconnect();
-    workbenchObserver.current = null;
-    if (!element) return;
-    /**
-     * **面板读数经测量层的端口拿** ⇒⇒ 下限、分隔条、窄不窄都是浏览器给的 ⇒⇒ App 不自己量 ⇒⇒ ⇒④（测量层 §6 L2，`INV-WB-10`）
-     * ⇒⇒ 量不到（探针不在）就保持上一次的值 ⇒⇒
-     */
-    const readings = createPaneReadings(element);
-    const measure = () => {
-      const geometry = readings.geometry();
-      if (geometry) setPaneGeometry(geometry);
-      const narrow = readings.narrow();
-      if (narrow !== null) setNarrow(narrow);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    workbenchObserver.current = observer;
-    /**
-     * **焦点在哪一侧** ✓ ⇒ ⇒ 窄屏时显示那一侧 ✓（设计 §6 ✓）。
-     *
-     * 编辑器靠 DOM 焦点 ✓（程序性滚动不算 ✓），预览靠指针 ✓（滚动同步不算 ✓）。
-     */
-    const onFocusIn = (event: FocusEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('[data-view=editor]')) setFocusedView('editor');
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('[data-view=html]')) setFocusedView('preview');
-    };
-    element.addEventListener('focusin', onFocusIn);
-    element.addEventListener('pointerdown', onPointerDown);
-  }, []);
+  const attachWorkbench = useCallback(
+    (element: HTMLDivElement | null) => {
+      /**
+       * **观察器接手** ⇒⇒ 读数由它缓存与失效 ⇒⇒ App 不存读数 ⇒⇒ ⇒④（测量层 §2.1 ✓）
+       */
+      paneObservation.attach(element);
+      if (!element) return;
+      /**
+       * **焦点在哪一侧** ✓ ⇒ ⇒ 窄屏时显示那一侧 ✓（设计 §6 ✓）。
+       *
+       * 编辑器靠 DOM 焦点 ✓（程序性滚动不算 ✓），预览靠指针 ✓（滚动同步不算 ✓）。
+       *
+       * **焦点是用户的事** ⇒⇒ 它进容器 ⇒⇒ App 只发操作 ⇒⇒ ⇒④
+       */
+      const onFocusIn = (event: FocusEvent) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('[data-view=editor]'))
+          workbench.dispatch({type: 'layout.focused', view: 'editor'});
+      };
+      const onPointerDown = (event: PointerEvent) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('[data-view=html]'))
+          workbench.dispatch({type: 'layout.focused', view: 'preview'});
+      };
+      element.addEventListener('focusin', onFocusIn);
+      element.addEventListener('pointerdown', onPointerDown);
+    },
+    [paneObservation, workbench],
+  );
   /** 消息区域 ✓：通知列表要知道焦点该落回哪儿 ✓ ⇒ ⇒ 区域由这里给它 ✓。 */
   const messageRegionRef = useRef<HTMLDivElement | null>(null);
   const messageRegionId = useId();
@@ -749,9 +749,9 @@ export default function App() {
     tabs.join('|'),
     // **视口与显隐** ✓ ⇒⇒ 它们改变内容同步要重做的理由 ✓ ⇒⇒ ⇒④
     contentMaxWidth,
-    sidebarOpen,
-    showEditor,
-    showPreview,
+    workbenchState.layout.sidebarOpen,
+    layout.editorChosen,
+    layout.previewChosen,
     softWrap,
   ]);
   useLayoutEffect(() => {
@@ -768,7 +768,14 @@ export default function App() {
       // **横向滚动经编辑器读数放回** ⇒⇒ App 不碰 textarea 的滚动 ⇒⇒ ⇒④（测量层 L4，`INV-WB-10`）
       editorHandleRef.current?.placeScrollLeft(position.editorScrollLeft);
     }
-  }, [currentDocId, showEditor, softWrap, contentMaxWidth, sidebarOpen, showPreview]);
+  }, [
+    currentDocId,
+    layout.editorChosen,
+    softWrap,
+    contentMaxWidth,
+    workbenchState.layout.sidebarOpen,
+    layout.previewChosen,
+  ]);
   // 行数按修订 memo 一份 ✓：滚动事件可达 60Hz ✓，每个事件都把全文切一遍是白扔的垃圾 ✓。
   /**
    * **当前文档的派生信息** ✓ ⇒⇒ 大纲与行数一处算、一处存 ⇒⇒ ⇒④
@@ -917,7 +924,7 @@ export default function App() {
       view: previewView,
       contentSynced: previewContentSynced(),
       container: () => previewContainerRef.current,
-      shown: showPreview,
+      shown: layout.previewChosen,
     },
     syncScroll,
     kind,
@@ -935,7 +942,7 @@ export default function App() {
    * ⇒⇒ ⇒⇒ 少了它 ⇒⇒ 关同步不重跑 ⇒⇒ 预览停在上一次同步带过来的位置 ⇒⇒ ⇒④
    */
   useLayoutEffect(() => {
-    if (!currentDoc || !showPreview) return;
+    if (!currentDoc || !layout.previewChosen) return;
     if (!previewContainerRef.current) return;
     if (syncScroll) return;
     positionPreview();
@@ -944,7 +951,7 @@ export default function App() {
     previewView.state,
     previewView.referenceId,
     previewView.mdHash,
-    showPreview,
+    layout.previewChosen,
     kind,
     syncScroll,
   ]);
@@ -1572,41 +1579,15 @@ export default function App() {
 
   // All three panes are independent; the final visible pane cannot be hidden.
   /**
-   * **窄屏一次只显示一个视图** ✓ ⇒ ⇒ 视图没有被取消，只是被并排 ✓（设计 §6 ✓）。
-   *
-   * 用户显式关掉的那一个仍然关着 ✓ ⇒ ⇒ 布局不改写用户的显隐选择 ✓。
+   * **三个开关只发操作** ✓ ⇒ ⇒ 规则在应用层 ⇒ ⇒ App 不自己判断 ⇒ ⇒ ⇒④（工作台模型 §10.3 ✓）
    */
-  const narrowSingle = narrow && showEditor && showPreview;
-  const displayedView: 'editor' | 'preview' =
-    showEditor && showPreview ? focusedView : showEditor ? 'editor' : 'preview';
-  const effectiveShowEditor = narrowSingle ? displayedView === 'editor' : showEditor;
-  const effectiveShowPreview = narrowSingle ? displayedView === 'preview' : showPreview;
-  /** 窄屏下左栏默认收起 ✓ ⇒ ⇒ 顶栏的侧栏开关仍然可达 ✓（设计 §6 ✓）。 */
-  const sidebarVisible = narrow ? narrowSidebarOpen : sidebarOpen;
-  /** 窄屏下左栏占满整宽 ✓ ⇒ ⇒ 内容区此时不并排显示 ✓。 */
-  const sidebarTakesAll = sidebarVisible && (narrow || (!showEditor && !showPreview));
-
-  const visibleCount = Number(sidebarVisible) + Number(showEditor) + Number(showPreview);
-  const handleToggleSidebar = () => {
+  const handleToggle = (pane: 'sidebar' | 'editor' | 'preview') => {
     capturePosition();
-    if (narrow) {
-      setNarrowSidebarOpen((v) => !v);
-      return;
-    }
-    if (!sidebarOpen || visibleCount > 1) setSidebarOpen((v) => !v);
+    workbench.dispatch({type: 'layout.toggled', pane, narrow: paneReading.narrow});
   };
-  const handleToggleEditor = () => {
-    capturePosition();
-    if (narrow) {
-      // 窄屏下这两个按钮是**切换**而不是叠加 ✓ ⇒ ⇒ 点哪一个就显示哪一个 ✓（设计 §6 ✓）。
-      setFocusedView('editor');
-      if (!showEditor) setShowEditor(true);
-      return;
-    }
-    if (!showEditor || visibleCount > 1) setShowEditor((v) => !v);
-  };
+  const handleToggleSidebar = () => handleToggle('sidebar');
+  const handleToggleEditor = () => handleToggle('editor');
   const handleTogglePreview = () => {
-    capturePosition();
     /*
      * **预览的位置不单独记** ✓ ⇒⇒ 它由**编辑器那侧的行**决定 ✓ ⇒⇒ ⇒④
      * ⇒⇒ 显示时按同一源行对齐 ✓ ⇒⇒ 不还原"隐藏那一刻的像素" ✓ ⇒⇒ ⇒④
@@ -1614,12 +1595,7 @@ export default function App() {
      * **为什么不还原那一份像素** ✓ ⇒⇒ 隐藏期间宽度会变 ✓ ⇒⇒ 同一像素已是另一块 ✓ ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 还原它就等于**拿旧位置当新位置** ✓ ⇒⇒ ⇒④
      */
-    if (narrow) {
-      setFocusedView('preview');
-      if (!showPreview) setShowPreview(true);
-      return;
-    }
-    if (!showPreview || visibleCount > 1) setShowPreview((v) => !v);
+    handleToggle('preview');
   };
 
   if (!currentDoc)
@@ -1691,31 +1667,29 @@ export default function App() {
       {recoveryNotice}
       {/* 3-Zone Top Bar */}
       <TopBar
-        sidebarOpen={sidebarVisible}
+        layout={layout}
         onToggleSidebar={handleToggleSidebar}
-        showEditor={showEditor}
-        showPreview={showPreview}
-        narrow={narrow}
-        displayedView={displayedView}
         onToggleEditor={handleToggleEditor}
         onTogglePreview={handleTogglePreview}
         softWrap={softWrap}
         onSoftWrapChange={(value) => {
           capturePosition();
-          setSoftWrap(value);
+          workbench.dispatch({type: 'preference.softWrap', value});
           writeSoftWrapPreference(value);
         }}
         maxWidth={contentMaxWidth}
         onMaxWidthChange={(value) => {
           capturePosition();
-          setContentMaxWidth(value);
+          workbench.dispatch({type: 'preference.contentMaxWidth', value});
         }}
         paperSize={currentDoc.theme.paperSize}
         onPaperSizeChange={handlePaperSizeChange}
         imageQuality={currentDoc?.options.imageQuality ?? IMAGE_QUALITY_DEFAULT}
         onImageQualityChange={handleImageQualityChange}
         isDark={isDark}
-        onThemeToggle={() => setIsDark((prev) => !prev)}
+        onThemeToggle={() =>
+          workbench.dispatch({type: 'preference.dark', value: !workbenchState.preferences.dark})
+        }
         isDirty={isDirty}
         saveView={saveView}
         onWriteBack={() => reportAsync('save-failed', handleWriteBack())}
@@ -1739,9 +1713,9 @@ export default function App() {
         {/* Collapsible Left Sidebar (大纲与多文档工作区) */}
         <div
           data-view="outline"
-          inert={!sidebarVisible}
+          inert={!layout.sidebarVisible}
           className={`transition-[width] duration-200 ease-in-out flex shrink-0 ${
-            sidebarVisible ? (sidebarTakesAll ? 'w-full' : 'w-64') : 'w-0'
+            layout.sidebarVisible ? (layout.sidebarTakesAll ? 'w-full' : 'w-64') : 'w-0'
           } overflow-hidden relative`}
         >
           <Sidebar
@@ -1764,12 +1738,12 @@ export default function App() {
             onScrollToHeading={handleScrollToHeading}
             currentMarkdown={currentDoc.markdown}
             activeHeadingId={activeHeadingId}
-            {...(visibleCount > 1 ? {onToggleCollapse: handleToggleSidebar} : {})}
+            {...(layout.visibleCount > 1 ? {onToggleCollapse: handleToggleSidebar} : {})}
           />
         </div>
 
         {/* 侧边点击展开手柄：当大纲/侧栏隐藏时，在左侧边缘提供悬浮/常驻触发展开 */}
-        {!sidebarOpen && (
+        {!workbenchState.layout.sidebarOpen && (
           <button
             onClick={handleToggleSidebar}
             className="mf-button w-5 hover:w-7 h-full bg-neutral-900 border-r border-neutral-800 flex flex-col items-center justify-center gap-2 text-neutral-500 hover:text-primary-ink-highlight hover:bg-neutral-800 transition-all z-20 shrink-0 select-none cursor-pointer group"
@@ -1787,7 +1761,7 @@ export default function App() {
           className="flex-1 flex flex-col overflow-hidden min-h-0"
           style={{
             display:
-              sidebarTakesAll || (!effectiveShowEditor && !effectiveShowPreview)
+              layout.sidebarTakesAll || (!layout.editorShown && !layout.previewShown)
                 ? 'none'
                 : undefined,
             /**
@@ -1796,10 +1770,10 @@ export default function App() {
              * **为什么不再自己乘加** ⇒⇒ `calc()` 的意思由浏览器算 ⇒⇒ 应用只挑用哪个数 ⇒⇒ ⇒④
              */
             minWidth:
-              effectiveShowEditor && effectiveShowPreview
-                ? paneGeometry.narrowThreshold
-                : effectiveShowEditor || effectiveShowPreview
-                  ? paneGeometry.minimumPaneWidth
+              layout.editorShown && layout.previewShown
+                ? paneReading.geometry.narrowThreshold
+                : layout.editorShown || layout.previewShown
+                  ? paneReading.geometry.minimumPaneWidth
                   : 0,
           }}
         >
@@ -1807,9 +1781,9 @@ export default function App() {
           <ResizablePanes
             labelledBy={'tab-' + encodeURIComponent(currentDocId)}
             onBeforeResize={capturePosition}
-            geometry={paneGeometry}
+            geometry={paneReading.geometry}
             editor={
-              effectiveShowEditor ? (
+              layout.editorShown ? (
                 <>
                   {/* 编辑器工具栏：**左置于编辑器这一列** ✓ ⇒ ⇒ 与 HTML 工具栏平齐 ✓。 */}
                   <WorkbenchToolbar
@@ -1844,7 +1818,7 @@ export default function App() {
               ) : null
             }
             preview={
-              effectiveShowPreview ? (
+              layout.previewShown ? (
                 <>
                   {/* HTML 工具栏：**左置工具、右置状态** ✓ ⇒ ⇒ 与编辑器工具栏平齐 ✓。 */}
                   <HtmlToolbar
@@ -1852,9 +1826,14 @@ export default function App() {
                     onPreviewModeChange={changePreviewMode}
                     mathMode={mathMode}
                     onMathModeToggle={handleMathModeToggle}
-                    showSync={effectiveShowEditor}
+                    showSync={layout.editorShown}
                     syncScroll={syncScroll}
-                    onToggleSyncScroll={() => setSyncScroll((prev) => !prev)}
+                    onToggleSyncScroll={() =>
+                      workbench.dispatch({
+                        type: 'preference.syncScroll',
+                        value: !workbenchState.preferences.syncScroll,
+                      })
+                    }
                   />
                   {previewMode === 'flow' ? (
                     <ReadingPreview
@@ -1881,7 +1860,7 @@ export default function App() {
               ) : null
             }
           />
-          {!effectiveShowEditor && tabBar}
+          {!layout.editorShown && tabBar}
         </div>
       </div>
 

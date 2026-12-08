@@ -1,14 +1,20 @@
 import type {DocumentRecord} from '../../core/model/document';
+import {initialLayoutState, togglePane, type LayoutState, type Pane} from './layout';
+import {initialPreferences, type PreferenceState} from './preferences';
 
 /**
- * **工作台容器：A 阶段的状态与操作** ✓ ⇒⇒ 纯模块 ⇒⇒ 可单测 ⇒⇒ ⇒④
+ * **工作台容器：A 阶段（文档库、档位表）＋ B 阶段前半（布局、偏好）的状态与操作** ✓ ⇒⇒ 纯模块 ⇒⇒ 可单测 ⇒⇒ ⇒④
  *
- * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §6 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 容器只管**文档库**与**档位表** ⇒⇒ 布局与流程是 B 阶段的事 ⇒⇒ ⇒④
+ * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §6、§10 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 容器只管状态与转换 ⇒⇒ 规则在 `layout.ts` ⇒⇒ 上层只发操作、不自己判断 ⇒⇒ ⇒④
  *
- * **状态的两类** ⇒⇒ ⇒④
+ * **状态的几片** ⇒⇒ ⇒④
  * ⇒⇒ **文档库** ⇒⇒ 存储里有哪些文档、侧栏的顺序 ⇒⇒ 存储的镜像 ⇒⇒ ⇒④
  * ⇒⇒ **档位表** ⇒⇒ 每份已打开文档的预览档位 ⇒⇒ 缺省 `flow` ⇒⇒ ⇒④
+ * ⇒⇒ **布局** ⇒⇒ 用户的显隐意图 ⇒⇒ 屏幕上有什么是派生的 ⇒⇒ ⇒④
+ * ⇒⇒ **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒ ⇒④
+ *
+ * **不归它管** ⇒⇒ 流程（U9 起）⇒⇒ 版面读数（测量层 §2.1：不存）⇒⇒ ⇒④
  */
 
 /** **预览的档位** ✓ ⇒⇒ ⇒④ */
@@ -20,6 +26,10 @@ export interface WorkbenchState {
   readonly library: readonly DocumentRecord[];
   /** **档位表** ⇒⇒ 每份已打开文档的预览档位 ⇒⇒ 缺省 `flow` ⇒⇒ ⇒④ */
   readonly previewModes: ReadonlyMap<string, PreviewMode>;
+  /** **布局** ⇒⇒ 用户的显隐意图 ⇒⇒ ⇒④ */
+  readonly layout: LayoutState;
+  /** **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒ ⇒④ */
+  readonly preferences: PreferenceState;
 }
 
 /**
@@ -39,17 +49,41 @@ export type WorkbenchOperation =
   /** **改档位** ⇒⇒ 档位表[docId] = mode ⇒⇒ ⇒④ */
   | {readonly type: 'mode.set'; readonly id: string; readonly mode: PreviewMode}
   /** **关掉了** ⇒⇒ 去掉档位表[docId] ⇒⇒ ⇒④ */
-  | {readonly type: 'mode.dropped'; readonly id: string};
+  | {readonly type: 'mode.dropped'; readonly id: string}
+  /**
+   * **点了一个开关** ⇒⇒ 规则算新的显隐 ⇒⇒ ⇒④
+   *
+   * **为什么操作里带着"窄不窄"** ⇒⇒ 那是**当下的读数** ⇒⇒ 规则要靠它判 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **它不是存起来的读数** ⇒⇒ 操作是一次事件的记述 ⇒⇒ 容器不存它 ⇒⇒ ⇒④（`INV-WB-9` ✓）
+   */
+  | {readonly type: 'layout.toggled'; readonly pane: Pane; readonly narrow: boolean}
+  /** **焦点换了一侧** ⇒⇒ 窄屏时显示那一侧 ⇒⇒ ⇒④ */
+  | {readonly type: 'layout.focused'; readonly view: 'editor' | 'preview'}
+  /** **软换行** ⇒⇒ ⇒④ */
+  | {readonly type: 'preference.softWrap'; readonly value: boolean}
+  /** **正文的最大宽度** ⇒⇒ ⇒④ */
+  | {readonly type: 'preference.contentMaxWidth'; readonly value: number | 'full'}
+  /** **深色** ⇒⇒ ⇒④ */
+  | {readonly type: 'preference.dark'; readonly value: boolean}
+  /** **同步滚动** ⇒⇒ ⇒④ */
+  | {readonly type: 'preference.syncScroll'; readonly value: boolean};
 
 /** **空容器** ✓ ⇒⇒ ⇒④ */
 export function initialWorkbenchState(): WorkbenchState {
-  return {library: [], previewModes: new Map()};
+  return {
+    library: [],
+    previewModes: new Map(),
+    layout: initialLayoutState(),
+    preferences: initialPreferences(),
+  };
 }
 
 /**
  * **一次操作后的状态** ✓ ⇒⇒ 纯的 ⇒⇒ ⇒④
  *
  * **它没有副作用** ⇒⇒ 端口的事留给 B 阶段的流程 ⇒⇒ ⇒④
+ *
+ * **没变就还是那一份** ⇒⇒ 订阅者的快照因此恒等 ⇒⇒ 界面不会为一次空操作重画 ⇒⇒ ⇒④
  */
 export function reduceWorkbench(
   state: WorkbenchState,
@@ -82,6 +116,25 @@ export function reduceWorkbench(
       modes.delete(operation.id);
       return {...state, previewModes: modes};
     }
+    case 'layout.toggled': {
+      const layout = togglePane(state.layout, operation.pane, operation.narrow);
+      return layout === state.layout ? state : {...state, layout};
+    }
+    case 'layout.focused':
+      if (state.layout.focusedView === operation.view) return state;
+      return {...state, layout: {...state.layout, focusedView: operation.view}};
+    case 'preference.softWrap':
+      if (state.preferences.softWrap === operation.value) return state;
+      return {...state, preferences: {...state.preferences, softWrap: operation.value}};
+    case 'preference.contentMaxWidth':
+      if (state.preferences.contentMaxWidth === operation.value) return state;
+      return {...state, preferences: {...state.preferences, contentMaxWidth: operation.value}};
+    case 'preference.dark':
+      if (state.preferences.dark === operation.value) return state;
+      return {...state, preferences: {...state.preferences, dark: operation.value}};
+    case 'preference.syncScroll':
+      if (state.preferences.syncScroll === operation.value) return state;
+      return {...state, preferences: {...state.preferences, syncScroll: operation.value}};
   }
 }
 
@@ -110,5 +163,25 @@ export function checkWorkbenchInvariants(
    * **打开着的文档都要在库里** ⇒⇒ 侧栏的列表是"库逐条" ⇒⇒ 不在库的会被藏掉 ⇒⇒ ⇒④
    */
   for (const id of opened) if (!seen.has(id)) failures.push(`打开着的文档 ${id} 不在库里`);
+  /**
+   * **至少一个面板可见** ⇒⇒ 关掉最后一个可见的就一个都不剩了 ⇒⇒ ⇒④（`INV-WB-11` ✓）
+   *
+   * **为什么只数宽屏那三个位** ⇒⇒ 窄屏的左栏是临时的 ⇒⇒ 它开着的时候内容区还有一侧 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **规则挡住了这条路** ⇒⇒ 显隐操作走不到"全关" ⇒⇒ ⇒④
+   */
+  const layout = state.layout;
+  if (!layout.sidebarOpen && !layout.editorVisible && !layout.previewVisible)
+    failures.push('三个显隐位全是关的：一个面板都不剩');
+  /**
+   * **焦点总在两个内容视图之一** ⇒⇒ 窄屏才有意义 ⇒⇒ ⇒④（`INV-WB-12` ✓）
+   */
+  if (layout.focusedView !== 'editor' && layout.focusedView !== 'preview')
+    failures.push(`焦点不在任何一个视图上：${layout.focusedView}`);
+  /**
+   * **正文的最大宽度要么是"铺满"、要么是一个正数** ⇒⇒ ⇒④
+   */
+  const width = state.preferences.contentMaxWidth;
+  if (width !== 'full' && (!Number.isFinite(width) || width <= 0))
+    failures.push(`正文的最大宽度不对：${width}`);
   return failures;
 }
