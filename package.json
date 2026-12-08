@@ -38,7 +38,9 @@
     "check:windows": "bun scripts/check-windows-com.ts",
     "check:version": "bun scripts/check-version.ts",
     "check:css-knowledge": "bun scripts/check-css-knowledge.ts",
-    "check:layout-readings": "bun scripts/check-layout-readings.ts"
+    "check:layout-readings": "bun scripts/check-layout-readings.ts",
+    "test:e2e:probe": "playwright test tests/e2e/message-region.spec.ts tests/e2e/message-lifecycle.spec.ts --repeat-each=6",
+    "test:e2e:probe:full": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

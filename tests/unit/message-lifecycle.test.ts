@@ -35,11 +35,17 @@ class FakeCSSTransition {
 /** **用例拿着这个** ⇒⇒ 可以自己发起退场 ⇒⇒ ⇒④ */
 const dismissRef: {current: (() => void) | undefined} = {current: undefined};
 
-function Harness(props: {leaving: boolean; onHide: () => void; onExited: () => void}) {
+function Harness(props: {
+  leaving: boolean;
+  autoHideMs?: number | undefined;
+  onHide: () => void;
+  onExited: () => void;
+}) {
   const elementRef = useRef<HTMLDivElement>(null);
   const dismiss = useMessageLifecycle({
     elementRef,
     leaving: props.leaving,
+    autoHideMs: props.autoHideMs,
     onHide: props.onHide,
     onExited: props.onExited,
   });
@@ -143,6 +149,93 @@ it('the exit that was asked for calls the callbacks that asked for it', async ()
     expect(asked).toEqual(['a']);
     // **后来那一对没有被叫** ⇒⇒ ⇒④
     expect(later).toEqual([]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+/**
+ * **主人那份契约** ✓ ⇒⇒ 那一批什么时候真的没了 ⇒⇒ ⇒④
+ *
+ * **它要回答什么** ⇒⇒ 那一批是**自己走的**、还是**有人要求过才走的** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 主人收走它只有一个入口（收尾的回调）⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ ⇒⇒ 所以"没有请求过"与"没有资格"这两条必须让它待着 ⇒⇒ ⇒④
+ *
+ * **为什么在单元里钉** ⇒⇒ 端到端那条用例在钉同样的事 ⇒⇒ 那是间歇红的 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 这里每次都跑 ⇒⇒ ⇒④
+ */
+it('a batch nobody asked for stays put', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const order: string[] = [];
+  Element.prototype.getAnimations = function (this: Element) {
+    return [new FakeCSSTransition(this)] as unknown as Animation[];
+  };
+  try {
+    await act(async () => {
+      root.render(
+        createElement(Harness, {
+          leaving: false,
+          // **没有停留资格的那一批** ⇒⇒ 没有自动隐藏的期限 ⇒⇒ ⇒④
+          autoHideMs: undefined,
+          onHide: () => order.push('hide'),
+          onExited: () => order.push('exited'),
+        }),
+      );
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(60000);
+    });
+    // **没有人要求过 ⇒⇒ 它不走** ⇒⇒ ⇒④
+    expect(order).toEqual([]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('a batch with an expiry asks first, fades, and only then is collected', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const order: string[] = [];
+  let leaving = false;
+  Element.prototype.getAnimations = function (this: Element) {
+    return [new FakeCSSTransition(this)] as unknown as Animation[];
+  };
+  const render = () =>
+    act(async () => {
+      root.render(
+        createElement(Harness, {
+          leaving,
+          autoHideMs: 10000,
+          onHide: () => {
+            leaving = true;
+            order.push('hide');
+          },
+          onExited: () => order.push('exited'),
+        }),
+      );
+    });
+  try {
+    await render();
+    await act(async () => {
+      vi.advanceTimersByTime(10000);
+    });
+    // **期限到了 ⇒⇒ 它**自己**要走** ⇒⇒ ⇒④
+    // ⇒⇒ ⇒⇒ 走之前先**有人要求** ⇒⇒ 主人这才把退场标志翻过来 ⇒⇒ ⇒④
+    expect(order).toEqual(['hide']);
+    await render();
+    // **退场还没走完 ⇒⇒ 那一批不许被收走** ⇒⇒ ⇒④
+    // ⇒⇒ ⇒⇒ 收走了就看不见它怎么走的 ⇒⇒ ⇒④
+    expect(order).toEqual(['hide']);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    // **退场走完才被收走** ⇒⇒ ⇒④
+    expect(order).toEqual(['hide', 'exited']);
   } finally {
     await act(async () => root.unmount());
     host.remove();
