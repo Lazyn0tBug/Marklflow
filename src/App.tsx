@@ -116,6 +116,8 @@ import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {documentList} from './application/workspace/documentList';
 import {createWorkbenchStore} from './application/workbench/store';
+import {createFlowRunner, type FlowOutcome} from './application/flows/flowRunner';
+import {createImportServices} from './application/workspace/importServices';
 import {layoutView} from './application/workbench/layout';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
@@ -143,36 +145,19 @@ export default function App() {
   const setImportResults = useCallback((items: ImportItemResult[]) => {
     setImportResultBatch((previous) => ({id: previous.id + 1, items, leaving: false}));
   }, []);
-  const importOpen = useRef<(doc: DocumentRecord) => Promise<OpenResult>>(async () => {
-    throw new Error('导入尚未就绪');
-  });
-  const openSaved = useRef<(doc: DocumentRecord) => void>(() => {});
-  const importer = useRef<ReturnType<typeof createWebSourceImport> | null>(null);
-  if (!importer.current) importer.current = createWebSourceImport((doc) => importOpen.current(doc));
   /*
    * **桌面端那一套** ✓：系统选择器 ✓、拖放 ✓、会话里的文件绑定 ✓。
    *
    * **回调都放在 ref 里** ✓ ⇒ ⇒ 订阅只订一次 ✓ ⇒ ⇒ 拿到的却是当下的那份 ✓
-   * ⇒ ⇒ 与 `importOpen` 同一形状 ✓ ⇒ ⇒ 不另立一种写法 ✓。
+   * ⇒ ⇒ 同一形状 ✓ ⇒ ⇒ 不另立一种写法 ✓。
    */
   const [desktop, setDesktop] = useState(false);
   const contexts = useRef(new DocumentFileContexts()).current;
-  const nativeFlow = useRef<(files: readonly NativeSelection[]) => Promise<void>>(async () => {});
   const nativeImporter = useRef<ReturnType<typeof createNativeSourceImport> | null>(null);
   /*
    * **打开与绑定是同一件事** ✓ ⇒ ⇒ 规则在应用层 ✓ ⇒ ⇒ 这里只是把它接起来 ✓。
    * **端口的回调都稳** ✓ ⇒ ⇒ 这个对象建一次就够 ✓ ⇒ ⇒ 批次的状态不丢 ✓。
    */
-  const nativeOpener = useRef<DocumentOpener<NativeSelection> | null>(null);
-  if (desktop && !nativeOpener.current)
-    nativeOpener.current = new DocumentOpener<NativeSelection>(contexts, {
-      open: (doc) => importOpen.current(doc),
-      reference: nativeFileReference,
-      boundDocument: (reference) => contexts.documentFor(reference),
-      detect: (handle) => detectNativeTarget(handle),
-      // **这一次没有成为绑定的凭据时才放** ✓ ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓）。
-      releaseHandle: (handle) => releaseNativeFile(handle),
-    });
   /*
    * **平台给的那一半** ✓ ⇒ ⇒ **两端各一套** ✓ ⇒ ⇒ 差异落在实现上 ✓ ⇒ ⇒ 调用点不分叉 ✓（§6.5 ✓）。
    *
@@ -330,6 +315,32 @@ export default function App() {
     kind: 'preview.flow',
     state: 'pending',
   });
+  /**
+   * **流程运行器** ✓ ⇒⇒ 同一时刻一条 ⇒⇒ ⇒④（工作台模型 §11 ✓）
+   *
+   * **这三条流程不提问** ⇒⇒ 端口在这儿是空的 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 提问是别的流程的事（U10c 那些）⇒⇒ ⇒④
+   */
+  const flowRunner = useRef(
+    createFlowRunner<unknown, unknown>({
+      ask: async () => {
+        throw new Error('这条流程不提问');
+      },
+    }),
+  ).current;
+  /**
+   * **跑一条流程** ✓ ⇒⇒ 用户发起的 ⇒⇒ 撞上正在跑的 ⇒⇒ **被拒** ⇒⇒ ⇒④（D2 ✓）
+   *
+   * **被拒要有说法** ⇒⇒ "现在有别的在跑" ⇒⇒ ⇒④（工作台模型 §12.4 ✓）
+   */
+  const runFlow = useCallback(
+    async (name: string, body: () => Promise<void>): Promise<FlowOutcome> => {
+      const outcome = await flowRunner.run({name, origin: 'user', run: body});
+      if (outcome.status === 'rejected') setActionError('现在有别的操作在进行，等它完成再试。');
+      return outcome;
+    },
+    [flowRunner],
+  );
   /**
    * **工作台容器** ✓ ⇒⇒ 文档库、档位表、布局、偏好的主人 ⇒⇒ ⇒④
    *
@@ -655,9 +666,16 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', guard);
   }, []);
 
-  const capturePosition = () => {
-    if (!currentDoc || !sessions.documentIds.includes(currentDoc.id)) return;
-    const old = sessions.read(currentDoc.id).position,
+  /**
+   * **记下读者的位置** ✓ ⇒⇒ **稳定的操作** ⇒⇒ 协作对象建一次也能用它 ⇒⇒ ⇒④
+   *
+   * **当前文档读会话** ⇒⇒ 不读渲染里的那份 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 这是三个追值 ref 能消失的前提 ⇒⇒ ⇒④
+   */
+  const capturePosition = useCallback(() => {
+    const id = sessions.activeDocumentId;
+    if (!id || !sessions.documentIds.includes(id)) return;
+    const old = sessions.read(id).position,
       editor = editorTextareaRef.current;
     /**
      * **会话只留选择与横向滚动** ⇒⇒ 纵向位置由事实管 ⇒⇒ ⇒④
@@ -666,26 +684,34 @@ export default function App() {
      * ⇒⇒ ⇒⇒ 在这儿写 ⇒⇒ 同步开着时也会写 ⇒⇒ 写进去的是编辑器带过来的位置 ⇒⇒ ⇒④
      * ⇒⇒ ⇒⇒ 读者自己的位置就被覆盖了 ⇒⇒ ⇒④
      */
-    sessions.setPosition(currentDoc.id, {
+    sessions.setPosition(id, {
       ...old,
       selectionStart: editor?.selectionStart ?? old.selectionStart,
       selectionEnd: editor?.selectionEnd ?? old.selectionEnd,
       editorScrollLeft: editorHandleRef.current?.scrollLeft() ?? old.editorScrollLeft,
     });
-  };
-  const selectDocument = (id: string) => {
-    capturePosition();
-    const doc = sessions.documentIds.includes(id)
-      ? sessions.read(id).document
-      : documents.find((value) => value.id === id);
-    if (!doc) return;
-    try {
-      sessions.open(doc);
-    } catch (error) {
-      setActionError('这个文档没能打开：' + String(error));
-      void reportFailure({category: 'document-open-failed', detail: String(error), cause: error});
-    }
-  };
+  }, [sessions]);
+  /**
+   * **聚焦一份文档** ✓ ⇒⇒ **稳定的操作** ⇒⇒ ⇒④
+   *
+   * **库在调用时读** ⇒⇒ 不读渲染里的那份 ⇒⇒ ⇒④
+   */
+  const selectDocument = useCallback(
+    (id: string) => {
+      capturePosition();
+      const doc = sessions.documentIds.includes(id)
+        ? sessions.read(id).document
+        : workbench.getState().library.find((value) => value.id === id);
+      if (!doc) return;
+      try {
+        sessions.open(doc);
+      } catch (error) {
+        setActionError('这个文档没能打开：' + String(error));
+        void reportFailure({category: 'document-open-failed', detail: String(error), cause: error});
+      }
+    },
+    [capturePosition, sessions, workbench],
+  );
   const removeSession = (id: string) => {
     const active = sessions.activeDocumentId === id;
     if (sessions.documentIds.includes(id)) sessions.close(id, true);
@@ -1234,7 +1260,7 @@ export default function App() {
     // **迟到的那次只影响原上下文** ✓ ⇒ ⇒ 那边自己核对绑定身份 ✓ ⇒ ⇒ **顺序有保证** ✓。
     if (pendingWrite.current) await pendingWrite.current;
     // **成功** ⇒ ⇒ **新文档** ✓ ⇒ ⇒ 初始即已同步 ✓ ⇒ ⇒ **切过去** ✓ ⇒ ⇒ 旧文档一个字不动 ✓（§6.2 ✓）。
-    openSaved.current(result.document);
+    openIntoWorkbench(result.document);
     pushNotice({tone: 'success', message: SAVE_AS_TEXTS.saved});
   };
 
@@ -1272,94 +1298,167 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleShortcutSave, exportModalOpen]);
 
-  openSaved.current = (doc: DocumentRecord) => {
-    capturePosition();
-    sessions.open(doc);
-    workbench.dispatch({type: 'library.opened', doc});
-    workbench.dispatch({type: 'mode.set', id: doc.id, mode: 'flow'});
-  };
-  const addDocument = async (doc: DocumentRecord): Promise<OpenResult> => {
-    const inSession = sessions.documentIds.includes(doc.id);
-    const existing = inSession
-      ? sessions.read(doc.id).document
-      : documents.find((value) => value.id === doc.id);
-    if (inSession || existing) {
-      // **聚焦已有那一份** ✓ ⇒ ⇒ **不覆盖草稿** ✓ ⇒ ⇒ 把它给出去 ✓
-      // ⇒ ⇒ 好按内容比较基线 ✓（§2.3 ✓、§5.5 ✓）。
-      selectDocument(doc.id);
-      return {status: 'focused', existing};
-    }
-    if (sessions.documentIds.length >= 32)
-      throw new Error('最多同时打开32个文档，请先关闭一个标签页。');
-    await saveDocument(doc);
-    // Capture the currently displayed session when the write completes, not when file reading began.
-    openSaved.current(doc);
-    return {status: 'opened'};
-  };
-  importOpen.current = addDocument;
+  /**
+   * **把这一份放进会话与库** ✓ ⇒⇒ 稳定的操作 ⇒⇒ ⇒④
+   */
+  const openIntoWorkbench = useCallback(
+    (doc: DocumentRecord) => {
+      capturePosition();
+      sessions.open(doc);
+      workbench.dispatch({type: 'library.opened', doc});
+      workbench.dispatch({type: 'mode.set', id: doc.id, mode: 'flow'});
+    },
+    [capturePosition, sessions, workbench],
+  );
+  /**
+   * **打开一份文档** ✓ ⇒⇒ 稳定的操作 ⇒⇒ 协作对象建一次也能用它 ⇒⇒ ⇒④
+   *
+   * **库在调用时读** ⇒⇒ 不读渲染里的那份 ⇒⇒ ⇒④
+   */
+  const openDocument = useCallback(
+    async (doc: DocumentRecord): Promise<OpenResult> => {
+      const inSession = sessions.documentIds.includes(doc.id);
+      const existing = inSession
+        ? sessions.read(doc.id).document
+        : workbench.getState().library.find((value) => value.id === doc.id);
+      if (inSession || existing) {
+        // **聚焦已有那一份** ✓ ⇒ ⇒ **不覆盖草稿** ✓ ⇒ ⇒ 把它给出去 ✓
+        // ⇒ ⇒ 好按内容比较基线 ✓（§2.3 ✓、§5.5 ✓）。
+        selectDocument(doc.id);
+        return {status: 'focused', existing};
+      }
+      if (sessions.documentIds.length >= 32)
+        throw new Error('最多同时打开32个文档，请先关闭一个标签页。');
+      await saveDocument(doc);
+      // Capture the currently displayed session when the write completes, not when file reading began.
+      openIntoWorkbench(doc);
+      return {status: 'opened'};
+    },
+    [openIntoWorkbench, selectDocument, sessions, workbench],
+  );
+  /**
+   * **网页端那一份导入器** ✓ ⇒⇒ 装配 ⇒⇒ 建一次 ⇒⇒ ⇒④
+   *
+   * **它的回调是稳定的** ⇒⇒ `openDocument` ⇒⇒ ⇒④ ⇒⇒ 不追值 ⇒⇒ ⇒④
+   */
+  /**
+   * **导入那几个协作对象** ✓ ⇒⇒ **一次装配** ⇒⇒ 普通函数 ⇒⇒ 不进容器 ⇒⇒ ⇒④
+   *
+   * **端口是稳的** ⇒⇒ `openDocument` ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **平台差异落在工厂上** ⇒⇒ 这一层不关心网页端还是本机端 ⇒⇒ ⇒④
+   */
+  const importServices = useRef(
+    createImportServices<
+      NativeSelection,
+      ReturnType<typeof createWebSourceImport>,
+      ReturnType<typeof createNativeSourceImport>
+    >(
+      {
+        contexts,
+        open: openDocument,
+        reference: nativeFileReference,
+        boundDocument: (reference) => contexts.documentFor(reference),
+        detect: (handle) => detectNativeTarget(handle),
+        // **这一次没有成为绑定的凭据时才放** ✓ ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓）。
+        releaseHandle: (handle) => releaseNativeFile(handle),
+      },
+      {
+        web: (open) => createWebSourceImport(open),
+        native: ({boundSelection, open}) => createNativeSourceImport({boundSelection}, open),
+      },
+    ),
+  ).current;
+  /**
+   * **新建** ✓ ⇒⇒ 一条流程 ⇒⇒ 经运行器 ⇒⇒ ⇒④（工作台模型 §12.4 ✓）
+   *
+   * **步骤** ⇒⇒ 建一份空文档 ⇒⇒ 走"打开" ⇒⇒ ⇒④
+   */
   const handleCreateDoc = () => {
     if (importBusy) return;
     setActionError('');
-    void addDocument(createNewDocument('新建 Markdown 文档')).catch((error) => {
-      setActionError('操作失败，原文档与编辑内容已保留：' + String(error));
-      void reportFailure({category: 'storage-write-failed', detail: String(error), cause: error});
+    void runFlow('新建', async () => {
+      try {
+        await openDocument(createNewDocument('新建 Markdown 文档'));
+      } catch (error) {
+        setActionError('操作失败，原文档与编辑内容已保留：' + String(error));
+        void reportFailure({category: 'storage-write-failed', detail: String(error), cause: error});
+      }
     });
   };
+  /**
+   * **导入** ✓ ⇒⇒ 一条流程 ⇒⇒ 经运行器 ⇒⇒ ⇒④（工作台模型 §12.4 ✓）
+   *
+   * **步骤** ⇒⇒ 一批一起处理 ⇒⇒ 逐份走"打开" ⇒⇒ 结果成批显示 ⇒⇒ ⇒④
+   */
   const handleImportFiles = async (files: File[]) => {
-    const service = importer.current;
+    const service = importServices.web;
     if (!service || service.busy) return;
-    setImportBusy(true);
-    setImportResults([]);
-    try {
-      const result = await service.run(files);
-      if (result.status === 'completed') setImportResults(result.items);
-    } catch (error) {
-      setImportResults([{name: '导入', status: 'failed', message: String(error)}]);
-      void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
-    } finally {
-      setImportBusy(false);
-    }
+    await runFlow('导入', async () => {
+      setImportBusy(true);
+      setImportResults([]);
+      try {
+        const result = await service.run(files);
+        if (result.status === 'completed') setImportResults(result.items);
+      } catch (error) {
+        setImportResults([{name: '导入', status: 'failed', message: String(error)}]);
+        void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
+      } finally {
+        setImportBusy(false);
+      }
+    });
   };
   /*
    * **桌面端：选择器与拖放进同一个批次** ✓ ⇒ ⇒ 去重行为一致 ✓（M4-6 ✓）。
    */
-  const runNativeBatch = async (files: readonly NativeSelection[]) => {
-    const service = nativeImporter.current;
-    if (!service) {
-      // **批次还没起来** ✓ ⇒ ⇒ 这一批不用 ✓ ⇒ ⇒ 原生侧已经为它们签发了句柄 ✓
-      // ⇒ ⇒ 放掉 ✓ ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓）。
-      for (const file of files) void releaseNativeFile(file.key).catch(() => {});
-      return;
-    }
-    if (service.busy) {
-      // **上一批还没走完** ✓ ⇒ ⇒ 这一批不用 ✓ ⇒ ⇒ **交给批次去放掉** ✓
-      // ⇒ ⇒ 那条规则在应用层 ✓（§5.1 ✓）⇒ ⇒ 这里不碰忙碌状态 ✓。
-      await service.run(files);
-      return;
-    }
-    setImportBusy(true);
-    setImportResults([]);
-    try {
-      const result = await service.run(files);
-      if (result.status === 'completed') {
-        setImportResults(result.items);
-        // **命中既有绑定的都聚焦** ✓ ⇒ ⇒ 不止第一个 ✓ ⇒ ⇒ 不新建、不覆盖 ✓（M4-4 ✓）。
-        for (const item of result.items) {
-          if (
-            (item.status === 'focused' || item.status === 'changed' || item.status === 'missing') &&
-            item.documentId
-          )
-            selectDocument(item.documentId);
-        }
+  /**
+   * **跑这一批原生文件** ✓ ⇒⇒ 稳定的操作 ⇒⇒ 拖放监听只订一次也能用它 ⇒⇒ ⇒④
+   */
+  const runNativeBatch = useCallback(
+    async (files: readonly NativeSelection[]) => {
+      const service = importServices.native;
+      if (!service) {
+        // **批次还没起来** ✓ ⇒ ⇒ 这一批不用 ✓ ⇒ ⇒ 原生侧已经为它们签发了句柄 ✓
+        // ⇒ ⇒ 放掉 ✓ ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓）。
+        for (const file of files) void releaseNativeFile(file.key).catch(() => {});
+        return;
       }
-    } catch (error) {
-      setImportResults([{name: '打开', status: 'failed', message: String(error)}]);
-      void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
-    } finally {
-      setImportBusy(false);
-    }
-  };
-  nativeFlow.current = runNativeBatch;
+      if (service.busy) {
+        // **上一批还没走完** ✓ ⇒ ⇒ 这一批不用 ✓ ⇒ ⇒ **交给批次去放掉** ✓
+        // ⇒ ⇒ 那条规则在应用层 ✓（§5.1 ✓）⇒ ⇒ 这里不碰忙碌状态 ✓。
+        await service.run(files);
+        return;
+      }
+      /**
+       * **打开（本机）** ✓ ⇒⇒ 一条流程 ⇒⇒ 经运行器 ⇒⇒ ⇒④（工作台模型 §12.4 ✓）
+       */
+      await runFlow('打开（本机）', async () => {
+        setImportBusy(true);
+        setImportResults([]);
+        try {
+          const result = await service.run(files);
+          if (result.status === 'completed') {
+            setImportResults(result.items);
+            // **命中既有绑定的都聚焦** ✓ ⇒ ⇒ 不止第一个 ✓ ⇒ ⇒ 不新建、不覆盖 ✓（M4-4 ✓）。
+            for (const item of result.items) {
+              if (
+                (item.status === 'focused' ||
+                  item.status === 'changed' ||
+                  item.status === 'missing') &&
+                item.documentId
+              )
+                selectDocument(item.documentId);
+            }
+          }
+        } catch (error) {
+          setImportResults([{name: '打开', status: 'failed', message: String(error)}]);
+          void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
+        } finally {
+          setImportBusy(false);
+        }
+      });
+    },
+    [runFlow, selectDocument],
+  );
   const handleOpenNative = async () => {
     if (importBusy) return;
     let files: NativeSelection[] | undefined;
@@ -1392,18 +1491,13 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!desktop) return;
-    const opener = nativeOpener.current;
+    const opener = importServices.nativeOpener;
     if (!opener) return;
-    if (!nativeImporter.current)
-      nativeImporter.current = createNativeSourceImport(
-        {boundSelection: (file) => opener.bound(file)},
-        (doc, file) => opener.open(doc, file),
-      );
     let stop: (() => void) | undefined;
     let cancelled = false;
     void (async () => {
       const unlisten = await listenNativeDrop((files) => {
-        reportAsync('import-rejected', nativeFlow.current(files));
+        reportAsync('import-rejected', runNativeBatch(files));
       });
       if (cancelled) {
         unlisten();
