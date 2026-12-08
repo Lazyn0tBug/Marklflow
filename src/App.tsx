@@ -29,7 +29,7 @@ import {DemoMessageView, MessageGallery} from './components/message/MessageGalle
 import {useDemoMessages} from './components/message/useDemoMessages';
 import {MessageCard, MessageViewport} from './presentation/messages';
 import {ImportResultNotice} from './components/message/ImportResultNotice';
-import {noticeStore, type NoticeTone} from './application/notices';
+import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure} from './core/platform/failures';
 import {logDirectory} from './core/platform/logDirectory';
@@ -100,7 +100,11 @@ import {syncFeedback} from './application/workspace/syncFeedback';
 import {isSaveShortcut} from './application/workspace/saveShortcut';
 import {closeTabBeforeClose} from './application/workspace/closeTab';
 import type {DiskPorts} from './application/workspace/diskPorts';
-import {type ImportItemResult, type OpenResult} from './application/workspace/sourceImport';
+import {
+  importResultsAutoHide,
+  type ImportItemResult,
+  type OpenResult,
+} from './application/workspace/sourceImport';
 import {
   WorkbenchPreviewRuntime,
   type PreviewView,
@@ -124,13 +128,20 @@ export default function App() {
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [importBusy, setImportBusy] = useState(false);
+  /**
+   * **导入结果那一批** ⇒⇒ 主人是这里 ⇒⇒ ⇒④
+   *
+   * **两段** ⇒⇒ 先"正在退场"、后"收走" ⇒⇒ 与通知存储同一形状 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **新的一批从"不在退场"开始** ⇒⇒ 不会带着上一批的退场标志出生 ⇒⇒ ⇒④
+   */
   const [importResultBatch, setImportResultBatch] = useState<{
     id: number;
     items: ImportItemResult[];
-  }>({id: 0, items: []});
+    leaving: boolean;
+  }>({id: 0, items: [], leaving: false});
   const importResults = importResultBatch.items;
   const setImportResults = useCallback((items: ImportItemResult[]) => {
-    setImportResultBatch((previous) => ({id: previous.id + 1, items}));
+    setImportResultBatch((previous) => ({id: previous.id + 1, items, leaving: false}));
   }, []);
   const importOpen = useRef<(doc: DocumentRecord) => Promise<OpenResult>>(async () => {
     throw new Error('导入尚未就绪');
@@ -1423,9 +1434,23 @@ export default function App() {
     <ImportResultNotice
       key={importResultBatch.id}
       items={importResults}
+      leaving={importResultBatch.leaving}
+      /**
+       * **停留资格是这一批的性质** ⇒⇒ 主人算 ⇒⇒ 组件不自己算 ⇒⇒ ⇒④
+       *
+       * **有失败就不自己走** ⇒⇒ 等人处理 ⇒⇒ ⇒④
+       */
+      autoHideMs={importResultsAutoHide(importResults) ? NOTICE_AUTO_HIDE_MS : undefined}
+      onHide={() =>
+        setImportResultBatch((current) =>
+          current.id === importResultBatch.id ? {...current, leaving: true} : current,
+        )
+      }
       onClose={() =>
         setImportResultBatch((current) =>
-          current.id === importResultBatch.id ? {id: current.id + 1, items: []} : current,
+          current.id === importResultBatch.id
+            ? {id: current.id + 1, items: [], leaving: false}
+            : current,
         )
       }
     />

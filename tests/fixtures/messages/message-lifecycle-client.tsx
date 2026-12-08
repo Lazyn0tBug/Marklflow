@@ -4,7 +4,7 @@ import {flushSync} from 'react-dom';
 import {MessageCard, useMessageLifecycle} from '../../../src/presentation/messages';
 import {ImportResultNotice} from '../../../src/components/message/ImportResultNotice';
 import {NoticeList} from '../../../src/components/notice/NoticeList';
-import {noticeStore} from '../../../src/application/notices';
+import {NOTICE_AUTO_HIDE_MS, noticeStore} from '../../../src/application/notices';
 import '../../../src/presentation/messages/messages.css';
 
 type Mode = 'normal' | 'zero' | 'no-change';
@@ -53,7 +53,8 @@ function Sample() {
   const [item, setItem] = useState<{id: number; mode: Mode; auto: boolean} | null>(null);
   const [exits, setExits] = useState<number[]>([]);
   const [hides, setHides] = useState(0);
-  const [batch, setBatch] = useState<{id: number; failed: boolean} | null>(null);
+  /** **一批结果** ⇒⇒ 主人是这里 ⇒⇒ 正在退场也在这儿 ⇒⇒ ⇒④ */
+  const [batch, setBatch] = useState<{id: number; failed: boolean; leaving: boolean} | null>(null);
   const mount = (mode: Mode = 'normal', auto = false) =>
     setItem({id: ++serial.current, mode, auto});
   return (
@@ -96,8 +97,12 @@ function Sample() {
         >
           保存失败
         </button>
-        <button onClick={() => setBatch({id: ++serial.current, failed: false})}>导入成功</button>
-        <button onClick={() => setBatch({id: ++serial.current, failed: true})}>导入失败</button>
+        <button onClick={() => setBatch({id: ++serial.current, failed: false, leaving: false})}>
+          导入成功
+        </button>
+        <button onClick={() => setBatch({id: ++serial.current, failed: true, leaving: false})}>
+          导入失败
+        </button>
       </nav>
       <output data-exits>{JSON.stringify(exits)}</output>
       <output data-hides>{hides}</output>
@@ -125,6 +130,13 @@ function Sample() {
                 message: batch.failed ? '失败' : '完成',
               },
             ]}
+            leaving={batch.leaving}
+            autoHideMs={batch.failed ? undefined : NOTICE_AUTO_HIDE_MS}
+            onHide={() =>
+              setBatch((current) =>
+                current?.id === batch.id ? {...current, leaving: true} : current,
+              )
+            }
             onClose={() => setBatch((current) => (current?.id === batch.id ? null : current))}
           />
         )}

@@ -15,6 +15,14 @@ interface MessageLifecycleOptions {
 export function useMessageLifecycle(options: MessageLifecycleOptions): () => void {
   const {elementRef, leaving = false, autoHideMs} = options;
   const callbacks = useRef(options);
+  /**
+   * **一次退场的那一对回调** ⇒⇒ 从定下它那一刻起，两端都用它 ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 中间那些渲染可能已经换了回调 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 两端用不同的那一对 ⇒⇒ 就可能一个批次发起、另一个批次收尾 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ ⇒⇒ 收尾会把发起方的那一批收走 ⇒⇒ ⇒④
+   */
+  const pair = useRef(options);
   const requested = useRef(false);
   const exited = useRef(false);
   const restoreFocus = useRef(false);
@@ -25,6 +33,12 @@ export function useMessageLifecycle(options: MessageLifecycleOptions): () => voi
   const requestHide = useCallback((manual: boolean) => {
     if (requested.current || callbacks.current.leaving) return;
     requested.current = true;
+    /**
+     * **定下这一对** ⇒⇒ 收尾用它 ⇒⇒ ⇒④
+     *
+     * **谁发起退场，谁的那一对就是这一对的** ⇒⇒ ⇒④
+     */
+    pair.current = callbacks.current;
     const element = callbacks.current.elementRef.current;
     if (element) {
       // Geometry only: CSS owns the viewport destination, easing and duration.
@@ -39,7 +53,7 @@ export function useMessageLifecycle(options: MessageLifecycleOptions): () => voi
       element &&
       (element.contains(active ?? null) || (manual && active === element.ownerDocument.body)),
     );
-    callbacks.current.onHide();
+    pair.current.onHide();
   }, []);
   const dismiss = useCallback(() => requestHide(true), [requestHide]);
 
@@ -62,13 +76,13 @@ export function useMessageLifecycle(options: MessageLifecycleOptions): () => voi
     }
 
     /**
-     * **收尾的回调是退场开始时那一对** ✓ ⇒⇒ 不是此刻最新的那个 ⇒⇒ ⇒④
+     * **收尾的回调是定下这一对的那一对** ✓ ⇒⇒ 不是此刻最新的那个 ⇒⇒ ⇒④
      *
-     * **为什么** ⇒⇒ 中间那些渲染可能已经换了收尾的对象 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 最新的那个回调可能已经属于**另一个批次** ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ ⇒⇒ 叫它 ⇒⇒ 换上去的那一批就被收走了 ⇒⇒ ⇒④
+     * **没有请求过就自己定下** ⇒⇒ 外面直接把退场标志翻过来的 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 那时这一对就是开始退场的那一对 ⇒⇒ ⇒④
      */
-    const onExited = callbacks.current.onExited;
+    if (!requested.current) pair.current = callbacks.current;
+    const onExited = pair.current.onExited;
     const finish = () => {
       if (exited.current || signal.aborted) return;
       exited.current = true;
