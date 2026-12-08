@@ -61,6 +61,14 @@ export function useMessageLifecycle(options: MessageLifecycleOptions): () => voi
       return () => controller.abort();
     }
 
+    /**
+     * **收尾的回调是退场开始时那一对** ✓ ⇒⇒ 不是此刻最新的那个 ⇒⇒ ⇒④
+     *
+     * **为什么** ⇒⇒ 中间那些渲染可能已经换了收尾的对象 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 最新的那个回调可能已经属于**另一个批次** ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ ⇒⇒ 叫它 ⇒⇒ 换上去的那一批就被收走了 ⇒⇒ ⇒④
+     */
+    const onExited = callbacks.current.onExited;
     const finish = () => {
       if (exited.current || signal.aborted) return;
       exited.current = true;
@@ -79,7 +87,7 @@ export function useMessageLifecycle(options: MessageLifecycleOptions): () => voi
         );
         (next ?? region)?.focus();
       }
-      callbacks.current.onExited();
+      onExited();
     };
     const transitions = element
       .getAnimations()
