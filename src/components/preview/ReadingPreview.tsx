@@ -23,6 +23,13 @@ interface Props {
   fact?: () => PreviewFact | undefined;
   /** **文档的行数** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒ ⇒④ */
   totalLines: number;
+
+  /**
+   * **它自己的位置存着多少** ✓ ⇒⇒ 重建了就放回去 ⇒⇒ ⇒④
+   *
+   * **为什么由外面给** ⇒⇒ 位置归会话管 ⇒⇒ 预览不存它 ⇒⇒ ⇒④（`INV-WB-4` ✓）
+   */
+  restoreTop?: () => number | undefined;
   maxWidth?: number | 'full';
 }
 
@@ -35,6 +42,7 @@ export function ReadingPreview({
   onScroll,
   fact,
   totalLines,
+  restoreTop,
   maxWidth = 1024,
 }: Props) {
   const internal = useRef<HTMLDivElement>(null);
@@ -52,6 +60,7 @@ export function ReadingPreview({
     fact,
     totalLines,
     mdHash: view.mdHash,
+    restoreTop,
   });
   const busy = view.state === 'pending',
     html =

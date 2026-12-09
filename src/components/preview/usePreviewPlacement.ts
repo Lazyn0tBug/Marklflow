@@ -68,13 +68,27 @@ export interface PreviewPlacementOptions {
    * **内容节点重挂的标记** ⇒⇒ 分页预览的内容只在就绪时挂上 ⇒⇒ 传渲染状态 ⇒⇒ 流式预览的内容常驻 ⇒⇒ 不传 ⇒⇒ ⇒④
    */
   readonly contentKey?: unknown;
+  /**
+   * **它自己的位置存着多少** ✓ ⇒⇒ 重建了就放回去 ⇒⇒ ⇒④
+   *
+   * **为什么由外面给** ⇒⇒ 位置归会话管 ⇒⇒ 预览不存它 ⇒⇒ ⇒④（`INV-WB-4` ✓）
+   *
+   * **没有就是不放** ✓ ⇒⇒ 同步开着的时候不放 ⇒⇒ ⇒④
+   */
+  readonly restoreTop?: (() => number | undefined) | undefined;
 }
 
 /**
  * **装上落位与核对** ⇒⇒ 返回"叫醒"⇒⇒ 预览的 scroll 事件调它 ⇒⇒ ⇒④
  */
 export function usePreviewPlacement(options: PreviewPlacementOptions): {wake: () => void} {
-  const {element, content, handleRef, totalLines, mdHash, contentKey} = options;
+  const {element, content, handleRef, totalLines, mdHash, contentKey, restoreTop} = options;
+  /**
+   * **上一个是哪个节点** ✓ ⇒⇒ 换了就是"被重建了" ⇒⇒ ⇒④
+   *
+   * **为什么在这里** ⇒⇒ "预览被重建了没有"是预览自己的事 ⇒⇒ ⇒④
+   */
+  const positioned = useRef<HTMLElement | null>(null);
   /** **位置的核对器** ⇒⇒ 补观察器看不见的那一类位移 ⇒⇒ ⇒④ */
   const verifier = useRef(createPreviewVerifier()).current;
   const factRef = useRef(options.fact);
@@ -85,6 +99,30 @@ export function usePreviewPlacement(options: PreviewPlacementOptions): {wake: ()
   const armRef = useRef<() => void>(() => {});
   /** **正在跑的那一条采样链** ⇒⇒ 新的叫醒让旧的那条自己停 ⇒⇒ ⇒④ */
   const checkToken = useRef(0);
+  /**
+   * **预览被重建了 ⇒⇒ 把它自己的位置放回去** ✓ ⇒⇒ ⇒④
+   *
+   * **为什么在这里判** ⇒⇒ 重建了没有是预览自己的事 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 外面判 ⇒⇒ 外面就得记着上一个节点** ⇒⇒ ⇒④
+   */
+  useLayoutEffect(() => {
+    if (!restoreTop) return;
+    const el = element();
+    if (!el) return;
+    const saved = restoreTop();
+    /**
+     * **没有要放的位置 ⇒⇒ 不放、也不记它** ⇒⇒ ⇒④
+     *
+     * **为什么"也不记"要紧** ⇒⇒ 记了它 ⇒⇒ 后面就再也不会放 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ **⇒⇒ 同步开着的时候放不了 ⇒⇒ 那时候不能把它记成"已经放过了"** ⇒⇒ ⇒④
+     */
+    if (saved === undefined) return;
+    const rebuilt = positioned.current !== el;
+    positioned.current = el;
+    // **没重建 ⇒⇒ 不动它** ⇒⇒ ⇒④
+    if (!rebuilt) return;
+    if (saved > 0) handleRef?.current?.placePixel(saved);
+  });
   /**
    * **按行放** ✓ ⇒⇒ 落在含它的那一块的开头 ⇒⇒ ⇒④
    *

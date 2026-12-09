@@ -20,10 +20,25 @@ interface Props {
   fact?: () => PreviewFact | undefined;
   /** **文档的行数** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒ ⇒④ */
   totalLines: number;
+
+  /**
+   * **它自己的位置存着多少** ✓ ⇒⇒ 重建了就放回去 ⇒⇒ ⇒④
+   *
+   * **为什么由外面给** ⇒⇒ 位置归会话管 ⇒⇒ 预览不存它 ⇒⇒ ⇒④（`INV-WB-4` ✓）
+   */
+  restoreTop?: () => number | undefined;
 }
 
 /** 分页显示消耗与流式显示同一份完整产物缓存 ✓。 */
-export function PagedPreview({view, containerRef, handleRef, onScroll, fact, totalLines}: Props) {
+export function PagedPreview({
+  view,
+  containerRef,
+  handleRef,
+  onScroll,
+  fact,
+  totalLines,
+  restoreTop,
+}: Props) {
   const internal = useRef<HTMLDivElement>(null),
     pages = view.rendered;
   const element = useCallback(() => (containerRef ?? internal).current, [containerRef, internal]);
@@ -99,6 +114,7 @@ export function PagedPreview({view, containerRef, handleRef, onScroll, fact, tot
     fact,
     totalLines,
     mdHash: view.mdHash,
+    restoreTop,
     contentKey: view.state,
   });
   return (

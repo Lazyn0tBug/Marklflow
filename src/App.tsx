@@ -58,6 +58,11 @@ import {DocumentSessions} from './application/sessions/documentSessions';
 import {saveSource} from './application/workspace/sourceSave';
 import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
+import {
+  withImageQuality,
+  withMathMode,
+  withPaperSize,
+} from './application/workspace/documentOptions';
 import {createWebSourceImport} from './core/platform/web/sourceImport';
 import {createNativeSourceImport, nativeFileReference} from './core/platform/tauri/sourceImport';
 import {
@@ -132,6 +137,13 @@ import {usePositionEvents} from './presentation/workbench/usePositionEvents';
 import {admitSync} from './application/sync/admission';
 import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {useInputGate} from './presentation/workbench/useInputGate';
+
+/** **还没有运行时时的那一份视图** ✓ ⇒⇒ 稳定的 ⇒⇒ 快照不能每次都换 ⇒⇒ ⇒④ */
+const EMPTY_PREVIEW_VIEW: PreviewView = {
+  documentId: '',
+  kind: 'preview.flow',
+  state: 'pending',
+};
 
 export default function App() {
   const [loadError, setLoadError] = useState('');
@@ -209,7 +221,6 @@ export default function App() {
    */
 
   const sessions = useRef(new DocumentSessions()).current;
-  const runtime = useRef<WorkbenchPreviewRuntime | null>(null);
   /**
    * **会话变了就重渲染** ✓ ⇒⇒ 订阅会话的版本 ⇒⇒ ⇒④
    *
@@ -229,11 +240,26 @@ export default function App() {
    * **打开着的文档** ✓ ⇒⇒ 从会话派生 ⇒⇒ ⇒④
    */
   const tabs = useMemo(() => sessions.documentIds, [sessionVersion, sessions]);
-  const [preview, setPreview] = useState<PreviewView>({
-    documentId: '',
-    kind: 'preview.flow',
-    state: 'pending',
-  });
+  /**
+   * **预览运行时** ✓ ⇒⇒ **状态里那一份** ⇒⇒ ⇒④
+   *
+   * **为什么在状态里** ⇒⇒ 订阅要在它起来之前就订上 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 放在 ref 里 ⇒⇒ 首帧订不到它** ⇒⇒ ⇒④
+   */
+  const [runtime, setRuntime] = useState<WorkbenchPreviewRuntime | null>(null);
+  /**
+   * **界面上那一份预览视图** ✓ ⇒⇒ **直接读运行时那一份** ⇒⇒ ⇒④
+   *
+   * **为什么不是自己存一份** ⇒⇒ 那是第二个家 ⇒⇒ ⇒④（`INV-WB-3` ✓）
+   * ⇒⇒ ⇒⇒ **⇒⇒ 运行时换了视图 ⇒⇒ 这边跟着换** ⇒⇒ ⇒④
+   */
+  const preview: PreviewView = useSyncExternalStore(
+    useCallback(
+      (listener: () => void) => (runtime ? runtime.subscribe(listener) : () => {}),
+      [runtime],
+    ),
+    useCallback(() => runtime?.view ?? EMPTY_PREVIEW_VIEW, [runtime]),
+  );
   /**
    * **预览引擎起不来** ✓ ⇒⇒ **App 自己那一项** ⇒⇒ ⇒④
    *
@@ -508,11 +534,8 @@ export default function App() {
     let unsubscribe = () => {};
     try {
       pipeline = new WorkbenchPreviewRuntime(sessions);
-      runtime.current = pipeline;
-      const owner = pipeline;
-      unsubscribe = owner.subscribe(() => {
-        if (active) setPreview(owner.view);
-      });
+      // **记在状态里 ⇒⇒ 订阅才订得上** ⇒⇒ ⇒④
+      setRuntime(pipeline);
     } catch (error) {
       setActionError('预览启动失败，文档仍可编辑与保存：' + String(error));
       // **引擎起不来 ⇒⇒ 界面说清它起不来** ⇒⇒ ⇒④
@@ -547,7 +570,7 @@ export default function App() {
       active = false;
       unsubscribe();
       pipeline?.dispose();
-      runtime.current = null;
+      setRuntime(null);
       drafts.dispose();
     };
   }, []);
@@ -749,9 +772,9 @@ export default function App() {
   const removeSession = (id: string) => {
     const active = sessions.activeDocumentId === id;
     if (sessions.documentIds.includes(id)) sessions.close(id, true);
-    runtime.current?.forget(id);
+    runtime?.forget(id);
     workbench.dispatch({type: 'mode.dropped', id});
-    if (!sessions.documentIds.length) runtime.current?.clear();
+    if (!sessions.documentIds.length) runtime?.clear();
     /*
      * **关掉标签页 ⇒ ⇒ 句柄放掉** ✓ ⇒ ⇒ 绑定不留着 ✓ ⇒ ⇒ 原生侧不留可用的凭据 ✓（M4-8 ✓）。
      * **没有绑定的文档** ⇒ ⇒ 没有句柄可放 ✓ ⇒ ⇒ 这一步是空的 ✓。
@@ -810,13 +833,13 @@ export default function App() {
      * **为什么** ⇒⇒ 那句话由"引擎起不来"那一项说 ⇒⇒ ⇒④（文档状态 D-e ✓）
      * ⇒⇒ ⇒⇒ **⇒⇒ 这里写它 ⇒⇒ 就是在订阅之外往视图里写** ⇒⇒ ⇒④（`INV-WB-3` ✓）
      */
-    if (!currentDoc || !runtime.current) return;
+    if (!currentDoc || !runtime) return;
     /**
      * **激活失败 ⇒⇒ 运行时自己报** ⇒⇒ ⇒④
      *
      * **为什么外面不接** ⇒⇒ 那个视图是它的 ⇒⇒ ⇒④（文档状态 D-e ✓）
      */
-    runtime.current.activate(currentDoc.id, kind);
+    runtime.activate(currentDoc.id, kind);
     /*
      * **视口与显隐关联内容同步** ✓ ⇒⇒ ⇒④
      *
@@ -830,6 +853,7 @@ export default function App() {
     currentDocId,
     currentDoc?.revision,
     kind,
+    runtime,
     tabs.join('|'),
     // **视口与显隐** ✓ ⇒⇒ 它们改变内容同步要重做的理由 ✓ ⇒⇒ ⇒④
     contentMaxWidth,
@@ -881,17 +905,13 @@ export default function App() {
    * ⇒⇒ 活着时浏览器自己就保持着位置 ⇒⇒ 再写一次是白写，而且是错的 ⇒⇒ ⇒④
    *
    * **怎么认"被重建"** ⇒⇒ 预览是条件渲染 ⇒⇒ 隐藏即卸载、重开换新节点；换 flow/A4 也换 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 那是预览自己的事 ⇒⇒ 归 `usePreviewPlacement`** ⇒⇒ ⇒④
    */
-  const positionedNode = useRef<HTMLElement | null>(null);
-  const positionPreview = () => {
-    if (!currentDoc) return;
-    const view = previewContainerRef.current;
-    if (!view) return;
-    const rebuilt = positionedNode.current !== view;
-    positionedNode.current = view;
-    if (!rebuilt) return;
-    const saved = sessions.read(currentDoc.id).position.previewScrollTop;
-    if (saved > 0) previewHandleRef.current?.placePixel(saved);
+  const restorePreviewTop = () => {
+    if (!currentDoc) return undefined;
+    // **同步开着 ⇒⇒ 不放** ⇒⇒ 它跟着编辑器走 ⇒⇒ ⇒④
+    if (syncScroll) return undefined;
+    return sessions.read(currentDoc.id).position.previewScrollTop;
   };
   /**
    * **预览自己的位置，滚动时就记** ⇒⇒ 同步关着时它保留自己的滚动位置 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
@@ -1025,20 +1045,12 @@ export default function App() {
    * **依赖里多一个开关** ⇒⇒ 关掉同步的那一刻要还原 ⇒⇒ ⇒④
    * ⇒⇒ ⇒⇒ 少了它 ⇒⇒ 关同步不重跑 ⇒⇒ 预览停在上一次同步带过来的位置 ⇒⇒ ⇒④
    */
-  useLayoutEffect(() => {
-    if (!currentDoc || !layout.previewChosen) return;
-    if (!previewContainerRef.current) return;
-    if (syncScroll) return;
-    positionPreview();
-  }, [
-    currentDocId,
-    previewView.state,
-    previewView.referenceId,
-    previewView.mdHash,
-    layout.previewChosen,
-    kind,
-    syncScroll,
-  ]);
+  /**
+   * **预览自己那个位置** ✓ ⇒⇒ **由预览自己放回去** ⇒⇒ ⇒④
+   *
+   * **为什么 App 不再管** ⇒⇒ "预览被重建了没有"是预览自己的事 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 位置还是会话管** ⇒⇒ App 只把那句话递过去 ⇒⇒ ⇒④（`INV-WB-4` ✓）
+   */
   /*
    * **视口变化不直接做位置同步** ✓ ⇒⇒ ⇒④
    *
@@ -1700,44 +1712,33 @@ export default function App() {
     if (currentDoc) workbench.dispatch({type: 'mode.set', id: currentDoc.id, mode});
   };
 
-  /** 分段控件给的是**目标模式** ✓ ⇒ ⇒ 不再自己取反 ✓。 */
+  /**
+   * **公式模式** ✓ ⇒⇒ **发一个纯操作** ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 规则在应用层 ⇒⇒ App 不自己拼文档 ⇒⇒ ⇒④（§10.3 ✓）
+   */
   const handleMathModeToggle = (mode: 'mathml' | 'svg') => {
-    if (mode === mathMode) return;
-    const nextMode = mode;
-    if (currentDoc) {
-      const updatedDoc: DocumentRecord = {
-        ...currentDoc,
-        revision: currentDoc.revision + 1,
-        options: {
-          ...currentDoc.options,
-          mathMode: nextMode,
-        },
-      };
-      applyDocument(updatedDoc);
-    }
+    if (!currentDoc) return;
+    const updated = withMathMode(currentDoc, mode);
+    // **没变就是没变** ⇒⇒ 不用写回去 ⇒⇒ ⇒④
+    if (updated === currentDoc) return;
+    applyDocument(updated);
   };
 
   /** 纸张尺寸：**改的是当前文档的主题** ✓ ⇒ ⇒ 预览与导出用同一张纸 ✓（设计 §7 ✓）。 */
   const handlePaperSizeChange = (size: PaperSize) => {
-    if (!currentDoc || currentDoc.theme.paperSize === size) return;
-    const updatedDoc: DocumentRecord = {
-      ...currentDoc,
-      revision: currentDoc.revision + 1,
-      theme: {...currentDoc.theme, paperSize: size},
-    };
-    applyDocument(updatedDoc);
+    if (!currentDoc) return;
+    const updated = withPaperSize(currentDoc, size);
+    if (updated === currentDoc) return;
+    applyDocument(updated);
   };
 
+  /** **图片质量** ✓ ⇒⇒ **发一个纯操作** ⇒⇒ ⇒④ */
   const handleImageQualityChange = (quality: number) => {
     if (!currentDoc) return;
-    const clamped = Math.max(0, Math.min(100, Math.trunc(quality)));
-    if (currentDoc.options.imageQuality === clamped) return;
-    const updatedDoc: DocumentRecord = {
-      ...currentDoc,
-      revision: currentDoc.revision + 1,
-      options: {...currentDoc.options, imageQuality: clamped},
-    };
-    applyDocument(updatedDoc);
+    const updated = withImageQuality(currentDoc, quality);
+    if (updated === currentDoc) return;
+    applyDocument(updated);
   };
 
   // All three panes are independent; the final visible pane cannot be hidden.
@@ -2003,6 +2004,7 @@ export default function App() {
                   {previewMode === 'flow' ? (
                     <ReadingPreview
                       view={previewView}
+                      restoreTop={restorePreviewTop}
                       theme={currentDoc.theme}
                       maxWidth={contentMaxWidth}
                       containerRef={previewContainerRef}
@@ -2014,6 +2016,7 @@ export default function App() {
                   ) : (
                     <PagedPreview
                       view={previewView}
+                      restoreTop={restorePreviewTop}
                       containerRef={previewContainerRef}
                       handleRef={previewHandleRef}
                       onScroll={handlePreviewScroll}
