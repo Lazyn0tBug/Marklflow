@@ -1814,6 +1814,39 @@ export default function App() {
     handleToggle('preview');
   };
 
+  /**
+   * **左栏** ✓ ⇒⇒ **只接一次** ⇒⇒ ⇒④
+   *
+   * **两个分支合之前它有两处** ⇒⇒ 没有打开文档时那条与主分支那条 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 两处的差别只有"眼下有没有文档"** ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒**
+   * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒**
+   */
+  const sidebar = (
+    <Sidebar
+      documents={documents}
+      currentDocId={currentDoc ? currentDocId : ''}
+      onSelectDoc={selectDocument}
+      onCreateDoc={handleCreateDoc}
+      onDeleteDoc={handleDeleteDoc}
+      onImportFiles={(files) => {
+        reportAsync('import-rejected', handleImportFiles(files));
+      }}
+      {...(desktop
+        ? {
+            onOpenNative: () => {
+              reportAsync('document-open-failed', handleOpenNative());
+            },
+          }
+        : {})}
+      importBusy={importBusy}
+      onScrollToHeading={currentDoc ? handleScrollToHeading : () => {}}
+      currentMarkdown={currentDoc?.markdown ?? ''}
+      {...(currentDoc ? {activeHeadingId} : {})}
+      {...(currentDoc && layout.visibleCount > 1 ? {onToggleCollapse: handleToggleSidebar} : {})}
+    />
+  );
+
   if (!currentDoc)
     return (
       <div className="h-screen flex flex-col bg-neutral-950 text-neutral-300">
@@ -1822,26 +1855,7 @@ export default function App() {
         {messageRegion}
         {startup.status !== 'loading' ? (
           <div className="flex flex-1 min-h-0">
-            <Sidebar
-              documents={documents}
-              currentDocId=""
-              onSelectDoc={selectDocument}
-              onCreateDoc={handleCreateDoc}
-              onDeleteDoc={handleDeleteDoc}
-              onImportFiles={(files) => {
-                reportAsync('import-rejected', handleImportFiles(files));
-              }}
-              {...(desktop
-                ? {
-                    onOpenNative: () => {
-                      reportAsync('document-open-failed', handleOpenNative());
-                    },
-                  }
-                : {})}
-              importBusy={importBusy}
-              onScrollToHeading={() => {}}
-              currentMarkdown=""
-            />
+            {sidebar}
             <main className="flex-1 flex flex-col items-center justify-center gap-4">
               <p>选择文档以打开标签页，或新建文档。</p>
               <Button variant="primary" size="md" onClick={handleCreateDoc}>
@@ -1936,28 +1950,7 @@ export default function App() {
             layout.sidebarVisible ? (layout.sidebarTakesAll ? 'w-full' : 'w-64') : 'w-0'
           } overflow-hidden relative`}
         >
-          <Sidebar
-            documents={documents}
-            currentDocId={currentDocId}
-            onSelectDoc={selectDocument}
-            onCreateDoc={handleCreateDoc}
-            onDeleteDoc={handleDeleteDoc}
-            onImportFiles={(files) => {
-              reportAsync('import-rejected', handleImportFiles(files));
-            }}
-            {...(desktop
-              ? {
-                  onOpenNative: () => {
-                    reportAsync('document-open-failed', handleOpenNative());
-                  },
-                }
-              : {})}
-            importBusy={importBusy}
-            onScrollToHeading={handleScrollToHeading}
-            currentMarkdown={currentDoc.markdown}
-            activeHeadingId={activeHeadingId}
-            {...(layout.visibleCount > 1 ? {onToggleCollapse: handleToggleSidebar} : {})}
-          />
+          {sidebar}
         </div>
 
         {/* 侧边点击展开手柄：当大纲/侧栏隐藏时，在左侧边缘提供悬浮/常驻触发展开 */}
