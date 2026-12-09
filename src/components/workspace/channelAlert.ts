@@ -1,4 +1,5 @@
 import {useCallback, useRef, useState} from 'react';
+import type {FlowAlertRequest} from '../../application/flows/flowEntry';
 
 /**
  * **命令盒的告警** ✓ ⇒⇒ 被丢弃的那一条 ⇒⇒ **弹窗告诉用户** ⇒⇒ ⇒④
@@ -12,23 +13,12 @@ import {useCallback, useRef, useState} from 'react';
  * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2 ⇒⇒ ⇒④
  */
 
-/** **一次告警** ✓ ⇒⇒ ⇒④ */
-export interface ChannelAlertRequest {
-  /** **说的是哪一条命令** ✓ ⇒⇒ ⇒④ */
-  readonly title: string;
-  /** **为什么没做** ✓ ⇒⇒ ⇒④ */
-  readonly description: string;
-  /** **说的是哪一份** ✓ ⇒⇒ ⇒④ */
-  readonly subject: string | undefined;
-  /** **继续的那一个按钮** ✓ ⇒⇒ ⇒④ */
-  readonly confirmLabel: string;
-  /**
-   * **算了的那一个按钮** ✓ ⇒⇒ **没有就是纯告知** ✓ ⇒⇒ ⇒④
-   *
-   * **两种告警** ⇒⇒ 箱子满了 ⇒⇒ 纯告知 ✓；等超时 ⇒⇒ 让用户决定要不要再等 ✓ ⇒⇒ ⇒④
-   */
-  readonly cancelLabel: string | undefined;
-}
+/**
+ * **一次告警** ✓ ⇒⇒ **形状由应用层定** ⇒⇒ 规矩与文案都在那儿 ⇒⇒ ⇒④
+ *
+ * **为什么不在界面层另写一份** ⇒⇒ 那会是一处副本 ⇒⇒ 副本自己会烂 ⇒⇒ ⇒④
+ */
+export type ChannelAlertRequest = FlowAlertRequest;
 
 /** **告警提示器** ✓ ⇒⇒ 界面层用它把"告警"接到弹窗上 ⇒⇒ ⇒④ */
 export interface ChannelAlertPrompt {

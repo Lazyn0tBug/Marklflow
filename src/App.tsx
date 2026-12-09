@@ -120,7 +120,8 @@ import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {documentList} from './application/workspace/documentList';
 import {createWorkbenchStore} from './application/workbench/store';
-import {createFlowRunner, type FlowOutcome} from './application/flows/flowRunner';
+import {createFlowRunner} from './application/flows/flowRunner';
+import {createFlowEntry} from './application/flows/flowEntry';
 import {createImportServices} from './application/workspace/importServices';
 import {layoutView} from './application/workbench/layout';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
@@ -251,48 +252,14 @@ export default function App() {
     }),
   ).current;
   /**
-   * **跑一条流程** ✓ ⇒⇒ 用户发起的 ⇒⇒ 撞上正在跑的 ⇒⇒ **被拒** ⇒⇒ ⇒④（D2 ✓）
+   * **跑一条流程** ✓ ⇒⇒ 用户发起的 ⇒⇒ 撞上正在跑的 ⇒⇒ **进盒子** ⇒⇒ ⇒④（§11.2 ✓）
    *
-   * **被拒要有说法** ⇒⇒ "现在有别的在跑" ⇒⇒ ⇒④（工作台模型 §12.4 ✓）
+   * **规矩住在应用层** ✓ ⇒⇒ 丢弃要告警、等太久要问用户 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **这里只把它接到告警端口上** ⇒⇒ ⇒④（§13.3 ✓）
    */
-  const runFlow = useCallback(
-    async (name: string, body: () => Promise<void>): Promise<FlowOutcome> => {
-      for (;;) {
-        const outcome = await flowRunner.run({name, run: body});
-        /**
-         * **盒子满了 ⇒⇒ 那一条被丢弃** ⇒⇒ **弹窗告诉用户** ⇒⇒ ⇒④
-         *
-         * **为什么是弹窗不是通知** ⇒⇒ 它是用户下的一个命令 ⇒⇒ 它没做 ⇒⇒ ⇒④
-         */
-        if (outcome.status === 'dropped') {
-          await channelAlert.alert({
-            title: name + '没有执行',
-            description: '正在进行的操作还没结束。',
-            subject: undefined,
-            confirmLabel: '知道了',
-            cancelLabel: undefined,
-          });
-          return outcome;
-        }
-        /**
-         * **在盒子里等超时 ⇒⇒ 它被丢弃** ⇒⇒ **让用户决定要不要再等** ⇒⇒ ⇒④
-         */
-        if (outcome.status === 'timeout') {
-          const again = await channelAlert.alert({
-            title: name + '没有执行',
-            description: '前面的操作还没结束。要不要再等一次？',
-            subject: undefined,
-            confirmLabel: '再等一次',
-            cancelLabel: '算了',
-          });
-          // **再等一次 ⇒⇒ 重新入盒** ⇒⇒ 重新计时 ⇒⇒ ⇒④
-          if (again) continue;
-          return outcome;
-        }
-        return outcome;
-      }
-    },
-    [flowRunner, channelAlert],
+  const runFlow = useMemo(
+    () => createFlowEntry(flowRunner, {alert: channelAlert.alert}),
+    [flowRunner, channelAlert.alert],
   );
   /**
    * **通道的状态** ⇒⇒ **订阅它** ⇒⇒ 状态变了要能重画 ⇒⇒ ⇒④（§11.5 ✓）
