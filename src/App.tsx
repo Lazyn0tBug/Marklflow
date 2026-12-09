@@ -55,6 +55,7 @@ import {observePaneLayout} from './core/platform/web/layout/paneObservation';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {saveSource} from './application/workspace/sourceSave';
+import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWebSourceImport} from './core/platform/web/sourceImport';
 import {createNativeSourceImport, nativeFileReference} from './core/platform/tauri/sourceImport';
 import {
@@ -153,7 +154,6 @@ export default function App() {
    */
   const [desktop, setDesktop] = useState(false);
   const contexts = useRef(new DocumentFileContexts()).current;
-  const nativeImporter = useRef<ReturnType<typeof createNativeSourceImport> | null>(null);
   /*
    * **打开与绑定是同一件事** ✓ ⇒ ⇒ 规则在应用层 ✓ ⇒ ⇒ 这里只是把它接起来 ✓。
    * **端口的回调都稳** ✓ ⇒ ⇒ 这个对象建一次就够 ✓ ⇒ ⇒ 批次的状态不丢 ✓。
@@ -461,9 +461,18 @@ export default function App() {
     editorHandleRef.current?.place(line, 0);
   };
 
-  const pendingSaves = useRef(
-    new Map<string, {timer: ReturnType<typeof setTimeout>; doc: DocumentRecord}>(),
-  );
+  /**
+   * **草稿落盘器** ✓ ⇒⇒ 它是主人（计时器自己会写）⇒⇒ ⇒④（工作台模型 §13.1 ✓）
+   *
+   * **建一次就够** ⇒⇒ 端口的回调在调用时读当下的东西 ⇒⇒ ⇒④
+   */
+  const drafts = useRef(
+    createDraftPersister({
+      persist: (doc) => persist(doc),
+      schedule: (run, delayMs) => setTimeout(run, delayMs),
+      cancel: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    }),
+  ).current;
 
   /**
    * **输入门限** ✓ ⇒⇒ 顶层只有一个 ⇒⇒ 冲突在这里打断用户 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
@@ -520,7 +529,7 @@ export default function App() {
       unsubscribe();
       pipeline?.dispose();
       runtime.current = null;
-      for (const entry of pendingSaves.current.values()) clearTimeout(entry.timer);
+      drafts.dispose();
     };
   }, []);
   const downloadRecovery = async () => {
@@ -646,18 +655,14 @@ export default function App() {
     }
   };
   // **草稿落盘那一个入口** ✓ ⇒ ⇒ **它自己自动发生** ✓ ⇒ ⇒ **与写回不接成一个流程** ✓（§6.1 ✓）。
+  // **草稿落盘那一个入口** ✓ ⇒ ⇒ **它自己自动发生** ✓ ⇒ ⇒ **与写回不接成一个流程** ✓（§6.1 ✓）。
+  // ⇒ ⇒ 主人是落盘器 ⇒ ⇒ 计时与快照都在它那儿（工作台模型 §13.1 ✓）⇒ ⇒ ⇒④
   const queueSave = (doc: DocumentRecord) => {
-    const prior = pendingSaves.current.get(doc.id);
-    if (prior) clearTimeout(prior.timer);
-    const timer = setTimeout(() => {
-      pendingSaves.current.delete(doc.id);
-      void persist(doc);
-    }, 700);
-    pendingSaves.current.set(doc.id, {timer, doc});
+    drafts.queue(doc);
   };
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
-      if (pendingSaves.current.size || sessions.documentIds.some((id) => sessions.read(id).dirty)) {
+      if (drafts.hasPending() || sessions.documentIds.some((id) => sessions.read(id).dirty)) {
         event.preventDefault();
         event.returnValue = '';
       }
@@ -741,9 +746,7 @@ export default function App() {
         }),
       persist: async (doc) => {
         // **去抖里那一次不等了** ✓ ⇒ ⇒ 落盘落的是当下这一份 ✓。
-        const pending = pendingSaves.current.get(doc.id);
-        if (pending) clearTimeout(pending.timer);
-        pendingSaves.current.delete(doc.id);
+        drafts.drop(doc.id);
         return persist(doc);
       },
       // **也在飞** ✓ ⇒ ⇒ 另存为切换之前等它 ✓ ⇒ ⇒ **顺序有保证** ✓（M5-11 ✓）。
@@ -1081,10 +1084,8 @@ export default function App() {
    * **立即落盘** ✓：去抖里那一次不等了 ✓ ⇒ ⇒ **两端一样** ✓（§6.4 ✓）。
    */
   const flushDraft = async (doc: DocumentRecord) => {
-    const pending = pendingSaves.current.get(doc.id);
-    if (pending) clearTimeout(pending.timer);
-    pendingSaves.current.delete(doc.id);
-    await persist(doc);
+    // **去抖不等了、立即落** ✓ ⇒⇒ 落盘器是主人 ⇒⇒（工作台模型 §13.1 ✓）⇒⇒ ⇒④
+    await drafts.flush(doc);
   };
 
   /**
@@ -1274,9 +1275,7 @@ export default function App() {
     // **去抖里那一次不等了** ✓ ⇒ ⇒ 桌面端由写回那一步落盘 ✓ ⇒ ⇒ 不会存两遍 ✓。
     if (desktop) {
       // **去抖里那一次不等了** ✓ ⇒ ⇒ 写回那一步落盘 ✓ ⇒ ⇒ 不会存两遍 ✓。
-      const pending = pendingSaves.current.get(doc.id);
-      if (pending) clearTimeout(pending.timer);
-      pendingSaves.current.delete(doc.id);
+      drafts.drop(doc.id);
       await handleWriteBack();
       return;
     }
@@ -1596,9 +1595,7 @@ export default function App() {
     });
     if (!confirmed) return;
     setActionError('');
-    const pending = pendingSaves.current.get(id);
-    if (pending) clearTimeout(pending.timer);
-    pendingSaves.current.delete(id);
+    drafts.drop(id);
     await deleteDocument(id);
     removeSession(id);
     workbench.dispatch({type: 'library.removed', id});
