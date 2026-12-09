@@ -183,3 +183,43 @@ it('不变量：一个面板都不剩，说得清是哪一条', () => {
   };
   expect(checkWorkbenchInvariants(broken, []).some((text) => text.includes('不剩'))).toBe(true);
 });
+
+it('启动那一档：起好了、起砸了、运行环境各是一步', () => {
+  let state = initialWorkbenchState();
+  // **还没起完** ⇒⇒ ⇒④
+  expect(state.startup.status).toBe('loading');
+  expect(state.startup.error).toBeUndefined();
+  expect(state.startup.warnings).toEqual([]);
+  expect(state.startup.recoveryCount).toBe(0);
+  expect(state.startup.desktop).toBe(false);
+
+  // **起好了** ⇒⇒ 警告与可恢复的份数一起到 ⇒⇒ ⇒④
+  state = apply(state, {
+    type: 'startup.settled',
+    status: 'ready',
+    warnings: ['有一条警告'],
+    recoveryCount: 2,
+  });
+  expect(state.startup.status).toBe('ready');
+  expect(state.startup.warnings).toEqual(['有一条警告']);
+  expect(state.startup.recoveryCount).toBe(2);
+
+  // **起砸了** ⇒⇒ 那一句留着 ⇒⇒ ⇒④
+  state = apply(state, {
+    type: 'startup.settled',
+    status: 'failed',
+    error: '读不出来',
+    warnings: [],
+    recoveryCount: 0,
+  });
+  expect(state.startup.status).toBe('failed');
+  expect(state.startup.error).toBe('读不出来');
+
+  // **运行环境** ⇒⇒ 单独一步 ⇒⇒ ⇒④
+  state = apply(state, {type: 'startup.environment', desktop: true});
+  expect(state.startup.desktop).toBe(true);
+  // **没变就是那一份** ⇒⇒ 订阅者的快照因此恒等 ⇒⇒ ⇒④
+  const before = state;
+  state = apply(state, {type: 'startup.environment', desktop: true});
+  expect(state).toBe(before);
+});

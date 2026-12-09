@@ -21,6 +21,24 @@ import {initialPreferences, type PreferenceState} from './preferences';
 export type PreviewMode = 'flow' | 'a4';
 
 /** **容器的状态** ✓ ⇒⇒ ⇒④ */
+/**
+ * **启动那一档** ✓ ⇒⇒ **这一次起成了没有** ⇒⇒ ⇒④
+ *
+ * **它不是通知** ⇒⇒ 通知是"运行中出了事" ⇒⇒ 这里是"起没好" ⇒⇒ ⇒④（工作台模型 §14.1 ✓）
+ */
+export interface StartupState {
+  /** **起成没有** ⇒⇒ `loading` 还在起 · `ready` 起好了 · `failed` 起砸了 ⇒⇒ ⇒④ */
+  readonly status: 'loading' | 'ready' | 'failed';
+  /** **起砸了的那一句** ⇒⇒ 没有就是 undefined ⇒⇒ ⇒④ */
+  readonly error: string | undefined;
+  /** **存储警告那几条** ⇒⇒ ⇒④ */
+  readonly warnings: readonly string[];
+  /** **可恢复的有几份** ⇒⇒ ⇒④ */
+  readonly recoveryCount: number;
+  /** **运行环境** ⇒⇒ 启动时测得 ⇒⇒ ⇒④ */
+  readonly desktop: boolean;
+}
+
 export interface WorkbenchState {
   /** **文档库** ⇒⇒ 存储里有哪些文档、侧栏的顺序 ⇒⇒ 存储的镜像 ⇒⇒ ⇒④ */
   readonly library: readonly DocumentRecord[];
@@ -30,6 +48,8 @@ export interface WorkbenchState {
   readonly layout: LayoutState;
   /** **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒ ⇒④ */
   readonly preferences: PreferenceState;
+  /** **启动** ⇒⇒ 这一次起成了没有 ⇒⇒ ⇒④ */
+  readonly startup: StartupState;
 }
 
 /**
@@ -66,7 +86,21 @@ export type WorkbenchOperation =
   /** **深色** ⇒⇒ ⇒④ */
   | {readonly type: 'preference.dark'; readonly value: boolean}
   /** **同步滚动** ⇒⇒ ⇒④ */
-  | {readonly type: 'preference.syncScroll'; readonly value: boolean};
+  | {readonly type: 'preference.syncScroll'; readonly value: boolean}
+  /**
+   * **启动有结果了** ⇒⇒ ⇒④
+   *
+   * **为什么一次说完** ⇒⇒ 加载、恢复备份、存储警告是一件事的结果 ⇒⇒ ⇒④
+   */
+  | {
+      readonly type: 'startup.settled';
+      readonly status: 'ready' | 'failed';
+      readonly error?: string | undefined;
+      readonly warnings: readonly string[];
+      readonly recoveryCount: number;
+    }
+  /** **运行环境测到了** ⇒⇒ ⇒④ */
+  | {readonly type: 'startup.environment'; readonly desktop: boolean};
 
 /** **空容器** ✓ ⇒⇒ ⇒④ */
 export function initialWorkbenchState(): WorkbenchState {
@@ -75,6 +109,13 @@ export function initialWorkbenchState(): WorkbenchState {
     previewModes: new Map(),
     layout: initialLayoutState(),
     preferences: initialPreferences(),
+    startup: {
+      status: 'loading',
+      error: undefined,
+      warnings: [],
+      recoveryCount: 0,
+      desktop: false,
+    },
   };
 }
 
@@ -135,6 +176,20 @@ export function reduceWorkbench(
     case 'preference.syncScroll':
       if (state.preferences.syncScroll === operation.value) return state;
       return {...state, preferences: {...state.preferences, syncScroll: operation.value}};
+    case 'startup.settled':
+      return {
+        ...state,
+        startup: {
+          status: operation.status,
+          error: operation.error,
+          warnings: [...operation.warnings],
+          recoveryCount: operation.recoveryCount,
+          desktop: state.startup.desktop,
+        },
+      };
+    case 'startup.environment':
+      if (state.startup.desktop === operation.desktop) return state;
+      return {...state, startup: {...state.startup, desktop: operation.desktop}};
   }
 }
 

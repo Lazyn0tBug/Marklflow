@@ -147,7 +147,6 @@ const EMPTY_PREVIEW_VIEW: PreviewView = {
 };
 
 export default function App() {
-  const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   /** **导入忙不忙** ⇒⇒ **派生自命令通道的状态** ⇒⇒（工作台模型 §13.6 ✓）⇒⇒ ⇒④ */
   /**
@@ -171,7 +170,6 @@ export default function App() {
    * **回调都放在 ref 里** ✓ ⇒ ⇒ 订阅只订一次 ✓ ⇒ ⇒ 拿到的却是当下的那份 ✓
    * ⇒ ⇒ 同一形状 ✓ ⇒ ⇒ 不另立一种写法 ✓。
    */
-  const [desktop, setDesktop] = useState(false);
   const contexts = useRef(new DocumentFileContexts()).current;
   /*
    * **打开与绑定是同一件事** ✓ ⇒ ⇒ 规则在应用层 ✓ ⇒ ⇒ 这里只是把它接起来 ✓。
@@ -184,9 +182,6 @@ export default function App() {
    * ⇒ ⇒ **同目标串行那把队不丢** ✓。
    */
   const diskPorts = useRef<DiskPorts>(webDiskPorts);
-  useEffect(() => {
-    diskPorts.current = desktop ? nativeDiskPorts : webDiskPorts;
-  }, [desktop]);
   /*
    * **冲突那一次提问** ✓ ⇒ ⇒ 问的那一方持有它 ✓ ⇒ ⇒ 上下文里不留"待用户决定" ✓（§4.1 ✓）。
    */
@@ -211,9 +206,6 @@ export default function App() {
    */
   /** **待写字节从哪来** ✓ ⇒ ⇒ 按源格式而异 ✓（§6.1 ✓）。 */
   const sourceBytes = useRef(new SourceBytes({editableHtml: editableHtmlSource})).current;
-  const [storageWarnings, setStorageWarnings] = useState<string[]>([]);
-  const [recoveryCount, setRecoveryCount] = useState(0);
-  const [loadComplete, setLoadComplete] = useState(false);
   /**
    * **显隐、焦点、窄屏、面板几何、偏好** ⇒⇒ 都不在 App 里了 ⇒⇒ ⇒④（工作台模型 §10 ✓）
    *
@@ -401,6 +393,21 @@ export default function App() {
     () => workbench.getState(),
   );
   /**
+   * **启动那一档** ✓ ⇒⇒ **容器管** ⇒⇒ ⇒④
+   *
+   * **为什么不是 App 自己的状态** ⇒⇒ 那是"起成了没有" ⇒⇒ 归容器 ⇒⇒ ⇒④（§14.1 ✓）
+   *
+   * **为什么读在容器订阅之后** ⇒⇒ 那时才有容器可读 ⇒⇒ ⇒④
+   */
+  const startup = workbenchState.startup;
+  const desktop = startup.desktop;
+  const storageWarnings = startup.warnings;
+  const recoveryCount = startup.recoveryCount;
+  const loadError = startup.error ?? '';
+  useEffect(() => {
+    diskPorts.current = desktop ? nativeDiskPorts : webDiskPorts;
+  }, [desktop]);
+  /**
    * **面板读数** ✓ ⇒⇒ 窄不窄与面板几何 ⇒⇒ ⇒④
    *
    * **观察器住在平台半边** ✓ ⇒⇒ 缓存与失效同处 ⇒⇒ 上层不存读数 ⇒⇒ ⇒④（测量层 §2.1 ✓）
@@ -543,29 +550,43 @@ export default function App() {
       setPreviewUnavailable('预览引擎未就绪，请保存文档后重新加载。');
       void reportFailure({category: 'preview-unavailable', detail: String(error), cause: error});
     }
+    /**
+     * **启动的结果** ✓ ⇒⇒ 一次说完 ⇒⇒ ⇒④
+     *
+     * **为什么攒到最后** ⇒⇒ 加载、恢复备份、存储警告是一件事的结果 ⇒⇒ ⇒④（§14.1 ✓）
+     */
+    let warnings: readonly string[] = [];
+    let error: string | undefined;
     loadDocuments()
-      .then(({documents: docs, warnings}) => {
+      .then(({documents: docs, warnings: loaded}) => {
         if (!active) return;
-        setStorageWarnings(warnings);
+        warnings = loaded;
         workbench.dispatch({type: 'library.loaded', documents: docs});
         const first = docs[0];
         if (first) {
           sessions.open(first);
         }
       })
-      .catch((error) => {
-        if (active) setLoadError(String(error));
-        void reportFailure({category: 'storage-unreadable', detail: String(error), cause: error});
+      .catch((cause) => {
+        error = String(cause);
+        void reportFailure({category: 'storage-unreadable', detail: String(cause), cause});
       })
       .finally(async () => {
+        let recoveryCount = 0;
         try {
-          const entries = await getStorageRecoveries();
-          if (active) setRecoveryCount(entries.length);
-        } catch (error) {
-          if (active) setLoadError(String(error));
-          void reportFailure({category: 'storage-unreadable', detail: String(error), cause: error});
+          recoveryCount = (await getStorageRecoveries()).length;
+        } catch (cause) {
+          error = error ?? String(cause);
+          void reportFailure({category: 'storage-unreadable', detail: String(cause), cause});
         }
-        if (active) setLoadComplete(true);
+        if (!active) return;
+        workbench.dispatch({
+          type: 'startup.settled',
+          status: error === undefined ? 'ready' : 'failed',
+          error,
+          warnings,
+          recoveryCount,
+        });
       });
     return () => {
       active = false;
@@ -587,7 +608,7 @@ export default function App() {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      setLoadError('恢复备份读取失败，原始数据未改写：' + String(error));
+      setActionError('恢复备份读取失败，原始数据未改写：' + String(error));
       void reportFailure({category: 'storage-unreadable', detail: String(error), cause: error});
     }
   };
@@ -1549,7 +1570,12 @@ export default function App() {
    * **订阅只订一次** ✓ ⇒ ⇒ 回调走 ref ✓ ⇒ ⇒ 拿到的却是当下的那份 ✓。
    */
   useEffect(() => {
-    reportAsync('app-internal-failed', isDesktopRuntime().then(setDesktop));
+    reportAsync(
+      'app-internal-failed',
+      isDesktopRuntime().then((value) =>
+        workbench.dispatch({type: 'startup.environment', desktop: value}),
+      ),
+    );
   }, []);
   useEffect(() => {
     if (!desktop) return;
@@ -1794,7 +1820,7 @@ export default function App() {
         {waitingNotice}
         {recoveryNotice}
         {messageRegion}
-        {loadComplete ? (
+        {startup.status !== 'loading' ? (
           <div className="flex flex-1 min-h-0">
             <Sidebar
               documents={documents}
