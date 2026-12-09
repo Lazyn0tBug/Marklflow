@@ -58,6 +58,7 @@ import {DocumentSessions} from './application/sessions/documentSessions';
 import {saveSource} from './application/workspace/sourceSave';
 import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
+import {createRenderNonce} from './core/platform/crypto';
 import {
   withImageQuality,
   withMathMode,
@@ -1418,14 +1419,23 @@ export default function App() {
   const handleCreateDoc = () => {
     if (importBusy) return;
     setActionError('');
-    void runFlow('新建', async () => {
-      try {
-        await openDocument(createNewDocument('新建 Markdown 文档'));
-      } catch (error) {
-        setActionError('操作失败，原文档与编辑内容已保留：' + String(error));
-        void reportFailure({category: 'storage-write-failed', detail: String(error), cause: error});
-      }
-    });
+    void runFlow(
+      '新建',
+      async () => {
+        try {
+          await openDocument(createNewDocument('新建 Markdown 文档'));
+        } catch (error) {
+          setActionError('操作失败，原文档与编辑内容已保留：' + String(error));
+          void reportFailure({
+            category: 'storage-write-failed',
+            detail: String(error),
+            cause: error,
+          });
+        }
+      },
+      // **每次都是新的一份** ⇒⇒ 目标每次不同 ⇒⇒ 同名不同目标 ⇒⇒ **不合并** ⇒⇒ ⇒④
+      createRenderNonce(),
+    );
   };
   /**
    * **导入** ✓ ⇒⇒ 一条流程 ⇒⇒ 经运行器 ⇒⇒ ⇒④（工作台模型 §12.4 ✓）
@@ -1434,17 +1444,28 @@ export default function App() {
    */
   const handleImportFiles = async (files: File[]) => {
     const service = importServices.web;
-    if (!service || service.busy) return;
-    await runFlow('导入', async () => {
-      setImportResults([]);
-      try {
-        const result = await service.run(files);
-        if (result.status === 'completed') setImportResults(result.items);
-      } catch (error) {
-        setImportResults([{name: '导入', status: 'failed', message: String(error)}]);
-        void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
-      }
-    });
+    /**
+     * **没有服务就真的做不了** ⇒⇒ ⇒④
+     *
+     * **为什么不再问"忙不忙"** ⇒⇒ 盒子已经串行了 ⇒⇒ 第二批进盒子、等第一批走完 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ **⇒⇒ 静默丢掉的那一批没有提示** ⇒⇒ 用户以为导进去了 ⇒⇒ ⇒④
+     */
+    if (!service) return;
+    await runFlow(
+      '导入',
+      async () => {
+        setImportResults([]);
+        try {
+          const result = await service.run(files);
+          if (result.status === 'completed') setImportResults(result.items);
+        } catch (error) {
+          setImportResults([{name: '导入', status: 'failed', message: String(error)}]);
+          void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
+        }
+      },
+      // **每次都是新的一份** ⇒⇒ 目标每次不同 ⇒⇒ 同名不同目标 ⇒⇒ **不合并** ⇒⇒ ⇒④
+      createRenderNonce(),
+    );
   };
   /*
    * **桌面端：选择器与拖放进同一个批次** ✓ ⇒ ⇒ 去重行为一致 ✓（M4-6 ✓）。
@@ -1470,28 +1491,33 @@ export default function App() {
       /**
        * **打开（本机）** ✓ ⇒⇒ 一条流程 ⇒⇒ 经运行器 ⇒⇒ ⇒④（工作台模型 §12.4 ✓）
        */
-      await runFlow('打开（本机）', async () => {
-        setImportResults([]);
-        try {
-          const result = await service.run(files);
-          if (result.status === 'completed') {
-            setImportResults(result.items);
-            // **命中既有绑定的都聚焦** ✓ ⇒ ⇒ 不止第一个 ✓ ⇒ ⇒ 不新建、不覆盖 ✓（M4-4 ✓）。
-            for (const item of result.items) {
-              if (
-                (item.status === 'focused' ||
-                  item.status === 'changed' ||
-                  item.status === 'missing') &&
-                item.documentId
-              )
-                selectDocument(item.documentId);
+      await runFlow(
+        '打开（本机）',
+        async () => {
+          setImportResults([]);
+          try {
+            const result = await service.run(files);
+            if (result.status === 'completed') {
+              setImportResults(result.items);
+              // **命中既有绑定的都聚焦** ✓ ⇒ ⇒ 不止第一个 ✓ ⇒ ⇒ 不新建、不覆盖 ✓（M4-4 ✓）。
+              for (const item of result.items) {
+                if (
+                  (item.status === 'focused' ||
+                    item.status === 'changed' ||
+                    item.status === 'missing') &&
+                  item.documentId
+                )
+                  selectDocument(item.documentId);
+              }
             }
+          } catch (error) {
+            setImportResults([{name: '打开', status: 'failed', message: String(error)}]);
+            void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
           }
-        } catch (error) {
-          setImportResults([{name: '打开', status: 'failed', message: String(error)}]);
-          void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
-        }
-      });
+        },
+        // **每次都是新的一份** ⇒⇒ 目标每次不同 ⇒⇒ 同名不同目标 ⇒⇒ **不合并** ⇒⇒ ⇒④
+        createRenderNonce(),
+      );
     },
     [runFlow, selectDocument],
   );

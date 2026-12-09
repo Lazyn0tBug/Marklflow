@@ -89,3 +89,26 @@ test('导入在飞时关标签：那条命令进盒子，导入完了才关掉',
   // **导入完了 ⇒⇒ 盒子里那一条才跑** ⇒⇒ 那个标签页没了 ⇒⇒ ⇒④
   await expect(page.getByRole('tab', {name: title, exact: true})).toHaveCount(0, {timeout: 15000});
 });
+
+test('连按两次新建：两份都在，第二条没有被合并掉', async ({page}) => {
+  await page.goto('/');
+  await ready(page);
+  const before = await page.getByRole('tab').count();
+  /**
+   * **同一个任务里按两次** ⇒⇒ ⇒④
+   *
+   * **为什么同一个任务** ⇒⇒ 那是"手快"的最短路径 ⇒⇒ ⇒④
+   */
+  await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('[title="创建新空白 Markdown 文档"]');
+    button?.click();
+    button?.click();
+  });
+  /**
+   * **两份都在** ⇒⇒ ⇒④
+   *
+   * **这一条钉的是什么** ⇒⇒ "每次都是新的一份"的那几条**不参与合并** ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 合并会把第二次新建静默吞掉 ⇒⇒ 用户什么反馈都收不到** ⇒⇒ ⇒④
+   */
+  await expect(page.getByRole('tab')).toHaveCount(before + 2, {timeout: 10000});
+});
