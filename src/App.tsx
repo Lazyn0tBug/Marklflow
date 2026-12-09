@@ -32,6 +32,7 @@ import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure} from './core/platform/failures';
+import type {MessageCategory} from './application/messages';
 import {logDirectory} from './core/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
@@ -120,8 +121,8 @@ import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {documentList} from './application/workspace/documentList';
 import {createWorkbenchStore} from './application/workbench/store';
-import {createFlowRunner} from './application/flows/flowRunner';
-import {createFlowEntry} from './application/flows/flowEntry';
+import {createFlowRunner, type FlowOutcome} from './application/flows/flowRunner';
+import {createFlowEntry, type FlowDialogRequest} from './application/flows/flowEntry';
 import {createImportServices} from './application/workspace/importServices';
 import {layoutView} from './application/workbench/layout';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
@@ -239,18 +240,41 @@ export default function App() {
    */
   const IMPORT_FLOW_NAMES: readonly string[] = ['导入', '打开（本机）'];
   /**
+   * **流程里要问的那一句** ⇒⇒ 走应用内的确认框 ⇒⇒ ⇒④
+   *
+   * **为什么不是流程自己开框** ⇒⇒ 对话框是端口、不是流程的责任 ⇒⇒ ⇒④（§11.3 ✓）
+   */
+  const askConfirm = useCallback(
+    (question: FlowDialogRequest) =>
+      confirmPrompt.ask({
+        title: question.title,
+        description: question.description,
+        subject: question.subject,
+        confirmLabel: question.confirmLabel,
+        cancelLabel: question.cancelLabel ?? CONFIRM_TEXTS.cancel,
+      }),
+    [confirmPrompt.ask],
+  );
+  /**
    * **流程运行器** ✓ ⇒⇒ 同一时刻一条 ⇒⇒ ⇒④（工作台模型 §11 ✓）
    *
-   * **这三条流程不提问** ⇒⇒ 端口在这儿是空的 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 提问是别的流程的事（U10c 那些）⇒⇒ ⇒④
+   * **要问就问端口** ⇒⇒ 关闭与删除要问用户一句 ⇒⇒ ⇒④（U10d ✓）
    */
   const flowRunner = useRef(
-    createFlowRunner<unknown, unknown>({
-      ask: async () => {
-        throw new Error('这条流程不提问');
-      },
+    createFlowRunner<FlowDialogRequest, boolean>({
+      ask: askConfirm,
     }),
   ).current;
+  /**
+   * **流程失败了要报** ✓ ⇒⇒ 失败是结果、不是异常 ⇒⇒ ⇒④
+   *
+   * **为什么调用方要接** ⇒⇒ 盒子把失败收成结果 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 没人接它就没人报** ⇒⇒ ⇒④
+   */
+  const reportFlowFailure = (outcome: FlowOutcome, category: MessageCategory) => {
+    if (outcome.status !== 'failed') return;
+    void reportFailure({category, detail: String(outcome.error), cause: outcome.error});
+  };
   /**
    * **跑一条流程** ✓ ⇒⇒ 用户发起的 ⇒⇒ 撞上正在跑的 ⇒⇒ **进盒子** ⇒⇒ ⇒④（§11.2 ✓）
    *
@@ -723,37 +747,50 @@ export default function App() {
      */
     void releaseDocumentFileContext(contexts, id, releaseNativeFile).catch(() => {});
   };
+  /**
+   * **关闭标签页** ✓ ⇒⇒ **入口进通道** ✓ ⇒⇒ 步骤是普通的 async 函数 ⇒⇒ ⇒④（§13.3、§13.5 ✓）
+   *
+   * **前提在开始时重判** ⇒⇒ 在盒子里等着的时候那个标签页可能已经关了 ⇒⇒ ⇒④
+   */
   const closeTab = async (id: string) => {
-    if (!sessions.documentIds.includes(id)) return;
-    const value = sessions.read(id);
-    const context = contexts.read(id);
-    // **关之前那几步在应用层** ✓ ⇒ ⇒ 这里只管把端口接上 ✓ ⇒ ⇒ 规则只有一处 ✓。
-    await closeTabBeforeClose(value.document, syncStatusOf(context, value.document.revision), {
-      // **问一句** ✓ ⇒ ⇒ **说清关掉会怎样** ✓ ⇒ ⇒ 用户知道自己在答应什么 ✓。
-      confirm: async (reason) =>
-        confirmPrompt.ask({
-          title: CONFIRM_TEXTS.closeTab.title,
-          description: CLOSE_TAB_TEXTS[reason],
-          subject: undefined,
-          confirmLabel: CONFIRM_TEXTS.closeTab.confirm,
-          cancelLabel: CONFIRM_TEXTS.cancel,
-        }),
-      persist: async (doc) => {
-        // **去抖里那一次不等了** ✓ ⇒ ⇒ 落盘落的是当下这一份 ✓。
-        drafts.drop(doc.id);
-        return persist(doc);
+    const outcome = await runFlow(
+      '关闭',
+      async (ports) => {
+        // **前提重判** ⇒⇒ 还在才继续 ⇒⇒ ⇒④（§13.5 ✓）
+        if (!sessions.documentIds.includes(id)) return;
+        const value = sessions.read(id);
+        const context = contexts.read(id);
+        // **关之前那几步在应用层** ✓ ⇒ ⇒ 这里只管把端口接上 ✓ ⇒ ⇒ 规则只有一处 ✓。
+        await closeTabBeforeClose(value.document, syncStatusOf(context, value.document.revision), {
+          // **问一句** ✓ ⇒ ⇒ **说清关掉会怎样** ✓ ⇒ ⇒ 用户知道自己在答应什么 ✓。
+          confirm: async (reason) =>
+            ports.ask({
+              title: CONFIRM_TEXTS.closeTab.title,
+              description: CLOSE_TAB_TEXTS[reason],
+              subject: undefined,
+              confirmLabel: CONFIRM_TEXTS.closeTab.confirm,
+              cancelLabel: CONFIRM_TEXTS.cancel,
+            }),
+          persist: async (doc) => {
+            // **去抖里那一次不等了** ✓ ⇒ ⇒ 落盘落的是当下这一份 ✓。
+            drafts.drop(doc.id);
+            return persist(doc);
+          },
+          /**
+           * **写回是步骤** ✓ ⇒⇒ 步骤里不调通道 ⇒⇒ ⇒④（§13.3 ✓）
+           *
+           * **顺序由盒子保证** ⇒⇒ 另存为切换之前等它 ⇒⇒ ⇒④（M5-11 ✓）
+           */
+          writeBack: (doc) => writeBackDocument(doc),
+        });
+        // **关得掉** ✓ ⇒ ⇒ **标签页不会再被困住** ✓ ⇒ ⇒ 写不进去也关 ✓（§16 ✓）。
+        if (sessions.activeDocumentId === id) capturePosition();
+        removeSession(id);
       },
-      // **也在飞** ✓ ⇒ ⇒ 另存为切换之前等它 ✓ ⇒ ⇒ **顺序有保证** ✓（M5-11 ✓）。
-      /**
-       * **写回是步骤** ✓ ⇒⇒ 步骤里不调通道 ⇒⇒ ⇒④（§13.3 ✓）
-       *
-       * **关闭整个进通道是 U10d 的事** ⇒⇒ 这一轮它还是从外面进的 ⇒⇒ ⇒④
-       */
-      writeBack: (doc) => writeBackDocument(doc),
-    });
-    // **关得掉** ✓ ⇒ ⇒ **标签页不会再被困住** ✓ ⇒ ⇒ 写不进去也关 ✓（§16 ✓）。
-    if (id === currentDocId) capturePosition();
-    removeSession(id);
+      // **动的是哪一个标签页** ⇒⇒ 关两个标签页不是同一件事 ⇒⇒ ⇒④
+      id,
+    );
+    reportFlowFailure(outcome, 'app-internal-failed');
   };
   useEffect(() => {
     if (currentDoc && !runtime.current) {
@@ -1561,29 +1598,51 @@ export default function App() {
       void reportFailure({category: 'storage-write-failed', detail: String(error), cause: error});
     });
   };
+  /**
+   * **删除** ✓ ⇒⇒ **入口进通道** ✓ ⇒⇒ 步骤是普通的 async 函数 ⇒⇒ ⇒④（§13.3、§13.5 ✓）
+   *
+   * **前提在开始时重判** ⇒⇒ 在盒子里等着的时候那一份可能已经不在库里了 ⇒⇒ ⇒④
+   */
   const deleteFlow = async (id: string) => {
-    const doc = documents.find((value) => value.id === id);
-    if (!doc) return;
-    // **删之前问一句** ✓ ⇒ ⇒ 走应用内的对话框 ✓ ⇒ ⇒ 不靠宿主的 confirm ✓ ⇒ ⇒
-    // 每一处都长一个样 ✓ ⇒ ⇒ 用户知道自己在答应什么 ✓。
-    const confirmed = await confirmPrompt.ask({
-      title: CONFIRM_TEXTS.delete.title,
-      description: CONFIRM_TEXTS.delete.description,
-      subject: doc.meta.title,
-      confirmLabel: CONFIRM_TEXTS.delete.confirm,
-      cancelLabel: CONFIRM_TEXTS.cancel,
-    });
-    if (!confirmed) return;
-    setActionError('');
-    drafts.drop(id);
-    await deleteDocument(id);
-    removeSession(id);
-    workbench.dispatch({type: 'library.removed', id});
-    // **删掉的正是当前打开的那一份 ⇒ ⇒ 工作区不能空着** ✓ ⇒ ⇒ 打开列表里的下一个 ✓。
-    // **还有别的会话开着** ✓ ⇒ ⇒ 落点已经切过去了 ✓ ⇒ ⇒ 这里不用管 ✓。
-    if (sessions.activeDocumentId) return;
-    const next = nextDocumentAfterDeletion(documents, id);
-    if (next) selectDocument(next.id);
+    const outcome = await runFlow(
+      '删除',
+      async (ports) => {
+        /**
+         * **库在调用时读** ⇒⇒ 在盒子里等着的时候库里可能已经变了 ⇒⇒ ⇒④
+         *
+         * **为什么不读渲染里那一份** ⇒⇒ 那是那一刻的 ⇒⇒ ⇒④（§13.4 ✓）
+         */
+        const library = documentList(workbench.getState().library, sessions.openedDocuments());
+        // **前提重判** ⇒⇒ 还在库里才继续 ⇒⇒ ⇒④（§13.5 ✓）
+        const doc = library.find((value) => value.id === id);
+        if (!doc) return;
+        // **删之前问一句** ✓ ⇒ ⇒ 走应用内的对话框 ✓ ⇒ ⇒ 不靠宿主的 confirm ✓ ⇒ ⇒
+        // 每一处都长一个样 ✓ ⇒ ⇒ 用户知道自己在答应什么 ✓。
+        const confirmed = await ports.ask({
+          title: CONFIRM_TEXTS.delete.title,
+          description: CONFIRM_TEXTS.delete.description,
+          subject: doc.meta.title,
+          confirmLabel: CONFIRM_TEXTS.delete.confirm,
+          cancelLabel: CONFIRM_TEXTS.cancel,
+        });
+        if (!confirmed) return;
+        setActionError('');
+        drafts.drop(id);
+        await deleteDocument(id);
+        removeSession(id);
+        workbench.dispatch({type: 'library.removed', id});
+        // **删掉的正是当前打开的那一份 ⇒ ⇒ 工作区不能空着** ✓ ⇒ ⇒ 打开列表里的下一个 ✓。
+        // **还有别的会话开着** ✓ ⇒ ⇒ 落点已经切过去了 ✓ ⇒ ⇒ 这里不用管 ✓。
+        if (sessions.activeDocumentId) return;
+        const next = nextDocumentAfterDeletion(library, id);
+        if (next) selectDocument(next.id);
+      },
+      // **动的是哪一份** ⇒⇒ 删两份不是同一件事 ⇒⇒ ⇒④
+      id,
+    );
+    if (outcome.status === 'failed')
+      setActionError('操作失败，原文档与编辑内容已保留：' + String(outcome.error));
+    reportFlowFailure(outcome, 'storage-write-failed');
   };
 
   const handleScrollToHeading = (headingId: string, line?: number) => {

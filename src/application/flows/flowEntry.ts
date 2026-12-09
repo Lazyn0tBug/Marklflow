@@ -1,4 +1,4 @@
-import type {FlowOutcome, FlowRunner} from './flowRunner';
+import type {FlowOutcome, FlowPorts, FlowRunner} from './flowRunner';
 
 /**
  * **入口那条规矩** ✓ ⇒⇒ 丢弃要告警、等太久要问用户 ⇒⇒ ⇒④
@@ -14,11 +14,13 @@ import type {FlowOutcome, FlowRunner} from './flowRunner';
  */
 
 /**
- * **一次告警要说什么** ✓ ⇒⇒ 界面层照着它渲染 ⇒⇒ ⇒④
+ * **一个对话框要说的话** ✓ ⇒⇒ 界面层照着它渲染 ⇒⇒ ⇒④
+ *
+ * **告警与提问用同一份形状** ✓ ⇒⇒ 两处一份 ⇒⇒ 副本自己会烂 ⇒⇒ ⇒④
  *
  * **为什么在应用层** ⇒⇒ 规矩在应用层 ⇒⇒ 文案跟着规矩走 ⇒⇒ ⇒④
  */
-export interface FlowAlertRequest {
+export interface FlowDialogRequest {
   /** **说的是哪一条命令** ✓ ⇒⇒ ⇒④ */
   readonly title: string;
   /** **为什么没做** ✓ ⇒⇒ ⇒④ */
@@ -42,11 +44,21 @@ export interface FlowAlertPort {
    *
    * **纯告知时也答** ✓ ⇒⇒ 答的是"知道了" ⇒⇒ ⇒④
    */
-  readonly alert: (request: FlowAlertRequest) => Promise<boolean>;
+  readonly alert: (request: FlowDialogRequest) => Promise<boolean>;
 }
 
 /** **一个入口** ✓ ⇒⇒ 跑一条流程、把它这一次的结果说出来 ⇒⇒ ⇒④ */
-export type FlowEntry<Q, A> = (name: string, body: () => Promise<void>) => Promise<FlowOutcome>;
+export type FlowEntry<Q, A> = (
+  name: string,
+  /** **步骤** ✓ ⇒⇒ 要问就问端口 ⇒⇒ ⇒④ */
+  body: (ports: FlowPorts<Q, A>) => Promise<void>,
+  /**
+   * **它动的是哪一样东西** ✓ ⇒⇒ 同名同目标的两条是同一件事 ⇒⇒ ⇒④
+   *
+   * **为什么要有** ⇒⇒ 关两个标签页是同一件事吗 ⇒⇒ 不是 ⇒⇒ ⇒④
+   */
+  target?: string | undefined,
+) => Promise<FlowOutcome>;
 
 /**
  * **装一个入口** ✓ ⇒⇒ 运行器与告警端口是给定的 ⇒⇒ ⇒④
@@ -57,9 +69,9 @@ export function createFlowEntry<Q, A>(
   runner: FlowRunner<Q, A>,
   alert: FlowAlertPort,
 ): FlowEntry<Q, A> {
-  return async (name, body) => {
+  return async (name, body, target) => {
     for (;;) {
-      const outcome = await runner.run({name, run: body});
+      const outcome = await runner.run({name, target, run: body});
       /**
        * **盒子满了 ⇒⇒ 那一条被丢弃** ⇒⇒ **弹窗告诉用户** ⇒⇒ ⇒④
        *

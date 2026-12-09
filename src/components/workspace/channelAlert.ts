@@ -1,5 +1,5 @@
 import {useCallback, useRef, useState} from 'react';
-import type {FlowAlertRequest} from '../../application/flows/flowEntry';
+import type {FlowDialogRequest} from '../../application/flows/flowEntry';
 
 /**
  * **命令盒的告警** ✓ ⇒⇒ 被丢弃的那一条 ⇒⇒ **弹窗告诉用户** ⇒⇒ ⇒④
@@ -18,7 +18,7 @@ import type {FlowAlertRequest} from '../../application/flows/flowEntry';
  *
  * **为什么不在界面层另写一份** ⇒⇒ 那会是一处副本 ⇒⇒ 副本自己会烂 ⇒⇒ ⇒④
  */
-export type ChannelAlertRequest = FlowAlertRequest;
+export type ChannelAlertRequest = FlowDialogRequest;
 
 /** **告警提示器** ✓ ⇒⇒ 界面层用它把"告警"接到弹窗上 ⇒⇒ ⇒④ */
 export interface ChannelAlertPrompt {

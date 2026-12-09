@@ -9,6 +9,11 @@ import {test, expect, type Page} from './fixtures';
  * ⇒⇒ ⇒⇒ 被丢掉的那一条 ⇒⇒ **弹窗告诉用户** ⇒⇒ ⇒④
  */
 
+/** **导入的那份内容** ✓ ⇒⇒ 读得出来、写得进去 ⇒⇒ ⇒④ */
+function source(name: string): string {
+  return `# ${name}\n\nEND_${name}\n`;
+}
+
 async function ready(page: Page): Promise<void> {
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
     timeout: 30000,
@@ -52,4 +57,35 @@ test('撞上了的命令：被丢掉的那一条弹窗告诉用户', async ({pag
   // **知道了 ⇒⇒ 弹窗收走** ⇒⇒ ⇒④
   await page.getByRole('button', {name: '知道了'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('导入在飞时关标签：那条命令进盒子，导入完了才关掉', async ({page}) => {
+  /**
+   * **拖住文件读** ⇒⇒ 导入在飞 ⇒⇒ ⇒④
+   *
+   * **为什么在测试侧拖** ⇒⇒ 导入在网页端几毫秒就完了 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 不拖就撞不上"在飞"那一刻** ⇒⇒ ⇒④
+   */
+  await page.addInitScript(() => {
+    const original = FileReader.prototype.readAsArrayBuffer;
+    FileReader.prototype.readAsArrayBuffer = function (blob: Blob) {
+      setTimeout(() => original.call(this, blob), 1500);
+    };
+  });
+  await page.goto('/');
+  await ready(page);
+  // **导入这一条命令在飞** ⇒⇒ ⇒④
+  await page.setInputFiles('input[type="file"]', {
+    name: '导入的.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(source('导入的'), 'utf8'),
+  });
+  // **关一个标签页 ⇒⇒ 那一条进盒子** ⇒⇒ ⇒④
+  const first = page.getByRole('tab').first();
+  const title = ((await first.textContent()) ?? '').trim();
+  await page.getByRole('button', {name: `关闭 ${title}`, exact: true}).click();
+  // **盒子里那一条看得见** ⇒⇒ ⇒④（§11.5 ✓）
+  await expect(page.getByText('等待中：关闭')).toBeVisible();
+  // **导入完了 ⇒⇒ 盒子里那一条才跑** ⇒⇒ 那个标签页没了 ⇒⇒ ⇒④
+  await expect(page.getByRole('tab', {name: title, exact: true})).toHaveCount(0, {timeout: 15000});
 });

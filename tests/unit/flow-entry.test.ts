@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {it, expect, vi} from 'vitest';
 import {createFlowRunner, type FlowPorts} from '../../src/application/flows/flowRunner';
-import {createFlowEntry, type FlowAlertRequest} from '../../src/application/flows/flowEntry';
+import {createFlowEntry, type FlowDialogRequest} from '../../src/application/flows/flowEntry';
 
 /**
  * **入口那条规矩** ✓ ⇒⇒ 丢弃要告警、等太久要问用户 ⇒⇒ ⇒④
@@ -24,11 +24,11 @@ const ports: FlowPorts<unknown, unknown> = {
 
 /** **一个会记账的告警端口** ✓ ⇒⇒ 问了几次、说了什么 ⇒⇒ ⇒④ */
 function fakeAlert(answer: boolean) {
-  const asked: FlowAlertRequest[] = [];
+  const asked: FlowDialogRequest[] = [];
   return {
     asked,
     port: {
-      alert: async (request: FlowAlertRequest) => {
+      alert: async (request: FlowDialogRequest) => {
         asked.push(request);
         return answer;
       },
@@ -124,6 +124,58 @@ it('盒子满了：纯告知一次就收走，那一条没有跑', async () => {
   await expect(first).resolves.toEqual({status: 'done'});
   await expect(boxed).resolves.toEqual({status: 'done'});
   expect(ran).toEqual(['另存为']);
+});
+
+it('步骤能问端口：问来的答案就是那一步的答案', async () => {
+  const runner = createFlowRunner<{readonly text: string}, string>({
+    ask: async (request) => '答了：' + request.text,
+  });
+  const alert = fakeAlert(true);
+  const entry = createFlowEntry(runner, alert.port);
+  const asked: string[] = [];
+  await entry(
+    '导入',
+    async (ports) => {
+      asked.push(await ports.ask({text: '导入？'}));
+    },
+    'doc-1',
+  );
+  expect(asked).toEqual(['答了：导入？']);
+  expect(alert.asked).toEqual([]);
+});
+
+it('同名同目标：合并成一条；同名不同目标：两条都走', async () => {
+  const runner = createFlowRunner(ports, {waitLimitMs: WAIT_LIMIT_MS});
+  const alert = fakeAlert(true);
+  const entry = createFlowEntry(runner, alert.port);
+  const ran: string[] = [];
+  // **同一份 ⇒⇒ 合并** ⇒⇒ ⇒④
+  const first = entry(
+    '关闭',
+    async () => {
+      ran.push('关闭');
+    },
+    'doc-1',
+  );
+  const merged = entry(
+    '关闭',
+    async () => {
+      ran.push('关闭（不该跑）');
+    },
+    'doc-1',
+  );
+  await expect(merged).resolves.toEqual({status: 'merged'});
+  await expect(first).resolves.toEqual({status: 'done'});
+  // **不同一份 ⇒⇒ 不是同一件事** ⇒⇒ ⇒④
+  const other = entry(
+    '关闭',
+    async () => {
+      ran.push('关闭另一份');
+    },
+    'doc-2',
+  );
+  await expect(other).resolves.toEqual({status: 'done'});
+  expect(ran).toEqual(['关闭', '关闭另一份']);
 });
 
 it('走完了：不问', async () => {
