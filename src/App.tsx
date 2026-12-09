@@ -521,7 +521,6 @@ export default function App() {
     // 工作台起来了 ✓：崩在这一次提交之前的 ⇒ 类别是"起不来" ✓。
     markAppReady();
     let active = true;
-    let unsubscribe = () => {};
     try {
       // **起引擎** ⇒⇒ 壳早就在 ⇒⇒ 这里只起 worker ⇒⇒ 起不来壳仍不在跑 ⇒⇒ ⇒④
       runtime.start();
@@ -571,7 +570,6 @@ export default function App() {
       });
     return () => {
       active = false;
-      unsubscribe();
       runtime.stop();
       drafts.dispose();
     };
