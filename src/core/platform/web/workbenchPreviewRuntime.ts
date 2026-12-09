@@ -29,6 +29,28 @@ export interface PreviewView {
   rendered?: RenderedPreview;
   error?: string;
 }
+/**
+ * **界面上那一份预览视图** ✓ ⇒⇒ **派生** ⇒⇒ ⇒④
+ *
+ * **为什么是派生** ⇒⇒ 视图的主人是运行时 ⇒⇒ 外面只照着它渲染 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 运行时不在 ⇒⇒ 那是"预览引擎起不来" ⇒⇒ 那不是视图里的错误** ⇒⇒ ⇒④（文档状态 D-e ✓）
+ *
+ * **参数** ✓ ⇒⇒ 运行时的那份视图、要看哪一份文档与哪一档、引擎起不来的那句话 ⇒⇒ ⇒④
+ */
+export function derivePreviewView(
+  view: PreviewView,
+  target: {readonly documentId: string; readonly kind: PreviewView['kind']},
+  unavailable?: string | undefined,
+): PreviewView {
+  // **引擎起不来 ⇒⇒ 说清它起不来** ⇒⇒ ⇒④
+  if (unavailable !== undefined)
+    return {documentId: target.documentId, kind: target.kind, state: 'error', error: unavailable};
+  // **不是眼下这一份 ⇒⇒ 那是"还没轮到"** ⇒⇒ ⇒④
+  if (view.documentId !== target.documentId || view.kind !== target.kind)
+    return {documentId: target.documentId, kind: target.kind, state: 'pending'};
+  return view;
+}
+
 /** Production composition: two compute roles, one DOM entry, one complete-artifact cache. */
 export class WorkbenchPreviewRuntime {
   readonly cache = new MemoryPreviewCache();
@@ -156,16 +178,34 @@ export class WorkbenchPreviewRuntime {
         : {}),
     };
     this.taskId = undefined;
-    const result = this.worker.activate(documentId, kind);
-    if (result.unchanged) this.taskId = priorTaskId;
-    if (result.foreground?.status === 'accepted') this.taskId = result.foreground.taskId;
-    if (result.foreground && result.foreground.status !== 'accepted') {
+    try {
+      const result = this.worker.activate(documentId, kind);
+      if (result.unchanged) this.taskId = priorTaskId;
+      if (result.foreground?.status === 'accepted') this.taskId = result.foreground.taskId;
+      if (result.foreground && result.foreground.status !== 'accepted') {
+        this.view = {
+          documentId,
+          kind,
+          state: 'error',
+          error: '预览任务暂不可用：' + result.foreground.status,
+        };
+      }
+    } catch (error) {
+      /**
+       * **激活失败 ⇒⇒ 运行时自己报** ⇒⇒ ⇒④
+       *
+       * **为什么是它报** ⇒⇒ 这个视图是它的 ⇒⇒ ⇒④（文档状态 D-e ✓）
+       * ⇒⇒ ⇒⇒ **⇒⇒ 外面那个写这个视图的人 ⇒⇒ 那是订阅有了写入点** ⇒⇒ ⇒④（`INV-WB-3` ✓）
+       */
       this.view = {
         documentId,
         kind,
         state: 'error',
-        error: '预览任务暂不可用：' + result.foreground.status,
+        error: '预览激活失败：' + String(error),
       };
+      // **不接着结算** ⇒⇒ 结算会把这一条换成"就绪" ⇒⇒ 那就把刚报的那句抹掉了 ⇒⇒ ⇒④
+      for (const listener of this.listeners) listener();
+      return;
     }
     this.refresh();
     for (const listener of this.listeners) listener();

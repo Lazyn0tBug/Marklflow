@@ -112,6 +112,7 @@ import {
 } from './application/workspace/sourceImport';
 import {
   WorkbenchPreviewRuntime,
+  derivePreviewView,
   type PreviewView,
 } from './core/platform/web/workbenchPreviewRuntime';
 import {markdownSha256} from './application/tasks/previewIdentity';
@@ -233,6 +234,13 @@ export default function App() {
     kind: 'preview.flow',
     state: 'pending',
   });
+  /**
+   * **预览引擎起不来** ✓ ⇒⇒ **App 自己那一项** ⇒⇒ ⇒④
+   *
+   * **为什么不是往预览视图里写** ⇒⇒ 那个视图的主人是运行时 ⇒⇒ ⇒④（文档状态 D-e ✓）
+   * ⇒⇒ ⇒⇒ **⇒⇒ 外面写它 ⇒⇒ 订阅就有了写入点** ⇒⇒ ⇒④（`INV-WB-3` ✓）
+   */
+  const [previewUnavailable, setPreviewUnavailable] = useState<string | undefined>(undefined);
   /**
    * **哪两条流程是"导入"** ✓ ⇒⇒ 它们忙 ⇒⇒ 界面说导入忙 ⇒⇒ ⇒④
    *
@@ -507,6 +515,8 @@ export default function App() {
       });
     } catch (error) {
       setActionError('预览启动失败，文档仍可编辑与保存：' + String(error));
+      // **引擎起不来 ⇒⇒ 界面说清它起不来** ⇒⇒ ⇒④
+      setPreviewUnavailable('预览引擎未就绪，请保存文档后重新加载。');
       void reportFailure({category: 'preview-unavailable', detail: String(error), cause: error});
     }
     loadDocuments()
@@ -624,10 +634,11 @@ export default function App() {
    */
   const saveView = saveControlView(bindingState(currentContext), desktop);
   const kind = previewMode === 'a4' ? 'preview.a4' : 'preview.flow';
-  const previewView: PreviewView =
-    preview.documentId === currentDocId && preview.kind === kind
-      ? preview
-      : {documentId: currentDocId, kind, state: 'pending'};
+  const previewView: PreviewView = derivePreviewView(
+    preview,
+    {documentId: currentDocId, kind},
+    previewUnavailable,
+  );
   /**
    * **编辑器当前 md 的内容身份** ✓ ⇒⇒ 全文 SHA-256 ✓ ⇒⇒ ⇒④
    *
@@ -793,22 +804,19 @@ export default function App() {
     reportFlowFailure(outcome, 'app-internal-failed');
   };
   useEffect(() => {
-    if (currentDoc && !runtime.current) {
-      setPreview({
-        documentId: currentDoc.id,
-        kind,
-        state: 'error',
-        error: '预览引擎未就绪，请保存文档后重新加载。',
-      });
-      return;
-    }
-    if (currentDoc && runtime.current) {
-      try {
-        runtime.current.activate(currentDoc.id, kind);
-      } catch (error) {
-        setPreview({documentId: currentDoc.id, kind, state: 'error', error: String(error)});
-      }
-    }
+    /**
+     * **引擎不在 ⇒⇒ 什么都不做** ⇒⇒ ⇒④
+     *
+     * **为什么** ⇒⇒ 那句话由"引擎起不来"那一项说 ⇒⇒ ⇒④（文档状态 D-e ✓）
+     * ⇒⇒ ⇒⇒ **⇒⇒ 这里写它 ⇒⇒ 就是在订阅之外往视图里写** ⇒⇒ ⇒④（`INV-WB-3` ✓）
+     */
+    if (!currentDoc || !runtime.current) return;
+    /**
+     * **激活失败 ⇒⇒ 运行时自己报** ⇒⇒ ⇒④
+     *
+     * **为什么外面不接** ⇒⇒ 那个视图是它的 ⇒⇒ ⇒④（文档状态 D-e ✓）
+     */
+    runtime.current.activate(currentDoc.id, kind);
     /*
      * **视口与显隐关联内容同步** ✓ ⇒⇒ ⇒④
      *

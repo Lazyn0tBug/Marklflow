@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, it, expect, vi} from 'vitest';
+import {afterEach, beforeEach, describe, it, expect, vi} from 'vitest';
 const state = vi.hoisted(() => ({
   starts: [] as {doc: string; kind: string}[],
   renders: [] as string[],
@@ -72,7 +72,11 @@ import type {
 import type {DocumentRecord} from '../../src/core/model/document';
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
-import {WorkbenchPreviewRuntime} from '../../src/core/platform/web/workbenchPreviewRuntime';
+import {
+  WorkbenchPreviewRuntime,
+  derivePreviewView,
+  type PreviewView,
+} from '../../src/core/platform/web/workbenchPreviewRuntime';
 import {request} from './task-fixtures';
 let sequence = 0;
 const flush = async () => {
@@ -165,4 +169,46 @@ it('drops closed-document cache entries and disposes both role instances', async
   runtime.dispose();
   expect(runtime.worker.snapshot().roles.every((role) => role.stopped)).toBe(true);
   expect(runtime.cache.stats().activeReferenceId).toBeUndefined();
+});
+
+it('activation failure is reported by the runtime itself', () => {
+  const {runtime} = setup();
+  const seen: PreviewView[] = [];
+  runtime.subscribe(() => seen.push(runtime.view));
+  /**
+   * **激活一份不在会话里的文档** ⇒⇒ 底下抛错 ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 要一条真的抛错的路 ⇒⇒ ⇒④
+   */
+  runtime.activate('不在会话里', 'preview.flow');
+  // **运行时自己报** ⇒⇒ 视图是它的 ⇒⇒ ⇒④（文档状态 D-e ✓）
+  expect(runtime.view.state).toBe('error');
+  expect(runtime.view.error).toContain('预览激活失败');
+  // **订阅者看得见** ⇒⇒ ⇒④
+  expect(seen.at(-1)?.state).toBe('error');
+});
+
+describe('界面上那一份预览视图', () => {
+  const target = {documentId: 'A', kind: 'preview.flow' as const};
+  it('是运行时的那一份', () => {
+    const view: PreviewView = {documentId: 'A', kind: 'preview.flow', state: 'ready'};
+    expect(derivePreviewView(view, target)).toBe(view);
+  });
+  it('不是眼下这一份 ⇒⇒ 那是"还没轮到"', () => {
+    const view: PreviewView = {documentId: 'B', kind: 'preview.flow', state: 'ready'};
+    expect(derivePreviewView(view, target)).toEqual({
+      documentId: 'A',
+      kind: 'preview.flow',
+      state: 'pending',
+    });
+  });
+  it('引擎起不来 ⇒⇒ 说清它起不来', () => {
+    const view: PreviewView = {documentId: 'A', kind: 'preview.flow', state: 'ready'};
+    expect(derivePreviewView(view, target, '预览引擎未就绪，请保存文档后重新加载。')).toEqual({
+      documentId: 'A',
+      kind: 'preview.flow',
+      state: 'error',
+      error: '预览引擎未就绪，请保存文档后重新加载。',
+    });
+  });
 });
