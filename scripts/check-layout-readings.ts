@@ -123,6 +123,75 @@ function code(source: string): string {
 /**
  * **查一个文件** ⇒⇒ 不在管辖范围或已登记例外的返回空 ⇒⇒ 否则每条违规一行（行号 ＋ 为什么）⇒⇒ ⇒④
  */
+/**
+ * **App 的形状** ✓ ⇒⇒ 状态与 ref 各有名字、有归属 ⇒⇒ ⇒④
+ *
+ * **为什么要有这道门** ⇒⇒ "App 的 useState 只存界面局部"、""不持有业务 ref" ⇒⇒
+ * ⇒⇒ 那两条不写成可检查的形式，就只是一句愿望 ⇒⇒ ⇒④（工作台模型 §14.3 ✓）
+ *
+ * **名单只住在脚本里** ⇒⇒ 文档那一份是抄给人看的 ⇒⇒ 抄本会烂 ⇒⇒ ⇒④
+ *
+ * **不许什么** ⇒⇒ 两张名单 ⇒⇒ 多一个名字就红 ⇒⇒ ⇒④
+ */
+export const appStateNames: readonly string[] = [
+  'actionError',
+  'exportModalOpen',
+  'importResultBatch',
+  'messageGalleryOpen',
+  'previewUnavailable',
+  'roadmapModalOpen',
+  'runtime',
+];
+
+/**
+ * **App 允许留着的 ref** ✓ ⇒⇒ 两类：协作对象与视图把手 ⇒⇒ ⇒④
+ *
+ * **每一类都写着为什么** ⇒⇒ 新增一个 ref 要说清它属于哪一类 ⇒⇒ ⇒④
+ */
+export const appRefNames: readonly string[] = [
+  // **协作对象** ⇒⇒ 装配出来的、不含界面状态的那种 ⇒⇒ ⇒④
+  'contexts',
+  'drafts',
+  'flowRunner',
+  'importServices',
+  'paneObservation',
+  'sessions',
+  'sourceBytes',
+  'workbench',
+  'writeBack',
+  // **端口的当前那一份** ⇒⇒ 装的是平台那半边、调用时读 ⇒⇒ ⇒④
+  'diskPorts',
+  // **视图把手** ⇒⇒ DOM 节点与预览读数 ⇒⇒ ⇒④
+  'editorHandleRef',
+  'editorTextareaRef',
+  'exportButtonRef',
+  'messageRegionRef',
+  'previewContainerRef',
+  'previewHandleRef',
+];
+
+/**
+ * **查 App 的形状** ✓ ⇒⇒ 状态与 ref 的名字都要在名单里 ⇒⇒ ⇒④
+ */
+export function checkAppShape(path: string, source: string): string[] {
+  if (path.replaceAll('\\', '/') !== 'src/App.tsx') return [];
+  const failures: string[] = [];
+  const lines = code(source).split('\n');
+  lines.forEach((line, index) => {
+    const state = line.match(/const \[([^\s,\]]+)\s*,/)?.[1];
+    if (state !== undefined && !appStateNames.includes(state))
+      failures.push(
+        `src/App.tsx:${index + 1} 状态多了一个名字「${state}」：App 的 useState 只存界面局部的状态（工作台模型 §14.3 ✓）`,
+      );
+    const ref = line.match(/const ([^\s=]+) = useRef/)?.[1];
+    if (ref !== undefined && !appRefNames.includes(ref))
+      failures.push(
+        `src/App.tsx:${index + 1} ref 多了一个名字「${ref}」：ref 只许是协作对象、视图把手或端口的当前那一份（工作台模型 §14.3 ✓）`,
+      );
+  });
+  return failures;
+}
+
 export function checkLayoutReadings(path: string, source: string): string[] {
   const portable = path.replaceAll('\\', '/');
   if (!governed(portable) || layoutReadingExceptions.some((entry) => entry.file === portable))
@@ -145,8 +214,11 @@ async function inspect(directory: string): Promise<string[]> {
   for (const entry of await readdir(directory, {withFileTypes: true})) {
     const path = directory + '/' + entry.name;
     if (entry.isDirectory()) failures.push(...(await inspect(path)));
-    else if (/\.(?:ts|tsx)$/i.test(entry.name))
-      failures.push(...checkLayoutReadings(path, await readFile(path, 'utf8')));
+    else if (/\.(?:ts|tsx)$/i.test(entry.name)) {
+      const source = await readFile(path, 'utf8');
+      failures.push(...checkLayoutReadings(path, source));
+      failures.push(...checkAppShape(path, source));
+    }
   }
   return failures;
 }
