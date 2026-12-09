@@ -51,16 +51,41 @@ export function derivePreviewView(
   return view;
 }
 
-/** Production composition: two compute roles, one DOM entry, one complete-artifact cache. */
+/**
+ * **预览运行时** ⇒⇒ 一个从第一帧就在的壳 ⇒⇒ 引擎（两个 worker）由它起停 ⇒⇒ ⇒④（工作台模型 §14.3）
+ *
+ * **为什么是壳** ⇒⇒ 原来构造即建 worker ⇒⇒ worker 要在清理时释放、要经得起 StrictMode 挂两次 ⇒⇒
+ * 所以只能在挂载 effect 里 `new` ⇒⇒ 对象的**存在**跟着 worker 的生命周期走 ⇒⇒ App 只好把它放进 state 才订得上 ⇒⇒ ⇒④
+ * ⇒⇒ 拆开之后 ⇒⇒ 壳（订阅、视图、缓存）从第一帧就在 ⇒⇒ 引擎 `start()`／`stop()` ⇒⇒ App 用 ref 持有它 ⇒⇒ ⇒④
+ *
+ * **有什么** ⇒⇒ 视图、订阅者、产物缓存、渲染配置版本 ⇒⇒ 跨起停都在 ⇒⇒ 引擎每次 `start()` 新建一代 ⇒⇒ ⇒④
+ * ⇒⇒ 内层 `MarkdownWorkerRuntime` 停掉即不能复用（`dispose` 是终态）⇒⇒ 所以不复用、换新的 ⇒⇒ ⇒④
+ *
+ * **必须成立** ⇒⇒ 没在跑时 `activate`、`clear` 什么也不做、不抛错 ⇒⇒ 那句"引擎起不来"归 App（§13.7 ②，D-e）⇒⇒ ⇒④
+ * ⇒⇒ 停掉的那一代晚到的结算不改视图 ⇒⇒ `refresh` 只读当前这一代 ⇒⇒ 不需要另记"第几代" ⇒⇒ ⇒④
+ *
+ * **不归它管** ⇒⇒ 什么时候起停（App 的挂载 effect）⇒⇒ 起不来怎么说（App 的 `previewUnavailable`）⇒⇒ ⇒④
+ */
 export class WorkbenchPreviewRuntime {
   readonly cache = new MemoryPreviewCache();
-  readonly worker: MarkdownWorkerRuntime;
+  private engine: MarkdownWorkerRuntime | undefined;
   private configs = new Map<string, RenderConfigVersion>();
   private listeners = new Set<() => void>();
   private taskId: string | undefined;
-  private disposed = false;
   view: PreviewView = {documentId: '', kind: 'preview.flow', state: 'pending'};
-  constructor(sessions: DocumentSessions) {
+  constructor(private readonly sessions: DocumentSessions) {}
+  /** **当前这一代引擎** ⇒⇒ 没在跑时为空 ⇒⇒ 只给诊断与单测看 ⇒⇒ */
+  get worker(): MarkdownWorkerRuntime | undefined {
+    return this.engine;
+  }
+  get running(): boolean {
+    return this.engine !== undefined;
+  }
+  /**
+   * **起引擎** ⇒⇒ 已在跑就不动 ⇒⇒ 建 worker 失败就抛错、壳仍不在跑 ⇒⇒ ⇒④
+   */
+  start(): void {
+    if (this.engine) return;
     const version = (doc: DocumentRecord) => {
       const config = {
         renderer: 1,
@@ -75,8 +100,8 @@ export class WorkbenchPreviewRuntime {
       }
       return value.update(config);
     };
-    this.worker = new MarkdownWorkerRuntime(
-      sessions,
+    this.engine = new MarkdownWorkerRuntime(
+      this.sessions,
       {
         now: () => performance.now(),
         schedule: (ms, callback) => {
@@ -88,6 +113,7 @@ export class WorkbenchPreviewRuntime {
       this.cache,
       {
         validateArtifact: validateRenderedPreview,
+        // **晚到的结算无害** ⇒⇒ `refresh` 只读当前这一代的状态 ⇒⇒ 停掉的那一代来敲一下，也只是多读一次 ⇒⇒
         changed: () => this.refresh(),
         prepareDom: async (claim, artifact, signal) => {
           validateMarkdownWorkerArtifact(claim.work.submission, artifact);
@@ -122,8 +148,9 @@ export class WorkbenchPreviewRuntime {
     };
   }
   private refresh(): void {
-    if (this.disposed) return;
-    const reference = this.worker.coordinator.currentPreviewReference();
+    const engine = this.engine;
+    if (!engine) return;
+    const reference = engine.coordinator.currentPreviewReference();
     if (
       reference &&
       reference.key.documentId === this.view.documentId &&
@@ -141,9 +168,7 @@ export class WorkbenchPreviewRuntime {
         rendered: renderedPreviewSchema.parse(JSON.parse(cached.artifact.content)),
       };
     } else {
-      const status = this.taskId
-        ? this.worker.coordinator.scheduler.status(this.taskId)
-        : undefined;
+      const status = this.taskId ? engine.coordinator.scheduler.status(this.taskId) : undefined;
       if (status?.state !== 'failed') return;
       this.view = {
         documentId: this.view.documentId,
@@ -155,6 +180,9 @@ export class WorkbenchPreviewRuntime {
     for (const listener of this.listeners) listener();
   }
   activate(documentId: string, kind: PreviewCacheKey['previewKind']): void {
+    // **没在跑 ⇒⇒ 什么也不做** ⇒⇒ 那句"引擎起不来"归 App ⇒⇒ 这里写它就是往视图里写（D-e）⇒⇒
+    const engine = this.engine;
+    if (!engine) return;
     const priorTaskId = this.taskId;
     /*
      * **同一份文档的同一档 ⇒ ⇒ 保留上次可展示画面** ✓ ⇒ ⇒ ⇒④
@@ -179,7 +207,7 @@ export class WorkbenchPreviewRuntime {
     };
     this.taskId = undefined;
     try {
-      const result = this.worker.activate(documentId, kind);
+      const result = engine.activate(documentId, kind);
       if (result.unchanged) this.taskId = priorTaskId;
       if (result.foreground?.status === 'accepted') this.taskId = result.foreground.taskId;
       if (result.foreground && result.foreground.status !== 'accepted') {
@@ -211,8 +239,10 @@ export class WorkbenchPreviewRuntime {
     for (const listener of this.listeners) listener();
   }
   clear(): void {
-    this.worker.coordinator.scheduler.cancelAll();
-    this.worker.coordinator.releasePreviewReference();
+    const engine = this.engine;
+    if (!engine) return;
+    engine.coordinator.scheduler.cancelAll();
+    engine.coordinator.releasePreviewReference();
     this.view = {documentId: '', kind: 'preview.flow', state: 'pending'};
     this.taskId = undefined;
   }
@@ -220,9 +250,15 @@ export class WorkbenchPreviewRuntime {
     this.cache.invalidate(documentId);
     this.configs.delete(documentId);
   }
-  dispose(): void {
-    this.disposed = true;
-    this.listeners.clear();
-    this.worker.dispose();
+  /**
+   * **停引擎** ⇒⇒ 释放这一代 worker ⇒⇒ 之后可以再 `start()`（StrictMode 挂两次）⇒⇒ ⇒④
+   * ⇒⇒ 订阅者留着 ⇒⇒ 订阅归 React 的 `useSyncExternalStore` 自己退 ⇒⇒ ⇒④
+   */
+  stop(): void {
+    const engine = this.engine;
+    if (!engine) return;
+    this.engine = undefined;
+    this.taskId = undefined;
+    engine.dispose();
   }
 }

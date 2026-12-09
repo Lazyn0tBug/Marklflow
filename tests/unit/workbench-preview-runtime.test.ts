@@ -88,6 +88,7 @@ function setup() {
   sessions.open({...request('a', 'A').document, markdown: '# A'});
   sessions.open({...request('b', 'B').document, markdown: '# B'});
   runtime = new WorkbenchPreviewRuntime(sessions);
+  runtime.start();
   return {sessions, runtime};
 }
 beforeEach(() => {
@@ -95,7 +96,7 @@ beforeEach(() => {
   state.renders = [];
   state.hold = undefined;
 });
-afterEach(() => runtime?.dispose());
+afterEach(() => runtime?.stop());
 it('restores a complete active cache pointer without another compute or DOM generation', async () => {
   const {runtime} = setup();
   runtime.activate('A', 'preview.flow');
@@ -166,8 +167,10 @@ it('drops closed-document cache entries and disposes both role instances', async
   runtime.forget('A');
   runtime.activate('B', 'preview.flow');
   expect(runtime.cache.stats().validEntries).toBe(1);
-  runtime.dispose();
-  expect(runtime.worker.snapshot().roles.every((role) => role.stopped)).toBe(true);
+  const worker = runtime.worker!;
+  runtime.stop();
+  expect(worker.snapshot().roles.every((role) => role.stopped)).toBe(true);
+  expect(runtime.running).toBe(false);
   expect(runtime.cache.stats().activeReferenceId).toBeUndefined();
 });
 
@@ -186,6 +189,60 @@ it('activation failure is reported by the runtime itself', () => {
   expect(runtime.view.error).toContain('预览激活失败');
   // **订阅者看得见** ⇒⇒ ⇒④
   expect(seen.at(-1)?.state).toBe('error');
+});
+
+/**
+ * **壳与引擎** ⇒⇒ 壳从第一帧就在 ⇒⇒ 引擎 `start()`／`stop()` ⇒⇒ ⇒④（工作台模型 §14.3）
+ */
+describe('预览运行时是个壳', () => {
+  it('构造不起引擎 ⇒⇒ 订阅与视图首帧就有', () => {
+    const sessions = new DocumentSessions();
+    const shell = new WorkbenchPreviewRuntime(sessions);
+    expect(shell.running).toBe(false);
+    expect(shell.worker).toBeUndefined();
+    expect(shell.view.state).toBe('pending');
+    const off = shell.subscribe(() => {});
+    off();
+  });
+  it('起、停、再起 ⇒⇒ 再起是新的一代引擎（StrictMode 挂两次）', async () => {
+    const {runtime} = setup();
+    const first = runtime.worker!;
+    runtime.stop();
+    expect(first.snapshot().disposed).toBe(true);
+    runtime.start();
+    const second = runtime.worker!;
+    expect(second).not.toBe(first);
+    expect(second.snapshot().disposed).toBe(false);
+    runtime.activate('A', 'preview.flow');
+    await flush();
+    expect(runtime.view.state).toBe('ready');
+  });
+  it('没在跑 ⇒⇒ 激活与清空什么也不做、不抛错 ⇒⇒ 视图不被写', () => {
+    const sessions = new DocumentSessions();
+    sessions.open({...request('a', 'A').document, markdown: '# A'});
+    const shell = new WorkbenchPreviewRuntime(sessions);
+    const before = shell.view;
+    const seen: PreviewView[] = [];
+    shell.subscribe(() => seen.push(shell.view));
+    expect(() => shell.activate('A', 'preview.flow')).not.toThrow();
+    expect(() => shell.clear()).not.toThrow();
+    expect(shell.view).toBe(before);
+    expect(seen).toEqual([]);
+  });
+  it('停掉的那一代晚到的结算不改视图', async () => {
+    const {runtime} = setup();
+    const hold = {source: '# A', finish: () => {}};
+    state.hold = hold;
+    runtime.activate('A', 'preview.flow');
+    await flush();
+    const pending = runtime.view;
+    expect(pending.state).toBe('pending');
+    runtime.stop();
+    runtime.start();
+    hold.finish();
+    await flush();
+    expect(runtime.view).toBe(pending);
+  });
 });
 
 describe('界面上那一份预览视图', () => {

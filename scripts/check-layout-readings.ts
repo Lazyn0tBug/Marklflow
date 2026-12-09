@@ -140,7 +140,6 @@ export const appStateNames: readonly string[] = [
   'messageGalleryOpen',
   'previewUnavailable',
   'roadmapModalOpen',
-  'runtime',
 ];
 
 /**
@@ -155,12 +154,12 @@ export const appRefNames: readonly string[] = [
   'flowRunner',
   'importServices',
   'paneObservation',
+  // 预览运行时是个壳 ⇒⇒ 首帧就在 ⇒⇒ 引擎由它起停（工作台模型 §14.3）
+  'runtime',
   'sessions',
   'sourceBytes',
   'workbench',
   'writeBack',
-  // **端口的当前那一份** ⇒⇒ 装的是平台那半边、调用时读 ⇒⇒ ⇒④
-  'diskPorts',
   // **视图把手** ⇒⇒ DOM 节点与预览读数 ⇒⇒ ⇒④
   'editorHandleRef',
   'editorTextareaRef',
@@ -186,7 +185,7 @@ export function checkAppShape(path: string, source: string): string[] {
     const ref = line.match(/const ([^\s=]+) = useRef/)?.[1];
     if (ref !== undefined && !appRefNames.includes(ref))
       failures.push(
-        `src/App.tsx:${index + 1} ref 多了一个名字「${ref}」：ref 只许是协作对象、视图把手或端口的当前那一份（工作台模型 §14.3 ✓）`,
+        `src/App.tsx:${index + 1} ref 多了一个名字「${ref}」：ref 只许是协作对象或视图把手（工作台模型 §14.3 ✓）`,
       );
   });
   return failures;

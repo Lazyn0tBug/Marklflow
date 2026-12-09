@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect, it} from 'vitest';
-import {checkLayoutReadings, domMethods} from '../../scripts/check-layout-readings';
+import {checkAppShape, checkLayoutReadings, domMethods} from '../../scripts/check-layout-readings';
 
 /**
  * **上层不许自己量版面**（测量层 §6 L4，`INV-WB-10`）⇒⇒ 这里核的是**规则本身**（喂合成的源码串）⇒⇒
@@ -92,4 +92,27 @@ it('reports the line and the reason', () => {
   const [failure] = checkLayoutReadings('src/App.tsx', 'const a = 1;\nconst t = view.scrollTop;');
   expect(failure).toContain('src/App.tsx:2');
   expect(failure).toContain('INV-WB-10');
+});
+
+/**
+ * **App 的形状**（工作台模型 §14.3）⇒⇒ 状态与 ref 的名字都要在名单里 ⇒⇒ ⇒④
+ */
+it('App 的状态与 ref 只许名单里的名字', () => {
+  expect(
+    checkAppShape('src/App.tsx', "const [actionError, setActionError] = useState('');"),
+  ).toEqual([]);
+  expect(
+    checkAppShape(
+      'src/App.tsx',
+      'const runtime = useRef(new WorkbenchPreviewRuntime(sessions)).current;',
+    ),
+  ).toEqual([]);
+  // **运行时不再是状态** ⇒⇒ 它是协作对象 ⇒⇒
+  expect(checkAppShape('src/App.tsx', 'const [runtime, setRuntime] = useState(null);')).not.toEqual(
+    [],
+  );
+  // **端口的当前那一份没有了** ⇒⇒ 派生自容器、调用时读 ⇒⇒
+  expect(checkAppShape('src/App.tsx', 'const diskPorts = useRef(webDiskPorts);')).not.toEqual([]);
+  // **别的文件不管** ⇒⇒
+  expect(checkAppShape('src/components/Foo.tsx', 'const [x, setX] = useState(0);')).toEqual([]);
 });

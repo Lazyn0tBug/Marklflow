@@ -110,7 +110,6 @@ import {bindingState, saveControlView} from './application/workspace/saveControl
 import {syncFeedback} from './application/workspace/syncFeedback';
 import {isSaveShortcut} from './application/workspace/saveShortcut';
 import {closeTabBeforeClose} from './application/workspace/closeTab';
-import type {DiskPorts} from './application/workspace/diskPorts';
 import {
   importResultsAutoHide,
   type ImportItemResult,
@@ -138,13 +137,6 @@ import {usePositionEvents} from './presentation/workbench/usePositionEvents';
 import {admitSync} from './application/sync/admission';
 import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {useInputGate} from './presentation/workbench/useInputGate';
-
-/** **还没有运行时时的那一份视图** ✓ ⇒⇒ 稳定的 ⇒⇒ 快照不能每次都换 ⇒⇒ ⇒④ */
-const EMPTY_PREVIEW_VIEW: PreviewView = {
-  documentId: '',
-  kind: 'preview.flow',
-  state: 'pending',
-};
 
 export default function App() {
   const [actionError, setActionError] = useState('');
@@ -175,13 +167,6 @@ export default function App() {
    * **打开与绑定是同一件事** ✓ ⇒ ⇒ 规则在应用层 ✓ ⇒ ⇒ 这里只是把它接起来 ✓。
    * **端口的回调都稳** ✓ ⇒ ⇒ 这个对象建一次就够 ✓ ⇒ ⇒ 批次的状态不丢 ✓。
    */
-  /*
-   * **平台给的那一半** ✓ ⇒ ⇒ **两端各一套** ✓ ⇒ ⇒ 差异落在实现上 ✓ ⇒ ⇒ 调用点不分叉 ✓（§6.5 ✓）。
-   *
-   * **放在 ref 里** ✓ ⇒ ⇒ **桌面端判定晚到一步也不影响** ✓ ⇒ ⇒ 服务那一份不用重建 ✓
-   * ⇒ ⇒ **同目标串行那把队不丢** ✓。
-   */
-  const diskPorts = useRef<DiskPorts>(webDiskPorts);
   /*
    * **冲突那一次提问** ✓ ⇒ ⇒ 问的那一方持有它 ✓ ⇒ ⇒ 上下文里不留"待用户决定" ✓（§4.1 ✓）。
    */
@@ -234,12 +219,12 @@ export default function App() {
    */
   const tabs = useMemo(() => sessions.documentIds, [sessionVersion, sessions]);
   /**
-   * **预览运行时** ✓ ⇒⇒ **状态里那一份** ⇒⇒ ⇒④
+   * **预览运行时** ✓ ⇒⇒ **协作对象，从第一帧就在** ⇒⇒ ⇒④（工作台模型 §14.3）
    *
-   * **为什么在状态里** ⇒⇒ 订阅要在它起来之前就订上 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 放在 ref 里 ⇒⇒ 首帧订不到它** ⇒⇒ ⇒④
+   * **为什么能放 ref** ⇒⇒ 它是个壳 ⇒⇒ 构造不建 worker ⇒⇒ 订阅与视图首帧就有 ⇒⇒ ⇒④
+   * ⇒⇒ 引擎在挂载 effect 里 `start()`、清理时 `stop()` ⇒⇒ 对象的存在不再跟着 worker 的生命周期走 ⇒⇒ ⇒④
    */
-  const [runtime, setRuntime] = useState<WorkbenchPreviewRuntime | null>(null);
+  const runtime = useRef(new WorkbenchPreviewRuntime(sessions)).current;
   /**
    * **界面上那一份预览视图** ✓ ⇒⇒ **直接读运行时那一份** ⇒⇒ ⇒④
    *
@@ -247,11 +232,8 @@ export default function App() {
    * ⇒⇒ ⇒⇒ **⇒⇒ 运行时换了视图 ⇒⇒ 这边跟着换** ⇒⇒ ⇒④
    */
   const preview: PreviewView = useSyncExternalStore(
-    useCallback(
-      (listener: () => void) => (runtime ? runtime.subscribe(listener) : () => {}),
-      [runtime],
-    ),
-    useCallback(() => runtime?.view ?? EMPTY_PREVIEW_VIEW, [runtime]),
+    useCallback((listener: () => void) => runtime.subscribe(listener), [runtime]),
+    () => runtime.view,
   );
   /**
    * **预览引擎起不来** ✓ ⇒⇒ **App 自己那一项** ⇒⇒ ⇒④
@@ -361,7 +343,11 @@ export default function App() {
   const writeBack = useRef(
     createWriteBackServices({
       contexts,
-      diskPorts: () => diskPorts.current,
+      /**
+       * **端口调用时选** ⇒⇒ 派生自容器的运行环境 ⇒⇒ 不留 ref ⇒⇒ ⇒④（工作台模型 §13.4、§14.3）
+       * ⇒⇒ 运行环境测得之前读到的是 `false` ⇒⇒ 选网页那套 ⇒⇒ 与原来 ref 的初值一样 ⇒⇒
+       */
+      diskPorts: () => (workbench.getState().startup.desktop ? nativeDiskPorts : webDiskPorts),
       decide: (request) => conflict.ask(request),
       askGate: async (reason) =>
         confirmPrompt.ask({
@@ -404,9 +390,6 @@ export default function App() {
   const storageWarnings = startup.warnings;
   const recoveryCount = startup.recoveryCount;
   const loadError = startup.error ?? '';
-  useEffect(() => {
-    diskPorts.current = desktop ? nativeDiskPorts : webDiskPorts;
-  }, [desktop]);
   /**
    * **面板读数** ✓ ⇒⇒ 窄不窄与面板几何 ⇒⇒ ⇒④
    *
@@ -538,12 +521,10 @@ export default function App() {
     // 工作台起来了 ✓：崩在这一次提交之前的 ⇒ 类别是"起不来" ✓。
     markAppReady();
     let active = true;
-    let pipeline: WorkbenchPreviewRuntime | undefined;
     let unsubscribe = () => {};
     try {
-      pipeline = new WorkbenchPreviewRuntime(sessions);
-      // **记在状态里 ⇒⇒ 订阅才订得上** ⇒⇒ ⇒④
-      setRuntime(pipeline);
+      // **起引擎** ⇒⇒ 壳早就在 ⇒⇒ 这里只起 worker ⇒⇒ 起不来壳仍不在跑 ⇒⇒ ⇒④
+      runtime.start();
     } catch (error) {
       setActionError('预览启动失败，文档仍可编辑与保存：' + String(error));
       // **引擎起不来 ⇒⇒ 界面说清它起不来** ⇒⇒ ⇒④
@@ -591,8 +572,7 @@ export default function App() {
     return () => {
       active = false;
       unsubscribe();
-      pipeline?.dispose();
-      setRuntime(null);
+      runtime.stop();
       drafts.dispose();
     };
   }, []);
@@ -794,9 +774,9 @@ export default function App() {
   const removeSession = (id: string) => {
     const active = sessions.activeDocumentId === id;
     if (sessions.documentIds.includes(id)) sessions.close(id, true);
-    runtime?.forget(id);
+    runtime.forget(id);
     workbench.dispatch({type: 'mode.dropped', id});
-    if (!sessions.documentIds.length) runtime?.clear();
+    if (!sessions.documentIds.length) runtime.clear();
     /*
      * **关掉标签页 ⇒ ⇒ 句柄放掉** ✓ ⇒ ⇒ 绑定不留着 ✓ ⇒ ⇒ 原生侧不留可用的凭据 ✓（M4-8 ✓）。
      * **没有绑定的文档** ⇒ ⇒ 没有句柄可放 ✓ ⇒ ⇒ 这一步是空的 ✓。
@@ -850,12 +830,12 @@ export default function App() {
   };
   useEffect(() => {
     /**
-     * **引擎不在 ⇒⇒ 什么都不做** ⇒⇒ ⇒④
+     * **引擎不在 ⇒⇒ 运行时自己什么都不做** ⇒⇒ 那句话由"引擎起不来"那一项说 ⇒⇒ ⇒④（文档状态 D-e ✓）
      *
-     * **为什么** ⇒⇒ 那句话由"引擎起不来"那一项说 ⇒⇒ ⇒④（文档状态 D-e ✓）
-     * ⇒⇒ ⇒⇒ **⇒⇒ 这里写它 ⇒⇒ 就是在订阅之外往视图里写** ⇒⇒ ⇒④（`INV-WB-3` ✓）
+     * **依赖一个顺序** ⇒⇒ 挂载 effect（`runtime.start()`）声明在这条之前 ⇒⇒ 同一次提交里先跑 ⇒⇒ ⇒④
+     * ⇒⇒ StrictMode 也是先清完再按声明顺序重跑 ⇒⇒ 所以激活不会早于起引擎 ⇒⇒ 这是 React 保证的顺序 ⇒⇒ ⇒④
      */
-    if (!currentDoc || !runtime) return;
+    if (!currentDoc) return;
     /**
      * **激活失败 ⇒⇒ 运行时自己报** ⇒⇒ ⇒④
      *
@@ -875,6 +855,7 @@ export default function App() {
     currentDocId,
     currentDoc?.revision,
     kind,
+    // **壳是稳的** ⇒⇒ 列在这里只为依赖写全 ⇒⇒ 它不会变 ⇒⇒
     runtime,
     tabs.join('|'),
     // **视口与显隐** ✓ ⇒⇒ 它们改变内容同步要重做的理由 ✓ ⇒⇒ ⇒④
