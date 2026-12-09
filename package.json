@@ -41,6 +41,7 @@
     "check:layout-readings": "bun scripts/check-layout-readings.ts",
     "test:e2e:probe": "playwright test tests/e2e/message-region.spec.ts tests/e2e/message-lifecycle.spec.ts --repeat-each=6",
     "test:e2e:probe:full": "playwright test",
+    "test:e2e:channel": "bun run --bun build && playwright test tests/e2e/command-channel.spec.ts",
     "test:e2e:drafts": "bun run --bun build && playwright test tests/e2e/workbench-tabs.spec.ts tests/e2e/save-control.spec.ts tests/e2e/web-unified-save.spec.ts tests/e2e/source-import.spec.ts"
   },
   "dependencies": {

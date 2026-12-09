@@ -1,0 +1,55 @@
+import {test, expect, type Page} from './fixtures';
+
+/**
+ * **命令盒** ✓ ⇒⇒ 长度为一 ⇒⇒ 其余的丢掉并告警 ⇒⇒ ⇒④
+ *
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2、§13.2 ⇒⇒ ⇒④
+ *
+ * **它要回答什么** ⇒⇒ 撞上了的命令 ⇒⇒ **进盒子**还是**被丢掉** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 被丢掉的那一条 ⇒⇒ **弹窗告诉用户** ⇒⇒ ⇒④
+ */
+
+async function ready(page: Page): Promise<void> {
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
+    timeout: 30000,
+  });
+}
+
+test('撞上了的命令：被丢掉的那一条弹窗告诉用户', async ({page}) => {
+  await page.goto('/');
+  await ready(page);
+  /**
+   * **同一个任务里下三条不同的命令** ⇒⇒ 第一条在跑、第二条进盒子、第三条被丢 ⇒⇒ ⇒④
+   *
+   * **为什么必须在同一个任务里** ⇒⇒ 那三步之间没有别的任务插进来 ⇒⇒
+   * ⇒⇒ 流程的收尾要等微任务 ⇒⇒ 盒子不会在中途被腾空 ⇒⇒ ⇒④
+   */
+  await page.evaluate(() => {
+    // **① 新建** ⇒⇒ 占着盒子 ⇒⇒ ⇒④
+    document.querySelector<HTMLElement>('[title="创建新空白 Markdown 文档"]')?.click();
+    // **② `Ctrl+S`** ⇒⇒ 进盒子 ⇒⇒ ⇒④
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 's', ctrlKey: true, bubbles: true, cancelable: true}),
+    );
+    /**
+     * **抬起那一下也得发** ⇒⇒ 输入门限按"按着的键"记状态 ⇒⇒ ⇒④
+     * ⇒⇒ 不发抬起 ⇒⇒ 后面的点击就是"两路输入同时在进行" ⇒⇒ 那是另一条规则的弹窗 ⇒⇒ ⇒④
+     */
+    document.dispatchEvent(
+      new KeyboardEvent('keyup', {key: 's', ctrlKey: true, bubbles: true, cancelable: true}),
+    );
+    // **③ 导入** ⇒⇒ 盒子满了 ⇒⇒ 这一条被丢掉 ⇒⇒ ⇒④
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['# 导入的\n'], '导入的.md', {type: 'text/markdown'}));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+  // **被丢掉的那一条 ⇒⇒ 弹窗告诉用户** ⇒⇒ ⇒④
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByText('导入没有执行')).toBeVisible();
+  // **知道了 ⇒⇒ 弹窗收走** ⇒⇒ ⇒④
+  await page.getByRole('button', {name: '知道了'}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
