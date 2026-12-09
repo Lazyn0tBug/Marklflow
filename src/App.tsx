@@ -1847,31 +1847,33 @@ export default function App() {
     />
   );
 
-  if (!currentDoc)
-    return (
-      <div className="h-screen flex flex-col bg-neutral-950 text-neutral-300">
-        {waitingNotice}
-        {recoveryNotice}
-        {messageRegion}
-        {startup.status !== 'loading' ? (
-          <div className="flex flex-1 min-h-0">
-            {sidebar}
-            <main className="flex-1 flex flex-col items-center justify-center gap-4">
-              <p>选择文档以打开标签页，或新建文档。</p>
-              <Button variant="primary" size="md" onClick={handleCreateDoc}>
-                新建独立文档
-              </Button>
-            </main>
-          </div>
-        ) : (
-          <p role="status">正在初始化 MarkFlow 墨流工作台...</p>
-        )}
-      </div>
-    );
+  /**
+   * **没有打开的文档时的那一屏** ✓ ⇒⇒ ⇒④
+   */
+  const emptyWorkspace = (
+    <div className="h-screen flex flex-col bg-neutral-950 text-neutral-300">
+      {waitingNotice}
+      {recoveryNotice}
+      {messageRegion}
+      {startup.status !== 'loading' ? (
+        <div className="flex flex-1 min-h-0">
+          {sidebar}
+          <main className="flex-1 flex flex-col items-center justify-center gap-4">
+            <p>选择文档以打开标签页，或新建文档。</p>
+            <Button variant="primary" size="md" onClick={handleCreateDoc}>
+              新建独立文档
+            </Button>
+          </main>
+        </div>
+      ) : (
+        <p role="status">正在初始化 MarkFlow 墨流工作台...</p>
+      )}
+    </div>
+  );
 
-  const lines = currentDoc.markdown.split('\n');
-  const charCount = currentDoc.markdown.length;
-  const wordCount = currentDoc.markdown.trim().split(/\s+/).filter(Boolean).length;
+  const lines = (currentDoc?.markdown ?? '').split('\n');
+  const charCount = currentDoc?.markdown.length ?? 0;
+  const wordCount = (currentDoc?.markdown ?? '').trim().split(/\s+/).filter(Boolean).length;
   const lineCount = lines.length;
 
   const tabBar = (
@@ -1889,7 +1891,7 @@ export default function App() {
   );
 
   // `color-scheme` 让原生控件与消息模块的明暗跟着应用的开关走 ✓（设计 §5 ✓）。
-  return (
+  return currentDoc ? (
     <div
       className={`isolate h-screen w-screen flex flex-col overflow-hidden ${isDark ? 'dark bg-neutral-950' : 'bg-neutral-100'}`}
       inert={exportModalOpen || undefined}
@@ -2166,5 +2168,7 @@ export default function App() {
         currentDoc={currentDoc}
       />
     </div>
+  ) : (
+    emptyWorkspace
   );
 }
