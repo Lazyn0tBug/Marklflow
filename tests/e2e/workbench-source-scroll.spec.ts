@@ -1331,6 +1331,40 @@ test('the preview stays aligned when a sibling appears above the content', async
   await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);
 });
 
+/**
+ * **兄弟节点与内边距同时变 ⇒⇒ 预览仍然对齐** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么要有这一条** ⇒⇒ 浏览器自己的滚动锚定只能补一半（它要同时补两处）⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 而应用的核对器把"视口被别人动过"判成"收手"** ⇒⇒ **⇒⇒ 那半个差值就永久停着** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 2026-12-10 在 CI 上红过的那一次就是这一族**（见故障档案 CI-26）⇒⇒ ⇒④
+ *
+ * **已知失败** ⇒⇒ 缺陷未修 ⇒⇒ 修好之后把 `test.fixme()` 去掉、从 known-failures 移除这一行 ⇒⇒ ⇒④
+ */
+// Known failure: the verifier stands down when the browser's own scroll anchoring moved the
+// viewport, so a partially compensated shift is never corrected. Tracked in
+// docs/contracts/known-failures.md; the case runs again once the defect is fixed.
+test.fixme('the preview stays aligned when a sibling and the padding change together', async ({
+  page,
+}) => {
+  const line = lineOf('Paragraph 4_5');
+  await alignedPreview(page, line);
+  await page.evaluate(() => {
+    const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
+    const article = view?.querySelector<HTMLElement>('article');
+    if (!view || !article) throw new Error('Missing reading view');
+    const shell = article.parentElement!;
+    const spacer = document.createElement('div');
+    spacer.style.height = '16px';
+    shell.parentElement!.insertBefore(spacer, shell);
+    // **内边距也跳一档** ⇒⇒ 锚定要同时补两处 ⇒⇒ 只补得上一半 ⇒⇒ ⇒④
+    const current = parseFloat(getComputedStyle(view).paddingTop) || 0;
+    const style = document.createElement('style');
+    style.textContent = '.mf-view { --mf-view-padding: ' + (current + 6) + 'px !important; }';
+    document.head.append(style);
+  });
+  await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);
+});
+
 /*
  * **M1 编辑器几何改为测量**（measure-not-replicate-2026-12-07.md §4）⇒⇒ ⇒④
  * ⇒⇒ 判据：行号列每一行的高度 = 原生 textarea 排出来的那一行的高度 ⇒⇒ 只断言最终结果 ⇒⇒ ⇒④
