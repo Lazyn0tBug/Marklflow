@@ -87,6 +87,7 @@ function setup(options: {library?: DocumentRecord[]; native?: boolean} = {}) {
         order.push('save:' + d.id);
       },
       create: (title) => doc('new:' + title + (created++ ? '#' + created : '')),
+      remove: async () => {},
     },
     imports: {web, native: options.native === false ? undefined : native},
     releaseNativeFile: async (key) => {

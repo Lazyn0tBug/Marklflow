@@ -32,7 +32,6 @@ import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from './core/platform/failures';
-import type {MessageCategory} from './application/messages';
 import {logDirectory} from './core/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
@@ -55,7 +54,6 @@ import type {PaperSize} from './core/model/paperSizes';
 import {observePaneLayout} from './core/platform/web/layout/paneObservation';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {DocumentSessions} from './application/sessions/documentSessions';
-import {saveSource} from './application/workspace/sourceSave';
 import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
 import {
@@ -77,12 +75,7 @@ import {nativeDiskPorts} from './core/platform/tauri/filePorts';
 import {webDiskPorts} from './core/platform/web/filePorts';
 import {editableHtmlSource} from './core/export/editableSource';
 import {exportFile} from './application/exports/exportFile';
-import {
-  INPUT_INTERRUPT_TEXTS,
-  SAVE_AS_TEXTS,
-  GATE_TEXTS,
-  CLOSE_TAB_TEXTS,
-} from './application/messages';
+import {INPUT_INTERRUPT_TEXTS, SAVE_AS_TEXTS, GATE_TEXTS} from './application/messages';
 import {SaveSplitButton} from './components/header/SaveSplitButton';
 import {ConflictDialog} from './components/workspace/ConflictDialog';
 import {InputConflictDialog} from './components/workspace/InputConflictDialog';
@@ -93,18 +86,15 @@ import {useChannelAlert} from './components/workspace/channelAlert';
 import {useConfirmPrompt} from './components/workspace/confirmPrompt';
 import {
   DocumentFileContexts,
-  releaseDocumentFileContext,
   syncStatus as syncStatusOf,
 } from './application/workspace/documentFileContext';
 import {DocumentOpener} from './application/workspace/documentOpen';
-import {nextDocumentAfterDeletion} from './application/workspace/documentDeletion';
 import {DocumentSyncer} from './application/workspace/documentSyncer';
 import {DocumentSaveAs} from './application/workspace/documentSaveAs';
 import {DocumentSaveTo} from './application/workspace/documentSaveTo';
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
 import {isSaveShortcut} from './application/workspace/saveShortcut';
-import {closeTabBeforeClose} from './application/workspace/closeTab';
 import {
   importResultsAutoHide,
   type ImportItemResult,
@@ -123,7 +113,7 @@ import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {documentList} from './application/workspace/documentList';
 import {createWorkbenchStore} from './application/workbench/store';
 import {createCommands, importBusy as isImportBusy} from './application/commands/commands';
-import {createFlowRunner, type FlowOutcome} from './application/flows/flowRunner';
+import {createFlowRunner} from './application/flows/flowRunner';
 import {createFlowEntry, type FlowDialogRequest} from './application/flows/flowEntry';
 import {createImportServices} from './application/workspace/importServices';
 import {layoutView} from './application/workbench/layout';
@@ -270,10 +260,6 @@ export default function App() {
    * **为什么调用方要接** ⇒⇒ 盒子把失败收成结果 ⇒⇒ ⇒④
    * ⇒⇒ ⇒⇒ **⇒⇒ 没人接它就没人报** ⇒⇒ ⇒④
    */
-  const reportFlowFailure = (outcome: FlowOutcome, category: MessageCategory) => {
-    if (outcome.status !== 'failed') return;
-    void reportFailure({category, detail: String(outcome.error), cause: outcome.error});
-  };
   /**
    * **跑一条流程** ✓ ⇒⇒ 用户发起的 ⇒⇒ 撞上正在跑的 ⇒⇒ **进盒子** ⇒⇒ ⇒④（§11.2 ✓）
    *
@@ -489,7 +475,8 @@ export default function App() {
    */
   const drafts = useRef(
     createDraftPersister({
-      persist: (doc) => persist(doc),
+      // **落盘在命令层** ⇒⇒ 调用时取 ⇒⇒ 标上类型断开与命令层的循环推断（工作台模型 §15.4）⇒⇒
+      persist: (doc: DocumentRecord): Promise<boolean> => commands.persist(doc),
       schedule: (run, delayMs) => setTimeout(run, delayMs),
       cancel: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
     }),
@@ -549,9 +536,11 @@ export default function App() {
       // **视图端口** ⇒⇒ 只有这一个方法 ⇒⇒ 它要编辑器把手（§15.3）
       view: {capturePosition: () => capturePosition()},
       // **文档库的窄端口** ⇒⇒ 存储层不是纯的（§15.4）
-      library: {save: saveDocument, create: createNewDocument},
+      library: {save: saveDocument, create: createNewDocument, remove: deleteDocument},
       imports: {web: importServices.web, native: importServices.native},
       releaseNativeFile: (key) => releaseNativeFile(key),
+      // **预览的窄端口** ⇒⇒ 移出工作台时要它忘掉那一份（§15.3）
+      preview: {forget: (id) => runtime.forget(id), clear: () => runtime.clear()},
     }),
   ).current;
 
@@ -731,29 +720,6 @@ export default function App() {
   const previewContentSynced = () =>
     previewView.state === 'ready' && previewView.mdHash === editorContentHash;
 
-  const persist = async (doc: DocumentRecord): Promise<boolean> => {
-    try {
-      await saveSource(sessions, doc, saveDocument);
-      /**
-       * **库是存储的镜像** ⇒⇒ 存下去了 ⇒⇒ 库里那一条跟上去 ⇒⇒ ⇒④
-       * ⇒⇒ 未打开的文档在侧栏里显示的就是存盘的那一份 ⇒⇒ ⇒④
-       */
-      workbench.dispatch({type: 'library.stored', doc});
-      return true;
-    } catch (error) {
-      // **不再弹窗** ✓ ⇒ ⇒ 不打断正在做的事 ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看一句可行动的话 ✓。
-      // **这一条是草稿没存住** ✓ ⇒ ⇒ 落 IndexedDB 失败 ✓ ⇒ ⇒ 报 `storage-write-failed` ✓
-      // ⇒ ⇒ **不是"保存失败"** ✓ ⇒ ⇒ "保存"现在指写回文件 ✓（§6.4 ✓）⇒ ⇒ 写回失败是另一条 ✓。
-      await reportFailure({
-        category: 'storage-write-failed',
-        message:
-          '这次改动没能存下来（' + doc.meta.title + '，Rev ' + doc.revision + '），内容仍在工作区',
-        detail: String(error),
-        cause: error,
-      });
-      return false;
-    }
-  };
   // **草稿落盘那一个入口** ✓ ⇒ ⇒ **它自己自动发生** ✓ ⇒ ⇒ **与写回不接成一个流程** ✓（§6.1 ✓）。
   // ⇒ ⇒ 主人是落盘器 ⇒ ⇒ 计时与快照都在它那儿（工作台模型 §13.1 ✓）⇒ ⇒ ⇒④
   const queueSave = (doc: DocumentRecord) => {
@@ -795,63 +761,6 @@ export default function App() {
       editorScrollLeft: editorHandleRef.current?.scrollLeft() ?? old.editorScrollLeft,
     });
   }, [sessions]);
-  const removeSession = (id: string) => {
-    const active = sessions.activeDocumentId === id;
-    if (sessions.documentIds.includes(id)) sessions.close(id, true);
-    runtime.forget(id);
-    workbench.dispatch({type: 'mode.dropped', id});
-    if (!sessions.documentIds.length) runtime.clear();
-    /*
-     * **关掉标签页 ⇒ ⇒ 句柄放掉** ✓ ⇒ ⇒ 绑定不留着 ✓ ⇒ ⇒ 原生侧不留可用的凭据 ✓（M4-8 ✓）。
-     * **没有绑定的文档** ⇒ ⇒ 没有句柄可放 ✓ ⇒ ⇒ 这一步是空的 ✓。
-     */
-    void releaseDocumentFileContext(contexts, id, releaseNativeFile).catch(() => {});
-  };
-  /**
-   * **关闭标签页** ✓ ⇒⇒ **入口进通道** ✓ ⇒⇒ 步骤是普通的 async 函数 ⇒⇒ ⇒④（§13.3、§13.5 ✓）
-   *
-   * **前提在开始时重判** ⇒⇒ 在盒子里等着的时候那个标签页可能已经关了 ⇒⇒ ⇒④
-   */
-  const closeTab = async (id: string) => {
-    const outcome = await runFlow(
-      '关闭',
-      async (ports) => {
-        // **前提重判** ⇒⇒ 还在才继续 ⇒⇒ ⇒④（§13.5 ✓）
-        if (!sessions.documentIds.includes(id)) return;
-        const value = sessions.read(id);
-        const context = contexts.read(id);
-        // **关之前那几步在应用层** ✓ ⇒ ⇒ 这里只管把端口接上 ✓ ⇒ ⇒ 规则只有一处 ✓。
-        await closeTabBeforeClose(value.document, syncStatusOf(context, value.document.revision), {
-          // **问一句** ✓ ⇒ ⇒ **说清关掉会怎样** ✓ ⇒ ⇒ 用户知道自己在答应什么 ✓。
-          confirm: async (reason) =>
-            ports.ask({
-              title: CONFIRM_TEXTS.closeTab.title,
-              description: CLOSE_TAB_TEXTS[reason],
-              subject: undefined,
-              confirmLabel: CONFIRM_TEXTS.closeTab.confirm,
-              cancelLabel: CONFIRM_TEXTS.cancel,
-            }),
-          persist: async (doc) => {
-            // **去抖里那一次不等了** ✓ ⇒ ⇒ 落盘落的是当下这一份 ✓。
-            drafts.drop(doc.id);
-            return persist(doc);
-          },
-          /**
-           * **写回是步骤** ✓ ⇒⇒ 步骤里不调通道 ⇒⇒ ⇒④（§13.3 ✓）
-           *
-           * **顺序由盒子保证** ⇒⇒ 另存为切换之前等它 ⇒⇒ ⇒④（M5-11 ✓）
-           */
-          writeBack: (doc) => commands.writeBackDocument(doc),
-        });
-        // **关得掉** ✓ ⇒ ⇒ **标签页不会再被困住** ✓ ⇒ ⇒ 写不进去也关 ✓（§16 ✓）。
-        if (sessions.activeDocumentId === id) capturePosition();
-        removeSession(id);
-      },
-      // **动的是哪一个标签页** ⇒⇒ 关两个标签页不是同一件事 ⇒⇒ ⇒④
-      id,
-    );
-    reportFlowFailure(outcome, 'app-internal-failed');
-  };
   useEffect(() => {
     /**
      * **引擎不在 ⇒⇒ 运行时自己什么都不做** ⇒⇒ 那句话由"引擎起不来"那一项说 ⇒⇒ ⇒④（文档状态 D-e ✓）
@@ -1311,64 +1220,6 @@ export default function App() {
       {importMessage}
     </MessageViewport>
   );
-  /**
-   * 删掉一份文档 ✓。
-   *
-   * **它不向外抛** ✓ ⇒ ⇒ 界面调用它不会变成一次未处理的拒绝 ✓ ⇒ ⇒
-   * 日志里不会出现笼统的 rejection ✓ ⇒ ⇒ 失败是失败，不是崩溃 ✓。
-   */
-  const handleDeleteDoc = (id: string) => {
-    void deleteFlow(id).catch((error) => {
-      setActionError('操作失败，原文档与编辑内容已保留：' + String(error));
-      void reportFailure({category: 'storage-write-failed', detail: String(error), cause: error});
-    });
-  };
-  /**
-   * **删除** ✓ ⇒⇒ **入口进通道** ✓ ⇒⇒ 步骤是普通的 async 函数 ⇒⇒ ⇒④（§13.3、§13.5 ✓）
-   *
-   * **前提在开始时重判** ⇒⇒ 在盒子里等着的时候那一份可能已经不在库里了 ⇒⇒ ⇒④
-   */
-  const deleteFlow = async (id: string) => {
-    const outcome = await runFlow(
-      '删除',
-      async (ports) => {
-        /**
-         * **库在调用时读** ⇒⇒ 在盒子里等着的时候库里可能已经变了 ⇒⇒ ⇒④
-         *
-         * **为什么不读渲染里那一份** ⇒⇒ 那是那一刻的 ⇒⇒ ⇒④（§13.4 ✓）
-         */
-        const library = documentList(workbench.getState().library, sessions.openedDocuments());
-        // **前提重判** ⇒⇒ 还在库里才继续 ⇒⇒ ⇒④（§13.5 ✓）
-        const doc = library.find((value) => value.id === id);
-        if (!doc) return;
-        // **删之前问一句** ✓ ⇒ ⇒ 走应用内的对话框 ✓ ⇒ ⇒ 不靠宿主的 confirm ✓ ⇒ ⇒
-        // 每一处都长一个样 ✓ ⇒ ⇒ 用户知道自己在答应什么 ✓。
-        const confirmed = await ports.ask({
-          title: CONFIRM_TEXTS.delete.title,
-          description: CONFIRM_TEXTS.delete.description,
-          subject: doc.meta.title,
-          confirmLabel: CONFIRM_TEXTS.delete.confirm,
-          cancelLabel: CONFIRM_TEXTS.cancel,
-        });
-        if (!confirmed) return;
-        setActionError('');
-        drafts.drop(id);
-        await deleteDocument(id);
-        removeSession(id);
-        workbench.dispatch({type: 'library.removed', id});
-        // **删掉的正是当前打开的那一份 ⇒ ⇒ 工作区不能空着** ✓ ⇒ ⇒ 打开列表里的下一个 ✓。
-        // **还有别的会话开着** ✓ ⇒ ⇒ 落点已经切过去了 ✓ ⇒ ⇒ 这里不用管 ✓。
-        if (sessions.activeDocumentId) return;
-        const next = nextDocumentAfterDeletion(library, id);
-        if (next) commands.selectDocument(next.id);
-      },
-      // **动的是哪一份** ⇒⇒ 删两份不是同一件事 ⇒⇒ ⇒④
-      id,
-    );
-    if (outcome.status === 'failed')
-      setActionError('操作失败，原文档与编辑内容已保留：' + String(outcome.error));
-    reportFlowFailure(outcome, 'storage-write-failed');
-  };
 
   const handleScrollToHeading = (headingId: string, line?: number) => {
     if (!currentDoc) return;
@@ -1479,7 +1330,7 @@ export default function App() {
       currentDocId={currentDoc ? currentDocId : ''}
       onSelectDoc={commands.selectDocument}
       onCreateDoc={() => void commands.createDocument()}
-      onDeleteDoc={handleDeleteDoc}
+      onDeleteDoc={(id) => void commands.deleteDocument(id)}
       onImportFiles={(files) => {
         reportAsync('import-rejected', commands.importFiles(files));
       }}
@@ -1536,7 +1387,7 @@ export default function App() {
       activeId={currentDocId}
       onActivate={commands.selectDocument}
       onClose={(id) => {
-        reportAsync('app-internal-failed', closeTab(id));
+        reportAsync('app-internal-failed', commands.closeTab(id));
       }}
     />
   );

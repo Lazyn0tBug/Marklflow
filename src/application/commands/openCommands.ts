@@ -4,7 +4,7 @@ import type {FlowState} from '../flows/flowRunner';
 import type {DocumentSessions} from '../sessions/documentSessions';
 import type {WorkbenchStore} from '../workbench/store';
 import type {ImportFile, ImportResult, OpenResult} from '../workspace/sourceImport';
-import type {CommandResults, CommandView} from './ports';
+import type {CommandLibrary, CommandResults, CommandView} from './ports';
 
 /**
  * **打开与导入** ⇒⇒ 切到某文档、打开进工作台、打开、新建、网页导入、打开（本机）⇒⇒ ⇒④（工作台模型 §12.4、§15；U14b）
@@ -38,14 +38,6 @@ export interface ImportRun<F extends ImportFile> {
 
 /** **本机选来的一个文件** ⇒⇒ 带原生侧的凭据 ⇒⇒ */
 export type NativeImportFile = ImportFile & {readonly key: string};
-
-/** **文档库的窄端口** ⇒⇒ 存储层不是纯的 ⇒⇒ 命令层只收这两样（§15.4）⇒⇒ */
-export interface CommandLibrary {
-  /** 存下去（原 `saveDocument`） */
-  save(doc: DocumentRecord): Promise<void>;
-  /** 建一份空文档（原 `createNewDocument`） */
-  create(title: string): DocumentRecord;
-}
 
 export interface OpenCommandDeps {
   readonly sessions: DocumentSessions;

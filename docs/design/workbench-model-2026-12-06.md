@@ -12,6 +12,8 @@
 
 修订：2026-12-10（三）⇒⇒ §15.2：`reportFailureThrough` 要跳两帧（跳一帧落在 App 的端口实现上），单测要比行号 ⇒⇒ §15.3：措辞更正，`selectDocument`、`openIntoWorkbench` 进命令层、第一步调 `view.capturePosition()`、端口不变 ⇒⇒ §15.4：U14b 补的四样依赖（`library`、`imports`、`flows`、`releaseNativeFile`）、计数代替 `createRenderNonce`、导入服务的 `open` 调用时取 ⇒⇒ §15.5：选文件的对话框留在 App ⇒⇒ ⇒④
 
+修订：2026-12-10（四）U14c 落地 ⇒⇒ §15.2 结果端口 `failure` 多一个可选的 `message` ⇒⇒ §15.7 记下三族都已落地、`CommandLibrary` 挪进 `ports.ts` 并多了 `remove` ⇒⇒ ⇒④
+
 ## 1. 这份写什么、不写什么
 
 ⇒⇒ **骨架** ⇒⇒ 只写 A 阶段（U6、U6b、U7）直接要用的 ⇒⇒ 其余项只定"归谁、哪个设计点补" ⇒⇒ 不求完整 ⇒⇒ ⇒④（计划 §4.1.2 第 4 条）
@@ -671,6 +673,7 @@ interface CommandResults {
   /** 失败上报，带类别与诊断（原 reportFailure，平台层） */
   failure(report: {
     category: MessageCategory;
+    message?: string; // U14c 补：落盘失败要说是哪一份、第几版
     detail?: string;
     cause?: unknown;
   }): void | Promise<void>;
@@ -749,3 +752,8 @@ interface CommandView {
 | **U14c** | 关闭、删除、落盘（`persist` 给落盘器）、`removeSession`                                                   |
 
 ⇒⇒ **骨架随 U14a 落** ⇒⇒ 不单开一步 ⇒⇒ 第一批搬进来的就是用它的 ⇒⇒ 骨架不会空着 ⇒⇒ ⇒④
+
+⇒⇒ **三族都已落地（2026-12-10）** ⇒⇒ `writeBackCommands`、`openCommands`、`closeCommands` ⇒⇒ 族与族之间共享的步骤在 `createCommands` 里接：另存为成功后"打开进工作台"、关闭要"写回这一份"、删掉当前那一份后"切到某文档" ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **U14c 落地时补的两处形状** ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ **文档库的窄端口多了 `remove`**（原 `deleteDocument`）⇒⇒ 端口挪到 `ports.ts`、三族共用一个 `CommandLibrary` ⇒⇒ 各族只用自己那几样 ⇒⇒ 为什么共用：`CommandDeps` 同时继承三族的依赖 ⇒⇒ 同名属性类型不同就合不起来 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ **结果端口的 `failure` 多了可选的 `message`** ⇒⇒ 原 App 里落盘失败那一次带着"哪一份、第几版"那句话 ⇒⇒ 不给它就只剩类别的通用文案 ⇒⇒ 这不是第五种出口，是第四种多一个字段（§15.2）⇒⇒ ⇒④

@@ -1,3 +1,4 @@
+import type {DocumentRecord} from '../../core/model/document';
 import type {MessageCategory} from '../messages';
 import type {NoticeTone} from '../notices';
 import type {ImportItemResult} from '../workspace/sourceImport';
@@ -25,6 +26,8 @@ export interface CommandResults {
    */
   failure(report: {
     category: MessageCategory;
+    /** 给用户的那句话 ⇒⇒ 不给就用类别自己的文案（U14c 补：落盘失败要说是哪一份、第几版） */
+    message?: string;
     detail?: string;
     cause?: unknown;
   }): void | Promise<void>;
@@ -44,4 +47,16 @@ export interface CommandView {
 export interface CommandPreview {
   forget(id: string): void;
   clear(): void;
+}
+
+/**
+ * **文档库的窄端口** ⇒⇒ 存储层（IndexedDB）不是纯的 ⇒⇒ 命令层只收这三样（§15.4）⇒⇒ ⇒④
+ */
+export interface CommandLibrary {
+  /** 存下去（原 `saveDocument`） */
+  save(doc: DocumentRecord): Promise<void>;
+  /** 建一份空文档（原 `createNewDocument`） */
+  create(title: string): DocumentRecord;
+  /** 删掉（原 `deleteDocument`，U14c） */
+  remove(id: string): Promise<void>;
 }
