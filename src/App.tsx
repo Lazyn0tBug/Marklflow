@@ -1,7 +1,7 @@
 /**
- * MarkFlow (墨流) 核心应用容器
- * 遵循《Markdown 编辑器总体设计方案 V0.2.8》
- * 整合：三栏工作台、多文档与大纲、双模公式与图表、流式/分页预览、导出中心与 1.0 审查看板
+ * App：工作台的组合根（工作台模型 §15.5）。
+ * 有：协作对象的装配与订阅、命令层三个端口的实现、视图处理函数、平台 effect、拼进骨架的各块 JSX。
+ * 不归它管：流程正文（命令层，§15）、工作台状态（容器，§10）、版面读数（测量层，INV-WB-10）。
  */
 
 import {
@@ -126,12 +126,9 @@ import {useInputGate} from './presentation/workbench/useInputGate';
 
 export default function App() {
   const [actionError, setActionError] = useState('');
-  /** **导入忙不忙** ⇒⇒ **派生自命令通道的状态** ⇒⇒（工作台模型 §13.6 ✓）⇒⇒ ⇒④ */
   /**
-   * **导入结果那一批** ⇒⇒ 主人是这里 ⇒⇒ ⇒④
-   *
-   * **两段** ⇒⇒ 先"正在退场"、后"收走" ⇒⇒ 与通知存储同一形状 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **新的一批从"不在退场"开始** ⇒⇒ 不会带着上一批的退场标志出生 ⇒⇒ ⇒④
+   * 导入结果那一批：主人是这里。
+   * 两段：先"正在退场"、后"收走"，与通知存储同一形状，新的一批从"不在退场"开始，不会带着上一批的退场标志出生。
    */
   const [importResultBatch, setImportResultBatch] = useState<{
     id: number;
@@ -142,97 +139,42 @@ export default function App() {
   const setImportResults = useCallback((items: ImportItemResult[]) => {
     setImportResultBatch((previous) => ({id: previous.id + 1, items, leaving: false}));
   }, []);
-  /*
-   * **桌面端那一套** ✓：系统选择器 ✓、拖放 ✓、会话里的文件绑定 ✓。
-   *
-   * **回调都放在 ref 里** ✓ ⇒ ⇒ 订阅只订一次 ✓ ⇒ ⇒ 拿到的却是当下的那份 ✓
-   * ⇒ ⇒ 同一形状 ✓ ⇒ ⇒ 不另立一种写法 ✓。
-   */
   const contexts = useRef(new DocumentFileContexts()).current;
-  /*
-   * **打开与绑定是同一件事** ✓ ⇒ ⇒ 规则在应用层 ✓ ⇒ ⇒ 这里只是把它接起来 ✓。
-   * **端口的回调都稳** ✓ ⇒ ⇒ 这个对象建一次就够 ✓ ⇒ ⇒ 批次的状态不丢 ✓。
-   */
-  /*
-   * **冲突那一次提问** ✓ ⇒ ⇒ 问的那一方持有它 ✓ ⇒ ⇒ 上下文里不留"待用户决定" ✓（§4.1 ✓）。
-   */
+  /** 冲突那一次提问：问的那一方持有它，上下文里不留"待用户决定"（§4.1）。 */
   const conflict = useConflictPrompt();
-  /*
-   * **删除那一次提问** ✓ ⇒ ⇒ 同样由问的那一方持有它 ✓ ⇒ ⇒ 走应用内的对话框 ✓。
-   */
+  /** 删除那一次提问：同样由问的那一方持有它，走应用内的对话框。 */
   const confirmPrompt = useConfirmPrompt();
-  /*
-   * **命令盒的告警** ✓ ⇒ ⇒ 被丢弃的那一条 ⇒ ⇒ 弹窗告诉用户 ✓ ⇒ ⇒ ⇒④
-   *
-   * **只保留最后一条** ✓ ⇒ ⇒ 连按十次只弹一次 ✓ ⇒ ⇒ ⇒④
-   */
+  /** 命令盒的告警：被丢弃的那一条，弹窗告诉用户。 只保留最后一条：连按十次只弹一次。 */
   const channelAlert = useChannelAlert();
-  /*
-   * **宿主给的那两个** ✓ ⇒ ⇒ 问用户 ✓、反向同步回填 ✓。
-   *
-   * **放在 ref 里** ✓ ⇒ ⇒ 服务建一次就够 ✓ ⇒ ⇒ 回调拿到的却是当下的那一份 ✓。
-   *
-   * **落草稿不在这里** ✓ ⇒ ⇒ **草稿与写回不接成一个流程** ✓ ⇒ ⇒
-   * 草稿那边**自己报它自己** ✓（§6.1 ✓、§6.5 ✓）。
-   */
-  /** **待写字节从哪来** ✓ ⇒ ⇒ 按源格式而异 ✓（§6.1 ✓）。 */
+  /** 待写字节从哪来：按源格式而异（§6.1）。 */
   const sourceBytes = useRef(new SourceBytes({editableHtml: editableHtmlSource})).current;
-  /**
-   * **显隐、焦点、窄屏、面板几何、偏好** ⇒⇒ 都不在 App 里了 ⇒⇒ ⇒④（工作台模型 §10 ✓）
-   *
-   * **为什么** ⇒⇒ 那些是工作台的状态 ⇒⇒ 主人是容器 ⇒⇒ App 留一份就又有了第二个主人 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **窄屏与面板几何是读数** ⇒⇒ 按测量层 §2.1 不存 ⇒⇒ 它们住在观察器那里 ⇒⇒ ⇒④（`INV-WB-9` ✓）
-   */
 
   const sessions = useRef(new DocumentSessions()).current;
-  /**
-   * **会话变了就重渲染** ✓ ⇒⇒ 订阅会话的版本 ⇒⇒ ⇒④
-   *
-   * **为什么不用计数器** ✓ ⇒⇒ 计数器要有人记得 `+1` ⇒⇒ 漏一处就显示旧的 ⇒⇒ ⇒④
-   */
+  /** 会话变了就重渲染：订阅会话的版本。 为什么不用计数器：计数器要有人记得 `+1`，漏一处就显示旧的。 */
   const sessionVersion = useSyncExternalStore(
     useCallback((listener: () => void) => sessions.subscribe(listener), [sessions]),
     () => sessions.version(),
   );
-  /**
-   * **当前是哪一份文档** ✓ ⇒⇒ 从会话派生 ⇒⇒ ⇒④
-   *
-   * **为什么不是自己存一份** ⇒⇒ 那是会话当前文档的拷贝 ⇒⇒ ⇒④
-   */
+  /** 当前是哪一份文档：从会话派生。 为什么不是自己存一份：那是会话当前文档的拷贝。 */
   const currentDocId = useMemo(() => sessions.activeDocumentId ?? '', [sessionVersion, sessions]);
-  /**
-   * **打开着的文档** ✓ ⇒⇒ 从会话派生 ⇒⇒ ⇒④
-   */
+  /** 打开着的文档：从会话派生。 */
   const tabs = useMemo(() => sessions.documentIds, [sessionVersion, sessions]);
   /**
-   * **预览运行时** ✓ ⇒⇒ **协作对象，从第一帧就在** ⇒⇒ ⇒④（工作台模型 §14.3）
-   *
-   * **为什么能放 ref** ⇒⇒ 它是个壳 ⇒⇒ 构造不建 worker ⇒⇒ 订阅与视图首帧就有 ⇒⇒ ⇒④
-   * ⇒⇒ 引擎在挂载 effect 里 `start()`、清理时 `stop()` ⇒⇒ 对象的存在不再跟着 worker 的生命周期走 ⇒⇒ ⇒④
+   * 预览运行时：协作对象，从第一帧就在（工作台模型 §14.3）
+   * 为什么能放 ref：它是个壳，构造不建 worker，订阅与视图首帧就有，引擎在挂载 effect 里 `start()`、清理时 `stop()`，对象的存在不再跟着 worker 的生命周期走。
    */
   const runtime = useRef(new WorkbenchPreviewRuntime(sessions)).current;
-  /**
-   * **界面上那一份预览视图** ✓ ⇒⇒ **直接读运行时那一份** ⇒⇒ ⇒④
-   *
-   * **为什么不是自己存一份** ⇒⇒ 那是第二个家 ⇒⇒ ⇒④（`INV-WB-3` ✓）
-   * ⇒⇒ ⇒⇒ **⇒⇒ 运行时换了视图 ⇒⇒ 这边跟着换** ⇒⇒ ⇒④
-   */
+  /** 界面上那一份预览视图：直接读运行时那一份。 为什么不是自己存一份：那是第二个家（`INV-WB-3`），运行时换了视图，这边跟着换。 */
   const preview: PreviewView = useSyncExternalStore(
     useCallback((listener: () => void) => runtime.subscribe(listener), [runtime]),
     () => runtime.view,
   );
   /**
-   * **预览引擎起不来** ✓ ⇒⇒ **App 自己那一项** ⇒⇒ ⇒④
-   *
-   * **为什么不是往预览视图里写** ⇒⇒ 那个视图的主人是运行时 ⇒⇒ ⇒④（文档状态 D-e ✓）
-   * ⇒⇒ ⇒⇒ **⇒⇒ 外面写它 ⇒⇒ 订阅就有了写入点** ⇒⇒ ⇒④（`INV-WB-3` ✓）
+   * 预览引擎起不来：App 自己那一项。
+   * 为什么不是往预览视图里写：那个视图的主人是运行时（文档状态 D-e），外面写它，订阅就有了写入点（`INV-WB-3`）
    */
   const [previewUnavailable, setPreviewUnavailable] = useState<string | undefined>(undefined);
-  /**
-   * **流程里要问的那一句** ⇒⇒ 走应用内的确认框 ⇒⇒ ⇒④
-   *
-   * **为什么不是流程自己开框** ⇒⇒ 对话框是端口、不是流程的责任 ⇒⇒ ⇒④（§11.3 ✓）
-   */
+  /** 流程里要问的那一句：走应用内的确认框。 为什么不是流程自己开框：对话框是端口、不是流程的责任（§11.3） */
   const askConfirm = useCallback(
     (question: FlowDialogRequest) =>
       confirmPrompt.ask({
@@ -244,49 +186,26 @@ export default function App() {
       }),
     [confirmPrompt.ask],
   );
-  /**
-   * **流程运行器** ✓ ⇒⇒ 同一时刻一条 ⇒⇒ ⇒④（工作台模型 §11 ✓）
-   *
-   * **要问就问端口** ⇒⇒ 关闭与删除要问用户一句 ⇒⇒ ⇒④（U10d ✓）
-   */
+  /** 流程运行器：同一时刻一条（工作台模型 §11） 要问就问端口：关闭与删除要问用户一句（U10d） */
   const flowRunner = useRef(
     createFlowRunner<FlowDialogRequest, boolean>({
       ask: askConfirm,
     }),
   ).current;
+  /** 流程失败了要报：失败是结果、不是异常。 为什么调用方要接：盒子把失败收成结果，没人接它就没人报。 */
   /**
-   * **流程失败了要报** ✓ ⇒⇒ 失败是结果、不是异常 ⇒⇒ ⇒④
-   *
-   * **为什么调用方要接** ⇒⇒ 盒子把失败收成结果 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 没人接它就没人报** ⇒⇒ ⇒④
-   */
-  /**
-   * **跑一条流程** ✓ ⇒⇒ 用户发起的 ⇒⇒ 撞上正在跑的 ⇒⇒ **进盒子** ⇒⇒ ⇒④（§11.2 ✓）
-   *
-   * **规矩住在应用层** ✓ ⇒⇒ 丢弃要告警、等太久要问用户 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **这里只把它接到告警端口上** ⇒⇒ ⇒④（§13.3 ✓）
+   * 跑一条流程：用户发起的，撞上正在跑的，进盒子（§11.2）
+   * 规矩住在应用层：丢弃要告警、等太久要问用户，这里只把它接到告警端口上（§13.3）
    */
   const runFlow = useMemo(
     () => createFlowEntry(flowRunner, {alert: channelAlert.alert}),
     [flowRunner, channelAlert.alert],
   );
-  /**
-   * **通道的状态** ⇒⇒ **订阅它** ⇒⇒ 状态变了要能重画 ⇒⇒ ⇒④（§11.5 ✓）
-   *
-   * **快照没变就是同一个对象** ⇒⇒ `useSyncExternalStore` 才不会一直重画 ⇒⇒ ⇒④
-   */
+  /** 通道的状态：订阅它，状态变了要能重画（§11.5） 快照没变就是同一个对象：`useSyncExternalStore` 才不会一直重画。 */
   const flowState = useSyncExternalStore(flowRunner.subscribe, flowRunner.state);
-  /**
-   * **导入忙不忙** ⇒⇒ **有导入在跑或在排队** ⇒⇒ ⇒④（§13.6 ✓）
-   *
-   * **为什么是派生的** ⇒⇒ 那是通道的状态 ⇒⇒ 不是 App 自己的 ⇒⇒ ⇒④
-   */
+  /** 导入忙不忙：有导入在跑或在排队（§13.6） 为什么是派生的：那是通道的状态，不是 App 自己的。 */
   const importBusy = isImportBusy(flowState);
-  /**
-   * **工作台容器** ✓ ⇒⇒ 文档库、档位表、布局、偏好的主人 ⇒⇒ ⇒④
-   *
-   * **初值从外面给** ✓ ⇒⇒ 存着的软换行偏好是存储的事 ⇒⇒ 容器不碰存储 ⇒⇒ ⇒④
-   */
+  /** 工作台容器：文档库、档位表、布局、偏好的主人。 初值从外面给：存着的软换行偏好是存储的事，容器不碰存储。 */
   const workbench = useRef(
     createWorkbenchStore({
       opened: () => sessions.documentIds,
@@ -294,11 +213,7 @@ export default function App() {
     }),
   ).current;
 
-  /**
-   * **反向同步回填** ✓ ⇒ ⇒ 把文件的当前内容放进草稿 ✓ ⇒ ⇒ 交回落定后的修订 ✓（§6.5 ✓）。
-   *
-   * **本地改动不保留** ✓ ⇒ ⇒ 那是用户选的那一次 ✓ ⇒ ⇒ **修订照样往前** ✓ ⇒ ⇒ 基线跟着它 ✓。
-   */
+  /** 反向同步回填：把文件的当前内容放进草稿，交回落定后的修订（§6.5）。 本地改动不保留：那是用户选的那一次，修订照样往前，基线跟着它。 */
   const applyPulledToDraft = (documentId: string, markdown: string): number => {
     const current = sessions.read(documentId).document;
     const doc: DocumentRecord = {...current, markdown, revision: current.revision + 1};
@@ -308,18 +223,11 @@ export default function App() {
     workbench.dispatch({type: 'library.stored', doc});
     return doc.revision;
   };
-  /**
-   * **写回族** ✓ ⇒⇒ **一次装配** ✓ ⇒⇒ 同步、另存为、写到新目标都在那儿 ⇒⇒ ⇒④
-   *
-   * **运行环境调用时读** ✓ ⇒⇒ `desktop` 启动后才测得 ⇒⇒ ⇒④（§13.4 ✓）
-   */
+  /** 写回族：一次装配，同步、另存为、写到新目标都在那儿。 运行环境调用时读：`desktop` 启动后才测得（§13.4） */
   const writeBack = useRef(
     createWriteBackServices({
       contexts,
-      /**
-       * **端口调用时选** ⇒⇒ 派生自容器的运行环境 ⇒⇒ 不留 ref ⇒⇒ ⇒④（工作台模型 §13.4、§14.3）
-       * ⇒⇒ 运行环境测得之前读到的是 `false` ⇒⇒ 选网页那套 ⇒⇒ 与原来 ref 的初值一样 ⇒⇒
-       */
+      /** 端口调用时选：派生自容器的运行环境，不留 ref（工作台模型 §13.4、§14.3）；运行环境测得之前读到 `false`，选网页那套。 */
       diskPorts: () => (workbench.getState().startup.desktop ? nativeDiskPorts : webDiskPorts),
       decide: (request) => conflict.ask(request),
       askGate: async (reason) =>
@@ -342,7 +250,6 @@ export default function App() {
       sourceBytes,
       createDocument: (title) => createNewDocument(title),
       saveDocument,
-      // **调用时读会话** ⇒⇒ 原来闭包的是首帧的 `currentDocId`（装配只建一次）⇒⇒ 永远是空串 ⇒⇒ U14a 顺手更正 ⇒⇒
       currentDocumentId: () => sessions.activeDocumentId,
       suggestName: (title, format) => exportFile(title, format).name,
     }),
@@ -351,94 +258,64 @@ export default function App() {
     useCallback((listener: () => void) => workbench.subscribe(listener), [workbench]),
     () => workbench.getState(),
   );
-  /**
-   * **启动那一档** ✓ ⇒⇒ **容器管** ⇒⇒ ⇒④
-   *
-   * **为什么不是 App 自己的状态** ⇒⇒ 那是"起成了没有" ⇒⇒ 归容器 ⇒⇒ ⇒④（§14.1 ✓）
-   *
-   * **为什么读在容器订阅之后** ⇒⇒ 那时才有容器可读 ⇒⇒ ⇒④
-   */
+  /** 启动那一档：容器管。 为什么不是 App 自己的状态：那是"起成了没有"，归容器（§14.1） 为什么读在容器订阅之后：那时才有容器可读。 */
   const startup = workbenchState.startup;
   const desktop = startup.desktop;
   const storageWarnings = startup.warnings;
   const recoveryCount = startup.recoveryCount;
   const loadError = startup.error ?? '';
-  /**
-   * **面板读数** ✓ ⇒⇒ 窄不窄与面板几何 ⇒⇒ ⇒④
-   *
-   * **观察器住在平台半边** ✓ ⇒⇒ 缓存与失效同处 ⇒⇒ 上层不存读数 ⇒⇒ ⇒④（测量层 §2.1 ✓）
-   */
+  /** 面板读数：窄不窄与面板几何。 观察器住在平台半边：缓存与失效同处，上层不存读数（测量层 §2.1） */
   const paneObservation = useRef(observePaneLayout()).current;
   const paneReading = useSyncExternalStore(
     useCallback((listener: () => void) => paneObservation.subscribe(listener), [paneObservation]),
     () => paneObservation.current(),
   );
-  /**
-   * **屏幕上的布局** ✓ ⇒ ⇒ 派生式 ⇒ ⇒ 规则在应用层、这里是接线 ⇒ ⇒ ⇒④（工作台模型 §10.3 ✓）
-   *
-   * **窄不窄是读数** ⇒ ⇒ 它只当参数进来 ⇒ ⇒ 不存 ⇒ ⇒ ⇒④（测量层 §2.1 ✓）
-   */
+  /** 屏幕上的布局：派生式，规则在应用层、这里是接线（工作台模型 §10.3） 窄不窄是读数：它只当参数进来，不存（测量层 §2.1） */
   const layout = layoutView(workbenchState.layout, paneReading.narrow);
-  /**
-   * **偏好** ✓ ⇒ ⇒ 容器的那一片 ⇒ ⇒ ⇒④
-   */
+  /** 偏好：容器的那一片。 */
   const {softWrap, contentMaxWidth, dark: isDark} = workbenchState.preferences;
   /**
-   * **侧栏的文档列表** ✓ ⇒⇒ 派生式 ⇒⇒ ⇒④（工作台模型 §7 ✓）
-   *
-   * **库是存储的镜像（容器的）** ⇒⇒ 已打开的那份取会话（草稿）⇒⇒ ⇒④
-   * ⇒⇒ App 不再自己存一份列表 ⇒⇒ 列表只有一个主人 ⇒⇒ ⇒④
+   * 侧栏的文档列表：派生式（工作台模型 §7）
+   * 库是存储的镜像（容器的），已打开的那份取会话（草稿），App 不再自己存一份列表，列表只有一个主人。
    */
   const documents = useMemo(
     () => documentList(workbenchState.library, sessions.openedDocuments()),
     [workbenchState.library, sessionVersion, sessions],
   );
-  /**
-   * **当前文档的预览档位** ✓ ⇒⇒ 从容器的档位表派生 ⇒⇒ ⇒④
-   */
+  /** 当前文档的预览档位：从容器的档位表派生。 */
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
-  /** 消息视觉页 ✓：点一个用例 ⇒ ⇒ 消息出现在真实的右下区域里 ✓。 */
+  /** 消息视觉页：点一个用例，消息出现在真实的右下区域里。 */
   const [messageGalleryOpen, setMessageGalleryOpen] = useState<boolean>(false);
   const demoMessages = useDemoMessages();
 
-  /**
-   * 通知面的一条 ✓：**不带类别的那种** ✓ ⇒ ⇒ 那是成功或提示 ✓
-   * ⇒ ⇒ 失败走 `reportFailure` ✓（那里带类别与诊断 id ✓）⇒ ⇒ 不混 ✓。
-   */
+  /** 通知面的一条：不带类别的那种，那是成功或提示，失败走 `reportFailure`（那里带类别与诊断 id），不混。 */
   const pushNotice = useCallback((notice: {message: string; tone: NoticeTone}) => {
     noticeStore.push({tone: notice.tone, message: notice.message});
   }, []);
 
-  // 同步滚动（当前章节是派生式，见下面的引擎读数）
   const syncScroll = workbenchState.preferences.syncScroll;
   const editorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  /** **编辑器对外的把手** ✓ ⇒ ⇒ 滚动位置归编辑器所有 ✓ ⇒ ⇒ ⇒④ */
+  /** 编辑器对外的把手：滚动位置归编辑器所有。 */
   const editorHandleRef = useRef<EditorHandle | null>(null);
-  /** **预览对外的把手** ✓ ⇒ ⇒ 滚动位置归预览所有 ✓ ⇒ ⇒ ⇒④ */
+  /** 预览对外的把手：滚动位置归预览所有。 */
   const previewHandleRef = useRef<PreviewReadings | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   /**
-   * **工作台那个元素挂上去** ✓ ⇒ ⇒ 观察器与焦点监听都在那儿 ⇒⇒ ⇒④
-   *
-   * **窄屏由宽度算出** ✓ ⇒ ⇒ 连两个面板的最小宽度都放不下时，一次只显示一个视图 ✓（设计 §6 ✓）。
-   *
-   * 判据取自既有的面板下限（两个面板各 360px 加分隔条）✓ ⇒ ⇒ 不另拍一个断点 ✓。
+   * 工作台那个元素挂上去：观察器与焦点监听都在那儿。
+   * 窄屏由宽度算出：连两个面板的最小宽度都放不下时，一次只显示一个视图（设计 §6）。
+   * 判据取自既有的面板下限（两个面板各 360px 加分隔条），不另拍一个断点。
    */
   const attachWorkbench = useCallback(
     (element: HTMLDivElement | null) => {
-      /**
-       * **观察器接手** ⇒⇒ 读数由它缓存与失效 ⇒⇒ App 不存读数 ⇒⇒ ⇒④（测量层 §2.1 ✓）
-       */
+      /** 观察器接手：读数由它缓存与失效，App 不存读数（测量层 §2.1） */
       paneObservation.attach(element);
       if (!element) return;
       /**
-       * **焦点在哪一侧** ✓ ⇒ ⇒ 窄屏时显示那一侧 ✓（设计 §6 ✓）。
-       *
-       * 编辑器靠 DOM 焦点 ✓（程序性滚动不算 ✓），预览靠指针 ✓（滚动同步不算 ✓）。
-       *
-       * **焦点是用户的事** ⇒⇒ 它进容器 ⇒⇒ App 只发操作 ⇒⇒ ⇒④
+       * 焦点在哪一侧：窄屏时显示那一侧（设计 §6）。
+       * 编辑器靠 DOM 焦点（程序性滚动不算），预览靠指针（滚动同步不算）。
+       * 焦点是用户的事：它进容器，App 只发操作。
        */
       const onFocusIn = (event: FocusEvent) => {
         const target = event.target as HTMLElement | null;
@@ -455,38 +332,26 @@ export default function App() {
     },
     [paneObservation, workbench],
   );
-  /** 消息区域 ✓：通知列表要知道焦点该落回哪儿 ✓ ⇒ ⇒ 区域由这里给它 ✓。 */
+  /** 消息区域：通知列表要知道焦点该落回哪儿，区域由这里给它。 */
   const messageRegionRef = useRef<HTMLDivElement | null>(null);
   const messageRegionId = useId();
   const exportButtonRef = useRef<HTMLButtonElement>(null);
-  /**
-   * **请编辑器显示第几行** ✓ ⇒ ⇒ 像素由编辑器自己算 ✓ ⇒ ⇒ ⇒④
-   *
-   * **位置只此一处** ✓ ⇒⇒ 纵向位置由事实管 ⇒⇒ 这里只发命令 ⇒⇒ ⇒④
-   */
+  /** 请编辑器显示第几行：像素由编辑器自己算。 位置只此一处：纵向位置由事实管，这里只发命令。 */
   const placeEditor = (line: number) => {
     editorHandleRef.current?.place(line, 0);
   };
 
-  /**
-   * **草稿落盘器** ✓ ⇒⇒ 它是主人（计时器自己会写）⇒⇒ ⇒④（工作台模型 §13.1 ✓）
-   *
-   * **建一次就够** ⇒⇒ 端口的回调在调用时读当下的东西 ⇒⇒ ⇒④
-   */
+  /** 草稿落盘器：它是主人（计时器自己会写）（工作台模型 §13.1） 建一次就够：端口的回调在调用时读当下的东西。 */
   const drafts = useRef(
     createDraftPersister({
-      // **落盘在命令层** ⇒⇒ 调用时取 ⇒⇒ 标上类型断开与命令层的循环推断（工作台模型 §15.4）⇒⇒
+      // 落盘在命令层：调用时取，标上类型断开与命令层的循环推断（工作台模型 §15.4）
       persist: (doc: DocumentRecord): Promise<boolean> => commands.persist(doc),
       schedule: (run, delayMs) => setTimeout(run, delayMs),
       cancel: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
     }),
   ).current;
 
-  /**
-   * **导入那几个协作对象** ✓ ⇒⇒ **一次装配** ⇒⇒ 普通函数 ⇒⇒ 不进容器 ⇒⇒ ⇒④
-   *
-   * ⇒⇒ ⇒⇒ **平台差异落在工厂上** ⇒⇒ 这一层不关心网页端还是本机端 ⇒⇒ ⇒④
-   */
+  /** 导入那几个协作对象：一次装配，普通函数，不进容器。 平台差异落在工厂上，这一层不关心网页端还是本机端。 */
   const importServices = useRef(
     createImportServices<
       NativeSelection,
@@ -495,12 +360,12 @@ export default function App() {
     >(
       {
         contexts,
-        // **打开在命令层** ⇒⇒ 调用时取 ⇒⇒ 两边各只建一次（工作台模型 §15.4）⇒⇒
+        // 打开在命令层：调用时取，两边各只建一次（工作台模型 §15.4）
         open: (doc: DocumentRecord): Promise<OpenResult> => commands.openDocument(doc),
         reference: nativeFileReference,
         boundDocument: (reference) => contexts.documentFor(reference),
         detect: (handle) => detectNativeTarget(handle),
-        // **这一次没有成为绑定的凭据时才放** ✓ ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓）。
+        // 这一次没有成为绑定的凭据时才放：原生侧不留无主的凭据（§5.1）。
         releaseHandle: (handle) => releaseNativeFile(handle),
       },
       {
@@ -510,9 +375,8 @@ export default function App() {
     ),
   ).current;
   /**
-   * **命令层** ⇒⇒ 编排出 App 之后住这里 ⇒⇒ App 只把入口接到按钮与快捷键 ⇒⇒ ⇒④（工作台模型 §15）
-   *
-   * **结果端口由 App 实现** ⇒⇒ 通知、错误行、导入结果是界面局部状态 ⇒⇒ 失败上报在平台层 ⇒⇒ ⇒④（§15.2）
+   * 命令层：编排出 App 之后住这里，App 只把入口接到按钮与快捷键（工作台模型 §15）
+   * 结果端口由 App 实现：通知、错误行、导入结果是界面局部状态，失败上报在平台层（§15.2）
    */
   const commands = useRef(
     createCommands({
@@ -527,50 +391,42 @@ export default function App() {
         notice: (notice) => pushNotice(notice),
         actionError: (message) => setActionError(message),
         importResults: (items) => setImportResults(items),
-        /**
-         * **定位串按调用栈取** ⇒⇒ 跳过这一层 ⇒⇒ 落在命令层里调它的那一行 ⇒⇒ 与原来在 App 里直接调时一样准 ⇒⇒
-         */
+        /** 定位串由 `reportFailureThrough` 按调用栈取，落在命令层里调它的那一行（工作台模型 §15.2）。 */
         failure: (report) => reportFailureThrough(report),
       },
       flows: flowRunner,
-      // **视图端口** ⇒⇒ 只有这一个方法 ⇒⇒ 它要编辑器把手（§15.3）
+      // 视图端口：只有这一个方法，它要编辑器把手（§15.3）
       view: {capturePosition: () => capturePosition()},
-      // **文档库的窄端口** ⇒⇒ 存储层不是纯的（§15.4）
+      // 文档库的窄端口：存储层不是纯的（§15.4）
       library: {save: saveDocument, create: createNewDocument, remove: deleteDocument},
       imports: {web: importServices.web, native: importServices.native},
       releaseNativeFile: (key) => releaseNativeFile(key),
-      // **预览的窄端口** ⇒⇒ 移出工作台时要它忘掉那一份（§15.3）
+      // 预览的窄端口：移出工作台时要它忘掉那一份（§15.3）
       preview: {forget: (id) => runtime.forget(id), clear: () => runtime.clear()},
     }),
   ).current;
 
   /**
-   * **输入门限** ✓ ⇒⇒ 顶层只有一个 ⇒⇒ 冲突在这里打断用户 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
-   *
-   * **接线在展示层** ✓ ⇒⇒ 规则在 `application/input/` ⇒⇒ 纯的、可单测的 ⇒⇒ ⇒④
-   *
-   * **输入视图** ⇒⇒ 位置同步只认这个视图上的视口变化 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
+   * 输入门限：顶层只有一个，冲突在这里打断用户（总体设计 §4.3.1）
+   * 接线在展示层：规则在 `application/input/`，纯的、可单测的。
+   * 输入视图：位置同步只认这个视图上的视口变化（`INV-SYNC-7`）
    */
   const gate = useInputGate();
-  // 初始化加载文档
+  // 启动：加载文档、恢复备份、存储警告，一次说完（§14.1）。
   useEffect(() => {
-    // 工作台起来了 ✓：崩在这一次提交之前的 ⇒ 类别是"起不来" ✓。
+    // 工作台起来了：崩在这一次提交之前的，类别是"起不来"。
     markAppReady();
     let active = true;
     try {
-      // **起引擎** ⇒⇒ 壳早就在 ⇒⇒ 这里只起 worker ⇒⇒ 起不来壳仍不在跑 ⇒⇒ ⇒④
+      // 起引擎：壳早就在，这里只起 worker，起不来壳仍不在跑。
       runtime.start();
     } catch (error) {
       setActionError('预览启动失败，文档仍可编辑与保存：' + String(error));
-      // **引擎起不来 ⇒⇒ 界面说清它起不来** ⇒⇒ ⇒④
+      // 引擎起不来：界面说清它起不来。
       setPreviewUnavailable('预览引擎未就绪，请保存文档后重新加载。');
       void reportFailure({category: 'preview-unavailable', detail: String(error), cause: error});
     }
-    /**
-     * **启动的结果** ✓ ⇒⇒ 一次说完 ⇒⇒ ⇒④
-     *
-     * **为什么攒到最后** ⇒⇒ 加载、恢复备份、存储警告是一件事的结果 ⇒⇒ ⇒④（§14.1 ✓）
-     */
+    /** 启动的结果：一次说完。 为什么攒到最后：加载、恢复备份、存储警告是一件事的结果（§14.1） */
     let warnings: readonly string[] = [];
     let error: string | undefined;
     loadDocuments()
@@ -626,14 +482,9 @@ export default function App() {
       void reportFailure({category: 'storage-unreadable', detail: String(error), cause: error});
     }
   };
-  // 通知面：**多条并存** ✓ ⇒ ⇒ 后一条不盖掉前一条 ✓ ⇒ ⇒ 各自可关 ✓。
-  // **三个状态各走各的** ✓ ⇒ ⇒ 不再是"谁先来谁显示" ✓ ⇒ ⇒ 后来的不盖掉前面的 ✓
-  // ⇒ ⇒ 一个状态顶掉另一个这件事没了 ✓（那正是那条 `||` 短路的病 ✓）。
-  /**
-   * **等待中的那些** ✓ ⇒⇒ **队列里排着的** ⇒⇒ 显示成"等待中：另存为" ⇒⇒ ⇒④（§13.2 ✓）
-   *
-   * **它不是错误** ⇒⇒ 单独的 status ⇒⇒ 不进那个 alert ⇒⇒ ⇒④
-   */
+  // 通知面：多条并存，后一条不盖掉前一条，各自可关。
+  // 三个状态各走各的，不再是"谁先来谁显示"，后来的不盖掉前面的，一个状态顶掉另一个这件事没了（那正是那条 `||` 短路的病）。
+  /** 等待中的那些：队列里排着的，显示成"等待中：另存为"（§13.2） 它不是错误：单独的 status，不进那个 alert。 */
   const waitingNotice = flowState.waiting ? (
     <p role="status" className="px-4 py-2 text-sm text-neutral-400">
       等待中：{flowState.waiting}
@@ -665,31 +516,20 @@ export default function App() {
       </aside>
     ) : null;
 
-  // 当前活动文档
-  // **当下是哪一个文档** ✓ ⇒ ⇒ 选目标时要知道拿哪一份比 ✓（直接读 `currentDocId` ⇒⇒ 不用镜像的 ref ✓）。
   const currentSession = sessions.documentIds.includes(currentDocId)
     ? sessions.read(currentDocId)
     : undefined;
   const currentDoc = currentSession?.document;
-  /**
-   * **公式模式** ✓ ⇒⇒ 派生式 ⇒⇒ 文档自己那份选项 ⇒⇒ ⇒④（工作台模型 §7 ✓）
-   *
-   * **为什么** ⇒⇒ 真相在文档里 ⇒⇒ 应用另存一份就是第二个家 ⇒⇒ ⇒④
-   */
+  /** 公式模式：派生式，文档自己那份选项（工作台模型 §7） 为什么：真相在文档里，应用另存一份就是第二个家。 */
   const mathMode = currentDoc?.options.mathMode ?? 'mathml';
   const isDirty = currentSession?.dirty ?? false;
-  /**
-   * **这个文档与磁盘的关系** ✓ ⇒ ⇒ 界面读它派生出来的那一个状态 ✓（§8.6 ✓）
-   * ⇒ ⇒ 界面不自己判断 ✓ ⇒ ⇒ 各处不各判一遍 ✓。
-   */
+  /** 这个文档与磁盘的关系：界面读它派生出来的那一个状态（§8.6），界面不自己判断，各处不各判一遍。 */
   const currentContext = currentDoc ? contexts.read(currentDoc.id) : undefined;
   const syncStatus = syncStatusOf(currentContext, currentDoc?.revision ?? 0);
   /**
-   * **顶栏那个控件的形状** ✓ ⇒ ⇒ **可用性是派生出来的** ✓ ⇒ ⇒ 界面不自己判 ✓（§8.6 ✓）。
-   *
-   * **三种关联状态，三个形状** ✓ ⇒ ⇒ **关联状态来自读判断** ✓ ⇒ ⇒ 不是写失败推出来的 ✓（§8.2 ✓）。
-   *
-   * **Web 端整组灰掉** ✓ ⇒ ⇒ 那里永远选不到新目标 ✓ ⇒ ⇒ 另存为也不在那个菜单里 ✓（§8.2 ✓）。
+   * 顶栏那个控件的形状：可用性是派生出来的，界面不自己判（§8.6）。
+   * 三种关联状态：三个形状，关联状态来自读判断，不是写失败推出来的（§8.2）。
+   * Web 端整组灰掉：那里永远选不到新目标，另存为也不在那个菜单里（§8.2）。
    */
   const saveView = saveControlView(bindingState(currentContext), desktop);
   const kind = previewMode === 'a4' ? 'preview.a4' : 'preview.flow';
@@ -698,30 +538,21 @@ export default function App() {
     {documentId: currentDocId, kind},
     previewUnavailable,
   );
-  /**
-   * **编辑器当前 md 的内容身份** ✓ ⇒⇒ 全文 SHA-256 ✓ ⇒⇒ ⇒④
-   *
-   * **为什么 memo** ✓ ⇒⇒ 全文哈希不便宜 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒④ md 变了才算一次 ✓ ⇒⇒ 滚动时命中缓存 ✓ ⇒⇒ ⇒④
-   */
+  /** 编辑器当前 md 的内容身份：全文 SHA-256。 为什么 memo：全文哈希不便宜，md 变了才算一次，滚动时命中缓存。 */
   const editorContentHash = useMemo(
     () => (currentDoc ? markdownSha256(currentDoc.markdown) : ''),
     [currentDoc?.markdown],
   );
   /**
-   * **基线成立没有** ✓ ⇒⇒ 两侧看的是**同一份内容** ✓ ⇒⇒ ⇒④
-   *
-   * **怎么判** ✓ ⇒⇒ 比**内容身份** ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒④ 预览那份产物依据的 md ✓ ⇒⇒ 与编辑器当前 md 同一份 ✓ ⇒⇒ ⇒④
-   *
-   * **为什么不能只看 state** ✓ ⇒⇒ 编辑之后 ✓ 产物切换之前还有一帧 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 那时 state 仍是 ready 而内容已经变了 ✓ ⇒⇒ ⇒④
+   * 基线成立没有：两侧看的是同一份内容。
+   * 怎么判：比内容身份，预览那份产物依据的 md，与编辑器当前 md 同一份。
+   * 为什么不能只看 state：编辑之后、产物切换之前还有一帧，那时 state 仍是 ready 而内容已经变了。
    */
   const previewContentSynced = () =>
     previewView.state === 'ready' && previewView.mdHash === editorContentHash;
 
-  // **草稿落盘那一个入口** ✓ ⇒ ⇒ **它自己自动发生** ✓ ⇒ ⇒ **与写回不接成一个流程** ✓（§6.1 ✓）。
-  // ⇒ ⇒ 主人是落盘器 ⇒ ⇒ 计时与快照都在它那儿（工作台模型 §13.1 ✓）⇒ ⇒ ⇒④
+  // 草稿落盘那一个入口：它自己自动发生，与写回不接成一个流程（§6.1）。
+  // 主人是落盘器，计时与快照都在它那儿（工作台模型 §13.1）
   const queueSave = (doc: DocumentRecord) => {
     drafts.queue(doc);
   };
@@ -736,23 +567,15 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', guard);
   }, []);
 
-  /**
-   * **记下读者的位置** ✓ ⇒⇒ **稳定的操作** ⇒⇒ 协作对象建一次也能用它 ⇒⇒ ⇒④
-   *
-   * **当前文档读会话** ⇒⇒ 不读渲染里的那份 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 这是三个追值 ref 能消失的前提 ⇒⇒ ⇒④
-   */
+  /** 记下读者的位置：稳定的操作，协作对象建一次也能用它。 当前文档读会话，不读渲染里的那份。 */
   const capturePosition = useCallback(() => {
     const id = sessions.activeDocumentId;
     if (!id || !sessions.documentIds.includes(id)) return;
     const old = sessions.read(id).position,
       editor = editorTextareaRef.current;
     /**
-     * **会话只留选择与横向滚动** ⇒⇒ 纵向位置由事实管 ⇒⇒ ⇒④
-     *
-     * **预览自己的位置不在这儿写** ⇒⇒ 它的写入点只有"同步关着时的滚动" ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 在这儿写 ⇒⇒ 同步开着时也会写 ⇒⇒ 写进去的是编辑器带过来的位置 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 读者自己的位置就被覆盖了 ⇒⇒ ⇒④
+     * 会话只留选择与横向滚动：纵向位置由事实管。
+     * 预览自己的位置不在这儿写：它的写入点只有"同步关着时的滚动"，在这儿写，同步开着时也会写，写进去的是编辑器带过来的位置，读者自己的位置就被覆盖了。
      */
     sessions.setPosition(id, {
       ...old,
@@ -763,35 +586,25 @@ export default function App() {
   }, [sessions]);
   useEffect(() => {
     /**
-     * **引擎不在 ⇒⇒ 运行时自己什么都不做** ⇒⇒ 那句话由"引擎起不来"那一项说 ⇒⇒ ⇒④（文档状态 D-e ✓）
-     *
-     * **依赖一个顺序** ⇒⇒ 挂载 effect（`runtime.start()`）声明在这条之前 ⇒⇒ 同一次提交里先跑 ⇒⇒ ⇒④
-     * ⇒⇒ StrictMode 也是先清完再按声明顺序重跑 ⇒⇒ 所以激活不会早于起引擎 ⇒⇒ 这是 React 保证的顺序 ⇒⇒ ⇒④
+     * 引擎不在：运行时自己什么都不做，那句话由"引擎起不来"那一项说（文档状态 D-e）
+     * 依赖一个顺序：挂载 effect（`runtime.start()`）声明在这条之前，同一次提交里先跑，StrictMode 也是先清完再按声明顺序重跑，所以激活不会早于起引擎，这是 React 保证的顺序。
      */
     if (!currentDoc) return;
-    /**
-     * **激活失败 ⇒⇒ 运行时自己报** ⇒⇒ ⇒④
-     *
-     * **为什么外面不接** ⇒⇒ 那个视图是它的 ⇒⇒ ⇒④（文档状态 D-e ✓）
-     */
+    /** 激活失败：运行时自己报。 为什么外面不接：那个视图是它的（文档状态 D-e） */
     runtime.activate(currentDoc.id, kind);
-    /*
-     * **视口与显隐关联内容同步** ✓ ⇒⇒ ⇒④
-     *
-     * **为什么** ✓ ⇒⇒ 宽度变了 ✓ 大纲展开了 ✓ 面板显隐了 ⇒⇒ 同一份内容的**映射**变了 ✓ ⇒⇒ ⇒④
-     * ⇒⇒ ⇒④ 那是**内容同步**的事 ⇒⇒ 由这里重做 ✓ ⇒⇒ ⇒④
-     *
-     * **位置同步不在这条线上** ✓ ⇒⇒ 它只关联内容同步 ✓ ⇒⇒ ⇒④
-     * ⇒⇒ ⇒④ 视口与显隐**不产生**位置同步 ✓ ⇒⇒ ⇒④
+    /**
+     * 视口与显隐关联内容同步。
+     * 为什么：宽度变了、大纲展开了、面板显隐了，同一份内容的映射变了，那是内容同步的事，由这里重做。
+     * 位置同步不在这条线上：它只关联内容同步，视口与显隐不产生位置同步。
      */
   }, [
     currentDocId,
     currentDoc?.revision,
     kind,
-    // **壳是稳的** ⇒⇒ 列在这里只为依赖写全 ⇒⇒ 它不会变 ⇒⇒
+    // 壳是稳的：列在这里只为依赖写全，它不会变。
     runtime,
     tabs.join('|'),
-    // **视口与显隐** ✓ ⇒⇒ 它们改变内容同步要重做的理由 ✓ ⇒⇒ ⇒④
+    // 视口与显隐：它们改变内容同步要重做的理由。
     contentMaxWidth,
     workbenchState.layout.sidebarOpen,
     layout.editorChosen,
@@ -802,14 +615,10 @@ export default function App() {
     if (!currentDoc) return;
     const position = sessions.read(currentDoc.id).position,
       editor = editorTextareaRef.current;
-    /**
-     * **纵向位置不在这里恢复** ⇒⇒ 事实管它 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
-     *
-     * **编辑器重新出现时** ⇒⇒ 事实按自己的行与像素放它 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
-     */
+    /** 纵向位置不在这里恢复：事实管它（`INV-SYNC-1`） 编辑器重新出现时：事实按自己的行与像素放它（`INV-SYNC-13`） */
     if (editor) {
       editor.setSelectionRange(position.selectionStart, position.selectionEnd);
-      // **横向滚动经编辑器读数放回** ⇒⇒ App 不碰 textarea 的滚动 ⇒⇒ ⇒④（测量层 L4，`INV-WB-10`）
+      // 横向滚动经编辑器读数放回：App 不碰 textarea 的滚动（测量层 L4，`INV-WB-10`）
       editorHandleRef.current?.placeScrollLeft(position.editorScrollLeft);
     }
   }, [
@@ -820,143 +629,86 @@ export default function App() {
     workbenchState.layout.sidebarOpen,
     layout.previewChosen,
   ]);
-  // 行数按修订 memo 一份 ✓：滚动事件可达 60Hz ✓，每个事件都把全文切一遍是白扔的垃圾 ✓。
   /**
-   * **当前文档的派生信息** ✓ ⇒⇒ 大纲与行数一处算、一处存 ⇒⇒ ⇒④
-   *
-   * **为什么不在这里各算各的** ⇒⇒ 大纲要解析整篇 markdown ⇒⇒ 每帧算一次就是每帧解析一次 ⇒⇒ ⇒④
+   * 当前文档的派生信息：大纲与行数一处算、一处存，按修订 memo。
+   * 为什么不在这里各算各的：大纲要解析整篇 markdown，滚动事件可达 60Hz，每帧算一次就是每帧解析一次。
    */
   const derived = useDocumentDerived(currentDoc?.markdown);
   const totalLines = derived.totalLines;
   /**
-   * **同步关着时预览待在自己的地方** ⇒⇒ 那个地方按文档存 ⇒⇒ ⇒④
-   *
-   * **为什么不用行** ⇒⇒ 同步关着时没有事实管它 ⇒⇒ ⇒④
-   *
-   * **只在预览被重建时还原** ✓ ⇒⇒ 还活着就不动它 ⇒⇒ ⇒④
-   *
-   * **为什么** ⇒⇒ 存档靠 scroll 事件更新（异步）⇒⇒ 预览还活着时拿存档覆盖，
-   * ⇒⇒ 会把读者刚滚的那一段写回旧值 ⇒⇒ 实测：写完 scrollTop 立刻改内容，
-   * ⇒⇒ 10 次里 4 次被写回加 400 之前的存档（未改动的 HEAD 上同样红）⇒⇒ ⇒④
-   * ⇒⇒ 活着时浏览器自己就保持着位置 ⇒⇒ 再写一次是白写，而且是错的 ⇒⇒ ⇒④
-   *
-   * **怎么认"被重建"** ⇒⇒ 预览是条件渲染 ⇒⇒ 隐藏即卸载、重开换新节点；换 flow/A4 也换 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 那是预览自己的事 ⇒⇒ 归 `usePreviewPlacement`** ⇒⇒ ⇒④
+   * 同步关着时预览待在自己的地方：那个地方按文档存。
+   * 为什么不用行：同步关着时没有事实管它。
+   * 只在预览被重建时还原：还活着就不动它。
+   * 为什么：存档靠 scroll 事件更新（异步），预览还活着时拿存档覆盖，会把读者刚滚的那一段写回旧值，实测：写完 scrollTop 立刻改内容，10 次里 4 次被写回加 400 之前的存档（未改动的 HEAD 上同样红），活着时浏览器自己就保持着位置，再写一次是白写，而且是错的。
+   * 怎么认"被重建"：预览是条件渲染，隐藏即卸载、重开换新节点；换 flow/A4 也换，那是预览自己的事，归 `usePreviewPlacement`
    */
   const restorePreviewTop = () => {
     if (!currentDoc) return undefined;
-    // **同步开着 ⇒⇒ 不放** ⇒⇒ 它跟着编辑器走 ⇒⇒ ⇒④
+    // 同步开着：不放，它跟着编辑器走。
     if (syncScroll) return undefined;
     return sessions.read(currentDoc.id).position.previewScrollTop;
   };
   /**
-   * **预览自己的位置，滚动时就记** ⇒⇒ 同步关着时它保留自己的滚动位置 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
-   *
-   * **为什么不能等切面板才记** ⇒⇒ 位置变化的时刻就是滚动 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 只在离散时刻记 ⇒⇒ 存档与读者当前位置脱节 ⇒⇒ 一恢复就丢位置 ⇒⇒ ⇒④
+   * 预览自己的位置：滚动时就记，同步关着时它保留自己的滚动位置（设计 §4.3.9）
+   * 为什么不能等切面板才记：位置变化的时刻就是滚动，只在离散时刻记，存档与读者当前位置脱节，一恢复就丢位置。
    */
   const rememberPreviewScroll = () => {
     if (!currentDoc || syncScroll) return;
-    // **预览自己的滚动位置经预览读数拿** ⇒⇒ App 不读预览的 scrollTop ⇒⇒ ⇒④（测量层 L3，`INV-WB-10`）
+    // 预览自己的滚动位置经预览读数拿：App 不读预览的 scrollTop（测量层 L3，`INV-WB-10`）
     const top = previewHandleRef.current?.scrollTop();
     if (top === null || top === undefined) return;
     const saved = sessions.read(currentDoc.id).position;
     sessions.setPosition(currentDoc.id, {...saved, previewScrollTop: top});
   };
-  /**
-   * **大纲当前章节** ⇒ ⇒ 由编辑器视口中心派生 ⇒ ⇒ ⇒④（设计 §4.3.8 ✓）⇒⇒ ⇒④
-   *
-   * **章节取中心源位置之前最近的那个标题** ⇒ ⇒ 文首无标题区域不假指向第一章 ⇒ ⇒ ⇒④
-   */
+  /** 大纲当前章节：由编辑器视口中心派生（设计 §4.3.8） 章节取中心源位置之前最近的那个标题：文首无标题区域不假指向第一章。 */
   const chapterIdOf = (line: number): string | null => {
     if (!currentDoc) return null;
     const outline = derived.outline;
-    /**
-     * **没有标题在它之前 ⇒⇒ 没有章节** ⇒⇒ 不假指向第一章 ⇒⇒ ⇒④（设计 §4.3.8 ✓）
-     */
+    /** 没有标题在它之前：没有章节，不假指向第一章（设计 §4.3.8） */
     const heading = [...outline].reverse().find((value) => value.line <= line);
     return heading?.id ?? null;
   };
   /**
-   * **位置同步的唯一事实** ⇒ ⇒ 每份文档一份 ⇒ ⇒ 视图只通知，事实自己测量 ⇒ ⇒ ⇒④
-   *
-   * **测量与落位都是注入的** ⇒ ⇒ 事实因此不碰 DOM ⇒ ⇒ 可单测 ⇒ ⇒ ⇒④
-   *
-   * **谁也不写事实** ⇒ ⇒ 视图只说"我变了" ⇒ ⇒ 事实自己量 ⇒ ⇒ ⇒④
+   * 位置同步的唯一事实：每份文档一份，视图只通知，事实自己测量。
+   * 测量与落位都是注入的：事实因此不碰 DOM，可单测。
+   * 谁也不写事实：视图只说"我变了"，事实自己量。
    */
-  /**
-   * **测量与放置的端口** ⇒⇒ 每次渲染一份 ⇒⇒ 读的是当下的文档与派生信息 ⇒⇒ ⇒④
-   *
-   * **为什么不是建一次就够** ⇒⇒ 端口闭包读的是上一份文档 ⇒⇒ 切 Tab 后位置错 ⇒⇒ ⇒④
-   */
+  /** 测量与放置的端口：每次渲染一份，读的是当下的文档与派生信息。 为什么不是建一次就够：端口闭包读的是上一份文档，切 Tab 后位置错。 */
   const syncPorts: ViewSyncPorts = {
-    /**
-     * **当前是哪份文档** ⇒⇒ 端口答 ⇒⇒ ⇒④
-     *
-     * **为什么不是事件** ⇒⇒ 事件可以忘派 ⇒⇒ 端口问不到就没有 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
-     */
+    /** 当前是哪份文档：端口答。 为什么不是事件：事件可以忘派，端口问不到就没有（`INV-SYNC-1`） */
     currentDocId: () => currentDocId || null,
     measureEditor: () => {
-      /**
-       * **编辑器没挂载 ⇒⇒ 没有视口可量** ⇒⇒ 事实不因此被改写 ⇒⇒ ⇒④
-       *
-       * **为什么不能给文首** ⇒⇒ 那一栏不在场 ⇒⇒ 它的位置不是事实 ⇒⇒ ⇒④
-       */
+      /** 编辑器没挂载：没有视口可量，事实不因此被改写。 为什么不能给文首：那一栏不在场，它的位置不是事实。 */
       const editor = editorHandleRef.current?.measure();
       if (!editor) return null;
       return {line: editor.line, pixel: editor.pixel, chapter: chapterIdOf(editor.center)};
     },
-    /**
-     * **视口顶在哪一块由预览自己量** ⇒⇒ 经预览读数拿 ⇒⇒ App 不再自己重算块 ⇒⇒ ⇒④（测量层 L3，`INV-WB-10`）
-     */
+    /** 视口顶在哪一块由预览自己量：经预览读数拿，App 不再自己重算块（测量层 L3，`INV-WB-10`） */
     measurePreview: () => (currentDoc ? (previewHandleRef.current?.blockAtTop() ?? null) : null),
     placeEditor: (line: number, pixel: number) => editorHandleRef.current?.place(line, pixel),
     alignPreview: (line: number) => {
       const handle = previewHandleRef.current;
       if (!handle) return false;
-      /**
-       * **对不齐由预览自己说** ⇒⇒ 量不出块它报否 ⇒⇒ 欠着 ⇒⇒ 下一次再试 ⇒⇒ ⇒④（`INV-SYNC-17` ✓）
-       *
-       * **为什么不在这儿再量一遍** ⇒⇒ 预览落位时本来就要量块 ⇒⇒ ⇒④
-       */
+      /** 对不齐由预览自己说：量不出块它报否，欠着，下一次再试（`INV-SYNC-17`） 为什么不在这儿再量一遍：预览落位时本来就要量块。 */
       return handle.align(line);
     },
   };
-  /**
-   * **位置同步的引擎** ⇒⇒ 事实 ＋ 帧末结算 ⇒⇒ ⇒④
-   *
-   * **端口留在应用** ⇒⇒ 它们读应用的手势与派生信息 ⇒⇒ ⇒④
-   */
+  /** 位置同步的引擎：事实 ＋ 帧末结算。 端口留在应用：它们读应用的手势与派生信息。 */
   const {viewSync, scheduleSettle, currentChapter, subscribeChapter} = usePositionSync({
     ports: syncPorts,
-    /**
-     * **当前是哪份文档** ⇒⇒ 从会话读 ⇒⇒ ⇒④
-     *
-     * **为什么不是传值** ⇒⇒ 帧末结算在 rAF 里跑 ⇒⇒ 值会被捕获 ⇒⇒ 切 Tab 后结算到旧文档 ⇒⇒ ⇒④
-     */
+    /** 当前是哪份文档：从会话读。 为什么不是传值：帧末结算在 rAF 里跑，值会被捕获，切 Tab 后结算到旧文档。 */
     currentDocId: () => sessions.activeDocumentId ?? '',
     gate,
   });
-  /**
-   * **当前章节** ✓ ⇒⇒ 从事实读 ⇒⇒ ⇒④（`INV-SYNC-9` ✓）
-   *
-   * **为什么是派生** ⇒⇒ 章节归事实 ⇒⇒ 应用只读它 ⇒⇒ ⇒④
-   * ⇒⇒ 订阅只是重渲染的信号 ⇒⇒ 章节本身是读数 ⇒⇒ ⇒④
-   */
+  /** 当前章节：从事实读（`INV-SYNC-9`） 为什么是派生：章节归事实，应用只读它，订阅只是重渲染的信号，章节本身是读数。 */
   const activeHeadingId = useSyncExternalStore(subscribeChapter, currentChapter, currentChapter);
-  /**
-   * **位置同步的视图事件** ✓ ⇒⇒ 用户一侧的动作 ⇒⇒ ⇒④
-   */
+  /** 位置同步的视图事件：用户一侧的动作。 */
   const positionEvents = usePositionEvents({
     sync: {viewSync, scheduleSettle},
     gate,
     contentSynced: previewContentSynced,
   });
-  /**
-   * **位置同步的程序侧触发** ⇒⇒ 内容同步成立、文档切换、同步开关 ⇒⇒ ⇒④
-   *
-   * **端口与门限留在应用** ⇒⇒ 它们读应用的手势与派生信息 ⇒⇒ ⇒④
-   */
+  /** 位置同步的程序侧触发：内容同步成立、文档切换、同步开关。 端口与门限留在应用：它们读应用的手势与派生信息。 */
   usePositionTriggers({
     sync: {viewSync, scheduleSettle},
     doc: {id: currentDocId, loaded: Boolean(currentDoc)},
@@ -969,37 +721,7 @@ export default function App() {
     syncScroll,
     kind,
   });
-  /**
-   * **同步关着 ⇒ ⇒ 预览停在它自己的位置** ✓ ⇒⇒ 按文档存 ✓ ⇒⇒ ⇒④
-   *
-   * **为什么留在应用** ⇒⇒ 那不是位置同步 ⇒⇒ 是"每份文档的 UI 状态" ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 归 U4"每份文档的 UI 状态"一并设计 ⇒⇒ ⇒④
-   *
-   * **依赖与前置判断照旧** ⇒⇒ 与内容同步那一个一样 ⇒⇒ 两支本来互斥 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 开着结算、关着恢复 ⇒⇒ 同一次提交里执行 ⇒⇒ 先后不影响结果 ⇒⇒ ⇒④
-   *
-   * **依赖里多一个开关** ⇒⇒ 关掉同步的那一刻要还原 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 少了它 ⇒⇒ 关同步不重跑 ⇒⇒ 预览停在上一次同步带过来的位置 ⇒⇒ ⇒④
-   */
-  /**
-   * **预览自己那个位置** ✓ ⇒⇒ **由预览自己放回去** ⇒⇒ ⇒④
-   *
-   * **为什么 App 不再管** ⇒⇒ "预览被重建了没有"是预览自己的事 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 位置还是会话管** ⇒⇒ App 只把那句话递过去 ⇒⇒ ⇒④（`INV-WB-4` ✓）
-   */
-  /*
-   * **视口变化不直接做位置同步** ✓ ⇒⇒ ⇒④
-   *
-   * **它走内容同步** ✓ ⇒⇒ 宽度变了 ✓ 大纲展开了 ✓ 面板显隐了 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 那是**内容同步**要重做的理由 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 内容同步 ready 之后 ⇒⇒ 位置同步那一支自然重跑 ✓ ⇒⇒ ⇒④
-   *
-   * **为什么不在这里做** ✓ ⇒⇒ 位置同步只关联内容同步 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 视口变化的当帧就抢着做 ⇒⇒ 与内容同步重做的时机撞车 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 而两栏不是同一份内容时，那个位置是错的 ✓ ⇒⇒ ⇒④
-   */
 
-  // 文档切换或加载时，确保当前文档与公式模式跟上
   useEffect(() => {
     if (currentDoc) {
     }
@@ -1007,11 +729,7 @@ export default function App() {
 
   const applyDocument = (doc: DocumentRecord) => {
     sessions.update(doc);
-    /**
-     * **库里放每份文档"当前那一份"** ⇒⇒ 侧栏因此与今天一致 ⇒⇒ ⇒④
-     * ⇒⇒ 存盘失败时草稿只剩这一份 ⇒⇒ 它不能丢 ⇒⇒ ⇒④
-     * ⇒⇒ 已打开的那份由会话派生覆盖 ⇒⇒ 这一写是为**关掉之后**留的 ⇒⇒ ⇒④
-     */
+    /** 库里放每份文档"当前那一份"：侧栏因此与今天一致，存盘失败时草稿只剩这一份，它不能丢，已打开的那份由会话派生覆盖，这一写是为关掉之后留的。 */
     workbench.dispatch({type: 'library.stored', doc});
     queueSave(doc);
   };
@@ -1026,11 +744,7 @@ export default function App() {
       const doc = {...currentDoc, revision: currentDoc.revision + 1, markdown};
       const title = deriveDocumentTitle(markdown);
       if (title) doc.meta = {...doc.meta, title};
-      /**
-       * **编辑就是编辑器上的输入** ⇒ ⇒ 事实要知道内容变了 ⇒ ⇒ ⇒④（`INV-SYNC-15` ✓）
-       *
-       * **内容一变，预览那份产物就不再是当前内容** ⇒ ⇒ 事实据此不再认它 ⇒ ⇒ ⇒④
-       */
+      /** 编辑就是编辑器上的输入：事实要知道内容变了（`INV-SYNC-15`） 内容一变：预览那份产物就不再是当前内容，事实据此不再认它。 */
       viewSync.dispatch({type: 'edited'});
       applyDocument(doc);
     },
@@ -1047,7 +761,6 @@ export default function App() {
   const handleUndo = () => history('undo');
   const handleRedo = () => history('redo');
 
-  // 统一工作台工具栏文本插入
   const handleInsertText = useCallback(
     (before: string, after: string = '', defaultText: string = '') => {
       const textarea = editorTextareaRef.current;
@@ -1072,23 +785,7 @@ export default function App() {
     [currentDoc, handleMarkdownChange],
   );
 
-  /**
-   * **写回文件** ✓（§6.4 ✓、§6.5 ✓）：**保存 = 写回文件** ✓ ⇒ ⇒ 写的是**冻结的那一份** ✓。
-   *
-   * **草稿不在这一步落** ✓ ⇒ ⇒ 草稿那边**自己自动落** ✓ ⇒ ⇒ **两边差一个按键也没关系** ✓（§6.1 ✓）。
-   *
-   * **没有同步目标** ⇒ ⇒ **入口已经灰掉** ✓ ⇒ ⇒ 走不到这一步 ✓（§8.2 ✓）。
-   */
-  /**
-   * **在飞的那一次写回** ✓ ⇒ ⇒ 另存为切换之前要等它 ✓ ⇒ ⇒ **M5-11** ✓。
-   *
-   * **迟到的那次只影响原上下文** ✓ ⇒ ⇒ 由 `applied` 核对绑定身份保证 ✓ ⇒ ⇒
-   * **切换与它不冲突** ✓ ⇒ ⇒ **只是顺序** ✓。
-   */
-  /**
-   * **`Ctrl/Cmd+S`** ✓（设计 §6.3 ✓）：**桌面端与按钮完全相同的动作** ✓ ⇒ ⇒ 写回文件 ✓；
-   * **Web 端没有同步目标** ⇒ ⇒ **立即落盘** ✓（§8.2 ✓）。
-   */
+  /** `Ctrl/Cmd+S`（设计 §6.3）：桌面端与按钮完全相同的动作：写回文件，Web 端没有同步目标，立即落盘（§8.2）。 */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isSaveShortcut(event)) return;
@@ -1101,8 +798,7 @@ export default function App() {
   }, [commands, exportModalOpen]);
 
   /**
-   * **打开（本机）的对话框** ⇒⇒ 选文件是平台的事 ⇒⇒ 留在 App ⇒⇒ 选完交给命令层 ⇒⇒ ⇒④（工作台模型 §15.5）
-   * ⇒⇒ 与原生拖放汇到同一个入口 `commands.openNative` ⇒⇒ 命令层不知道文件是选来的还是拖进来的 ⇒⇒
+   * 打开（本机）的对话框：选文件是平台的事，留在 App，选完交给命令层（工作台模型 §15.5），与原生拖放汇到同一个入口 `commands.openNative`，命令层不知道文件是选来的还是拖进来的。
    */
   const handleOpenNative = async () => {
     if (importBusy) return;
@@ -1110,7 +806,7 @@ export default function App() {
     try {
       files = await selectNativeOpen();
     } catch (error) {
-      // **对话框打不开** ✓ ⇒ ⇒ 按机器码说那句话 ✓ ⇒ ⇒ 不是"有个操作没能完成" ✓（§9 ✓）。
+      // 对话框打不开：按机器码说那句话，不是"有个操作没能完成"（§9）。
       setImportResults([
         {
           name: '打开',
@@ -1121,16 +817,11 @@ export default function App() {
       void reportFailure({category: 'import-rejected', detail: String(error), cause: error});
       return;
     }
-    // **用户没选** ⇒ ⇒ 什么都不做 ✓ ⇒ ⇒ 不是失败 ✓（§9 ✓）。
+    // 用户没选：什么都不做，不是失败（§9）。
     if (!files || !files.length) return;
     await commands.openNative(files);
   };
-  /*
-   * **桌面端才有的两件事** ✓：那个"打开"入口 ✓ 与拖放 ✓（§8.1 ✓、§5.4 ✓）。
-   *
-   * **拖放与选择器进同一个批次** ✓ ⇒ ⇒ 去重行为一致 ✓（M4-6 ✓）。
-   * **订阅只订一次** ✓ ⇒ ⇒ 回调走 ref ✓ ⇒ ⇒ 拿到的却是当下的那份 ✓。
-   */
+  /** 桌面端才有的两件事：打开入口与拖放（§8.1、§5.4）；拖放与选择器进同一批次，去重一致（M4-6）。 */
   useEffect(() => {
     reportAsync(
       'app-internal-failed',
@@ -1155,9 +846,7 @@ export default function App() {
       }
       stop = unlisten;
     })().catch((error) => {
-      // **自己接住** ✓ ⇒ ⇒ 不留一个没人管的拒绝 ✓ ⇒ ⇒ 那一条拒绝曾让日志只说"出了个拒绝" ✓ ⇒ ⇒
-      // **报出来并说清在哪儿** ✓ ⇒ ⇒ 拖放监听没注册上这件事**日志里看得见** ✓ ⇒ ⇒
-      // 不用再开控制台找那一行 ✓。
+      // 自己接住：不留一个没人管的拒绝，那一条拒绝曾让日志只说"出了个拒绝"，报出来并说清在哪儿，拖放监听没注册上这件事日志里看得见，不用再开控制台找那一行。
       void reportFailure({
         category: 'rejection',
         detail: String(error),
@@ -1170,8 +859,7 @@ export default function App() {
       stop?.();
     };
   }, [desktop]);
-  // 导入的忙碌与结果：**进右下消息区** ✓（设计 §3 ✓）⇒ ⇒ 归属还在这里 ✓
-  // ⇒ ⇒ 只是换了个形状与位置 ✓ ⇒ ⇒ 文字与动作照旧 ✓。
+  // 导入的忙碌与结果：进右下消息区（设计 §3）。
   const importMessage = importBusy ? (
     <MessageCard body="正在读取、校验并导入文件…" role="status" />
   ) : importResults.length > 0 ? (
@@ -1179,11 +867,7 @@ export default function App() {
       key={importResultBatch.id}
       items={importResults}
       leaving={importResultBatch.leaving}
-      /**
-       * **停留资格是这一批的性质** ⇒⇒ 主人算 ⇒⇒ 组件不自己算 ⇒⇒ ⇒④
-       *
-       * **有失败就不自己走** ⇒⇒ 等人处理 ⇒⇒ ⇒④
-       */
+      /** 停留资格是这一批的性质：主人算，组件不自己算。 有失败就不自己走：等人处理。 */
       autoHideMs={importResultsAutoHide(importResults) ? NOTICE_AUTO_HIDE_MS : undefined}
       onHide={() =>
         setImportResultBatch((current) =>
@@ -1199,8 +883,8 @@ export default function App() {
       }
     />
   ) : null;
-  // 消息区：**两种界面状态共用一处** ✓ ⇒ ⇒ 通知与导入结果始终在同一个区域里 ✓。
-  // `tabIndex={-1}` ⇒ ⇒ 消息都收走后，焦点有个落点 ✓（设计 §9 ✓）。
+  // 消息区：两种界面状态共用一处，通知与导入结果始终在同一个区域里。
+  // `tabIndex={-1}`，消息都收走后，焦点有个落点（设计 §9）。
   // 生命周期适配器通过最近的消息区域恢复焦点，不从按钮点击后的焦点反推区域。
   const messageRegion = (
     <MessageViewport
@@ -1226,38 +910,24 @@ export default function App() {
     const target = line ?? derived.outline.find((value) => value.id === headingId)?.line;
     if (!target) return;
     placeEditor(target);
-    /*
-     * **显式导航** ✓ ⇒⇒ 目标是**一个具体的块** ✓ ⇒⇒ 不是"对齐到编辑器那侧" ✓ ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 预览还没就绪 ⇒⇒ 先记下这个位置 ✓ ⇒⇒ 就绪后落在它上面 ✓ ⇒⇒ ⇒④
-     *
-     * **大纲只写编辑器** ✓ ⇒⇒ 预览由链的下一跳跟上 ✓ ⇒⇒ 不会一对二 ✓ ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 下一跳的落点取编辑器写完之后的当前视口位置 ✓ ⇒⇒ ⇒④
-     */
     /**
-     * **导航是命令，不是同步** ✓ ⇒⇒ 大纲不写事实 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 但编辑器确实动了 ⇒⇒ 事实要重新量 ⇒⇒ 下一跳才跟得上 ⇒⇒ ⇒④
+     * 显式导航：目标是一个具体的块，不是"对齐到编辑器那侧"，预览还没就绪，先记下这个位置，就绪后落在它上面。
+     * 大纲只写编辑器：预览由链的下一跳跟上，不会一对二，下一跳的落点取编辑器写完之后的当前视口位置。
      */
+    /** 导航是命令：不是同步，大纲不写事实，但编辑器确实动了，事实要重新量，下一跳才跟得上。 */
     positionEvents.navigated();
   };
   const handleEditorGeometryChange = positionEvents.onEditorGeometryChange;
   const handleEditorScroll = positionEvents.onEditorScroll;
-  /**
-   * **预览滚了** ✓ ⇒⇒ 先记下自己的位置 ⇒⇒ 再交给位置同步 ⇒⇒ ⇒④
-   *
-   * **为什么是这个顺序** ⇒⇒ 位置变化的时刻就是滚动 ⇒⇒ 准入与否都算数 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 与原来一致 ⇒⇒ ⇒④
-   */
+  /** 预览滚了：先记下自己的位置，再交给位置同步。 为什么是这个顺序：位置变化的时刻就是滚动，准入与否都算数，与原来一致。 */
   const handlePreviewScroll = () => {
     rememberPreviewScroll();
     positionEvents.onPreviewScroll();
   };
   /**
-   * **事实给预览的那一行** ✓ ⇒⇒ 排版变了预览自己按它放回 ⇒⇒ ⇒④
-   *
-   * **同步关着时给不出** ⇒⇒ 预览待在自己的地方 ⇒⇒ 不由事实管 ⇒⇒ ⇒④
-   *
-   * **为什么由预览自己放** ⇒⇒ 应用放在输入视图上 ⇒⇒ 输入视图被清掉 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 读者刚点进预览、刚滚了一下，那一下就没了 ⇒⇒ ⇒④
+   * 事实给预览的那一行：排版变了预览自己按它放回。
+   * 同步关着时给不出：预览待在自己的地方，不由事实管。
+   * 为什么由预览自己放：应用放在输入视图上，输入视图被清掉，读者刚点进预览、刚滚了一下，那一下就没了。
    */
   const previewFact = () => {
     if (!syncScroll || !currentDoc) return undefined;
@@ -1268,20 +938,16 @@ export default function App() {
     if (currentDoc) workbench.dispatch({type: 'mode.set', id: currentDoc.id, mode});
   };
 
-  /**
-   * **公式模式** ✓ ⇒⇒ **发一个纯操作** ⇒⇒ ⇒④
-   *
-   * **为什么** ⇒⇒ 规则在应用层 ⇒⇒ App 不自己拼文档 ⇒⇒ ⇒④（§10.3 ✓）
-   */
+  /** 公式模式：发一个纯操作。 为什么：规则在应用层，App 不自己拼文档（§10.3） */
   const handleMathModeToggle = (mode: 'mathml' | 'svg') => {
     if (!currentDoc) return;
     const updated = withMathMode(currentDoc, mode);
-    // **没变就是没变** ⇒⇒ 不用写回去 ⇒⇒ ⇒④
+    // 没变就是没变：不用写回去。
     if (updated === currentDoc) return;
     applyDocument(updated);
   };
 
-  /** 纸张尺寸：**改的是当前文档的主题** ✓ ⇒ ⇒ 预览与导出用同一张纸 ✓（设计 §7 ✓）。 */
+  /** 纸张尺寸：改的是当前文档的主题，预览与导出用同一张纸（设计 §7）。 */
   const handlePaperSizeChange = (size: PaperSize) => {
     if (!currentDoc) return;
     const updated = withPaperSize(currentDoc, size);
@@ -1289,7 +955,7 @@ export default function App() {
     applyDocument(updated);
   };
 
-  /** **图片质量** ✓ ⇒⇒ **发一个纯操作** ⇒⇒ ⇒④ */
+  /** 图片质量：发一个纯操作。 */
   const handleImageQualityChange = (quality: number) => {
     if (!currentDoc) return;
     const updated = withImageQuality(currentDoc, quality);
@@ -1297,10 +963,7 @@ export default function App() {
     applyDocument(updated);
   };
 
-  // All three panes are independent; the final visible pane cannot be hidden.
-  /**
-   * **三个开关只发操作** ✓ ⇒ ⇒ 规则在应用层 ⇒ ⇒ App 不自己判断 ⇒ ⇒ ⇒④（工作台模型 §10.3 ✓）
-   */
+  /** 三个开关只发操作：规则在应用层，App 不自己判断（工作台模型 §10.3） */
   const handleToggle = (pane: 'sidebar' | 'editor' | 'preview') => {
     capturePosition();
     workbench.dispatch({type: 'layout.toggled', pane, narrow: paneReading.narrow});
@@ -1308,22 +971,14 @@ export default function App() {
   const handleToggleSidebar = () => handleToggle('sidebar');
   const handleToggleEditor = () => handleToggle('editor');
   const handleTogglePreview = () => {
-    /*
-     * **预览的位置不单独记** ✓ ⇒⇒ 它由**编辑器那侧的行**决定 ✓ ⇒⇒ ⇒④
-     * ⇒⇒ 显示时按同一源行对齐 ✓ ⇒⇒ 不还原"隐藏那一刻的像素" ✓ ⇒⇒ ⇒④
-     *
-     * **为什么不还原那一份像素** ✓ ⇒⇒ 隐藏期间宽度会变 ✓ ⇒⇒ 同一像素已是另一块 ✓ ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 还原它就等于**拿旧位置当新位置** ✓ ⇒⇒ ⇒④
+    /**
+     * 预览的位置不单独记：它由编辑器那侧的行决定，显示时按同一源行对齐，不还原"隐藏那一刻的像素"。
+     * 为什么不还原那一份像素：隐藏期间宽度会变，同一像素已是另一块，还原它就等于拿旧位置当新位置。
      */
     handleToggle('preview');
   };
 
-  /**
-   * **左栏** ✓ ⇒⇒ **只接一次** ⇒⇒ ⇒④
-   *
-   * **两个分支合之前它有两处** ⇒⇒ 没有打开文档时那条与主分支那条 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 两处的差别只有"眼下有没有文档"** ⇒⇒ ⇒④
-   */
+  /** 左栏只接一次：空工作区与有文档两屏共用这一份。 */
   const sidebar = (
     <Sidebar
       documents={documents}
@@ -1350,8 +1005,7 @@ export default function App() {
   );
 
   /**
-   * **没有打开的文档时的那一屏** ✓ ⇒⇒ 外壳与有文档时不同 ⇒⇒ 单独一个组件（工作台模型 §15.8）⇒⇒ ⇒④
-   * ⇒⇒ 所有 hook 都在上面调过了 ⇒⇒ 这里提前返回不碰 hook 的次序 ⇒⇒
+   * 没有打开的文档时的那一屏：外壳与有文档时不同，单独一个组件（工作台模型 §15.8），所有 hook 都在上面调过了，这里提前返回不碰 hook 的次序。
    */
   if (!currentDoc)
     return (
@@ -1383,7 +1037,6 @@ export default function App() {
     />
   );
 
-  /** **顶栏** ⇒⇒ 插槽 ⇒⇒ */
   const topBar = (
     <TopBar
       layout={layout}
@@ -1424,9 +1077,7 @@ export default function App() {
     />
   );
 
-  /**
-   * **编辑器与预览那一列** ⇒⇒ 留在 App ⇒⇒ 要吃二十多个 prop ⇒⇒ 拆出去就是新的 App（工作台模型 §15.8）⇒⇒ ⇒④
-   */
+  /** 编辑器与预览那一列：留在 App，要吃二十多个 prop，拆出去就是新的 App（工作台模型 §15.8） */
   const panes = (
     <div
       className="flex-1 flex flex-col overflow-hidden min-h-0"
@@ -1435,11 +1086,7 @@ export default function App() {
           layout.sidebarTakesAll || (!layout.editorShown && !layout.previewShown)
             ? 'none'
             : undefined,
-        /**
-         * **下限取自量出来的数** ⇒⇒ 两栏并排用那个阈值 ⇒⇒ 一栏用面板自己的下限 ⇒⇒ ⇒④
-         *
-         * **为什么不再自己乘加** ⇒⇒ `calc()` 的意思由浏览器算 ⇒⇒ 应用只挑用哪个数 ⇒⇒ ⇒④
-         */
+        /** 下限取自量出来的数：两栏并排用那个阈值，一栏用面板自己的下限。 为什么不再自己乘加：`calc()` 的意思由浏览器算，应用只挑用哪个数。 */
         minWidth:
           layout.editorShown && layout.previewShown
             ? paneReading.geometry.narrowThreshold
@@ -1448,7 +1095,6 @@ export default function App() {
               : 0,
       }}
     >
-      {/* Resizing changes workbench geometry only; content max-width remains independent. */}
       <ResizablePanes
         labelledBy={'tab-' + encodeURIComponent(currentDocId)}
         onBeforeResize={capturePosition}
@@ -1456,7 +1102,7 @@ export default function App() {
         editor={
           layout.editorShown ? (
             <>
-              {/* 编辑器工具栏：**左置于编辑器这一列** ✓ ⇒ ⇒ 与 HTML 工具栏平齐 ✓。 */}
+              {/* 编辑器工具栏：左置于编辑器这一列，与 HTML 工具栏平齐。 */}
               <WorkbenchToolbar
                 onInsertText={handleInsertText}
                 onUndo={handleUndo}
@@ -1491,7 +1137,7 @@ export default function App() {
         preview={
           layout.previewShown ? (
             <>
-              {/* HTML 工具栏：**左置工具、右置状态** ✓ ⇒ ⇒ 与编辑器工具栏平齐 ✓。 */}
+              {/* HTML 工具栏：左置工具、右置状态，与编辑器工具栏平齐。 */}
               <HtmlToolbar
                 previewMode={previewMode}
                 onPreviewModeChange={changePreviewMode}
@@ -1537,7 +1183,6 @@ export default function App() {
     </div>
   );
 
-  /** **状态栏** ⇒⇒ 三个数来自派生层（记忆过的）⇒⇒ */
   const statusBar = (
     <StatusBar
       charCount={derived.stats.characters}
@@ -1551,10 +1196,10 @@ export default function App() {
     />
   );
 
-  /** **浮层** ⇒⇒ 对话框、弹窗、消息区 ⇒⇒ 按原来的先后 ⇒⇒ 开关与请求是 App 的界面局部状态 ⇒⇒ */
+  /** 浮层：对话框、弹窗、消息区，按原来的先后；开关与请求是 App 的界面局部状态。 */
   const overlays = (
     <>
-      {/* **冲突那一次提问** ✓ ⇒ ⇒ **走对话框不走通知** ✓ ⇒ ⇒ 决定留在原地 ✓（§8.6 ✓）。 */}
+      {/* 冲突那一次提问：走对话框不走通知，决定留在原地（§8.6）。 */}
       {conflict.request ? (
         <ConflictDialog
           displayName={conflict.request.displayName}
@@ -1562,10 +1207,7 @@ export default function App() {
         />
       ) : null}
 
-      {/*
-       * **并发输入 ⇒ ⇒ 打断用户** ✓ ⇒ ⇒ 走对话框不走通知 ✓ ⇒ ⇒ 交织的状态不存在 ✓。
-       * ⇒⇒ ⇒⇒ 知道了就恢复接受输入 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓、`INV-SYNC-16` ✓）
-       */}
+      {/* 并发输入：打断用户，走对话框不走通知，交织的状态不存在。知道了就恢复接受输入（总体设计 §4.3.1、`INV-SYNC-16`） */}
       {gate.interrupted ? (
         <InputConflictDialog
           title={INPUT_INTERRUPT_TEXTS.title}
@@ -1575,7 +1217,7 @@ export default function App() {
         />
       ) : null}
 
-      {/* **删除那一次提问** ✓ ⇒ ⇒ 走对话框不走通知 ✓ ⇒ ⇒ 决定留在原地 ✓。 */}
+      {/* 删除那一次提问：走对话框不走通知，决定留在原地。 */}
       {confirmPrompt.request ? (
         <ConfirmDialog
           title={confirmPrompt.request.title}
@@ -1588,7 +1230,7 @@ export default function App() {
         />
       ) : null}
 
-      {/* **命令盒的告警** ✓ ⇒ ⇒ 被丢弃的那一条 ⇒ ⇒ 弹窗告诉用户 ✓ ⇒ ⇒ ⇒④ */}
+      {/* 命令盒的告警：被丢弃的那一条，弹窗告诉用户。 */}
       {channelAlert.request ? (
         <ChannelAlertDialog
           request={channelAlert.request}
@@ -1597,7 +1239,6 @@ export default function App() {
         />
       ) : null}
 
-      {/* Export Modal */}
       <ExportModal
         isOpen={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
@@ -1608,10 +1249,10 @@ export default function App() {
         returnFocusRef={exportButtonRef}
       />
 
-      {/* 消息区：通知与导入结果都在这里 ✓（设计 §3 ✓ ⇒ ⇒ 一个区域 ✓）。 */}
+      {/* 消息区：通知与导入结果都在这里（设计 §3，一个区域）。 */}
       {messageRegion}
 
-      {/* 消息视觉页 ✓：**只在开发构建里** ✓ ⇒ ⇒ 它是核对用的工具，不是产品功能 ✓。 */}
+      {/* 消息视觉页：只在开发构建里，它是核对用的工具，不是产品功能。 */}
       {import.meta.env.DEV && messageGalleryOpen ? (
         <MessageGallery
           demos={demoMessages.demos}
@@ -1624,7 +1265,6 @@ export default function App() {
         />
       ) : null}
 
-      {/* Version Roadmap & 1.0 Audit Matrix Modal */}
       <RoadmapModal
         isOpen={roadmapModalOpen}
         onClose={() => setRoadmapModalOpen(false)}
