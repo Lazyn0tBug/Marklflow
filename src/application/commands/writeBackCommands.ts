@@ -33,9 +33,7 @@ export interface WriteBackCommandDeps {
   readonly services: WriteBackServices;
   readonly runFlow: FlowEntry<FlowDialogRequest, boolean>;
   readonly results: CommandResults;
-  /**
-   * **打开进工作台** ⇒⇒ 另存为成功后切到新文档 ⇒⇒ U14b 搬进命令层之前由 App 给 ⇒⇒
-   */
+  /** **打开进工作台** ⇒⇒ 另存为成功后切到新文档 ⇒⇒ 命令层"打开"那一步（U14b）⇒⇒ */
   readonly openIntoWorkbench: (doc: DocumentRecord) => void;
 }
 

@@ -37,10 +37,22 @@ function forwardThrough(report: FailureInput): Promise<void> {
   return reportFailureThrough(report);
 }
 
-it('定位落在转发者的调用点 ⇒⇒ 不是转发者自己 ⇒⇒', async () => {
+/** **这一行在哪** ⇒⇒ 调用处自己记下 ⇒⇒ 断言日志里的定位就是它 ⇒⇒ */
+function hereLine(): number {
+  const frame = new Error().stack?.split('\n')[2] ?? '';
+  return Number(/:(\d+):\d+\)?\s*$/.exec(frame)?.[1]);
+}
+
+/**
+ * **比行号，不比文件名** ⇒⇒ 转发者与调用点同在这个文件 ⇒⇒ 只比文件名分不出落在哪一层 ⇒⇒ ⇒④（工作台模型 §15.2）
+ * ⇒⇒ 变异：`reportFailureThrough` 改回跳一帧 ⇒⇒ 定位落在 `forwardThrough` 里那一行 ⇒⇒ 这条红 ⇒⇒
+ */
+it('定位落在转发者的调用点那一行 ⇒⇒ 不是转发者自己那一行', async () => {
   native.isTauri.mockReturnValue(true);
   setOurMatcher((file) => file.includes('/src/') || file.includes('/tests/'));
   try {
+    // **调用点就在下一行** ⇒⇒ 记下的行号加一 ⇒⇒
+    const line = hereLine() + 1;
     await forwardThrough({category: 'save-failed'});
     await vi.waitFor(() =>
       expect(native.invoke.mock.calls.some(([command]) => command === 'log_event')).toBe(true),
@@ -48,10 +60,7 @@ it('定位落在转发者的调用点 ⇒⇒ 不是转发者自己 ⇒⇒', asyn
     const payload = String(
       native.invoke.mock.calls.find(([command]) => command === 'log_event')?.[1]?.payload,
     );
-    // **落在这一行** ⇒⇒ 也就是转发者调它的那一处 ⇒⇒ ⇒④
-    expect(payload).toContain('failure-through.test.ts');
-    // **不是转发者自己那个函数** ⇒⇒ ⇒④
-    expect(payload).not.toContain('function forwardThrough');
+    expect(payload).toContain('failure-through.test.ts:' + line);
   } finally {
     setOurMatcher(isOurBuildUrl);
   }

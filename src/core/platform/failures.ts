@@ -81,12 +81,14 @@ export async function reportFailure(input: FailureInput): Promise<string> {
  * **为什么要有它** ⇒⇒ 命令层的结果端口由 App 实现 ⇒⇒ 中间隔了一层 ⇒⇒ ⇒④
  * ⇒⇒ ⇒⇒ **⇒⇒ 定位要落在命令层调它的那一行** ⇒⇒ 这一层就是那件事 ⇒⇒ ⇒④
  *
- * **怎么跳** ⇒⇒ 跳过"就是它自己"那一帧 ⇒⇒ 落在**调用它的那一处** ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 与 `reportFailure` 自己取的那一帧差一层** ⇒⇒ 就差这一层 ⇒⇒ ⇒④
+ * **怎么跳：两帧** ⇒⇒ 栈从上往下：①它自己 ⇒⇒ ②转发者（App 的端口实现）⇒⇒ ③调转发者的那一行（命令层）⇒⇒ 要的是 ③ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ `ourFrame` 跳的是"前几个带位置的帧" ⇒⇒ 跳一帧落在 ②、跳两帧落在 ③ ⇒⇒ ⇒④（工作台模型 §15.2，2026-12-10 更正）
+ *
+ * **只给恰好隔一层的转发者用** ⇒⇒ 转发者自己不再包第二层 ⇒⇒ 否则又会差一层 ⇒⇒ ⇒④
  */
 export async function reportFailureThrough(input: FailureInput): Promise<void> {
-  // **这一处的调用点** ⇒ ⇒ 跳过这一层 ⇒ ⇒ 落在转发者那一层 ⇒ ⇒ ⇒④
-  const source = ourFrame(new Error().stack, 1);
+  // **跳过它自己与转发者** ⇒⇒ 落在调转发者的那一行 ⇒⇒
+  const source = ourFrame(new Error().stack, 2);
   await reportFailure(source === undefined ? input : {...input, source});
 }
 

@@ -553,6 +553,10 @@
 ⇒⇒ ⇒⇒ **暂时由 App 给的** ⇒⇒ `openIntoWorkbench`（另存为成功后切过去）⇒⇒ U14b 搬进命令层 ⇒⇒ ⇒④
 
 ⇒⇒ **U14b 设计已定（2026-12-10）** ⇒⇒ 代码等这份文档提交之后再写 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **U14b 已完成（2026-12-10）** ⇒⇒ 命令层新增 `openCommands.ts`（切到某文档、打开进工作台、打开、新建、网页导入、打开（本机））⇒⇒ `createCommands` 先建打开族、再把 `openIntoWorkbench` 交给写回族 ⇒⇒ App 里 `selectDocument`、`openIntoWorkbench`、`openDocument`、`handleCreateDoc`、`handleImportFiles`、`runNativeBatch`、`IMPORT_FLOW_NAMES` 消失 ⇒⇒ `importBusy` 改为 `importBusy(flowState)`（判据住命令层）⇒⇒ 导入服务移到命令层装配之前、`open` 调用时取 ⇒⇒ 选文件对话框与原生拖放留在 App、都交给 `commands.openNative` ⇒⇒ App 约 2000 → 1825 行 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ **`reportFailureThrough` 改跳两帧** ⇒⇒ `failure-through.test.ts` 改为比行号（调用处自己记下那一行）⇒⇒ 变异：改回跳一帧 ⇒⇒ **红**（落在 `forwardThrough` 里那一行）⇒⇒ ⇒④
+⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ **证据** ⇒⇒ `open-commands.test.ts` 13 条（不起 App；命令盒是真的）⇒⇒ 变异三处：去掉"导入在跑不新建"、target 改成常量、去掉 `capturePosition` ⇒⇒ 各有用例红 ⇒⇒ 写回族、写回服务、命令层边界、版面门禁单测照旧通过 ⇒⇒ 边界与版面门禁真树 0 ⇒⇒ oxlint、oxfmt 过 ⇒⇒ 全量单测、`check:sync` 与端到端待本机 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ **落地时补的一处类型标注** ⇒⇒ 导入服务与命令层互相引用 ⇒⇒ TypeScript 推不出类型（循环推断）⇒⇒ 导入服务的 `open` 标上 `(doc: DocumentRecord): Promise<OpenResult>` ⇒⇒ 循环就断了 ⇒⇒ ⇒④
 ⇒⇒ ⇒⇒ **复审 U14a 补测时发现的一处** ⇒⇒ `reportFailureThrough` 跳一帧 ⇒⇒ 落在 App 的端口实现（`App.tsx:529`）、不是命令层那一行 ⇒⇒ 原单测只比文件名（转发者与调用点同在测试文件里）⇒⇒ 另一条断言"不含 `function forwardThrough`"恒真（日志里只有"文件:行"）⇒⇒ 分不出跳一帧还是两帧 ⇒⇒ 随 U14b 更正：跳两帧、单测比行号（工作台模型 §15.2）⇒⇒ ⇒④
 ⇒⇒ ⇒⇒ **三处按代码核过的决定**（工作台模型 §15.3–§15.5）⇒⇒ `saveDocument`、`createNewDocument` 在存储层（IndexedDB，不纯）⇒⇒ 收成窄端口 `library` ⇒⇒ 选文件的对话框留在 App ⇒⇒ `createRenderNonce` 换成命令层里的计数 ⇒⇒ ⇒④
 
