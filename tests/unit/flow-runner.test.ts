@@ -211,6 +211,57 @@ it('前面那条在问用户 ⇒⇒ 盒子里那一条的等待暂停 ⇒⇒ 问
   expect(started).toEqual(['导入', '另存为']);
 });
 
+it('一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条的等待不该续上', async () => {
+  const {clock, advance} = fakeClock();
+  /** **能问两次的对话框** ⇒⇒ 两次各一次 ⇒⇒ ⇒④ */
+  const asked: string[] = [];
+  let answerFirst: ((value: Answer) => void) | undefined;
+  let answerSecond: ((value: Answer) => void) | undefined;
+  const runner = createFlowRunner<Question, Answer>(
+    {
+      ask: (request) =>
+        new Promise<Answer>((resolve) => {
+          asked.push(request.text);
+          if (asked.length === 1) answerFirst = resolve;
+          else answerSecond = resolve;
+        }),
+    },
+    {clock, waitLimitMs: 10000},
+  );
+  const started: string[] = [];
+  /** **第一条流程问两次** ⇒⇒ ⇒④ */
+  const running = runner.run(
+    flow('导入', async (ports) => {
+      started.push('导入');
+      await ports.ask({text: '第一问'});
+      await ports.ask({text: '第二问'});
+    }),
+  );
+  await Promise.resolve();
+  expect(asked).toEqual(['第一问']);
+  // **这时用户按下第二条** ⇒⇒ 它进盒子 ⇒⇒ 那时前面正在问 ⇒⇒ ⇒④
+  const waiting = runner.run(
+    flow('另存为', async () => {
+      started.push('另存为');
+    }),
+  );
+  await Promise.resolve();
+  expect(runner.state().waiting).toBe('另存为');
+  // **第一问答了 ⇒⇒ 流程进了第二问 ⇒⇒ 用户还在想答案 ⇒⇒ ⇒④
+  answerFirst?.('ok');
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(asked).toEqual(['第一问', '第二问']);
+  // **⇒⇒ 计时不该在这里续上** ⇒⇒ 用户还在第二问里 ⇒⇒ ⇒④
+  advance(30000);
+  expect(runner.state().waiting).toBe('另存为');
+  // **第二问答了 ⇒⇒ 前面那条走完 ⇒⇒ 轮到后面那条** ⇒⇒ ⇒④
+  answerSecond?.('ok');
+  await running;
+  await waiting;
+  expect(started).toEqual(['导入', '另存为']);
+});
+
 it('问完了、前面那条还在跑 ⇒⇒ 后面那一条的等待续上 ⇒⇒ 到点仍会超时', async () => {
   const dialog = fakeDialog();
   const {clock, advance} = fakeClock();
