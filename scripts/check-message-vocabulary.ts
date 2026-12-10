@@ -33,7 +33,6 @@ const repo = resolve(import.meta.dirname, '..');
  * 解析不出像词表项的东西就**响着失败** ✓：宁可失败 ✓，不可静默放过 ✓。
  *
  * **参数是宏的名字与给人看的说法** ✓ ⇒ ⇒ 两份词表走同一段解析 ✓ ⇒ ⇒ 写法变了就一起红 ✓
- * ⇒ ⇒ ⇒⇒
  */
 export function nativeVocabulary(source: string, macro: string, label: string): string[] {
   const anchor = macro + '!';
