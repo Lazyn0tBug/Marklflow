@@ -117,6 +117,7 @@ import {createFlowRunner} from './application/flows/flowRunner';
 import {createFlowEntry, type FlowDialogRequest} from './application/flows/flowEntry';
 import {createImportServices} from './application/workspace/importServices';
 import {layoutView} from './application/workbench/layout';
+import {startWorkbench} from './application/workbench/startup';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
 import {usePositionEvents} from './presentation/workbench/usePositionEvents';
@@ -412,11 +413,10 @@ export default function App() {
    * 输入视图：位置同步只认这个视图上的视口变化（`INV-SYNC-7`）
    */
   const gate = useInputGate();
-  // 启动：加载文档、恢复备份、存储警告，一次说完（§14.1）。
+  // 启动：生命周期（引擎起停、落盘器释放）在这里，流程在 `startWorkbench`（工作台模型 §15.9）。
   useEffect(() => {
     // 工作台起来了：崩在这一次提交之前的，类别是"起不来"。
     markAppReady();
-    let active = true;
     try {
       // 起引擎：壳早就在，这里只起 worker，起不来壳仍不在跑。
       runtime.start();
@@ -426,42 +426,16 @@ export default function App() {
       setPreviewUnavailable('预览引擎未就绪，请保存文档后重新加载。');
       void reportFailure({category: 'preview-unavailable', detail: String(error), cause: error});
     }
-    /** 启动的结果：一次说完。 为什么攒到最后：加载、恢复备份、存储警告是一件事的结果（§14.1） */
-    let warnings: readonly string[] = [];
-    let error: string | undefined;
-    loadDocuments()
-      .then(({documents: docs, warnings: loaded}) => {
-        if (!active) return;
-        warnings = loaded;
-        workbench.dispatch({type: 'library.loaded', documents: docs});
-        const first = docs[0];
-        if (first) {
-          sessions.open(first);
-        }
-      })
-      .catch((cause) => {
-        error = String(cause);
-        void reportFailure({category: 'storage-unreadable', detail: String(cause), cause});
-      })
-      .finally(async () => {
-        let recoveryCount = 0;
-        try {
-          recoveryCount = (await getStorageRecoveries()).length;
-        } catch (cause) {
-          error = error ?? String(cause);
-          void reportFailure({category: 'storage-unreadable', detail: String(cause), cause});
-        }
-        if (!active) return;
-        workbench.dispatch({
-          type: 'startup.settled',
-          status: error === undefined ? 'ready' : 'failed',
-          error,
-          warnings,
-          recoveryCount,
-        });
-      });
+    // 只接端口；结算一次、取消后不再写（`INV-WB-21`）。
+    const run = startWorkbench({
+      load: loadDocuments,
+      recoveries: async () => (await getStorageRecoveries()).length,
+      dispatch: (operation) => workbench.dispatch(operation),
+      open: (record) => sessions.open(record),
+      report: (failure) => void reportFailure(failure),
+    });
     return () => {
-      active = false;
+      run.cancel();
       runtime.stop();
       drafts.dispose();
     };

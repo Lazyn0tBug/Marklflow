@@ -22,6 +22,8 @@
 
 修订：2026-12-10（八）新增 §15.9：启动流程纯化（U17）⇒⇒ 启动那条加载、恢复、结算的链搬出 App 成纯函数 `startWorkbench` ⇒⇒ 生命周期（起停引擎、释放落盘器）留在 App ⇒⇒ 新不变量 `INV-WB-21` ⇒⇒ ⇒④
 
+修订：2026-12-10（九）U17 落地 ⇒⇒ §15.9 形状更正两处：容器的操作类型叫 `WorkbenchOperation`（不是 `WorkbenchAction`）⇒⇒ 端口收它的子集 `StartupOperation` ⇒⇒ `open` 的参数叫 `record`（纯模块门禁按名字拦 `document`）⇒⇒ ⇒④
+
 ## 1. 这份写什么、不写什么
 
 ⇒⇒ **骨架** ⇒⇒ 只写 A 阶段（U6、U6b、U7）直接要用的 ⇒⇒ 其余项只定"归谁、哪个设计点补" ⇒⇒ 不求完整 ⇒⇒ ⇒④（计划 §4.1.2 第 4 条）
@@ -826,8 +828,8 @@ interface CommandView {
 export interface StartupPorts {
   load(): Promise<{documents: readonly DocumentRecord[]; warnings: readonly string[]}>;
   recoveries(): Promise<number>; // App：(await getStorageRecoveries()).length
-  dispatch(action: WorkbenchAction): void; // 只发 library.loaded 与 startup.settled
-  open(document: DocumentRecord): void; // App：sessions.open
+  dispatch(operation: StartupOperation): void; // WorkbenchOperation 里只取 library.loaded 与 startup.settled
+  open(record: DocumentRecord): void; // App：sessions.open
   report(failure: {category: 'storage-unreadable'; detail: string; cause: unknown}): void;
 }
 export function startWorkbench(ports: StartupPorts): {cancel(): void; settled: Promise<void>};
