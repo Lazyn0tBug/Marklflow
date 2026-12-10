@@ -32,6 +32,7 @@ import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure} from './core/platform/failures';
+import {ourFrame} from './core/platform/callsite';
 import type {MessageCategory} from './application/messages';
 import {logDirectory} from './core/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
@@ -79,11 +80,8 @@ import {webDiskPorts} from './core/platform/web/filePorts';
 import {editableHtmlSource} from './core/export/editableSource';
 import {exportFile} from './application/exports/exportFile';
 import {
-  SYNC_FEEDBACK_TEXTS,
-  SYNC_FEEDBACK_TONES,
   INPUT_INTERRUPT_TEXTS,
   SAVE_AS_TEXTS,
-  SAVE_TO_TEXTS,
   GATE_TEXTS,
   CLOSE_TAB_TEXTS,
 } from './application/messages';
@@ -107,7 +105,6 @@ import {DocumentSaveAs} from './application/workspace/documentSaveAs';
 import {DocumentSaveTo} from './application/workspace/documentSaveTo';
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
-import {syncFeedback} from './application/workspace/syncFeedback';
 import {isSaveShortcut} from './application/workspace/saveShortcut';
 import {closeTabBeforeClose} from './application/workspace/closeTab';
 import {
@@ -127,6 +124,7 @@ import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
 import {documentList} from './application/workspace/documentList';
 import {createWorkbenchStore} from './application/workbench/store';
+import {createCommands} from './application/commands/commands';
 import {createFlowRunner, type FlowOutcome} from './application/flows/flowRunner';
 import {createFlowEntry, type FlowDialogRequest} from './application/flows/flowEntry';
 import {createImportServices} from './application/workspace/importServices';
@@ -369,11 +367,11 @@ export default function App() {
       sourceBytes,
       createDocument: (title) => createNewDocument(title),
       saveDocument,
-      currentDocumentId: () => currentDocId,
+      // **调用时读会话** ⇒⇒ 原来闭包的是首帧的 `currentDocId`（装配只建一次）⇒⇒ 永远是空串 ⇒⇒ U14a 顺手更正 ⇒⇒
+      currentDocumentId: () => sessions.activeDocumentId,
       suggestName: (title, format) => exportFile(title, format).name,
     }),
   ).current;
-  const {syncer, saver, saveTo} = writeBack;
   const workbenchState = useSyncExternalStore(
     useCallback((listener: () => void) => workbench.subscribe(listener), [workbench]),
     () => workbench.getState(),
@@ -505,6 +503,37 @@ export default function App() {
       persist: (doc) => persist(doc),
       schedule: (run, delayMs) => setTimeout(run, delayMs),
       cancel: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    }),
+  ).current;
+
+  /**
+   * **命令层** ⇒⇒ 编排出 App 之后住这里 ⇒⇒ App 只把入口接到按钮与快捷键 ⇒⇒ ⇒④（工作台模型 §15）
+   *
+   * **结果端口由 App 实现** ⇒⇒ 通知、错误行、导入结果是界面局部状态 ⇒⇒ 失败上报在平台层 ⇒⇒ ⇒④（§15.2）
+   */
+  const commands = useRef(
+    createCommands({
+      sessions,
+      workbench,
+      drafts,
+      contexts,
+      sourceBytes,
+      services: writeBack,
+      runFlow,
+      results: {
+        notice: (notice) => pushNotice(notice),
+        actionError: (message) => setActionError(message),
+        importResults: (items) => setImportResults(items),
+        /**
+         * **定位串按调用栈取** ⇒⇒ 跳过这一层 ⇒⇒ 落在命令层里调它的那一行 ⇒⇒ 与原来在 App 里直接调时一样准 ⇒⇒
+         */
+        failure: async (report) => {
+          const source = ourFrame(new Error().stack, 1);
+          await reportFailure(source === undefined ? report : {...report, source});
+        },
+      },
+      // **U14b 搬进命令层之前由 App 给** ⇒⇒
+      openIntoWorkbench: (doc) => openIntoWorkbench(doc),
     }),
   ).current;
 
@@ -815,7 +844,7 @@ export default function App() {
            *
            * **顺序由盒子保证** ⇒⇒ 另存为切换之前等它 ⇒⇒ ⇒④（M5-11 ✓）
            */
-          writeBack: (doc) => writeBackDocument(doc),
+          writeBack: (doc) => commands.writeBackDocument(doc),
         });
         // **关得掉** ✓ ⇒ ⇒ **标签页不会再被困住** ✓ ⇒ ⇒ 写不进去也关 ✓（§16 ✓）。
         if (sessions.activeDocumentId === id) capturePosition();
@@ -1150,182 +1179,6 @@ export default function App() {
    * **迟到的那次只影响原上下文** ✓ ⇒ ⇒ 由 `applied` 核对绑定身份保证 ✓ ⇒ ⇒
    * **切换与它不冲突** ✓ ⇒ ⇒ **只是顺序** ✓。
    */
-  const writeBackDocument = async (doc: DocumentRecord) => {
-    const context = contexts.read(doc.id);
-    // **没有同步目标** ⇒ ⇒ **入口已经灰掉** ✓ ⇒ ⇒ 走不到这一步 ✓（§8.2 ✓）。
-    if (context === undefined) return undefined;
-    let bytes: Uint8Array;
-    try {
-      // **待写字节随源格式而异** ✓ ⇒ ⇒ **冻结的那一份** ✓ ⇒ ⇒ 草稿与文件差一个按键不会发生 ✓（§6.1 ✓）。
-      bytes = await sourceBytes.bytesFor(doc, context.file.sourceFormat);
-    } catch (error) {
-      await reportFailure({category: 'save-failed', detail: String(error), cause: error});
-      return undefined;
-    }
-    const outcome = await syncer.save({document: doc, bytes});
-    // **写回失败** ⇒ ⇒ 报**保存文件错误** ✓ ⇒ ⇒ 草稿不动 ✓ ⇒ ⇒ 状态区那一行说现在是什么状态 ✓（§9 ✓）。
-    if (outcome.writeBack.kind === 'failed')
-      await reportFailure({
-        category: 'save-failed',
-        detail: String(outcome.writeBack.error),
-        cause: outcome.writeBack.error,
-      });
-    // **反馈说"刚才那一次"** ✓ ⇒ ⇒ 常驻行说"现在是什么状态" ✓ ⇒ ⇒ 不重复 ✓（§6.1 ✓）。
-    const feedback = syncFeedback(outcome);
-    if (feedback)
-      pushNotice({
-        tone: SYNC_FEEDBACK_TONES[feedback.kind],
-        message: SYNC_FEEDBACK_TEXTS[feedback.kind],
-      });
-    return outcome.writeBack;
-  };
-  /**
-   * **"在飞的那一次"没了** ✓ ⇒ ⇒ **通道保证不重叠** ⇒⇒ 顺序有保证 ✓ ⇒⇒ ⇒④（M5-11 ✓）
-   */
-
-  /**
-   * **写到新目标** ✓（§8.2 ✓）：**关联为空时那一次保存** ✓ ⇒ ⇒ 弹原生对话框 ✓ ⇒ ⇒
-   * **文件名留空** ✓ ⇒ ⇒ 用户自己填 ✓ ⇒ ⇒ **写成功即建立关联** ✓ ⇒ ⇒
-   * **这一份还是这一份** ✓ ⇒ ⇒ 草稿一个字不动 ✓。
-   */
-  const saveToNewTarget = async (doc: DocumentRecord) => {
-    // **没有绑定 ⇒ ⇒ 载荷类型按 Markdown 算** ✓ ⇒ ⇒ **那是应用里新建的那一份** ✓。
-    const suggestion = exportFile(doc.meta.title || doc.id, 'markdown');
-    let bytes: Uint8Array;
-    try {
-      bytes = await sourceBytes.bytesFor(doc, 'markdown');
-    } catch (error) {
-      await reportFailure({category: 'save-failed', detail: String(error), cause: error});
-      return undefined;
-    }
-    const result = await saveTo.saveTo({
-      document: doc,
-      bytes,
-      suggestedName: suggestion.name,
-    });
-    if (result.kind === 'cancelled') {
-      // **取消不是失败** ✓ ⇒ ⇒ 一句告知 ✓（§9 ✓）。
-      pushNotice({tone: 'info', message: SAVE_TO_TEXTS.cancelled});
-      return undefined;
-    }
-    if (result.kind === 'already-bound') {
-      pushNotice({tone: 'warning', message: SAVE_TO_TEXTS.alreadyBound});
-      return undefined;
-    }
-    if (result.kind === 'unconfirmed') {
-      // **写出去了，但读没有确认** ✓ ⇒ ⇒ **关联不成立** ✓ ⇒ ⇒ 说清那一句 ✓（§8.5 ✓）。
-      pushNotice({tone: 'warning', message: SAVE_TO_TEXTS.unconfirmed});
-      return undefined;
-    }
-    if (result.kind === 'failed') {
-      await reportFailure({
-        category: 'save-failed',
-        detail: String(result.error),
-        cause: result.error,
-      });
-      return undefined;
-    }
-    pushNotice({tone: 'success', message: SAVE_TO_TEXTS.saved});
-    return result;
-  };
-
-  /**
-   * **写回** ✓ ⇒⇒ **入口进通道** ✓ ⇒⇒ 步骤是普通的 async 函数 ⇒⇒ ⇒④（§13.3、§13.5 ✓）
-   *
-   * **前提** ⇒⇒ 当前文档有同步目标 ⇒⇒ 没有就是"写到新目标" ⇒⇒ ⇒④
-   */
-  const handleWriteBack = useCallback(async () => {
-    const doc = currentDoc;
-    if (!doc) return;
-    await runFlow('写回', async () => {
-      // **去抖里那一次不等了** ✓ ⇒⇒ 写回那一步会落 ⇒⇒ ⇒④
-      drafts.drop(doc.id);
-      // **关联为空 ⇒ ⇒ 这一次保存是"写到新目标"** ✓ ⇒ ⇒ 写成功即建立关联 ✓（§8.2 ✓）。
-      if (contexts.read(doc.id) === undefined) {
-        await saveToNewTarget(doc);
-        return;
-      }
-      await writeBackDocument(doc);
-    });
-  }, [currentDoc, runFlow, drafts]);
-
-  /**
-   * **另存为** ✓（§6.2 ✓）：**产生另一个文档** ✓ ⇒ ⇒ 旧文档不受影响 ✓。
-   */
-  const handleSaveAs = async () => {
-    const doc = currentDoc;
-    if (!doc) return;
-    /**
-     * **另存为（入口）** ✓ ⇒⇒ 入口进通道 ⇒⇒ 步骤是普通的 async 函数 ⇒⇒ ⇒④（§13.3、§13.5 ✓）
-     *
-     * **前提** ⇒⇒ 有当前文档 ⇒⇒ **落盘** ⇒⇒ 另存为 ⇒⇒ ⇒④
-     */
-    await runFlow('另存为', async () => {
-      await drafts.flush(doc);
-      // **载荷类型随这份文档** ✓ ⇒ ⇒ 另存的那一份是同一种形状 ✓ ⇒ ⇒ 建议的文件名复用导出契约 ✓（§6.2 ✓）。
-      const format = contexts.read(doc.id)?.file.sourceFormat ?? 'markdown';
-      const suggestion = exportFile(doc.meta.title || doc.id, format);
-      let bytes: Uint8Array;
-      try {
-        bytes = await sourceBytes.bytesFor(doc, format);
-      } catch (error) {
-        await reportFailure({category: 'save-failed', detail: String(error), cause: error});
-        return;
-      }
-      const result = await saver.saveAs({
-        document: doc,
-        bytes,
-        suggestedName: suggestion.name,
-      });
-      if (result.kind === 'cancelled') {
-        pushNotice({tone: 'info', message: SAVE_AS_TEXTS.cancelled});
-        return;
-      }
-      if (result.kind === 'already-bound') {
-        pushNotice({tone: 'warning', message: SAVE_AS_TEXTS.alreadyBound});
-        return;
-      }
-      if (result.kind === 'unconfirmed') {
-        // **写出去了，但读没有确认** ✓ ⇒ ⇒ **关联不成立** ✓ ⇒ ⇒ 说清那一句 ✓（§8.5 ✓）。
-        pushNotice({tone: 'warning', message: SAVE_AS_TEXTS.unconfirmed});
-        return;
-      }
-      if (result.kind === 'failed') {
-        await reportFailure({
-          category: 'save-failed',
-          detail: String(result.error),
-          cause: result.error,
-        });
-        return;
-      }
-      // **等已发出的同步完成再切换** ✓ ⇒ ⇒ **M5-11** ✓ ⇒ ⇒
-      // **迟到的那次只影响原上下文** ✓ ⇒ ⇒ 那边自己核对绑定身份 ✓ ⇒ ⇒ **顺序有保证** ✓。
-      // ⇒ ⇒ **顺序由通道保证** ⇒⇒ 不用再"等在飞的那一次" ⇒⇒ ⇒④（§13.2 ✓）
-      // **成功** ⇒ ⇒ **新文档** ✓ ⇒ ⇒ 初始即已同步 ✓ ⇒ ⇒ **切过去** ✓ ⇒ ⇒ 旧文档一个字不动 ✓（§6.2 ✓）。
-      openIntoWorkbench(result.document);
-      pushNotice({tone: 'success', message: SAVE_AS_TEXTS.saved});
-    });
-  };
-
-  /**
-   * **快捷键** ✓：`Ctrl/Cmd+S` ✓ ⇒ ⇒ **桌面端与按钮完全相同的动作** ✓（§6.3 ✓）
-   * ⇒ ⇒ 写回文件 ✓；**Web 端没有同步目标** ⇒ ⇒ **立即落盘** ✓（§8.2 ✓）。
-   */
-  const handleShortcutSave = useCallback(async () => {
-    const doc = currentDoc;
-    if (!doc) return;
-    // **去抖里那一次不等了** ✓ ⇒ ⇒ 桌面端由写回那一步落盘 ✓ ⇒ ⇒ 不会存两遍 ✓。
-    if (desktop) {
-      // **桌面端 ⇒ ⇒ 写回文件** ✓ ⇒ ⇒ 与按钮完全相同的动作 ✓ ⇒ ⇒ 同一个入口 ✓ ⇒⇒ ⇒④
-      await handleWriteBack();
-      return;
-    }
-    // **网页端 ⇒ ⇒ 立即落盘** ✓ ⇒ ⇒ **入口进通道** ⇒⇒ ⇒④（§13.5 ✓）
-    await runFlow('保存', async () => {
-      await drafts.flush(doc);
-    });
-  }, [currentDoc, desktop, runFlow, handleWriteBack]);
-
   /**
    * **`Ctrl/Cmd+S`** ✓（设计 §6.3 ✓）：**桌面端与按钮完全相同的动作** ✓ ⇒ ⇒ 写回文件 ✓；
    * **Web 端没有同步目标** ⇒ ⇒ **立即落盘** ✓（§8.2 ✓）。
@@ -1335,11 +1188,11 @@ export default function App() {
       if (!isSaveShortcut(event)) return;
       event.preventDefault();
       if (exportModalOpen) return;
-      reportAsync('save-failed', handleShortcutSave());
+      reportAsync('save-failed', commands.shortcutSave());
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleShortcutSave, exportModalOpen]);
+  }, [commands, exportModalOpen]);
 
   /**
    * **把这一份放进会话与库** ✓ ⇒⇒ 稳定的操作 ⇒⇒ ⇒④
@@ -1903,8 +1756,8 @@ export default function App() {
         }
         isDirty={isDirty}
         saveView={saveView}
-        onWriteBack={() => reportAsync('save-failed', handleWriteBack())}
-        onSaveAs={() => reportAsync('save-failed', handleSaveAs())}
+        onWriteBack={() => reportAsync('save-failed', commands.writeBack())}
+        onSaveAs={() => reportAsync('save-failed', commands.saveAs())}
         onOpenExport={() => setExportModalOpen(true)}
         exportButtonRef={exportButtonRef}
         onOpenRoadmap={() => setRoadmapModalOpen(true)}
@@ -2065,7 +1918,7 @@ export default function App() {
         revision={currentDoc.revision}
         isDirty={isDirty}
         syncStatus={syncStatus}
-        onRetrySync={() => reportAsync('save-failed', handleWriteBack())}
+        onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
       />
 
       {/* **冲突那一次提问** ✓ ⇒ ⇒ **走对话框不走通知** ✓ ⇒ ⇒ 决定留在原地 ✓（§8.6 ✓）。 */}

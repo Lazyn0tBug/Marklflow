@@ -149,6 +149,8 @@ export const appStateNames: readonly string[] = [
  */
 export const appRefNames: readonly string[] = [
   // **协作对象** ⇒⇒ 装配出来的、不含界面状态的那种 ⇒⇒ ⇒④
+  // 命令层 ⇒⇒ 编排出 App 之后住那里（工作台模型 §15）
+  'commands',
   'contexts',
   'drafts',
   'flowRunner',

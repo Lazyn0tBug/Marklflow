@@ -28,6 +28,23 @@ const workbenchRoot = 'src/application/workbench/';
 const flowRoot = 'src/application/flows/';
 // **草稿落盘器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管排队与落盘、不碰 DOM、不引 React ✓ ⇒⇒ ⇒④（工作台模型 §13.1 ✓）
 const draftRoot = 'src/application/drafts/';
+/**
+ * **命令层** ✓ ⇒⇒ 纯的 ⇒⇒ 命令 ＝ 入口 ＋ 步骤 ⇒⇒ 编排出 App 之后住这里 ⇒⇒ ⇒④（工作台模型 §15.1，`INV-WB-19`）
+ *
+ * **它可以引的比别的纯层多** ⇒⇒ 流程正文要同时用服务、会话、容器、落盘器、命令盒入口、文案 ⇒⇒
+ * 所以它在应用层的最上面 ⇒⇒ **只有 App 引它** ⇒⇒ 反向一条都不许 ⇒⇒ ⇒④
+ */
+const commandRoot = 'src/application/commands/';
+const commandImports = [
+  commandRoot,
+  flowRoot,
+  workspaceRoot,
+  sessionRoot,
+  workbenchRoot,
+  draftRoot,
+  exportRoot,
+];
+const commandModules = ['src/application/messages', categoryRoot, 'src/application/notices'];
 // **测量层的上半** ⇒⇒ 纯的 ⇒⇒ 版面读数的端口类型与"谁在定" ⇒⇒ 同步层的端口类型出自这里 ⇒⇒ ⇒④（测量层 §5）
 const layoutRoot = 'src/application/layout/';
 const applicationLayerRoot = 'src/application/';
@@ -78,6 +95,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
     workbenchPure = path.startsWith(workbenchRoot),
     flowPure = path.startsWith(flowRoot),
     draftPure = path.startsWith(draftRoot),
+    commandPure = path.startsWith(commandRoot),
     layoutPure = path.startsWith(layoutRoot),
     applicationPure =
       taskPure ||
@@ -90,6 +108,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
       workbenchPure ||
       flowPure ||
       draftPure ||
+      commandPure ||
       layoutPure,
     pure = corePure || applicationPure,
     applicationLayer = path.startsWith(applicationLayerRoot),
@@ -101,6 +120,16 @@ export function checkModuleSource(file: string, source: string, root = process.c
   });
   const htmlFormat = htmlFormats.has(path);
   function dependency(name: string, typeOnly = false) {
+    // **只有 App 引命令层** ⇒⇒ 别的层引它 ⇒⇒ 层次就倒了 ⇒⇒ ⇒④（`INV-WB-19`）
+    if (
+      name.startsWith('.') &&
+      !commandPure &&
+      path !== 'src/app.tsx' &&
+      portable(relative(root, resolve(root, dirname(file), name)))
+        .toLowerCase()
+        .startsWith(commandRoot)
+    )
+      failures.push('only the shell imports the command layer: ' + name);
     if (
       (name === 'file-type' || name.startsWith('file-type/')) &&
       !(path === 'src/core/export/documentassets.ts' && name === 'file-type')
@@ -161,6 +190,11 @@ export function checkModuleSource(file: string, source: string, root = process.c
         !(flowPure && target.startsWith(flowRoot)) &&
         // **草稿落盘器那一层也可以** ⇒⇒ 主人与端口都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
         !(draftPure && target.startsWith(draftRoot)) &&
+        // **命令层** ⇒⇒ 白名单比别的纯层宽 ⇒⇒ 但平台层、React、组件、展示层仍不许 ⇒⇒ ⇒④
+        !(
+          commandPure &&
+          (commandImports.some((p) => target.startsWith(p)) || commandModules.includes(target))
+        ) &&
         // **测量层同层可互引；同步层可引测量层**（端口类型的唯一出处）⇒⇒ 反向不行 ⇒⇒ ⇒④
         !((layoutPure || syncPure) && target.startsWith(layoutRoot))
       )

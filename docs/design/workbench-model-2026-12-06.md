@@ -667,12 +667,18 @@ interface CommandResults {
   /** 导入、打开的逐项结果，两段式（原 setImportResults，§12.3） */
   importResults(items: ImportItemResult[]): void;
   /** 失败上报，带类别与诊断（原 reportFailure，平台层） */
-  failure(report: {category: MessageCategory; detail?: string; cause?: unknown}): void;
+  failure(report: {
+    category: MessageCategory;
+    detail?: string;
+    cause?: unknown;
+  }): void | Promise<void>;
 }
 ```
 
 ⇒⇒ **文案在步骤里拼** ⇒⇒ 文案本来就住应用层（`SAVE_AS_TEXTS`、`messageText` 等）⇒⇒ 步骤拼好交出去 ⇒⇒ App 只管显示 ⇒⇒ 不在 App 里再做一层"结果 → 文案"的映射 ⇒⇒ ⇒④
 ⇒⇒ **不加第五种** ⇒⇒ 有新的反馈形式时先问它是不是这四种之一 ⇒⇒ ⇒④
+⇒⇒ **`failure` 可以是异步的**（U14a 落地时补）⇒⇒ 步骤 `await` 它 ⇒⇒ 与原来 `await reportFailure` 的先后一致 ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **定位串** ⇒⇒ 原来 `reportFailure` 按调用栈取"调它的那一行" ⇒⇒ 隔了一层端口就会落在 App 的端口实现上 ⇒⇒ 所以 App 的实现自己按栈跳一层取 `source` ⇒⇒ 步骤里每处直接调 `results.failure`、不包帮手 ⇒⇒ 定位落在命令层那一行 ⇒⇒ ⇒④
 
 ### 15.3 视图端口：只有一个方法
 
