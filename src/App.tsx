@@ -14,8 +14,8 @@ import {
   useId,
   useSyncExternalStore,
 } from 'react';
-import {ChevronRight} from 'lucide-react';
-import {Button} from './components/controls/Button';
+import {WorkbenchEmpty} from './components/workbench/WorkbenchEmpty';
+import {WorkbenchLayout} from './components/workbench/WorkbenchLayout';
 import {TopBar} from './components/header/TopBar';
 import {Sidebar} from './components/workspace/Sidebar';
 import {Editor, type EditorHandle} from './components/editor/Editor';
@@ -1350,33 +1350,24 @@ export default function App() {
   );
 
   /**
-   * **没有打开的文档时的那一屏** ✓ ⇒⇒ ⇒④
+   * **没有打开的文档时的那一屏** ✓ ⇒⇒ 外壳与有文档时不同 ⇒⇒ 单独一个组件（工作台模型 §15.8）⇒⇒ ⇒④
+   * ⇒⇒ 所有 hook 都在上面调过了 ⇒⇒ 这里提前返回不碰 hook 的次序 ⇒⇒
    */
-  const emptyWorkspace = (
-    <div className="h-screen flex flex-col bg-neutral-950 text-neutral-300">
-      {waitingNotice}
-      {recoveryNotice}
-      {messageRegion}
-      {startup.status !== 'loading' ? (
-        <div className="flex flex-1 min-h-0">
-          {sidebar}
-          <main className="flex-1 flex flex-col items-center justify-center gap-4">
-            <p>选择文档以打开标签页，或新建文档。</p>
-            <Button variant="primary" size="md" onClick={() => void commands.createDocument()}>
-              新建独立文档
-            </Button>
-          </main>
-        </div>
-      ) : (
-        <p role="status">正在初始化 MarkFlow 墨流工作台...</p>
-      )}
-    </div>
-  );
-
-  const lines = (currentDoc?.markdown ?? '').split('\n');
-  const charCount = currentDoc?.markdown.length ?? 0;
-  const wordCount = (currentDoc?.markdown ?? '').trim().split(/\s+/).filter(Boolean).length;
-  const lineCount = lines.length;
+  if (!currentDoc)
+    return (
+      <WorkbenchEmpty
+        notices={
+          <>
+            {waitingNotice}
+            {recoveryNotice}
+          </>
+        }
+        messageRegion={messageRegion}
+        sidebar={sidebar}
+        loading={startup.status === 'loading'}
+        onCreate={() => void commands.createDocument()}
+      />
+    );
 
   const tabBar = (
     <DocumentTabs
@@ -1392,207 +1383,177 @@ export default function App() {
     />
   );
 
-  // `color-scheme` 让原生控件与消息模块的明暗跟着应用的开关走 ✓（设计 §5 ✓）。
-  return currentDoc ? (
+  /** **顶栏** ⇒⇒ 插槽 ⇒⇒ */
+  const topBar = (
+    <TopBar
+      layout={layout}
+      onToggleSidebar={handleToggleSidebar}
+      onToggleEditor={handleToggleEditor}
+      onTogglePreview={handleTogglePreview}
+      softWrap={softWrap}
+      onSoftWrapChange={(value) => {
+        capturePosition();
+        workbench.dispatch({type: 'preference.softWrap', value});
+        writeSoftWrapPreference(value);
+      }}
+      maxWidth={contentMaxWidth}
+      onMaxWidthChange={(value) => {
+        capturePosition();
+        workbench.dispatch({type: 'preference.contentMaxWidth', value});
+      }}
+      paperSize={currentDoc.theme.paperSize}
+      onPaperSizeChange={handlePaperSizeChange}
+      imageQuality={currentDoc?.options.imageQuality ?? IMAGE_QUALITY_DEFAULT}
+      onImageQualityChange={handleImageQualityChange}
+      isDark={isDark}
+      onThemeToggle={() =>
+        workbench.dispatch({type: 'preference.dark', value: !workbenchState.preferences.dark})
+      }
+      isDirty={isDirty}
+      saveView={saveView}
+      onWriteBack={() => reportAsync('save-failed', commands.writeBack())}
+      onSaveAs={() => reportAsync('save-failed', commands.saveAs())}
+      onOpenExport={() => setExportModalOpen(true)}
+      exportButtonRef={exportButtonRef}
+      onOpenRoadmap={() => setRoadmapModalOpen(true)}
+      onOpenMessages={import.meta.env.DEV ? () => setMessageGalleryOpen(true) : undefined}
+      documentTitle={currentDoc.meta.title}
+      fileName={currentContext?.file.displayName}
+      filePath={currentContext?.file.displayPath}
+      syncStatus={syncStatus}
+    />
+  );
+
+  /**
+   * **编辑器与预览那一列** ⇒⇒ 留在 App ⇒⇒ 要吃二十多个 prop ⇒⇒ 拆出去就是新的 App（工作台模型 §15.8）⇒⇒ ⇒④
+   */
+  const panes = (
     <div
-      className={`isolate h-screen w-screen flex flex-col overflow-hidden ${isDark ? 'dark bg-neutral-950' : 'bg-neutral-100'}`}
-      inert={exportModalOpen || undefined}
-      style={{colorScheme: isDark ? 'dark' : 'light'}}
+      className="flex-1 flex flex-col overflow-hidden min-h-0"
+      style={{
+        display:
+          layout.sidebarTakesAll || (!layout.editorShown && !layout.previewShown)
+            ? 'none'
+            : undefined,
+        /**
+         * **下限取自量出来的数** ⇒⇒ 两栏并排用那个阈值 ⇒⇒ 一栏用面板自己的下限 ⇒⇒ ⇒④
+         *
+         * **为什么不再自己乘加** ⇒⇒ `calc()` 的意思由浏览器算 ⇒⇒ 应用只挑用哪个数 ⇒⇒ ⇒④
+         */
+        minWidth:
+          layout.editorShown && layout.previewShown
+            ? paneReading.geometry.narrowThreshold
+            : layout.editorShown || layout.previewShown
+              ? paneReading.geometry.minimumPaneWidth
+              : 0,
+      }}
     >
-      {waitingNotice}
-      {recoveryNotice}
-      {/* 3-Zone Top Bar */}
-      <TopBar
-        layout={layout}
-        onToggleSidebar={handleToggleSidebar}
-        onToggleEditor={handleToggleEditor}
-        onTogglePreview={handleTogglePreview}
-        softWrap={softWrap}
-        onSoftWrapChange={(value) => {
-          capturePosition();
-          workbench.dispatch({type: 'preference.softWrap', value});
-          writeSoftWrapPreference(value);
-        }}
-        maxWidth={contentMaxWidth}
-        onMaxWidthChange={(value) => {
-          capturePosition();
-          workbench.dispatch({type: 'preference.contentMaxWidth', value});
-        }}
-        paperSize={currentDoc.theme.paperSize}
-        onPaperSizeChange={handlePaperSizeChange}
-        imageQuality={currentDoc?.options.imageQuality ?? IMAGE_QUALITY_DEFAULT}
-        onImageQualityChange={handleImageQualityChange}
-        isDark={isDark}
-        onThemeToggle={() =>
-          workbench.dispatch({type: 'preference.dark', value: !workbenchState.preferences.dark})
+      {/* Resizing changes workbench geometry only; content max-width remains independent. */}
+      <ResizablePanes
+        labelledBy={'tab-' + encodeURIComponent(currentDocId)}
+        onBeforeResize={capturePosition}
+        geometry={paneReading.geometry}
+        editor={
+          layout.editorShown ? (
+            <>
+              {/* 编辑器工具栏：**左置于编辑器这一列** ✓ ⇒ ⇒ 与 HTML 工具栏平齐 ✓。 */}
+              <WorkbenchToolbar
+                onInsertText={handleInsertText}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                canUndo={currentSession?.canUndo ?? false}
+                canRedo={currentSession?.canRedo ?? false}
+              />
+              <Editor
+                sessionId={currentDoc.id}
+                softWrap={softWrap}
+                value={currentDoc.markdown}
+                onChange={handleMarkdownChange}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                canUndo={currentSession?.canUndo ?? false}
+                canRedo={currentSession?.canRedo ?? false}
+                textareaRef={editorTextareaRef}
+                handleRef={editorHandleRef}
+                onScroll={handleEditorScroll}
+                onComposition={positionEvents.onCompositionChange}
+                fact={() => {
+                  const truth = viewSync.truth(currentDoc.id);
+                  return {line: truth.line, pixel: truth.pixel};
+                }}
+                onGeometryChange={handleEditorGeometryChange}
+                maxWidth={contentMaxWidth}
+              />
+              {tabBar}
+            </>
+          ) : null
         }
-        isDirty={isDirty}
-        saveView={saveView}
-        onWriteBack={() => reportAsync('save-failed', commands.writeBack())}
-        onSaveAs={() => reportAsync('save-failed', commands.saveAs())}
-        onOpenExport={() => setExportModalOpen(true)}
-        exportButtonRef={exportButtonRef}
-        onOpenRoadmap={() => setRoadmapModalOpen(true)}
-        onOpenMessages={import.meta.env.DEV ? () => setMessageGalleryOpen(true) : undefined}
-        documentTitle={currentDoc.meta.title}
-        fileName={currentContext?.file.displayName}
-        filePath={currentContext?.file.displayPath}
-        syncStatus={syncStatus}
+        preview={
+          layout.previewShown ? (
+            <>
+              {/* HTML 工具栏：**左置工具、右置状态** ✓ ⇒ ⇒ 与编辑器工具栏平齐 ✓。 */}
+              <HtmlToolbar
+                previewMode={previewMode}
+                onPreviewModeChange={changePreviewMode}
+                mathMode={mathMode}
+                onMathModeToggle={handleMathModeToggle}
+                showSync={layout.editorShown}
+                syncScroll={syncScroll}
+                onToggleSyncScroll={() =>
+                  workbench.dispatch({
+                    type: 'preference.syncScroll',
+                    value: !workbenchState.preferences.syncScroll,
+                  })
+                }
+              />
+              {previewMode === 'flow' ? (
+                <ReadingPreview
+                  view={previewView}
+                  restoreTop={restorePreviewTop}
+                  theme={currentDoc.theme}
+                  maxWidth={contentMaxWidth}
+                  containerRef={previewContainerRef}
+                  handleRef={previewHandleRef}
+                  onScroll={handlePreviewScroll}
+                  fact={previewFact}
+                  totalLines={totalLines}
+                />
+              ) : (
+                <PagedPreview
+                  view={previewView}
+                  restoreTop={restorePreviewTop}
+                  containerRef={previewContainerRef}
+                  handleRef={previewHandleRef}
+                  onScroll={handlePreviewScroll}
+                  fact={previewFact}
+                  totalLines={totalLines}
+                />
+              )}
+            </>
+          ) : null
+        }
       />
+      {!layout.editorShown && tabBar}
+    </div>
+  );
 
-      {/* Main Workbench Layout */}
-      <div
-        ref={attachWorkbench}
-        className="flex-1 flex overflow-x-auto overflow-y-hidden min-h-0 relative"
-        data-workbench="true"
-      >
-        {/* Collapsible Left Sidebar (大纲与多文档工作区) */}
-        <div
-          data-view="outline"
-          inert={!layout.sidebarVisible}
-          className={`transition-[width] duration-200 ease-in-out flex shrink-0 ${
-            layout.sidebarVisible ? (layout.sidebarTakesAll ? 'w-full' : 'w-64') : 'w-0'
-          } overflow-hidden relative`}
-        >
-          {sidebar}
-        </div>
+  /** **状态栏** ⇒⇒ 三个数来自派生层（记忆过的）⇒⇒ */
+  const statusBar = (
+    <StatusBar
+      charCount={derived.stats.characters}
+      wordCount={derived.stats.words}
+      lineCount={derived.stats.lines}
+      mathMode={mathMode}
+      revision={currentDoc.revision}
+      isDirty={isDirty}
+      syncStatus={syncStatus}
+      onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
+    />
+  );
 
-        {/* 侧边点击展开手柄：当大纲/侧栏隐藏时，在左侧边缘提供悬浮/常驻触发展开 */}
-        {!workbenchState.layout.sidebarOpen && (
-          <button
-            onClick={handleToggleSidebar}
-            className="mf-button w-5 hover:w-7 h-full bg-neutral-900 border-r border-neutral-800 flex flex-col items-center justify-center gap-2 text-neutral-500 hover:text-primary-ink-highlight hover:bg-neutral-800 transition-all z-20 shrink-0 select-none cursor-pointer group"
-            title="侧边点击：展开大纲与文档工作区"
-          >
-            <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-primary-ink transition-transform group-hover:translate-x-0.5" />
-            <span className="text-[0.625rem] [writing-mode:vertical-rl] tracking-widest text-neutral-400 group-hover:text-neutral-200 font-medium">
-              大纲与文档
-            </span>
-          </button>
-        )}
-
-        {/* Center / Right Content Viewports based on showEditor & showPreview */}
-        <div
-          className="flex-1 flex flex-col overflow-hidden min-h-0"
-          style={{
-            display:
-              layout.sidebarTakesAll || (!layout.editorShown && !layout.previewShown)
-                ? 'none'
-                : undefined,
-            /**
-             * **下限取自量出来的数** ⇒⇒ 两栏并排用那个阈值 ⇒⇒ 一栏用面板自己的下限 ⇒⇒ ⇒④
-             *
-             * **为什么不再自己乘加** ⇒⇒ `calc()` 的意思由浏览器算 ⇒⇒ 应用只挑用哪个数 ⇒⇒ ⇒④
-             */
-            minWidth:
-              layout.editorShown && layout.previewShown
-                ? paneReading.geometry.narrowThreshold
-                : layout.editorShown || layout.previewShown
-                  ? paneReading.geometry.minimumPaneWidth
-                  : 0,
-          }}
-        >
-          {/* Resizing changes workbench geometry only; content max-width remains independent. */}
-          <ResizablePanes
-            labelledBy={'tab-' + encodeURIComponent(currentDocId)}
-            onBeforeResize={capturePosition}
-            geometry={paneReading.geometry}
-            editor={
-              layout.editorShown ? (
-                <>
-                  {/* 编辑器工具栏：**左置于编辑器这一列** ✓ ⇒ ⇒ 与 HTML 工具栏平齐 ✓。 */}
-                  <WorkbenchToolbar
-                    onInsertText={handleInsertText}
-                    onUndo={handleUndo}
-                    onRedo={handleRedo}
-                    canUndo={currentSession?.canUndo ?? false}
-                    canRedo={currentSession?.canRedo ?? false}
-                  />
-                  <Editor
-                    sessionId={currentDoc.id}
-                    softWrap={softWrap}
-                    value={currentDoc.markdown}
-                    onChange={handleMarkdownChange}
-                    onUndo={handleUndo}
-                    onRedo={handleRedo}
-                    canUndo={currentSession?.canUndo ?? false}
-                    canRedo={currentSession?.canRedo ?? false}
-                    textareaRef={editorTextareaRef}
-                    handleRef={editorHandleRef}
-                    onScroll={handleEditorScroll}
-                    onComposition={positionEvents.onCompositionChange}
-                    fact={() => {
-                      const truth = viewSync.truth(currentDoc.id);
-                      return {line: truth.line, pixel: truth.pixel};
-                    }}
-                    onGeometryChange={handleEditorGeometryChange}
-                    maxWidth={contentMaxWidth}
-                  />
-                  {tabBar}
-                </>
-              ) : null
-            }
-            preview={
-              layout.previewShown ? (
-                <>
-                  {/* HTML 工具栏：**左置工具、右置状态** ✓ ⇒ ⇒ 与编辑器工具栏平齐 ✓。 */}
-                  <HtmlToolbar
-                    previewMode={previewMode}
-                    onPreviewModeChange={changePreviewMode}
-                    mathMode={mathMode}
-                    onMathModeToggle={handleMathModeToggle}
-                    showSync={layout.editorShown}
-                    syncScroll={syncScroll}
-                    onToggleSyncScroll={() =>
-                      workbench.dispatch({
-                        type: 'preference.syncScroll',
-                        value: !workbenchState.preferences.syncScroll,
-                      })
-                    }
-                  />
-                  {previewMode === 'flow' ? (
-                    <ReadingPreview
-                      view={previewView}
-                      restoreTop={restorePreviewTop}
-                      theme={currentDoc.theme}
-                      maxWidth={contentMaxWidth}
-                      containerRef={previewContainerRef}
-                      handleRef={previewHandleRef}
-                      onScroll={handlePreviewScroll}
-                      fact={previewFact}
-                      totalLines={totalLines}
-                    />
-                  ) : (
-                    <PagedPreview
-                      view={previewView}
-                      restoreTop={restorePreviewTop}
-                      containerRef={previewContainerRef}
-                      handleRef={previewHandleRef}
-                      onScroll={handlePreviewScroll}
-                      fact={previewFact}
-                      totalLines={totalLines}
-                    />
-                  )}
-                </>
-              ) : null
-            }
-          />
-          {!layout.editorShown && tabBar}
-        </div>
-      </div>
-
-      {/* Bottom Status Bar */}
-      <StatusBar
-        charCount={charCount}
-        wordCount={wordCount}
-        lineCount={lineCount}
-        mathMode={mathMode}
-        revision={currentDoc.revision}
-        isDirty={isDirty}
-        syncStatus={syncStatus}
-        onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
-      />
-
+  /** **浮层** ⇒⇒ 对话框、弹窗、消息区 ⇒⇒ 按原来的先后 ⇒⇒ 开关与请求是 App 的界面局部状态 ⇒⇒ */
+  const overlays = (
+    <>
       {/* **冲突那一次提问** ✓ ⇒ ⇒ **走对话框不走通知** ✓ ⇒ ⇒ 决定留在原地 ✓（§8.6 ✓）。 */}
       {conflict.request ? (
         <ConflictDialog
@@ -1669,8 +1630,31 @@ export default function App() {
         onClose={() => setRoadmapModalOpen(false)}
         currentDoc={currentDoc}
       />
-    </div>
-  ) : (
-    emptyWorkspace
+    </>
+  );
+
+  return (
+    <WorkbenchLayout
+      dark={isDark}
+      inert={exportModalOpen}
+      notices={
+        <>
+          {waitingNotice}
+          {recoveryNotice}
+        </>
+      }
+      top={topBar}
+      workbenchRef={attachWorkbench}
+      sidebar={sidebar}
+      sidebarColumn={{
+        visible: layout.sidebarVisible,
+        takesAll: layout.sidebarTakesAll,
+        open: workbenchState.layout.sidebarOpen,
+        onExpand: handleToggleSidebar,
+      }}
+      main={panes}
+      status={statusBar}
+      overlays={overlays}
+    />
   );
 }
