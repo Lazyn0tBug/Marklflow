@@ -43,6 +43,7 @@ function setup(options: {bound?: boolean; desktop?: boolean} = {}) {
     },
   };
   let writeGate: ReturnType<typeof deferred<void>> | undefined;
+  let saveAsGate: ReturnType<typeof deferred<void>> | undefined;
   const syncer = {
     save: vi.fn(async ({document}: {document: DocumentRecord}) => {
       order.push('write-start:' + document.id);
@@ -54,6 +55,8 @@ function setup(options: {bound?: boolean; desktop?: boolean} = {}) {
   const saver = {
     saveAs: vi.fn(async ({document}: {document: DocumentRecord}) => {
       order.push('save-as:' + document.id);
+      if (saveAsGate) await saveAsGate.promise;
+      order.push('save-as-end:' + document.id);
       return {kind: 'saved' as const, document: doc(document.id + '-copy')};
     }),
   };
@@ -97,6 +100,8 @@ function setup(options: {bound?: boolean; desktop?: boolean} = {}) {
     opened,
     holdWrite: () => (writeGate = deferred<void>()),
     releaseWrite: () => writeGate?.resolve(),
+    holdSaveAs: () => (saveAsGate = deferred<void>()),
+    releaseSaveAs: () => saveAsGate?.resolve(),
   };
 }
 
@@ -136,7 +141,14 @@ describe('另存为（M5-11：切换之前写回已经结束）', () => {
     expect(t.order).toEqual(['drop:A', 'write-start:A']);
     t.releaseWrite();
     await Promise.all([writing, saving]);
-    expect(t.order).toEqual(['drop:A', 'write-start:A', 'write-end:A', 'flush:A', 'save-as:A']);
+    expect(t.order).toEqual([
+      'drop:A',
+      'write-start:A',
+      'write-end:A',
+      'flush:A',
+      'save-as:A',
+      'save-as-end:A',
+    ]);
     expect(t.opened).toEqual(['A-copy']);
     expect(t.notices.at(-1)).toEqual({tone: 'success', message: SAVE_AS_TEXTS.saved});
   });
@@ -187,6 +199,27 @@ describe('入口按下时取目标、开始时重读（INV-WB-20）', () => {
     await Promise.all([first, second]);
     const request = t.saver.saveAs.mock.calls[0]![0];
     expect(request.document.markdown).toBe('# A edited');
+  });
+  /**
+   * **写回自己进盒子等的那一路** ⇒⇒ 另存为在飞时按写回 ⇒⇒ 写回进盒子 ⇒⇒ ⇒④
+   *
+   * **为什么单列一条** ⇒⇒ 上面几条里写回都是**第一个**跑的 ⇒⇒ 立刻开跑、不进盒子 ⇒⇒
+   * ⇒⇒ **⇒⇒ 「在盒子里等的时候切了文档」只发生在另存为身上** ⇒⇒ 写回那一路没人钉 ⇒⇒ ⇒④
+   */
+  it('写回在盒子里等的时候切了文档 ⇒⇒ 仍写按下时那一份', async () => {
+    const t = setup();
+    // **另存为占着盒子** ⇒⇒ 写回只能等 ⇒⇒ ⇒④
+    t.holdSaveAs();
+    const saving = t.commands.saveAs();
+    await new Promise((r) => setTimeout(r, 0));
+    const writing = t.commands.writeBack();
+    await new Promise((r) => setTimeout(r, 0));
+    // **在盒子里等的时候切了文档** ⇒⇒ ⇒④
+    t.sessions.activeDocumentId = 'B';
+    t.releaseSaveAs();
+    await Promise.all([saving, writing]);
+    // **写下的是按下时那一份** ⇒⇒ 不是开始时当下的那一份 ⇒⇒ ⇒④
+    expect(t.syncer.save.mock.calls.map(([request]) => request.document.id)).toEqual(['A']);
   });
 });
 

@@ -73,6 +73,24 @@ export async function reportFailure(input: FailureInput): Promise<string> {
 }
 
 /**
+ * **隔一层转发时用** ✓ ⇒ ⇒ 定位落在**转发者的调用点**上 ⇒ ⇒ ⇒④
+ *
+ * **它是什么** ⇒⇒ 失败出口外面套了一层 ⇒⇒ 默认的定位会落在**这一层**身上 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 而那一层是转发者** ⇒⇒ 不是出问题的那一处 ⇒⇒ ⇒④
+ *
+ * **为什么要有它** ⇒⇒ 命令层的结果端口由 App 实现 ⇒⇒ 中间隔了一层 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 定位要落在命令层调它的那一行** ⇒⇒ 这一层就是那件事 ⇒⇒ ⇒④
+ *
+ * **怎么跳** ⇒⇒ 跳过"就是它自己"那一帧 ⇒⇒ 落在**调用它的那一处** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 与 `reportFailure` 自己取的那一帧差一层** ⇒⇒ 就差这一层 ⇒⇒ ⇒④
+ */
+export async function reportFailureThrough(input: FailureInput): Promise<void> {
+  // **这一处的调用点** ⇒ ⇒ 跳过这一层 ⇒ ⇒ 落在转发者那一层 ⇒ ⇒ ⇒④
+  const source = ourFrame(new Error().stack, 1);
+  await reportFailure(source === undefined ? input : {...input, source});
+}
+
+/**
  * **报一次异步失败** ✓ ⇒ ⇒ 界面那些"发出去就不管"的调用 ✓ ⇒ ⇒
  * 失败也有去处 ✓ ⇒ ⇒ **不会变成一次未处理的拒绝** ✓ ⇒ ⇒
  * 日志里因此有**类别**与**定位** ✓ ⇒ ⇒ 不会只剩一句"出了个拒绝" ✓。

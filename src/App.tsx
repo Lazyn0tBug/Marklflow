@@ -31,8 +31,7 @@ import {MessageCard, MessageViewport} from './presentation/messages';
 import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, messageText} from './application/messages';
-import {reportAsync, reportFailure} from './core/platform/failures';
-import {ourFrame} from './core/platform/callsite';
+import {reportAsync, reportFailure, reportFailureThrough} from './core/platform/failures';
 import type {MessageCategory} from './application/messages';
 import {logDirectory} from './core/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
@@ -527,10 +526,7 @@ export default function App() {
         /**
          * **定位串按调用栈取** ⇒⇒ 跳过这一层 ⇒⇒ 落在命令层里调它的那一行 ⇒⇒ 与原来在 App 里直接调时一样准 ⇒⇒
          */
-        failure: async (report) => {
-          const source = ourFrame(new Error().stack, 1);
-          await reportFailure(source === undefined ? report : {...report, source});
-        },
+        failure: (report) => reportFailureThrough(report),
       },
       // **U14b 搬进命令层之前由 App 给** ⇒⇒
       openIntoWorkbench: (doc) => openIntoWorkbench(doc),
