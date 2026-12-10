@@ -142,6 +142,15 @@ interface BoxedFlow<Q, A> {
   readonly settle: (outcome: FlowOutcome) => void;
   /** **在盒子里那段的计时** ✓ ⇒⇒ 到点还没轮到就丢弃 ⇒⇒ ⇒④ */
   readonly cancelTimer: () => void;
+  /**
+   * **前面那条在问用户 ⇒⇒ 计时暂停** ✓ ⇒⇒ 回来再续 ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 用户在想答案时不是"干等" ⇒⇒ 那段时间不该算进他的等待 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 与执行上限的口径一致** ⇒⇒ 等对话框的时间在那里已经不算了 ⇒⇒ ⇒④
+   */
+  readonly pauseTimer: () => void;
+  /** **前面那条问完了 ⇒⇒ 计时续上** ✓ ⇒⇒ 接着刚才剩下的那段 ⇒⇒ ⇒④ */
+  readonly resumeTimer: () => void;
 }
 
 export interface FlowRunnerOptions {
@@ -159,6 +168,61 @@ const realClock: FlowClock = {
     return () => clearTimeout(timer);
   },
 };
+
+/**
+ * **一段可暂停续跑的计时** ✓ ⇒⇒ 暂停时记住还剩多少 ⇒⇒ ⇒④
+ *
+ * **它是什么** ⇒⇒ 一个到点就回调的计时器 ⇒⇒ 中间可以暂停、可以续上 ⇒⇒ ⇒④
+ *
+ * **为什么要它** ⇒⇒ 前面那条在问用户时 ⇒⇒ 盒子里那一条的等待不该继续走 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 而"还剩多少"要记住** ⇒⇒ 暂停不是从头开始 ⇒⇒ ⇒④
+ *
+ * **为什么不用时钟的别的能力** ⇒⇒ 时钟只给"现在"与"排一个到点的回调" ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 暂停就是取消那个回调、记下已过多少** ⇒⇒ 续上就是按剩下的再排一个 ⇒⇒ ⇒④
+ */
+interface PausableTimer {
+  /** **到点了** ✓ ⇒⇒ 回调一次 ⇒⇒ ⇒④ */
+  readonly onTimeout: () => void;
+  /** **暂停** ✓ ⇒⇒ 取消回调、记下还剩多少 ⇒⇒ ⇒④ */
+  readonly pause: () => void;
+  /** **续上** ✓ ⇒⇒ 按剩下的再排一个 ⇒⇒ ⇒④ */
+  readonly resume: () => void;
+  /** **彻底取消** ✓ ⇒⇒ 到点也不回调 ⇒⇒ ⇒④ */
+  readonly cancel: () => void;
+}
+
+function createPausableTimer(
+  clock: FlowClock,
+  limitMs: number,
+  onTimeout: () => void,
+): PausableTimer {
+  /** **还剩多少** ✓ ⇒⇒ 暂停时记下 ⇒⇒ ⇒④ */
+  let remaining = limitMs;
+  /** **到点的那个回调** ✓ ⇒⇒ 取消它就是暂停 ⇒⇒ ⇒④ */
+  let cancel: (() => void) | undefined = clock.schedule(remaining, onTimeout);
+  /** **计时走到哪了** ✓ ⇒⇒ 暂停时用它算还剩多少 ⇒⇒ ⇒④ */
+  let lastTick = clock.now();
+
+  return {
+    onTimeout,
+    pause: () => {
+      if (!cancel) return;
+      const elapsed = clock.now() - lastTick;
+      remaining = Math.max(0, remaining - elapsed);
+      cancel();
+      cancel = undefined;
+    },
+    resume: () => {
+      if (cancel) return;
+      lastTick = clock.now();
+      cancel = clock.schedule(remaining, onTimeout);
+    },
+    cancel: () => {
+      cancel?.();
+      cancel = undefined;
+    },
+  };
+}
 
 /**
  * **造一个运行器** ✓ ⇒⇒ 同一时刻只有一条在跑 ⇒⇒ ⇒④
@@ -187,6 +251,14 @@ export function createFlowRunner<Q, A>(
    * ⇒⇒ 那一条要**进盒子**（`INV-WB-14` ✓）⇒⇒ 只有流程自己调通道才是重入 ⇒⇒ ⇒④
    */
   let insideFlowCall = false;
+  /**
+   * **正在跑的那一条在等用户回答** ✓ ⇒⇒ 盒子里的那一条的等待暂停着 ⇒⇒ ⇒④
+   *
+   * **为什么要有这个标记** ⇒⇒ 用户按下第二条的时候 ⇒⇒ 前面那条可能已经在问了 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 那时要把它的计时暂停** ⇒⇒ 不看这个标记就不知道 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 问完了要续上** ⇒⇒ 接着刚才剩下的那段 ⇒⇒ ⇒④
+   */
+  let askingUser = false;
 
   /** **变了才说** ✓ ⇒⇒ 订阅者按快照判断要不要重画 ⇒⇒ ⇒④ */
   const publish = () => {
@@ -214,10 +286,28 @@ export function createFlowRunner<Q, A>(
     const wrapped: FlowPorts<Q, A> = {
       ask: async (request) => {
         const before = clock.now();
+        /**
+         * **它在问用户** ⇒⇒ 记下这个状态 ⇒⇒ ⇒④
+         *
+         * **为什么记** ⇒⇒ 用户按下第二条的时候可能已经在问了 ⇒⇒ 那时要暂停它的计时 ⇒⇒ ⇒④
+         */
+        askingUser = true;
+        /**
+         * **它已经在问 ⇒⇒ 盒子里那一条（若有）的计时暂停** ⇒⇒ ⇒④
+         *
+         * **为什么** ⇒⇒ 用户在想答案时不是"干等" ⇒⇒ 那段时间不该算进他的等待 ⇒⇒ ⇒④
+         * ⇒⇒ ⇒⇒ **⇒⇒ 与执行上限的口径一致** ⇒⇒ 等对话框的时间在那里已经不算了 ⇒⇒ ⇒④
+         */
+        boxed?.pauseTimer();
         try {
           return await ports.ask(request);
         } finally {
           dialogMs += clock.now() - before;
+          askingUser = false;
+          /**
+           * **问完了 ⇒⇒ 续上** ⇒⇒ 接着刚才剩下的那段 ⇒⇒ ⇒④
+           */
+          boxed?.resumeTimer();
         }
       },
     };
@@ -255,6 +345,13 @@ export function createFlowRunner<Q, A>(
     running = undefined;
     const next = boxed;
     boxed = undefined;
+    /**
+     * **轮到它了 ⇒⇒ 盒子里那段的计时作废** ⇒⇒ ⇒④
+     *
+     * **为什么** ⇒⇒ 它已经在跑、不再等了 ⇒⇒ 那个到点的回调留着没有意义 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ **⇒⇒ 而且留着会在它跑的时候凭空判它超时** ⇒⇒ ⇒④
+     */
+    next?.cancelTimer();
     if (next) running = next;
     publish();
     entry.settle(outcome);
@@ -286,7 +383,14 @@ export function createFlowRunner<Q, A>(
        */
       if (!running)
         return new Promise<FlowOutcome>((resolve) => {
-          const entry: BoxedFlow<Q, A> = {flow, settle: resolve, cancelTimer: () => {}};
+          /** **它没进过盒子 ⇒⇒ 没有要暂停的计时 ⇒⇒ 三样都是空的** ⇒⇒ ⇒④ */
+          const entry: BoxedFlow<Q, A> = {
+            flow,
+            settle: resolve,
+            cancelTimer: () => {},
+            pauseTimer: () => {},
+            resumeTimer: () => {},
+          };
           running = entry;
           publish();
           execute(entry);
@@ -303,13 +407,26 @@ export function createFlowRunner<Q, A>(
        * **进盒子** ⇒⇒ 盒子里的那一条有时限 ⇒⇒ ⇒④
        */
       return new Promise<FlowOutcome>((resolve) => {
-        const cancelTimer = clock.schedule(waitLimitMs, () => {
+        const timer = createPausableTimer(clock, waitLimitMs, () => {
           if (boxed?.settle !== resolve) return;
           boxed = undefined;
           publish();
           resolve({status: 'timeout', reason: 'wait'});
         });
-        boxed = {flow, settle: resolve, cancelTimer};
+        boxed = {
+          flow,
+          settle: resolve,
+          cancelTimer: () => timer.cancel(),
+          pauseTimer: () => timer.pause(),
+          resumeTimer: () => timer.resume(),
+        };
+        /**
+         * **前面那条正在问用户 ⇒⇒ 这条一进盒子就暂停** ⇒⇒ ⇒④
+         *
+         * **为什么** ⇒⇒ 用户在等答案、不是干等 ⇒⇒ 那段时间不该算进他的等待 ⇒⇒ ⇒④
+         * ⇒⇒ ⇒⇒ **⇒⇒ 它等的是"问题被答完"** ⇒⇒ 答完了才续上 ⇒⇒ ⇒④
+         */
+        if (askingUser) timer.pause();
         publish();
       });
     },

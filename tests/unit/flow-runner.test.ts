@@ -40,6 +40,8 @@ function fakeClock() {
         timer.callback();
       }
     },
+    /** **还挂着几个定时器** ✓ ⇒⇒ 用例据此核"计时器清了没有" ⇒⇒ ⇒④ */
+    pending: () => timers.size,
   };
 }
 
@@ -147,10 +149,15 @@ it('盒子里等超时的：丢弃', async () => {
   const {clock, advance} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock, waitLimitMs: 10000});
   const started: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  /**
+   * **它自己在跑、没问任何人** ⇒⇒ 那就是用户干等 ⇒⇒ 时限该走 ⇒⇒ ⇒④
+   */
   const running = runner.run(
-    flow('导入', async (ports) => {
+    flow('导入', async () => {
       started.push('导入');
-      await ports.ask({text: '导入？'});
+      await gate;
     }),
   );
   const waiting = runner.run(
@@ -163,8 +170,95 @@ it('盒子里等超时的：丢弃', async () => {
   await expect(waiting).resolves.toEqual({status: 'timeout', reason: 'wait'});
   expect(started).toEqual(['导入']);
   expect(runner.state().waiting).toBeUndefined();
+  release();
+  await running;
+});
+
+/**
+ * **盒子里那一条的时限** ✓ ⇒⇒ 量的是"用户干等"的那段 ⇒⇒ ⇒④
+ *
+ * **为什么问用户的时间不算** ⇒⇒ 用户在想答案时不是干等 ⇒⇒ 那段时间不该算进他的等待 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 与执行上限的口径一致** ⇒⇒ 等对话框的时间在那里已经不算了 ⇒⇒ ⇒④
+ */
+it('前面那条在问用户 ⇒⇒ 盒子里那一条的等待暂停 ⇒⇒ 问完了续上', async () => {
+  const dialog = fakeDialog();
+  const {clock, advance} = fakeClock();
+  const runner = createFlowRunner(dialog.ports, {clock, waitLimitMs: 10000});
+  const started: string[] = [];
+  // **第一条开始问用户** ⇒⇒ ⇒④
+  const running = runner.run(
+    flow('导入', async (ports) => {
+      started.push('导入');
+      await ports.ask({text: '导入？'});
+    }),
+  );
+  await Promise.resolve();
+  expect(dialog.asked).toHaveLength(1);
+  // **这时用户才按下第二条** ⇒⇒ 它进盒子 ⇒⇒ ⇒④
+  const waiting = runner.run(
+    flow('另存为', async () => {
+      started.push('另存为');
+    }),
+  );
+  // **问用户期间走了 30 秒** ⇒⇒ 那不是用户干等 ⇒⇒ ⇒④
+  advance(30000);
+  // **还没超时** ⇒⇒ 计时暂停了 ⇒⇒ ⇒④
+  expect(runner.state().waiting).toBe('另存为');
+  // **用户答了 ⇒⇒ 前面那条走完 ⇒⇒ 轮到后面那条** ⇒⇒ ⇒④
   dialog.answer('ok');
   await running;
+  await waiting;
+  expect(started).toEqual(['导入', '另存为']);
+});
+
+it('问完了、前面那条还在跑 ⇒⇒ 后面那一条的等待续上 ⇒⇒ 到点仍会超时', async () => {
+  const dialog = fakeDialog();
+  const {clock, advance} = fakeClock();
+  const runner = createFlowRunner(dialog.ports, {clock, waitLimitMs: 10000});
+  const started: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  /** **第一条问完用户之后还要再跑一会儿** ⇒⇒ ⇒④ */
+  const running = runner.run(
+    flow('导入', async (ports) => {
+      started.push('导入');
+      await ports.ask({text: '导入？'});
+      await gate;
+    }),
+  );
+  await Promise.resolve();
+  const waiting = runner.run(
+    flow('另存为', async () => {
+      started.push('另存为');
+    }),
+  );
+  // **问用户期间走了 30 秒** ⇒⇒ 那是他在想答案、不算干等 ⇒⇒ ⇒④
+  advance(30000);
+  expect(runner.state().waiting).toBe('另存为');
+  // **用户答了 ⇒⇒ 前面那条还在跑 ⇒⇒ 计时从刚才剩下的那段继续走** ⇒⇒ ⇒④
+  dialog.answer('ok');
+  await Promise.resolve();
+  // **再走满 10 秒 ⇒⇒ 这次是真的干等 ⇒⇒ 超时** ⇒⇒ ⇒④
+  advance(10000);
+  await expect(waiting).resolves.toEqual({status: 'timeout', reason: 'wait'});
+  expect(started).toEqual(['导入']);
+  release();
+  await running;
+});
+
+it('轮到它的时候计时器已清 ⇒⇒ 假时钟里不留挂着的定时器', async () => {
+  const dialog = fakeDialog();
+  const {clock, advance, pending} = fakeClock();
+  const runner = createFlowRunner(dialog.ports, {clock, waitLimitMs: 10000});
+  const running = runner.run(flow('导入', async () => {}));
+  const waiting = runner.run(flow('另存为', async () => {}));
+  await running;
+  await waiting;
+  // **它已经在跑 ⇒⇒ 那个到点的回调不该还挂着** ⇒⇒ ⇒④
+  expect(pending()).toBe(0);
+  // **再走 10 秒 ⇒⇒ 什么也不该发生** ⇒⇒ ⇒④
+  advance(10000);
+  expect(runner.state().current).toBeUndefined();
 });
 
 it('流程里再进通道：抛错', async () => {
