@@ -229,7 +229,7 @@
 
 **依据**：[src-tauri/src/files/](../src-tauri/src/files/) 的 `path_for_write`（在 `access.rs` ✓）与 `print_native_pdf_impl`（在 `mod.rs` ✓）；[平台接口契约](design/tauri-migration-m0-contract-2026-10-29.md) §4.2；[设计原则](design/design-principles.md) §1.5。
 
-### CI-14 工作流文件自己没有任何门（**已修过一次，又撤了**）
+### CI-14 工作流文件自己没有任何门（**已修两次：一次撤了，第二次不依赖在线服务**）
 
 **现象**：`.github/workflows/` 里的文件决定"什么会被执行、什么被发布"，但**没有任何检查在看它们** ⇒ ⇒ 语法错、表达式类型错、runner 标签错、action 入参错 ⇒ ⇒ GitHub 要到跑的时候才报 ⇒ ⇒ 那时候已经晚了。
 
@@ -238,19 +238,25 @@
 ⇒⇒ ⇒⇒ **⇒⇒ 而工作流文件自 `df7fd04`（2026-11-30，撤门那一笔）起没人再改过** ⇒⇒ ⇒④
 ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 所以今天它是"没人改、所以没暴露"** ⇒⇒ **⇒⇒ 不是"改了没人查"** ⇒⇒ ⇒④
 ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 这一条要在有人改工作流文件时重新看** ⇒⇒ ⇒④
+⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 复核之后当天就补了（见下面的"第二次修法"）⇒⇒ ⇒④**
 
 **原因**：门一直只建在"代码"上（typecheck、lint、测试、原生侧那几道）⇒ ⇒ 工作流是配置，不是代码 ⇒ ⇒ 于是没人给它建门。
 
 **第一次修法**（2026-11-29）：新增 `.github/workflows/ci-lint.yml`：**actionlint**（语法、表达式类型、`needs`、runner 标签、action 入参；顺带用 shellcheck 查 `run:` 里的 shell）+ **zizmor**（模板注入、危险触发器、权限过大、版本没钉住）⇒ ⇒ 顺带修掉 zizmor 报出来的真问题：三处 setup-bun 开了缓存（runner 缓存跨分支共享 ⇒ ⇒ 一次投毒能让 tag 构建拿到被换过的 bun ⇒ ⇒ 产物会被发出去 ⇒ ⇒ 改成 `no-cache: true`）；一处把矩阵值展开进了命令行（改成走环境变量）⇒ ⇒ 用 `# zizmor: ignore[...]` 逐条记下**为什么不管** ⇒ ⇒ **忽略注释必须与目标同行** ⇒ ⇒ 放在上一行不生效 ⇒ ⇒ 理由写在别处 ✓ ⇒⇒
 
 **又撤了**（2026-11-30）：**那道门依赖在线服务** ⇒ ⇒ zizmor 的在线审计（`impostor-commit` ✓、`known-vulnerable-actions` ✓）要打 GitHub API ⇒ ⇒ actionlint 的发布件要在运行时下载 ⇒ ⇒ ⇒⇒ **网络一抖，这道门就跑不了** ⇒ ⇒ ⇒⇒ 而一道"有时跑不了"的门比没有门更糟（它给的是虚假的安全感 ⇒ ⇒）⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
-⇒ ⇒ ⇒⇒ **所以撤掉的是"CI 上那道"** ⇒ ⇒ 工具本身留在**本地**（actionlint ✓）⇒ ⇒ 改工作流时本地跑一遍 ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+⇒ ⇒ ⇒⇒ **所以撤掉的是"CI 上那道"** ⇒ ⇒ 工具本身留在**本地**（actionlint ✓）⇒ ⇒ 改工作流时本地跑一遍 ⇒ ⇒ ⇒④ ⇒⇒ ⇒⇒ **⇒⇒ 而缺口还在** ⇒ ⇒ 只是从"没人查"变成"只有本地人查" ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
 
-⇒ ⇒ ⇒⇒ **这一条没有"已修"** ⇒ ⇒ 因为**它现在仍是个缺口** ⇒ ⇒ 只是缺口从"没人查"变成"只有本地人查" ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+**第二次修法**（2026-12-11）：**补的是"不依赖在线服务的那一半"** ⇒ ⇒ 新增 `scripts/check-workflow-gates.ts` ⇒ ⇒ **它只读文件里的字面量** ⇒ ⇒ 零网络 ⇒ ⇒ 本地与 CI 是同一道门 ⇒ ⇒ ⇒④
+⇒ ⇒ ⇒⇒ **它在 `lint` 链里** ⇒ ⇒ **CI 的 `Lint` 步骤会跑它** ⇒ ⇒ ⇒④（`lint` 链的节点清单由 `tests/unit/verification-gates.test.ts` 钉住 ⇒ ⇒ ⇒⇒ 少一个节点就红 ✓）
+⇒ ⇒ ⇒⇒ **查七件事** ⇒ ⇒ ① 每个 action 钉到 SHA；② `oven-sh/setup-bun` 必须 `no-cache: true`；③ 用了 `$VAR` 的步骤必须显式声明 `shell`；④ `run:` 里不直接展开 `${{ }}`；⑤ 顶层 `permissions` 必须声明且只读；⑥ job 自己不能放大权限；⑦ job 引用别的工作流也要钉住 ⇒ ⇒ ⇒④
+⇒ ⇒ ⇒⇒ **规则本身有单测** ⇒ ⇒ `tests/unit/workflow-gates.test.ts` ⇒ ⇒ 喂合成的源码 ⇒ ⇒ **每条规则都有一条例外** ⇒ ⇒ 改回去就红 ⇒ ⇒ ⇒④
+⇒ ⇒ ⇒⇒ **解析用 `yaml` 包** ⇒ ⇒ 不是 `Bun.YAML` ⇒ ⇒ **node 与 bun 下都跑得动** ⇒ ⇒ ⇒④ （单测跑在 vitest 的 node worker 里 ⇒ ⇒ `Bun` 不存在 ⇒ ⇒ 用包就两边都过 ✓）
+⇒ ⇒ ⇒⇒ **查不动的仍在本地** ⇒ ⇒ 语法、表达式类型、`needs`、runner 标签、action 入参 ⇒ ⇒ actionlint ✓ ⇒ ⇒ ⇒④ SHA 在不在默认分支历史里 ⇒ ⇒ 那要打 GitHub API ⇒ ⇒ 仍留在本地 ✓
 
-**下次怎么早发现**：改工作流时**本地跑一遍 actionlint**（见[工作流自身的门：怎么用](development/workflow-lint.md) ✓）⇒ ⇒ 别指望 CI 会替你查 ⇒ ⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒
+**下次怎么早发现**：**`bun run check:workflow-gates`**（在 `lint` 链里 ⇒⇒ 提交前跑 `bun run lint` 就跑到了 ✓）⇒ ⇒ 改了工作流文件，本地再跑一遍 `actionlint`（见[工作流自身的门：怎么用](development/workflow-lint.md) ✓）⇒ ⇒ ⇒④ ⇒⇒ ⇒⇒ **⇒⇒ CI 上那道查的是"文件里读得出来的"** ⇒ ⇒ ⇒④ **⇒⇒ 查不出来的那些（入参、表达式、SHA 在不在历史里）只能本地查** ⇒ ⇒ ⇒④ ⇒⇒ ⇒⇒ **⇒⇒ 早发现的顺序：先跑两道门** ⇒⇒ ⇒⇒ 改回本地那道 ⇒⇒ ⇒⇒ 改回 CI 那道 ⇒⇒ ⇒⇒
 
-**依据**：[docs/ci.md](ci.md) 的"工作流自身的检查（本地门，不是 CI 门）"节；[工作流自身的门：怎么用](development/workflow-lint.md)。
+**依据**：[docs/ci.md](ci.md) 的"工作流自身的检查（CI 上一道 + 本地一道）"节；[工作流自身的门：怎么用](development/workflow-lint.md)；`scripts/check-workflow-gates.ts`；`tests/unit/workflow-gates.test.ts`。
 
 ### CI-15 新加的门，第一次跑就红（已修）
 
