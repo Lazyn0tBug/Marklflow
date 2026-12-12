@@ -86,7 +86,7 @@ export interface PreviewPlacement {
  * **核对的结论** ⇒⇒ ⇒④
  *
  * - `hold` ⇒⇒ 没动 ⇒⇒ 继续看
- * - `replace` ⇒⇒ **内容动了而视口没动** ⇒⇒ 再放一次
+ * - `replace` ⇒⇒ **内容动了而那一块没跟着到位** ⇒⇒ 再放一次
  * - `stop` ⇒⇒ **别人动了视口**（读者滚了、应用放了）或没有记录 ⇒⇒ 收手
  */
 export type PreviewVerdict = 'hold' | 'replace' | 'stop';
@@ -114,6 +114,25 @@ export interface PreviewVerifier {
 /** **差多少算动了** ⇒⇒ 半像素 ⇒⇒ 分数像素的抖动不算 ⇒⇒ ⇒④ */
 const TOLERANCE = 0.5;
 
+/**
+ * **视口的移动是不是内容移动带来的补偿** ⇒⇒ ⇒④
+ *
+ * **为什么问这个** ⇒⇒ 浏览器自己的滚动锚定会替内容移位挪视口 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 而挪视口这件事本身不该让核对器收手** ⇒⇒ 收手了那个差值就永久停着 ⇒⇒ ⇒④
+ *
+ * **补偿长什么样** ⇒⇒ 与内容移位**同向** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 而且不超过它** ⇒⇒ 浏览器只能补它能补的那部分 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 读者滚的那一下没有这两条** ⇒⇒ 方向与幅度都与内容无关 ⇒⇒ ⇒④
+ *
+ * **为什么方向要与内容一致** ⇒⇒ 锚定是"内容被推下去了 ⇒⇒ 把视口也推下去" ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 反向的那一下不是补偿** ⇒⇒ ⇒④
+ */
+function isCompensation(scrollDelta: number, blockDelta: number): boolean {
+  if (scrollDelta === 0 || blockDelta === 0) return true;
+  if (Math.sign(scrollDelta) !== Math.sign(blockDelta)) return false;
+  return Math.abs(scrollDelta) <= Math.abs(blockDelta);
+}
+
 /** **造一个核对器** ⇒⇒ 纯函数 ⇒⇒ 可单测 ⇒⇒ ⇒④ */
 export function createPreviewVerifier(): PreviewVerifier {
   let placed: PreviewPlacement | undefined;
@@ -129,11 +148,45 @@ export function createPreviewVerifier(): PreviewVerifier {
     },
     verify(current): PreviewVerdict {
       if (!placed) return 'stop';
-      /** **视口被别人动过** ⇒⇒ 读者滚了或应用放了 ⇒⇒ 收手 ⇒⇒ ⇒④ */
-      if (Math.abs(current.scrollTop - placed.scrollTop) > TOLERANCE) return 'stop';
-      /** **视口没动而那一块动了** ⇒⇒ 内容动了 ⇒⇒ 再放 ⇒⇒ ⇒④ */
-      if (Math.abs(current.blockTop - placed.blockTop) > TOLERANCE) return 'replace';
-      return 'hold';
+      const scrollDelta = current.scrollTop - placed.scrollTop,
+        blockDelta = current.blockTop - placed.blockTop;
+      /**
+       * **都没动** ⇒⇒ 继续看 ⇒⇒ ⇒④
+       *
+       * **为什么这里要重记基线** ⇒⇒ 基线是"上一次对上的位置" ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ **⇒⇒ 内容挪过而视口补满了 ⇒⇒ 差是零 ⇒⇒ 但基线还停在旧处** ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 不挪它 ⇒⇒ 下一次量的是从旧基线算的 ⇒⇒ ⇒④
+       */
+      if (Math.abs(scrollDelta) <= TOLERANCE && Math.abs(blockDelta) <= TOLERANCE) {
+        placed = {...placed, scrollTop: current.scrollTop, blockTop: current.blockTop};
+        return 'hold';
+      }
+      /**
+       * **只有视口动了** ⇒⇒ 内容没动 ⇒⇒ 那是读者滚的 ⇒⇒ 收手 ⇒⇒ ⇒④
+       *
+       * **为什么这条要在前面** ⇒⇒ `blockTop` 量的是内容坐标 ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ **⇒⇒ 读者滚视口时内容没挪 ⇒⇒ 它不动** ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ **⇒⇒ 而浏览器的补偿一定带着内容一起挪** ⇒⇒ ⇒④
+       */
+      if (Math.abs(blockDelta) <= TOLERANCE) return 'stop';
+      /**
+       * **视口的移动不是内容带来的补偿** ⇒⇒ 那是读者自己滚的 ⇒⇒ 收手 ⇒⇒ ⇒④
+       *
+       * **为什么** ⇒⇒ 读者滚的那一下与内容移位没有方向与幅度上的关系 ⇒⇒ ⇒④
+       */
+      if (!isCompensation(scrollDelta, blockDelta)) return 'stop';
+      /**
+       * **漂了多少** ⇒⇒ 内容挪了多少减去视口补了多少 ⇒⇒ ⇒④
+       *
+       * **为什么这样算是漂** ⇒⇒ 那一块在视口里的位置 = 内容位置 − 视口位置 ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ **⇒⇒ 补偿补满了 ⇒⇒ 差是零 ⇒⇒ 不用再放** ⇒⇒ ⇒④
+       */
+      const drift = blockDelta - scrollDelta;
+      if (Math.abs(drift) <= TOLERANCE) {
+        placed = {...placed, scrollTop: current.scrollTop, blockTop: current.blockTop};
+        return 'hold';
+      }
+      return 'replace';
     },
   };
 }

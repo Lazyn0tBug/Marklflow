@@ -1338,14 +1338,11 @@ test('the preview stays aligned when a sibling appears above the content', async
  * ⇒⇒ ⇒⇒ **⇒⇒ 而应用的核对器把"视口被别人动过"判成"收手"** ⇒⇒ **⇒⇒ 那半个差值就永久停着** ⇒⇒ ⇒④
  * ⇒⇒ ⇒⇒ **⇒⇒ 2026-12-10 在 CI 上红过的那一次就是这一族**（见故障档案 CI-26）⇒⇒ ⇒④
  *
- * **已知失败** ⇒⇒ 缺陷未修 ⇒⇒ 修好之后把 `test.fixme()` 去掉、从 known-failures 移除这一行 ⇒⇒ ⇒④
+ * **判据的来源** ⇒⇒ 探针量到：内容挪 22px、浏览器只补 16px ⇒⇒ 差 6px ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 而"内容挪了"这件事由 `blockTop` 量得出来**（它量的是内容坐标）⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 视口被读者挪动时内容没挪 ⇒⇒ 两者分得开** ⇒⇒ ⇒④
  */
-// Known failure: the verifier stands down when the browser's own scroll anchoring moved the
-// viewport, so a partially compensated shift is never corrected. Tracked in
-// docs/contracts/known-failures.md; the case runs again once the defect is fixed.
-test.fixme('the preview stays aligned when a sibling and the padding change together', async ({
-  page,
-}) => {
+test('the preview stays aligned when a sibling and the padding change together', async ({page}) => {
   const line = lineOf('Paragraph 4_5');
   await alignedPreview(page, line);
   await page.evaluate(() => {

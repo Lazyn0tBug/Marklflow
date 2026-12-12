@@ -96,6 +96,36 @@ it('别人动了视口（读者滚了、应用放了）：收手，不跟他抢'
   expect(verifier.verify({scrollTop: 5600, blockTop: 5384})).toBe('stop');
 });
 
+/**
+ * **浏览器自己的滚动锚定挪了视口** ⇒⇒ 那不是读者 ⇒⇒ 不能因此收手 ⇒⇒ ⇒④
+ *
+ * **为什么单列** ⇒⇒ 锚定会替内容移位挪视口 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 把它当成"别人动了视口" ⇒⇒ 那个差值就永久停着** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那正是 CI-26 的机制** ⇒⇒ ⇒④
+ */
+it('浏览器锚定补满了：差是零，继续看', () => {
+  const verifier = createPreviewVerifier();
+  verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
+  /** **内容挪了 16、视口也补了 16** ⇒⇒ 差是零 ⇒⇒ ⇒④ */
+  expect(verifier.verify({scrollTop: 5406, blockTop: 5406})).toBe('hold');
+});
+
+it('浏览器锚定只补了一半：差还在，再放一次', () => {
+  const verifier = createPreviewVerifier();
+  verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
+  /** **内容挪了 22、视口只补了 16** ⇒⇒ 差 6 ⇒⇒ ⇒④ */
+  expect(verifier.verify({scrollTop: 5406, blockTop: 5412})).toBe('replace');
+});
+
+it('锚定补满之后读者又滚了：仍然是读者优先', () => {
+  const verifier = createPreviewVerifier();
+  verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
+  /** **先补满** ⇒⇒ 基线挪到当下 ⇒⇒ ⇒④ */
+  expect(verifier.verify({scrollTop: 5406, blockTop: 5406})).toBe('hold');
+  /** **读者往回滚一点** ⇒⇒ 内容没挪 ⇒⇒ 收手 ⇒⇒ ⇒④ */
+  expect(verifier.verify({scrollTop: 5401, blockTop: 5406})).toBe('stop');
+});
+
 it('没放过、收手之后：不再核对', () => {
   const verifier = createPreviewVerifier();
   expect(verifier.verify({scrollTop: 0, blockTop: 0})).toBe('stop');
