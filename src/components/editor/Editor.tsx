@@ -171,8 +171,13 @@ export const Editor: React.FC<EditorProps> = ({
        * ⇒⇒ ⇒⇒ 没有上一份排布 ⇒⇒ 没有可还原的位置 ⇒⇒ 由事实给 ⇒⇒ ⇒④
        *
        * **内容变了不放** ✓ ⇒⇒ 光标在哪就是哪 ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ **⇒⇒ 除非换了一份文档 ⇒⇒** 那不是读者改的 ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ ⇒⇒ 读者刚离开这份文档时它在哪儿 ⇒⇒ 事实记着 ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
+       * ⇒⇒ ⇒⇒ ⇒⇒ **⇒⇒ 放回要当拍 ⇒⇒** 不等帧末的结算 ⇒⇒ 换文档那一刻摆在旧位置 ⇒⇒ ⇒④
+       * ⇒⇒ ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 预览自己放自己（`createPreviewRestoration`）⇒⇒ 两栏一个规矩 ⇒⇒ ⇒④**
        */
-      if (previous === undefined || previous.value === value) {
+      const switched = previous !== undefined && previous.sessionId !== sessionId;
+      if (previous === undefined || previous.value === value || switched) {
         /*
          * **按事实还原** ✓ ⇒ ⇒ 还原的是逻辑位置 ✓ ⇒ ⇒ 换算成新几何下的像素 ✓ ⇒ ⇒ ⇒④
          *

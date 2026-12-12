@@ -194,6 +194,34 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
   await page.screenshot({path: info.outputPath('tabs-narrow.png')});
 });
 
+/**
+ * **切回标签 ⇒⇒ 编辑器当拍就回到读者离开的地方** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么单列一条** ⇒⇒ 上面那条等预览就绪再量 ⇒⇒ 量到的是**下一帧**的位置 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 这一条量的是**点完标签那一刻** ⇒⇒ 放回若落在帧末 ⇒⇒ 量到的是旧位置 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那就是 CI-22 的机制 ⇒⇒** 帧末的结算慢了一拍 ⇒⇒ ⇒④
+ *
+ * **为什么该当拍** ⇒⇒ 编辑器自己放自己 ⇒⇒ 换文档那一刻内容就换了 ⇒⇒ 位置也该那一刻换 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 预览就是自己放自己（`createPreviewRestoration`）⇒⇒ 两栏一个规矩 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+ */
+test('switches back to the reader’s place in the same commit, not one frame later', async ({
+  page,
+}) => {
+  await boot(page);
+  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  /*
+   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒ ⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
+   */
+  await editor.dispatchEvent('pointerdown');
+  await editor.evaluate((el: HTMLTextAreaElement) => {
+    el.scrollTop = 400;
+    el.dispatchEvent(new Event('scroll'));
+  });
+  await create(page, 'Beta');
+  await tab(page, 'Alpha').click();
+  expect(await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop)).toBe(400);
+});
+
 test('discards unfinished foreground computation, caches background completion and preserves active display', async ({
   page,
 }) => {
