@@ -9,13 +9,18 @@ async function review(page: Page) {
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
-  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
+  // **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
   await expect(page.getByRole('checkbox', {name: '接受图片静态化及语义重排'})).toBeVisible();
 }
-test('keeps the accepted HTML through confirmation even when the source changes', async ({
+test('keeps the accepted HTML through export even when the source changes', async ({
   page,
 }, info) => {
   await review(page);
+  await expect(page.getByRole('region', {name: 'DOCX 兼容性提示'})).toContainText('1 个公式');
+  await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
+  const download = page.waitForEvent('download');
+  // **点击那一刻的快照就是导出的那一份** ⇒⇒ 点完再改源文 ⇒⇒ 产物不跟着变 ⇒⇒ ⇒④
+  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await page.evaluate(() => {
     const editor = document.querySelector('textarea')!;
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
@@ -25,10 +30,6 @@ test('keeps the accepted HTML through confirmation even when the source changes'
     editor.dispatchEvent(new Event('input', {bubbles: true}));
   });
   await expect(page.locator('textarea')).toHaveValue('# LATER_REVIEW');
-  await expect(page.getByRole('region', {name: 'DOCX 兼容性提示'})).toContainText('1 个公式');
-  await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', {name: '确认并导出', exact: true}).click();
   const path = info.outputPath('accepted.docx');
   await (await download).saveAs(path);
   const zip = await JSZip.loadAsync(await readFile(path)),
@@ -37,7 +38,7 @@ test('keeps the accepted HTML through confirmation even when the source changes'
   expect(xml).not.toContain('LATER_REVIEW');
   expect(xml.match(/<w:drawing>/g)).toHaveLength(1);
 });
-test('closing a pending confirmation releases export busy and never delivers an unconfirmed file', async ({
+test('closing with DOCX consent on display releases export busy and never delivers an unconfirmed file', async ({
   page,
 }) => {
   let downloads = 0;

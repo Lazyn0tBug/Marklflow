@@ -130,6 +130,27 @@ export class ExportService {
     return this.ports.countPages(artifact);
   }
 
+  /**
+   * **选中 Word 那一刻就知道的降级项** ✓ ⇒⇒ 界面据此在**选格式时**摆出提示与同意 ⇒⇒ ⇒④
+   *
+   * **为什么不等点导出再算** ⇒⇒ 设计 §4.5.4：「Word 公式不可原生编辑等差异**在选择格式时出现**」⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 等点了再算 ⇒⇒ 提示要第一次点击才长出来 ⇒⇒ 于是要点两次 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 ⇒⇒ ⇒④
+   *
+   * **冻结条件与 DOCX 导出那一次一样** ✓ ⇒⇒ 公式一律走 SVG（与 `run` 的 docx 分支同一条）⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 这里**只是预告** ⇒⇒ 真正导出时 `run` 仍会再查一遍 ⇒⇒ 降级项变了就照旧问 ⇒⇒ ⇒④
+   */
+  async previewDocxIssues(
+    doc: DocumentRecord,
+    options: {allowRemoteAssets: boolean},
+  ): Promise<readonly OutputIssue[]> {
+    const artifact = await this.ports.prepare(doc, {
+      mathMode: 'svg',
+      allowRemoteAssets: options.allowRemoteAssets,
+    });
+    return this.ports.inspectDocx(artifact);
+  }
+
   async run(input: ExportInput, review?: ExportReview): Promise<ExportResult> {
     if (this.active) return {status: 'busy'};
     this.active = true;

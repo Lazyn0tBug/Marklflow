@@ -34,10 +34,10 @@ test('preserves mixed text, list starts, bookmarks, page breaks and A4 in DOCX',
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
-  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
+  // **同意在选格式时就摆出来** ⇒⇒ 勾上之后一次点完 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
   await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
   const event = page.waitForEvent('download');
-  await page.getByRole('button', {name: '确认并导出', exact: true}).click();
+  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const file = info.outputPath('semantic.docx');
   await (await event).saveAs(file);
   const zip = await JSZip.loadAsync(await readFile(file));

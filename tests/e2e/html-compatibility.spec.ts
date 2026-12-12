@@ -143,9 +143,10 @@ test('reports static DOCX mappings before explicit consent', async ({page}) => {
   await source(page, fixture);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
-  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
+  // **选格式时就报** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
   await expect(page.getByRole('region', {name: 'DOCX 兼容性提示'})).toContainText('图片');
   await expect(page.getByRole('checkbox', {name: '接受图片静态化及语义重排'})).not.toBeChecked();
+  await expect(page.getByRole('button', {name: '立即导出并保存', exact: true})).toBeDisabled();
 });
 
 test('exports native DOCX structure with a native formula and embedded diagram pictures', async ({
@@ -154,10 +155,9 @@ test('exports native DOCX structure with a native formula and embedded diagram p
   await source(page, fixture);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
-  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
   const event = page.waitForEvent('download');
-  await page.getByRole('button', {name: '确认并导出', exact: true}).click();
+  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const result = await event;
   const file = info.outputPath('document.docx');
   await result.saveAs(file);

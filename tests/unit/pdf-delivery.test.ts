@@ -1,9 +1,11 @@
 import {it, expect, vi, afterEach} from 'vitest';
 import {
+  borrowTopTitle,
   deliverPdfHtml,
   FRAME_RELEASE_DELAY,
   printFrameStyle,
   scheduleFrameRelease,
+  TITLE_HOLD_DELAY,
 } from '../../src/core/platform/web/pdfDelivery';
 import {paginationStageStyle} from '../../src/core/render/htmlPaginator';
 import {paperCssSize} from '../../src/core/model/paperSizes';
@@ -15,6 +17,8 @@ interface FakeWindow {
   focus: ReturnType<typeof vi.fn>;
   print: ReturnType<typeof vi.fn>;
   fire: (type: string) => void;
+  /** **`print()` 那一刻顶层文档的标题** ⇒⇒ 平台取名的就是它 ⇒⇒ ⇒④ */
+  titleAtPrint?: string;
 }
 function fakeWindow(): {
   window: FakeWindow;
@@ -23,7 +27,9 @@ function fakeWindow(): {
   const listeners = new Map<string, (() => void)[]>();
   const window: FakeWindow = {
     focus: vi.fn(),
-    print: vi.fn(),
+    print: vi.fn(() => {
+      window.titleAtPrint = document.title;
+    }),
     fire: (type: string) => {
       for (const listener of listeners.get(type) || []) listener();
     },
@@ -116,16 +122,59 @@ it('prints only after the frozen document is ready', async () => {
 
 it('gives the print host the artifact name', async () => {
   /**
-   * **应用把产物的名字交给打印宿主** ⇒⇒ ⇒④
-   *
-   * **这一条只断言"应用给了名字"** ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ "保存窗口里是那个名字"是**另一件事** ⇒⇒ 平台取哪个名字未核 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ Chrome 取顶层文档的 `document.title` ⇒⇒ 不取被打印那一帧 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ 证据与下一步见 `docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` ⇒⇒ ⇒④
+   * **宿主的 `title` 属性是无障碍名** ⇒⇒ 它也带着产物的名字 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 保存窗口的名字是另一处给的（顶层标题 ⇒⇒ 见下一条）⇒⇒ ⇒④
    */
   const {frame} = await deliver();
   expect(frame.title).toBe('paged');
   expect(frame.getAttribute('data-pdf-print-host')).toBe('');
+});
+
+it('lends the artifact name to the top-level title while printing and returns it afterwards', async () => {
+  /**
+   * **平台取的是顶层文档的标题** ⇒⇒ 不取被打印那一帧 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 所以 `print()` 那一刻顶层标题必须是产物名 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 平台是异步读的 ⇒⇒ 打印完还要保持 `TITLE_HOLD_DELAY` ⇒⇒ 之后换回原标题 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §1.4 ⇒⇒ ⇒④
+   */
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  document.title = 'MarkFlow 墨流';
+  const {host} = await deliver();
+  expect(host.titleAtPrint).toBe('paged');
+  expect(document.title).toBe('paged');
+  host.fire('afterprint');
+  vi.advanceTimersByTime(TITLE_HOLD_DELAY - 1);
+  expect(document.title).toBe('paged');
+  vi.advanceTimersByTime(1);
+  expect(document.title).toBe('MarkFlow 墨流');
+});
+
+it('returns the top-level title at once when the page goes away', async () => {
+  document.title = 'MarkFlow 墨流';
+  await deliver();
+  expect(document.title).toBe('paged');
+  window.dispatchEvent(new Event('pagehide'));
+  expect(document.title).toBe('MarkFlow 墨流');
+});
+
+it('never records a borrowed name as the original title', () => {
+  /** **连着借两次** ⇒⇒ 第二次记下的原标题必须是真的原标题 ⇒⇒ 不是第一次借来的名字 ⇒⇒ ⇒④ */
+  document.title = 'MarkFlow 墨流';
+  const first = borrowTopTitle('first');
+  const second = borrowTopTitle('second');
+  expect(document.title).toBe('second');
+  first();
+  expect(document.title).toBe('second');
+  second();
+  expect(document.title).toBe('MarkFlow 墨流');
+});
+
+it('leaves a title someone else set while the name was lent', () => {
+  document.title = 'MarkFlow 墨流';
+  const giveBack = borrowTopTitle('paged');
+  document.title = '别人改的标题';
+  giveBack();
+  expect(document.title).toBe('别人改的标题');
 });
 
 it('keeps the print host for the spooler and releases it afterwards', async () => {

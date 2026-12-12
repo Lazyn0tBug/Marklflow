@@ -85,6 +85,19 @@ function ImageCodecChoice(props: {
   );
 }
 
+/**
+ * **一组降级项的指纹** ⇒⇒ 预告的那一组与导出时那一组是不是同一组 ⇒⇒ 靠它判 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 同一组 ⇒⇒ 选格式时给的同意就还作数 ⇒⇒ 不再问第二次 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ 不是同一组（文档在这之间变了）⇒⇒ 照旧问 ⇒⇒ 同意不跨到另一组上 ⇒⇒ ⇒④
+ */
+function docxIssueKey(issues: readonly OutputIssue[]): string {
+  return issues
+    .map((issue) =>
+      [issue.nodeId, issue.adaptation, issue.message, issue.detail ?? ''].join('\u0000'),
+    )
+    .join('\u0001');
+}
+
 export type {ExportFormat} from '../../application/exports/exportService';
 import {
   resolveFormat,
@@ -136,6 +149,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // **这份文档有几页** ✓ ⇒⇒ 超五页时**提前禁用**那个目标 ✓ ⇒⇒ ⇒⇒
   const [pageCount, setPageCount] = useState<number | undefined>(undefined);
   const wholeTooLong = pageCount !== undefined && pageCount > IMAGE_WHOLE_PAGE_LIMIT;
+  /**
+   * **整篇一张为什么用不了** ⇒⇒ 一句话 ⇒⇒ 两处用：那张被禁用的卡的描述 ✓ ⇒⇒ 分页图的详情卡 ✓ ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **不再挂在轨外面** ⇒⇒ 那里与选中的是哪个目标无关 ⇒⇒ 选 PDF/Word 时也挂着 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 设计 §4.5.4「一次只显示所选那一个的说明与选项」⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒ ⇒④
+   */
+  const wholeLimitNote = wholeTooLong
+    ? `导出图（整篇一张）用不了：整篇一张限 ${IMAGE_WHOLE_PAGE_LIMIT} 页（本文 ${pageCount} 页），请改用导出分页图。`
+    : undefined;
   // **具体产物由目标与开关推出** ✓ ⇒⇒ 映射只有一处 ✓（exportFile.resolveFormat ✓）⇒⇒
   // **格式取当前那个目标的** ⇒⇒ 各目标各的 ⇒⇒ ⇒⇒
   const selectedFormat = resolveFormat({
@@ -168,6 +190,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         full: '导出图（整篇一张）',
         icon: Image,
         disabled: wholeTooLong,
+        ...(wholeLimitNote ? {disabledReason: wholeLimitNote} : {}),
       },
       {
         id: 'image-pages',
@@ -176,7 +199,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         icon: Images,
       },
     ],
-    [doc.theme.paperSize, wholeTooLong],
+    [doc.theme.paperSize, wholeTooLong, wholeLimitNote],
   );
   /** **眼下选中的那个** ✓ ⇒ ⇒ 下面那张详情卡讲的是它 ✓ ⇒ ⇒ ⇒⇒ */
   const selectedChoice = useMemo(
@@ -293,6 +316,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   }, [doc.id, doc.markdown, selectedFormat, service]);
   useEffect(() => {
+    /**
+     * **选中 Word 那一刻就把降级项摆出来** ⇒⇒ 提示与同意都在**选格式时**出现 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 用户勾上同意 ⇒⇒ 第一次点导出就是最后一次 ⇒⇒ ⇒④
+     * ⇒⇒ ⇒⇒ 出处：设计 §4.5.4；`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 路线 A ⇒⇒ ⇒④
+     *
+     * **算不出来不挡路** ⇒⇒ 导出那一次会自己查、自己报 ⇒⇒ 与数页数同一个做法 ⇒⇒ ⇒④
+     * **预告回来之前就点了** ⇒⇒ 不挡 ⇒⇒ 落回"导出时才问"那条路 ⇒⇒ 与改之前一样 ⇒⇒ 不会更差 ⇒⇒ ⇒④
+     */
+    if (!isOpen || service.busy || selectedFormat !== 'docx') return;
+    let cancelled = false;
+    service
+      .previewDocxIssues(doc, {allowRemoteAssets})
+      .then((issues) => {
+        if (cancelled) return;
+        diagnostic('export-dialog', 'docx-preview', issues.length);
+        setDocxIssues(issues);
+      })
+      .catch(() => {
+        /* 预告不出来 ⇒⇒ 不预告 ⇒⇒ 导出那一次会查并说明 ✓ */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, doc, service, selectedFormat, allowRemoteAssets]);
+  useEffect(() => {
     if (!isOpen || service.busy) return;
     // **数页数** ✓ ⇒⇒ 超五页时**提前禁用**整篇那张图卡 ✓ ⇒⇒ ⇒⇒
     // 数页要先把文档冻结并分页 ⇒⇒ 是异步的 ⇒⇒ 因此先按"未知"处理 ⇒⇒
@@ -361,6 +409,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     // ⇒⇒ **产物就是这一列真正落盘的那一件** ✓ ⇒⇒ 目标与编码都已含在里面 ✓ ⇒⇒ ⇒⇒
     const call = openPageCall('page_export', {exportFormat: selectedFormat});
     call.started();
+    // **选格式时已经同意过的那一组** ⇒⇒ 点击这一刻的快照 ⇒⇒ 导出时查到的若是同一组 ⇒⇒ 不再问 ⇒⇒ ⇒④
+    const preconsented =
+      selectedFormat === 'docx' && allowSourceFallback && docxIssues.length > 0 && !docxBlocked
+        ? docxIssueKey(docxIssues)
+        : undefined;
     // **先等根解析完** ✓：用解析出来的那一个 ✓ —— 不拿"还没定"的那份去导出 ✓ ✓。
     // **解析失败 ⇒ ⇒ 这一步自己兜住** ✓ ⇒ ⇒ 不会变成一次未处理的拒绝 ✓ ⇒ ⇒
     // 日志里因此有类别与定位 ✓ ⇒ ⇒ 不会只剩一句"出了个拒绝" ✓。
@@ -412,6 +465,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               // ⇒ ⇒ 这一支**不问用户** ✓ ⇒ ⇒ 但记一笔 ✓：竞态就出在这里 ✓。
               diagnostic('export-dialog', 'review-skipped', issues.length);
               return Promise.resolve(false);
+            }
+            if (preconsented !== undefined && preconsented === docxIssueKey(issues)) {
+              // **选格式时就同意了这一组** ⇒⇒ 不再问第二次 ⇒⇒ 记一笔 ⇒⇒ 日志分得出"预先同意"与"当场同意" ⇒⇒ ⇒④
+              diagnostic('export-dialog', 'review-preconsented', issues.length);
+              return Promise.resolve(true);
             }
             setDocxIssues(issues);
             setAllowSourceFallback(false);
@@ -551,13 +609,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 ))}
               </ul>
             </details>
-            {reviewing && !docxBlocked && (
+            {/* **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（§4.5.4）⇒⇒ ⇒④ */}
+            {!docxBlocked && (
               <label className="flex items-start gap-2">
                 <input
                   id="export-docx-consent"
                   type="checkbox"
                   className="mt-0.5 shrink-0"
                   checked={allowSourceFallback}
+                  disabled={isExporting && !reviewing}
                   onChange={(event) => setAllowSourceFallback(event.target.checked)}
                 />
                 接受图片静态化及语义重排
@@ -597,14 +657,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             value={target}
             onChange={setTarget}
           />
-          {/* **禁用的理由** ✓ ⇒⇒ 那个目标**选不中** ⇒⇒ 它的详情区**看不到** ⇒⇒ ⇒⇒
-                ⇒⇒ 理由写在**看得见的地方** ⇒⇒ 才是理由 ✓ ⇒⇒ ⇒⇒ */}
-          {wholeTooLong ? (
-            <p className="mt-2 text-[0.625rem] text-amber-300/90">
-              导出图（整篇一张）用不了：整篇一张限 {IMAGE_WHOLE_PAGE_LIMIT} 页（本文 {pageCount}{' '}
-              页），请改用导出分页图。
-            </p>
-          ) : null}
           {/* **说明与选项** ✓ ⇒ ⇒ 那是**刚选中的那一个的展开** ✓ ⇒ ⇒ ⇒⇒
                 ⇒⇒ **全名、说明、选项都在这张卡里** ✓ ⇒⇒ 轨上只有短名 ✓ ⇒⇒ ⇒⇒
                 ⇒⇒ 卡是**定高**的 ⇒⇒ 换目标时下面的东西不跳 ✓ ⇒⇒ ⇒⇒ */}
@@ -628,6 +680,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </p>
               {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
               {targetOptions[target] ? targetOptions[target] : null}
+              {/* **整篇一张用不了的理由** ⇒⇒ 只在分页图这里说 ⇒⇒ 那是它让人改用的目标 ⇒⇒ ⇒④
+                    ⇒⇒ 被禁用的那张卡自己也带着这句（无障碍描述）⇒⇒ ⇒④ */}
+              {target === 'image-pages' && wholeLimitNote ? (
+                <p className="text-[0.625rem] text-amber-300/90">{wholeLimitNote}</p>
+              ) : null}
             </CardContent>
           </Card>
         </div>
@@ -660,7 +717,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             disabled={
               reviewing
                 ? docxBlocked || !allowSourceFallback
-                : isExporting || (selectedFormat === 'docx' && docxBlocked)
+                : isExporting ||
+                  (selectedFormat === 'docx' &&
+                    (docxBlocked ||
+                      // **有降级项就先要同意** ⇒⇒ 同意在选格式时已经摆出来了 ⇒⇒ 勾上才放行 ⇒⇒ ⇒④
+                      (docxIssues.length > 0 && !allowSourceFallback)))
             }
           >
             <Download className="w-4 h-4" />

@@ -25,6 +25,11 @@ export interface ExportTargetChoice {
   badge?: string;
   /** 选不了 ✓ ⇒ ⇒ 理由由上层写出来 ✓ ⇒ ⇒ 这一层**不解释** ✓ ⇒ ⇒ ⇒⇒ */
   disabled?: boolean;
+  /**
+   * **选不了的理由** ⇒⇒ 上层写的话 ⇒⇒ 这一层只把它挂在**那张卡自己身上**（无障碍描述）⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 理由跟着说的那张卡走 ⇒⇒ 不挂在轨外面 ⇒⇒ 选别的目标时不在眼前 ⇒⇒ ⇒④
+   */
+  disabledReason?: string;
 }
 
 /** 轨上的那些张卡 ✓ ⇒ ⇒ 位置**量出来** ✓ ⇒ ⇒ 不写死间距 ✓ ⇒ ⇒ ⇒⇒ */
@@ -125,6 +130,11 @@ export function ExportTargetStrip(props: {
         >
           {props.choices.map((choice) => (
             <ToggleGroupItem
+              aria-describedby={
+                choice.disabled && choice.disabledReason
+                  ? `export-target-reason-${choice.id}`
+                  : undefined
+              }
               key={choice.id}
               value={choice.id}
               disabled={choice.disabled}
@@ -142,6 +152,11 @@ export function ExportTargetStrip(props: {
                 aria-hidden="true"
                 className="size-2.5 shrink-0 rounded-full border border-neutral-600 group-data-[state=on]/target:border-primary-ink group-data-[state=on]/target:bg-primary-ink"
               />
+              {choice.disabled && choice.disabledReason ? (
+                <span id={`export-target-reason-${choice.id}`} className="sr-only">
+                  {choice.disabledReason}
+                </span>
+              ) : null}
               {choice.badge ? (
                 // **角标是浮在卡上的** ✓ ⇒ ⇒ 有没有它 ⇒ ⇒ **卡的主内容一样** ✓ ⇒ ⇒ ⇒⇒
                 <Badge className="absolute right-1.5 top-1 h-4 px-1.5">{choice.badge}</Badge>

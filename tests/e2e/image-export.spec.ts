@@ -154,7 +154,18 @@ test('disables the whole-image target and names the limit when the document is t
   const target = page.getByRole('radio', {name: '导出图（整篇一张）'});
   // **超五页即禁用** ✓ ⇒ ⇒ 界面**先说清楚** ⇒ ⇒ 而不是等导出时才失败 ✓ ⇒ ⇒ ⇒⇒
   await expect(target).toBeDisabled({timeout: 60000});
-  await expect(page.getByText(/整篇一张限 5 页/)).toBeVisible();
+  // **理由挂在那张卡自己身上** ⇒⇒ 不挂在轨外面 ⇒⇒ ⇒④
+  await expect(target).toHaveAccessibleDescription(/整篇一张限 5 页/);
+  // **一次只显示所选那一个的说明** ⇒⇒ 选 PDF/Word/Markdown 时那句不在眼前 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
+  // ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒ ⇒④
+  const note = page.locator('[data-export-target-detail]').getByText(/整篇一张限 5 页/);
+  for (const other of [/^PDF 文档/, /Word 原生文档/, /^Markdown 源/]) {
+    await page.getByRole('radio', {name: other}).check();
+    await expect(note).toBeHidden();
+  }
+  // **分页图是它让人改用的那个目标** ⇒⇒ 那里看得见理由 ⇒⇒ ⇒④
+  await page.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
+  await expect(note).toBeVisible();
 });
 
 test('shows the selected target description and options, and only those', async ({page}) => {
