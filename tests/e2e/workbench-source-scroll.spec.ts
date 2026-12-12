@@ -244,6 +244,58 @@ test('the keyboard moves the preview viewport and the editor follows', async ({p
   await expect.poll(async () => Math.abs((await editorLine(page)) - Number(top))).toBeLessThan(1.1);
 });
 
+/**
+ * **键盘在分页预览里翻页 ⇒⇒ 视口动了 ⇒⇒ 编辑器跟上** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么单列一条** ⇒⇒ 分页那一栏是另一个滚动区 ⇒⇒ 另一处可聚焦 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 去掉它 ⇒⇒ 没有测试会红 ⇒⇒ ⇒④**
+ */
+test('the keyboard moves the paged preview viewport and the editor follows', async ({page}) => {
+  await boot(page);
+  await page.getByRole('button', {name: '分页', exact: true}).click();
+  await expect(page.locator('[data-pagination-state]')).toHaveAttribute(
+    'data-pagination-state',
+    'ready',
+    {timeout: 60000},
+  );
+  const view = page.locator('[data-view=html] > .mf-view');
+  /*
+   * **读者点进分页预览** ⇒⇒ 键盘的落点就在这一栏 ⇒⇒ ⇒④
+   */
+  await view.click();
+  await previewAt(page, lineOf('Paragraph 4_0'));
+  const before = await view.evaluate((el) => el.scrollTop);
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+  /*
+   * **等这一下滚完** ⇒⇒ 浏览器的键盘滚动是带动画的 ⇒⇒ 视口一帧一帧地挪 ⇒⇒ ⇒④
+   */
+  let previous = -1;
+  await expect
+    .poll(async () => {
+      const now = await view.evaluate((el) => el.scrollTop);
+      const settled = now === previous;
+      previous = now;
+      return settled;
+    })
+    .toBe(true);
+  const top = await view.evaluate((el) => {
+    const viewTop = el.getBoundingClientRect().top;
+    let best: {line: number; top: number} | null = null;
+    let earliest: {line: number; top: number} | null = null;
+    for (const node of el.querySelectorAll<HTMLElement>('[data-line]')) {
+      const rect = node.getBoundingClientRect(),
+        line = Number(node.dataset.line);
+      if (!Number.isInteger(line)) continue;
+      if (!earliest || rect.top < earliest.top) earliest = {line, top: rect.top};
+      if (rect.top <= viewTop && (!best || rect.top > best.top)) best = {line, top: rect.top};
+    }
+    return (best ?? earliest)?.line ?? null;
+  });
+  expect(top).not.toBeNull();
+  await expect.poll(async () => Math.abs((await editorLine(page)) - Number(top))).toBeLessThan(1.1);
+});
+
 test('the outline follows the editor viewport centre, not its top', async ({page}) => {
   await boot(page);
   /*
