@@ -76,6 +76,8 @@ test('DOCX blockers stay visible and cannot be bypassed by confirmation', async 
   const report = page.getByRole('region', {name: 'DOCX 兼容性提示'});
   // **选格式时就报** ⇒⇒ 导出按钮从一开始就不放行 ⇒⇒ ⇒④
   await expect(report).toContainText('原始MathML');
+  // **提示在 Word 那张卡里** ⇒⇒ 不在对话框顶上另起一块 ⇒⇒ ⇒④
+  await expect(page.locator('[data-export-target-detail]').getByRole('region', {name: 'DOCX 兼容性提示'})).toBeVisible();
   await expect(report.getByRole('alert')).toBeVisible();
   await expect(report.getByRole('checkbox')).toHaveCount(0);
   await expect(page.getByRole('button', {name: '立即导出并保存', exact: true})).toBeDisabled();

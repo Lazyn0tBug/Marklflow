@@ -579,52 +579,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
       {/* Content */}
       <div className="p-6 space-y-5 overflow-y-auto min-h-0">
-        {selectedFormat === 'docx' && docxIssues.length > 0 && (
-          <section
-            className="text-xs text-amber-200 space-y-3"
-            aria-label="DOCX 兼容性提示"
-            aria-live="polite"
-          >
-            <ul className="space-y-1">
-              {docxGroups.map((group, index) => (
-                <li key={index}>
-                  {group.adaptation === 'unsupported' ? '不支持：' : ''}
-                  {group.summary}
-                </li>
-              ))}
-            </ul>
-            {docxBlocked && (
-              <p role="alert">存在不支持的内容，请修改后再导出；勾选降级确认不会绕过此限制。</p>
-            )}
-            <details>
-              <summary className="cursor-pointer underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-ink">
-                查看兼容性详情（{docxIssues.length}项）
-              </summary>
-              <ul className="mt-3 space-y-1 wrap-anywhere">
-                {docxIssues.map((issue, index) => (
-                  <li key={index}>
-                    {issue.nodeId}：{issue.message}
-                    {issue.detail && <span className="ml-1 opacity-70">（{issue.detail}）</span>}
-                  </li>
-                ))}
-              </ul>
-            </details>
-            {/* **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（§4.5.4）⇒⇒ ⇒④ */}
-            {!docxBlocked && (
-              <label className="flex items-start gap-2">
-                <input
-                  id="export-docx-consent"
-                  type="checkbox"
-                  className="mt-0.5 shrink-0"
-                  checked={allowSourceFallback}
-                  disabled={isExporting && !reviewing}
-                  onChange={(event) => setAllowSourceFallback(event.target.checked)}
-                />
-                接受图片静态化及语义重排
-              </label>
-            )}
-          </section>
-        )}
         {/* File Name */}
         <div>
           <label
@@ -680,6 +634,53 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </p>
               {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
               {targetOptions[target] ? targetOptions[target] : null}
+              {/* **Word 的兼容性提示与同意就在 Word 这张卡里** ⇒⇒ 不另起一块摆到对话框顶上 ⇒⇒ 一处说完 ⇒④ */}
+              {selectedFormat === 'docx' && docxIssues.length > 0 && (
+                <section
+                  className="text-xs text-amber-200 space-y-3"
+                  aria-label="DOCX 兼容性提示"
+                  aria-live="polite"
+                >
+                  <ul className="space-y-1">
+                    {docxGroups.map((group, index) => (
+                      <li key={index}>
+                        {group.adaptation === 'unsupported' ? '不支持：' : ''}
+                        {group.summary}
+                      </li>
+                    ))}
+                  </ul>
+                  {docxBlocked && (
+                    <p role="alert">存在不支持的内容，请修改后再导出；勾选降级确认不会绕过此限制。</p>
+                  )}
+                  <details>
+                    <summary className="cursor-pointer underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-ink">
+                      查看兼容性详情（{docxIssues.length}项）
+                    </summary>
+                    <ul className="mt-3 space-y-1 wrap-anywhere">
+                      {docxIssues.map((issue, index) => (
+                        <li key={index}>
+                          {issue.nodeId}：{issue.message}
+                          {issue.detail && <span className="ml-1 opacity-70">（{issue.detail}）</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                  {/* **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（§4.5.4）⇒⇒ ⇒④ */}
+                  {!docxBlocked && (
+                    <label className="flex items-start gap-2">
+                      <input
+                        id="export-docx-consent"
+                        type="checkbox"
+                        className="mt-0.5 shrink-0"
+                        checked={allowSourceFallback}
+                        disabled={isExporting && !reviewing}
+                        onChange={(event) => setAllowSourceFallback(event.target.checked)}
+                      />
+                      接受图片静态化及语义重排
+                    </label>
+                  )}
+                </section>
+              )}
               {/* **整篇一张用不了的理由** ⇒⇒ 只在分页图这里说 ⇒⇒ 那是它让人改用的目标 ⇒⇒ ⇒④
                     ⇒⇒ 被禁用的那张卡自己也带着这句（无障碍描述）⇒⇒ ⇒④ */}
               {target === 'image-pages' && wholeLimitNote ? (
