@@ -1,5 +1,6 @@
 import type {MessagePort, ProblemReport, WebEvent} from '../../../application/messages';
 import {pageBuildCommit} from '../buildInfo';
+import {eventPayload, reportPayload} from '../logPayload';
 import {readRuntimePrefs} from './runtime';
 
 export type LogChannelStatus =
@@ -80,24 +81,8 @@ export function createTauriMessagePort(
   }
   return {
     health: () => ({status}),
-    event: (event: WebEvent) =>
-      send({
-        event: event.kind,
-        ...(event.callId === undefined ? {} : {call_id: event.callId}),
-        ...(event.command === undefined ? {} : {command: event.command}),
-        ...(event.result === undefined ? {} : {result: event.result}),
-        // **这次导出的产物** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒ ⇒⇒
-        ...(event.exportFormat === undefined ? {} : {export_format: event.exportFormat}),
-      }),
-    report: (report: ProblemReport) =>
-      send({
-        event: 'page_error',
-        error_category: report.category,
-        source: report.source?.slice(0, 200),
-        // **关联 id** ✓ ⇒⇒ 原生侧按它把这次失败落在**同一个 span** 里 ✓ ⇒⇒ ⇒⇒
-        // ⇒⇒ **不带命令名** ⇒⇒ 命令名若不在允许清单里 ⇒⇒ 整条载荷会被拒收 ⇒⇒ 那条失败就没了 ✓ ⇒⇒ ⇒⇒
-        ...(report.callId === undefined ? {} : {call_id: report.callId}),
-      }),
+    event: (event: WebEvent) => send(eventPayload(event)),
+    report: (report: ProblemReport) => send(reportPayload(report)),
   };
 }
 

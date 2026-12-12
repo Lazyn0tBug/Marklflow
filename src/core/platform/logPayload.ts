@@ -1,0 +1,42 @@
+import type {ProblemReport, WebEvent} from '../../application/messages';
+
+/**
+ * **页面侧的日志载荷** ✓ ⇒ ⇒ 桌面与浏览器发的是同一份形状 ✓ ⇒ ⇒ ⇒④
+ *
+ * **为什么** ⇒ ⇒ 原生侧按它收并记进日志 ⇒ ⇒ 浏览器侧按它写进开发服务器那份 ⇒ ⇒ ⇒④
+ * ⇒ ⇒ ⇒⇒ 两边读法一致 ⇒ ⇒ 那份文件与原生那份能对着读 ⇒ ⇒ ⇒④
+ *
+ * **载荷的字段名与原生侧那份一致** ✓ ⇒ ⇒ 一处形状 ⇒ ⇒ 两处实现 ⇒ ⇒ ⇒④
+ */
+export type LogPayload = Record<string, unknown>;
+
+/**
+ * **一次业务事件的载荷** ✓ ⇒ ⇒ ⇒④
+ *
+ * **字段名与原生侧那份一致** ✓ ⇒ ⇒ 原生侧按这些名字收 ⇒ ⇒ ⇒④
+ */
+export function eventPayload(event: WebEvent): LogPayload {
+  return {
+    event: event.kind,
+    ...(event.callId === undefined ? {} : {call_id: event.callId}),
+    ...(event.command === undefined ? {} : {command: event.command}),
+    ...(event.result === undefined ? {} : {result: event.result}),
+    // **这次导出的产物** ✓ ⇒ ⇒ 固定枚举 ✓ ⇒ ⇒ ⇒④
+    ...(event.exportFormat === undefined ? {} : {export_format: event.exportFormat}),
+  };
+}
+
+/**
+ * **一次失败报告的载荷** ✓ ⇒ ⇒ ⇒④
+ *
+ * **不带命令名** ✓ ⇒ ⇒ 命令名若不在允许清单里 ⇒ ⇒ 整条载荷会被拒收 ⇒ ⇒ 那条失败就没了 ✓ ⇒ ⇒ ⇒④
+ */
+export function reportPayload(report: ProblemReport): LogPayload {
+  return {
+    event: 'page_error',
+    error_category: report.category,
+    source: report.source?.slice(0, 200),
+    // **关联 id** ✓ ⇒ ⇒ 原生侧按它把这次失败落在**同一个 span** 里 ✓ ⇒ ⇒ ⇒④
+    ...(report.callId === undefined ? {} : {call_id: report.callId}),
+  };
+}

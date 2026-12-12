@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
-import {defineConfig, type UserConfig} from 'vite';
+import {defineConfig, type Plugin, type UserConfig} from 'vite';
+import {createDevLogMiddleware, devLogFileName} from './scripts/devLog.ts';
 
 /**
  * **这个前端构建的 commit** ✓ ⇒ ⇒ 页面能报出**它自己的构建** ✓ ⇒ ⇒
@@ -23,9 +24,29 @@ function buildCommit(): string {
   }
 }
 
+/**
+ * **开发服务器写日志** ✓ ⇒ ⇒ 浏览器那一轮也留下文件 ✓ ⇒ ⇒ ⇒④
+ *
+ * **为什么** ⇒ ⇒ 浏览器那一轮没有原生日志 ⇒ ⇒ 失败只在控制台里 ⇒ ⇒ 关掉标签页就没了 ⇒ ⇒ ⇒④
+ * ⇒ ⇒ ⇒⇒ 下一轮同样失败时就没有证据可看 ⇒ ⇒ ⇒④
+ *
+ * **落在哪儿** ⇒ ⇒ 与原生那份同一个目录 ⇒ ⇒ `<当前目录>/log/` ⇒ ⇒ ⇒④
+ * **形状** ⇒ ⇒ 与原生那份同形 ⇒ ⇒ 两边能对着读 ⇒ ⇒ ⇒④
+ */
+function devLogPlugin(): Plugin {
+  const fileName = devLogFileName(process.pid);
+  return {
+    name: 'markflow-dev-log',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(createDevLogMiddleware({directory: process.cwd(), fileName}));
+    },
+  };
+}
+
 export default defineConfig((): UserConfig => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), devLogPlugin()],
     // **页面自己的构建标识** ✓：构建期注入 ✓ ⇒ ⇒ 页面报得出它是哪一次构建 ✓ ⇒ ⇒
     // 与原生侧那一份同一个 commit ✓ ⇒ ⇒ 日志能对出两边是不是同一个构建 ✓。
     define: {__MARKFLOW_BUILD_COMMIT__: JSON.stringify(buildCommit())},
