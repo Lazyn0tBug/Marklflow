@@ -114,12 +114,14 @@ it('prints only after the frozen document is ready', async () => {
   expect(host.print).toHaveBeenCalledOnce();
 });
 
-it('names the print host after the exported file, so the platform names the print after it too', async () => {
+it('gives the print host the artifact name', async () => {
   /**
-   * **宿主的标题就是产物的名字** ⇒⇒ ⇒④
+   * **应用把产物的名字交给打印宿主** ⇒⇒ ⇒④
    *
-   * **为什么** ⇒⇒ 系统保存窗口里那个名字取自被打印的那一帧的标题 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 写死一个占位 ⇒⇒ 落到窗口里就是那个占位 ⇒⇒ 应用建议的名字被顶掉 ⇒⇒ ⇒④
+   * **这一条只断言"应用给了名字"** ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ "保存窗口里是那个名字"是**另一件事** ⇒⇒ 平台取哪个名字未核 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ Chrome 取顶层文档的 `document.title` ⇒⇒ 不取被打印那一帧 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ ⇒⇒ ⇒⇒ 证据与下一步见 `docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` ⇒⇒ ⇒④
    */
   const {frame} = await deliver();
   expect(frame.title).toBe('paged');
