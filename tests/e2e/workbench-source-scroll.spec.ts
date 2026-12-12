@@ -178,6 +178,72 @@ test("the outline follows the preview's scroll", async ({page}) => {
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section [45] /);
 });
 
+/**
+ * **键盘在预览里翻页 ⇒⇒ 视口动了 ⇒⇒ 编辑器跟上** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么单列一条** ⇒⇒ 滚轮那条路早就通 ⇒⇒ 键盘这条不通 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ 差别不在"监控 scroll" ⇒⇒ scroll 事件照发 ⇒⇒ ⇒④**
+ * ⇒⇒ ⇒⇒ **⇒⇒ 差别在落点 ⇒⇒** 点进预览时落点掉在 body 上 ⇒⇒ 门限按兜底把它记成编辑器 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那次滚动不被准入（`not-the-input-view`）⇒⇒ 事实不改写 ⇒⇒ 编辑器不跟 ⇒⇒ ⇒④**
+ *
+ * **判据** ⇒⇒ 预览的视口确实动了（键盘这一条路）⇒⇒ 编辑器落到预览顶所落块的起始源行 ⇒⇒ ⇒④
+ */
+test('the keyboard moves the preview viewport and the editor follows', async ({page}) => {
+  await boot(page);
+  const view = page.locator('[data-view=html] > .mf-view');
+  /*
+   * **读者点进预览** ⇒⇒ 键盘的落点就在这一栏 ⇒⇒ ⇒④
+   *
+   * **为什么必须用点** ⇒⇒ 脚本聚焦落在预览身上，键盘也归预览 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 而点进来时落点掉在 body 上 ⇒⇒ 键盘归了编辑器 ⇒⇒ ⇒④**
+   * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那就是"点进预览按 PageDown，编辑器不跟"这条症状 ⇒⇒ ⇒④**
+   */
+  await view.click();
+  /*
+   * **先放到文档中间** ⇒⇒ 起始位置在中间 ⇒⇒ 往下翻有得翻 ⇒⇒ ⇒④
+   *
+   * **为什么要点完再放** ⇒⇒ 点会把这一栏滚到可见处 ⇒⇒ 起点不确定 ⇒⇒ ⇒④
+   */
+  await previewAt(page, lineOf('Paragraph 4_0'));
+  const before = await view.evaluate((el) => el.scrollTop);
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+  /*
+   * **等这一下滚完** ⇒⇒ 浏览器的键盘滚动是带动画的 ⇒⇒ 视口一帧一帧地挪 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 不等它落定 ⇒⇒ 量到的是半路 ⇒⇒ 编辑器落在半路那一块 ⇒⇒ ⇒④**
+   */
+  let previous = -1;
+  await expect
+    .poll(async () => {
+      const now = await view.evaluate((el) => el.scrollTop);
+      const settled = now === previous;
+      previous = now;
+      return settled;
+    })
+    .toBe(true);
+  /*
+   * **预览视口顶所落的那一块** ⇒⇒ 编辑器就该落在它的起始源行 ⇒⇒ ⇒④
+   *
+   * **怎么找** ⇒⇒ 顶在视口顶之上、又是最后一块的那一块 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ 顶不在视口顶之上（视口在文首之前）⇒⇒ 取最早的那一块 ⇒⇒ ⇒④**
+   */
+  const top = await view.evaluate((el) => {
+    const viewTop = el.getBoundingClientRect().top;
+    let best: {line: number; top: number} | null = null;
+    let earliest: {line: number; top: number} | null = null;
+    for (const node of el.querySelectorAll<HTMLElement>('[data-line]')) {
+      const rect = node.getBoundingClientRect(),
+        line = Number(node.dataset.line);
+      if (!Number.isInteger(line)) continue;
+      if (!earliest || rect.top < earliest.top) earliest = {line, top: rect.top};
+      if (rect.top <= viewTop && (!best || rect.top > best.top)) best = {line, top: rect.top};
+    }
+    return (best ?? earliest)?.line ?? null;
+  });
+  expect(top).not.toBeNull();
+  await expect.poll(async () => Math.abs((await editorLine(page)) - Number(top))).toBeLessThan(1.1);
+});
+
 test('the outline follows the editor viewport centre, not its top', async ({page}) => {
   await boot(page);
   /*
