@@ -12,13 +12,13 @@ const show = (job = report) => {
 const observeCleanup = (job: Record<string, unknown>, event: 'afterprint' | 'pagehide') =>
   queueMicrotask(() => {
     job[event + 'Observed'] = true;
-    job.remainingFrames = document.querySelectorAll('iframe[title="PDF导出文档"]').length;
+    job.remainingFrames = document.querySelectorAll('iframe[data-pdf-print-host]').length;
     job.busy = webExportService.busy;
     show(job);
     // The print host is released after the spooler grace delay; observe the settled state separately.
     let attempts = 0;
     const settle = () => {
-      const count = document.querySelectorAll('iframe[title="PDF导出文档"]').length;
+      const count = document.querySelectorAll('iframe[data-pdf-print-host]').length;
       job.settledFrames = count;
       job.busy = webExportService.busy;
       show(job);
@@ -35,7 +35,10 @@ window.addEventListener('pagehide', () => {
 document.addEventListener(
   'load',
   (event) => {
-    if (!(event.target instanceof HTMLIFrameElement) || event.target.title !== 'PDF导出文档')
+    if (
+      !(event.target instanceof HTMLIFrameElement) ||
+      !event.target.hasAttribute('data-pdf-print-host')
+    )
       return;
     const frame = event.target,
       doc = frame.contentDocument;
@@ -166,7 +169,7 @@ async function run(mathMode: 'mathml' | 'svg') {
     output.dataset.state = 'error';
   } finally {
     report.busy = webExportService.busy;
-    report.remainingFrames = document.querySelectorAll('iframe[title="PDF导出文档"]').length;
+    report.remainingFrames = document.querySelectorAll('iframe[data-pdf-print-host]').length;
     buttons.forEach((button) => {
       button.disabled = false;
     });

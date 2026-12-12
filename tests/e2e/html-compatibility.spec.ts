@@ -191,14 +191,14 @@ test('prepares the print frame only after assets are ready and cleans up after p
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /PDF 文档/}).check();
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
-  const frame = page.locator('iframe[title="PDF导出文档"]');
+  const frame = page.locator('iframe[data-pdf-print-host]');
   await expect(frame).toHaveAttribute('data-test-printed', 'true');
-  await expect(page.frameLocator('iframe[title="PDF导出文档"]').locator('body')).toContainText(
+  await expect(page.frameLocator('iframe[data-pdf-print-host]').locator('body')).toContainText(
     '正文结束',
   );
   expect(
     await page
-      .frameLocator('iframe[title="PDF导出文档"]')
+      .frameLocator('iframe[data-pdf-print-host]')
       .locator('img')
       .evaluate(
         (n) => (n as HTMLImageElement).complete && (n as HTMLImageElement).naturalWidth > 0,

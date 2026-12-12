@@ -14,7 +14,10 @@ for (const environment of ['development', 'built', 'http'] as const)
         document.addEventListener(
           'load',
           (event) => {
-            if (event.target instanceof HTMLIFrameElement && event.target.title === 'PDF导出文档') {
+            if (
+              event.target instanceof HTMLIFrameElement &&
+              event.target.hasAttribute('data-pdf-print-host')
+            ) {
               const frame = event.target;
               frame.contentWindow!.print = () => {
                 frame.setAttribute('data-test-handoff', 'true');
@@ -57,7 +60,7 @@ for (const environment of ['development', 'built', 'http'] as const)
         result: {status: 'completed', revision: 1},
       });
       await info.attach('handoff-observation.json', {body: raw, contentType: 'application/json'});
-      const frame = page.locator('iframe[title="PDF导出文档"]');
+      const frame = page.locator('iframe[data-pdf-print-host]');
       await expect(frame).toHaveAttribute('data-test-handoff', 'true');
       const inspected = await frame.evaluate((element) => {
         const doc = (element as HTMLIFrameElement).contentDocument!;
@@ -164,7 +167,10 @@ test('native print invocation failure cleans the actual delivery frame and relea
     document.addEventListener(
       'load',
       (event) => {
-        if (event.target instanceof HTMLIFrameElement && event.target.title === 'PDF导出文档')
+        if (
+          event.target instanceof HTMLIFrameElement &&
+          event.target.hasAttribute('data-pdf-print-host')
+        )
           event.target.contentWindow!.print = () => {
             throw new Error('native-handoff-failed');
           };
@@ -184,7 +190,7 @@ test('native print invocation failure cleans the actual delivery frame and relea
     saveObservedByApplication: false,
   });
   expect(report).not.toHaveProperty('result');
-  await expect(page.locator('iframe[title="PDF导出文档"]')).toHaveCount(0);
+  await expect(page.locator('iframe[data-pdf-print-host]')).toHaveCount(0);
 });
 
 test('leaving during native frame readiness aborts delivery and removes the host', async ({
@@ -194,7 +200,10 @@ test('leaving during native frame readiness aborts delivery and removes the host
     document.addEventListener(
       'load',
       (event) => {
-        if (!(event.target instanceof HTMLIFrameElement) || event.target.title !== 'PDF导出文档')
+        if (
+          !(event.target instanceof HTMLIFrameElement) ||
+          !event.target.hasAttribute('data-pdf-print-host')
+        )
           return;
         const frame = event.target;
         frame.contentWindow!.print = () => {
@@ -216,7 +225,7 @@ test('leaving during native frame readiness aborts delivery and removes the host
   await expect(page.locator('[data-state]')).toHaveAttribute('data-state', 'error', {
     timeout: 5000,
   });
-  await expect(page.locator('iframe[title="PDF导出文档"]')).toHaveCount(0);
+  await expect(page.locator('iframe[data-pdf-print-host]')).toHaveCount(0);
   const report: unknown = JSON.parse((await page.locator('[data-state]').textContent()) || '{}');
   expect(report).toMatchObject({
     busy: false,
@@ -233,7 +242,10 @@ test('page departure after native handoff removes the delivery frame without cla
     document.addEventListener(
       'load',
       (event) => {
-        if (event.target instanceof HTMLIFrameElement && event.target.title === 'PDF导出文档')
+        if (
+          event.target instanceof HTMLIFrameElement &&
+          event.target.hasAttribute('data-pdf-print-host')
+        )
           event.target.contentWindow!.print = () => {};
       },
       true,
@@ -244,11 +256,11 @@ test('page departure after native handoff removes the delivery frame without cla
   await expect(page.locator('[data-state]')).toHaveAttribute('data-state', 'completed', {
     timeout: 60000,
   });
-  await expect(page.locator('iframe[title="PDF导出文档"]')).toHaveCount(1);
+  await expect(page.locator('iframe[data-pdf-print-host]')).toHaveCount(1);
   await page.evaluate(() =>
     window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})),
   );
-  await expect(page.locator('iframe[title="PDF导出文档"]')).toHaveCount(0);
+  await expect(page.locator('iframe[data-pdf-print-host]')).toHaveCount(0);
   const report: unknown = JSON.parse((await page.locator('[data-state]').textContent()) || '{}');
   expect(report).toMatchObject({
     saveObservedByApplication: false,

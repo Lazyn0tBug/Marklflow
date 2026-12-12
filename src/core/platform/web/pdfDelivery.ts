@@ -1,5 +1,6 @@
 import {withDeadline, waitForLayout} from '../../export/documentPrint';
 import type {PdfDeliveryReceipt} from '../../../application/exports/exportService';
+import type {ExportFile} from '../../../application/exports/exportFile';
 import {paperCssSize, type PaperSize} from '../../model/paperSizes';
 /** Web-only native PDF handoff. Input is complete frozen HTML, never source or PDF bytes. */
 /** The system spooler keeps reading after the print dialog closes; destroying the frame too early truncates the output. */
@@ -32,10 +33,25 @@ function removeFrame(frame: HTMLIFrameElement): void {
 export function scheduleFrameRelease(frame: HTMLIFrameElement): void {
   setTimeout(() => removeFrame(frame), FRAME_RELEASE_DELAY);
 }
-async function preparePrintFrame(html: string, paperSize: PaperSize): Promise<HTMLIFrameElement> {
+async function preparePrintFrame(
+  html: string,
+  paperSize: PaperSize,
+  title: string,
+): Promise<HTMLIFrameElement> {
   if (activeFrame) removeFrame(activeFrame);
   const frame = document.createElement('iframe');
-  frame.title = 'PDF导出文档';
+  /**
+   * **宿主的标题就是产物的名字** ⇒⇒ 系统保存窗口里那个名字由它决定 ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 平台给这次打印起的名，取的是被打印的那一帧的标题 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 原来写死一个中文占位 ⇒⇒ 落到保存窗口里就是那个占位 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 应用建议的名字被顶掉了 ⇒⇒ ⇒④**
+   */
+  frame.title = title;
+  /**
+   * **宿主另有一个稳定的选择器** ⇒⇒ 名字会变 ⇒⇒ 找它不能靠标题 ⇒⇒ ⇒④
+   */
+  frame.setAttribute('data-pdf-print-host', '');
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
   frame.style.cssText = printFrameStyle(paperSize);
@@ -70,10 +86,10 @@ async function preparePrintFrame(html: string, paperSize: PaperSize): Promise<HT
 }
 export async function deliverPdfHtml(
   html: string,
-  _file: unknown,
+  file: ExportFile,
   paperSize: PaperSize = 'A4',
 ): Promise<PdfDeliveryReceipt> {
-  const frame = await preparePrintFrame(html, paperSize);
+  const frame = await preparePrintFrame(html, paperSize, file.baseName);
   const view = frame.contentWindow;
   if (!view) {
     removeFrame(frame);

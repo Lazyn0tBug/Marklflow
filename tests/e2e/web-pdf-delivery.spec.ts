@@ -20,7 +20,10 @@ test('Web PDF adapter hands off frozen HTML without holding the shared DOM step'
     document.addEventListener(
       'load',
       (event) => {
-        if (!(event.target instanceof HTMLIFrameElement) || event.target.title !== 'PDF导出文档')
+        if (
+          !(event.target instanceof HTMLIFrameElement) ||
+          !event.target.hasAttribute('data-pdf-print-host')
+        )
           return;
         const frame = event.target;
         frame.contentWindow!.print = () => {
@@ -40,9 +43,9 @@ test('Web PDF adapter hands off frozen HTML without holding the shared DOM step'
   expect(report.result.message).toContain('交由浏览器处理');
   expect(report.result.message).not.toContain('已保存');
   await info.attach('web-pdf-delivery.json', {body: raw, contentType: 'application/json'});
-  const frame = page.locator('iframe[title="PDF导出文档"]');
+  const frame = page.locator('iframe[data-pdf-print-host]');
   await expect(frame).toHaveAttribute('data-native-called', 'true');
-  await expect(page.frameLocator('iframe[title="PDF导出文档"]').locator('body')).toContainText(
+  await expect(page.frameLocator('iframe[data-pdf-print-host]').locator('body')).toContainText(
     'EXW0_FINAL_MARKER',
   );
   await frame.evaluate((element) =>
@@ -56,7 +59,10 @@ test('focus failure cleans the Web delivery host and permits an explicit retry',
     document.addEventListener(
       'load',
       (event) => {
-        if (!(event.target instanceof HTMLIFrameElement) || event.target.title !== 'PDF导出文档')
+        if (
+          !(event.target instanceof HTMLIFrameElement) ||
+          !event.target.hasAttribute('data-pdf-print-host')
+        )
           return;
         const frame = event.target;
         frame.contentWindow!.focus = () => {
@@ -73,7 +79,7 @@ test('focus failure cleans the Web delivery host and permits an explicit retry',
   await page.goto('http://127.0.0.1:4176/tests/fixtures/architecture/web-native-pdf-probe.html');
   await page.locator('#svg').click();
   const output = page.locator('[data-state]'),
-    frame = page.locator('iframe[title="PDF导出文档"]');
+    frame = page.locator('iframe[data-pdf-print-host]');
   await expect(output).toHaveAttribute('data-state', 'error', {timeout: 60000});
   expect(JSON.parse((await output.textContent()) || '{}')).toMatchObject({
     busy: false,
@@ -96,7 +102,10 @@ test('pagehide cleanup remains safe when a later PDF is handed off', async ({pag
     document.addEventListener(
       'load',
       (event) => {
-        if (event.target instanceof HTMLIFrameElement && event.target.title === 'PDF导出文档')
+        if (
+          event.target instanceof HTMLIFrameElement &&
+          event.target.hasAttribute('data-pdf-print-host')
+        )
           event.target.contentWindow!.print = () => {};
       },
       true,
@@ -104,7 +113,7 @@ test('pagehide cleanup remains safe when a later PDF is handed off', async ({pag
   );
   await page.goto('http://127.0.0.1:4176/tests/fixtures/architecture/web-native-pdf-probe.html');
   const output = page.locator('[data-state]'),
-    frame = page.locator('iframe[title="PDF导出文档"]');
+    frame = page.locator('iframe[data-pdf-print-host]');
   await page.locator('#svg').click();
   await expect(output).toHaveAttribute('data-state', 'completed', {timeout: 60000});
   await expect(frame).toHaveCount(1);

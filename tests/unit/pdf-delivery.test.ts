@@ -44,8 +44,15 @@ function fakeWindow(): {
   return {window, document: {defaultView: host, fonts: undefined, querySelectorAll: () => []}};
 }
 /** Drives one real delivery: the host is a real iframe, only its browsing context is replaced. */
+/** 产物名就是打印宿主该有的标题 ✓ ⇒⇒ 平台给这次打印起的名跟着它 ✓ ⇒⇒ ⇒④ */
+const artifact = {
+  baseName: 'paged',
+  name: 'paged.pdf',
+  extension: '.pdf',
+  mime: 'application/pdf',
+};
 async function deliver() {
-  const pending = deliverPdfHtml('<!doctype html><html><body>paged</body></html>', undefined);
+  const pending = deliverPdfHtml('<!doctype html><html><body>paged</body></html>', artifact);
   const frame = document.querySelector('iframe');
   if (!frame) throw new Error('print host was not created');
   const stub = fakeWindow();
@@ -105,6 +112,18 @@ it('gives the pagination stage and the print host the same sheet', () => {
 it('prints only after the frozen document is ready', async () => {
   const {host} = await deliver();
   expect(host.print).toHaveBeenCalledOnce();
+});
+
+it('names the print host after the exported file, so the platform names the print after it too', async () => {
+  /**
+   * **宿主的标题就是产物的名字** ⇒⇒ ⇒④
+   *
+   * **为什么** ⇒⇒ 系统保存窗口里那个名字取自被打印的那一帧的标题 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 写死一个占位 ⇒⇒ 落到窗口里就是那个占位 ⇒⇒ 应用建议的名字被顶掉 ⇒⇒ ⇒④
+   */
+  const {frame} = await deliver();
+  expect(frame.title).toBe('paged');
+  expect(frame.getAttribute('data-pdf-print-host')).toBe('');
 });
 
 it('keeps the print host for the spooler and releases it afterwards', async () => {

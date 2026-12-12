@@ -280,7 +280,10 @@ test('PDF keeps native HTML delivery and the normalized title without a byte pic
     document.addEventListener(
       'load',
       (event) => {
-        if (event.target instanceof HTMLIFrameElement && event.target.title === 'PDF导出文档') {
+        if (
+          event.target instanceof HTMLIFrameElement &&
+          event.target.hasAttribute('data-pdf-print-host')
+        ) {
           const frame = event.target;
           frame.contentWindow!.print = () => {
             frame.setAttribute('data-delivered', 'true');
@@ -293,7 +296,7 @@ test('PDF keeps native HTML delivery and the normalized title without a byte pic
   await open(page, 'PDF 文档（A4）');
   await page.getByLabel('导出文件名称').fill('中文.pdf.pdf');
   await action(page).click();
-  const frame = page.locator('iframe[title="PDF导出文档"]');
+  const frame = page.locator('iframe[data-pdf-print-host]');
   await expect(frame).toHaveAttribute('data-delivered', 'true');
   expect(await frame.evaluate((node) => (node as HTMLIFrameElement).contentDocument!.title)).toBe(
     '中文',
@@ -452,7 +455,10 @@ test('F2 uses the same grapheme-budgeted PDF title while keeping native handoff 
     document.addEventListener(
       'load',
       (event) => {
-        if (event.target instanceof HTMLIFrameElement && event.target.title === 'PDF导出文档') {
+        if (
+          event.target instanceof HTMLIFrameElement &&
+          event.target.hasAttribute('data-pdf-print-host')
+        ) {
           const frame = event.target;
           frame.contentWindow!.print = () => {
             frame.setAttribute('data-delivered', 'true');
@@ -467,12 +473,19 @@ test('F2 uses the same grapheme-budgeted PDF title while keeping native handoff 
   await page.getByLabel('导出文件名称').fill('a' + f2Cluster.repeat(20) + '.PDF.pdf');
   await expect(page.locator('#export-suggested-name')).toHaveText('建议文件名：' + expected);
   await action(page).click();
-  const frame = page.locator('iframe[title="PDF导出文档"]');
+  const frame = page.locator('iframe[data-pdf-print-host]');
   await expect(frame).toHaveAttribute('data-delivered', 'true');
   expect(await frame.evaluate((node) => (node as HTMLIFrameElement).contentDocument!.title)).toBe(
     expected.slice(0, -4),
   );
-  await expect(page.frameLocator('iframe[title="PDF导出文档"]').locator('body')).toContainText(
+  /**
+   * **宿主的标题也是那个名字** ⇒⇒ 系统保存窗口里那个名字由它决定 ⇒⇒ ⇒④
+   * ⇒⇒ ⇒⇒ 写死一个占位 ⇒⇒ 落到窗口里就是那个占位 ⇒⇒ 应用建议的名字被顶掉 ⇒⇒ ⇒④
+   */
+  expect(await frame.evaluate((node) => (node as HTMLIFrameElement).title)).toBe(
+    expected.slice(0, -4),
+  );
+  await expect(page.frameLocator('iframe[data-pdf-print-host]').locator('body')).toContainText(
     'F2_FILENAME_BODY',
   );
   expect(await page.evaluate(() => window.saveProbe.calls)).toBe(0);
