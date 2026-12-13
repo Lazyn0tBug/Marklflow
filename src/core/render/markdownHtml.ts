@@ -21,6 +21,7 @@ export interface ParseOptions {
   preparedMath?: PreparedMath;
 }
 import {createMarkdownReader, createHeadingId, textOf} from '../parse/markdown';
+import {readFrontMatterFrom} from '../parse/frontMatter';
 export function parseMarkdownDocument(
   markdown: string,
   options: ParseOptions = {},
@@ -33,6 +34,13 @@ export function parseMarkdownDocument(
   const math = options.preparedMath ?? ((value: string) => unpreparedMath(value));
   const processor = createMarkdownReader()
     .use(() => (tree: Root) => {
+      // **YAML 头读不懂的行** ⇒⇒ 一条提示 ⇒⇒ 是 warning ⇒⇒ 不挡预览、不挡导出 ⇒④
+      for (const note of readFrontMatterFrom(tree).notes)
+        diagnostics.push({
+          nodeId: 'line-' + (note.line + offset),
+          message: note.message,
+          severity: 'warning',
+        });
       visit(tree, 'html', (node) => {
         diagnostics.push(
           ...inspectAuthorHtml(node.value, (node.position?.start.line || 1) + offset),

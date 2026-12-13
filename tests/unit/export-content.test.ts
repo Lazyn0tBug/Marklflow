@@ -89,3 +89,23 @@ it('versions content separately from rendering configuration and includes frozen
   expect(Object.isFrozen(withAsset.assets[0])).toBe(true);
   expect(withAsset.source.renderConfigVersion).not.toBe(themed.source.renderConfigVersion);
 });
+
+it('takes title, author, date and language from the YAML header, never the container author', async () => {
+  vi.clearAllMocks();
+  const doc = createNewDocument('文件名');
+  doc.markdown = '---\ntitle: 季度报告\nauthor: 石井\ndate: 2026-12-13\nlang: ja-JP\n---\n\n# 正文\n';
+  doc.meta.author = 'Imported';
+  const artifact = await prepareExportContent(doc);
+  expect(artifact.meta).toMatchObject({
+    title: '季度报告',
+    author: '石井',
+    date: '2026-12-13',
+    lang: 'ja-JP',
+  });
+  const plain = createNewDocument('文件名');
+  plain.meta.author = 'Imported';
+  const without = await prepareExportContent(plain);
+  expect(without.meta.title).toBe('文件名');
+  expect(without.meta).not.toHaveProperty('author');
+  expect(without.meta).not.toHaveProperty('lang');
+});

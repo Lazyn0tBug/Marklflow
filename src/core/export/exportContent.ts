@@ -5,6 +5,7 @@ import {renderDocument, assertArtifact} from '../render/documentRenderer';
 import {DOCUMENT_CSS, documentStyle} from '../render/documentPresentation';
 import {sha256Hex} from '../platform/crypto';
 import {collectAssets, assertSelfContainedCss} from './documentAssets';
+import {documentTitle, readFrontMatter} from '../parse/frontMatter';
 /** One accepted source snapshot becomes one owned HTML artifact; no source attachments leak out. */
 export async function prepareExportContent(
   input: DocumentRecord,
@@ -39,7 +40,7 @@ export async function prepareExportContent(
   const artifact = exportHtmlSchema.parse({
     schemaVersion: 1,
     source: {documentId: doc.id, revision: doc.revision, mdHash, renderConfigVersion},
-    meta: doc.meta,
+    meta: exportMeta(doc),
     html: collected.html,
     presentation: {
       css: DOCUMENT_CSS,
@@ -51,4 +52,20 @@ export async function prepareExportContent(
     diagnostics: rendered.diagnostics,
   });
   return artifact;
+}
+/**
+ * **产物带的文档资料** ⇒⇒ 标题的先后由 `documentTitle` 一处定 ⇒⇒ 导出对话框的预设名用的是同一处 ⇒④
+ * ⇒⇒ 作者、日期、语言**只取 YAML 头** ⇒⇒ 文档容器里的作者是占位字（如「Imported」）⇒⇒ 不写进产物 ⇒④
+ */
+function exportMeta(doc: DocumentRecord): ExportHtmlArtifact['meta'] {
+  const {fields} = readFrontMatter(doc.markdown);
+  return {
+    title: documentTitle(doc.markdown, doc.meta.title),
+    createdAt: doc.meta.createdAt,
+    updatedAt: doc.meta.updatedAt,
+    ...(doc.meta.tags ? {tags: doc.meta.tags} : {}),
+    ...(fields.author ? {author: fields.author} : {}),
+    ...(fields.date ? {date: fields.date} : {}),
+    ...(fields.lang ? {lang: fields.lang} : {}),
+  };
 }

@@ -2,6 +2,7 @@ import {unified} from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
+import remarkFrontmatter from 'remark-frontmatter';
 import {visit} from 'unist-util-visit';
 import type {Root, RootContent} from 'mdast';
 export interface HeadingItem {
@@ -62,7 +63,13 @@ export function textOf(node: RootContent): string {
   if ('value' in node) return String(node.value);
   return 'children' in node ? node.children.map((c) => textOf(c as RootContent)).join('') : '';
 }
-export const createMarkdownReader = () => unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+/**
+ * **YAML 头由解析器认** ⇒⇒ 开头两条 `---` 之间成一个 `yaml` 节点 ⇒⇒ 不再被读成分隔线加二级标题 ⇒④
+ * ⇒⇒ 它仍是一个源码块（有范围）⇒⇒ 源码映射照样连续 ⇒⇒ 转 HTML 时被跳过（mdast-util-to-hast 的 yaml: ignore）⇒④
+ * ⇒⇒ 只认 YAML ⇒⇒ 不认 TOML（`+++`）⇒④
+ */
+export const createMarkdownReader = () =>
+  unified().use(remarkParse).use(remarkFrontmatter, ['yaml']).use(remarkGfm).use(remarkMath);
 /**
  * **文档有多少行** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒ ⇒④
  *

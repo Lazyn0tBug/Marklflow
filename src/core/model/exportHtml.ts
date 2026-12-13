@@ -21,6 +21,9 @@ export const exportHtmlSchema = z
         createdAt: z.string(),
         updatedAt: z.string(),
         tags: z.array(z.string()).readonly().optional(),
+        // **出自 YAML 头** ⇒⇒ 文档容器没有这两项 ⇒⇒ 没写就没有 ⇒④
+        date: z.string().optional(),
+        lang: z.string().optional(),
       })
       .readonly(),
     html: z.string().max(50 * 1024 * 1024),

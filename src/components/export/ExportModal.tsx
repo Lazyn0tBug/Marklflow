@@ -5,6 +5,7 @@ import {IMAGE_WHOLE_PAGE_LIMIT} from '../../core/export/imageCapture';
 import type {ExportFormat, ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
 import {groupDocxIssues, type OutputIssue} from '../../core/export/outputCapabilities';
+import {documentTitle} from '../../core/parse/frontMatter';
 import {reportAsync, reportFailure} from '../../core/platform/failures';
 import {openPageCall} from '../../core/platform/callSpan';
 /**
@@ -278,7 +279,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       />
     ),
   };
-  const [fileName, setFileName] = useState<string>(doc.meta.title || 'MarkFlow-Document');
+  const [fileName, setFileName] = useState<string>(
+    () => documentTitle(doc.markdown, doc.meta.title) || 'MarkFlow-Document',
+  );
   const [allowSourceFallback, setAllowSourceFallback] = useState(false);
   // 导出服务：**启动时定下走哪个根** ✓（配置说了算 ✓）。
   const [service, setService] = useState<ExportService>(webExportService);
@@ -362,7 +365,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [isOpen, doc, service, mathMode, allowRemoteAssets]);
   useEffect(() => {
     if (isOpen && !service.busy) {
-      setFileName(doc.meta.title || 'MarkFlow-Document');
+      // **预设名** ⇒⇒ YAML 头的 title ＞ 文档容器的标题 ＞ 第一个一级标题 ⇒⇒ 这次打开里手改过的名字照用输入框里的 ⇒④
+      setFileName(documentTitle(doc.markdown, doc.meta.title) || 'MarkFlow-Document');
       setAllowSourceFallback(false);
       setAllowRemoteAssets(false);
       setDocxIssues([]);

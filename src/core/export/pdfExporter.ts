@@ -11,7 +11,13 @@ export async function generatePdfHtml(
   const title = options.title?.trim() || input.meta.title.trim() || 'MarkFlow-Document';
   const pages = await paginatePreparedContent(input, undefined, {priority: 'export'});
   return (
-    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;unsafe-inline&#39;; font-src data:"><title>' +
+    '<!doctype html><html lang="' +
+    escapeHtml(input.meta.lang || 'zh-CN') +
+    '"><head><meta charset="utf-8">' +
+    // **作者与日期出自 YAML 头** ⇒⇒ 没写就不出这两行 ⇒④
+    (input.meta.author ? '<meta name="author" content="' + escapeHtml(input.meta.author) + '">' : '') +
+    (input.meta.date ? '<meta name="date" content="' + escapeHtml(input.meta.date) + '">' : '') +
+    '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;unsafe-inline&#39;; font-src data:"><title>' +
     escapeHtml(title) +
     '</title><style>' +
     pages.css +

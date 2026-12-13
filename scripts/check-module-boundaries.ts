@@ -74,6 +74,7 @@ const allowed = new Set([
   'css-tree',
   'unified',
   'remark-parse',
+  'remark-frontmatter',
   'remark-gfm',
   'remark-math',
   'unist-util-visit',

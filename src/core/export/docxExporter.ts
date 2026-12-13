@@ -436,6 +436,9 @@ export async function exportDocumentToDocx(
       }
       const children = await blocks([...root.childNodes]);
       return new WordDocument({
+        // **Word 的文档属性** ⇒⇒ 标题与作者同 PDF/HTML 的 head 一处来（`exportMeta`）⇒⇒ 作者只取 YAML 头 ⇒④
+        title: input.meta.title,
+        ...(input.meta.author ? {creator: input.meta.author} : {}),
         styles: {
           default: {
             document: {
