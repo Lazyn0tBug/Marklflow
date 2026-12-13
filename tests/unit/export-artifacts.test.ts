@@ -30,12 +30,11 @@ describe('产物契约', () => {
 
   it('每条要求要么有强制点，要么写明是哪个单元来做', () => {
     for (const requirement of contract.requirements) {
-      expect(
-        requirement.checkedBy.length > 0 || (requirement.pending?.length ?? 0) > 0,
-        requirement.id,
-      ).toBe(true);
-      for (const entry of requirement.pending ?? [])
-        expect(entry.unit, requirement.id).toMatch(/^U\d+$/);
+      // **"还没强制"是可选的** ⇒⇒ 全部都强制了的时候那份 JSON 里就没有这个键 ⇒⇒ ⇒④
+      const pending =
+        (requirement as {pending?: readonly {where: string; unit: string}[]}).pending ?? [];
+      expect(requirement.checkedBy.length > 0 || pending.length > 0, requirement.id).toBe(true);
+      for (const entry of pending) expect(entry.unit, requirement.id).toMatch(/^U\d+$/);
     }
     for (const artifact of contract.artifacts) {
       if (artifact.requirements.length === 0)
@@ -123,9 +122,12 @@ describe('对账脚本自己', () => {
     expect(problems.join('\n')).toContain('既没有强制点，也没写哪个单元来做');
   });
 
-  it('把还没强制的那些列出来', () => {
-    const lines = pendingRequirements(contract);
-    expect(lines.join('\n')).toContain('INV-ART-AVIF-1');
-    expect(lines.join('\n')).toContain('U2');
+  it('把还没强制的那些列出来，已强制的不再出现', () => {
+    const lines = pendingRequirements(contract).join('\n');
+    // **还有要求的产物没做 ⇒⇒ 看得见是哪个单元** ✓ ⇒⇒ ⇒④
+    expect(lines).toContain('U6');
+    // **已强制的不许还挂在"还没强制"里** ✓ ⇒⇒ 那是过期的账 ⇒⇒ ⇒④
+    expect(lines).not.toContain('INV-ART-AVIF-1');
+    expect(lines).not.toContain('INV-ART-AVIF-2');
   });
 });

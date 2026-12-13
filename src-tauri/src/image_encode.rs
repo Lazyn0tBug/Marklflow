@@ -69,11 +69,13 @@ mod tests {
         let avif = encode_avif_bytes(&png_bytes(), 80).expect("编 AVIF");
         // **AVIF 文件的头** ⇒⇒ `ftyp` 盒 ✓ ⇒⇒ 品牌是 `avif` ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ 契约 `INV-ART-AVIF-1` ✓ ⇒⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒⇒
+        // ⇒⇒ ⇒④ 判的是**前 64 字节** ⇒⇒ 与 web 根那一份**同一句契约** ✓ ⇒⇒ ⇒④
         assert!(avif.len() > 12, "编出来太短");
         assert_eq!(&avif[4..8], b"ftyp");
+        let head = &avif[..64.min(avif.len())];
         assert!(
-            avif.windows(4).any(|window| window == b"avif"),
-            "没有 avif 品牌"
+            head.windows(4).any(|window| window == b"avif"),
+            "前 64 字节里没有 avif 品牌"
         );
     }
 

@@ -119,24 +119,20 @@
     },
     {
       "id": "INV-ART-AVIF-1",
-      "text": "AVIF 字节是 ISO BMFF：第 4–8 字节是 ftyp ⇒⇒ 且文件里有 avif 品牌 ⇒⇒ 后缀是 .avif 而内容不是 AVIF 即违约",
-      "checkedBy": ["src-tauri/src/image_encode.rs"],
-      "pending": [
-        {
-          "where": "web 根的编码（src/core/platform/web/imageExport.ts 的 encodeAvif）",
-          "unit": "U2"
-        }
+      "text": "AVIF 字节是 ISO BMFF：第 4–8 字节是 ftyp ⇒⇒ 且前 64 字节里有 avif 品牌 ⇒⇒ 后缀是 .avif 而内容不是 AVIF 即违约",
+      "checkedBy": [
+        "src-tauri/src/image_encode.rs",
+        "tests/unit/image-encode.test.ts",
+        "tests/e2e/image-encode.spec.ts"
       ]
     },
     {
       "id": "INV-ART-AVIF-2",
       "text": "编不出来就报错 ⇒⇒ **不退回 PNG** ⇒⇒ 绝不产出改了后缀的 PNG",
-      "checkedBy": ["src-tauri/src/image_encode.rs"],
-      "pending": [
-        {
-          "where": "web 根的编码（src/core/platform/web/imageExport.ts 的 encodeAvif）",
-          "unit": "U2"
-        }
+      "checkedBy": [
+        "src-tauri/src/image_encode.rs",
+        "tests/unit/image-encode.test.ts",
+        "tests/e2e/image-encode.spec.ts"
       ]
     }
   ]
