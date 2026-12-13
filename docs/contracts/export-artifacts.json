@@ -43,15 +43,14 @@
       "extension": ".md",
       "mime": "text/markdown",
       "implementation": ["src/application/exports/exportService.ts"],
-      "requirements": [],
-      "requirementsPendingIn": "U6"
+      "requirements": ["INV-ART-MD-1"]
     },
     {
       "id": "markdown-bundle",
       "extension": ".zip",
       "mime": "application/zip",
       "implementation": ["src/core/export/markdownBundle.ts"],
-      "requirements": ["INV-ART-ZIP-1"]
+      "requirements": ["INV-ART-ZIP-1", "INV-ART-MDB-1", "INV-ART-MDB-2"]
     },
     {
       "id": "image-png",
@@ -119,6 +118,21 @@
       "id": "INV-ART-ZIP-2",
       "text": "分页图的 ZIP 条目名是 <基名>_<三位页号>.<扩展名> ⇒⇒ 序号从 1 起 ⇒⇒ 与产物同源",
       "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/image-capture.spec.ts"]
+    },
+    {
+      "id": "INV-ART-MD-1",
+      "text": "markdown 产物的字节与**源文逐字相同** ⇒⇒ 行尾、空白、BOM 都不改 ⇒⇒",
+      "checkedBy": ["tests/unit/markdown-bundle.test.ts"]
+    },
+    {
+      "id": "INV-ART-MDB-1",
+      "text": "资源包里有 document.md ⇒⇒ 资源引用改成包内相对路径 assets/<sha256>.<扩展名> ⇒⇒",
+      "checkedBy": ["tests/unit/markdown-bundle.test.ts", "tests/e2e/markdown-bundle.spec.ts"]
+    },
+    {
+      "id": "INV-ART-MDB-2",
+      "text": "资源包里有 manifest.json ⇒⇒ 记着每个资源的来源与哈希 ⇒⇒",
+      "checkedBy": ["tests/unit/markdown-bundle.test.ts", "tests/e2e/markdown-bundle.spec.ts"]
     },
     {
       "id": "INV-ART-DOCX-1",
