@@ -291,3 +291,26 @@
 
 **顺带改掉的一处说法不准** ⇒⇒ 原来"类型说是、字节是 PNG"也报"此环境编不出 AVIF" ⇒⇒ ⇒④
 ⇒⇒ ⇒④ 那是**编码出了问题**，不是环境事实 ⇒⇒ ⇒④ 现在两者分开 ✓ ⇒⇒ ⇒④
+
+## 20. 补记：U6a 做完了（DOCX，2026-12-13）
+
+**落了哪些**：
+
+- **共用的样本** ⇒⇒ `tests/fixtures/export-source/docx-corpus.json` ⇒⇒ 把流程用例原来那段手写的
+  markdown **并进来** ⇒⇒ 再加一段公式 ⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 于是层用例与流程用例**同一份** ⇒⇒ ⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒ ⇒④
+- **生成层的层用例** ⇒⇒ 探针页 `docx-generate-probe.html` ⇒⇒ 在真浏览器里调**真的**
+  `exportDocumentToDocx` ⇒⇒ 报出条目名、正文 XML、media、降级项 ⇒⇒ ⇒④
+- **契约** ⇒⇒ `INV-ART-DOCX-1`（是 ZIP ✓、含那两个部件 ✓）、`INV-ART-DOCX-2`（正文在里面 ✓）、
+  `INV-ART-DOCX-3`（降级成图片 ⇒⇒ media 里有图 ✓）⇒⇒ ⇒④
+- **流程用例对齐到契约** ⇒⇒ `tests/e2e/review-docx.spec.ts` 改读共用样本 ⇒⇒ 断言引上编号 ✓ ⇒⇒ ⇒④
+
+**量出来的结果**：
+
+- **实测的条目顺序** ⇒⇒ `word/_rels/document.xml.rels` ⇒⇒ `word/document.xml` ⇒⇒ … ⇒⇒
+  `[Content_Types].xml` ⇒⇒ `word/media/*` ⇒⇒ ⇒④
+  ⇒⇒ ⇒④ **我原先假设"第一个条目是 `[Content_Types].xml`"⇒⇒ 量出来是错的** ⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 于是契约改成"**含**那两个部件"⇒⇒ **顺序不是契约**（那是实现细节 ✓）⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 这条就是"先量后写"值钱的地方 ✓ ⇒⇒ ⇒④
+- **降级确实发生** ⇒⇒ `line-11` ⇒⇒ `static` ⇒⇒「公式转为图片，不可在Word中编辑」⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 且 `word/media/` 下确实有图（一个 `.svg`、一个 `.png` ✓）⇒⇒ ⇒④
