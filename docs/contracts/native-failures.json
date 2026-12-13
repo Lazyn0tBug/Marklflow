@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "scope": "原生发给页面的失败码 ⇒⇒ 一份名单 ⇒⇒ 两边都要对得上 ⇒⇒",
+  "covers": "只管**文件操作这一族**的失败码 ⇒⇒ 消息类别那一份管的是**全族** ⇒⇒ ⇒④ 这份是那一族里**原生发的**那些 ⇒⇒ ⇒④ 取消不是失败（那是“未选”✓）⇒⇒ 不在这份里 ⇒⇒ ⇒④",
+  "codes": [
+    "file-capability-mismatch",
+    "file-too-large",
+    "invalid-file-name",
+    "invalid-target",
+    "invalid-utf8",
+    "native-dialog-failed",
+    "native-internal-failed",
+    "native-io-failed",
+    "native-permission-denied",
+    "native-source-denied",
+    "native-target-missing",
+    "not-a-file",
+    "not-a-regular-target",
+    "print-failed",
+    "unknown-file-key"
+  ],
+  "requirements": [
+    {
+      "id": "INV-NATIVE-1",
+      "text": "**原生发得出���失败码，页面那边都认得** ⇒⇒ ⇒④ 不认 ⇒⇒ 用户只看到通用那一句 ⇒⇒ ⇒④ ⇒⇒ 原生新加一个码 ⇒⇒ 页面必须跟上 ⇒⇒ ⇒④ ⇒⇒ 转成状态或回执的那几个（statusCodes ✓）不算失败码 ⇒⇒ ⇒④",
+      "checkedBy": ["scripts/check-native-failures.ts"]
+    }
+  ],
+  "statusCodes": ["write-target-changed", "print-not-committed", "not-committed"],
+  "statusNote": "原生侧**转成状态或回执**的那几个码 ⇒⇒ 它们**不会作为失败**回到页面 ⇒⇒ 不在 codes 那一份里 ⇒⇒ ⇒④"
+}
