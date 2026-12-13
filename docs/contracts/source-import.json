@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scope": "导入 ⇒⇒ 一批文件变成工作区里的文档 ⇒⇒ 这件事必须成立的几条 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "只管**导入这一批的结果** ⇒⇒ 打开与聚焦的语义在本地文档支持那份里 ⇒⇒ ⇒④ 文件读写机制在原生侧 `files/` ⇒⇒ ⇒④ 浏览器那一份的读法在 `core/platform/web/sourceImport.ts` ⇒⇒ ⇒④",
+  "requirements": [
+    {
+      "id": "INV-IMPORT-1",
+      "text": "**一项一条结果** ⇒⇒ 一批里有的成了有的没成 ⇒⇒ 结果的条数与选中的条数一样 ⇒⇒ 批次形状不变",
+      "checkedBy": ["tests/unit/source-import-save.test.ts"]
+    },
+    {
+      "id": "INV-IMPORT-2",
+      "text": "**失败的项不进工作区** ⇒⇒ 不建绑定 ⇒⇒ 工作区里原有的草稿不动 ⇒⇒ ⇒④ 这是数据安全那一条 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/source-import-save.test.ts", "tests/e2e/source-import.spec.ts"]
+    },
+    {
+      "id": "INV-IMPORT-3",
+      "text": "**聚焦已有文档时不覆盖它** ⇒⇒ 同一个文件再次选中 ⇒⇒ 聚焦那个文档 ⇒⇒ 导入的内容不覆盖它 ⇒⇒",
+      "checkedBy": ["tests/unit/source-import-save.test.ts"]
+    },
+    {
+      "id": "INV-IMPORT-4",
+      "text": "**没采用的句柄都放掉** ⇒⇒ 原生侧不留无主的凭据 ⇒⇒ 打开成功的那一项不放（它是那个文档的绑定 ✓）⇒⇒",
+      "checkedBy": ["tests/unit/source-import-save.test.ts"]
+    },
+    {
+      "id": "INV-IMPORT-5",
+      "text": "**不按上限截断** ⇒⇒ 超过源文上限或后缀不受支持 ⇒⇒ 拒掉这一项 ⇒⇒ 不放进工作区 ⇒⇒",
+      "checkedBy": ["tests/unit/source-import-save.test.ts"]
+    },
+    {
+      "id": "INV-IMPORT-6",
+      "text": "**磁盘上的文件变了就说变了** ⇒⇒ 不静默覆盖工作区里的草稿 ⇒⇒ 重新载入由用户决定 ⇒⇒",
+      "checkedBy": ["tests/unit/source-import-save.test.ts"]
+    }
+  ]
+}

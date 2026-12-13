@@ -62,6 +62,7 @@ async function readStored(page: Page, id: string) {
 test('validates a mixed batch, supports empty Markdown and keeps original drafts on failed imports', async ({
   page,
 }) => {
+  // **契约 `INV-IMPORT-2`** ⇒⇒ 失败的项不进工作区 ⇒⇒ 工作区里原有的草稿不动 ⇒⇒ ⇒④
   await boot(page);
   const bad = fixture('bad-assets');
   bad.assets = [
