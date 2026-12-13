@@ -443,6 +443,38 @@ mod tests {
     use super::super::io::read_content;
     use super::*;
 
+    /// **写回目标的五种状态** ✓ ⇒⇒ 跨语言一份事实 ⇒⇒ 两侧各跑一遍 ⇒⇒ ⇒④
+    ///
+    /// **为什么要有这道对账** ⇒⇒ 那是**三份手抄的同一件事**（Rust 枚举 ✓、应用侧的类型 ✓、
+    /// 应用侧的 zod ✓）⇒⇒ 少改一处不会有人知道 ⇒⇒ ⇒④
+    /// ⇒⇒ ⇒④ 这道对账就是那个"有人知道" ✓ ⇒⇒ ⇒④
+    ///
+    /// **出处**：`docs/contracts/write-back-status.json` ✓ ⇒⇒ ⇒④
+    #[test]
+    fn the_target_statuses_match_the_shared_contract() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/contracts/write-back-status.json"
+        ))
+        .expect("读契约");
+        let expected: Vec<&str> = contract["statuses"]
+            .as_array()
+            .expect("状态那一份")
+            .iter()
+            .map(|status| status["id"].as_str().expect("状态名"))
+            .collect();
+        let actual: Vec<&str> = [
+            TargetStatus::Ready,
+            TargetStatus::Changed,
+            TargetStatus::Missing,
+            TargetStatus::Unwritable,
+            TargetStatus::Invalid,
+        ]
+        .iter()
+        .map(|status| status.name())
+        .collect();
+        assert_eq!(actual, expected, "写回状态的两侧名单对不上");
+    }
+
     #[test]
     fn file_keys_enforce_read_write_roles_and_release_revokes_access() {
         let dir = tempfile::tempdir().unwrap();
