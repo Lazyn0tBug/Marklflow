@@ -11,7 +11,8 @@ const reportSchema = z.object({
   }),
   busy: z.literal(false),
   saveObservedByApplication: z.literal(false),
-  result: z.object({status: z.literal('completed'), revision: z.literal(1), message: z.string()}),
+  // **交出去了 ≠ 写成了** ⇒⇒ 那是"handed-off" ⇒⇒ ⇒④
+  result: z.object({status: z.literal('handed-off'), revision: z.literal(1), message: z.string()}),
 });
 test('Web PDF adapter hands off frozen HTML without holding the shared DOM step', async ({
   page,
@@ -40,7 +41,9 @@ test('Web PDF adapter hands off frozen HTML without holding the shared DOM step'
   await expect(output).toHaveAttribute('data-state', 'completed', {timeout: 60000});
   const raw = (await output.textContent()) || '{}',
     report = reportSchema.parse(JSON.parse(raw));
-  expect(report.result.message).toContain('交由浏览器处理');
+  // **契约 `INV-ART-PDF-1`** ⇒⇒ Web 根只说"交出去了" ⇒⇒ 不冒充已保存 ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ ⇒⇒ **不承诺取消提示**（浏览器判不出打印还是取消 ✓）⇒⇒ ⇒④
+  expect(report.result.message).toContain('已提交 PDF 输出请求');
   expect(report.result.message).not.toContain('已保存');
   await info.attach('web-pdf-delivery.json', {body: raw, contentType: 'application/json'});
   const frame = page.locator('iframe[data-pdf-print-host]');

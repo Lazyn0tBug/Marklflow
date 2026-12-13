@@ -26,8 +26,7 @@
         "src/core/platform/web/pdfDelivery.ts",
         "src-tauri/src/files/pdf.rs"
       ],
-      "requirements": [],
-      "requirementsPendingIn": "U6"
+      "requirements": ["INV-ART-PDF-1", "INV-ART-PDF-2"]
     },
     {
       "id": "docx",
@@ -116,6 +115,23 @@
       "id": "INV-ART-ZIP-2",
       "text": "分页图的 ZIP 条目名是 <基名>_<三位页号>.<扩展名> ⇒⇒ 序号从 1 起 ⇒⇒ 与产物同源",
       "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/image-capture.spec.ts"]
+    },
+    {
+      "id": "INV-ART-PDF-1",
+      "text": "**Web 根**：交出去了就说交出去了 ⇒⇒ 报「已提交 PDF 输出请求，请在系统对话框中完成保存。」⇒⇒ 语气是**告知**不是**成功** ⇒⇒ **不承诺取消提示**（浏览器判不出用户是打印了还是取消了 ✓ ⇒⇒ 平台事实 ✓）",
+      "checkedBy": [
+        "tests/unit/export-service.test.ts",
+        "tests/e2e/pdf-export.spec.ts",
+        "tests/e2e/web-pdf-delivery.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-ART-PDF-2",
+      "text": "**桌面根**：只有目标文件真的提交了才报「已保存 PDF 文件」⇒⇒ 用户取消选择目标报「已取消保存」⇒⇒ 失败报失败且**原文件未动** ⇒⇒",
+      "checkedBy": [
+        "src-tauri/src/files/pdf.rs",
+        "docs/acceptance/ex-w0-native-manual-checklist-2026-11-01.md"
+      ]
     },
     {
       "id": "INV-ART-HTML-1",

@@ -73,8 +73,9 @@ for (const mode of ['flow', 'a4', 'hidden'] as const)
       page.frameLocator('iframe[data-pdf-print-host]').locator('.pagedjs_page'),
     ).toHaveCount(count);
     await expect(page.getByText(/已提交 PDF 输出请求/)).toBeVisible();
-    // **交出去了不是成功** ⇒⇒ 打印框里取消时用户看到的是"告知"不是"成功" ⇒⇒ ⇒④
-    // ⇒⇒ ⇒④ 浏览器判不出打印还是取消 ⇒⇒ 所以那句话与那个语气是唯一的诚实说法 ✓ ⇒⇒ ⇒④
+    // **契约 `INV-ART-PDF-1`** ⇒⇒ 交出去了不是成功 ⇒⇒ 打印框里取消时用户看到的是"告知"不是"成功" ⇒⇒ ⇒④
+    // ⇒⇒ ⇒④ ⇒⇒ **不承诺取消提示**（浏览器判不出打印还是取消 ✓）⇒⇒ ⇒④
+    // ⇒⇒ ⇒④ ⇒⇒ 所以那句话与那个语气是唯一的诚实说法 ✓ ⇒⇒ ⇒④
     await expect(
       page.getByRole('status', {name: '通知'}).filter({hasText: '已提交 PDF 输出请求'}),
     ).toHaveAttribute('data-tone', 'info');

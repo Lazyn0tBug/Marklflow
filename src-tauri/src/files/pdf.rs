@@ -72,6 +72,8 @@ impl From<String> for PrintFailureReading {
 /// 目标由 `select_native_save` 的授权给出（key）——**路径只在原生侧可见** ✓（前端拿不到 ✓）。
 /// 打印完即释放该授权 ✓（成功失败都释放 ✓）。
 /// 回执：**目标提交成功才 saved** ✓；失败时原文件保持不变 ✓。
+/// ⇒ ⇒ 用户取消选择目标就是取消 ✓ ⇒ ⇒ 契约 `INV-ART-PDF-2` ✓
+/// ⇒ ⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒ ⇒ ⇒④
 ///
 /// 这是 D7 的产品形态入口 ✓；**不接生产 UI** ✓（M9 才接 ✓）。
 #[tauri::command]

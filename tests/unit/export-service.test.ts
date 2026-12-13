@@ -185,7 +185,8 @@ it('routes all content formats from the single HTML contract and reports only br
     {allowSourceFallback: false},
   );
   const result = await service.run(input('print-pdf'));
-  // **交出去了 ≠ 写成了** ⇒⇒ 那是"handed-off" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
+  // **契约 `INV-ART-PDF-1`** ⇒⇒ 交出去了 ≠ 写成了 ⇒⇒ 那是"handed-off" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ ⇒⇒ **不承诺取消提示**（浏览器判不出打印还是取消 ✓）⇒⇒ ⇒④
   // ⇒⇒ ⇒④ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒ ⇒④
   expect(result.status).toBe('handed-off');
   expect(result.status !== 'busy' && result.message).toContain('已提交 PDF 输出请求');

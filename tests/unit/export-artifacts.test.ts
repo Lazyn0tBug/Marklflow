@@ -37,8 +37,9 @@ describe('产物契约', () => {
       for (const entry of pending) expect(entry.unit, requirement.id).toMatch(/^U\d+$/);
     }
     for (const artifact of contract.artifacts) {
-      if (artifact.requirements.length === 0)
-        expect(artifact.requirementsPendingIn, artifact.id).toMatch(/^U\d+$/);
+      // **"还没有要求"是可选的** ⇒⇒ 全都有要求时那份 JSON 里就没有这个键 ⇒⇒ ⇒④
+      const pending = (artifact as {requirementsPendingIn?: string}).requirementsPendingIn;
+      if (artifact.requirements.length === 0) expect(pending, artifact.id).toMatch(/^U\d+$/);
     }
   });
 
@@ -124,10 +125,13 @@ describe('对账脚本自己', () => {
 
   it('把还没强制的那些列出来，已强制的不再出现', () => {
     const lines = pendingRequirements(contract).join('\n');
-    // **还有要求的产物没做 ⇒⇒ 看得见是哪个单元** ✓ ⇒⇒ ⇒④
-    expect(lines).toContain('U6');
     // **已强制的不许还挂在"还没强制"里** ✓ ⇒⇒ 那是过期的账 ⇒⇒ ⇒④
     expect(lines).not.toContain('INV-ART-AVIF-1');
     expect(lines).not.toContain('INV-ART-AVIF-2');
+    expect(lines).not.toContain('INV-ART-PDF-1');
+    // **每个产物都有要求了** ⇒⇒ "还没强制"清空 ⇒⇒ ⇒④
+    // ⇒⇒ ⇒④ （要新加要求时，那一条会带着单元号回到这里 ⇒⇒ ⇒④）
+    for (const artifact of contract.artifacts)
+      expect(artifact.requirements.length, artifact.id).toBeGreaterThan(0);
   });
 });
