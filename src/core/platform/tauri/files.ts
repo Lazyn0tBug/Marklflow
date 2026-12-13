@@ -3,7 +3,10 @@ import {createRenderNonce} from '../crypto';
 import {tauriMessagePort} from './messages';
 import type {ByteSaveTarget} from '../../../application/exports/exportService';
 import {FileFailure} from '../fileFailure';
-import type {TargetStatus} from '../../../application/workspace/targetStatus';
+import {
+  targetStatusSchema as applicationTargetStatusSchema,
+  type TargetStatus,
+} from '../../../application/workspace/targetStatus';
 import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '../../model/limits';
 const selectedSchema = z
   .object({
@@ -38,7 +41,9 @@ const nativeFailureSchema = z
  *
  * **它与应用层那一份是同一个集合** ✓ ⇒ ⇒ **名字对不上就红** ✓（解析失败 ⇒ 抛 ✓）。
  */
-const targetStatusSchema = z.enum(['ready', 'changed', 'missing', 'unwritable', 'invalid']);
+// **状态名单只有一处** ✓ ⇒⇒ 归属应用层那份 ✓ ⇒⇒ 平台层不另抄 ✓ ⇒⇒ ⇒④
+// ⇒⇒ ⇒④ ⇒⇒ 跨语言那一份在 `docs/contracts/write-back-status.json` ✓ ⇒⇒ ⇒④
+const targetStatusSchema = applicationTargetStatusSchema;
 
 export type NativeSelection = z.infer<typeof selectedSchema>;
 function invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
