@@ -52,6 +52,7 @@ test('the capture layer gives inked pages of the page size, and the assembly lay
     // **不是白图** ⇒⇒ 画布上有墨 ⇒⇒（`INV-IMG-6` ✓）⇒⇒ ⇒④
     expect(page.hasInk, '第 ' + page.page + ' 页是空白的').toBe(true);
     // **尺寸是那张纸的尺寸** ⇒⇒ 与 PDF 同一张纸 ⇒⇒（`INV-IMG-1` ✓）⇒⇒ ⇒④
+    // ⇒⇒ ⇒④ ⇒⇒ 契约 `INV-PAGE-2`（每一页的纸张尺寸 == 文档设定的那张纸 ✓）⇒⇒ ⇒④
     expect(page.width).toBeGreaterThan(500);
     expect(page.height).toBeGreaterThan(700);
     // **文档里那张图真的在画布上** ⇒⇒ 不是"截到了但图没了" ⇒⇒ ⇒④
