@@ -84,6 +84,8 @@ pub async fn print_native_pdf(
     access: tauri::State<'_, FileAccess>,
     html: String,
     key: String,
+    // **那张纸** ✓ ⇒⇒ 名字要认得 ✓ ⇒⇒ 认不得就不打 ✓ ⇒⇒ 契约 `INV-PAPER-2` ✓ ⇒⇒ ⇒④
+    paper_size: Option<String>,
 ) -> Result<String, NativeFailure> {
     // **走来源守卫** ✓：这个命令写文件 ✓，守卫是本项目唯一的隔离层 ✓。
     in_command_span(
@@ -91,7 +93,7 @@ pub async fn print_native_pdf(
         &webview,
         call_id.as_deref(),
         |started, cmd| {
-            let outcome = print_native_pdf_impl(&app, &access, &html, &key);
+            let outcome = print_native_pdf_impl(&app, &access, &html, &key, paper_size.as_deref());
             let elapsed = started.elapsed().as_millis();
             match outcome {
                 Ok(receipt) => {
@@ -127,6 +129,7 @@ pub async fn print_native_pdf(
                         result = "error",
                         command = cmd,
                         reason_code = "print-failed",
+                        reason = %failure.reason,
                         elapsed_ms = elapsed,
                         committed = false,
                         // 清理的结果也留证 ✓：失败路径上的临时文件同样可能删不掉 ✓。
@@ -175,6 +178,15 @@ fn with_print_grant<T>(
     outcome
 }
 
+/// **那张纸** ✓：**名字要在契约里** ✓ ⇒ ⇒ 认不得就**不猜** ✓ ⇒ ⇒ ⇒④
+///
+/// **没给就是默认那张** ✓ ⇒ ⇒ 旧的调用方照样能打 ✓ ⇒ ⇒ ⇒④
+/// **认不得就报错** ✓ ⇒ ⇒ 不静默换成 A4 ✓ ⇒ ⇒ 产物与预览对不上是最坏的失败 ✓ ⇒ ⇒ ⇒④
+fn resolve_paper(name: Option<&str>) -> Result<crate::paper::PaperSize, String> {
+    let name = name.unwrap_or("A4");
+    crate::paper::size_mm(name).ok_or_else(|| format!("契约里没有那张纸：{name}"))
+}
+
 /// 静默打印的实现。**生产构建的一部分** ✓（M9 接入 ✓）。
 ///
 /// **与平台无关的部分都在这里** ✓ ⇒ ⇒ 每个平台的**授权后果一样** ✓ ⇒ ⇒
@@ -184,10 +196,16 @@ fn print_native_pdf_impl(
     access: &FileAccess,
     html: &str,
     key: &str,
+    paper_size: Option<&str>,
 ) -> Result<PrintReceipt, PrintFailureReading> {
     with_print_grant(access, key, |target| {
+        // **那张纸先认** ✓ ⇒⇒ 认不得就不打 ✓ ⇒⇒ 不猜 ✓ ⇒⇒ ⇒④
+        let paper = resolve_paper(paper_size).map_err(|reason| PrintFailureReading {
+            reason,
+            pdf_temp_removed: true,
+        })?;
         if crate::platform::silent_print::IS_AVAILABLE {
-            crate::pdf_print::print_html_to_pdf(app, html, target).map_err(|failure| {
+            crate::pdf_print::print_html_to_pdf(app, html, target, paper).map_err(|failure| {
                 PrintFailureReading {
                     reason: failure.reason,
                     pdf_temp_removed: failure.pdf_temp_removed,
@@ -217,6 +235,24 @@ fn print_native_pdf_impl(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **那张纸是文档选的那张** ✓ ⇒⇒ 契约 `INV-PAPER-2` ✓ ⇒⇒ ⇒④
+    ///
+    /// **为什么要有这条** ⇒⇒ 产物与预览必须同一张纸 ⇒⇒ ⇒④
+    /// ⇒⇒ ⇒④ 钉死 A4 的时候 ⇒⇒ 选了 A3 的那份产物与预览对不上 ⇒⇒ ⇒④
+    /// **出处**：`docs/contracts/paper-sizes.json` ✓ ⇒⇒ ⇒④
+    #[test]
+    fn inv_paper_2_the_paper_size_is_the_one_the_contract_knows() {
+        // **认得的那张** ⇒⇒ 就是契约里那个尺寸 ✓ ⇒⇒ ⇒④
+        let a3 = resolve_paper(Some("A3")).expect("契约里有 A3");
+        assert_eq!(a3.width_mm, 297.0);
+        assert_eq!(a3.height_mm, 420.0);
+        // **没给就是默认那张** ⇒⇒ 旧的调用方照样能打 ✓ ⇒⇒ ⇒④
+        assert_eq!(resolve_paper(None).expect("默认是 A4").width_mm, 210.0);
+        // **认不得就不猜** ⇒⇒ 不静默换成 A4 ✓ ⇒⇒ ⇒④
+        // ⇒⇒ ⇒□ 静默换掉 ⇒⇒ 产物与预览对不上 ⇒⇒ 那是最坏的失败 ✓ ⇒⇒ ⇒④
+        assert!(resolve_paper(Some("A9")).is_err());
+    }
 
     #[test]
     fn a_print_attempt_releases_the_grant_whether_it_succeeded_or_not() {

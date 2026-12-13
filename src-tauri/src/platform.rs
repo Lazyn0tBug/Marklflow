@@ -49,10 +49,16 @@ pub mod silent_print {
     ///
     /// **Windows**：宿主侧胶水 → COM 编排 ✓（`print_host.rs` ✓、`print_com.rs` ✓）。
     /// **别的平台**：答"没有这个能力" ✓（同一句话 ✓）。
-    pub fn print(window: &tauri::WebviewWindow, temp: &Path) -> Result<NativePrintResult, String> {
+    ///
+    /// **那张纸由调用方给** ✓ ⇒ ⇒ 产物与预览同一张纸 ✓ ⇒ ⇒ 契约 `INV-PAPER-2` ✓ ⇒ ⇒ ⇒④
+    pub fn print(
+        window: &tauri::WebviewWindow,
+        temp: &Path,
+        paper: crate::paper::PaperSize,
+    ) -> Result<NativePrintResult, String> {
         #[cfg(target_os = "windows")]
         {
-            let outcome = crate::print_host::print_to_pdf(window, temp)?;
+            let outcome = crate::print_host::print_to_pdf(window, temp, paper)?;
             Ok(NativePrintResult {
                 ok: outcome.ok,
                 bytes: outcome.bytes,
@@ -61,7 +67,7 @@ pub mod silent_print {
         }
         #[cfg(not(target_os = "windows"))]
         {
-            let _ = (window, temp);
+            let _ = (window, temp, paper);
             Err(UNAVAILABLE.to_owned())
         }
     }

@@ -12,9 +12,12 @@ use std::path::Path;
 /// 把窗口里的当前页面静默打印到 `target`。
 ///
 /// 失败时给出可诊断的原因（错误码、超时），不吞错 ✓。
+///
+/// **那张纸是文档选的那张** ✓ ⇒ ⇒ 产物与预览同一张纸 ✓ ⇒ ⇒ 契约 `INV-PAPER-2` ✓ ⇒ ⇒ ⇒④
 pub fn print_to_pdf(
     window: &tauri::WebviewWindow,
     target: &Path,
+    paper: crate::paper::PaperSize,
 ) -> Result<crate::print_com::ComPrintOutcome, String> {
     // 窗口句柄得**拥有**一份 ✓：`with_webview` 的闭包是 `'static` 的 ✓（借用会逃逸 ✓）。
     let window = window.clone();
@@ -25,6 +28,7 @@ pub fn print_to_pdf(
                     platform.controller(),
                     platform.environment(),
                     &path,
+                    paper,
                 );
                 let _ = setup_sender.send(attempt);
             })

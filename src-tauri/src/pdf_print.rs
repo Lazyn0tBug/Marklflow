@@ -115,6 +115,7 @@ pub fn print_document_to_pdf(
     app: &AppHandle,
     document: &Path,
     target: &Path,
+    paper: crate::paper::PaperSize,
 ) -> Result<PrintOutcome, PrintFailure> {
     let temp = temp_path(target);
     // 目标目录要先在：打印写的是同目录的临时文件。
@@ -153,7 +154,7 @@ pub fn print_document_to_pdf(
         });
     };
     // 期望的文档地址：就绪探测要确认"读到的是这份文档" ✓（比路径最后一段 ✓）。
-    let outcome = print_ready_document(&window, &temp, target, &url);
+    let outcome = print_ready_document(&window, &temp, target, &url, paper);
     // 丢句柄不等于关窗：窗口仍在应用的窗口表里（D7 清理项 ✓）。
     let _ = window.close();
     match outcome {
@@ -182,9 +183,10 @@ pub fn print_html_to_pdf(
     app: &AppHandle,
     html: &str,
     target: &Path,
+    paper: crate::paper::PaperSize,
 ) -> Result<PrintOutcome, PrintFailure> {
     let staged = stage_html(html)?;
-    let result = print_document_to_pdf(app, &staged, target);
+    let result = print_document_to_pdf(app, &staged, target, paper);
     let _ = std::fs::remove_file(&staged);
     result
 }
@@ -234,6 +236,7 @@ fn print_ready_document(
     temp: &Path,
     target: &Path,
     expected_url: &Url,
+    paper: crate::paper::PaperSize,
 ) -> Result<PrintOutcome, PrintError> {
     let (ready, readiness) = wait_ready(window, expected_url);
     if !ready {
@@ -243,7 +246,7 @@ fn print_ready_document(
         });
     }
     let printed =
-        crate::platform::silent_print::print(window, temp).map_err(|reason| PrintError {
+        crate::platform::silent_print::print(window, temp, paper).map_err(|reason| PrintError {
             reason,
             readiness: Box::new(readiness.clone()),
         })?;

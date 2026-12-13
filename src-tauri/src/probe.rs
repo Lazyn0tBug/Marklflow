@@ -264,7 +264,12 @@ fn assemble(app: &tauri::AppHandle, config: &Config, cwd: &Path) -> Result<(), P
             match frozen_sample_path(&config, &cwd) {
                 Some(sample) => {
                     let target = pdf_output_path(&config, &cwd);
-                    match pdf_print::print_document_to_pdf(&handle, &sample, &target) {
+                    match pdf_print::print_document_to_pdf(
+                        &handle,
+                        &sample,
+                        &target,
+                        crate::paper::size_mm("A4").expect("契约里有 A4"),
+                    ) {
                         Ok(outcome) => {
                             tracing::info!(
                                 event = "probe_readiness",

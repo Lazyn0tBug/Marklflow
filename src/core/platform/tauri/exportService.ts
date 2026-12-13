@@ -14,6 +14,7 @@ import {generateMarkdownBundle} from '../../export/markdownBundle';
 import {generateExportHtml} from '../../export/htmlExporter';
 import {exportDocumentToDocx} from '../../export/docxExporter';
 import {selectNativeSave, printNativePdf} from './files';
+import type {PaperSize} from '../../model/paperSizes';
 
 /**
  * 原生根的 PDF 交付：目标由人在原生保存对话框里选 ✓，打印走静默路径 ✓。
@@ -21,15 +22,19 @@ import {selectNativeSave, printNativePdf} from './files';
  * **取消 ⇒ 没有 key ⇒ 什么都不写** ✓；
  * **提交失败 ⇒ 回执不是 saved ⇒ 算失败 ✓**（原文件未动 ✓ ✓）。
  * 目标在 finally 里释放 ✓ —— 成败都撤 ✓ ✓。
+ *
+ * **那张纸一起过去** ✓ ⇒⇒ 原生侧按它设页面尺寸 ✓ ⇒⇒ 产物与预览同一张纸 ✓
+ * ⇒⇒ 契约 `INV-PAPER-2` ✓ ⇒⇒ ⇒④
  */
 export async function deliverPdfNative(
   html: string,
   file: ExportFile,
+  paperSize: PaperSize = 'A4',
 ): Promise<PdfDeliveryReceipt> {
   const target = await selectNativeSave(file.name);
   if (!target) return 'cancelled';
   try {
-    const receipt = await printNativePdf(target.key, html);
+    const receipt = await printNativePdf(target.key, html, paperSize);
     return receipt === 'saved' ? 'saved' : 'failed';
   } catch {
     return 'failed';

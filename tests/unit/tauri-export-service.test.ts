@@ -63,6 +63,19 @@ it('a print that throws is a failure and still releases the grant', async () => 
   expect(release).toHaveBeenCalledOnce();
 });
 
+it('INV-PAPER-2 hands the chosen paper to the native print', async () => {
+  // **那张纸要过去** ⇒⇒ 原生侧才知道该把页面设成多大 ✓ ⇒⇒ ⇒④
+  const release = vi.fn(async () => {});
+  mocks.selectNativeSave.mockResolvedValue(target('k4', release));
+  mocks.printNativePdf.mockResolvedValue('saved');
+  expect(await deliverPdfNative('<html>x</html>', file, 'A3')).toBe('saved');
+  expect(mocks.printNativePdf).toHaveBeenCalledExactlyOnceWith('k4', '<html>x</html>', 'A3');
+  // **没给就是默认那张** ⇒⇒ 旧的调用方照样能打 ✓ ⇒⇒ ⇒④
+  mocks.printNativePdf.mockClear();
+  expect(await deliverPdfNative('<html>x</html>', file)).toBe('saved');
+  expect(mocks.printNativePdf).toHaveBeenCalledExactlyOnceWith('k4', '<html>x</html>', 'A4');
+});
+
 it('the root comes from the configuration and never falls back to the web root', async () => {
   mocks.readRuntimePrefs.mockResolvedValue({exportRoot: 'native', nativePdfAvailable: true});
   expect(await resolveExportRoot()).toMatchObject({root: 'native', nativePdfAvailable: true});

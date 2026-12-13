@@ -8,6 +8,7 @@ import {
   type TargetStatus,
 } from '../../../application/workspace/targetStatus';
 import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '../../model/limits';
+import type {PaperSize} from '../../model/paperSizes';
 /**
  * **选择载荷的形状** ✓ ⇒⇒ 原生给页面的那份 ✓ ⇒⇒ 字段两边要一致 ✓ ⇒⇒ ⇒④
  * ⇒⇒ ⇒④ ⇒⇒ **导出是为了能对账** ⇒⇒ 一份契约 + 两侧各跑一遍 ✓ ⇒⇒ ⇒④
@@ -258,11 +259,15 @@ export async function listenNativeDrop(
  *
  * 回执只有两种 ✓：**提交成功才是 saved** ✓；其余（没提交、报错）都算没成 ✓。
  * 目标由人在原生保存对话框里选 ✓；取消 ⇒ 没有 key ⇒ 什么都不写 ✓。
+ *
+ * **那张纸也过去** ✓ ⇒⇒ 原生侧按它设页面尺寸 ✓ ⇒⇒ 产物与预览同一张纸 ✓
+ * ⇒⇒ 契约 `INV-PAPER-2` ✓ ⇒⇒ ⇒④
  */
 export async function printNativePdf(
   key: string,
   html: string,
+  paperSize?: PaperSize,
 ): Promise<'saved' | 'not-committed'> {
-  const value = await invoke('print_native_pdf', {key, html});
+  const value = await invoke('print_native_pdf', {key, html, paperSize});
   return value === 'saved' ? 'saved' : 'not-committed';
 }
