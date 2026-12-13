@@ -63,7 +63,7 @@ it('keeps one import batch busy and processes the selected files serially', asyn
   expect(order).toEqual(['first.md', 'second.md']);
   expect(service.busy).toBe(false);
 });
-it('reports per-file read failures and continues a mixed batch without opening the failed item', async () => {
+it('INV-IMPORT-1/INV-IMPORT-2 reports per-file read failures and continues a mixed batch without opening the failed item', async () => {
   // **契约 `INV-IMPORT-1`** ⇒⇒ 一项一条结果 ⇒⇒ 批次形状不变 ⇒⇒ ⇒④
   // **契约 `INV-IMPORT-2`** ⇒⇒ 失败的项不进工作区 ⇒⇒ 不建绑定 ⇒⇒ ⇒④
   const {ports, docs} = setup();
@@ -78,7 +78,7 @@ it('reports per-file read failures and continues a mixed batch without opening t
   ]);
   expect(docs.map((doc) => doc.meta.title)).toEqual(['good.md']);
 });
-it('rejects unsupported extensions before reading', async () => {
+it('INV-IMPORT-5 rejects unsupported extensions before reading', async () => {
   // **契约 `INV-IMPORT-5`** ⇒⇒ 不按上限截断 ⇒⇒ 拒掉这一项 ⇒⇒ ⇒④
   const {ports} = setup();
   ports.read = vi.fn();
@@ -110,7 +110,7 @@ it('never opens invalid HTML, invalid source records or corrupt assets', async (
   await service.run([file('bad.html')]);
   expect(docs).toHaveLength(0);
 });
-it('focuses the document an identity is already bound to instead of opening a second one', async () => {
+it('INV-IMPORT-3 focuses the document an identity is already bound to instead of opening a second one', async () => {
   // **契约 `INV-IMPORT-3`** ⇒⇒ 聚焦已有文档时不覆盖它 ⇒⇒ ⇒④
   // **契约 `INV-IMPORT-4`** ⇒⇒ 没采用的句柄都放掉 ⇒⇒ ⇒④
   const {ports, docs, order, released} = setup();
@@ -122,7 +122,7 @@ it('focuses the document an identity is already bound to instead of opening a se
   expect(order).toEqual([]);
   expect(released).toEqual(['same.md']);
 });
-it('says the file changed on disk instead of overwriting the draft quietly', async () => {
+it('INV-IMPORT-6 says the file changed on disk instead of overwriting the draft quietly', async () => {
   // **契约 `INV-IMPORT-6`** ⇒⇒ 磁盘上的文件变了就说变了 ⇒⇒ 不静默覆盖草稿 ⇒⇒ ⇒④
   const {ports, docs, order, released} = setup();
   ports.boundSelection = async () => ({documentId: 'bound-doc', target: 'changed'});
@@ -149,7 +149,7 @@ it('says the file is gone instead of saying it changed', async () => {
   expect(order).toEqual([]);
   expect(released).toEqual(['gone.md']);
 });
-it('releases the grant of an item it could not open, and keeps the one it opened', async () => {
+it('INV-IMPORT-4 releases the grant of an item it could not open, and keeps the one it opened', async () => {
   // **契约 `INV-IMPORT-4`** ⇒⇒ 没采用的句柄都放掉 ⇒⇒ 打开成功的那一项不放 ✓ ⇒⇒ ⇒④
   const {ports, released} = setup();
   ports.read = async (input) => {

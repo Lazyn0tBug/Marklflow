@@ -40,9 +40,11 @@ export function notifyGaps(
   const problems: string[] = [];
   for (const category of notifying) {
     if (!known.includes(category))
-      problems.push(`会通知的「${category}」不在词表里 ⇒⇒ 通知发不出去`);
+      problems.push(`INV-NOTIFY-2：会通知的「${category}」不在词表里 ⇒⇒ 通知发不出去`);
     else if (!withText.has(category))
-      problems.push(`会通知的「${category}」没有可行动的那一句 ⇒⇒ 用户只看到通用那一句`);
+      problems.push(
+        `INV-NOTIFY-1：会通知的「${category}」没有可行动的那一句 ⇒⇒ 用户只看到通用那一句`,
+      );
   }
   return problems;
 }

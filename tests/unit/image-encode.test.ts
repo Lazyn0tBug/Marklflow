@@ -33,7 +33,7 @@ function isPngBytes(value: Uint8Array): boolean {
   );
 }
 
-it('accepts real AVIF bytes and hands back exactly those bytes', async () => {
+it('INV-ART-AVIF-1 accepts real AVIF bytes and hands back exactly those bytes', async () => {
   // **契约 `INV-ART-AVIF-1`** ⇒⇒ 后缀是 .avif 而内容不是 AVIF 即违约 ✓ ⇒⇒ ⇒④
   const sample = bytes(samples.samples.avif.base64);
   expect(isAvifHeader(sample)).toBe(true);
@@ -42,7 +42,7 @@ it('accepts real AVIF bytes and hands back exactly those bytes', async () => {
   expect(new Uint8Array(await accepted.arrayBuffer())).toEqual(sample);
 });
 
-it('refuses bytes that are not AVIF instead of passing them off as AVIF', async () => {
+it('INV-ART-AVIF-2 refuses bytes that are not AVIF instead of passing them off as AVIF', async () => {
   // **契约 `INV-ART-AVIF-2`** ⇒⇒ 编不出来就报错 ⇒⇒ **不退回** ✓ ⇒⇒ ⇒④
   // **这一条正是浏览器静默退回时的样子** ⇒⇒ 实测：Chromium 的
   // `canvas.toBlob(cb, 'image/avif')` 给回的是 `image/png` ⇒⇒ ⇒④

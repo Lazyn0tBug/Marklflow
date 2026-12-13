@@ -90,14 +90,15 @@ for (const path of nativeSources) {
 for (const code of [...nativeCodes].sort()) {
   if (!contractCodes.has(code))
     problems.push(
-      `原生侧发出「${code}」，契约那份没有 ⇒⇒ 页面那边不认得 ⇒⇒ 把它加进 docs/contracts/native-failures.json`,
+      `INV-NATIVE-1：原生侧发出「${code}」，契约那份没有 ⇒⇒ 页面那边不认得 ⇒⇒ 把它加进 docs/contracts/native-failures.json`,
     );
 }
 
 // **契约那份** ⊆ **页面的词表** ✓ ⇒⇒ ⇒④
 const known = new Set<string>(MESSAGE_CATEGORIES);
 for (const code of contract.codes) {
-  if (!known.has(code)) problems.push(`契约里的「${code}」页面的词表没有 ⇒⇒ 用户只看到通用那一句`);
+  if (!known.has(code))
+    problems.push(`INV-NATIVE-1：契约里的「${code}」页面的词表没有 ⇒⇒ 用户只看到通用那一句`);
 }
 
 if (problems.length > 0) {

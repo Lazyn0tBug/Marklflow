@@ -26,7 +26,7 @@ const ids = new Map([
   ['a', 'A'],
 ]);
 
-it('lets only the listed URL shapes through', () => {
+it('INV-HTML-1 lets only the listed URL shapes through', () => {
   // **契约 `INV-HTML-1`** ⇒⇒ 放行的那几种 ✓ ⇒⇒ ⇒④
   for (const value of [
     '#frag',
@@ -61,7 +61,7 @@ it('lets only the listed URL shapes through', () => {
   expect(safeUrl('mailto:a@b.test', true)).toBe(false);
 });
 
-it('keeps only the whitelisted style declarations', () => {
+it('INV-HTML-2 keeps only the whitelisted style declarations', () => {
   // **契约 `INV-HTML-2`** ⇒⇒ 白名单里的留着 ✓ ⇒⇒ ⇒④
   expect(cleanStyle('text-align:right')).toBe('text-align:right');
   expect(cleanStyle('display:flex')).toBe('display:flex');
@@ -79,7 +79,7 @@ it('keeps only the whitelisted style declarations', () => {
   expect(cleanStyle('nonsense')).toBe('');
 });
 
-it('takes only HEX and RGB as a color', () => {
+it('INV-HTML-3 takes only HEX and RGB as a color', () => {
   // **契约 `INV-HTML-3`** ⇒⇒ 认得的两种 ✓ ⇒⇒ ⇒④
   expect(documentColor('#0d9488')).toBe('#0d9488');
   expect(documentColor('#abc')).toBe('#abc');
@@ -95,7 +95,7 @@ it('takes only HEX and RGB as a color', () => {
     expect(() => documentColor(value)).toThrow();
 });
 
-it('rewrites fragment references to the new ids', () => {
+it('INV-HTML-4 rewrites fragment references to the new ids', () => {
   // **契约 `INV-HTML-4`** ⇒⇒ 认得出的改了 ✓ ⇒⇒ ⇒④
   expect(rewriteFragments('#old', ids, 'href')).toBe('#new');
   expect(rewriteFragments('#old', ids, 'xlink:href')).toBe('#new');
@@ -112,7 +112,7 @@ it('rewrites fragment references to the new ids', () => {
   expect(rewriteFragments('url("https://x")', ids, 'fill')).toBe('url("https://x")');
 });
 
-it('leaves semantics, formulas and shapes behind and nothing else', () => {
+it('INV-HTML-5 leaves semantics, formulas and shapes behind and nothing else', () => {
   // **契约 `INV-HTML-5`** ⇒⇒ 这一层跑的是**真的净化器** ✓ ⇒⇒ ⇒④
   const html = sanitizeDocumentHtml(
     '<figure><figcaption>说明</figcaption></figure>' +

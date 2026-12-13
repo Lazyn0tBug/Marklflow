@@ -22,7 +22,7 @@ async function artifactOf() {
   return {doc, artifact: await prepareExportContent(doc, {mathMode: 'svg'})};
 }
 
-it('is a complete HTML document with the text inside', async () => {
+it('INV-ART-HTML-1/INV-ART-HTML-4 is a complete HTML document with the text inside', async () => {
   const {artifact} = await artifactOf();
   const html = await generateExportHtml(artifact);
   // **契约 `INV-ART-HTML-1`** ⇒⇒ 是完整的 HTML 文档 ⇒⇒ doctype ✓ lang ✓ charset ✓ title ✓ ⇒⇒ ⇒④
@@ -39,7 +39,7 @@ it('is a complete HTML document with the text inside', async () => {
     expect(article?.textContent, '产物里没有「' + text + '」').toContain(text);
 });
 
-it('carries the source payload only when it is asked for', async () => {
+it('INV-ART-HTML-2/INV-ART-HTML-3 carries the source payload only when it is asked for', async () => {
   const {doc, artifact} = await artifactOf();
   // **契约 `INV-ART-HTML-3`** ⇒⇒ 轻量那份**不带**源载荷 ⇒⇒ ⇒④
   const plain = await generateExportHtml(artifact);

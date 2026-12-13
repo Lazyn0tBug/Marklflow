@@ -32,7 +32,7 @@ interface CaptureReport {
   };
 }
 
-test('the capture layer gives inked pages of the page size, and the assembly layer packs them', async ({
+test('INV-PAGE-2 the capture layer gives inked pages of the page size, and the assembly layer packs them', async ({
   page,
 }) => {
   await page.goto('http://127.0.0.1:4176/tests/fixtures/architecture/image-capture-probe.html');

@@ -13,7 +13,7 @@ import {selectedSchema} from '../../src/core/platform/tauri/files';
  * ⇒⇒ ⇒④ ⇒⇒ 出处：`docs/contracts/selection-payload.json` ✓ ⇒⇒ ⇒④
  */
 
-it('the application side parses exactly the fields the contract lists', () => {
+it('INV-SELECT-1 the application side parses exactly the fields the contract lists', () => {
   // **契约 `INV-SELECT-1`** ⇒⇒ 字段两边一致 ⇒⇒ ⇒④
   const shape = selectedSchema.shape as Record<string, unknown>;
   expect(Object.keys(shape).sort()).toEqual([...contract.fields].sort());

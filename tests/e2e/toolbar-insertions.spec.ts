@@ -13,7 +13,9 @@ import contract from '../../docs/contracts/toolbar-insertions.json' with {type: 
  * **出处**：`docs/contracts/toolbar-insertions.json` ✓ ⇒⇒ ⇒④
  */
 
-test('every toolbar insertion puts exactly the fragment the contract lists', async ({page}) => {
+test('INV-TB-1 every toolbar insertion puts exactly the fragment the contract lists', async ({
+  page,
+}) => {
   const failures: string[] = [];
   // **一次进入，逐个清空** ⇒⇒ 每次重载要好几秒 ⇒⇒ 十几轮就超了时限 ⇒⇒ ⇒④
   await page.goto('/');

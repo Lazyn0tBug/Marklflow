@@ -168,7 +168,7 @@ it('saves exact Markdown and resource bundles without preparing rendered HTML', 
     {allowRemoteAssets: false},
   );
 });
-it('routes all content formats from the single HTML contract and reports only browser handoff for PDF', async () => {
+it('INV-ART-PDF-1 routes all content formats from the single HTML contract and reports only browser handoff for PDF', async () => {
   const {ports, service} = setup();
   await service.run(input('reading-html'));
   expect(ports.generateHtml).toHaveBeenCalledWith(
@@ -196,7 +196,7 @@ it('routes all content formats from the single HTML contract and reports only br
     'A4',
   );
 });
-it('reports the PDF receipt from the platform and never turns a failure into a success', async () => {
+it('INV-ART-PDF-2 reports the PDF receipt from the platform and never turns a failure into a success', async () => {
   // 四个回执各自落到自己的状态 ✓：取消不是完成 ✓，失败不是完成 ✓，**交出去也不是完成** ✓ ⇒⇒ ⇒④
   // ⇒⇒ ⇒④ 浏览器判不出打印还是取消 ⇒⇒ 那种只能说"交出去了" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
   for (const [receipt, status] of [
@@ -209,6 +209,14 @@ it('reports the PDF receipt from the platform and never turns a failure into a s
     vi.mocked(ports.deliverPdf).mockResolvedValue(receipt);
     expect(await service.run(input('print-pdf'))).toMatchObject({status});
   }
+  // **桌面根分得清取消** ⇒⇒ 那句话就是那一句 ⇒⇒ 不含糊 ✓ ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 取消**不是**"已保存" ⇒⇒ ⇒④
+  const {ports, service} = setup();
+  vi.mocked(ports.deliverPdf).mockResolvedValue('cancelled');
+  const cancelled = await service.run(input('print-pdf'));
+  expect(cancelled.status).toBe('cancelled');
+  expect(cancelled.status !== 'busy' && cancelled.message).toContain('已取消保存');
+  expect(cancelled.status !== 'busy' && cancelled.message).not.toContain('已保存');
 });
 it('releases busy on preparation/generation/download/handoff failure without retry', async () => {
   for (const which of ['prepare', 'generateHtml', 'download', 'deliverPdf'] as const) {

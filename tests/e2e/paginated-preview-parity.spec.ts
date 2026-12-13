@@ -22,7 +22,7 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-test('the previewed page and the exported image are the same sheet of paper', async ({
+test('INV-PAGE-5 the previewed page and the exported image are the same sheet of paper', async ({
   page,
 }, info) => {
   await page.goto('/');

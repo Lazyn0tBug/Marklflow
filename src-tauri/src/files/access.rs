@@ -451,7 +451,7 @@ mod tests {
     /// **出处**：`docs/contracts/selection-payload.json` ✓ ⇒⇒ ⇒④
     /// ⇒⇒ 契约 `INV-SELECT-1` ✓ ⇒⇒ ⇒④
     #[test]
-    fn the_selection_payload_matches_the_shared_contract() {
+    fn inv_select_1_the_selection_payload_matches_the_shared_contract() {
         let contract: serde_json::Value = serde_json::from_str(include_str!(
             "../../../docs/contracts/selection-payload.json"
         ))

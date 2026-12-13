@@ -65,7 +65,7 @@ mod tests {
     }
 
     #[test]
-    fn encodes_png_bytes_into_avif_bytes() {
+    fn inv_art_avif_1_encodes_png_bytes_into_avif_bytes() {
         let avif = encode_avif_bytes(&png_bytes(), 80).expect("编 AVIF");
         // **AVIF 文件的头** ⇒⇒ `ftyp` 盒 ✓ ⇒⇒ 品牌是 `avif` ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ 契约 `INV-ART-AVIF-1` ✓ ⇒⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒⇒
@@ -80,7 +80,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_bytes_that_are_not_a_png() {
+    fn inv_art_avif_2_refuses_bytes_that_are_not_a_png() {
         // **不是 PNG 就报错** ⇒⇒ **不退回** ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ 契约 `INV-ART-AVIF-2` ✓ ⇒⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒⇒
         assert!(encode_avif_bytes(b"not a png", 80).is_err());

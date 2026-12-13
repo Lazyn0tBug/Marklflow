@@ -27,7 +27,7 @@ const schema = z.object({
   secure: z.boolean(),
 });
 for (const environment of ['development', 'built', 'http'] as const)
-  test(`Paged.js returns complete mapped A4 artifacts and cleans shared DOM in ${environment}`, async ({
+  test(`INV-PAGE-1/INV-PAGE-3/INV-PAGE-4 Paged.js returns complete mapped A4 artifacts and cleans shared DOM in ${environment}`, async ({
     page,
   }, testInfo) => {
     if (environment === 'http')

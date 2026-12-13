@@ -3,7 +3,7 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import JSZip from 'jszip';
 import corpus from '../fixtures/export-source/markdown-corpus.json' with {type: 'json'};
-test('exports a resource ZIP through the common modal with portable source and verified bytes', async ({
+test('INV-ART-MDB-1/INV-ART-MDB-2 exports a resource ZIP through the common modal with portable source and verified bytes', async ({
   page,
 }, info) => {
   const data =

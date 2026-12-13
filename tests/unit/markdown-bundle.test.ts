@@ -24,7 +24,7 @@ it('rewrites inline, reference and HTML images while preserving unrelated source
   expect(result).toContain('`/image.png`');
   expect(result.startsWith('\ufeff')).toBe(true);
 });
-it('leaves exact Markdown untouched when no asset references need rewriting', () => {
+it('INV-ART-MD-1 leaves exact Markdown untouched when no asset references need rewriting', () => {
   // **契约 `INV-ART-MD-1`** ⇒⇒ 源文**逐字** ⇒⇒ 行尾、空白都不改 ✓ ⇒⇒ ⇒④
   const source = '# Source\r\n\n![missing](other.png)\n';
   expect(bundleMarkdown(source, [])).toBe(source);

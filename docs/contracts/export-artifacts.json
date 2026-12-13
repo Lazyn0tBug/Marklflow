@@ -139,6 +139,7 @@
       "text": "**桌面根**：只有目标文件真的提交了才报「已保存 PDF 文件」⇒⇒ 用户取消选择目标报「已取消保存」⇒⇒ 失败报失败且**原文件未动** ⇒⇒",
       "checkedBy": [
         "src-tauri/src/files/pdf.rs",
+        "tests/unit/export-service.test.ts",
         "docs/acceptance/ex-w0-native-manual-checklist-2026-11-01.md"
       ]
     },

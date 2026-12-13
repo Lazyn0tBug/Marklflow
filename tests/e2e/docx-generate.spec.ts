@@ -25,7 +25,9 @@ interface DocxReport {
   issues: {nodeId: string; adaptation: string; message: string}[];
 }
 
-test('the DOCX generation layer yields an OOXML package with the text inside', async ({page}) => {
+test('INV-ART-DOCX-1/INV-ART-DOCX-2/INV-ART-DOCX-3 the DOCX generation layer yields an OOXML package with the text inside', async ({
+  page,
+}) => {
   await page.goto('http://127.0.0.1:4176/tests/fixtures/architecture/docx-generate-probe.html');
   const output = page.locator('[data-state]');
   await expect(output).toHaveAttribute('data-state', 'ready', {timeout: 40000});

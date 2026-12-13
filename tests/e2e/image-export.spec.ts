@@ -118,7 +118,7 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-test('exports the whole document as one PNG through the common workbench entry', async ({
+test('INV-ART-PNG-1 exports the whole document as one PNG through the common workbench entry', async ({
   page,
 }, info) => {
   await page.goto('/');
@@ -142,7 +142,9 @@ test('exports the whole document as one PNG through the common workbench entry',
   expect(measured.inkBox.maxX).toBeLessThanOrEqual(measured.width - 40);
 });
 
-test('exports one PNG per page in a ZIP with page-ordered names', async ({page}, info) => {
+test('INV-ART-ZIP-1/INV-ART-ZIP-2 exports one PNG per page in a ZIP with page-ordered names', async ({
+  page,
+}, info) => {
   await page.goto('/');
   await page.locator('textarea').fill('# IMAGE_PAGES\n\n' + '中文正文。\n\n'.repeat(400));
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
