@@ -105,17 +105,21 @@
     {
       "id": "INV-ART-PNG-1",
       "text": "PNG 字节以魔数开头（89 50 4E 47 0D 0A 1A 0A）⇒⇒ 后缀是 .png 而内容不是 PNG 即违约",
-      "checkedBy": ["tests/e2e/image-export.spec.ts"]
+      "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/image-capture.spec.ts"]
     },
     {
       "id": "INV-ART-ZIP-1",
       "text": "ZIP 字节以本地文件头开头（PK 03 04）⇒⇒ 打包类产物能被 ZIP 解包器打开",
-      "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/markdown-bundle.spec.ts"]
+      "checkedBy": [
+        "tests/e2e/image-export.spec.ts",
+        "tests/e2e/markdown-bundle.spec.ts",
+        "tests/e2e/image-capture.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-ZIP-2",
       "text": "分页图的 ZIP 条目名是 <基名>_<三位页号>.<扩展名> ⇒⇒ 序号从 1 起 ⇒⇒ 与产物同源",
-      "checkedBy": ["tests/e2e/image-export.spec.ts"]
+      "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/image-capture.spec.ts"]
     },
     {
       "id": "INV-ART-AVIF-1",

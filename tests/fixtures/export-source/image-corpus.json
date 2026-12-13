@@ -1,0 +1,10 @@
+{
+  "markdown": "# 图样本\n\n正文一段，含 **粗体** 与 `行内代码`。\n\n第一行  \n第二行\n\n| 列一 | 列二 |\n| --- | --- |\n| 甲 | 乙 |\n\n![红块](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAK0lEQVR4nO3OIQEAAAwEoetfeovxBoGnq1tKQEBAQEBAQEBAQEBAQEBgHXhUDfhqRFDd3gAAAABJRU5ErkJggg==)\n\n- 列表项一\n- 列表项二\n",
+  "asset": {
+    "mime": "image/png",
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAK0lEQVR4nO3OIQEAAAwEoetfeovxBoGnq1tKQEBAQEBAQEBAQEBAQEBgHXhUDfhqRFDd3gAAAABJRU5ErkJggg==",
+    "red": [255, 0, 0],
+    "size": [32, 32]
+  },
+  "note": "同一份样本 ⇒⇒ 层用例（捕获层 / 组装层）与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒ ⇒④"
+}
