@@ -1,8 +1,16 @@
 import {it, expect, vi} from 'vitest';
 import {act, createElement} from 'react';
 import {createRoot} from 'react-dom/client';
-const state = vi.hoisted(() => ({prepare: vi.fn()}));
+const state = vi.hoisted(() => ({
+  prepare: vi.fn(),
+  generateDocx: vi.fn(async () => new Blob(['docx'])),
+}));
 vi.mock('../../src/core/export/exportContent', () => ({prepareExportContent: state.prepare}));
+// **DOCX 的字节不归这条用例管** ⇒⇒ 真去生成要 DOM 与压缩器 ⇒⇒ jsdom 里不成 ⇒⇒ 打桩 ✓ ⇒⇒
+vi.mock('../../src/core/export/docxExporter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/core/export/docxExporter')>();
+  return {...actual, exportDocumentToDocx: state.generateDocx};
+});
 import {ExportModal} from '../../src/components/export/ExportModal';
 import {diagnosticTrace} from '../../src/core/platform/web/diagnostics';
 import {webExportService} from '../../src/core/platform/web/exportService';
@@ -20,7 +28,7 @@ async function settle(predicate: () => boolean): Promise<void> {
     if (predicate()) return;
     await new Promise((resolve) => setTimeout(resolve, 1));
   }
-  throw new Error('条件没有在期限内成立');
+  throw new Error('条件没有在期限内成立\n' + diagnosticTrace());
 }
 
 it('does not leave export busy if the dialog unmounts before preparation asks for confirmation', async () => {
@@ -160,13 +168,25 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
 /**
  * **DOCX 的同意在选格式时就摆出来** ⇒⇒ 勾上之后第一次点击就是最后一次 ⇒⇒ ⇒④
  * ⇒⇒ 出处：设计 §4.5.4；`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 ⇒⇒ ⇒④
+ *
+ * **公式宿主要给足三样** ⇒⇒ 语义（`.mf-math-semantics math` ✓）、图像后备（`<svg>` ✓）、
+ * ⇒⇒ 源式（`data-mf-tex` ✓）⇒⇒ ⇒④
+ * ⇒⇒ 少一样就是**不支持** ⇒⇒ 导出被挡 ⇒⇒ 同意框压根不出现 ⇒⇒ 用例测不到它要测的那件事 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ 这里给的是**降级但能导出**那一种（求和没有原生对应 ⇒⇒ 转成图片 ✓）⇒⇒ ⇒④
  */
-const oneFormula =
-  '<span data-mf-math-id="math-0"><svg xmlns="http://www.w3.org/2000/svg"></svg></span>';
-const twoFormulas =
-  oneFormula +
-  '<span data-mf-math-id="math-1"><svg xmlns="http://www.w3.org/2000/svg"></svg></span>';
-async function openOnWord(doc: ReturnType<typeof createNewDocument>) {
+function formulaHost(id: string, tex: string, line: string): string {
+  return (
+    `<div data-line="${line}"><span data-mf-math-id="${id}" data-mf-tex="${tex}">` +
+    '<svg xmlns="http://www.w3.org/2000/svg"></svg>' +
+    '<span class="mf-math-semantics" hidden>' +
+    '<math xmlns="http://www.w3.org/1998/Math/MathML"><munderover><mo>∑</mo>' +
+    '<mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover></math>' +
+    '</span></span></div>'
+  );
+}
+const oneFormula = formulaHost('math-0', '\\sum_{i=1}^{n} i', '1');
+const twoFormulas = oneFormula + formulaHost('math-1', '\\prod_{i=1}^{n} i', '2');
+async function openOn(doc: ReturnType<typeof createNewDocument>, target: string) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const host = document.createElement('div');
   document.body.append(host);
@@ -187,7 +207,7 @@ async function openOnWord(doc: ReturnType<typeof createNewDocument>) {
     );
   });
   await act(async () => {
-    radio('Word 原生文档').click();
+    radio(target).click();
   });
   const close = async () => {
     await act(async () => root.unmount());
@@ -196,6 +216,7 @@ async function openOnWord(doc: ReturnType<typeof createNewDocument>) {
   };
   return {button, consent, close};
 }
+const openOnWord = (doc: ReturnType<typeof createNewDocument>) => openOn(doc, 'Word 原生文档');
 
 it('shows DOCX consent as soon as Word is chosen and exports on the first click', async () => {
   const doc = createNewDocument('Preconsent');
