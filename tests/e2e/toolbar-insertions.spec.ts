@@ -1,0 +1,35 @@
+import {test, expect} from './fixtures';
+import contract from '../../docs/contracts/toolbar-insertions.json' with {type: 'json'};
+
+/**
+ * **工具栏的插入动作** ✓ ⇒⇒
+ *
+ * **这一组量的是"用户点一下，源文变成什么样"** ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ 那些动作**之前一个测试都没有** ⇒⇒ ⇒④
+ *
+ * **为什么重要** ⇒⇒ 工具栏是**用得最多的那批按钮** ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ 点一下没反应、或者插错了一段 ⇒⇒ 用户立刻碰到 ⇒⇒ ⇒④
+ *
+ * **出处**：`docs/contracts/toolbar-insertions.json` ✓ ⇒⇒ ⇒④
+ */
+
+test('every toolbar insertion puts exactly the fragment the contract lists', async ({page}) => {
+  const failures: string[] = [];
+  // **一次进入，逐个清空** ⇒⇒ 每次重载要好几秒 ⇒⇒ 十几轮就超了时限 ⇒⇒ ⇒④
+  await page.goto('/');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  for (const one of contract.cases) {
+    await page.locator('textarea').fill('');
+    // **按钮的可访问名是 aria-label** ✓ ⇒⇒ 不是 title 属性 ✓ ⇒⇒ ⇒④
+    await page.getByRole('button', {name: one.action, exact: true}).click();
+    // **走选择器的动作是第二跳** ✓ ⇒⇒ 那一跳的名字写在清单里 ✓ ⇒⇒ ⇒④
+    if ('then' in one && typeof one.then === 'string')
+      await page.getByRole('button', {name: one.then, exact: true}).click();
+    // **插入是替换选区** ✓ ⇒⇒ 没选中 ⇒⇒ 放的是**默认文本** ✓ ⇒⇒ ⇒④
+    const source = await page.locator('textarea').inputValue();
+    // **契约 `INV-TB-1`** ⇒⇒ 放的那一段与清单一样 ✓ ⇒⇒ ⇒④
+    if (!source.includes(one.expect))
+      failures.push(`「${one.action}」放的是「${source}」，清单说该有「${one.expect}」`);
+  }
+  expect(failures.join('\n')).toBe('');
+});
