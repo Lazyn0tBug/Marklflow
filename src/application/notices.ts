@@ -54,6 +54,12 @@ const NOTIFYING: ReadonlySet<MessageCategory> = new Set<MessageCategory>([
   'export-blocked',
   'export-page-limit',
   'export-avif-unsupported',
+  // **捕获没成也有话说** ⇒⇒ 用户得知道这次为什么没成 ⇒⇒ ⇒④
+  // ⇒⇒ 不在这张表里 ⇒⇒ 通知面就不发 ⇒⇒ 用户只看到"没成"却不知道为什么 ⇒⇒ ⇒④
+  'export-image-rejected',
+  'export-image-blank',
+  'export-image-pagination-timeout',
+  'export-image-canvas-unavailable',
   'save-failed',
   'storage-write-failed',
 ]);

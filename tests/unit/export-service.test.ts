@@ -7,7 +7,11 @@ import {
 } from '../../src/application/exports/exportService';
 import type {ExportFile} from '../../src/application/exports/exportFile';
 import type {OutputIssue} from '../../src/core/model/exportDiagnostics';
-import {AvifUnsupportedError, ImagePageLimitError} from '../../src/core/model/exportErrors';
+import {
+  AvifUnsupportedError,
+  ImageCaptureError,
+  ImagePageLimitError,
+} from '../../src/core/model/exportErrors';
 import {htmlArtifact} from './export-fixtures';
 import {request} from './task-fixtures';
 function setup() {
@@ -106,6 +110,28 @@ it('turns the two image refusals into a blocked answer with an actionable line',
   expect(unsupported.status).toBe('blocked');
   expect(unsupported.status === 'blocked' && unsupported.message).toContain('AVIF');
   expect(unsupported.status === 'blocked' && unsupported.message).toContain('PNG');
+  expect(ports.download).not.toHaveBeenCalled();
+});
+it('gives each capture failure its own machine code', async () => {
+  // **捕获没成有四种** ⇒ ⇒ 各给各的码 ⇒ ⇒ 日志里分得开 ⇒ ⇒ ⇒⇒
+  // ⇒ ⇒ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒ ⇒ ⇒⇒
+  const {ports, service} = setup();
+  const cases = [
+    {reason: 'rejected', category: 'export-image-rejected', status: 'failed'},
+    {reason: 'blank', category: 'export-image-blank', status: 'blocked'},
+    {reason: 'pagination-timeout', category: 'export-image-pagination-timeout', status: 'blocked'},
+    {
+      reason: 'canvas-unavailable',
+      category: 'export-image-canvas-unavailable',
+      status: 'failed',
+    },
+  ] as const;
+  for (const one of cases) {
+    vi.mocked(ports.generateImage).mockRejectedValueOnce(new ImageCaptureError(one.reason));
+    const result = await service.run(input('image-png'));
+    expect(result.status, one.reason).toBe(one.status);
+    expect(result.status !== 'busy' && result.category, one.reason).toBe(one.category);
+  }
   expect(ports.download).not.toHaveBeenCalled();
 });
 it('saves exact Markdown and resource bundles without preparing rendered HTML', async () => {

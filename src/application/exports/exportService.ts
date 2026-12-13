@@ -1,7 +1,12 @@
 import type {DocumentRecord} from '../../core/model/document';
 import type {ExportHtmlArtifact} from '../../core/model/exportHtml';
 import type {OutputIssue} from '../../core/model/exportDiagnostics';
-import {AvifUnsupportedError, ImagePageLimitError} from '../../core/model/exportErrors';
+import {
+  AvifUnsupportedError,
+  ImageCaptureError,
+  ImagePageLimitError,
+} from '../../core/model/exportErrors';
+import type {ImageCaptureFailure} from '../../core/model/exportErrors';
 import {documentSchema} from '../../core/model/documentSchema';
 import {
   exportFile,
@@ -88,6 +93,40 @@ export interface ExportPorts {
 export interface ExportReview {
   confirmDocx(issues: readonly OutputIssue[], sourceLabel: string): Promise<boolean>;
 }
+
+/**
+ * **捕获没成的四种** ⇒⇒ 各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒ ⇒④
+ *
+ * **分"能不能改条件"** ⇒⇒ 能 ⇒⇒ 那是**被挡住**（换个条件能成 ✓）⇒⇒ ⇒④
+ * ⇒⇒ 不能 ⇒⇒ 那是**这次没成** ⇒⇒ ⇒④
+ *
+ * **出处**：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒ ⇒④
+ */
+const IMAGE_CAPTURE_FAILURES: Record<
+  ImageCaptureFailure,
+  {category: MessageCategory; message: string; blocked: boolean}
+> = {
+  rejected: {
+    category: 'export-image-rejected',
+    message: '导出图失败：这份内容无法转成图片',
+    blocked: false,
+  },
+  blank: {
+    category: 'export-image-blank',
+    message: '导出图失败：这一页在图里是空的，请改用 PDF 导出',
+    blocked: true,
+  },
+  'pagination-timeout': {
+    category: 'export-image-pagination-timeout',
+    message: '导出图失败：页面分页未完成，请稍后再试或改用 PDF 导出',
+    blocked: true,
+  },
+  'canvas-unavailable': {
+    category: 'export-image-canvas-unavailable',
+    message: '导出图失败：浏览器没有可用的画布',
+    blocked: false,
+  },
+};
 export type ExportResult =
   | {status: 'busy'}
   | {
@@ -262,6 +301,16 @@ export class ExportService {
                 undefined,
                 'export-avif-unsupported',
               );
+            if (error instanceof ImageCaptureError) {
+              // **捕获没成** ⇒⇒ 四种各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒ ⇒④
+              const failure = IMAGE_CAPTURE_FAILURES[error.reason];
+              return result(
+                failure.blocked ? 'blocked' : 'failed',
+                failure.message,
+                undefined,
+                failure.category,
+              );
+            }
             throw error;
           }
         }

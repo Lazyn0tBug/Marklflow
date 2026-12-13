@@ -168,6 +168,11 @@ web_error_categories! {
     // **两种"被挡住"各给各的码** ✓ ⇒⇒ 分得开才查得出是哪一种 ✓ ⇒⇒ ⇒⇒
     ExportPageLimit => "export-page-limit",
     ExportAvifUnsupported => "export-avif-unsupported",
+    // **捕获没成的四种** ✓ ⇒⇒ 各给各的码 ✓ ⇒⇒ 分得开才查得出是哪一种 ✓ ⇒⇒ ⇒④
+    ExportImageRejected => "export-image-rejected",
+    ExportImageBlank => "export-image-blank",
+    ExportImagePaginationTimeout => "export-image-pagination-timeout",
+    ExportImageCanvasUnavailable => "export-image-canvas-unavailable",
     SaveFailed => "save-failed",
     StorageCorrupted => "storage-corrupted",
     StorageUnreadable => "storage-unreadable",

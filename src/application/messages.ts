@@ -79,6 +79,11 @@ const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
   'export-blocked': '这个产物在此平台无法导出',
   'export-page-limit': '超过五页上限，请改用分页图',
   'export-avif-unsupported': '此环境编不出 AVIF，请改选 PNG',
+  // **捕获没成的四种** ✓ ⇒⇒ 各说各的 ✓ ⇒⇒ 用户看得出下一步 ⇒⇒ ⇒④
+  'export-image-rejected': '导出图失败，这份内容无法转成图片',
+  'export-image-blank': '导出图失败，这一页在图里是空的，请改用 PDF 导出',
+  'export-image-pagination-timeout': '导出图失败，页面分页未完成，请稍后再试',
+  'export-image-canvas-unavailable': '导出图失败，浏览器没有可用的画布',
   'save-failed': '保存失败，内容仍在工作区',
   'storage-corrupted': '部分记录已损坏，原始数据已保留',
   'storage-unreadable': '存储读不出来，原始数据未改写',

@@ -500,7 +500,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const trace = diagnosticTrace();
       if (result.status === 'failed')
         await reportFailure({
-          category: 'export-failed',
+          // **更细的那个码** ✓ ⇒⇒ "没成"也有几种 ⇒⇒ 日志里分得开 ✓ ⇒⇒ ⇒④
+          category: result.category ?? 'export-failed',
           message: result.message,
           detail: result.message + '\n' + trace,
           ...(call.callId === undefined ? {} : {callId: call.callId}),
@@ -654,7 +655,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     ))}
                   </ul>
                   {docxBlocked && (
-                    <p role="alert">存在不支持的内容，请修改后再导出；勾选降级确认不会绕过此限制。</p>
+                    <p role="alert">
+                      存在不支持的内容，请修改后再导出；勾选降级确认不会绕过此限制。
+                    </p>
                   )}
                   <details>
                     <summary className="cursor-pointer underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-ink">
@@ -664,7 +667,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       {docxIssues.map((issue, index) => (
                         <li key={index}>
                           {issue.nodeId}：{issue.message}
-                          {issue.detail && <span className="ml-1 opacity-70">（{issue.detail}）</span>}
+                          {issue.detail && (
+                            <span className="ml-1 opacity-70">（{issue.detail}）</span>
+                          )}
                         </li>
                       ))}
                     </ul>

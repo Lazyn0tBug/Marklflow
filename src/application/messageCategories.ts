@@ -50,6 +50,11 @@ export const MESSAGE_CATEGORIES = [
   // ⇒⇒ "超过上限、换个目标就能成" ⇒⇒ 与"这个环境根本编不出"是两回事 ✓ ⇒⇒ ⇒⇒
   'export-page-limit',
   'export-avif-unsupported',
+  // **捕获没成的四种** ✓ ⇒⇒ 各给各的码 ⇒⇒ 日志里分得开是哪一种 ✓ ⇒⇒ ⇒④
+  'export-image-rejected',
+  'export-image-blank',
+  'export-image-pagination-timeout',
+  'export-image-canvas-unavailable',
   'save-failed',
   'storage-corrupted',
   'storage-unreadable',
