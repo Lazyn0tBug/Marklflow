@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scope": "原生给页面的选择载荷 ⇒⇒ 字段两边一致 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "只管**选择载荷的字段** ⇒⇒ 那份载荷是打开与导入那条路的入口 ✓ ⇒⇒ ⇒④ 授权、路径与写回在本地文档支持那份里 ⇒⇒ ⇒④",
+  "fields": ["key", "name", "size", "reference"],
+  "requirements": [
+    {
+      "id": "INV-SELECT-1",
+      "text": "**选择载荷的字段两边一致** ⇒⇒ key / name / size / reference ⇒⇒ ⇒④ 页面侧是**严格解析** ⇒⇒ ⇒④ ⇒⇒ 原生那边多一个字段 ⇒⇒ **整条载荷被拒** ⇒⇒ 导入在真机上坏掉 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/selection-payload.test.ts", "src-tauri/src/files/access.rs"]
+    }
+  ]
+}

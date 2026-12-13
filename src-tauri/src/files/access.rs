@@ -443,6 +443,44 @@ mod tests {
     use super::super::io::read_content;
     use super::*;
 
+    /// **选择载荷的字段两边一致** ✓ ⇒⇒ 跨语言一份事实 ⇒⇒ 两侧各跑一遍 ⇒⇒ ⇒④
+    ///
+    /// **为什么这条要紧** ⇒⇒ 页面侧是 **严格解析** ⇒⇒ 原生这边多一个字段
+    /// ⇒⇒ 页面**整条拒收** ⇒⇒ 导入在真机上坏掉 ⇒⇒ 而那不会在编译期发现 ⇒⇒ ⇒④
+    ///
+    /// **出处**：`docs/contracts/selection-payload.json` ✓ ⇒⇒ ⇒④
+    /// ⇒⇒ 契约 `INV-SELECT-1` ✓ ⇒⇒ ⇒④
+    #[test]
+    fn the_selection_payload_matches_the_shared_contract() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/contracts/selection-payload.json"
+        ))
+        .expect("读契约");
+        let expected: Vec<&str> = contract["fields"]
+            .as_array()
+            .expect("字段那一份")
+            .iter()
+            .map(|field| field.as_str().expect("字段名"))
+            .collect();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("chosen.md");
+        std::fs::write(&path, b"source").unwrap();
+        let access = FileAccess::default();
+        let selected = access.grant(path, true).expect("签发授权");
+        let value = serde_json::to_value(&selected).expect("序列化");
+        let actual: Vec<String> = value
+            .as_object()
+            .expect("载荷是一个对象")
+            .keys()
+            .cloned()
+            .collect();
+        let mut expected_sorted = expected.clone();
+        expected_sorted.sort();
+        let mut actual_sorted = actual.clone();
+        actual_sorted.sort();
+        assert_eq!(actual_sorted, expected_sorted, "选择载荷的字段两边对不上");
+    }
+
     /// **写回目标的五种状态** ✓ ⇒⇒ 跨语言一份事实 ⇒⇒ 两侧各跑一遍 ⇒⇒ ⇒④
     ///
     /// **为什么要有这道对账** ⇒⇒ 那是**三份手抄的同一件事**（Rust 枚举 ✓、应用侧的类型 ✓、

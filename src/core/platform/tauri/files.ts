@@ -8,7 +8,12 @@ import {
   type TargetStatus,
 } from '../../../application/workspace/targetStatus';
 import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '../../model/limits';
-const selectedSchema = z
+/**
+ * **选择载荷的形状** ✓ ⇒⇒ 原生给页面的那份 ✓ ⇒⇒ 字段两边要一致 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ **导出是为了能对账** ⇒⇒ 一份契约 + 两侧各跑一遍 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ 出处：`docs/contracts/selection-payload.json` ✓ ⇒⇒ ⇒④
+ */
+export const selectedSchema = z
   .object({
     key: z.string().uuid(),
     name: z.string().min(1),
