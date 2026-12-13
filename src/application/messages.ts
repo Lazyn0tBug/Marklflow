@@ -57,7 +57,11 @@ export type MessageText = string | ((params: MessageParams) => string);
  * 内部状态不可用、路径或名字不可用）**不是用户造成的** ⇒ ⇒ 用户看一句通用失败即可 ✓，
  * 机器码仍留在报告里给日志与诊断 ✓。
  */
-const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
+/**
+ * **类别 → 用户可见的文案** ✓ ⇒⇒ 导出是为了**能对账** ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ 出处：`docs/contracts/notify-surface.json` ✓ ⇒⇒ ⇒④
+ */
+export const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
   'native-source-denied': '当前窗口无权使用原生文件能力',
   'native-target-missing': '文件已被移走或重命名',
   'native-permission-denied': '没有权限访问这个文件',
