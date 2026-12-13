@@ -93,7 +93,8 @@ it('versions content separately from rendering configuration and includes frozen
 it('takes title, author, date and language from the YAML header, never the container author', async () => {
   vi.clearAllMocks();
   const doc = createNewDocument('文件名');
-  doc.markdown = '---\ntitle: 季度报告\nauthor: 石井\ndate: 2026-12-13\nlang: ja-JP\n---\n\n# 正文\n';
+  doc.markdown =
+    '---\ntitle: 季度报告\nauthor: 石井\ndate: 2026-12-13\nlang: ja-JP\n---\n\n# 正文\n';
   doc.meta.author = 'Imported';
   const artifact = await prepareExportContent(doc);
   expect(artifact.meta).toMatchObject({
