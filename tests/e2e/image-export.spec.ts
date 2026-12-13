@@ -21,6 +21,37 @@ async function exportWith(page: Page, target: string) {
 /** PNG 的魔数 ✓ ⇒⇒ 断言的是**真的 PNG** ✓ ⇒⇒ 而不是后缀像 PNG ✓ ⇒⇒ ⇒⇒ */
 const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+/** 一张 32×32 的红图 ✓ ⇒⇒ 文档里放它 ⇒⇒ 那一页就有 void 元素（`<img>` ✓）⇒⇒ ⇒④ */
+const RED_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAK0lEQVR4nO3OIQEAAAwEoetfeovxBoGnq1tKQEBAQEBAQEBAQEBAQEBgHXhUDfhqRFDd3gAAAABJRU5ErkJggg==';
+
+/**
+ * **导出那张图里有没有那块红** ✓ ⇒⇒ 文档里的图**真的进去了** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么量颜色** ⇒⇒ "不是白图"只说明有墨 ⇒⇒ 说不出那墨是图还是字 ⇒⇒ ⇒④
+ */
+async function countRedPixels(page: Page, bytes: Buffer): Promise<number> {
+  return await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + data;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let red = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const r = pixels[index] ?? 0;
+      const g = pixels[index + 1] ?? 0;
+      const b = pixels[index + 2] ?? 0;
+      if (r > 180 && g < 90 && b < 90) red += 1;
+    }
+    return red;
+  }, bytes.toString('base64'));
+}
+
 /** PNG 的宽高 ✓ ⇒⇒ 从 IHDR 里读 ✓ ⇒⇒ 断言的是**画布有多大** ✓ ⇒⇒ ⇒⇒ */
 function pngSize(bytes: Buffer): {width: number; height: number} {
   return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
@@ -166,6 +197,32 @@ test('disables the whole-image target and names the limit when the document is t
   // **分页图是它让人改用的那个目标** ⇒⇒ 那里看得见理由 ⇒⇒ ⇒④
   await page.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
   await expect(note).toBeVisible();
+});
+
+test('exports a document whose pages carry void elements', async ({page}, info) => {
+  // **页里有 void 元素** ⇒⇒ `<img>` `<br>` `<hr>` ⇒⇒ ⇒④
+  // ⇒⇒ SVG 是按 XML 解析的 ⇒⇒ 这些元素在 XML 里不合法 ⇒⇒ 整份不被接受 ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 少了这个用例 ⇒⇒ 文档里一有图就炸 ⇒⇒ 而纯段落的文档一直好着 ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒ ⇒④
+  await page.goto('/');
+  await page
+    .locator('textarea')
+    .fill(
+      '# VOID_ELEMENTS\n\n第一行  \n第二行\n\n---\n\n![图](data:image/png;base64,' +
+        RED_PNG +
+        ')\n\n正文。\n',
+    );
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const download = await exportWith(page, '导出图（整篇一张）');
+  const path = info.outputPath('void-elements.png');
+  await (await download).saveAs(path);
+  const bytes = await readFile(path);
+  expect(bytes.subarray(0, 8)).toEqual(pngMagic);
+  // **不是白图** ⇒⇒ 真的有内容 ⇒⇒ ⇒④
+  const measured = await measurePng(page, bytes);
+  expect(measured.opaqueRatio).toBeGreaterThan(0.02);
+  // **文档里那张图真的进了这张图** ⇒⇒ SVG 那一层不能把 `<img>` 丢掉 ⇒⇒ ⇒④
+  expect(await countRedPixels(page, bytes)).toBeGreaterThan(0);
 });
 
 test('shows the selected target description and options, and only those', async ({page}) => {

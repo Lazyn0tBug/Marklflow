@@ -1,5 +1,6 @@
 import type {ExportHtmlArtifact} from '../model/exportHtml';
-import {ImagePageLimitError} from '../model/exportErrors';
+import {ImageCaptureError, ImagePageLimitError} from '../model/exportErrors';
+import type {ImageCaptureFailure} from '../model/exportErrors';
 import {generatePdfHtml} from './pdfExporter';
 
 /**
@@ -7,13 +8,17 @@ import {generatePdfHtml} from './pdfExporter';
  *
  * **实体**：冻结产物 ⇒ ⇒ 页 ⇒ ⇒ 导出图（整篇一张 ✓）/ 分页图（每页一张 ✓）✓ ⇒⇒
  * **关系**：两者取**同一份分页结果** ⇒ ⇒ **不重新分页** ✓ ⇒ ⇒ 纸张与页边距因此与 PDF 一致 ✓（`INV-IMG-1` ✓）⇒⇒
- * **不变量**：导出图 ≤ 五页 ⇒ ⇒ 超限即拒 ✓（`INV-IMG-2` ✓）；导出图 = **整篇合成的一张** ✓（`INV-IMG-9` ✓）；截图**带上那一页的样式** ✓（`INV-IMG-10` ✓）；整页空白即失败 ✓（`INV-IMG-6` ✓）⇒⇒
+ * **不变量**：导出图 ≤ 五页 ⇒ ⇒ 超限即拒 ✓（`INV-IMG-2` ✓）；导出图 = **整篇合成的一张** ✓（`INV-IMG-9` ✓）；截图**带上那一页的样式** ✓（`INV-IMG-10` ✓）；整页空白即失败 ✓（`INV-IMG-6` ✓）；截图的载体是**良构的 XML** ✓（`INV-IMG-12` ✓）⇒⇒
  * **边界**：不负责编码格式 ✓ ⇒ ⇒ 不负责保存对话框 ✓ ⇒ ⇒ ⇒⇒
  * **出处**：设计 §8.6 ✓ ⇒ ⇒ 不变量编号 `INV-IMG-*` ✓ ⇒ ⇒ ⇒⇒
  */
 
 /** 整篇一张的页数上限 ✓ ⇒⇒ 画布有上限，且长图不可读 ⇒⇒ */
 export const IMAGE_WHOLE_PAGE_LIMIT = 5;
+
+/** 这两个命名空间串**只有一个事实** ✓ ⇒⇒ 拼错就是别的语言 ✓ ⇒⇒ ⇒④ */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const XHTML_NS = 'http://www.w3.org/1999/xhtml';
 
 /** 截出来的一张图 ✓ ⇒⇒ */
 export interface CapturedPage {
@@ -56,7 +61,7 @@ async function openPagedDocument(
     frame.addEventListener('load', () => resolve(), {once: true});
   });
   const doc = frame.contentDocument;
-  if (!doc) throw new Error('图片导出：无法装载页面文档');
+  if (!doc) throw new ImageCaptureError('rejected');
   // **paged.js 是异步分页的** ⇒⇒ 页面元素出现才算分页完成 ✓ ⇒⇒ ⇒⇒
   const deadline = Date.now() + 20000;
   for (;;) {
@@ -65,7 +70,7 @@ async function openPagedDocument(
     if (Date.now() > deadline) break;
     await new Promise<void>((resolve) => setTimeout(resolve, 50));
   }
-  throw new Error('图片导出：页面分页未完成');
+  throw new ImageCaptureError('pagination-timeout');
 }
 
 /** 量一页的尺寸 ✓ ⇒⇒ */
@@ -90,18 +95,15 @@ async function capturePage(
   attempts = 3,
 ): Promise<{png: Uint8Array; canvas: HTMLCanvasElement}> {
   const css = cssTextOf(element.ownerDocument);
+  // **最后一次的原因** ⇒⇒ 重试都失败时要说出**哪一种** ⇒⇒ ⇒④
+  let reason: ImageCaptureFailure = 'blank';
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0) await new Promise<void>((resolve) => setTimeout(resolve, 60));
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-      `<foreignObject width="100%" height="100%">` +
-      `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px">` +
-      `${css}${element.outerHTML}` +
-      `</div></foreignObject></svg>`;
-    const captured = await rasterizeSvg(svg, width, height);
-    if (captured) return captured;
+    const outcome = await rasterizeSvg(buildSvg(element, css, width, height), width, height);
+    if (outcome.ok) return outcome;
+    reason = outcome.reason;
   }
-  throw new Error('图片导出：截图为空，已中止（不给白图）');
+  throw new ImageCaptureError(reason);
 }
 
 /**
@@ -115,6 +117,8 @@ async function capturePage(
  * ⇒⇒ 那个 iframe 里的规则**不是本窗口的** `CSSStyleRule` ✓ ⇒⇒ ⇒⇒
  * ⇒⇒ 用 `instanceof` 挑 ⇒⇒ **一条都挑不出来** ⇒⇒ 于是样式全丢 ⇒⇒ ⇒⇒
  * ⇒⇒ `cssText` 是**字符串属性** ✓ ⇒⇒ 跨 realm 照样读得到 ✓ ⇒⇒ ⇒⇒
+ *
+ * **给的是 CSS 本体** ✓ ⇒⇒ `<style>` 由造 SVG 的那一步建 ✓ ⇒⇒ ⇒④
  */
 function cssTextOf(doc: Document): string {
   const parts: string[] = [];
@@ -131,7 +135,39 @@ function cssTextOf(doc: Document): string {
       if (text) parts.push(text);
     }
   }
-  return parts.length > 0 ? `<style>${parts.join('\n')}</style>` : '';
+  return parts.join('\n');
+}
+
+/**
+ * **造一份良构的 SVG 文档** ✓ ⇒⇒
+ *
+ * **为什么用 DOM 造而不是拼字符串** ✓ ⇒⇒ `data:image/svg+xml` 按 **XML** 解析 ✓ ⇒⇒
+ * ⇒⇒ HTML 序列化里的 void 元素（`<br>` `<img>` `<hr>`）在 XML 里**不合法** ⇒⇒ ⇒④
+ * ⇒⇒ 浏览器于是**整份不收** ⇒⇒ 解码失败 ⇒⇒ 截出空白 ⇒⇒ "不给白图"的守卫误伤 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ 证据：`docs/reviews/image-export-capture-xml-2026-12-13.md`（探针：纯段落过 ✓、
+ * ⇒⇒ ⇒④ void 元素与裸 `&` 全挂在 decode ✓）⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ 交给 `XMLSerializer` 出去 ⇒⇒ void 元素自闭合 ✓ ⇒⇒ 裸 `&` 被转义 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④（`INV-IMG-12` ✓）⇒⇒ ⇒④
+ */
+function buildSvg(element: Element, css: string, width: number, height: number): string {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  const host = document.createElementNS(SVG_NS, 'foreignObject');
+  host.setAttribute('width', '100%');
+  host.setAttribute('height', '100%');
+  const box = document.createElementNS(XHTML_NS, 'div');
+  box.setAttribute('style', `width:${width}px;height:${height}px`);
+  if (css) {
+    const style = document.createElementNS(XHTML_NS, 'style');
+    style.textContent = css;
+    box.append(style);
+  }
+  // **页面那份是克隆的** ✓ ⇒⇒ 不动那个 iframe 里的真页面 ✓ ⇒⇒ ⇒④
+  box.append(element.cloneNode(true));
+  host.append(box);
+  svg.append(host);
+  return new XMLSerializer().serializeToString(svg);
 }
 
 /**
@@ -139,32 +175,43 @@ function cssTextOf(doc: Document): string {
  *
  * **空白检测在这一步做** ✓ ⇒⇒ 画布刚画完就能判 ⇒⇒ 不用再解一遍 PNG ✓ ⇒⇒
  * ⇒⇒ 判据与 DOCX 图片栅格化一致（画完看有没有墨）✓ ⇒⇒ ⇒⇒
+ *
+ * **为什么带原因** ✓ ⇒⇒ "没成"有好几种 ⇒⇒ 分开说才查得出 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ `rejected`（浏览器没接受 ✓）／`blank`（整页没有墨 ✓）⇒⇒ ⇒④
  */
 async function rasterizeSvg(
   svg: string,
   width: number,
   height: number,
-): Promise<{png: Uint8Array; canvas: HTMLCanvasElement} | undefined> {
+): Promise<
+  {ok: true; png: Uint8Array; canvas: HTMLCanvasElement} | {ok: false; reason: ImageCaptureFailure}
+> {
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   const image = new Image();
   image.src = url;
   try {
     await image.decode();
   } catch {
-    return undefined;
+    // **解码不过 ⇒⇒ 浏览器没收这份图** ⇒⇒ 不是空白 ⇒⇒ ⇒④
+    return {ok: false, reason: 'rejected'};
   }
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, width);
   canvas.height = Math.max(1, height);
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('图片导出：画布不可用');
+  if (!ctx) throw new ImageCaptureError('canvas-unavailable');
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  if (!hasInk(ctx, canvas.width, canvas.height)) return undefined;
+  try {
+    if (!hasInk(ctx, canvas.width, canvas.height)) return {ok: false, reason: 'blank'};
+  } catch {
+    // **画布被污染 ⇒⇒ 浏览器不给像素** ⇒⇒ 与空白是两回事 ⇒⇒ ⇒④
+    return {ok: false, reason: 'rejected'};
+  }
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((value) => resolve(value), 'image/png'),
   );
-  if (!blob) return undefined;
-  return {png: new Uint8Array(await blob.arrayBuffer()), canvas};
+  if (!blob) return {ok: false, reason: 'rejected'};
+  return {ok: true, png: new Uint8Array(await blob.arrayBuffer()), canvas};
 }
 
 /** **画布上有没有墨** ✓ ⇒⇒ 整页空白 ⇒ ⇒ 判为空 ⇒⇒ ⇒⇒ */
@@ -189,7 +236,7 @@ async function composePages(pages: CapturedPage[]): Promise<CapturedPage> {
   canvas.width = Math.max(1, width);
   canvas.height = Math.max(1, height);
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('图片导出：画布不可用');
+  if (!ctx) throw new ImageCaptureError('canvas-unavailable');
   let offset = 0;
   for (const page of pages) {
     ctx.drawImage(page.canvas, 0, offset);
@@ -198,7 +245,7 @@ async function composePages(pages: CapturedPage[]): Promise<CapturedPage> {
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((value) => resolve(value), 'image/png'),
   );
-  if (!blob) throw new Error('图片导出：合成失败');
+  if (!blob) throw new ImageCaptureError('rejected');
   return {
     page: 1,
     png: new Uint8Array(await blob.arrayBuffer()),
