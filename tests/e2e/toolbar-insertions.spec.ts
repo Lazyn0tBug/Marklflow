@@ -13,6 +13,17 @@ import contract from '../../docs/contracts/toolbar-insertions.json' with {type: 
  * **出处**：`docs/contracts/toolbar-insertions.json` ✓ ⇒⇒ ⇒④
  */
 
+test('INV-TB-2 a selected passage is wrapped instead of the default text', async ({page}) => {
+  await page.goto('/');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const editor = page.locator('textarea');
+  await editor.fill('前面选中的后面');
+  // **选中中间那三个字** ⇒⇒ 契约 `INV-TB-2` ⇒⇒ 放的是**选中的那段** ✓ ⇒⇒ ⇒④
+  await editor.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(2, 5));
+  await page.getByRole('button', {name: '斜体', exact: true}).click();
+  expect(await editor.inputValue()).toBe('前面*选中的*后面');
+});
+
 test('INV-TB-1 every toolbar insertion puts exactly the fragment the contract lists', async ({
   page,
 }) => {

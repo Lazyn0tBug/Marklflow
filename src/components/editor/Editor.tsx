@@ -17,6 +17,7 @@ import {
 } from './sourceMeasure';
 import {measureAt, placementTop} from '../../core/model/sourceLayout';
 import {generateMarkdownTable} from '../../core/parse/markdown';
+import {insertAtSelection} from '../../core/model/sourceInsert';
 
 /**
  * **编辑器对外的把手** ✓ ⇒⇒ 应用要挪编辑器时用它 ✓ ⇒⇒ ⇒④
@@ -332,16 +333,13 @@ export const Editor: React.FC<EditorProps> = ({
 
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
-    const selected = value.substring(start, end) || defaultText;
-
-    const replacement = before + selected + after;
-    const newValue = value.substring(0, start) + replacement + value.substring(end);
-    onChange(newValue);
+    // **插入的规则只有一处** ✓ ⇒⇒ 工具栏与快捷键共用它 ✓ ⇒⇒ ⇒④
+    const insertion = insertAtSelection(value, start, end, before, after, defaultText);
+    onChange(insertion.text);
 
     setTimeout(() => {
       textarea.focus();
-      const newCursorPos = start + before.length + selected.length;
-      textarea.setSelectionRange(newCursorPos, newCursorPos);
+      textarea.setSelectionRange(insertion.cursor, insertion.cursor);
     }, 0);
   };
 

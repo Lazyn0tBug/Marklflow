@@ -107,6 +107,7 @@ import {
 } from './core/platform/web/workbenchPreviewRuntime';
 import {markdownSha256} from './application/tasks/previewIdentity';
 import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
+import {insertAtSelection} from './core/model/sourceInsert';
 import type {PreviewReadings} from './application/layout/readings';
 import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';
@@ -742,18 +743,21 @@ export default function App() {
 
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
-      const selected = currentDoc.markdown.substring(start, end) || defaultText;
+      // **插入的规则只有一处** ✓ ⇒⇒ 与快捷键共用它 ✓ ⇒⇒ ⇒④
+      const insertion = insertAtSelection(
+        currentDoc.markdown,
+        start,
+        end,
+        before,
+        after,
+        defaultText,
+      );
 
-      const replacement = before + selected + after;
-      const newValue =
-        currentDoc.markdown.substring(0, start) + replacement + currentDoc.markdown.substring(end);
-
-      handleMarkdownChange(newValue);
+      handleMarkdownChange(insertion.text);
 
       setTimeout(() => {
         textarea.focus();
-        const newCursorPos = start + before.length + selected.length;
-        textarea.setSelectionRange(newCursorPos, newCursorPos);
+        textarea.setSelectionRange(insertion.cursor, insertion.cursor);
       }, 0);
     },
     [currentDoc, handleMarkdownChange],
