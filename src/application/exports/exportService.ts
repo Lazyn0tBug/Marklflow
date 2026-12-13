@@ -3,10 +3,16 @@ import type {ExportHtmlArtifact} from '../../core/model/exportHtml';
 import type {OutputIssue} from '../../core/model/exportDiagnostics';
 import {
   AvifUnsupportedError,
+  ImageAssemblyError,
   ImageCaptureError,
+  ImageEncodeError,
   ImagePageLimitError,
 } from '../../core/model/exportErrors';
-import type {ImageCaptureFailure} from '../../core/model/exportErrors';
+import type {
+  ImageAssemblyFailure,
+  ImageCaptureFailure,
+  ImageEncodeFailure,
+} from '../../core/model/exportErrors';
 import {documentSchema} from '../../core/model/documentSchema';
 import {
   exportFile,
@@ -127,6 +133,39 @@ const IMAGE_CAPTURE_FAILURES: Record<
     blocked: false,
   },
 };
+/**
+ * **编码层与组装层各有各的机器码** ⇒⇒ 定位指得到层 ⇒⇒ ⇒④
+ *
+ * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒ ⇒④
+ */
+const IMAGE_ENCODE_FAILURES: Record<
+  ImageEncodeFailure,
+  {category: MessageCategory; message: string}
+> = {
+  'invalid-bytes': {
+    category: 'export-image-encode-failed',
+    message: '导出图失败：编码出来的字节不是目标格式',
+  },
+  'encoder-unavailable': {
+    category: 'export-image-encode-failed',
+    message: '导出图失败：没有可用的编码器',
+  },
+};
+
+const IMAGE_ASSEMBLY_FAILURES: Record<
+  ImageAssemblyFailure,
+  {category: MessageCategory; message: string}
+> = {
+  'no-pages': {
+    category: 'export-image-assemble-failed',
+    message: '导出图失败：没有可导出的页面',
+  },
+  'pack-failed': {
+    category: 'export-image-assemble-failed',
+    message: '导出图失败：产物组装失败',
+  },
+};
+
 export type ExportResult =
   | {status: 'busy'}
   | {
@@ -301,6 +340,14 @@ export class ExportService {
                 undefined,
                 'export-avif-unsupported',
               );
+            if (error instanceof ImageEncodeError) {
+              const failure = IMAGE_ENCODE_FAILURES[error.reason];
+              return result('failed', failure.message, undefined, failure.category);
+            }
+            if (error instanceof ImageAssemblyError) {
+              const failure = IMAGE_ASSEMBLY_FAILURES[error.reason];
+              return result('failed', failure.message, undefined, failure.category);
+            }
             if (error instanceof ImageCaptureError) {
               // **捕获没成** ⇒⇒ 四种各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒ ⇒④
               const failure = IMAGE_CAPTURE_FAILURES[error.reason];

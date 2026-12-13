@@ -60,6 +60,8 @@ const NOTIFYING: ReadonlySet<MessageCategory> = new Set<MessageCategory>([
   'export-image-blank',
   'export-image-pagination-timeout',
   'export-image-canvas-unavailable',
+  'export-image-encode-failed',
+  'export-image-assemble-failed',
   'save-failed',
   'storage-write-failed',
 ]);

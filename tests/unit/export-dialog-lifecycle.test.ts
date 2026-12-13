@@ -16,13 +16,19 @@ vi.mock('../../src/core/export/imageCapture', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/core/export/imageCapture')>();
   return {...actual, generateImages: vi.fn(actual.generateImages)};
 });
+// **web 根的图片导出也打桩** ⇒⇒ 用例只管失败落到哪一层 ⇒⇒ ⇒④
+vi.mock('../../src/core/platform/web/imageExport', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/core/platform/web/imageExport')>();
+  return {...actual, generateImageWeb: vi.fn(actual.generateImageWeb)};
+});
 import {ExportModal} from '../../src/components/export/ExportModal';
 import {diagnosticTrace} from '../../src/core/platform/web/diagnostics';
 import {webExportService} from '../../src/core/platform/web/exportService';
 import {createNewDocument} from '../../src/core/storage/storage';
 import {noticeStore} from '../../src/application/notices';
-import {ImageCaptureError} from '../../src/core/model/exportErrors';
+import {ImageCaptureError, ImageEncodeError} from '../../src/core/model/exportErrors';
 import {generateImages} from '../../src/core/export/imageCapture';
+import {generateImageWeb} from '../../src/core/platform/web/imageExport';
 import {htmlArtifact} from './export-fixtures';
 
 /**
@@ -279,6 +285,35 @@ it('asks again when the issues found at export are not the ones agreed to', asyn
     expect(diagnosticTrace()).not.toContain('review-preconsented');
     expect(view.consent()!.checked).toBe(false);
   } finally {
+    await view.close();
+    await settle(() => !webExportService.busy);
+  }
+});
+
+it('reports an image encode failure with its own machine code', async () => {
+  // **编码层失败** ⇒⇒ 它的码与捕获层**不同** ⇒⇒ 定位指得到层 ⇒⇒ ⇒④
+  // ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒ ⇒④
+  const doc = createNewDocument('EncodeFailure');
+  state.prepare.mockImplementation(async () => htmlArtifact(oneFormula, doc));
+  vi.mocked(generateImageWeb).mockRejectedValueOnce(new ImageEncodeError('invalid-bytes'));
+  noticeStore.clear();
+  const seen: (string | undefined)[] = [];
+  const stop = noticeStore.subscribe(() => {
+    for (const notice of noticeStore.list()) seen.push(notice.category);
+  });
+  const view = await openOn(doc, '导出图（整篇一张）');
+  try {
+    await act(async () => {
+      view.button('立即导出并保存')!.click();
+    });
+    await act(async () => {
+      await settle(() => seen.length > 0);
+    });
+    expect(seen).toContain('export-image-encode-failed');
+    expect(seen).not.toContain('export-failed');
+  } finally {
+    stop();
+    noticeStore.clear();
     await view.close();
     await settle(() => !webExportService.busy);
   }

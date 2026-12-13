@@ -173,6 +173,9 @@ web_error_categories! {
     ExportImageBlank => "export-image-blank",
     ExportImagePaginationTimeout => "export-image-pagination-timeout",
     ExportImageCanvasUnavailable => "export-image-canvas-unavailable",
+    // **编码层与组装层各有各的码** ⇒⇒ 机器码指得到层 ⇒⇒ ⇒④
+    ExportImageEncodeFailed => "export-image-encode-failed",
+    ExportImageAssembleFailed => "export-image-assemble-failed",
     SaveFailed => "save-failed",
     StorageCorrupted => "storage-corrupted",
     StorageUnreadable => "storage-unreadable",

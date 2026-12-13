@@ -84,6 +84,8 @@ const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
   'export-image-blank': '导出图失败，这一页在图里是空的，请改用 PDF 导出',
   'export-image-pagination-timeout': '导出图失败，页面分页未完成，请稍后再试',
   'export-image-canvas-unavailable': '导出图失败，浏览器没有可用的画布',
+  'export-image-encode-failed': '导出图失败，编码没有成功',
+  'export-image-assemble-failed': '导出图失败，产物没有组装出来',
   'save-failed': '保存失败，内容仍在工作区',
   'storage-corrupted': '部分记录已损坏，原始数据已保留',
   'storage-unreadable': '存储读不出来，原始数据未改写',

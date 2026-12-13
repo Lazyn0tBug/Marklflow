@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import type {ExportHtmlArtifact} from '../../model/exportHtml';
+import {ImageAssemblyError, ImageEncodeError} from '../../model/exportErrors';
 import {generateImages} from '../../export/imageCapture';
 import {
   imagePageName,
@@ -25,11 +26,13 @@ import {
  */
 async function encodeAvifNative(png: Uint8Array, quality: number): Promise<Uint8Array> {
   const native = await import('@tauri-apps/api/core');
-  if (!native.isTauri()) throw new Error('原生图片编码仅在桌面应用中可用');
+  // **没有编码器** ⇒⇒ 那是**编码层**的事 ⇒⇒ ⇒④
+  if (!native.isTauri()) throw new ImageEncodeError('encoder-unavailable');
   // **字节按数组传** ⇒⇒ Tauri 的 IPC 是 JSON ⇒⇒ ⇒⇒ 一页 PNG 的数组不小 ⇒⇒
   // 这是原生侧唯一的额外开销 ⇒⇒ 换来的是**纯 Rust 编码**与**无 WASM 依赖** ✓ ⇒⇒ ⇒⇒
   const value = await native.invoke('encode_avif', {png: Array.from(png), quality});
-  if (!Array.isArray(value)) throw new Error('原生图片编码：返回形状不对');
+  // **返回形状不对** ⇒⇒ 那是**编码层**的事 ⇒⇒ ⇒④
+  if (!Array.isArray(value)) throw new ImageEncodeError('invalid-bytes');
   return Uint8Array.from(value as number[]);
 }
 
@@ -41,7 +44,7 @@ export async function generateImageNative(
   const captured = await generateImages(artifact, {title: options.title, scope: options.scope});
   if (options.scope === 'whole') {
     const [first] = captured;
-    if (!first) throw new Error('图片导出：没有可导出的页面');
+    if (!first) throw new ImageAssemblyError('no-pages');
     const bytes =
       options.codec === 'png' ? first.png : await encodeAvifNative(first.png, options.quality);
     return new Blob([bytes as BlobPart], {
@@ -54,5 +57,10 @@ export async function generateImageNative(
       options.codec === 'png' ? page.png : await encodeAvifNative(page.png, options.quality);
     zip.file(imagePageName(options.title, page.page, options.codec), bytes);
   }
-  return zip.generateAsync({type: 'blob'});
+  try {
+    return await zip.generateAsync({type: 'blob'});
+  } catch (error) {
+    // **打包没成** ⇒⇒ 那是组装层的事 ⇒⇒ ⇒④
+    throw new ImageAssemblyError('pack-failed');
+  }
 }

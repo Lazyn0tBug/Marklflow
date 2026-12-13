@@ -2,10 +2,11 @@
  * **模型：图片导出的"没成"** ✓ ⇒⇒
  *
  * **实体**：页数超限 ✓ ⇒⇒ 编码器不支持 ✓ ⇒⇒ 捕获没成（四种 ✓）⇒⇒
+ * ⇒⇒ 编码层没成（两种 ✓）⇒⇒ 组装层没成（两种 ✓）⇒⇒
  * **关系**：都是**这次交付没成** ⇒⇒ **不是崩溃** ⇒⇒ ⇒⇒
  * **不变量**：**不自动退回 PNG** ⇒⇒ ⇒⇒
  * **边界**：只带判据 ✓ ⇒⇒ 不带恢复动作 ✓ ⇒⇒ ⇒⇒
- * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒④
  */
 
 /**
@@ -64,5 +65,50 @@ export class ImageCaptureError extends Error {
   constructor(readonly reason: ImageCaptureFailure) {
     super(CAPTURE_FAILURE_TEXTS[reason]);
     this.name = 'ImageCaptureError';
+  }
+}
+
+/**
+ * **编码层没成** ✓ ⇒⇒ 与捕获层**分开** ⇒⇒ 机器码才指得到层 ✓ ⇒⇒ ⇒④
+ *
+ * **为什么与"编不出 AVIF"分开** ⇒⇒ 那一件是**环境事实**（这个浏览器编不出 ✓）⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ 用户改选 PNG 就能成 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ 这一件是**编码出了问题**（说好的 AVIF 给回来不是 AVIF ✓）⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ 不是用户的错 ⇒⇒ 换条件也没用 ⇒⇒ ⇒④
+ */
+export type ImageEncodeFailure = 'invalid-bytes' | 'encoder-unavailable';
+
+/** 每一种自己一句 ✓ ⇒⇒ */
+const ENCODE_FAILURE_TEXTS: Record<ImageEncodeFailure, string> = {
+  'invalid-bytes': '图片导出：编码出来的字节不是目标格式',
+  'encoder-unavailable': '图片导出：没有可用的编码器',
+};
+
+/** **编码层没成** ✓ ⇒⇒ 带上是哪一种 ✓ ⇒⇒ */
+export class ImageEncodeError extends Error {
+  constructor(readonly reason: ImageEncodeFailure) {
+    super(ENCODE_FAILURE_TEXTS[reason]);
+    this.name = 'ImageEncodeError';
+  }
+}
+
+/**
+ * **组装层没成** ✓ ⇒⇒ 字节有了 ⇒⇒ **产物文件**没组装出来 ✓ ⇒⇒ ⇒④
+ *
+ * **边界**：不负责编码 ✓ ⇒⇒ 不负责保存 ✓ ⇒⇒ ⇒④
+ */
+export type ImageAssemblyFailure = 'no-pages' | 'pack-failed';
+
+/** 每一种自己一句 ✓ ⇒⇒ */
+const ASSEMBLY_FAILURE_TEXTS: Record<ImageAssemblyFailure, string> = {
+  'no-pages': '图片导出：没有可导出的页面',
+  'pack-failed': '图片导出：产物组装失败',
+};
+
+/** **组装层没成** ✓ ⇒⇒ 带上是哪一种 ✓ ⇒⇒ */
+export class ImageAssemblyError extends Error {
+  constructor(readonly reason: ImageAssemblyFailure) {
+    super(ASSEMBLY_FAILURE_TEXTS[reason]);
+    this.name = 'ImageAssemblyError';
   }
 }

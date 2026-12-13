@@ -107,7 +107,16 @@
 
 ## 8. 失败怎么归属到层
 
-- 机器码按层细分：捕获（已有四个：`export-image-rejected` / `-blank` / `-pagination-timeout` / `-canvas-unavailable`）⇒⇒ 编码（`export-image-encode-failed`）⇒⇒ 组装（`export-image-assemble-failed`）⇒⇒ 交付（已有 `save-failed`）⇒⇒
+- 机器码按层细分 ⇒⇒ **每层一个码** ⇒⇒ ⇒④
+  | 层   | 机器码                                                                              | 说给用户的那一句                                                              |
+  | ---- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+  | 捕获 | `export-image-rejected` / `-blank` / `-pagination-timeout` / `-canvas-unavailable`  | 导出图失败：这份内容无法转成图片 / 这一页是空的 / 分页未完成 / 没有可用的画布 |
+  | 编码 | `export-image-encode-failed`                                                        | 导出图失败：编码没有成功                                                      |
+  | 组装 | `export-image-assemble-failed`                                                      | 导出图失败：产物没有组装出来                                                  |
+  | 能力 | `export-avif-unsupported`（**环境事实** ⇒⇒ 改选 PNG 就能成 ⇒⇒ 与"编码坏了"分开 ⇒⇒） | 此环境编不出 AVIF，请改选 PNG                                                 |
+  | 交付 | `save-failed`（已有 ✓）                                                             | 保存失败，内容仍在工作区                                                      |
+- **"环境事实"与"出了问题"要分开** ⇒⇒ 前者用户改条件就能成（改选 PNG ✓）⇒⇒ 后者不是用户的错 ⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 两者的机器码与说法都不同 ⇒⇒ ⇒④
 - 两侧词表对账（已有 `check:vocabulary`）⇒⇒ 加码不改对账机制 ⇒⇒ ⇒④
 - **归属层的意义**：红的时候不必读日志正文 ⇒⇒ 机器码就是层名 ⇒⇒ ⇒④
 
@@ -260,3 +269,25 @@
 | 流程   | `tests/e2e/image-export.spec.ts`（AVIF） | 放过静默退回                   | `不是 ftyp 盒`                                            |
 
 ⇒⇒ ⇒④ **"A 的正确意味着 B+C+D 的正确"这条链现在接上了** ⇒⇒ A 用的是同一份样本与同一份契约 ✓ ⇒⇒ ⇒④
+
+## 19. 补记：U5 做完了（2026-12-13）
+
+**落了哪些**：
+
+- **编码层与组装层各有各的错误类型** ⇒⇒ `ImageEncodeError`（两种 ✓）、`ImageAssemblyError`（两种 ✓）⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 与已有的 `ImageCaptureError`（捕获层四种 ✓）**同构** ⇒⇒ ⇒④
+- **机器码** ⇒⇒ `export-image-encode-failed` ✓、`export-image-assemble-failed` ✓ ⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 两侧词表对账仍绿（各 **45** 个 ✓）⇒⇒ ⇒④
+- **文案与通知** ⇒⇒ 两条都进了 `MESSAGE_TEXTS` ✓ 与 `NOTIFYING` ✓ ⇒⇒ ⇒④
+- **两个根都归层** ⇒⇒ web 根 ✓、原生根（`src/core/platform/tauri/imageExport.ts` ✓）⇒⇒ ⇒④
+- **"环境事实"与"出了问题"分开** ⇒⇒ 类型就不是 AVIF ⇒⇒ `AvifUnsupportedError`（改选 PNG 就能成 ✓）⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 类型说是、字节不是 ⇒⇒ `ImageEncodeError`（不是用户的错 ✓）⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 两者机器码不同 ⇒⇒ 定位与说法都不同 ✓ ⇒⇒ ⇒④
+
+**用例**：
+
+- 服务层 ⇒⇒ 编码层与组装层四种情形各有各的 `category` ✓ ⇒⇒ ⇒④
+- 对话框层 ⇒⇒ 编码层失败 ⇒⇒ 通知上是 `export-image-encode-failed` ⇒⇒ **不是**笼统的 `export-failed` ✓ ⇒⇒ ⇒④
+
+**顺带改掉的一处说法不准** ⇒⇒ 原来"类型说是、字节是 PNG"也报"此环境编不出 AVIF" ⇒⇒ ⇒④
+⇒⇒ ⇒④ 那是**编码出了问题**，不是环境事实 ⇒⇒ ⇒④ 现在两者分开 ✓ ⇒⇒ ⇒④

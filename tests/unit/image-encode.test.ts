@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {assertEncodedAvif, isAvifHeader} from '../../src/core/platform/web/imageExport';
-import {AvifUnsupportedError} from '../../src/core/model/exportErrors';
+import {AvifUnsupportedError, ImageEncodeError} from '../../src/core/model/exportErrors';
 import samples from '../fixtures/image-signature/samples.json';
 
 /**
@@ -57,7 +57,13 @@ it('refuses bytes that are not AVIF instead of passing them off as AVIF', async 
 it('refuses a blob whose type says AVIF but whose bytes are PNG', async () => {
   // **类型说是、字节不是** ⇒⇒ 那种也不许过 ⇒⇒ ⇒④
   // ⇒⇒ 契约是**字节级**的 ⇒⇒ 不只看类型那一句 ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 而且它与"这个浏览器编不出"**不是一回事** ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 前者是**环境事实**（改选 PNG 就能成 ✓）⇒⇒ 后者是**编码出了问题** ✓ ⇒⇒ ⇒④
   const png = bytes(samples.samples.png.base64);
   const lying = new Blob([png], {type: 'image/avif'});
-  await expect(assertEncodedAvif(lying)).rejects.toBeInstanceOf(AvifUnsupportedError);
+  await expect(assertEncodedAvif(lying)).rejects.toBeInstanceOf(ImageEncodeError);
+  // **两者不是同一个错** ⇒⇒ 机器码才分得开是哪一种 ⇒⇒ ⇒④
+  await expect(assertEncodedAvif(new Blob([png], {type: 'image/png'}))).rejects.toBeInstanceOf(
+    AvifUnsupportedError,
+  );
 });

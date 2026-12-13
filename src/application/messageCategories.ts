@@ -55,6 +55,9 @@ export const MESSAGE_CATEGORIES = [
   'export-image-blank',
   'export-image-pagination-timeout',
   'export-image-canvas-unavailable',
+  // **编码层与组装层各有各的码** ⇒⇒ 机器码指得到层 ⇒⇒ ⇒④
+  'export-image-encode-failed',
+  'export-image-assemble-failed',
   'save-failed',
   'storage-corrupted',
   'storage-unreadable',

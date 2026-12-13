@@ -9,7 +9,9 @@ import type {ExportFile} from '../../src/application/exports/exportFile';
 import type {OutputIssue} from '../../src/core/model/exportDiagnostics';
 import {
   AvifUnsupportedError,
+  ImageAssemblyError,
   ImageCaptureError,
+  ImageEncodeError,
   ImagePageLimitError,
 } from '../../src/core/model/exportErrors';
 import {htmlArtifact} from './export-fixtures';
@@ -134,6 +136,25 @@ it('gives each capture failure its own machine code', async () => {
   }
   expect(ports.download).not.toHaveBeenCalled();
 });
+it('gives the encode and assembly layers their own machine codes', async () => {
+  // **失败归属到层** ⇒⇒ 编码层与组装层各有各的码 ⇒⇒ 定位不靠读日志正文 ✓ ⇒⇒ ⇒④
+  // ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒ ⇒④
+  const {ports, service} = setup();
+  const cases = [
+    {error: new ImageEncodeError('invalid-bytes'), category: 'export-image-encode-failed'},
+    {error: new ImageEncodeError('encoder-unavailable'), category: 'export-image-encode-failed'},
+    {error: new ImageAssemblyError('no-pages'), category: 'export-image-assemble-failed'},
+    {error: new ImageAssemblyError('pack-failed'), category: 'export-image-assemble-failed'},
+  ] as const;
+  for (const one of cases) {
+    vi.mocked(ports.generateImage).mockRejectedValueOnce(one.error);
+    const result = await service.run(input('image-png'));
+    expect(result.status, one.category).toBe('failed');
+    expect(result.status !== 'busy' && result.category, one.category).toBe(one.category);
+  }
+  expect(ports.download).not.toHaveBeenCalled();
+});
+
 it('saves exact Markdown and resource bundles without preparing rendered HTML', async () => {
   const {ports, service} = setup(),
     source = input('markdown');

@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import type {ExportHtmlArtifact} from '../../model/exportHtml';
-import {AvifUnsupportedError} from '../../model/exportErrors';
+import {AvifUnsupportedError, ImageAssemblyError, ImageEncodeError} from '../../model/exportErrors';
 import {generateImages} from '../../export/imageCapture';
 import {
   imagePageName,
@@ -31,6 +31,11 @@ import {
  *
  * **静默退回不算成功** ⇒⇒ 浏览器编不出 AVIF 时会给回 PNG ⇒⇒ ⇒④
  * ⇒⇒ ⇒④ 那种字节**绝不冒充 AVIF** ⇒⇒ 契约 `INV-ART-AVIF-2` ✓ ⇒⇒ ⇒④
+ *
+ * **两种"没成"要分开** ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ **类型就不是 AVIF** ⇒⇒ 那是**这个浏览器编不出** ⇒⇒ 环境事实 ⇒⇒ 改选 PNG 就能成 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ **类型说是、字节不是** ⇒⇒ 那是**编码出了问题** ⇒⇒ 不是用户的错 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ 两者的机器码不同 ⇒⇒ 定位与说法都不同 ⇒⇒ ⇒④
  */
 export async function assertEncodedAvif(blob: Blob | null): Promise<Blob> {
   // **类型是早退的那一道** ⇒⇒ 浏览器自己说了不是 AVIF ⇒⇒ 不用再读字节 ⇒⇒ ⇒④
@@ -38,7 +43,7 @@ export async function assertEncodedAvif(blob: Blob | null): Promise<Blob> {
   if (!blob || blob.type !== 'image/avif') throw new AvifUnsupportedError();
   // **只读文件头** ⇒⇒ 判据是"这是不是一个 AVIF 文件" ⇒⇒ 不是把整张图读一遍 ⇒⇒ ⇒④
   const head = new Uint8Array(await blob.slice(0, AVIF_HEADER_BYTES).arrayBuffer());
-  if (!isAvifHeader(head)) throw new AvifUnsupportedError();
+  if (!isAvifHeader(head)) throw new ImageEncodeError('invalid-bytes');
   return blob;
 }
 
@@ -77,7 +82,10 @@ async function encodePage(
 }
 
 /**
- * **导出图片** ✓ ⇒⇒ 整篇一张 / 每页一张打包成 zip ✓ ⇒⇒ ⇒⇒
+ * **导出图片** ✓ ⇒⇒ 整篇一张 / 每页一张打包成 zip ✓ ⇒⇒ ⇒④
+ *
+ * **组装层归组装层** ⇒⇒ "没有可导出的页面"与"打包没成"都是**组装**的事 ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ 机器码指得到层 ⇒⇒ 定位不靠读日志正文 ✓ ⇒⇒ ⇒④
  */
 export async function generateImageWeb(
   artifact: ExportHtmlArtifact,
@@ -87,7 +95,7 @@ export async function generateImageWeb(
   const captured = await generateImages(artifact, {title: options.title, scope: options.scope});
   if (options.scope === 'whole') {
     const [first] = captured;
-    if (!first) throw new Error('图片导出：没有可导出的页面');
+    if (!first) throw new ImageAssemblyError('no-pages');
     const bytes = await encodePage(first.canvas, first.png, options.codec);
     return new Blob([bytes as BlobPart], {
       type: options.codec === 'png' ? 'image/png' : 'image/avif',
@@ -98,5 +106,10 @@ export async function generateImageWeb(
     const bytes = await encodePage(page.canvas, page.png, options.codec);
     zip.file(imagePageName(options.title, page.page, options.codec), bytes);
   }
-  return zip.generateAsync({type: 'blob'});
+  try {
+    return await zip.generateAsync({type: 'blob'});
+  } catch (error) {
+    // **打包没成** ⇒⇒ 那是组装层的事 ⇒⇒ ⇒④
+    throw new ImageAssemblyError('pack-failed');
+  }
 }
