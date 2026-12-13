@@ -29,8 +29,17 @@ const PRINT_TIMEOUT: Duration = Duration::from_secs(60);
 const SETUP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A4 的页面尺寸（英寸）。WebView2 的打印设置以英寸计。
-const A4_WIDTH_IN: f64 = 210.0 / 25.4;
-const A4_HEIGHT_IN: f64 = 297.0 / 25.4;
+///
+/// **尺寸的出处是那份契约** ✓ ⇒ ⇒ 页面侧读同一个文件 ✓ ⇒ ⇒ 不再各写一份 210/297 ✓ ⇒ ⇒ ⇒④
+/// **为什么现在只认 A4** ⇒ ⇒ 这条路把纸钉死成 A4 ⇒ ⇒ 契约 `INV-PAPER-2` ✓ ⇒ ⇒
+/// ⇒ ⇒ **原生根目前没守那条** ⇒ ⇒ 记在 `docs/reviews/native-print-paper-size-2026-12-14.md` ✓ ⇒ ⇒ ⇒④
+fn a4_page_size_inches() -> (f64, f64) {
+    let a4 = crate::paper::size_mm("A4").expect("契约里有 A4");
+    (
+        crate::paper::inches(a4.width_mm),
+        crate::paper::inches(a4.height_mm),
+    )
+}
 
 /// 打印结果：是否成功、产出字节数、耗时。
 #[derive(Debug, Clone, Copy)]
@@ -84,12 +93,13 @@ pub fn start_print(
         let settings = unsafe { environment6.CreatePrintSettings() }.map_err(|e| e.to_string())?;
         // 打印设置必须显式钉死：冻结样本有两条 @page 规则（A4 与 letter），
         // 不钉死则 PDF 页面尺寸与 HTML 页面盒对不上。
+        let (page_width_in, page_height_in) = a4_page_size_inches();
         unsafe {
             settings
-                .SetPageWidth(A4_WIDTH_IN)
+                .SetPageWidth(page_width_in)
                 .map_err(|e| e.to_string())?;
             settings
-                .SetPageHeight(A4_HEIGHT_IN)
+                .SetPageHeight(page_height_in)
                 .map_err(|e| e.to_string())?;
             settings.SetMarginTop(0.0).map_err(|e| e.to_string())?;
             settings.SetMarginBottom(0.0).map_err(|e| e.to_string())?;

@@ -7,6 +7,15 @@ mod hash;
 mod image_encode;
 mod logging;
 mod output_host;
+// **纸张尺寸** ✓：与页面侧共用同一份契约 ✓ ⇒ ⇒ 非 Windows 上只有它自己那份读法在用 ✓ ⇒ ⇒
+#[cfg_attr(
+    not(target_os = "windows"),
+    allow(
+        dead_code,
+        reason = "纸张尺寸只有 Windows 的打印那一层在用；非 Windows 上它只是那份契约的中性读法"
+    )
+)]
+mod paper;
 // **平台机制** ✓：OS 怎么做在这一层 ✓ ⇒ ⇒ 业务文件里没有平台 `#[cfg]` ✓
 // ⇒ ⇒ 功能语义在它上面 ✓ ⇒ ⇒ 加一个平台只改这一个文件 ✓。
 mod platform;

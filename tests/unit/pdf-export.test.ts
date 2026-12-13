@@ -9,7 +9,7 @@ vi.mock('../../src/core/render/htmlPaginator', () => ({
 import {generatePdfHtml} from '../../src/core/export/pdfExporter';
 import {paginatePreparedContent} from '../../src/core/render/htmlPaginator';
 import {htmlArtifact} from './export-fixtures';
-it('builds A4 delivery from the accepted HTML with no source or rendering call', async () => {
+it('INV-PAPER-2 builds the delivery HTML on the paper the document chose', async () => {
   vi.clearAllMocks();
   const input = htmlArtifact('<p>HTML SOURCE</p>');
   const result = await generatePdfHtml(input, {title: '<Source>'});

@@ -96,7 +96,7 @@ it('keeps the print host inside the viewport so the browser can render it', () =
   expect(style).not.toMatch(/\d+px;height/);
 });
 
-it('gives the pagination stage and the print host the same sheet', () => {
+it('INV-PAPER-2 gives the pagination stage and the print host the same sheet', () => {
   /**
    * **同一张纸两处** ⇒⇒ 改了一处就漂 ⇒⇒ 而漂了没人知道 ⇒⇒ ⇒④
    *

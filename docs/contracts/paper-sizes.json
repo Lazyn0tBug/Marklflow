@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scope": "纸张尺寸 ⇒⇒ 每种纸的物理尺寸 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "只管**尺寸** ⇒⇒ 纸张主题 ✓、页边距 ✓ 各自另有其主 ⇒⇒ ⇒④ ⇒⇒ 导出产物的尺寸要守 `INV-PAPER-2` ✓ ⇒⇒ **原生根目前没守**（打印设置把纸钉死成 A4 ✓）⇒⇒ 记在[这份复核](../../reviews/native-print-paper-size-2026-12-14.md) ⇒⇒ ⇒④",
+  "sizes": {
+    "A4": {"widthMm": 210, "heightMm": 297},
+    "A3": {"widthMm": 297, "heightMm": 420},
+    "B5": {"widthMm": 176, "heightMm": 250}
+  },
+  "requirements": [
+    {
+      "id": "INV-PAPER-1",
+      "text": "**每种纸的宽高只有一处定义** ⇒⇒ 页面侧与原生侧共用这一份 ⇒⇒ ⇒④ ⇒⇒ 名字那一列是**字面量**（类型要它 ✓）⇒⇒ 手写 ⇒⇒ ⇒④ ⇒⇒ 但**必须与这里的键一致** ⇒⇒ 两边各跑一遍对得上 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/paper-sizes.test.ts", "src-tauri/src/paper.rs"]
+    },
+    {
+      "id": "INV-PAPER-2",
+      "text": "**导出产物的纸张尺寸就是文档选的那张纸** ⇒⇒ 页面侧 ✓、原生侧 ✓ 两个根都要守 ⇒⇒ ⇒④ ⇒⇒ **原生根目前没守** ⇒⇒ 那条路把纸钉死成 A4 ⇒⇒ 记在[这份复核](../../reviews/native-print-paper-size-2026-12-14.md) ⇒⇒ ⇒④",
+      "checkedBy": [
+        "tests/unit/pdf-export.test.ts",
+        "tests/unit/pdf-delivery.test.ts",
+        "src-tauri/src/print_com.rs"
+      ]
+    }
+  ]
+}
