@@ -127,7 +127,8 @@
       "checkedBy": [
         "src-tauri/src/image_encode.rs",
         "tests/unit/image-encode.test.ts",
-        "tests/e2e/image-encode.spec.ts"
+        "tests/e2e/image-encode.spec.ts",
+        "tests/e2e/image-export.spec.ts"
       ]
     },
     {
@@ -136,7 +137,8 @@
       "checkedBy": [
         "src-tauri/src/image_encode.rs",
         "tests/unit/image-encode.test.ts",
-        "tests/e2e/image-encode.spec.ts"
+        "tests/e2e/image-encode.spec.ts",
+        "tests/e2e/image-export.spec.ts"
       ]
     }
   ]

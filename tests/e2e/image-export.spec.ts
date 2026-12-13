@@ -1,6 +1,7 @@
 import {test, expect, type Page} from './fixtures';
 import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
+import corpus from '../fixtures/export-source/image-corpus.json' with {type: 'json'};
 
 /**
  * **图片导出** ✓ ⇒⇒ 两张卡各走**字节类**那条交付路 ✓ ⇒⇒ ⇒⇒
@@ -233,6 +234,56 @@ test('exports a document whose pages carry void elements', async ({page}, info) 
   expect(measured.opaqueRatio).toBeGreaterThan(0.02);
   // **文档里那张图真的进了这张图** ⇒⇒ SVG 那一层不能把 `<img>` 丢掉 ⇒⇒ ⇒④
   expect(await countRedPixels(page, bytes)).toBeGreaterThan(0);
+});
+
+test('exporting AVIF either yields real AVIF bytes or says plainly that it cannot', async ({
+  page,
+}, info) => {
+  // **流程用例** ⇒⇒ 只断言**产物的契约** ⇒⇒ 不重复过程 ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④（`INV-TEST-1` ✓）⇒⇒ ⇒④
+  // **样本是共用的那一份** ⇒⇒ 与层用例同一份 ⇒⇒ ⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒ ⇒④
+  // **契约是二选一** ⇒⇒ 浏览器能不能编 AVIF 是环境事实 ⇒⇒ ⇒④（D4 ✓）⇒⇒ ⇒④
+  await page.goto('/');
+  await page.locator('textarea').fill(corpus.markdown);
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await page.getByRole('button', {name: '导出', exact: true}).click();
+  await page.getByRole('radio', {name: '导出图（整篇一张）'}).check();
+  await page.getByRole('radio', {name: /AVIF/}).check();
+  // **两条路竞速** ⇒⇒ 编出来了 ⇒⇒ 有下载 ✓；编不出 ⇒⇒ 有那句提示 ✓ ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 不用等满下载超时 ⇒⇒ 用例不白等 ✓ ⇒⇒ ⇒④
+  const raced = Promise.race([
+    page
+      .waitForEvent('download', {timeout: 25000})
+      .then((file) => ({kind: 'download' as const, file})),
+    page
+      .getByText(/export-avif-unsupported/)
+      .waitFor({timeout: 25000})
+      .then(() => ({kind: 'refused' as const})),
+  ]);
+  // **先点导出** ⇒⇒ 两条路才有得竞速 ✓ ⇒⇒ ⇒④
+  await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
+  const outcome = await raced;
+  if (outcome.kind === 'download') {
+    // **编出来了** ⇒⇒ 产物**确实是 AVIF** ⇒⇒ 契约 `INV-ART-AVIF-1` ✓ ⇒⇒ ⇒④
+    const file = outcome.file;
+    const path = info.outputPath('whole.avif');
+    await file.saveAs(path);
+    const bytes = await readFile(path);
+    const head = new TextDecoder().decode(bytes.subarray(0, 64));
+    expect(head.slice(4, 8), '不是 ftyp 盒').toBe('ftyp');
+    expect(head, '没有 avif 品牌').toContain('avif');
+    // **绝不是一个改了后缀的 PNG** ⇒⇒ 契约 `INV-ART-AVIF-2` ✓ ⇒⇒ ⇒④
+    expect(bytes.subarray(0, 8)).not.toEqual(pngMagic);
+    // **后缀是产物契约里的那个** ⇒⇒ ⇒④
+    expect(file.suggestedFilename()).toMatch(/\.avif$/);
+  } else {
+    // **编不出来** ⇒⇒ 那是**明说** ⇒⇒ 机器码就是契约的一部分 ⇒⇒ ⇒④
+    // ⇒⇒ ⇒④（`INV-ART-AVIF-2` ✓）⇒⇒ ⇒④
+    await expect(page.getByText(/export-avif-unsupported/)).toBeVisible();
+    // **说的是用户能行动的那一句** ⇒⇒ 改选 PNG ✓ ⇒⇒ ⇒④
+    await expect(page.getByText(/不支持 AVIF 编码/)).toBeVisible();
+    await expect(page.getByText(/改选 PNG/)).toBeVisible();
+  }
 });
 
 test('shows the selected target description and options, and only those', async ({page}) => {
