@@ -100,7 +100,11 @@
     {
       "id": "INV-ART-PNG-1",
       "text": "PNG 字节以魔数开头（89 50 4E 47 0D 0A 1A 0A）⇒⇒ 后缀是 .png 而内容不是 PNG 即违约",
-      "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/image-capture.spec.ts"]
+      "checkedBy": [
+        "tests/e2e/image-export.spec.ts",
+        "tests/e2e/image-capture.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-ZIP-1",
@@ -108,13 +112,18 @@
       "checkedBy": [
         "tests/e2e/image-export.spec.ts",
         "tests/e2e/markdown-bundle.spec.ts",
-        "tests/e2e/image-capture.spec.ts"
+        "tests/e2e/image-capture.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
       ]
     },
     {
       "id": "INV-ART-ZIP-2",
       "text": "分页图的 ZIP 条目名是 <基名>_<三位页号>.<扩展名> ⇒⇒ 序号从 1 起 ⇒⇒ 与产物同源",
-      "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/image-capture.spec.ts"]
+      "checkedBy": [
+        "tests/e2e/image-export.spec.ts",
+        "tests/e2e/image-capture.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-PDF-1",
@@ -136,52 +145,88 @@
     {
       "id": "INV-ART-HTML-1",
       "text": "HTML 产物是完整的 HTML 文档 ⇒⇒ 有 doctype ✓、有 lang ✓、有 charset=utf-8 ✓、有 title ✓",
-      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
+      "checkedBy": [
+        "tests/unit/html-export-contract.test.ts",
+        "tests/e2e/html-export.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-HTML-2",
       "text": "可编辑那份**带**源载荷 ⇒⇒ 有 #markflow-source-payload ⇒⇒ 载荷能解回原文 ✓ ⇒⇒ 原样可再编辑",
-      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
+      "checkedBy": [
+        "tests/unit/html-export-contract.test.ts",
+        "tests/e2e/html-export.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-HTML-3",
       "text": "轻量那份**不带**源载荷 ⇒⇒ 产物里没有那个 script ⇒⇒",
-      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
+      "checkedBy": [
+        "tests/unit/html-export-contract.test.ts",
+        "tests/e2e/html-export.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-HTML-4",
       "text": "正文文本在产物里 ⇒⇒ 文章节点里能看到那些字 ✓",
-      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
+      "checkedBy": [
+        "tests/unit/html-export-contract.test.ts",
+        "tests/e2e/html-export.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-MD-1",
       "text": "markdown 产物的字节与**源文逐字相同** ⇒⇒ 行尾、空白、BOM 都不改 ⇒⇒",
-      "checkedBy": ["tests/unit/markdown-bundle.test.ts"]
+      "checkedBy": ["tests/unit/markdown-bundle.test.ts", "tests/e2e/export-surface.spec.ts"]
     },
     {
       "id": "INV-ART-MDB-1",
       "text": "资源包里有 document.md ⇒⇒ 资源引用改成包内相对路径 assets/<sha256>.<扩展名> ⇒⇒",
-      "checkedBy": ["tests/unit/markdown-bundle.test.ts", "tests/e2e/markdown-bundle.spec.ts"]
+      "checkedBy": [
+        "tests/unit/markdown-bundle.test.ts",
+        "tests/e2e/markdown-bundle.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-MDB-2",
       "text": "资源包里有 manifest.json ⇒⇒ 记着每个资源的来源与哈希 ⇒⇒",
-      "checkedBy": ["tests/unit/markdown-bundle.test.ts", "tests/e2e/markdown-bundle.spec.ts"]
+      "checkedBy": [
+        "tests/unit/markdown-bundle.test.ts",
+        "tests/e2e/markdown-bundle.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-DOCX-1",
       "text": "DOCX 是 OOXML 包 ⇒⇒ 是 ZIP ⇒⇒ 且含 [Content_Types].xml 与 word/document.xml ⇒⇒ **条目顺序不是契约**（那是实现细节 ✓）",
-      "checkedBy": ["tests/e2e/docx-generate.spec.ts", "tests/e2e/review-docx.spec.ts"]
+      "checkedBy": [
+        "tests/e2e/docx-generate.spec.ts",
+        "tests/e2e/review-docx.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-DOCX-2",
       "text": "正文文本在 word/document.xml 里 ⇒⇒ 导出的文档里有那些字 ⇒⇒",
-      "checkedBy": ["tests/e2e/docx-generate.spec.ts", "tests/e2e/review-docx.spec.ts"]
+      "checkedBy": [
+        "tests/e2e/docx-generate.spec.ts",
+        "tests/e2e/review-docx.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-DOCX-3",
       "text": "公式降级成图片 ⇒⇒ 包里有 word/media/ 下的图 ⇒⇒ 降级不是丢了内容",
-      "checkedBy": ["tests/e2e/docx-generate.spec.ts", "tests/e2e/review-docx.spec.ts"]
+      "checkedBy": [
+        "tests/e2e/docx-generate.spec.ts",
+        "tests/e2e/review-docx.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
+      ]
     },
     {
       "id": "INV-ART-AVIF-1",
@@ -190,7 +235,8 @@
         "src-tauri/src/image_encode.rs",
         "tests/unit/image-encode.test.ts",
         "tests/e2e/image-encode.spec.ts",
-        "tests/e2e/image-export.spec.ts"
+        "tests/e2e/image-export.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
       ]
     },
     {
@@ -200,7 +246,8 @@
         "src-tauri/src/image_encode.rs",
         "tests/unit/image-encode.test.ts",
         "tests/e2e/image-encode.spec.ts",
-        "tests/e2e/image-export.spec.ts"
+        "tests/e2e/image-export.spec.ts",
+        "tests/e2e/export-surface.spec.ts"
       ]
     }
   ]
