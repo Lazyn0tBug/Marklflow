@@ -185,7 +185,10 @@ it('routes all content formats from the single HTML contract and reports only br
     {allowSourceFallback: false},
   );
   const result = await service.run(input('print-pdf'));
-  expect(result.status === 'completed' && result.message).toContain('已交由浏览器处理');
+  // **交出去了 ≠ 写成了** ⇒⇒ 那是"handed-off" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒ ⇒④
+  expect(result.status).toBe('handed-off');
+  expect(result.status !== 'busy' && result.message).toContain('已提交 PDF 输出请求');
   expect(ports.deliverPdf).toHaveBeenCalledWith(
     '<html>frozen</html>',
     expect.objectContaining({name: 'original.pdf'}),
@@ -193,9 +196,11 @@ it('routes all content formats from the single HTML contract and reports only br
   );
 });
 it('reports the PDF receipt from the platform and never turns a failure into a success', async () => {
-  // 三个回执各自落到自己的状态 ✓：取消不是完成 ✓，失败不是完成 ✓。
+  // 四个回执各自落到自己的状态 ✓：取消不是完成 ✓，失败不是完成 ✓，**交出去也不是完成** ✓ ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 浏览器判不出打印还是取消 ⇒⇒ 那种只能说"交出去了" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
   for (const [receipt, status] of [
     ['saved', 'completed'],
+    ['handed-off', 'handed-off'],
     ['cancelled', 'cancelled'],
     ['failed', 'failed'],
   ] as const) {
@@ -349,7 +354,8 @@ it('holds the single accepted PDF operation through asynchronous platform handof
   );
   expect(ports.download).not.toHaveBeenCalled();
   release();
-  expect(await running).toMatchObject({status: 'completed', documentId: 'A', revision: 1});
+  // **交出去了** ⇒⇒ 不是"写成了" ⇒⇒ ⇒④
+  expect(await running).toMatchObject({status: 'handed-off', documentId: 'A', revision: 1});
   expect(service.busy).toBe(false);
 });
 it('releases busy on asynchronous PDF handoff failure without a silent retry or download', async () => {

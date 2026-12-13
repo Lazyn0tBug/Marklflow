@@ -169,7 +169,13 @@ const IMAGE_ASSEMBLY_FAILURES: Record<
 export type ExportResult =
   | {status: 'busy'}
   | {
-      status: 'completed' | 'cancelled' | 'blocked' | 'failed';
+      /**
+       * **'handed-off' 是"交出去了，结果未知"** ✓ ⇒⇒
+       * ⇒⇒ 打印对话框是系统窗口 ⇒⇒ 浏览器**判不出**用户是打印了还是取消了 ✓ ⇒⇒ ⇒④
+       * ⇒⇒ ⇒④ ⇒⇒ 于是界面**不能把它说成成功** ⇒⇒ 语气是"告知"不是"成功" ✓ ⇒⇒ ⇒④
+       * ⇒⇒ ⇒④ ⇒⇒ 设计已定：`docs/design/export-outputs-formula-and-print-plan-2026-10-30.md` §49、§51 ✓ ⇒⇒ ⇒④
+       */
+      status: 'completed' | 'handed-off' | 'cancelled' | 'blocked' | 'failed';
       documentId: string;
       revision: number;
       message: string;
@@ -240,7 +246,7 @@ export class ExportService {
       const label = (doc.meta.title || doc.id) + '，Rev ' + doc.revision;
       this.label = label;
       const result = (
-        status: 'completed' | 'cancelled' | 'blocked' | 'failed',
+        status: 'completed' | 'handed-off' | 'cancelled' | 'blocked' | 'failed',
         message: string,
         issues?: readonly OutputIssue[],
         category?: MessageCategory,
@@ -304,7 +310,10 @@ export class ExportService {
           if (receipt === 'failed')
             return result('failed', 'PDF 导出失败：目标未被写入，原文件未动');
           if (receipt === 'saved') return result('completed', '已保存 PDF 文件');
-          return result('completed', 'PDF导出已交由浏览器处理');
+          // **交出去了，结果未知** ⇒⇒ 浏览器判不出打印还是取消 ⇒⇒ ⇒④
+          // ⇒⇒ ⇒④ ⇒⇒ 那是"handed-off"而不是"completed" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
+          // ⇒⇒ ⇒④ ⇒⇒ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒ ⇒④
+          return result('handed-off', '已提交 PDF 输出请求，请在系统对话框中完成保存。');
         }
         case 'image-png':
         case 'image-avif':

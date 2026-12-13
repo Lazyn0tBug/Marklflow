@@ -518,12 +518,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       else if (result.status !== 'busy')
         onNotice?.({
           message: result.message,
+          // **交出去了不是成功** ⇒⇒ 浏览器判不出打印还是取消 ⇒⇒ ⇒④
+          // ⇒⇒ ⇒④ ⇒⇒ 只有"真的写成了"才给成功语气 ✓ ⇒⇒ ⇒④
           tone: result.status === 'completed' ? 'success' : 'info',
         });
       // **这次调用结束了** ✓ ⇒⇒ 日志里于是有了"开始/结果"这一对 ✓ ⇒⇒ ⇒⇒
       // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
       call.finished(
-        result.status === 'completed'
+        result.status === 'completed' || result.status === 'handed-off'
           ? 'ok'
           : result.status === 'cancelled'
             ? 'cancelled'

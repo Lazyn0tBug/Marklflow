@@ -309,9 +309,9 @@ test('PDF keeps native HTML delivery and the normalized title without a byte pic
   // ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §1.4 ⇒⇒ ⇒④
   await expect(frame).toHaveAttribute('data-top-title', '中文');
   expect(await page.evaluate(() => window.saveProbe.calls)).toBe(0);
-  await expect(page.getByText(/PDF导出已交由浏览器处理/)).toBeVisible();
+  await expect(page.getByText(/已提交 PDF 输出请求/)).toBeVisible();
   await expect(
-    page.getByRole('status', {name: '通知'}).filter({hasText: 'PDF导出已交由浏览器处理'}),
+    page.getByRole('status', {name: '通知'}).filter({hasText: '已提交 PDF 输出请求'}),
   ).toBeVisible();
   await frame.evaluate((node) =>
     (node as HTMLIFrameElement).contentWindow!.dispatchEvent(new Event('afterprint')),
@@ -496,7 +496,7 @@ test('F2 uses the same grapheme-budgeted PDF title while keeping native handoff 
     'F2_FILENAME_BODY',
   );
   expect(await page.evaluate(() => window.saveProbe.calls)).toBe(0);
-  await expect(page.getByText(/PDF导出已交由浏览器处理/)).toBeVisible();
+  await expect(page.getByText(/已提交 PDF 输出请求/)).toBeVisible();
   await frame.evaluate((node) =>
     (node as HTMLIFrameElement).contentWindow!.dispatchEvent(new Event('afterprint')),
   );

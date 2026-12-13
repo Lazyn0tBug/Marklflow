@@ -72,7 +72,12 @@ for (const mode of ['flow', 'a4', 'hidden'] as const)
     await expect(
       page.frameLocator('iframe[data-pdf-print-host]').locator('.pagedjs_page'),
     ).toHaveCount(count);
-    await expect(page.getByText(/PDF导出已交由浏览器处理/)).toBeVisible();
+    await expect(page.getByText(/已提交 PDF 输出请求/)).toBeVisible();
+    // **交出去了不是成功** ⇒⇒ 打印框里取消时用户看到的是"告知"不是"成功" ⇒⇒ ⇒④
+    // ⇒⇒ ⇒④ 浏览器判不出打印还是取消 ⇒⇒ 所以那句话与那个语气是唯一的诚实说法 ✓ ⇒⇒ ⇒④
+    await expect(
+      page.getByRole('status', {name: '通知'}).filter({hasText: '已提交 PDF 输出请求'}),
+    ).toHaveAttribute('data-tone', 'info');
     if (mode === 'hidden') {
       await expect(page.locator('[data-view=html]')).toHaveCount(0);
       const html = await frame.evaluate(
@@ -149,4 +154,20 @@ test('exports frozen source while its workbench preview is still pending', async
     .evaluate((el) =>
       (el as HTMLIFrameElement).contentWindow!.dispatchEvent(new Event('afterprint')),
     );
+});
+
+test('closing the export dialog after choosing PDF reports nothing', async ({page}) => {
+  // **选 PDF 然后直接关掉导出框** ⇒⇒ 什么都没导出 ⇒⇒ 什么也不该报 ⇒⇒ ⇒④
+  // ⇒⇒ ⇒④ 这条钉住"关闭不是导出" ⇒⇒ ⇒④
+  await page.goto('/');
+  await page.locator('textarea').fill('# CLOSE_ONLY\n\n正文。\n');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await page.getByRole('button', {name: '导出', exact: true}).click();
+  await page.getByRole('radio', {name: /^PDF 文档/}).check();
+  await page.getByRole('button', {name: '关闭导出窗口'}).click();
+  // **没有打印宿主** ⇒⇒ 打印压根没开始 ⇒⇒ ⇒④
+  await expect(page.locator('iframe[data-pdf-print-host]')).toHaveCount(0);
+  // **没有任何导出结果** ⇒⇒ 特别是那句"已提交 PDF 输出请求" ⇒⇒ ⇒④
+  await expect(page.getByText(/已提交 PDF 输出请求/)).toHaveCount(0);
+  await expect(page.getByText(/已保存 PDF 文件/)).toHaveCount(0);
 });
