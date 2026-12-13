@@ -333,3 +333,23 @@
 - **textarea 会把 CRLF 规范化成 LF** ⇒⇒ 头一版流程用例用 `fill` ⇒⇒ 字节对不上 ⇒⇒ ⇒④
   ⇒⇒ ⇒④ ⇒⇒ 改成**走文件导入**（仓库里已有这个做法 ✓）⇒⇒ 字节保住了 ⇒⇒ ⇒④
   ⇒⇒ ⇒④ 顺带记一笔：**"逐字"这种契约，样本的进入路径也是契约的一部分** ✓ ⇒⇒ ⇒④
+
+## 22. 补记：U6b 做完了（HTML，2026-12-13）
+
+**落了哪些**：
+
+- **契约四条** ⇒⇒ `INV-ART-HTML-1`（完整文档 ✓ doctype ✓ lang ✓ charset ✓ title ✓）、
+  `INV-ART-HTML-2`（可编辑那份**带**源载荷 ✓ 且能解回原文 ✓）、
+  `INV-ART-HTML-3`（轻量那份**不带**源载荷 ✓）、`INV-ART-HTML-4`（正文在产物里 ✓）⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 两个产物**各有各的契约** ⇒⇒ 那正是它们唯一的差别 ✓ ⇒⇒ ⇒④
+- **生成层的层用例** ⇒⇒ `tests/unit/html-export-contract.test.ts` ⇒⇒ jsdom 里跑**真的**
+  `generateExportHtml` ⇒⇒ 用**应用自己的解码函数**验载荷往返 ⇒⇒ ⇒④
+- **流程用例** ⇒⇒ `tests/e2e/html-export.spec.ts` ⇒⇒ 两条（带载荷 ✓ / 不带载荷 ✓）⇒⇒ ⇒④
+- **共用样本** ⇒⇒ `tests/fixtures/export-source/html-corpus.json` ⇒⇒ 层用例与流程用例**同一份** ⇒⇒ ⇒④
+
+**量出来的两处事实**：
+
+- **载荷是异步的** ⇒⇒ `encodeEditableSource` 返回 Promise ⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 往返用**应用自己的 `extractPayloadFromHtml`** ⇒⇒ 那才是真往返 ⇒⇒ ⇒④
+- **浏览器里 `showSaveFilePicker` 是存在的** ⇒⇒ 不 stub 它 ⇒⇒ 应用去弹真选择框 ⇒⇒ ⇒④
+  ⇒⇒ ⇒④ 端到端拿不到字节 ⇒⇒ ⇒④ ⇒⇒ 别的 spec 都 stub ⇒⇒ 这条也得 stub ✓ ⇒⇒ ⇒④

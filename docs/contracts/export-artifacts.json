@@ -8,16 +8,14 @@
       "extension": ".markflow.html",
       "mime": "text/html",
       "implementation": ["src/core/export/htmlExporter.ts"],
-      "requirements": [],
-      "requirementsPendingIn": "U6"
+      "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-2", "INV-ART-HTML-4"]
     },
     {
       "id": "reading-html",
       "extension": ".html",
       "mime": "text/html",
       "implementation": ["src/core/export/htmlExporter.ts"],
-      "requirements": [],
-      "requirementsPendingIn": "U6"
+      "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-3", "INV-ART-HTML-4"]
     },
     {
       "id": "print-pdf",
@@ -118,6 +116,26 @@
       "id": "INV-ART-ZIP-2",
       "text": "分页图的 ZIP 条目名是 <基名>_<三位页号>.<扩展名> ⇒⇒ 序号从 1 起 ⇒⇒ 与产物同源",
       "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/image-capture.spec.ts"]
+    },
+    {
+      "id": "INV-ART-HTML-1",
+      "text": "HTML 产物是完整的 HTML 文档 ⇒⇒ 有 doctype ✓、有 lang ✓、有 charset=utf-8 ✓、有 title ✓",
+      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
+    },
+    {
+      "id": "INV-ART-HTML-2",
+      "text": "可编辑那份**带**源载荷 ⇒⇒ 有 #markflow-source-payload ⇒⇒ 载荷能解回原文 ✓ ⇒⇒ 原样可再编辑",
+      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
+    },
+    {
+      "id": "INV-ART-HTML-3",
+      "text": "轻量那份**不带**源载荷 ⇒⇒ 产物里没有那个 script ⇒⇒",
+      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
+    },
+    {
+      "id": "INV-ART-HTML-4",
+      "text": "正文文本在产物里 ⇒⇒ 文章节点里能看到那些字 ✓",
+      "checkedBy": ["tests/unit/html-export-contract.test.ts", "tests/e2e/html-export.spec.ts"]
     },
     {
       "id": "INV-ART-MD-1",
