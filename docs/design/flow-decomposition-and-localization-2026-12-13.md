@@ -180,3 +180,19 @@
 - 内部：[导出图失败这份记录](../reviews/image-export-capture-xml-2026-12-13.md)（§2.1 的证据出处）；[分析与验证规范](../development/analysis-and-verification.md)（档位与选测）；[设计原则](design-principles.md)（一个事实一处存放）；[计划文档模板](../development/plan-template.md)（本份的骨架）；[日志基座设计](log-base-plan-2026-11-03.md) §5.2（封闭词表 ⇒⇒ D5 的边界）。
 - 样板：`src-tauri/src/image_encode.rs`（字节级契约 + 失败契约 + 为可测而拆）。
 - 外部资料：无。
+
+## 15. 补记：U1 做完了（2026-12-13）
+
+**落了哪些**：
+
+- **契约那一份**：`docs/contracts/export-artifacts.json` ⇒⇒ 10 个产物的后缀与 MIME ✓、字节层的要求 5 条 ✓、每条要求今天由谁强制 ✓、每个实现路径 ✓。
+- **对账那道门**：`scripts/check-export-artifacts.ts` ⇒⇒ 挂进 lint 链（`check:export-artifacts` ✓）⇒⇒ 对三件事：产物名单三方相等 ✓、后缀与 MIME 以实现给用户的那份为准 ✓、**强制点里那个编号必须真的写着** ✓ ⇒⇒ ⇒④。
+- **三方对账的单测**：`tests/unit/export-artifacts.test.ts` ⇒⇒ 契约那份 ✓、前端那份 ✓、实现那份 ✓ 三方相等 ✓；门禁脚本自己的逻辑也测了（三类漂移各自说得出来 ✓）⇒⇒ ⇒④。
+- **强制点真的写上了**：`INV-ART-PNG-1`（PNG 魔数 ✓）、`INV-ART-ZIP-1`（ZIP 头 ✓）、`INV-ART-ZIP-2`（条目名 ✓）落在端到端里 ✓；`INV-ART-AVIF-1` / `INV-ART-AVIF-2`（`ftyp`+`avif` 品牌 ✓、不退回 ✓）落在 Rust 那侧 ✓。
+
+**量出来的结果**：
+
+- **门禁先红后绿** ✓ ⇒⇒ 写强制点之前，那道门报出 6 条"没有引用那个编号" ✓ ⇒⇒ 证明它抓得住 ✓ ⇒⇒ ⇒④
+- **"还没强制"的清单每次都打印** ✓ ⇒⇒ web 根的 AVIF 两条 ⇒⇒ U2 ✓；其余 5 个产物 ⇒⇒ U6 ✓ ⇒⇒ 不许悄悄空着 ✓ ⇒⇒ ⇒④
+
+**还没做的**：web 根的编码层用例（U2 ✓）⇒⇒ ⇒⇒ `INV-ART-AVIF-1` / `INV-ART-AVIF-2` 在 web 侧**仍然没有强制点** ⇒⇒ 这是 U2 的活 ✓ ⇒⇒ 契约里写着呢 ⇒⇒ 跑一次门禁就看得见 ✓ ⇒⇒ ⇒④

@@ -92,6 +92,7 @@ it('pins the nodes of the lint chain so the tier cannot lose one silently', () =
     'check:native',
     'check:commands',
     'check:vocabulary',
+    'check:export-artifacts',
     'check:palette',
     'check:buttons',
     'check:version',

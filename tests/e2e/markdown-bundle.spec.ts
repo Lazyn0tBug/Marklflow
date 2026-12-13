@@ -18,7 +18,10 @@ test('exports a resource ZIP through the common modal with portable source and v
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const file = info.outputPath('source.zip');
   await (await download).saveAs(file);
-  const zip = await JSZip.loadAsync(await readFile(file));
+  const bytes = await readFile(file);
+  // **打包类产物能被 ZIP 解包器打开** ⇒⇒ 契约 `INV-ART-ZIP-1` ✓ ⇒⇒
+  expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  const zip = await JSZip.loadAsync(bytes);
   const hash = createHash('sha256')
       .update(Buffer.from(data.split(',')[1]!, 'base64'))
       .digest('hex'),

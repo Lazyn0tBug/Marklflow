@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "scope": "导出产物的契约 ⇒⇒ 每个产物的后缀、MIME、字节层的要求 ⇒⇒ 以及每条要求今天由谁强制 ⇒⇒ 唯一出处 ⇒⇒ ⇒⇒",
+  "covers": "docs/design/flow-decomposition-and-localization-2026-12-13.md §5 的 U1 ⇒⇒ scripts/check-export-artifacts.ts 对账 ⇒⇒ tests/unit/export-artifacts.test.ts 三方对账 ⇒⇒ 要改产物契约改这里 ⇒⇒ ⇒⇒",
+  "artifacts": [
+    {
+      "id": "editable-html",
+      "extension": ".markflow.html",
+      "mime": "text/html",
+      "implementation": ["src/core/export/htmlExporter.ts"],
+      "requirements": [],
+      "requirementsPendingIn": "U6"
+    },
+    {
+      "id": "reading-html",
+      "extension": ".html",
+      "mime": "text/html",
+      "implementation": ["src/core/export/htmlExporter.ts"],
+      "requirements": [],
+      "requirementsPendingIn": "U6"
+    },
+    {
+      "id": "print-pdf",
+      "extension": ".pdf",
+      "mime": "application/pdf",
+      "implementation": [
+        "src/core/export/pdfExporter.ts",
+        "src/core/platform/web/pdfDelivery.ts",
+        "src-tauri/src/files/pdf.rs"
+      ],
+      "requirements": [],
+      "requirementsPendingIn": "U6"
+    },
+    {
+      "id": "docx",
+      "extension": ".docx",
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "implementation": ["src/core/export/docxExporter.ts"],
+      "requirements": [],
+      "requirementsPendingIn": "U6"
+    },
+    {
+      "id": "markdown",
+      "extension": ".md",
+      "mime": "text/markdown",
+      "implementation": ["src/application/exports/exportService.ts"],
+      "requirements": [],
+      "requirementsPendingIn": "U6"
+    },
+    {
+      "id": "markdown-bundle",
+      "extension": ".zip",
+      "mime": "application/zip",
+      "implementation": ["src/core/export/markdownBundle.ts"],
+      "requirements": ["INV-ART-ZIP-1"]
+    },
+    {
+      "id": "image-png",
+      "extension": ".png",
+      "mime": "image/png",
+      "implementation": [
+        "src/core/export/imageCapture.ts",
+        "src/core/platform/web/imageExport.ts",
+        "src/core/platform/tauri/imageExport.ts"
+      ],
+      "requirements": ["INV-ART-PNG-1"]
+    },
+    {
+      "id": "image-avif",
+      "extension": ".avif",
+      "mime": "image/avif",
+      "implementation": [
+        "src/core/export/imageCapture.ts",
+        "src/core/platform/web/imageExport.ts",
+        "src/core/platform/tauri/imageExport.ts",
+        "src-tauri/src/image_encode.rs"
+      ],
+      "requirements": ["INV-ART-AVIF-1", "INV-ART-AVIF-2"]
+    },
+    {
+      "id": "image-pages-png",
+      "extension": ".zip",
+      "mime": "application/zip",
+      "implementation": [
+        "src/core/export/imageCapture.ts",
+        "src/core/platform/web/imageExport.ts",
+        "src/core/platform/tauri/imageExport.ts"
+      ],
+      "requirements": ["INV-ART-ZIP-1", "INV-ART-ZIP-2", "INV-ART-PNG-1"]
+    },
+    {
+      "id": "image-pages-avif",
+      "extension": ".zip",
+      "mime": "application/zip",
+      "implementation": [
+        "src/core/export/imageCapture.ts",
+        "src/core/platform/web/imageExport.ts",
+        "src/core/platform/tauri/imageExport.ts",
+        "src-tauri/src/image_encode.rs"
+      ],
+      "requirements": ["INV-ART-ZIP-1", "INV-ART-ZIP-2", "INV-ART-AVIF-1", "INV-ART-AVIF-2"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "INV-ART-PNG-1",
+      "text": "PNG 字节以魔数开头（89 50 4E 47 0D 0A 1A 0A）⇒⇒ 后缀是 .png 而内容不是 PNG 即违约",
+      "checkedBy": ["tests/e2e/image-export.spec.ts"]
+    },
+    {
+      "id": "INV-ART-ZIP-1",
+      "text": "ZIP 字节以本地文件头开头（PK 03 04）⇒⇒ 打包类产物能被 ZIP 解包器打开",
+      "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/e2e/markdown-bundle.spec.ts"]
+    },
+    {
+      "id": "INV-ART-ZIP-2",
+      "text": "分页图的 ZIP 条目名是 <基名>_<三位页号>.<扩展名> ⇒⇒ 序号从 1 起 ⇒⇒ 与产物同源",
+      "checkedBy": ["tests/e2e/image-export.spec.ts"]
+    },
+    {
+      "id": "INV-ART-AVIF-1",
+      "text": "AVIF 字节是 ISO BMFF：第 4–8 字节是 ftyp ⇒⇒ 且文件里有 avif 品牌 ⇒⇒ 后缀是 .avif 而内容不是 AVIF 即违约",
+      "checkedBy": ["src-tauri/src/image_encode.rs"],
+      "pending": [
+        {
+          "where": "web 根的编码（src/core/platform/web/imageExport.ts 的 encodeAvif）",
+          "unit": "U2"
+        }
+      ]
+    },
+    {
+      "id": "INV-ART-AVIF-2",
+      "text": "编不出来就报错 ⇒⇒ **不退回 PNG** ⇒⇒ 绝不产出改了后缀的 PNG",
+      "checkedBy": ["src-tauri/src/image_encode.rs"],
+      "pending": [
+        {
+          "where": "web 根的编码（src/core/platform/web/imageExport.ts 的 encodeAvif）",
+          "unit": "U2"
+        }
+      ]
+    }
+  ]
+}

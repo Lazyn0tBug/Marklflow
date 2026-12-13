@@ -21,6 +21,9 @@ async function exportWith(page: Page, target: string) {
 /** PNG 的魔数 ✓ ⇒⇒ 断言的是**真的 PNG** ✓ ⇒⇒ 而不是后缀像 PNG ✓ ⇒⇒ ⇒⇒ */
 const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+/** ZIP 的本地文件头 ✓ ⇒⇒ 契约 `INV-ART-ZIP-1` ✓ ⇒⇒ */
+const zipMagic = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+
 /** 一张 32×32 的红图 ✓ ⇒⇒ 文档里放它 ⇒⇒ 那一页就有 void 元素（`<img>` ✓）⇒⇒ ⇒④ */
 const RED_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAK0lEQVR4nO3OIQEAAAwEoetfeovxBoGnq1tKQEBAQEBAQEBAQEBAQEBgHXhUDfhqRFDd3gAAAABJRU5ErkJggg==';
@@ -124,6 +127,8 @@ test('exports the whole document as one PNG through the common workbench entry',
   const path = info.outputPath('whole.png');
   await (await download).saveAs(path);
   const bytes = await readFile(path);
+  // **后缀是 .png 而内容不是 PNG 即违约** ⇒⇒ 契约 `INV-ART-PNG-1` ✓ ⇒⇒
+  // ⇒⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒⇒
   expect(bytes.subarray(0, 8)).toEqual(pngMagic);
   expect(bytes.length).toBeGreaterThan(1000);
   // **整篇一张是合成的那张** ⇒ ⇒ 高度超过一页（A4 在 96dpi 下约 1123px ✓）⇒ ⇒ ⇒⇒
@@ -143,12 +148,17 @@ test('exports one PNG per page in a ZIP with page-ordered names', async ({page},
   const download = await exportWith(page, '导出分页图（每页一张）');
   const path = info.outputPath('pages.zip');
   await (await download).saveAs(path);
-  const zip = await JSZip.loadAsync(await readFile(path));
+  const bytes = await readFile(path);
+  // **打包类产物能被 ZIP 解包器打开** ⇒⇒ 契约 `INV-ART-ZIP-1` ✓ ⇒⇒
+  expect(bytes.subarray(0, 4)).toEqual(zipMagic);
+  const zip = await JSZip.loadAsync(bytes);
   const names = Object.keys(zip.files).sort();
   expect(names.length).toBeGreaterThan(1);
+  // **条目名是 <基名>_<三位页号>.<扩展名>，序号从 1 起** ⇒⇒ 契约 `INV-ART-ZIP-2` ✓ ⇒⇒
   expect(names[0]).toMatch(/_001\.png$/);
   expect(names[1]).toMatch(/_002\.png$/);
   const first = await zip.file(names[0]!)!.async('nodebuffer');
+  // **里面的页图还是 PNG** ⇒⇒ 契约 `INV-ART-PNG-1` ✓ ⇒⇒
   expect(first.subarray(0, 8)).toEqual(pngMagic);
 });
 
