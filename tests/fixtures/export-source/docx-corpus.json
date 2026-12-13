@@ -1,0 +1,15 @@
+{
+  "markdown": "# DOCX 复核\n\n<div id=\"container\">容器开头 <strong>加粗片段</strong> 容器末尾<p>独立段落</p>尾部文字</div>\n\n<h2 id=\"target\">锚点目标</h2>\n\n[内部链接](#target) [容器定位](#container)\n\n<ol start=\"0\"><li>从零开始</li></ol><ol start=\"-2\"><li>负数开始</li></ol>\n\n3. 第三项\n4. 第四项\n\n独立列表分隔\n\n1. 重新第一项\n\n---pagebreak---\n\n分页后正文\n\n<table><tr><td colspan=\"2\"><p>单元段一</p><p>单元段二</p></td></tr><tr><td>A</td><td>B</td></tr></table>\n\n公式行内：$x^2$\n\n块公式：\n\n$$\\sum_{i=1}^{n} i$$\n",
+  "expectedText": [
+    "容器开头",
+    "加粗片段",
+    "容器末尾",
+    "尾部文字",
+    "单元段一",
+    "单元段二",
+    "分页后正文",
+    "从零开始",
+    "第三项"
+  ],
+  "note": "同一份样本 ⇒⇒ 生成层的层用例与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒ ⇒④"
+}

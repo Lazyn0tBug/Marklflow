@@ -22,6 +22,7 @@ await build({
         resolve('tests/fixtures/architecture/pagination-dom-probe.html'),
         resolve('tests/fixtures/architecture/image-encode-probe.html'),
         resolve('tests/fixtures/architecture/image-capture-probe.html'),
+        resolve('tests/fixtures/architecture/docx-generate-probe.html'),
       ],
     },
   },
