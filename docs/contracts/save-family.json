@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "scope": "写回那一族 ⇒⇒ 写回、写到新目标、另存为 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "⇒⇒ 只管**存到文件** ⇒⇒ 草稿落盘在 `draft-persist.json` ✓ ⇒⇒ 导出那条路在 `export-artifacts.json` ✓ ⇒⇒ ⇒⇒ ⇒④ ⇒⇒ **这一族要有一个本机文件目标** ⇒⇒ ⇒□ ⇒⇒ ⇒□ 网页端没有 ⇒□ ⇒□ 只在桌面端走得到 ⇒□",
+  "requirements": [
+    {
+      "id": "INV-SAVE-1",
+      "text": "**有同步目标 ⇒⇒ 写回那个文件** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/write-back-commands.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-2",
+      "text": "**写回失败 ⇒⇒ 报「保存失败」** ⇒⇒ 原文件未动 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/write-back-commands.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-3",
+      "text": "**开始时读的是那一份当下的内容** ⇒⇒ 不是按下时的 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/write-back-commands.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-4",
+      "text": "**同名同目标合并 ⇒⇒ 只写一次** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/write-back-commands.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-5",
+      "text": "**写成功就把这一份绑上那个文件** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-to.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-6",
+      "text": "**用户取消 ⇒⇒ 不写也不建立关联** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-to.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-7",
+      "text": "**那个文件已经开着 ⇒⇒ 不抢** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-to.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-8",
+      "text": "**写不进去 ⇒⇒ 不建立关联** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-to.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-9",
+      "text": "**跨目录 ⇒⇒ 问一句** ⇒⇒ 同目录不问 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/write-back-services.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-10",
+      "text": "**另存成功 ⇒⇒ 新建一个文档绑新文件、初始即已同步** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-as.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-11",
+      "text": "**另存取消 ⇒⇒ 不新建文档，旧文档一个字不动** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-as.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-12",
+      "text": "**旧文档继续同步它自己的文件** ⇒⇒ 两边互不相关 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-as.test.ts"]
+    },
+    {
+      "id": "INV-SAVE-13",
+      "text": "**新文档的修订钉在冻结的那一版** ⇒⇒ 不是宿主给的那个 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-save-as.test.ts"]
+    }
+  ]
+}

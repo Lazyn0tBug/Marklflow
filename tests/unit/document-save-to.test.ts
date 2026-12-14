@@ -63,7 +63,7 @@ function setup(
 const bytes = new Uint8Array([1, 2, 3]);
 
 describe('写到新目标', () => {
-  it('写成功就把这一份绑上那个文件', async () => {
+  it('INV-SAVE-5 写成功就把这一份绑上那个文件', async () => {
     const {contexts, saveTo, calls} = setup();
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
@@ -78,7 +78,7 @@ describe('写到新目标', () => {
     expect(calls).toEqual(['selectTarget:新的.md', 'write:h-new', 'targetPresent:h-new']);
   });
 
-  it('用户取消时不写也不建立关联', async () => {
+  it('INV-SAVE-6 用户取消时不写也不建立关联', async () => {
     const {contexts, saveTo, calls} = setup({selectTarget: async () => undefined});
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
@@ -88,7 +88,7 @@ describe('写到新目标', () => {
     expect(calls).toEqual(['selectTarget:新的.md']);
   });
 
-  it('那个文件已经开着时不抢', async () => {
+  it('INV-SAVE-7 那个文件已经开着时不抢', async () => {
     const {contexts, saveTo, released} = setup();
     const other = createNewDocument('别的.md');
     contexts.open(other.id, binding('new'), other.revision);
@@ -100,7 +100,7 @@ describe('写到新目标', () => {
     expect(released).toEqual(['h-new']);
   });
 
-  it('写不进去就不建立关联', async () => {
+  it('INV-SAVE-8 写不进去就不建立关联', async () => {
     const {contexts, saveTo, released} = setup({
       write: async () => {
         throw new Error('写不进去');

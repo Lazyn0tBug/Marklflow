@@ -104,7 +104,7 @@ describe('写回族的装配', () => {
     expect(t.asked).toEqual(['handle-B']);
   });
 
-  it('跨目录 ⇒⇒ 问一句 ⇒⇒ 用户说是就写 ⇒⇒', async () => {
+  it('INV-SAVE-9 跨目录 ⇒⇒ 问一句 ⇒⇒ 用户说是就写 ⇒⇒', async () => {
     const t = setup({sameDirectory: false, confirm: true});
     await t.services.saveTo.saveTo({
       document: doc('A'),

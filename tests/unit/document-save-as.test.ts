@@ -90,7 +90,7 @@ const edited = (): ReturnType<typeof createNewDocument> => ({
 });
 
 describe('另存为', () => {
-  it('用户取消时不新建文档，旧文档一个字不动', async () => {
+  it('INV-SAVE-11 用户取消时不新建文档，旧文档一个字不动', async () => {
     const {saver, contexts, calls} = setup({selectTarget: async () => undefined});
     const source = createNewDocument('原文.md');
     contexts.open(source.id, binding('old'), source.revision);
@@ -107,7 +107,7 @@ describe('另存为', () => {
     expect(calls).toEqual(['selectTarget:新文件.md']);
   });
 
-  it('成功时新建一个文档绑定新文件，且初始即已同步', async () => {
+  it('INV-SAVE-10 成功时新建一个文档绑定新文件，且初始即已同步', async () => {
     const {saver, contexts, written} = setup();
     const source = edited();
     contexts.open(source.id, binding('old'), source.revision);
@@ -130,7 +130,7 @@ describe('另存为', () => {
     expect(written).toEqual([{handle: 'h-new', bytes}]);
   });
 
-  it('新文档的修订钉在冻结的那一版，不是宿主给的那个', async () => {
+  it('INV-SAVE-13 新文档的修订钉在冻结的那一版，不是宿主给的那个', async () => {
     const {saver} = setup({
       // **宿主给一个新文档** ✓ ⇒ ⇒ 它的修订是它自己的 ✓ ⇒ ⇒ **那不该算数** ✓。
       createDocument: async () => createNewDocument('宿主给的名字.md'),
@@ -147,7 +147,7 @@ describe('另存为', () => {
     expect(result.document.revision).toBe(source.revision);
   });
 
-  it('旧文档继续同步它自己的文件，两边互不相关', async () => {
+  it('INV-SAVE-12 旧文档继续同步它自己的文件，两边互不相关', async () => {
     const {saver, contexts} = setup();
     const source = createNewDocument('原文.md');
     contexts.open(source.id, binding('old'), source.revision);

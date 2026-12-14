@@ -106,7 +106,7 @@ function setup(options: {bound?: boolean; desktop?: boolean} = {}) {
 }
 
 describe('写回', () => {
-  it('有同步目标 ⇒⇒ 撤掉去抖那一次、写回、给"刚才那一次"的反馈', async () => {
+  it('INV-SAVE-1 有同步目标 ⇒⇒ 撤掉去抖那一次、写回、给"刚才那一次"的反馈', async () => {
     const t = setup();
     await t.commands.writeBack();
     expect(t.order).toEqual(['drop:A', 'write-start:A', 'write-end:A']);
@@ -118,7 +118,7 @@ describe('写回', () => {
     expect(t.syncer.save).not.toHaveBeenCalled();
     expect(t.saveTo.saveTo).toHaveBeenCalledTimes(1);
   });
-  it('写回失败 ⇒⇒ 经结果端口上报"保存失败"', async () => {
+  it('INV-SAVE-2 写回失败 ⇒⇒ 经结果端口上报"保存失败"', async () => {
     const t = setup();
     t.syncer.save.mockResolvedValueOnce({
       documentId: 'A',
@@ -166,7 +166,7 @@ describe('入口按下时取目标、开始时重读（INV-WB-20）', () => {
     await Promise.all([first, second]);
     expect(t.saver.saveAs.mock.calls.map(([request]) => request.document.id)).toEqual(['A']);
   });
-  it('同名同目标合并 ⇒⇒ 写回在飞时再按写回 ⇒⇒ 只写一次（原来就如此）', async () => {
+  it('INV-SAVE-4 同名同目标合并 ⇒⇒ 写回在飞时再按写回 ⇒⇒ 只写一次（原来就如此）', async () => {
     const t = setup();
     t.holdWrite();
     const first = t.commands.writeBack();
@@ -188,7 +188,7 @@ describe('入口按下时取目标、开始时重读（INV-WB-20）', () => {
     await Promise.all([first, second]);
     expect(t.saver.saveAs).not.toHaveBeenCalled();
   });
-  it('开始时读的是那一份当下的内容 ⇒⇒ 不是按下时的', async () => {
+  it('INV-SAVE-3 开始时读的是那一份当下的内容 ⇒⇒ 不是按下时的', async () => {
     const t = setup();
     t.holdWrite();
     const first = t.commands.writeBack();
