@@ -24,7 +24,7 @@ for (const width of [1280, 390])
       const report = page.getByRole('region', {name: 'DOCX 兼容性提示'}),
         action = page.getByRole('button', {name: '立即导出并保存', exact: true}),
         details = report.locator('details');
-      // **选格式时就报** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
+      // **选格式时就报** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒⇒④
       await expect(report).toContainText('本次 2 个公式');
       await expect(details).not.toHaveAttribute('open');
       await expect(report.getByText('line-7：公式转为图片')).not.toBeVisible();
@@ -60,7 +60,7 @@ for (const width of [1280, 390])
       await expect(page.getByText(/已生成并发起下载/)).toBeVisible();
       await page.keyboard.press('Escape');
       await page.getByRole('button', {name: '导出', exact: true}).click();
-      // **重开之后要重新同意** ⇒⇒ 同意不跨到下一次打开 ⇒⇒ ⇒④
+      // **重开之后要重新同意** ⇒⇒ 同意不跨到下一次打开 ⇒⇒⇒④
       await expect(
         page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}),
       ).not.toBeChecked();
@@ -74,9 +74,9 @@ test('DOCX blockers stay visible and cannot be bypassed by confirmation', async 
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
   const report = page.getByRole('region', {name: 'DOCX 兼容性提示'});
-  // **选格式时就报** ⇒⇒ 导出按钮从一开始就不放行 ⇒⇒ ⇒④
+  // **选格式时就报** ⇒⇒ 导出按钮从一开始就不放行 ⇒⇒⇒④
   await expect(report).toContainText('原始MathML');
-  // **提示在 Word 那张卡里** ⇒⇒ 不在对话框顶上另起一块 ⇒⇒ ⇒④
+  // **提示在 Word 那张卡里** ⇒⇒ 不在对话框顶上另起一块 ⇒⇒⇒④
   await expect(
     page.locator('[data-export-target-detail]').getByRole('region', {name: 'DOCX 兼容性提示'}),
   ).toBeVisible();

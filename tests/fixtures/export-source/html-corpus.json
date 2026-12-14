@@ -1,5 +1,5 @@
 {
   "markdown": "# HTML 样本\n\n正文一段，含 **粗体** 与 `行内代码`。\n\n- 列表项一\n- 列表项二\n\n| 列一 | 列二 |\n| --- | --- |\n| 甲 | 乙 |\n",
   "expectedText": ["HTML 样本", "正文一段", "粗体", "行内代码", "列表项一", "列表项二", "甲", "乙"],
-  "note": "同一份样本 ⇒⇒ HTML 生成层的层用例与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒ ⇒④"
+  "note": "同一份样本 ⇒⇒ HTML 生成层的层用例与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒⇒④"
 }

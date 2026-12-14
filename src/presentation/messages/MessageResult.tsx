@@ -5,16 +5,16 @@ import type {MessageAction, MessageTone, Optional} from './types';
 /**
  * 操作结果区 ✓：**纯呈现** ✓（设计 §5 ✓）。
  *
- * **它是一批结果** ✓ ⇒ ⇒ 一次给全 ⇒ ⇒ 细节自己内部滚动 ✓（§9 ✓）。
+ * **它是一批结果** ✓ ⇒⇒ 一次给全 ⇒⇒ 细节自己内部滚动 ✓（§9 ✓）。
  *
- * **哪一条失败由数据说** ✓：`failed` ✓ ⇒ ⇒ 语气是**逐条**的 ✓
- * ⇒ ⇒ 整块的语气另给 ✓（`tone` ✓）⇒ ⇒ 两层不混 ✓。
+ * **哪一条失败由数据说** ✓：`failed` ✓ ⇒⇒ 语气是**逐条**的 ✓
+ * ⇒⇒ 整块的语气另给 ✓（`tone` ✓）⇒⇒ 两层不混 ✓。
  */
 
 export interface MessageResultItem {
   /** 这一条是什么 ✓（文件名、步骤名 ✓）。 */
   label: string;
-  /** 这一条怎么了 ✓（可有可无 ✓ ⇒ ⇒ 没有就只显示名字 ✓）。 */
+  /** 这一条怎么了 ✓（可有可无 ✓ ⇒⇒ 没有就只显示名字 ✓）。 */
   detail?: Optional<string>;
   /** 这一条是不是失败 ✓（决定这一条的语气 ✓）。 */
   failed?: Optional<boolean>;
@@ -43,7 +43,7 @@ export interface MessageResultProps {
   className?: Optional<string>;
   /** 这一条的无障碍名 ✓（不给就没有名字 ✓）。 */
   ariaLabel?: Optional<string>;
-  /** 正在退场 ✓（渐隐往下沉 ✓ ⇒ ⇒ 组件不决定它什么时候没 ✓）。 */
+  /** 正在退场 ✓（渐隐往下沉 ✓ ⇒⇒ 组件不决定它什么时候没 ✓）。 */
   leaving?: Optional<boolean>;
 }
 

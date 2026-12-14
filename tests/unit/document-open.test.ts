@@ -11,7 +11,7 @@ import type {ImportFile} from '../../src/application/workspace/sourceImport';
 /**
  * **打开与绑定是同一件事** ✓（设计 §4.3 ✓）。
  *
- * **规则在这里被盯住** ✓ ⇒ ⇒ 不必起浏览器、不必开桌面外壳 ✓。
+ * **规则在这里被盯住** ✓ ⇒⇒ 不必起浏览器、不必开桌面外壳 ✓。
  */
 
 const file = (name: string, fileIdentity = 'f1'): ImportFile & {fileIdentity: string} => ({
@@ -50,7 +50,7 @@ describe('打开本地文件', () => {
     const doc = createNewDocument('本地.md');
     expect(await opener.open(doc, file('本地.md'))).toEqual({status: 'opened'});
     expect(opened).toEqual([doc.id]);
-    // **绑定就位** ✓ ⇒ ⇒ 引用与句柄都在 ✓ ⇒ ⇒ 刚打开不显示未同步 ✓。
+    // **绑定就位** ✓ ⇒⇒ 引用与句柄都在 ✓ ⇒⇒ 刚打开不显示未同步 ✓。
     const context = contexts.read(doc.id);
     expect(context?.file.reference).toBe('f1');
     expect(context?.file.handle).toBe('grant-f1');
@@ -61,7 +61,7 @@ describe('打开本地文件', () => {
     const {contexts} = setup();
     const doc = createNewDocument('本地.md');
     const opener = new DocumentOpener<ImportFile & {fileIdentity: string}>(contexts, {
-      // **归属命中** ✓ ⇒ ⇒ 聚焦工作区里那一份 ✓ ⇒ ⇒ 不新建 ✓。
+      // **归属命中** ✓ ⇒⇒ 聚焦工作区里那一份 ✓ ⇒⇒ 不新建 ✓。
       open: async () => ({status: 'focused', existing: doc}),
       reference: (input) => ({
         reference: input.fileIdentity,
@@ -74,10 +74,10 @@ describe('打开本地文件', () => {
       releaseHandle: async () => {},
     });
     await opener.open(doc, file('本地.md'));
-    // **绑定指回那一份** ✓ ⇒ ⇒ 这份内容仍是这份文件的 ✓ ⇒ ⇒ 打开本地文件就有同步目标 ✓。
+    // **绑定指回那一份** ✓ ⇒⇒ 这份内容仍是这份文件的 ✓ ⇒⇒ 打开本地文件就有同步目标 ✓。
     const context = contexts.read(doc.id);
     expect(context?.file.reference).toBe('f1');
-    // **草稿与文件当前内容相同 ⇒ ⇒ 基线 = 草稿修订 ⇒ ⇒ 已同步 ✓**（§2.3 ✓）。
+    // **草稿与文件当前内容相同 ⇒⇒ 基线 = 草稿修订 ⇒⇒ 已同步 ✓**（§2.3 ✓）。
     expect(context?.sync.lastSyncedRevision).toBe(doc.revision);
   });
 
@@ -85,7 +85,7 @@ describe('打开本地文件', () => {
     const {contexts} = setup();
     const doc = createNewDocument('本地.md');
     const opener = new DocumentOpener<ImportFile & {fileIdentity: string}>(contexts, {
-      // **草稿已经改过** ✓ ⇒ ⇒ 与文件当前内容不同 ✓。
+      // **草稿已经改过** ✓ ⇒⇒ 与文件当前内容不同 ✓。
       open: async () => ({
         status: 'focused',
         existing: {...doc, markdown: '改过的内容', revision: doc.revision + 1},
@@ -101,11 +101,11 @@ describe('打开本地文件', () => {
       releaseHandle: async () => {},
     });
     await opener.open(doc, file('本地.md'));
-    // **不同 ⇒ ⇒ 基线 null ⇒ ⇒ 按未同步显示 ✓ ⇒ ⇒ 不静默覆盖草稿 ✓**（§2.3 ✓）。
+    // **不同 ⇒⇒ 基线 null ⇒⇒ 按未同步显示 ✓ ⇒⇒ 不静默覆盖草稿 ✓**（§2.3 ✓）。
     expect(contexts.read(doc.id)?.sync.lastSyncedRevision).toBeNull();
-    // **基线 null ⇒ ⇒ 状态就是未同步** ✓ ⇒ ⇒ **不说已同步** ✓ ⇒ ⇒ 不骗用户 ✓（§2.3 ✓）。
+    // **基线 null ⇒⇒ 状态就是未同步** ✓ ⇒⇒ **不说已同步** ✓ ⇒⇒ 不骗用户 ✓（§2.3 ✓）。
     expect(syncStatus(contexts.read(doc.id), doc.revision)).toBe('unsynced');
-    // **草稿一个字没动** ✓ ⇒ ⇒ 不静默覆盖草稿 ✓（§2.3 ✓）。
+    // **草稿一个字没动** ✓ ⇒⇒ 不静默覆盖草稿 ✓（§2.3 ✓）。
     expect(contexts.read(doc.id)?.sync.failure).toBeNull();
   });
 
@@ -113,7 +113,7 @@ describe('打开本地文件', () => {
     const {contexts} = setup();
     const doc = createNewDocument('本地.md');
     const opener = new DocumentOpener<ImportFile & {fileIdentity: string}>(contexts, {
-      // **编辑器的值是 LF** ✓ ⇒ ⇒ CRLF 的文件不该平白判成"不同" ✓。
+      // **编辑器的值是 LF** ✓ ⇒⇒ CRLF 的文件不该平白判成"不同" ✓。
       open: async () => ({status: 'focused', existing: {...doc, markdown: '一行\n两行'}}),
       reference: (input) => ({
         reference: input.fileIdentity,
@@ -163,7 +163,7 @@ describe('打开本地文件', () => {
       },
     });
     await opener2.open(second, file('后开的.md', 'f1'));
-    // **同一个文件只能绑一份内容** ✓ ⇒ ⇒ 这次没有成为绑定的凭据 ✓ ⇒ ⇒ 放掉 ✓（§5.1 ✓）。
+    // **同一个文件只能绑一份内容** ✓ ⇒⇒ 这次没有成为绑定的凭据 ✓ ⇒⇒ 放掉 ✓（§5.1 ✓）。
     expect(contexts.read(second.id)).toBeUndefined();
     expect(released).toEqual(['grant-f2']);
   });
@@ -172,9 +172,9 @@ describe('打开本地文件', () => {
     const {contexts: _contexts, opener} = setup();
     const doc = createNewDocument('本地.md');
     await opener.open(doc, file('本地.md'));
-    // **命中既有绑定** ✓ ⇒ ⇒ 聚焦那个标签页 ✓ ⇒ ⇒ 不新建 ✓。
+    // **命中既有绑定** ✓ ⇒⇒ 聚焦那个标签页 ✓ ⇒⇒ 不新建 ✓。
     expect(await opener.bound(file('本地.md'))).toEqual({documentId: doc.id, target: 'ready'});
-    // **没绑过的文件** ⇒ ⇒ 没有 ✓ ⇒ ⇒ 走正常打开 ✓。
+    // **没绑过的文件** ⇒⇒ 没有 ✓ ⇒⇒ 走正常打开 ✓。
     expect(await opener.bound(file('别的.md', 'f2'))).toBeUndefined();
   });
 
@@ -194,7 +194,7 @@ describe('打开本地文件', () => {
       releaseHandle: async () => {},
     });
     await opener.open(doc, file('本地.md'));
-    // **磁盘变了** ✓ ⇒ ⇒ 交给用户决定 ✓ ⇒ ⇒ 不静默覆盖 ✓（M4-9 ✓）。
+    // **磁盘变了** ✓ ⇒⇒ 交给用户决定 ✓ ⇒⇒ 不静默覆盖 ✓（M4-9 ✓）。
     expect(await opener.bound(file('本地.md'))).toEqual({documentId: doc.id, target: 'changed'});
   });
 
@@ -210,7 +210,7 @@ describe('打开本地文件', () => {
         sourceFormat: 'markdown',
       }),
       boundDocument: (reference) => contexts.documentFor(reference),
-      // **答不了** ✓ ⇒ ⇒ 那是"无法证明" ✓ ⇒ ⇒ 按变了处理 ✓ ⇒ ⇒ 问用户 ✓（§2.3 ✓）。
+      // **答不了** ✓ ⇒⇒ 那是"无法证明" ✓ ⇒⇒ 按变了处理 ✓ ⇒⇒ 问用户 ✓（§2.3 ✓）。
       detect: async () => {
         throw new Error('native state unavailable');
       },

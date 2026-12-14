@@ -94,11 +94,11 @@ export interface CheckReport {
 }
 
 /**
- * **全部断言的编号与标题** ✓ ⇒⇒ **一份名单** ✓ ⇒⇒ ⇒④
- * **为什么它要有人盯着** ⇒⇒ 断言是在别处一条条写的 ⇒⇒ ⇒④
+ * **全部断言的编号与标题** ✓ ⇒⇒ **一份名单** ✓ ⇒⇒⇒④
+ * **为什么它要有人盯着** ⇒⇒ 断言是在别处一条条写的 ⇒⇒⇒④
  * ⇒⇒ 两处各写一遍 ⇒⇒ 改了一处就漂 ⇒⇒
  * ⇒⇒ 此前**这份名单没人看** ⇒⇒ 漂了也没人知道 ⇒⇒
- * ⇒⇒ ⇒④ ⇒⇒ `assertionTitleMismatches` ⇒⇒ 名单与写出来的那份**对账** ✓ ⇒⇒ ⇒④
+ * ⇒⇒⇒④ ⇒⇒ `assertionTitleMismatches` ⇒⇒ 名单与写出来的那份**对账** ✓ ⇒⇒⇒④
  */
 const ASSERTION_TITLES: [string, string][] = [
   ['D1b-1', '通道阳性'],
@@ -111,10 +111,10 @@ const ASSERTION_TITLES: [string, string][] = [
 ];
 
 /**
- * **名单与写出来的那份对不上** ✓ ⇒⇒ 返回人话版的清单 ✓ ⇒⇒ 空数组表示一致 ✓ ⇒⇒ ⇒④
- * **为什么要有这条** ⇒⇒ 断言的编号与标题**写在那份名单里** ✓ ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ 而断言**在别处一条条写** ⇒⇒ ⇒④ ⇒⇒ 两处会漂 ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ ⇒⇒ **没有这一条 ⇒⇒ 名单就是一张废纸** ⇒⇒ ⇒④
+ * **名单与写出来的那份对不上** ✓ ⇒⇒ 返回人话版的清单 ✓ ⇒⇒ 空数组表示一致 ✓ ⇒⇒⇒④
+ * **为什么要有这条** ⇒⇒ 断言的编号与标题**写在那份名单里** ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ 而断言**在别处一条条写** ⇒⇒⇒④ ⇒⇒ 两处会漂 ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ **没有这一条 ⇒⇒ 名单就是一张废纸** ⇒⇒⇒④
  */
 export function assertionTitleMismatches(assertions: readonly AssertionResult[]): string[] {
   const known = new Map(ASSERTION_TITLES);
@@ -1526,7 +1526,7 @@ export function evaluateRuns(runs: RunView[], targetRunId?: string): CheckReport
     const evaluated = evaluateProbeRun(target, defaultRuns);
     assertions.push(...evaluated.assertions);
     diagnostics.push(...evaluated.diagnostics);
-    // **名单与写出来的那份对账** ✓ ⇒⇒ 漂了就报出来 ✓ ⇒⇒ ⇒④
+    // **名单与写出来的那份对账** ✓ ⇒⇒ 漂了就报出来 ✓ ⇒⇒⇒④
     for (const problem of assertionTitleMismatches(evaluated.assertions))
       diagnostics.push({id: 'assertion-title-mismatch', severity: 'error', message: problem});
   }

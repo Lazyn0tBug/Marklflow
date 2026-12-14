@@ -30,9 +30,9 @@ export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
 
 export interface TopBarProps {
   /**
-   * **屏幕上的布局** ✓ ⇒ ⇒ 派生好的那一份 ⇒⇒ ⇒④（工作台模型 §10.3 ✓）
+   * **屏幕上的布局** ✓ ⇒⇒ 派生好的那一份 ⇒⇒⇒④（工作台模型 §10.3 ✓）
    *
-   * **为什么不再各自算** ⇒⇒ 顶栏与 App 各算一遍就会有两份规则 ⇒⇒ ⇒④
+   * **为什么不再各自算** ⇒⇒ 顶栏与 App 各算一遍就会有两份规则 ⇒⇒⇒④
    */
   layout: LayoutView;
   // 侧边栏/大纲独立控制
@@ -47,7 +47,7 @@ export interface TopBarProps {
   onSoftWrapChange: (enabled: boolean) => void;
   maxWidth: number | 'full';
   onMaxWidthChange: (width: number | 'full') => void;
-  /** 纸张尺寸 ✓：**当前文档的** ✓ ⇒ ⇒ 与预览、导出用同一张纸 ✓（设计 §7 ✓）。 */
+  /** 纸张尺寸 ✓：**当前文档的** ✓ ⇒⇒ 与预览、导出用同一张纸 ✓（设计 §7 ✓）。 */
   paperSize: PaperSize;
   onPaperSizeChange: (size: PaperSize) => void;
   /** 图片导出质量 ✓ ⇒⇒ **当前文档的** ✓ ⇒⇒ 与导出的编码用同一份 ✓。 */
@@ -58,7 +58,7 @@ export interface TopBarProps {
   onThemeToggle: () => void;
   isDirty: boolean;
   /**
-   * **那个分裂按钮的形状** ✓ ⇒ ⇒ **界面不自己判** ✓（§8.6 ✓）。
+   * **那个分裂按钮的形状** ✓ ⇒⇒ **界面不自己判** ✓（§8.6 ✓）。
    */
   saveView: SaveControlView;
   /** 主区：写回文件 ✓（§6.4 ✓）。 */
@@ -71,15 +71,15 @@ export interface TopBarProps {
   /**
    * 打开消息视觉页 ✓（核对消息的样子用 ✓）。
    *
-   * **只在开发构建里给** ✓ ⇒ ⇒ 生产构建没有那个入口 ✓ ⇒ ⇒ 它不是产品功能 ✓。
+   * **只在开发构建里给** ✓ ⇒⇒ 生产构建没有那个入口 ✓ ⇒⇒ 它不是产品功能 ✓。
    */
   onOpenMessages: (() => void) | undefined;
   documentTitle: string;
   /**
-   * 已关联的文件名 ✓（设计 §8.3 ✓）⇒ ⇒ **没有就显示文档标题** ✓ ⇒ ⇒ 不显示路径占位 ✓。
+   * 已关联的文件名 ✓（设计 §8.3 ✓）⇒⇒ **没有就显示文档标题** ✓ ⇒⇒ 不显示路径占位 ✓。
    */
   fileName?: string | undefined;
-  /** 人类可读的定位串 ✓：**可选** ✓ ⇒ ⇒ 次要样式 ✓。 */
+  /** 人类可读的定位串 ✓：**可选** ✓ ⇒⇒ 次要样式 ✓。 */
   filePath?: string | undefined;
   /** 同步维度 ✓：标题旁的未同步标记 ✓（设计 §8.3 ✓）。 */
   syncStatus: SyncStatus;
@@ -125,21 +125,21 @@ export const TopBar: React.FC<TopBarProps> = ({
   const settingsRef = useRef<HTMLDialogElement>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
   /**
-   * **滑杆拖动中的那份值** ✓ ⇒⇒ 只在**松手**时写进文档 ✓ ⇒⇒ ⇒⇒
+   * **滑杆拖动中的那份值** ✓ ⇒⇒ 只在**松手**时写进文档 ✓ ⇒⇒
    *
    * **为什么不在每一格都写** ✓ ⇒⇒ 每写一次就是一个**撤销点** ✓ ⇒⇒
-   * ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 用户要按几十次撤销才回得去 ⇒⇒ ⇒⇒
+   * ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 用户要按几十次撤销才回得去 ⇒⇒
    */
   const [qualityDraft, setQualityDraft] = useState(imageQuality);
   const commitQuality = () => {
     if (qualityDraft !== imageQuality) onImageQualityChange(qualityDraft);
   };
-  // **文档里那份变了（别处改的 ✓、撤销回来的 ✓）** ⇒ ⇒ 跟着它 ✓ ⇒ ⇒ ⇒⇒
+  // **文档里那份变了（别处改的 ✓、撤销回来的 ✓）** ⇒⇒ 跟着它 ✓ ⇒⇒
   useEffect(() => setQualityDraft(imageQuality), [imageQuality]);
   /**
-   * **布局的派生值已经在上层算好了** ✓ ⇒⇒ 这里只读 ⇒⇒ ⇒④（工作台模型 §10.3 ✓）
+   * **布局的派生值已经在上层算好了** ✓ ⇒⇒ 这里只读 ⇒⇒⇒④（工作台模型 §10.3 ✓）
    *
-   * **"被选中"与"在屏幕上"是两回事** ✓ ⇒⇒ 宽屏两者一样、窄屏不一样 ⇒⇒ ⇒④
+   * **"被选中"与"在屏幕上"是两回事** ✓ ⇒⇒ 宽屏两者一样、窄屏不一样 ⇒⇒⇒④
    */
   const {sidebarVisible, editorChosen, previewChosen, editorOn, previewOn, visibleCount} = layout;
   useEffect(() => {
@@ -150,7 +150,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="min-h-13 h-auto bg-neutral-900 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 md:px-4 text-neutral-100 select-none shrink-0 no-print z-40">
-      {/* 左：侧栏侧边触发 + 品牌 & 当前文档 ✓ ⇒ ⇒ 按钮右置时这里放得下文档名 ✓。 */}
+      {/* 左：侧栏侧边触发 + 品牌 & 当前文档 ✓ ⇒⇒ 按钮右置时这里放得下文档名 ✓。 */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <a href="/" className="flex items-center gap-2 group">
           <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-sm shadow-md shadow-primary-surface/40">
@@ -186,12 +186,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </div>
 
-      {/* 右：内容视图开关、宽度配置与审查看板 ✓ ⇒ ⇒ 按钮右置 ✓。 */}
-      {/* 中段：**必要时换行** ✓ ⇒ ⇒ 窄窗时主操作另起一行，中段不被挤成几十像素 ✓（设计 §6 ✓）。 */}
+      {/* 右：内容视图开关、宽度配置与审查看板 ✓ ⇒⇒ 按钮右置 ✓。 */}
+      {/* 中段：**必要时换行** ✓ ⇒⇒ 窄窗时主操作另起一行，中段不被挤成几十像素 ✓（设计 §6 ✓）。 */}
       <div className="flex items-center gap-2 overflow-x-auto py-1 shrink-0 max-w-full">
-        {/* 内容视图开关组：**不缩断** ✓ ⇒ ⇒ 窄窗时整组横向滚动，不压掉名字 ✓（设计 §6 ✓）。 */}
+        {/* 内容视图开关组：**不缩断** ✓ ⇒⇒ 窄窗时整组横向滚动，不压掉名字 ✓（设计 §6 ✓）。 */}
         <div className="flex items-center shrink-0 p-0.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs font-medium">
-          {/* 大纲开关 ✓：与编辑器、预览**同为独立开关** ✓ ⇒ ⇒ 同一组、同一形状 ✓。 */}
+          {/* 大纲开关 ✓：与编辑器、预览**同为独立开关** ✓ ⇒⇒ 同一组、同一形状 ✓。 */}
           <button
             disabled={sidebarVisible && visibleCount === 1}
             aria-pressed={sidebarVisible}
@@ -323,8 +323,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             max={100}
             step={1}
             value={qualityDraft}
-            // **拖动中只改本地那份** ✓ ⇒⇒ 松手才写进文档 ✓ ⇒⇒ ⇒⇒
-            // ⇒⇒ 每写一次就是一个撤销点 ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 那是坑 ✓ ⇒⇒ ⇒⇒
+            // **拖动中只改本地那份** ✓ ⇒⇒ 松手才写进文档 ✓ ⇒⇒
+            // ⇒⇒ 每写一次就是一个撤销点 ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 那是坑 ✓ ⇒⇒
             onChange={(event) => setQualityDraft(Number(event.target.value))}
             onPointerUp={commitQuality}
             onKeyUp={commitQuality}
@@ -385,7 +385,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
       </div>
 
-      {/* 主操作动作 (主题、保存、导出) —— **不缩断** ✓ ⇒ ⇒ 换行后仍右对齐 ✓（设计 §6 ✓）。 */}
+      {/* 主操作动作 (主题、保存、导出) —— **不缩断** ✓ ⇒⇒ 换行后仍右对齐 ✓（设计 §6 ✓）。 */}
       <div className="flex items-center gap-2 shrink-0">
         <button
           onClick={onThemeToggle}
@@ -395,7 +395,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        {/* **分裂按钮** ✓ ⇒ ⇒ 主区 = 写回文件 ✓ ⇒ ⇒ 箭头 = 菜单 ✓（§8.2 ✓）。 */}
+        {/* **分裂按钮** ✓ ⇒⇒ 主区 = 写回文件 ✓ ⇒⇒ 箭头 = 菜单 ✓（§8.2 ✓）。 */}
         <SaveSplitButton view={saveView} onWriteBack={onWriteBack} onSaveAs={onSaveAs} />
 
         <button

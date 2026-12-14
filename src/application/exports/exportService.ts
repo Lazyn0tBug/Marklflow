@@ -26,11 +26,11 @@ import type {MessageCategory} from '../messageCategories';
 /**
  * **模型：导出服务** ✓ ⇒⇒
  *
- * **实体**：输入（文档 + 产物 + 文件名 ✓）⇒ ⇒ 字节 ⇒ ⇒ 回执（这次交付成没成 ✓）⇒⇒
- * **关系**：产物 ⇒ ⇒ 端口（各根各实现 ✓）⇒ ⇒ 字节 ⇒ ⇒ **同一条保存路** ✓ ⇒⇒
- * **不变量**：图片类走 `deliver(blob)` ⇒ ⇒ **不共用打印对话框** ✓（`INV-IMG-7` ✓）⇒⇒
- * **边界**：不判页数 ✓ ⇒ ⇒ 那在捕获层 ✓（`INV-IMG-2` ✓）⇒ ⇒ ⇒⇒
- * **出处**：设计 §8.6 ✓ ⇒ ⇒ ⇒⇒
+ * **实体**：输入（文档 + 产物 + 文件名 ✓）⇒⇒ 字节 ⇒⇒ 回执（这次交付成没成 ✓）⇒⇒
+ * **关系**：产物 ⇒⇒ 端口（各根各实现 ✓）⇒⇒ 字节 ⇒⇒ **同一条保存路** ✓ ⇒⇒
+ * **不变量**：图片类走 `deliver(blob)` ⇒⇒ **不共用打印对话框** ✓（`INV-IMG-7` ✓）⇒⇒
+ * **边界**：不判页数 ✓ ⇒⇒ 那在捕获层 ✓（`INV-IMG-2` ✓）⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒⇒
  */
 export type {ExportFormat} from './exportFile';
 export interface ExportInput {
@@ -92,7 +92,7 @@ export interface ExportPorts {
   ): Promise<Blob>;
   selectSave(file: ExportFile): Promise<ByteSaveTarget | undefined>;
   /**
-   * 打印交付 ✓：**纸张尺寸随去** ✓ ⇒ ⇒ 宿主窗口与文档同一张纸 ✓（设计 §7 ✓）。
+   * 打印交付 ✓：**纸张尺寸随去** ✓ ⇒⇒ 宿主窗口与文档同一张纸 ✓（设计 §7 ✓）。
    */
   deliverPdf(html: string, file: ExportFile, paperSize?: PaperSize): Promise<PdfDeliveryReceipt>;
 }
@@ -101,12 +101,12 @@ export interface ExportReview {
 }
 
 /**
- * **捕获没成的四种** ⇒⇒ 各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒ ⇒④
+ * **捕获没成的四种** ⇒⇒ 各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒⇒④
  *
- * **分"能不能改条件"** ⇒⇒ 能 ⇒⇒ 那是**被挡住**（换个条件能成 ✓）⇒⇒ ⇒④
- * ⇒⇒ 不能 ⇒⇒ 那是**这次没成** ⇒⇒ ⇒④
+ * **分"能不能改条件"** ⇒⇒ 能 ⇒⇒ 那是**被挡住**（换个条件能成 ✓）⇒⇒⇒④
+ * ⇒⇒ 不能 ⇒⇒ 那是**这次没成** ⇒⇒⇒④
  *
- * **出处**：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒ ⇒④
+ * **出处**：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒⇒④
  */
 const IMAGE_CAPTURE_FAILURES: Record<
   ImageCaptureFailure,
@@ -134,9 +134,9 @@ const IMAGE_CAPTURE_FAILURES: Record<
   },
 };
 /**
- * **编码层与组装层各有各的机器码** ⇒⇒ 定位指得到层 ⇒⇒ ⇒④
+ * **编码层与组装层各有各的机器码** ⇒⇒ 定位指得到层 ⇒⇒⇒④
  *
- * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒ ⇒④
+ * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒⇒④
  */
 const IMAGE_ENCODE_FAILURES: Record<
   ImageEncodeFailure,
@@ -171,9 +171,9 @@ export type ExportResult =
   | {
       /**
        * **'handed-off' 是"交出去了，结果未知"** ✓ ⇒⇒
-       * ⇒⇒ 打印对话框是系统窗口 ⇒⇒ 浏览器**判不出**用户是打印了还是取消了 ✓ ⇒⇒ ⇒④
-       * ⇒⇒ ⇒④ ⇒⇒ 于是界面**不能把它说成成功** ⇒⇒ 语气是"告知"不是"成功" ✓ ⇒⇒ ⇒④
-       * ⇒⇒ ⇒④ ⇒⇒ 设计已定：`docs/design/export-outputs-formula-and-print-plan-2026-10-30.md` §49、§51 ✓ ⇒⇒ ⇒④
+       * ⇒⇒ 打印对话框是系统窗口 ⇒⇒ 浏览器**判不出**用户是打印了还是取消了 ✓ ⇒⇒⇒④
+       * ⇒⇒⇒④ ⇒⇒ 于是界面**不能把它说成成功** ⇒⇒ 语气是"告知"不是"成功" ✓ ⇒⇒⇒④
+       * ⇒⇒⇒④ ⇒⇒ 设计已定：`docs/design/export-outputs-formula-and-print-plan-2026-10-30.md` §49、§51 ✓ ⇒⇒⇒④
        */
       status: 'completed' | 'handed-off' | 'cancelled' | 'blocked' | 'failed';
       documentId: string;
@@ -181,8 +181,8 @@ export type ExportResult =
       message: string;
       issues?: readonly OutputIssue[];
       /**
-       * **更细的机器码** ✓ ⇒⇒ "被挡住"有好几种 ⇒⇒ 各给各的码 ⇒⇒ ⇒⇒
-       * ⇒⇒ 日志里分得开 ⇒⇒ 才查得出是哪一种 ✓ ⇒⇒ ⇒⇒
+       * **更细的机器码** ✓ ⇒⇒ "被挡住"有好几种 ⇒⇒ 各给各的码 ⇒⇒
+       * ⇒⇒ 日志里分得开 ⇒⇒ 才查得出是哪一种 ✓ ⇒⇒
        */
       category?: MessageCategory;
     };
@@ -198,13 +198,13 @@ export class ExportService {
     return this.label;
   }
   /**
-   * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张图卡 ✓ ⇒⇒ ⇒⇒
+   * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张图卡 ✓ ⇒⇒
    *
-   * **为什么要问服务而不问界面** ✓ ⇒⇒ 冻结产物只有服务这边有 ✓ ⇒⇒ ⇒⇒
+   * **为什么要问服务而不问界面** ✓ ⇒⇒ 冻结产物只有服务这边有 ✓ ⇒⇒
    *
    * **冻结条件必须与导出那一次一样** ✓ ⇒⇒ 否则**页数会不一样** ✓ ⇒⇒
    * ⇒⇒ （公式走 MathML 还是 SVG ✓、远端图片收不收 ✓ ⇒⇒ 都影响分页 ✓）⇒⇒
-   * ⇒⇒ ⇒⇒ 提前禁用**按另一份条件算** ⇒⇒ 那张卡可能该禁没禁 ⇒⇒ ⇒⇒
+   * ⇒⇒ 提前禁用**按另一份条件算** ⇒⇒ 那张卡可能该禁没禁 ⇒⇒
    */
   async countPages(
     doc: DocumentRecord,
@@ -215,14 +215,14 @@ export class ExportService {
   }
 
   /**
-   * **选中 Word 那一刻就知道的降级项** ✓ ⇒⇒ 界面据此在**选格式时**摆出提示与同意 ⇒⇒ ⇒④
+   * **选中 Word 那一刻就知道的降级项** ✓ ⇒⇒ 界面据此在**选格式时**摆出提示与同意 ⇒⇒⇒④
    *
-   * **为什么不等点导出再算** ⇒⇒ 设计 §4.5.4：「Word 公式不可原生编辑等差异**在选择格式时出现**」⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 等点了再算 ⇒⇒ 提示要第一次点击才长出来 ⇒⇒ 于是要点两次 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 ⇒⇒ ⇒④
+   * **为什么不等点导出再算** ⇒⇒ 设计 §4.5.4：「Word 公式不可原生编辑等差异**在选择格式时出现**」⇒⇒⇒④
+   * ⇒⇒ 等点了再算 ⇒⇒ 提示要第一次点击才长出来 ⇒⇒ 于是要点两次 ⇒⇒⇒④
+   * ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 ⇒⇒⇒④
    *
-   * **冻结条件与 DOCX 导出那一次一样** ✓ ⇒⇒ 公式一律走 SVG（与 `run` 的 docx 分支同一条）⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 这里**只是预告** ⇒⇒ 真正导出时 `run` 仍会再查一遍 ⇒⇒ 降级项变了就照旧问 ⇒⇒ ⇒④
+   * **冻结条件与 DOCX 导出那一次一样** ✓ ⇒⇒ 公式一律走 SVG（与 `run` 的 docx 分支同一条）⇒⇒⇒④
+   * ⇒⇒ 这里**只是预告** ⇒⇒ 真正导出时 `run` 仍会再查一遍 ⇒⇒ 降级项变了就照旧问 ⇒⇒⇒④
    */
   async previewDocxIssues(
     doc: DocumentRecord,
@@ -310,23 +310,23 @@ export class ExportService {
           if (receipt === 'failed')
             return result('failed', 'PDF 导出失败：目标未被写入，原文件未动');
           if (receipt === 'saved') return result('completed', '已保存 PDF 文件');
-          // **交出去了，结果未知** ⇒⇒ 浏览器判不出打印还是取消 ⇒⇒ ⇒④
-          // ⇒⇒ ⇒④ ⇒⇒ 那是"handed-off"而不是"completed" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
-          // ⇒⇒ ⇒④ ⇒⇒ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒ ⇒④
+          // **交出去了，结果未知** ⇒⇒ 浏览器判不出打印还是取消 ⇒⇒⇒④
+          // ⇒⇒⇒④ ⇒⇒ 那是"handed-off"而不是"completed" ⇒⇒ 界面不说成功 ✓ ⇒⇒⇒④
+          // ⇒⇒⇒④ ⇒⇒ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒⇒④
           return result('handed-off', '已提交 PDF 输出请求，请在系统对话框中完成保存。');
         }
         case 'image-png':
         case 'image-avif':
         case 'image-pages-png':
         case 'image-pages-avif': {
-          // **两类"没成"不是崩溃** ⇒ ⇒ 各自给一句**可行动**的话 ⇒ ⇒ ⇒⇒
-          // ⇒ ⇒ 页数超限 ⇒ ⇒ 告诉用户改用分页图 ✓ ⇒ ⇒ AVIF 编不出来 ⇒ ⇒
-          // ⇒ ⇒ 告诉用户改选 PNG ✓ ⇒ ⇒ **都不自动退回** ✓ ⇒ ⇒ ⇒⇒
+          // **两类"没成"不是崩溃** ⇒⇒ 各自给一句**可行动**的话 ⇒⇒
+          // ⇒⇒ 页数超限 ⇒⇒ 告诉用户改用分页图 ✓ ⇒⇒ AVIF 编不出来 ⇒⇒
+          // ⇒⇒ 告诉用户改选 PNG ✓ ⇒⇒ **都不自动退回** ✓ ⇒⇒
           try {
             return await deliver(
               await this.ports.generateImage(artifact, {
                 title: file.baseName,
-                // **编码与范围由产物自己说** ✓ ⇒⇒ 那张卡上的单选才不会被丢掉 ✓ ⇒⇒ ⇒⇒
+                // **编码与范围由产物自己说** ✓ ⇒⇒ 那张卡上的单选才不会被丢掉 ✓ ⇒⇒
                 codec: format === 'image-avif' || format === 'image-pages-avif' ? 'avif' : 'png',
                 scope:
                   format === 'image-pages-png' || format === 'image-pages-avif' ? 'pages' : 'whole',
@@ -334,7 +334,7 @@ export class ExportService {
               }),
             );
           } catch (error) {
-            // **两种"被挡住"各给各的机器码** ✓ ⇒⇒ 日志里分得开 ✓ ⇒⇒ ⇒⇒
+            // **两种"被挡住"各给各的机器码** ✓ ⇒⇒ 日志里分得开 ✓ ⇒⇒
             if (error instanceof ImagePageLimitError)
               return result(
                 'blocked',
@@ -358,7 +358,7 @@ export class ExportService {
               return result('failed', failure.message, undefined, failure.category);
             }
             if (error instanceof ImageCaptureError) {
-              // **捕获没成** ⇒⇒ 四种各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒ ⇒④
+              // **捕获没成** ⇒⇒ 四种各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒⇒④
               const failure = IMAGE_CAPTURE_FAILURES[error.reason];
               return result(
                 failure.blocked ? 'blocked' : 'failed',

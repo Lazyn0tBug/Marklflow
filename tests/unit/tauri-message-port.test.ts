@@ -5,10 +5,10 @@ import {pageBuildCommit} from '../../src/core/platform/buildInfo';
 /**
  * 桌面消息端口：进原生日志基座的那条路。
  *
- * **它带页面自己的构建标识** ✓ ⇒ ⇒ 日志能对出**页面与原生侧是不是同一个构建** ✓ ⇒ ⇒
+ * **它带页面自己的构建标识** ✓ ⇒⇒ 日志能对出**页面与原生侧是不是同一个构建** ✓ ⇒⇒
  * 不用问人那个包是不是新的 ✓。
  *
- * **原始文本不进载荷** ✓ ⇒ ⇒ 用户数据不落日志 ✓（基座 §5.2 ✓）。
+ * **原始文本不进载荷** ✓ ⇒⇒ 用户数据不落日志 ✓（基座 §5.2 ✓）。
  */
 
 let tauriMessagePort: ReturnType<typeof createTauriMessagePort>;
@@ -31,10 +31,10 @@ const payloadOf = (): Record<string, unknown> =>
 describe('桌面消息端口', () => {
   it('把页面自己的构建标识一起发出去', async () => {
     await tauriMessagePort.report({category: 'rejection', source: 'TypeError@app.js:1'});
-    // **页面那一份 commit** ✓ ⇒ ⇒ 原生侧记成 `page_build` ✓ ⇒ ⇒
-    // 与运行标记里的 `build_commit` 一比 ⇒ ⇒ 两边是不是同一个构建 ✓。
+    // **页面那一份 commit** ✓ ⇒⇒ 原生侧记成 `page_build` ✓ ⇒⇒
+    // 与运行标记里的 `build_commit` 一比 ⇒⇒ 两边是不是同一个构建 ✓。
     expect(payloadOf().build).toBe(pageBuildCommit);
-    // **一处事实** ✓ ⇒ ⇒ 端口发的与页面那一份是同一个值 ✓。
+    // **一处事实** ✓ ⇒⇒ 端口发的与页面那一份是同一个值 ✓。
     expect(typeof payloadOf().build).toBe('string');
   });
 

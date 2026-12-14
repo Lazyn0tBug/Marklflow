@@ -1,10 +1,10 @@
 import {test, expect} from './fixtures';
 
 /**
- * **夹具页带着探针** ✓ ⇒⇒ 这一页的失败是间歇的 ⇒⇒ 下一次红的时候证据得自动在 ⇒⇒ ⇒④
+ * **夹具页带着探针** ✓ ⇒⇒ 这一页的失败是间歇的 ⇒⇒ 下一次红的时候证据得自动在 ⇒⇒⇒④
  *
- * **探针做什么** ⇒⇒ 把"那一批"与通知列表挂在 window 上 ⇒⇒ 并且每一次移除都记下标志 ⇒⇒ ⇒④
- * ⇒⇒ **它只在 `?probe=1` 时装上** ⇒⇒ 别的 spec 不受影响 ⇒⇒ ⇒④
+ * **探针做什么** ⇒⇒ 把"那一批"与通知列表挂在 window 上 ⇒⇒ 并且每一次移除都记下标志 ⇒⇒⇒④
+ * ⇒⇒ **它只在 `?probe=1` 时装上** ⇒⇒ 别的 spec 不受影响 ⇒⇒⇒④
  */
 const url = 'http://127.0.0.1:4175/tests/fixtures/messages/message-lifecycle.html?probe=1';
 const selector = '[aria-label="生命周期夹具"]';
@@ -101,7 +101,7 @@ test('cancellation and paused transitions settle or hit a finite deadline exactl
 });
 
 test('non-finite engine timing uses the bounded exception deadline', async ({page}) => {
-  /** **探针（临时）** ⇒⇒ 把夹具那边的话带出来 ⇒⇒ ⇒④ */
+  /** **探针（临时）** ⇒⇒ 把夹具那边的话带出来 ⇒⇒⇒④ */
   page.on('console', (message) => {
     if (message.text().includes('[probe]')) console.log('[page] ' + message.text());
   });
@@ -177,7 +177,7 @@ test('leaving cards are inert and closing does not steal editor focus', async ({
 test('import batches keep failures, expire successes, and cannot clear replacements', async ({
   page,
 }) => {
-  /** **探针（临时）** ⇒⇒ 把夹具那边的话带出来 ⇒⇒ ⇒④ */
+  /** **探针（临时）** ⇒⇒ 把夹具那边的话带出来 ⇒⇒⇒④ */
   page.on('console', (message) => {
     if (message.text().includes('[probe]')) console.log('[page] ' + message.text());
   });
@@ -190,7 +190,7 @@ test('import batches keep failures, expire successes, and cannot clear replaceme
   await page.getByRole('button', {name: '导入失败', exact: true}).click();
   await page.getByRole('button', {name: '保存失败', exact: true}).click();
   await page.waitForTimeout(10400);
-  /** **探针（临时）** ⇒⇒ 最后那条断言之前，把那一刻的状态打出来 ⇒⇒ ⇒④ */
+  /** **探针（临时）** ⇒⇒ 最后那条断言之前，把那一刻的状态打出来 ⇒⇒⇒④ */
   const probeState = await page.evaluate(() =>
     (window as unknown as {__probeState?: () => unknown}).__probeState?.(),
   );

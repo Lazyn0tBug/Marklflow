@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "scope": "导出产物的契约 ⇒⇒ 每个产物的后缀、MIME、字节层的要求 ⇒⇒ 以及每条要求今天由谁强制 ⇒⇒ 唯一出处 ⇒⇒ ⇒⇒",
-  "covers": "docs/design/flow-decomposition-and-localization-2026-12-13.md §5 的 U1 ⇒⇒ scripts/check-export-artifacts.ts 对账 ⇒⇒ tests/unit/export-artifacts.test.ts 三方对账 ⇒⇒ 要改产物契约改这里 ⇒⇒ ⇒⇒",
+  "scope": "导出产物的契约 ⇒⇒ 每个产物的后缀、MIME、字节层的要求 ⇒⇒ 以及每条要求今天由谁强制 ⇒⇒ 唯一出处 ⇒⇒",
+  "covers": "docs/design/flow-decomposition-and-localization-2026-12-13.md §5 的 U1 ⇒⇒ scripts/check-export-artifacts.ts 对账 ⇒⇒ tests/unit/export-artifacts.test.ts 三方对账 ⇒⇒ 要改产物契约改这里 ⇒⇒",
   "artifacts": [
     {
       "id": "editable-html",

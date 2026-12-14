@@ -3,15 +3,15 @@ import {join, relative} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 /**
- * **界面层的色板** ✓ ⇒ ⇒ 两个断言 ✓ ⇒ ⇒ ⇒④
+ * **界面层的色板** ✓ ⇒⇒ 两个断言 ✓ ⇒⇒⇒④
  *
- * 1. **角色 token 与 Tailwind 那一档逐值相等** ✓ ⇒ ⇒ 换过去**不改像素** ✓ ⇒ ⇒ ⇒④
- * 2. **界面层不直写 `teal-N`** ✓ ⇒ ⇒ 只用角色类 ✓ ⇒ ⇒ ⇒④
+ * 1. **角色 token 与 Tailwind 那一档逐值相等** ✓ ⇒⇒ 换过去**不改像素** ✓ ⇒⇒⇒④
+ * 2. **界面层不直写 `teal-N`** ✓ ⇒⇒ 只用角色类 ✓ ⇒⇒⇒④
  *
- * **它是规则的执行形态** ✓ ⇒ ⇒ 没有它 ⇒ ⇒ 那条规则只是文档里的一句话 ✓ ⇒ ⇒ ⇒④
+ * **它是规则的执行形态** ✓ ⇒⇒ 没有它 ⇒⇒ 那条规则只是文档里的一句话 ✓ ⇒⇒⇒④
  */
 
-/** 角色 token 与 Tailwind 那一档的对应 ✓ ⇒ ⇒ **一个事实一处** ✓ ⇒ ⇒ ⇒④ */
+/** 角色 token 与 Tailwind 那一档的对应 ✓ ⇒⇒ **一个事实一处** ✓ ⇒⇒⇒④ */
 export const ROLE_SOURCES: Record<string, string> = {
   '--color-primary': '--color-teal-600',
   '--color-primary-bright': '--color-teal-500',
@@ -26,15 +26,15 @@ export const ROLE_SOURCES: Record<string, string> = {
 };
 
 /**
- * **还没迁完的文件** ✓ ⇒ ⇒ 迁完一个划掉一个 ✓ ⇒ ⇒ 最后这份清单空掉 ✓ ⇒ ⇒ ⇒④
- * ⇒ ⇒ **清单空着** ⇒ ⇒ 断言就是**绝对的** ✓ ⇒ ⇒ 界面层一处 `teal-N` 都不许有 ✓ ⇒ ⇒ ⇒④
+ * **还没迁完的文件** ✓ ⇒⇒ 迁完一个划掉一个 ✓ ⇒⇒ 最后这份清单空掉 ✓ ⇒⇒⇒④
+ * ⇒⇒ **清单空着** ⇒⇒ 断言就是**绝对的** ✓ ⇒⇒ 界面层一处 `teal-N` 都不许有 ✓ ⇒⇒⇒④
  */
 export const PENDING_RAW_TEAL: readonly string[] = [];
 
-/** 界面层 ✓ ⇒ ⇒ 工具外壳的那些地方 ✓ ⇒ ⇒ 核心与应用层不在其中 ✓ ⇒ ⇒ ⇒④ */
+/** 界面层 ✓ ⇒⇒ 工具外壳的那些地方 ✓ ⇒⇒ 核心与应用层不在其中 ✓ ⇒⇒⇒④ */
 export const INTERFACE_ROOTS = ['src/components', 'src/App.tsx'];
 
-/** 取出一份 CSS 里的颜色变量 ✓ ⇒ ⇒ ⇒④ */
+/** 取出一份 CSS 里的颜色变量 ✓ ⇒⇒⇒④ */
 export function parseColorValues(source: string): Map<string, string> {
   const values = new Map<string, string>();
   for (const match of source.matchAll(/(--color-[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
@@ -44,8 +44,8 @@ export function parseColorValues(source: string): Map<string, string> {
 }
 
 /**
- * **同一个颜色两种写法** ✓ ⇒ ⇒ `85.5%` 与 `0.855` 是一个 ✓ ⇒ ⇒ ⇒④
- * ⇒ ⇒ 百分比与小数归一到小数 ✓ ⇒ ⇒ 数值相等才算相等 ✓ ⇒ ⇒ ⇒④
+ * **同一个颜色两种写法** ✓ ⇒⇒ `85.5%` 与 `0.855` 是一个 ✓ ⇒⇒⇒④
+ * ⇒⇒ 百分比与小数归一到小数 ✓ ⇒⇒ 数值相等才算相等 ✓ ⇒⇒⇒④
  */
 export function normalizeColor(value: string): string {
   const match = value.match(/^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\s*\)$/);
@@ -55,7 +55,7 @@ export function normalizeColor(value: string): string {
   return `oklch(${lightness} ${Number(match[3]).toFixed(6)} ${Number(match[4]).toFixed(6)})`;
 }
 
-/** **角色 token 与那一档是不是同一个颜色** ✓ ⇒ ⇒ ⇒④ */
+/** **角色 token 与那一档是不是同一个颜色** ✓ ⇒⇒⇒④ */
 export function checkPalette(css: string, tailwindTheme: string): string[] {
   const failures: string[] = [];
   const roles = parseColorValues(css);
@@ -77,7 +77,7 @@ export function checkPalette(css: string, tailwindTheme: string): string[] {
   return failures;
 }
 
-/** **界面层有没有直写 `teal-N`** ✓ ⇒ ⇒ ⇒④ */
+/** **界面层有没有直写 `teal-N`** ✓ ⇒⇒⇒④ */
 export function checkRawTeal(
   files: readonly {path: string; source: string}[],
   pending: readonly string[] = PENDING_RAW_TEAL,
@@ -86,7 +86,7 @@ export function checkRawTeal(
   const allowed = new Set(pending);
   for (const file of files) {
     if (allowed.has(file.path)) continue;
-    // **任何前缀都算** ✓ ⇒ ⇒ `outline-` ✓ `divide-` ✓ `decoration-` ✓ 那些也算直写 ✓ ⇒ ⇒ ⇒④
+    // **任何前缀都算** ✓ ⇒⇒ `outline-` ✓ `divide-` ✓ `decoration-` ✓ 那些也算直写 ✓ ⇒⇒⇒④
     const matches = file.source.match(/\b[a-z-]+-teal-\d+/g);
     if (matches) failures.push(`${file.path} 直写了 ${[...new Set(matches)].join(' ')}`);
   }
@@ -106,7 +106,7 @@ async function interfaceFiles(root: string): Promise<{path: string; source: stri
   };
   for (const target of INTERFACE_ROOTS) {
     const path = join(root, target);
-    // **根也可以是一个文件** ✓ ⇒ ⇒ `src/App.tsx` 那样 ✓ ⇒ ⇒ ⇒④
+    // **根也可以是一个文件** ✓ ⇒⇒ `src/App.tsx` 那样 ✓ ⇒⇒⇒④
     if (/\.tsx?$/.test(target))
       files.push({path: relative(root, path), source: await readFile(path, 'utf8')});
     else await walk(path);

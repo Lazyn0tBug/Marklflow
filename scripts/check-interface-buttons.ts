@@ -3,25 +3,25 @@ import {join, relative} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 /**
- * **界面层的按钮** ✓ ⇒ ⇒ 每个都带着**那一条状态契约** ✓ ⇒ ⇒ ⇒④
+ * **界面层的按钮** ✓ ⇒⇒ 每个都带着**那一条状态契约** ✓ ⇒⇒⇒④
  *
- * **为什么是契约而不是组件** ✓ ⇒ ⇒ 外壳那些按钮**各有一副长相** ✓ ⇒ ⇒ 收进组件就得让组件
- * 知道每个面的样子 ✓ ⇒ ⇒ 那不是原语 ✓ ⇒ ⇒ 是只口袋 ✓ ⇒ ⇒ ⇒④
- * ⇒ ⇒ 而**焦点 ✓ 过渡 ✓ 禁用**是**同一个事实** ✓ ⇒ ⇒ 它就该在一处 ✓ ⇒ ⇒ ⇒④
+ * **为什么是契约而不是组件** ✓ ⇒⇒ 外壳那些按钮**各有一副长相** ✓ ⇒⇒ 收进组件就得让组件
+ * 知道每个面的样子 ✓ ⇒⇒ 那不是原语 ✓ ⇒⇒ 是只口袋 ✓ ⇒⇒⇒④
+ * ⇒⇒ 而**焦点 ✓ 过渡 ✓ 禁用**是**同一个事实** ✓ ⇒⇒ 它就该在一处 ✓ ⇒⇒⇒④
  */
 
-/** 界面层 ✓ ⇒ ⇒ 工具外壳的那些地方 ✓ ⇒ ⇒ 原语层自己与消息岛不在其中 ✓ ⇒ ⇒ ⇒④ */
+/** 界面层 ✓ ⇒⇒ 工具外壳的那些地方 ✓ ⇒⇒ 原语层自己与消息岛不在其中 ✓ ⇒⇒⇒④ */
 export const INTERFACE_ROOTS = ['src/components', 'src/App.tsx'];
 
-/** 原语层自己 ✓ ⇒ ⇒ 那些就是**定义** ✓ ⇒ ⇒ 不查自己 ✓ ⇒ ⇒ ⇒④ */
+/** 原语层自己 ✓ ⇒⇒ 那些就是**定义** ✓ ⇒⇒ 不查自己 ✓ ⇒⇒⇒④ */
 const EXCLUDED = ['src/components/controls'];
 
-/** 契约的名字 ✓ ⇒ ⇒ 一个事实一处 ✓ ⇒ ⇒ ⇒④ */
+/** 契约的名字 ✓ ⇒⇒ 一个事实一处 ✓ ⇒⇒⇒④ */
 export const CONTRACT = 'mf-button';
 
 /**
- * **一个标签是不是一个按钮标签** ✓ ⇒ ⇒ 标签里可能有 `=>` ✓ ⇒ ⇒ 得按行找它的结尾 ✓ ⇒ ⇒ ⇒④
- * ⇒ ⇒ 那样才不会把 `onClick={() => …}` 里的箭头当成标签的结尾 ✓ ⇒ ⇒ ⇒④
+ * **一个标签是不是一个按钮标签** ✓ ⇒⇒ 标签里可能有 `=>` ✓ ⇒⇒ 得按行找它的结尾 ✓ ⇒⇒⇒④
+ * ⇒⇒ 那样才不会把 `onClick={() => …}` 里的箭头当成标签的结尾 ✓ ⇒⇒⇒④
  */
 export function checkButtons(files: readonly {path: string; source: string}[]): string[] {
   const failures: string[] = [];
@@ -29,7 +29,7 @@ export function checkButtons(files: readonly {path: string; source: string}[]): 
     const lines = file.source.split('\n');
     for (let i = 0; i < lines.length; i++) {
       if (!lines[i]?.includes('<button')) continue;
-      // **括号深度为零时那个 `>` 才是标签的结尾** ✓ ⇒ ⇒ `onClick={() => …}` 里的箭头不算 ✓ ⇒ ⇒ ⇒④
+      // **括号深度为零时那个 `>` 才是标签的结尾** ✓ ⇒⇒ `onClick={() => …}` 里的箭头不算 ✓ ⇒⇒⇒④
       let end = -1;
       let depth = 0;
       for (let j = i; j < Math.min(i + 45, lines.length); j++) {

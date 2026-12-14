@@ -4,13 +4,13 @@ import {readFile} from 'node:fs/promises';
 import corpus from '../fixtures/export-source/image-corpus.json' with {type: 'json'};
 
 /**
- * **图片导出** ✓ ⇒⇒ 两张卡各走**字节类**那条交付路 ✓ ⇒⇒ ⇒⇒
+ * **图片导出** ✓ ⇒⇒ 两张卡各走**字节类**那条交付路 ✓ ⇒⇒
  *
  * **与 PDF 同一份分页结果** ✓ ⇒⇒ 这里断言的是**产物本身**（PNG 的魔数 ✓、ZIP 里的页图 ✓）
- * ⇒⇒ 而不是一个"生成成功"的提示 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 而不是一个"生成成功"的提示 ✓ ⇒⇒
  */
 
-/** 打开导出对话框 ⇒ ⇒ 选中那个目标 ⇒ ⇒ 导出 ⇒ ⇒ 交回那次下载 ✓。 */
+/** 打开导出对话框 ⇒⇒ 选中那个目标 ⇒⇒ 导出 ⇒⇒ 交回那次下载 ✓。 */
 async function exportWith(page: Page, target: string) {
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: target}).check();
@@ -19,20 +19,20 @@ async function exportWith(page: Page, target: string) {
   return download;
 }
 
-/** PNG 的魔数 ✓ ⇒⇒ 断言的是**真的 PNG** ✓ ⇒⇒ 而不是后缀像 PNG ✓ ⇒⇒ ⇒⇒ */
+/** PNG 的魔数 ✓ ⇒⇒ 断言的是**真的 PNG** ✓ ⇒⇒ 而不是后缀像 PNG ✓ ⇒⇒ */
 const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** ZIP 的本地文件头 ✓ ⇒⇒ 契约 `INV-ART-ZIP-1` ✓ ⇒⇒ */
 const zipMagic = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
-/** 一张 32×32 的红图 ✓ ⇒⇒ 文档里放它 ⇒⇒ 那一页就有 void 元素（`<img>` ✓）⇒⇒ ⇒④ */
+/** 一张 32×32 的红图 ✓ ⇒⇒ 文档里放它 ⇒⇒ 那一页就有 void 元素（`<img>` ✓）⇒⇒⇒④ */
 const RED_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAK0lEQVR4nO3OIQEAAAwEoetfeovxBoGnq1tKQEBAQEBAQEBAQEBAQEBgHXhUDfhqRFDd3gAAAABJRU5ErkJggg==';
 
 /**
- * **导出那张图里有没有那块红** ✓ ⇒⇒ 文档里的图**真的进去了** ✓ ⇒⇒ ⇒④
+ * **导出那张图里有没有那块红** ✓ ⇒⇒ 文档里的图**真的进去了** ✓ ⇒⇒⇒④
  *
- * **为什么量颜色** ⇒⇒ "不是白图"只说明有墨 ⇒⇒ 说不出那墨是图还是字 ⇒⇒ ⇒④
+ * **为什么量颜色** ⇒⇒ "不是白图"只说明有墨 ⇒⇒ 说不出那墨是图还是字 ⇒⇒⇒④
  */
 async function countRedPixels(page: Page, bytes: Buffer): Promise<number> {
   return await page.evaluate(async (data) => {
@@ -56,16 +56,16 @@ async function countRedPixels(page: Page, bytes: Buffer): Promise<number> {
   }, bytes.toString('base64'));
 }
 
-/** PNG 的宽高 ✓ ⇒⇒ 从 IHDR 里读 ✓ ⇒⇒ 断言的是**画布有多大** ✓ ⇒⇒ ⇒⇒ */
+/** PNG 的宽高 ✓ ⇒⇒ 从 IHDR 里读 ✓ ⇒⇒ 断言的是**画布有多大** ✓ ⇒⇒ */
 function pngSize(bytes: Buffer): {width: number; height: number} {
   return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
 }
 
 /**
- * **这张图上有什么** ✓ ⇒⇒ 回到浏览器里把 PNG 画回画布再逐像素看 ✓ ⇒⇒ ⇒⇒
+ * **这张图上有什么** ✓ ⇒⇒ 回到浏览器里把 PNG 画回画布再逐像素看 ✓ ⇒⇒
  *
  * **为什么这样量** ✓ ⇒⇒ "有没有样式"这件事 ⇒⇒ **看像素**才看得出来 ✓ ⇒⇒
- * ⇒⇒ 样式丢了 ⇒⇒ 页面没有页边距 ⇒⇒ 内容贴着左上角 ⇒⇒ 且只有字是不透明的 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 样式丢了 ⇒⇒ 页面没有页边距 ⇒⇒ 内容贴着左上角 ⇒⇒ 且只有字是不透明的 ✓ ⇒⇒
  */
 async function measurePng(
   page: Page,
@@ -111,7 +111,7 @@ async function measurePng(
   }, bytes.toString('base64'));
 }
 
-// 走浏览器的下载那条路 ✓（不装假的选择器 ✓）⇒ ⇒ 交回的是真字节 ✓。
+// 走浏览器的下载那条路 ✓（不装假的选择器 ✓）⇒⇒ 交回的是真字节 ✓。
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() =>
     Object.defineProperty(window, 'showSaveFilePicker', {value: undefined, configurable: true}),
@@ -132,9 +132,9 @@ test('INV-ART-PNG-1 exports the whole document as one PNG through the common wor
   // ⇒⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒⇒
   expect(bytes.subarray(0, 8)).toEqual(pngMagic);
   expect(bytes.length).toBeGreaterThan(1000);
-  // **整篇一张是合成的那张** ⇒ ⇒ 高度超过一页（A4 在 96dpi 下约 1123px ✓）⇒ ⇒ ⇒⇒
+  // **整篇一张是合成的那张** ⇒⇒ 高度超过一页（A4 在 96dpi 下约 1123px ✓）⇒⇒
   expect(pngSize(bytes).height).toBeGreaterThan(1300);
-  // **图上是那一页，不是随手截的一团** ✓ ⇒⇒ 样式带进去了 ⇒⇒ 才有页边距与纸面 ✓ ⇒⇒ ⇒⇒
+  // **图上是那一页，不是随手截的一团** ✓ ⇒⇒ 样式带进去了 ⇒⇒ 才有页边距与纸面 ✓ ⇒⇒
   // 实测（带样式）：不透明约 0.59 ✓、墨迹 76→717 ✓；不带样式：0.01 ✓、墨迹 0→159 ✓ ⇒⇒
   const measured = await measurePng(page, bytes);
   expect(measured.opaqueRatio).toBeGreaterThan(0.2);
@@ -172,16 +172,16 @@ test('commits the quality once per drag so one undo restores it', async ({page})
   await page.getByRole('button', {name: '设置', exact: true}).click();
   const slider = page.getByLabel('图片导出质量');
   await expect(slider).toHaveValue('80');
-  // **拖一次** ✓ ⇒⇒ 中间会经过很多格 ✓ ⇒⇒ 但那是**一个**意图 ✓ ⇒⇒ ⇒⇒
+  // **拖一次** ✓ ⇒⇒ 中间会经过很多格 ✓ ⇒⇒ 但那是**一个**意图 ✓ ⇒⇒
   const box = (await slider.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, {steps: 8});
   await page.mouse.up();
   await expect(slider).not.toHaveValue('80');
-  // **设置是模态窗** ✓ ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ✓ ⇒⇒ ⇒⇒
+  // **设置是模态窗** ✓ ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ✓ ⇒⇒
   await page.keyboard.press('Escape');
-  // **一次撤销就回到原处** ✓ ⇒⇒ 若每格都写进文档 ⇒⇒ 撤销只退一格 ⇒⇒ ⇒⇒
+  // **一次撤销就回到原处** ✓ ⇒⇒ 若每格都写进文档 ⇒⇒ 撤销只退一格 ⇒⇒
   await page.getByRole('button', {name: '撤销', exact: true}).click();
   await expect(slider).toHaveValue('80');
 });
@@ -196,27 +196,27 @@ test('disables the whole-image target and names the limit when the document is t
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const target = page.getByRole('radio', {name: '导出图（整篇一张）'});
-  // **超五页即禁用** ✓ ⇒ ⇒ 界面**先说清楚** ⇒ ⇒ 而不是等导出时才失败 ✓ ⇒ ⇒ ⇒⇒
+  // **超五页即禁用** ✓ ⇒⇒ 界面**先说清楚** ⇒⇒ 而不是等导出时才失败 ✓ ⇒⇒
   await expect(target).toBeDisabled({timeout: 60000});
-  // **理由挂在那张卡自己身上** ⇒⇒ 不挂在轨外面 ⇒⇒ ⇒④
+  // **理由挂在那张卡自己身上** ⇒⇒ 不挂在轨外面 ⇒⇒⇒④
   await expect(target).toHaveAccessibleDescription(/整篇一张限 5 页/);
-  // **一次只显示所选那一个的说明** ⇒⇒ 选 PDF/Word/Markdown 时那句不在眼前 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
-  // ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒ ⇒④
+  // **一次只显示所选那一个的说明** ⇒⇒ 选 PDF/Word/Markdown 时那句不在眼前 ⇒⇒（设计 §4.5.4）⇒⇒⇒④
+  // ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒⇒④
   const note = page.locator('[data-export-target-detail]').getByText(/整篇一张限 5 页/);
   for (const other of [/^PDF 文档/, /Word 原生文档/, /^Markdown 源/]) {
     await page.getByRole('radio', {name: other}).check();
     await expect(note).toBeHidden();
   }
-  // **分页图是它让人改用的那个目标** ⇒⇒ 那里看得见理由 ⇒⇒ ⇒④
+  // **分页图是它让人改用的那个目标** ⇒⇒ 那里看得见理由 ⇒⇒⇒④
   await page.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
   await expect(note).toBeVisible();
 });
 
 test('exports a document whose pages carry void elements', async ({page}, info) => {
-  // **页里有 void 元素** ⇒⇒ `<img>` `<br>` `<hr>` ⇒⇒ ⇒④
-  // ⇒⇒ SVG 是按 XML 解析的 ⇒⇒ 这些元素在 XML 里不合法 ⇒⇒ 整份不被接受 ⇒⇒ ⇒④
-  // ⇒⇒ ⇒④ 少了这个用例 ⇒⇒ 文档里一有图就炸 ⇒⇒ 而纯段落的文档一直好着 ⇒⇒ ⇒④
-  // ⇒⇒ ⇒④ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒ ⇒④
+  // **页里有 void 元素** ⇒⇒ `<img>` `<br>` `<hr>` ⇒⇒⇒④
+  // ⇒⇒ SVG 是按 XML 解析的 ⇒⇒ 这些元素在 XML 里不合法 ⇒⇒ 整份不被接受 ⇒⇒⇒④
+  // ⇒⇒⇒④ 少了这个用例 ⇒⇒ 文档里一有图就炸 ⇒⇒ 而纯段落的文档一直好着 ⇒⇒⇒④
+  // ⇒⇒⇒④ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒⇒④
   await page.goto('/');
   await page
     .locator('textarea')
@@ -231,28 +231,28 @@ test('exports a document whose pages carry void elements', async ({page}, info) 
   await (await download).saveAs(path);
   const bytes = await readFile(path);
   expect(bytes.subarray(0, 8)).toEqual(pngMagic);
-  // **不是白图** ⇒⇒ 真的有内容 ⇒⇒ ⇒④
+  // **不是白图** ⇒⇒ 真的有内容 ⇒⇒⇒④
   const measured = await measurePng(page, bytes);
   expect(measured.opaqueRatio).toBeGreaterThan(0.02);
-  // **文档里那张图真的进了这张图** ⇒⇒ SVG 那一层不能把 `<img>` 丢掉 ⇒⇒ ⇒④
+  // **文档里那张图真的进了这张图** ⇒⇒ SVG 那一层不能把 `<img>` 丢掉 ⇒⇒⇒④
   expect(await countRedPixels(page, bytes)).toBeGreaterThan(0);
 });
 
 test('exporting AVIF either yields real AVIF bytes or says plainly that it cannot', async ({
   page,
 }, info) => {
-  // **流程用例** ⇒⇒ 只断言**产物的契约** ⇒⇒ 不重复过程 ⇒⇒ ⇒④
-  // ⇒⇒ ⇒④（`INV-TEST-1` ✓）⇒⇒ ⇒④
-  // **样本是共用的那一份** ⇒⇒ 与层用例同一份 ⇒⇒ ⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒ ⇒④
-  // **契约是二选一** ⇒⇒ 浏览器能不能编 AVIF 是环境事实 ⇒⇒ ⇒④（D4 ✓）⇒⇒ ⇒④
+  // **流程用例** ⇒⇒ 只断言**产物的契约** ⇒⇒ 不重复过程 ⇒⇒⇒④
+  // ⇒⇒⇒④（`INV-TEST-1` ✓）⇒⇒⇒④
+  // **样本是共用的那一份** ⇒⇒ 与层用例同一份 ⇒⇒⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒⇒④
+  // **契约是二选一** ⇒⇒ 浏览器能不能编 AVIF 是环境事实 ⇒⇒⇒④（D4 ✓）⇒⇒⇒④
   await page.goto('/');
   await page.locator('textarea').fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: '导出图（整篇一张）'}).check();
   await page.getByRole('radio', {name: /AVIF/}).check();
-  // **两条路竞速** ⇒⇒ 编出来了 ⇒⇒ 有下载 ✓；编不出 ⇒⇒ 有那句提示 ✓ ⇒⇒ ⇒④
-  // ⇒⇒ ⇒④ 不用等满下载超时 ⇒⇒ 用例不白等 ✓ ⇒⇒ ⇒④
+  // **两条路竞速** ⇒⇒ 编出来了 ⇒⇒ 有下载 ✓；编不出 ⇒⇒ 有那句提示 ✓ ⇒⇒⇒④
+  // ⇒⇒⇒④ 不用等满下载超时 ⇒⇒ 用例不白等 ✓ ⇒⇒⇒④
   const raced = Promise.race([
     page
       .waitForEvent('download', {timeout: 25000})
@@ -262,11 +262,11 @@ test('exporting AVIF either yields real AVIF bytes or says plainly that it canno
       .waitFor({timeout: 25000})
       .then(() => ({kind: 'refused' as const})),
   ]);
-  // **先点导出** ⇒⇒ 两条路才有得竞速 ✓ ⇒⇒ ⇒④
+  // **先点导出** ⇒⇒ 两条路才有得竞速 ✓ ⇒⇒⇒④
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const outcome = await raced;
   if (outcome.kind === 'download') {
-    // **编出来了** ⇒⇒ 产物**确实是 AVIF** ⇒⇒ 契约 `INV-ART-AVIF-1` ✓ ⇒⇒ ⇒④
+    // **编出来了** ⇒⇒ 产物**确实是 AVIF** ⇒⇒ 契约 `INV-ART-AVIF-1` ✓ ⇒⇒⇒④
     const file = outcome.file;
     const path = info.outputPath('whole.avif');
     await file.saveAs(path);
@@ -274,35 +274,35 @@ test('exporting AVIF either yields real AVIF bytes or says plainly that it canno
     const head = new TextDecoder().decode(bytes.subarray(0, 64));
     expect(head.slice(4, 8), '不是 ftyp 盒').toBe('ftyp');
     expect(head, '没有 avif 品牌').toContain('avif');
-    // **绝不是一个改了后缀的 PNG** ⇒⇒ 契约 `INV-ART-AVIF-2` ✓ ⇒⇒ ⇒④
+    // **绝不是一个改了后缀的 PNG** ⇒⇒ 契约 `INV-ART-AVIF-2` ✓ ⇒⇒⇒④
     expect(bytes.subarray(0, 8)).not.toEqual(pngMagic);
-    // **后缀是产物契约里的那个** ⇒⇒ ⇒④
+    // **后缀是产物契约里的那个** ⇒⇒⇒④
     expect(file.suggestedFilename()).toMatch(/\.avif$/);
   } else {
-    // **编不出来** ⇒⇒ 那是**明说** ⇒⇒ 机器码就是契约的一部分 ⇒⇒ ⇒④
-    // ⇒⇒ ⇒④（`INV-ART-AVIF-2` ✓）⇒⇒ ⇒④
+    // **编不出来** ⇒⇒ 那是**明说** ⇒⇒ 机器码就是契约的一部分 ⇒⇒⇒④
+    // ⇒⇒⇒④（`INV-ART-AVIF-2` ✓）⇒⇒⇒④
     await expect(page.getByText(/export-avif-unsupported/)).toBeVisible();
-    // **说的是用户能行动的那一句** ⇒⇒ 改选 PNG ✓ ⇒⇒ ⇒④
+    // **说的是用户能行动的那一句** ⇒⇒ 改选 PNG ✓ ⇒⇒⇒④
     await expect(page.getByText(/不支持 AVIF 编码/)).toBeVisible();
     await expect(page.getByText(/改选 PNG/)).toBeVisible();
   }
 });
 
 test('shows the selected target description and options, and only those', async ({page}) => {
-  // **一次只显示一套** ✓ ⇒⇒ 选哪个 ⇒⇒ 下面就是哪个的说明与选项 ✓ ⇒⇒ ⇒⇒
+  // **一次只显示一套** ✓ ⇒⇒ 选哪个 ⇒⇒ 下面就是哪个的说明与选项 ✓ ⇒⇒
   await page.goto('/');
   await page.locator('textarea').fill('# DETAIL\n\n正文');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
-  // HTML 目标 ⇒⇒ 它的开关在 ⇒⇒ 别的开关不在 ⇒⇒ ⇒⇒
+  // HTML 目标 ⇒⇒ 它的开关在 ⇒⇒ 别的开关不在 ⇒⇒
   await expect(dialog.getByLabel('带源载荷', {exact: false})).toBeVisible();
   await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toHaveCount(0);
-  // 换到 Markdown 目标 ⇒⇒ 换成**它**的开关 ⇒⇒ ⇒⇒
+  // 换到 Markdown 目标 ⇒⇒ 换成**它**的开关 ⇒⇒
   await dialog.getByRole('radio', {name: /^Markdown 源/}).check();
   await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toBeVisible();
   await expect(dialog.getByLabel('带源载荷', {exact: false})).toHaveCount(0);
-  // 换到分页图目标 ⇒⇒ 换成**它**的格式单选 ⇒⇒ ⇒⇒
+  // 换到分页图目标 ⇒⇒ 换成**它**的格式单选 ⇒⇒
   await dialog.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
   await expect(dialog.getByRole('radiogroup', {name: '导出分页图 的图片格式'})).toBeVisible();
   await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toHaveCount(0);

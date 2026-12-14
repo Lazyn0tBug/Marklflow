@@ -4,7 +4,7 @@ import {nextDocumentAfterDeletion} from '../../src/application/workspace/documen
 /**
  * 删掉当前打开的那份之后，工作区的落点 ✓。
  *
- * **不能空着** ✓ ⇒ ⇒ 打开列表里的下一个 ✓ ⇒ ⇒ 下一个没有了就退到上一个 ✓。
+ * **不能空着** ✓ ⇒⇒ 打开列表里的下一个 ✓ ⇒⇒ 下一个没有了就退到上一个 ✓。
  */
 
 const list = (...ids: string[]) => ids.map((id) => ({id}));

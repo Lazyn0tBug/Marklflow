@@ -8,8 +8,8 @@ import {
 } from '../../src/components/editor/sourceMeasure';
 
 /**
- * **测量，不复刻**（测量文档 §3.1 第 1–3 处）⇒⇒ 几何只来自盒子 ⇒⇒ 量不到就说量不到 ⇒⇒ ⇒④
- * ⇒⇒ jsdom 不排版 ⇒⇒ 这里把"浏览器排好的盒子"喂进去 ⇒⇒ 断言只看模块怎么读它们 ⇒⇒ ⇒④
+ * **测量，不复刻**（测量文档 §3.1 第 1–3 处）⇒⇒ 几何只来自盒子 ⇒⇒ 量不到就说量不到 ⇒⇒⇒④
+ * ⇒⇒ jsdom 不排版 ⇒⇒ 这里把"浏览器排好的盒子"喂进去 ⇒⇒ 断言只看模块怎么读它们 ⇒⇒⇒④
  */
 
 function rect(top: number, height: number, left = 0, width = 300): DOMRect {

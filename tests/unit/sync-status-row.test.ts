@@ -11,7 +11,7 @@ import {
 /**
  * 状态区那一行 ✓（设计 §8.4 ✓、§8.6 ✓）。
  *
- * **失败是常驻状态** ✓ ⇒ ⇒ **不是一条通知** ✓ ⇒ ⇒ **给重试入口** ✓。
+ * **失败是常驻状态** ✓ ⇒⇒ **不是一条通知** ✓ ⇒⇒ **给重试入口** ✓。
  */
 
 let host: HTMLDivElement;
@@ -52,22 +52,22 @@ const render = (
 
 it('目标不在了就说清为什么，不与别的说法混着', () => {
   render('target-missing');
-  // **那一行说清为什么保存灰着** ✓ ⇒ ⇒ **另存为是出路** ✓（§8.2 ✓、§8.6 ✓）。
+  // **那一行说清为什么保存灰着** ✓ ⇒⇒ **另存为是出路** ✓（§8.2 ✓、§8.6 ✓）。
   expect(host.textContent).toContain(SYNC_STATUS_TEXTS['target-missing']);
-  // **不与别的说法混着说** ✓ ⇒ ⇒ 那三个各说各的 ✓（§8.4 ✓）。
+  // **不与别的说法混着说** ✓ ⇒⇒ 那三个各说各的 ✓（§8.4 ✓）。
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.synced);
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.unsynced);
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.failed);
-  // **失败那一句的说清草稿还在不在这儿** ✓ ⇒ ⇒ 那是失败才有的 ✓。
+  // **失败那一句的说清草稿还在不在这儿** ✓ ⇒⇒ 那是失败才有的 ✓。
   expect(host.textContent).not.toContain(SYNC_FAILURE_HINT);
 });
 
 it('失败就说失败，并说清草稿还在', () => {
   render('failed');
-  // **失败有自己那一句** ✓ ⇒ ⇒ 不与"未同步"混着说 ✓（§8.6 ✓）。
+  // **失败有自己那一句** ✓ ⇒⇒ 不与"未同步"混着说 ✓（§8.6 ✓）。
   expect(host.textContent).toContain(SYNC_STATUS_TEXTS.failed);
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.unsynced);
-  // **说明草稿已在工作区、失败的是文件** ✓ ⇒ ⇒ 用户知道东西还在 ✓（§8.5 ✓）。
+  // **说明草稿已在工作区、失败的是文件** ✓ ⇒⇒ 用户知道东西还在 ✓（§8.5 ✓）。
   expect(host.textContent).toContain(SYNC_FAILURE_HINT);
 });
 

@@ -1,5 +1,5 @@
 import {test, expect} from './fixtures';
-// **YAML 头** ⇒⇒ 预览里看不见 ⇒⇒ 大纲里不多出标题 ⇒⇒ 导出的预设名取它的 title ⇒⇒ ⇒④
+// **YAML 头** ⇒⇒ 预览里看不见 ⇒⇒ 大纲里不多出标题 ⇒⇒ 导出的预设名取它的 title ⇒⇒⇒④
 test.use({viewport: {width: 1280, height: 900}});
 test('the YAML header stays out of the page and names the export', async ({page}) => {
   await page.goto('/');

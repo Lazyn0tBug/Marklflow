@@ -5,10 +5,10 @@ import {markAppReady} from '../../src/core/platform/web/capture';
 /**
  * 页面侧回传的业务事件 ✓。
  *
- * **页面告诉原生侧"我起来了"** ✓ ⇒ ⇒ 原生侧知道页面到这一步了 ✓ ⇒ ⇒
- * 与它自己的启动标记对得上 ✓ ⇒ ⇒ 缺了哪一段**日志里看得见** ✓ ⇒ ⇒ 不用猜 ✓。
+ * **页面告诉原生侧"我起来了"** ✓ ⇒⇒ 原生侧知道页面到这一步了 ✓ ⇒⇒
+ * 与它自己的启动标记对得上 ✓ ⇒⇒ 缺了哪一段**日志里看得见** ✓ ⇒⇒ 不用猜 ✓。
  *
- * **业务事件与错误走同一个出口** ✓ ⇒ ⇒ **同一份日志** ✓ ⇒ ⇒ 两边对得上 ✓。
+ * **业务事件与错误走同一个出口** ✓ ⇒⇒ **同一份日志** ✓ ⇒⇒ 两边对得上 ✓。
  */
 
 const native = vi.hoisted(() => ({isTauri: vi.fn(), invoke: vi.fn()}));
@@ -46,8 +46,8 @@ describe('页面侧的业务事件', () => {
     expect(payload.event).toBe('call_started');
     expect(payload.call_id).toBe('c-1');
     expect(payload.command).toBe('read_native_text');
-    // **封闭形状** ✓ ⇒ ⇒ 没有自由正文 ✓ ⇒ ⇒ 用户数据不落日志 ✓。
-    // **页面那一份构建标识也带着** ✓ ⇒ ⇒ 与原生侧那一份对得上 ✓。
+    // **封闭形状** ✓ ⇒⇒ 没有自由正文 ✓ ⇒⇒ 用户数据不落日志 ✓。
+    // **页面那一份构建标识也带着** ✓ ⇒⇒ 与原生侧那一份对得上 ✓。
     expect(Object.keys(payload).sort()).toEqual(['build', 'call_id', 'command', 'event']);
   });
 

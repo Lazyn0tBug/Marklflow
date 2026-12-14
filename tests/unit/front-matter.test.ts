@@ -12,9 +12,9 @@ it('reads the YAML header as one source block, not a rule plus a heading', () =>
   expect(analysis.blocks[0]!.kind).toBe('yaml');
   expect(analysis.blocks[0]!.sourceRange.start.offset).toBe(0);
   expect(analysis.blocks.map((block) => block.kind)).not.toContain('thematicBreak');
-  // **大纲里不再多出一个「title: …」的二级标题** ⇒⇒ ⇒④
+  // **大纲里不再多出一个「title: …」的二级标题** ⇒⇒⇒④
   expect(extractOutline(source).map((heading) => heading.text)).toEqual(['正文标题']);
-  // **源码映射仍然连续** ⇒⇒ YAML 头自己是一块 ⇒⇒ ⇒④
+  // **源码映射仍然连续** ⇒⇒ YAML 头自己是一块 ⇒⇒⇒④
   const summary = summarizeMarkdown(source);
   expect(validateMarkdownSummary(summary, source)).toEqual(summary);
 });

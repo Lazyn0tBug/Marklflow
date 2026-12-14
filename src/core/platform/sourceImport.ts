@@ -12,27 +12,27 @@ import {sha256Hex} from './crypto';
 /**
  * **批次里与平台无关的那一半** ✓：载荷解出 ✓、草稿构造 ✓、资产校验 ✓、文档键 ✓。
  *
- * **一处实现** ✓ ⇒ ⇒ Web 端与桌面端不会各写一遍 ✓ ⇒ ⇒ 行为不会分叉 ✓。
- * **平台只给四样** ✓ ⇒ ⇒ 读什么 ✓、是不是已绑 ✓、放不放句柄 ✓、这一份的引用 ✓（§5.1 ✓）。
+ * **一处实现** ✓ ⇒⇒ Web 端与桌面端不会各写一遍 ✓ ⇒⇒ 行为不会分叉 ✓。
+ * **平台只给四样** ✓ ⇒⇒ 读什么 ✓、是不是已绑 ✓、放不放句柄 ✓、这一份的引用 ✓（§5.1 ✓）。
  */
 export interface SourceImportPlatform<F extends ImportFile> {
   /** 读一份文件 ✓。 */
   read(file: F): Promise<string>;
-  /** 这个文件是不是已经绑在某个文档上 ✓ ⇒ ⇒ 命中就是聚焦 ✓（§5.2 ✓）。 */
+  /** 这个文件是不是已经绑在某个文档上 ✓ ⇒⇒ 命中就是聚焦 ✓（§5.2 ✓）。 */
   boundSelection(file: F): Promise<BoundSelection | undefined>;
-  /** 放掉这一项的句柄 ✓ ⇒ ⇒ 没采用的不留着 ✓（M4-5 ✓）。 */
+  /** 放掉这一项的句柄 ✓ ⇒⇒ 没采用的不留着 ✓（M4-5 ✓）。 */
   release(file: F): Promise<void>;
   /**
-   * **这一份的引用** ✓ ⇒ ⇒ 原生端是文件引用 ✓ ⇒ ⇒ 同一个文件恒对应同一份内容 ✓
-   * ⇒ ⇒ **Web 端没有引用** ✓ ⇒ ⇒ 空串 ✓ ⇒ ⇒ 那边只能按"同名 + 内容摘要"代理 ✓。
+   * **这一份的引用** ✓ ⇒⇒ 原生端是文件引用 ✓ ⇒⇒ 同一个文件恒对应同一份内容 ✓
+   * ⇒⇒ **Web 端没有引用** ✓ ⇒⇒ 空串 ✓ ⇒⇒ 那边只能按"同名 + 内容摘要"代理 ✓。
    */
   fileReference(file: F): string;
 }
 
 /**
- * 造一个批次 ✓：**平台相关的只有四样** ✓ ⇒ ⇒ 其余的共用一份 ✓。
+ * 造一个批次 ✓：**平台相关的只有四样** ✓ ⇒⇒ 其余的共用一份 ✓。
  *
- * **打开的那一份由调用方给** ✓ ⇒ ⇒ 打开与绑定是同一件事的两面 ✓ ⇒ ⇒ 不会漏 ✓。
+ * **打开的那一份由调用方给** ✓ ⇒⇒ 打开与绑定是同一件事的两面 ✓ ⇒⇒ 不会漏 ✓。
  */
 export function createSourceImport<F extends ImportFile>(
   platform: SourceImportPlatform<F>,
@@ -48,11 +48,11 @@ export function createSourceImport<F extends ImportFile>(
       return {...doc, markdown: content, meta: {...doc.meta, author: 'Imported'}};
     },
     verify: (doc) => verifyAssets(doc.assets),
-    // **原生端按引用归属** ✓ ⇒ ⇒ 同一个文件恒对应同一份内容 ✓ ⇒ ⇒ 键里不看内容摘要 ✓（§5.3 ✓）。
+    // **原生端按引用归属** ✓ ⇒⇒ 同一个文件恒对应同一份内容 ✓ ⇒⇒ 键里不看内容摘要 ✓（§5.3 ✓）。
     documentKey: async (file, name, content) => {
       const reference = platform.fileReference(file);
       if (reference) return reference;
-      // **Web 端没有引用** ✓ ⇒ ⇒ 只能按"同名 + 内容摘要"代理 ✓ ⇒ ⇒ 已知近似 ✓（§5.1 ✓）。
+      // **Web 端没有引用** ✓ ⇒⇒ 只能按"同名 + 内容摘要"代理 ✓ ⇒⇒ 已知近似 ✓（§5.1 ✓）。
       const hash = await sha256Hex(new TextEncoder().encode(content));
       return name + '\0' + hash;
     },

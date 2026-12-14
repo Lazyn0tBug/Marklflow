@@ -7,7 +7,7 @@ import {CONFIRM_TEXTS} from '../../src/application/messages';
 /**
  * 删除那一次确认 ✓。
  *
- * **走应用内的对话框** ✓ ⇒ ⇒ 不靠宿主的 confirm ✓ ⇒ ⇒ 每一处都长一个样 ✓。
+ * **走应用内的对话框** ✓ ⇒⇒ 不靠宿主的 confirm ✓ ⇒⇒ 每一处都长一个样 ✓。
  */
 
 let host: HTMLDivElement;
@@ -46,8 +46,8 @@ const render = () => {
 };
 
 /**
- * **对话框走的是共用的外壳** ✓ ⇒ ⇒ 外壳把它挂在 body 上 ✓ ⇒ ⇒ ⇒④
- * ⇒ ⇒ 因此这些断言**在文档里找** ✓ ⇒ ⇒ 找的是同一个东西 ✓ ⇒ ⇒ ⇒④
+ * **对话框走的是共用的外壳** ✓ ⇒⇒ 外壳把它挂在 body 上 ✓ ⇒⇒⇒④
+ * ⇒⇒ 因此这些断言**在文档里找** ✓ ⇒⇒ 找的是同一个东西 ✓ ⇒⇒⇒④
  */
 const button = (text: string) =>
   [...document.querySelectorAll('button')].find((node) => node.textContent?.includes(text))!;
@@ -57,7 +57,7 @@ it('是对话框，不是通知', () => {
   const dialog = document.querySelector('[role="dialog"]');
   expect(dialog).toBeTruthy();
   expect(dialog?.getAttribute('aria-modal')).toBe('true');
-  // **说清是哪一份** ✓ ⇒ ⇒ 用户知道自己在决定哪一件事 ✓。
+  // **说清是哪一份** ✓ ⇒⇒ 用户知道自己在决定哪一件事 ✓。
   expect(document.body.textContent).toContain('报告.md');
 });
 

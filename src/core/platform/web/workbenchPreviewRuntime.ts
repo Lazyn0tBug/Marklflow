@@ -19,52 +19,52 @@ export interface PreviewView {
   state: 'pending' | 'ready' | 'error';
   referenceId?: string;
   /**
-   * **这份产物依据的是哪份 md** ✓ ⇒⇒ 内容身份 ✓ ⇒⇒ ⇒④
+   * **这份产物依据的是哪份 md** ✓ ⇒⇒ 内容身份 ✓ ⇒⇒⇒④
    *
-   * **为什么要有它** ✓ ⇒⇒ 显示侧要判"两侧是不是同一份内容" ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒④ 光看 `state` 不够 ⇒⇒ 编辑之后产物切换之前还有一帧 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒④ 这个值说的就是**屏幕上这份**依据的 md ✓ ⇒⇒ ⇒④
+   * **为什么要有它** ✓ ⇒⇒ 显示侧要判"两侧是不是同一份内容" ✓ ⇒⇒⇒④
+   * ⇒⇒⇒④ 光看 `state` 不够 ⇒⇒ 编辑之后产物切换之前还有一帧 ✓ ⇒⇒⇒④
+   * ⇒⇒⇒④ 这个值说的就是**屏幕上这份**依据的 md ✓ ⇒⇒⇒④
    */
   mdHash?: string;
   rendered?: RenderedPreview;
   error?: string;
 }
 /**
- * **界面上那一份预览视图** ✓ ⇒⇒ **派生** ⇒⇒ ⇒④
+ * **界面上那一份预览视图** ✓ ⇒⇒ **派生** ⇒⇒⇒④
  *
- * **为什么是派生** ⇒⇒ 视图的主人是运行时 ⇒⇒ 外面只照着它渲染 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 运行时不在 ⇒⇒ 那是"预览引擎起不来" ⇒⇒ 那不是视图里的错误** ⇒⇒ ⇒④（文档状态 D-e ✓）
+ * **为什么是派生** ⇒⇒ 视图的主人是运行时 ⇒⇒ 外面只照着它渲染 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 运行时不在 ⇒⇒ 那是"预览引擎起不来" ⇒⇒ 那不是视图里的错误** ⇒⇒⇒④（文档状态 D-e ✓）
  *
- * **参数** ✓ ⇒⇒ 运行时的那份视图、要看哪一份文档与哪一档、引擎起不来的那句话 ⇒⇒ ⇒④
+ * **参数** ✓ ⇒⇒ 运行时的那份视图、要看哪一份文档与哪一档、引擎起不来的那句话 ⇒⇒⇒④
  */
 export function derivePreviewView(
   view: PreviewView,
   target: {readonly documentId: string; readonly kind: PreviewView['kind']},
   unavailable?: string | undefined,
 ): PreviewView {
-  // **引擎起不来 ⇒⇒ 说清它起不来** ⇒⇒ ⇒④
+  // **引擎起不来 ⇒⇒ 说清它起不来** ⇒⇒⇒④
   if (unavailable !== undefined)
     return {documentId: target.documentId, kind: target.kind, state: 'error', error: unavailable};
-  // **不是眼下这一份 ⇒⇒ 那是"还没轮到"** ⇒⇒ ⇒④
+  // **不是眼下这一份 ⇒⇒ 那是"还没轮到"** ⇒⇒⇒④
   if (view.documentId !== target.documentId || view.kind !== target.kind)
     return {documentId: target.documentId, kind: target.kind, state: 'pending'};
   return view;
 }
 
 /**
- * **预览运行时** ⇒⇒ 一个从第一帧就在的壳 ⇒⇒ 引擎（两个 worker）由它起停 ⇒⇒ ⇒④（工作台模型 §14.3）
+ * **预览运行时** ⇒⇒ 一个从第一帧就在的壳 ⇒⇒ 引擎（两个 worker）由它起停 ⇒⇒⇒④（工作台模型 §14.3）
  *
  * **为什么是壳** ⇒⇒ 原来构造即建 worker ⇒⇒ worker 要在清理时释放、要经得起 StrictMode 挂两次 ⇒⇒
- * 所以只能在挂载 effect 里 `new` ⇒⇒ 对象的**存在**跟着 worker 的生命周期走 ⇒⇒ App 只好把它放进 state 才订得上 ⇒⇒ ⇒④
- * ⇒⇒ 拆开之后 ⇒⇒ 壳（订阅、视图、缓存）从第一帧就在 ⇒⇒ 引擎 `start()`／`stop()` ⇒⇒ App 用 ref 持有它 ⇒⇒ ⇒④
+ * 所以只能在挂载 effect 里 `new` ⇒⇒ 对象的**存在**跟着 worker 的生命周期走 ⇒⇒ App 只好把它放进 state 才订得上 ⇒⇒⇒④
+ * ⇒⇒ 拆开之后 ⇒⇒ 壳（订阅、视图、缓存）从第一帧就在 ⇒⇒ 引擎 `start()`／`stop()` ⇒⇒ App 用 ref 持有它 ⇒⇒⇒④
  *
- * **有什么** ⇒⇒ 视图、订阅者、产物缓存、渲染配置版本 ⇒⇒ 跨起停都在 ⇒⇒ 引擎每次 `start()` 新建一代 ⇒⇒ ⇒④
- * ⇒⇒ 内层 `MarkdownWorkerRuntime` 停掉即不能复用（`dispose` 是终态）⇒⇒ 所以不复用、换新的 ⇒⇒ ⇒④
+ * **有什么** ⇒⇒ 视图、订阅者、产物缓存、渲染配置版本 ⇒⇒ 跨起停都在 ⇒⇒ 引擎每次 `start()` 新建一代 ⇒⇒⇒④
+ * ⇒⇒ 内层 `MarkdownWorkerRuntime` 停掉即不能复用（`dispose` 是终态）⇒⇒ 所以不复用、换新的 ⇒⇒⇒④
  *
- * **必须成立** ⇒⇒ 没在跑时 `activate`、`clear` 什么也不做、不抛错 ⇒⇒ 那句"引擎起不来"归 App（§13.7 ②，D-e）⇒⇒ ⇒④
- * ⇒⇒ 停掉的那一代晚到的结算不改视图 ⇒⇒ `refresh` 只读当前这一代 ⇒⇒ 不需要另记"第几代" ⇒⇒ ⇒④
+ * **必须成立** ⇒⇒ 没在跑时 `activate`、`clear` 什么也不做、不抛错 ⇒⇒ 那句"引擎起不来"归 App（§13.7 ②，D-e）⇒⇒⇒④
+ * ⇒⇒ 停掉的那一代晚到的结算不改视图 ⇒⇒ `refresh` 只读当前这一代 ⇒⇒ 不需要另记"第几代" ⇒⇒⇒④
  *
- * **不归它管** ⇒⇒ 什么时候起停（App 的挂载 effect）⇒⇒ 起不来怎么说（App 的 `previewUnavailable`）⇒⇒ ⇒④
+ * **不归它管** ⇒⇒ 什么时候起停（App 的挂载 effect）⇒⇒ 起不来怎么说（App 的 `previewUnavailable`）⇒⇒⇒④
  */
 export class WorkbenchPreviewRuntime {
   readonly cache = new MemoryPreviewCache();
@@ -82,7 +82,7 @@ export class WorkbenchPreviewRuntime {
     return this.engine !== undefined;
   }
   /**
-   * **起引擎** ⇒⇒ 已在跑就不动 ⇒⇒ 建 worker 失败就抛错、壳仍不在跑 ⇒⇒ ⇒④
+   * **起引擎** ⇒⇒ 已在跑就不动 ⇒⇒ 建 worker 失败就抛错、壳仍不在跑 ⇒⇒⇒④
    */
   start(): void {
     if (this.engine) return;
@@ -185,11 +185,11 @@ export class WorkbenchPreviewRuntime {
     if (!engine) return;
     const priorTaskId = this.taskId;
     /*
-     * **同一份文档的同一档 ⇒ ⇒ 保留上次可展示画面** ✓ ⇒ ⇒ ⇒④
+     * **同一份文档的同一档 ⇒⇒ 保留上次可展示画面** ✓ ⇒⇒⇒④
      *
-     * **不保留会怎样** ✓ ⇒ ⇒ 预览每改一次就空一次 ✓ ⇒ ⇒ 用户看到的是留白 ✓ ⇒ ⇒ ⇒④
-     * ⇒ ⇒ 而设计写着「同一文档等待时保留上次可展示画面」✓ ⇒ ⇒（预览重渲染优化 §2 V1 ✓）⇒ ⇒ ⇒④
-     * **换文档或换档不保留** ✓ ⇒ ⇒ 那是另一份内容 ✓ ⇒ ⇒ 留着就是错的 ✓ ⇒ ⇒ ⇒④
+     * **不保留会怎样** ✓ ⇒⇒ 预览每改一次就空一次 ✓ ⇒⇒ 用户看到的是留白 ✓ ⇒⇒⇒④
+     * ⇒⇒ 而设计写着「同一文档等待时保留上次可展示画面」✓ ⇒⇒（预览重渲染优化 §2 V1 ✓）⇒⇒⇒④
+     * **换文档或换档不保留** ✓ ⇒⇒ 那是另一份内容 ✓ ⇒⇒ 留着就是错的 ✓ ⇒⇒⇒④
      */
     const same = this.view.documentId === documentId && this.view.kind === kind;
     this.view = {
@@ -200,7 +200,7 @@ export class WorkbenchPreviewRuntime {
         ? {
             rendered: this.view.rendered,
             referenceId: this.view.referenceId,
-            // **这份产物依据的 md 一起留着** ✓ ⇒⇒ 屏幕上是旧的 ✓ ⇒⇒ 它的 md 也是旧的 ✓ ⇒⇒ ⇒④
+            // **这份产物依据的 md 一起留着** ✓ ⇒⇒ 屏幕上是旧的 ✓ ⇒⇒ 它的 md 也是旧的 ✓ ⇒⇒⇒④
             mdHash: this.view.mdHash,
           }
         : {}),
@@ -220,10 +220,10 @@ export class WorkbenchPreviewRuntime {
       }
     } catch (error) {
       /**
-       * **激活失败 ⇒⇒ 运行时自己报** ⇒⇒ ⇒④
+       * **激活失败 ⇒⇒ 运行时自己报** ⇒⇒⇒④
        *
-       * **为什么是它报** ⇒⇒ 这个视图是它的 ⇒⇒ ⇒④（文档状态 D-e ✓）
-       * ⇒⇒ ⇒⇒ **⇒⇒ 外面那个写这个视图的人 ⇒⇒ 那是订阅有了写入点** ⇒⇒ ⇒④（`INV-WB-3` ✓）
+       * **为什么是它报** ⇒⇒ 这个视图是它的 ⇒⇒⇒④（文档状态 D-e ✓）
+       * ⇒⇒ **⇒⇒ 外面那个写这个视图的人 ⇒⇒ 那是订阅有了写入点** ⇒⇒⇒④（`INV-WB-3` ✓）
        */
       this.view = {
         documentId,
@@ -231,7 +231,7 @@ export class WorkbenchPreviewRuntime {
         state: 'error',
         error: '预览激活失败：' + String(error),
       };
-      // **不接着结算** ⇒⇒ 结算会把这一条换成"就绪" ⇒⇒ 那就把刚报的那句抹掉了 ⇒⇒ ⇒④
+      // **不接着结算** ⇒⇒ 结算会把这一条换成"就绪" ⇒⇒ 那就把刚报的那句抹掉了 ⇒⇒⇒④
       for (const listener of this.listeners) listener();
       return;
     }
@@ -251,8 +251,8 @@ export class WorkbenchPreviewRuntime {
     this.configs.delete(documentId);
   }
   /**
-   * **停引擎** ⇒⇒ 释放这一代 worker ⇒⇒ 之后可以再 `start()`（StrictMode 挂两次）⇒⇒ ⇒④
-   * ⇒⇒ 订阅者留着 ⇒⇒ 订阅归 React 的 `useSyncExternalStore` 自己退 ⇒⇒ ⇒④
+   * **停引擎** ⇒⇒ 释放这一代 worker ⇒⇒ 之后可以再 `start()`（StrictMode 挂两次）⇒⇒⇒④
+   * ⇒⇒ 订阅者留着 ⇒⇒ 订阅归 React 的 `useSyncExternalStore` 自己退 ⇒⇒⇒④
    */
   stop(): void {
     const engine = this.engine;

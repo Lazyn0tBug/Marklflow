@@ -7,7 +7,7 @@ import {createNewDocument} from '../../src/core/storage/storage';
 /**
  * 平台层给工作区那一层的端口 ✓（设计 §6.5 ✓）。
  *
- * **两端各一套** ✓ ⇒ ⇒ 差异落在**实现**上 ✓ ⇒ ⇒ 不是落在调用点上 ✓。
+ * **两端各一套** ✓ ⇒⇒ 差异落在**实现**上 ✓ ⇒⇒ 不是落在调用点上 ✓。
  */
 
 const native = vi.hoisted(() => ({
@@ -70,7 +70,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('桌面端的端口', () => {
   it('问的还是那一版，走原生那句问答', async () => {
-    // **那句检测答的是状态** ✓ ⇒ ⇒ **"就绪"就是那一版** ✓ ⇒ ⇒ 其余都是"不是" ✓。
+    // **那句检测答的是状态** ✓ ⇒⇒ **"就绪"就是那一版** ✓ ⇒⇒ 其余都是"不是" ✓。
     native.invoke.mockResolvedValueOnce('ready');
     expect(await nativeDiskPorts.sync.detect(selected.key)).toBe('ready');
     expect(native.invoke).toHaveBeenCalledExactlyOnceWith('detect_native_target', {
@@ -83,7 +83,7 @@ describe('桌面端的端口', () => {
     const bytes = new Uint8Array([104, 105]);
     await nativeDiskPorts.sync.write(selected.key, bytes, 'sync');
     await nativeDiskPorts.sync.write(selected.key, bytes, 'overwrite');
-    // **同一条命令** ✓ ⇒ ⇒ 前端不能选择不复核 ✓ ⇒ ⇒ 基准不同由原生侧分 ✓（§6.1 ✓）。
+    // **同一条命令** ✓ ⇒⇒ 前端不能选择不复核 ✓ ⇒⇒ 基准不同由原生侧分 ✓（§6.1 ✓）。
     expect(native.invoke).toHaveBeenNthCalledWith(1, 'write_native_sync', {
       key: selected.key,
       bytes: [104, 105],
@@ -99,8 +99,8 @@ describe('桌面端的端口', () => {
   });
 
   it('原生侧答一个状态，应用侧按那个状态选处理', async () => {
-    // **它答的就是那个集合里的一个** ✓ ⇒ ⇒ **应用侧不再自己判断** ✓ ⇒ ⇒
-    // **检测与写回共用这一个集合** ✓ ⇒ ⇒ **一处定义** ✓（§6.1 ✓）。
+    // **它答的就是那个集合里的一个** ✓ ⇒⇒ **应用侧不再自己判断** ✓ ⇒⇒
+    // **检测与写回共用这一个集合** ✓ ⇒⇒ **一处定义** ✓（§6.1 ✓）。
     native.invoke.mockResolvedValueOnce('changed');
     expect(await nativeDiskPorts.sync.write(selected.key, new Uint8Array(), 'sync')).toBe(
       'changed',
@@ -117,7 +117,7 @@ describe('桌面端的端口', () => {
     expect(await nativeDiskPorts.sync.write(selected.key, new Uint8Array(), 'sync')).toBe(
       'invalid',
     );
-    // **写不成就是抛** ✓ ⇒ ⇒ **机器码不出这一层** ✓ ⇒ ⇒ 应用层接住就是失败 ✓（§9 ✓）。
+    // **写不成就是抛** ✓ ⇒⇒ **机器码不出这一层** ✓ ⇒⇒ 应用层接住就是失败 ✓（§9 ✓）。
     native.invoke.mockRejectedValueOnce({code: 'native-io-failed'});
     await expect(
       nativeDiskPorts.sync.write(selected.key, new Uint8Array(), 'sync'),
@@ -127,7 +127,7 @@ describe('桌面端的端口', () => {
   it('说继续的那一次写，目标允许不存在', async () => {
     native.invoke.mockResolvedValue('ready');
     await nativeDiskPorts.sync.write(selected.key, new Uint8Array(), 'continue');
-    // **用户说了继续** ✓ ⇒ ⇒ 目标允许不存在 ✓ ⇒ ⇒ **其余复核照旧** ✓（§6.1 ✓）。
+    // **用户说了继续** ✓ ⇒⇒ 目标允许不存在 ✓ ⇒⇒ **其余复核照旧** ✓（§6.1 ✓）。
     expect(native.invoke).toHaveBeenCalledExactlyOnceWith('write_native_sync', {
       key: selected.key,
       bytes: [],
@@ -144,7 +144,7 @@ describe('桌面端的端口', () => {
 
   it('问那个目标还在吗，走原生那句问答', async () => {
     native.invoke.mockResolvedValueOnce(false);
-    // **目标没了 ⇒ ⇒ 答"否"** ✓ ⇒ ⇒ 那不是失败 ✓ ⇒ ⇒ 关联的有效性归它答 ✓（§8.2 ✓）。
+    // **目标没了 ⇒⇒ 答"否"** ✓ ⇒⇒ 那不是失败 ✓ ⇒⇒ 关联的有效性归它答 ✓（§8.2 ✓）。
     expect(await nativeDiskPorts.sync.targetPresent(selected.key)).toBe(false);
     expect(native.invoke).toHaveBeenCalledExactlyOnceWith('is_native_target_present', {
       key: selected.key,
@@ -159,7 +159,7 @@ describe('桌面端的端口', () => {
         payload +
         '</script></body></html>',
     );
-    // **读回来的是源快照** ✓ ⇒ ⇒ **草稿里是正文不是 HTML** ✓ ⇒ ⇒ 反向同步不会把 HTML 塞进编辑器 ✓（§6.1 ✓）。
+    // **读回来的是源快照** ✓ ⇒⇒ **草稿里是正文不是 HTML** ✓ ⇒⇒ 反向同步不会把 HTML 塞进编辑器 ✓（§6.1 ✓）。
     expect(await nativeDiskPorts.sync.read(selected.key, 'editable-html')).toBe('# 载荷里的正文');
   });
 
@@ -174,7 +174,7 @@ describe('桌面端的端口', () => {
     native.invoke.mockResolvedValueOnce(selected);
     const target = await nativeDiskPorts.saveAs.selectTarget('报告.md');
     expect(native.invoke).toHaveBeenCalledExactlyOnceWith('select_native_save', {name: '报告.md'});
-    // **新文档绑的是那个文件** ✓ ⇒ ⇒ 引用、句柄、名字、载荷类型都在 ✓（M5-5 ✓）。
+    // **新文档绑的是那个文件** ✓ ⇒⇒ 引用、句柄、名字、载荷类型都在 ✓（M5-5 ✓）。
     expect(target).toEqual({
       reference: selected.reference,
       handle: selected.key,
@@ -191,7 +191,7 @@ describe('桌面端的端口', () => {
   it('另存为写字节走通用入口，不走写回原文件那条', async () => {
     native.invoke.mockResolvedValueOnce(undefined);
     await nativeDiskPorts.saveAs.write(selected.key, new Uint8Array([104, 105]));
-    // **通用字节写入** ✓ ⇒ ⇒ 那里没有基线 ✓ ⇒ ⇒ 无从复核 ✓（§6.2 ✓）。
+    // **通用字节写入** ✓ ⇒⇒ 那里没有基线 ✓ ⇒⇒ 无从复核 ✓（§6.2 ✓）。
     expect(native.invoke).toHaveBeenCalledExactlyOnceWith('write_native_bytes', {
       key: selected.key,
       bytes: [104, 105],
@@ -212,7 +212,7 @@ describe('Web 形态的端口', () => {
     await expect(webDiskPorts.sync.detect('k')).rejects.toThrow();
     await expect(webDiskPorts.sync.write('k', new Uint8Array(), 'sync')).rejects.toThrow();
     await expect(webDiskPorts.sync.read('k', 'markdown')).rejects.toThrow();
-    // **"那个目标还在吗"也答不了** ✓ ⇒ ⇒ 浏览器没有本地文件 ✓ ⇒ ⇒ 抛 ✓。
+    // **"那个目标还在吗"也答不了** ✓ ⇒⇒ 浏览器没有本地文件 ✓ ⇒⇒ 抛 ✓。
     await expect(webDiskPorts.sync.targetPresent('k')).rejects.toThrow();
   });
 

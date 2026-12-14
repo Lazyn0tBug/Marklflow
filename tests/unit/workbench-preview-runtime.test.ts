@@ -179,20 +179,20 @@ it('activation failure is reported by the runtime itself', () => {
   const seen: PreviewView[] = [];
   runtime.subscribe(() => seen.push(runtime.view));
   /**
-   * **激活一份不在会话里的文档** ⇒⇒ 底下抛错 ⇒⇒ ⇒④
+   * **激活一份不在会话里的文档** ⇒⇒ 底下抛错 ⇒⇒⇒④
    *
-   * **为什么** ⇒⇒ 要一条真的抛错的路 ⇒⇒ ⇒④
+   * **为什么** ⇒⇒ 要一条真的抛错的路 ⇒⇒⇒④
    */
   runtime.activate('不在会话里', 'preview.flow');
-  // **运行时自己报** ⇒⇒ 视图是它的 ⇒⇒ ⇒④（文档状态 D-e ✓）
+  // **运行时自己报** ⇒⇒ 视图是它的 ⇒⇒⇒④（文档状态 D-e ✓）
   expect(runtime.view.state).toBe('error');
   expect(runtime.view.error).toContain('预览激活失败');
-  // **订阅者看得见** ⇒⇒ ⇒④
+  // **订阅者看得见** ⇒⇒⇒④
   expect(seen.at(-1)?.state).toBe('error');
 });
 
 /**
- * **壳与引擎** ⇒⇒ 壳从第一帧就在 ⇒⇒ 引擎 `start()`／`stop()` ⇒⇒ ⇒④（工作台模型 §14.3）
+ * **壳与引擎** ⇒⇒ 壳从第一帧就在 ⇒⇒ 引擎 `start()`／`stop()` ⇒⇒⇒④（工作台模型 §14.3）
  */
 describe('预览运行时是个壳', () => {
   it('构造不起引擎 ⇒⇒ 订阅与视图首帧就有', () => {

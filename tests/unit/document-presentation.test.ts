@@ -8,7 +8,7 @@ import {parse, walk} from 'css-tree';
 /**
  * CSS 里声明过的**容器名** ✓：**按语义问，不按字面问** ✓。
  *
- * **字面匹配会随排版碎掉** ✓ ⇒ ⇒ 那是断言问错了问题 ✓ ⇒ ⇒ 这里解析 CSS ✓ ⇒ ⇒ 取声明的值 ✓ ⇒ ⇒ 排版怎么变都不影响 ✓。
+ * **字面匹配会随排版碎掉** ✓ ⇒⇒ 那是断言问错了问题 ✓ ⇒⇒ 这里解析 CSS ✓ ⇒⇒ 取声明的值 ✓ ⇒⇒ 排版怎么变都不影响 ✓。
  */
 function declaredContainerNames(css: string): string[] {
   const names: string[] = [];
@@ -41,17 +41,17 @@ it('exports approved layout semantics without workspace width settings', async (
     '<div class="mf-columns"><section><p>左</p></section><section><p>右</p></section></div>';
   const html = await generateExportHtml(await prepareExportContent(doc));
   expect(html).toContain('mf-columns');
-  // **文档自己声明容器名** ✓ ⇒ ⇒ 问声明的值 ✓ ⇒ ⇒ 不问字面 ✓。
+  // **文档自己声明容器名** ✓ ⇒⇒ 问声明的值 ✓ ⇒⇒ 不问字面 ✓。
   expect(declaredContainerNames(DOCUMENT_CSS)).toContain('mf-document');
   expect(html).not.toContain('contentMaxWidth');
   expect(html).not.toContain('1024px');
 });
 
 /**
- * **打印样式按需产出** ✓ ⇒⇒ `.no-print` 那条规则由参数决定 ⇒⇒ ⇒④
+ * **打印样式按需产出** ✓ ⇒⇒ `.no-print` 那条规则由参数决定 ⇒⇒⇒④
  *
- * **为什么** ⇒⇒ 分页那一路以前用 `css-tree` **改写**样式表把它删掉 ⇒⇒ ⇒④
- * ⇒⇒ 改写 ⇒⇒ 多一套规则 ⇒⇒ 改成"生成时不产出" ⇒⇒ ⇒④
+ * **为什么** ⇒⇒ 分页那一路以前用 `css-tree` **改写**样式表把它删掉 ⇒⇒⇒④
+ * ⇒⇒ 改写 ⇒⇒ 多一套规则 ⇒⇒ 改成"生成时不产出" ⇒⇒⇒④
  */
 it('prints the no-print rule only when the caller asks for it', () => {
   const margins = {top: 20, right: 18, bottom: 20, left: 18};
@@ -60,12 +60,12 @@ it('prints the no-print rule only when the caller asks for it', () => {
   expect(withRule).toContain('.no-print{display:none!important}');
   expect(withoutRule).not.toContain('.no-print');
   /**
-   * **其余的打印规则一条不少** ⇒⇒ 去掉一条不能顺手去掉别的 ⇒⇒ ⇒④
+   * **其余的打印规则一条不少** ⇒⇒ 去掉一条不能顺手去掉别的 ⇒⇒⇒④
    */
   expect(withoutRule).toContain('@page{size:A4');
   expect(withoutRule).toContain('.mf-doc{padding:0!important}');
   /**
-   * **两版只有 `@media print` 块不同** ⇒⇒ 去掉一条不能顺手去掉别的 ⇒⇒ ⇒④
+   * **两版只有 `@media print` 块不同** ⇒⇒ 去掉一条不能顺手去掉别的 ⇒⇒⇒④
    */
   const before = (css: string) => css.slice(0, css.indexOf('@media print{'));
   const after = (css: string) => css.slice(css.indexOf('}.mf-doc .mf-diagram'));

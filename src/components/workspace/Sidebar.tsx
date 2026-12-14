@@ -36,7 +36,7 @@ interface SidebarProps {
   onCreateDoc: () => void;
   onDeleteDoc: (id: string) => void;
   onImportFiles: (files: File[]) => void;
-  /** 桌面端的"打开"入口 ✓（§8.1 ✓）⇒ ⇒ Web 端没有这个入口 ✓ ⇒ ⇒ 不给就不渲染 ✓。 */
+  /** 桌面端的"打开"入口 ✓（§8.1 ✓）⇒⇒ Web 端没有这个入口 ✓ ⇒⇒ 不给就不渲染 ✓。 */
   onOpenNative?: () => void;
   importBusy: boolean;
   onScrollToHeading: (headingId: string, line: number) => void;
@@ -271,9 +271,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="w-full h-full flex flex-col bg-neutral-900 border-r border-neutral-800 text-neutral-200 select-none no-print relative shrink-0">
       {/*
-       * 操作行：**在页签上方** ✓ ⇒ ⇒ 切换文档 / 大纲时位置稳定 ✓（设计 §3 ✓）。
+       * 操作行：**在页签上方** ✓ ⇒⇒ 切换文档 / 大纲时位置稳定 ✓（设计 §3 ✓）。
        *
-       * 整条动作条一起上移 ✓ ⇒ ⇒ 新建与打开仍然并排 ✓ ⇒ ⇒ 不多出一行 ✓。
+       * 整条动作条一起上移 ✓ ⇒⇒ 新建与打开仍然并排 ✓ ⇒⇒ 不多出一行 ✓。
        */}
       <div className="flex items-center gap-1.5 px-2 py-1.5 border-b border-neutral-800 bg-neutral-950/60">
         <button
@@ -285,7 +285,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <Plus className="w-3.5 h-3.5" />
           新建文档
         </button>
-        {/* 平台没有这个能力时不凭布局新增入口 ✓ ⇒ ⇒ Web 换成浏览器选择器 ✓（设计 §3 ✓）。 */}
+        {/* 平台没有这个能力时不凭布局新增入口 ✓ ⇒⇒ Web 换成浏览器选择器 ✓（设计 §3 ✓）。 */}
         {onOpenNative ? (
           <button
             disabled={importBusy}
@@ -352,7 +352,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div ref={listRef} className="flex-1 overflow-y-auto p-2">
         {activeTab === 'docs' ? (
           <div className="space-y-1">
-            {/* 导入入口：**桌面端才有** ✓ ⇒ ⇒ Web 的打开已在操作行里 ✓ ⇒ ⇒ 这里不再多出一行 ✓。 */}
+            {/* 导入入口：**桌面端才有** ✓ ⇒⇒ Web 的打开已在操作行里 ✓ ⇒⇒ 这里不再多出一行 ✓。 */}
             {onOpenNative && (
               <div className="flex items-center gap-1.5 mb-2 px-1">
                 <button
@@ -416,7 +416,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        // **确认在应用层的对话框里问** ✓ ⇒ ⇒ 不靠宿主的 confirm ✓。
+                        // **确认在应用层的对话框里问** ✓ ⇒⇒ 不靠宿主的 confirm ✓。
                         onDeleteDoc(doc.id);
                       }}
                       className="mf-button opacity-0 group-hover:opacity-100 p-1 text-neutral-500 hover:text-red-400 rounded transition-all"

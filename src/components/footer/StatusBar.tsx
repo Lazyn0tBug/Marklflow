@@ -24,19 +24,19 @@ interface StatusBarProps {
   /**
    * 同步维度 ✓（设计 §8.4 ✓）。
    *
-   * **没有同步目标时是 'none'** ✓ ⇒ ⇒ **那一行不显示** ✓ ⇒ ⇒ 只剩草稿那一行 ✓。
+   * **没有同步目标时是 'none'** ✓ ⇒⇒ **那一行不显示** ✓ ⇒⇒ 只剩草稿那一行 ✓。
    */
   syncStatus: SyncStatus;
   /**
    * **重试入口** ✓（设计 §8.6 ✓）。
    *
-   * **失败是常驻状态** ✓ ⇒ ⇒ **给重试入口** ✓ ⇒ ⇒ 用户不必关掉页面重来 ✓。
+   * **失败是常驻状态** ✓ ⇒⇒ **给重试入口** ✓ ⇒⇒ 用户不必关掉页面重来 ✓。
    */
   onRetrySync?: (() => void) | undefined;
   /**
    * **取日志的入口** ✓（日志基座 §6.1 ✓）。
    *
-   * **日志在应用当前目录下** ✓ ⇒ ⇒ 小工具的定位 ✓ ⇒ ⇒ 入口把那个目录打开 ✓ ⇒ ⇒ ⇒④
+   * **日志在应用当前目录下** ✓ ⇒⇒ 小工具的定位 ✓ ⇒⇒ 入口把那个目录打开 ✓ ⇒⇒⇒④
    */
   onOpenLogs?: (() => void) | undefined;
 }
@@ -64,7 +64,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <span>本地缓存</span>
           </div>
           {onOpenLogs ? (
-            // **取日志** ✓ ⇒⇒ 路径只在这里露 ✓ ⇒⇒ 记录里不写它 ✓ ⇒⇒ ⇒④
+            // **取日志** ✓ ⇒⇒ 路径只在这里露 ✓ ⇒⇒ 记录里不写它 ✓ ⇒⇒⇒④
             <button
               type="button"
               onClick={onOpenLogs}
@@ -94,15 +94,15 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 {SYNC_STATUS_TEXTS.synced}
               </span>
             ) : syncStatus === 'target-missing' ? (
-              /* **目标不在了** ✓ ⇒ ⇒ **说清为什么保存灰着** ✓ ⇒ ⇒ **另存为是出路** ✓（§8.2 ✓）。
-               * **这是读判断给的** ✓ ⇒ ⇒ **不是写失败推出来的** ✓ ⇒ ⇒ **不撒谎** ✓。 */
+              /* **目标不在了** ✓ ⇒⇒ **说清为什么保存灰着** ✓ ⇒⇒ **另存为是出路** ✓（§8.2 ✓）。
+               * **这是读判断给的** ✓ ⇒⇒ **不是写失败推出来的** ✓ ⇒⇒ **不撒谎** ✓。 */
               <span className="text-red-400 flex items-center gap-1">
                 <AlertTriangle className="w-3 h-3" />
                 {SYNC_STATUS_TEXTS['target-missing']}
               </span>
             ) : syncStatus === 'failed' ? (
-              /* **失败是常驻状态** ✓ ⇒ ⇒ 它有自己那一行 ✓ ⇒ ⇒ **不是一条通知** ✓（§8.6 ✓）。
-               * **说明草稿已在工作区、失败的是文件** ✓ ⇒ ⇒ **给重试入口** ✓。 */
+              /* **失败是常驻状态** ✓ ⇒⇒ 它有自己那一行 ✓ ⇒⇒ **不是一条通知** ✓（§8.6 ✓）。
+               * **说明草稿已在工作区、失败的是文件** ✓ ⇒⇒ **给重试入口** ✓。 */
               <span className="text-red-400 flex items-center gap-1">
                 <AlertTriangle className="w-3 h-3" />
                 {SYNC_STATUS_TEXTS.failed}
@@ -130,7 +130,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <span>预估阅读 {estimatedReadingMinutes} 分钟</span>
       </div>
 
-      {/* Right: Text Stats, Math Mode, Revision —— **每项一行不折** ✓ ⇒ ⇒ 窄窗时省略次要项，不竖排 ✓（设计 §4、§6 ✓）。 */}
+      {/* Right: Text Stats, Math Mode, Revision —— **每项一行不折** ✓ ⇒⇒ 窄窗时省略次要项，不竖排 ✓（设计 §4、§6 ✓）。 */}
       <div className="flex items-center gap-3 text-neutral-400 shrink-0">
         <div
           className="flex items-center gap-1 whitespace-nowrap"

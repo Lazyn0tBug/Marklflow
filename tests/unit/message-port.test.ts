@@ -23,7 +23,7 @@ it('the browser port writes the raw text to the console', async () => {
   await webMessagePort.report({category: 'export-failed', diagnosticId: 'e-1', detail: '原始文本'});
   expect(spy).toHaveBeenCalledOnce();
   expect(String(spy.mock.calls[0]?.[1])).toContain('export-failed');
-  // 诊断 id 也在 ⇒ ⇒ 拿它对得上用户面那条 ✓。
+  // 诊断 id 也在 ⇒⇒ 拿它对得上用户面那条 ✓。
   expect(String(spy.mock.calls[0]?.[2])).toContain('e-1');
   expect(String(spy.mock.calls[0]?.[3])).toContain('原始文本');
   spy.mockRestore();
@@ -34,7 +34,7 @@ it('the desktop port sends only the category to the log', async () => {
   await tauriMessagePort.report({category: 'export-failed', detail: '原始文本'});
   expect(native.invoke).toHaveBeenCalledOnce();
   const payload = JSON.parse(String(native.invoke.mock.calls[0]?.[1]?.payload));
-  // **载荷是封闭形状** ✓ ⇒ ⇒ 只有这几样 ✓ ⇒ ⇒ **原始文本不在里面** ✓ ⇒ ⇒
+  // **载荷是封闭形状** ✓ ⇒⇒ 只有这几样 ✓ ⇒⇒ **原始文本不在里面** ✓ ⇒⇒
   // 用户数据不落日志 ✓（基座 §5.2 的硬约束 ✓）。
   expect(Object.keys(payload).sort()).toEqual(['build', 'error_category', 'event']);
   expect(payload.event).toBe('page_error');

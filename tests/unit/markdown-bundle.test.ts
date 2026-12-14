@@ -25,24 +25,24 @@ it('rewrites inline, reference and HTML images while preserving unrelated source
   expect(result.startsWith('\ufeff')).toBe(true);
 });
 it('INV-ART-MD-1 leaves exact Markdown untouched when no asset references need rewriting', () => {
-  // **契约 `INV-ART-MD-1`** ⇒⇒ 源文**逐字** ⇒⇒ 行尾、空白都不改 ✓ ⇒⇒ ⇒④
+  // **契约 `INV-ART-MD-1`** ⇒⇒ 源文**逐字** ⇒⇒ 行尾、空白都不改 ✓ ⇒⇒⇒④
   const source = '# Source\r\n\n![missing](other.png)\n';
   expect(bundleMarkdown(source, [])).toBe(source);
 });
 
 it('keeps the shared source bytes verbatim except for the asset paths', async () => {
-  // **同一份样本** ⇒⇒ 与流程用例**同一份** ⇒⇒ ⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒ ⇒④
-  // **契约 `INV-ART-MD-1`** ⇒⇒ 除了资源路径，**其余逐字不变** ✓ ⇒⇒ ⇒④
+  // **同一份样本** ⇒⇒ 与流程用例**同一份** ⇒⇒⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒⇒④
+  // **契约 `INV-ART-MD-1`** ⇒⇒ 除了资源路径，**其余逐字不变** ✓ ⇒⇒⇒④
   const {assets} = await collectAssets('<img src="' + data + '">');
   const bundled = bundleMarkdown(corpus.markdown, assets);
   expect(bundled).toContain('# 源文样本\r\n\r\n');
   expect(bundled).toContain('**粗体**');
-  // **契约 `INV-ART-MDB-1`** ⇒⇒ 资源引用改成包内相对路径 ✓ ⇒⇒ ⇒④
+  // **契约 `INV-ART-MDB-1`** ⇒⇒ 资源引用改成包内相对路径 ✓ ⇒⇒⇒④
   expect(bundled).toContain('assets/');
   expect(bundled).not.toContain('data:image/png;base64');
 });
 it('writes a portable ZIP with byte-identical assets and license/hash manifest', async () => {
-  // **契约 `INV-ART-MDB-1` 与 `INV-ART-MDB-2`** ⇒⇒ document.md ✓、manifest.json ✓ ⇒⇒ ⇒④
+  // **契约 `INV-ART-MDB-1` 与 `INV-ART-MDB-2`** ⇒⇒ document.md ✓、manifest.json ✓ ⇒⇒⇒④
   vi.stubGlobal('Blob', NodeBlob);
   const {assets} = await collectAssets('<img src="' + data + '">');
   assets[0]!.license = 'CC0';

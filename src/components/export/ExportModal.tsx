@@ -14,11 +14,11 @@ import {openPageCall} from '../../core/platform/callSpan';
  *
  * **模型：导出对话框** ✓ ⇒⇒
  *
- * **实体**：目标（那一组单选 ✓）⇒ ⇒ 说明（选中那个的 ✓）⇒ ⇒ 选项（选中那个自己的 ✓）⇒ ⇒ 产物 ✓ ⇒⇒
- * **关系**：目标 + 选项 ⇒ ⇒ **一处**映射出产物 ✓ ⇒ ⇒ 六个目标 ⇒ ⇒ 十支产物 ✓ ⇒⇒
+ * **实体**：目标（那一组单选 ✓）⇒⇒ 说明（选中那个的 ✓）⇒⇒ 选项（选中那个自己的 ✓）⇒⇒ 产物 ✓ ⇒⇒
+ * **关系**：目标 + 选项 ⇒⇒ **一处**映射出产物 ✓ ⇒⇒ 六个目标 ⇒⇒ 十支产物 ✓ ⇒⇒
  * **不变量**：**一次只显示一套说明与选项** ✓；**每个目标各记各的**选项状态 ✓；两个图片目标**各记各的**格式 ✓（`INV-IMG-8` ✓）⇒⇒
- * **边界**：不生成字节 ✓ ⇒ ⇒ 不保存 ✓ ⇒ ⇒ ⇒⇒
- * **出处**：设计 §4.5.4 ✓ ⇒ ⇒ ⇒⇒
+ * **边界**：不生成字节 ✓ ⇒⇒ 不保存 ✓ ⇒⇒
+ * **出处**：设计 §4.5.4 ✓ ⇒⇒
  */
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
@@ -53,15 +53,15 @@ export interface ExportNotice {
 
 /**
  * **PNG / AVIF 二选一** ✓ ⇒⇒ **radio**（不是 checkbox ✓）⇒⇒ 二选一与"带不带"是
- * 两类控件 ✓ ⇒⇒ 各自只管自己那个目标 ✓ ⇒⇒ ⇒⇒
+ * 两类控件 ✓ ⇒⇒ 各自只管自己那个目标 ✓ ⇒⇒
  *
- * **排成一行** ✓ ⇒⇒ **只有一行** ✓ ⇒⇒ ⇒⇒
- * ⇒⇒ 两种格式的取舍写在**上面的说明里** ✓ ⇒⇒ 不在这里占第二行 ✓ ⇒⇒ ⇒⇒
+ * **排成一行** ✓ ⇒⇒ **只有一行** ✓ ⇒⇒
+ * ⇒⇒ 两种格式的取舍写在**上面的说明里** ✓ ⇒⇒ 不在这里占第二行 ✓ ⇒⇒
  */
 function ImageCodecChoice(props: {
   codec: ImageCodec;
   name: string;
-  /** **这个单选组属于哪个目标** ✓ ⇒⇒ 无障碍名要**带上它** ✓ ⇒⇒ ⇒⇒ */
+  /** **这个单选组属于哪个目标** ✓ ⇒⇒ 无障碍名要**带上它** ✓ ⇒⇒ */
   groupLabel: string;
   disabled?: boolean;
   onChange: (value: ImageCodec) => void;
@@ -87,9 +87,9 @@ function ImageCodecChoice(props: {
 }
 
 /**
- * **一组降级项的指纹** ⇒⇒ 预告的那一组与导出时那一组是不是同一组 ⇒⇒ 靠它判 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 同一组 ⇒⇒ 选格式时给的同意就还作数 ⇒⇒ 不再问第二次 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 不是同一组（文档在这之间变了）⇒⇒ 照旧问 ⇒⇒ 同意不跨到另一组上 ⇒⇒ ⇒④
+ * **一组降级项的指纹** ⇒⇒ 预告的那一组与导出时那一组是不是同一组 ⇒⇒ 靠它判 ⇒⇒⇒④
+ * ⇒⇒ 同一组 ⇒⇒ 选格式时给的同意就还作数 ⇒⇒ 不再问第二次 ⇒⇒⇒④
+ * ⇒⇒ 不是同一组（文档在这之间变了）⇒⇒ 照旧问 ⇒⇒ 同意不跨到另一组上 ⇒⇒⇒④
  */
 function docxIssueKey(issues: readonly OutputIssue[]): string {
   return issues
@@ -126,7 +126,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     const resolve = reviewResolver.current;
     reviewResolver.current = null;
     setReviewing(false);
-    // 确认的答复只有这一条路 ✓ ⇒ ⇒ 记在这里就够还原"谁答复了什么" ✓。
+    // 确认的答复只有这一条路 ✓ ⇒⇒ 记在这里就够还原"谁答复了什么" ✓。
     if (resolve) diagnostic('export-dialog', 'review-answered', accepted ? 'accepted' : 'refused');
     resolve?.(accepted);
   };
@@ -135,32 +135,32 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     finishReview(false);
     onClose();
   };
-  // **目标是一组** ✓ ⇒ ⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒ ⇒
-  // 六个目标收成**一组单选** ✓ ⇒ ⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
+  // **目标是一组** ✓ ⇒⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒⇒
+  // 六个目标收成**一组单选** ✓ ⇒⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
   const [target, setTarget] = useState<ExportTarget>('html');
-  // **HTML 组的开关** ✓：带源载荷 ⇒ ⇒ 可再编辑、可恢复原始 Markdown ✓ ⇒⇒
-  // 默认**带上** ✓ ⇒ ⇒ 与合并前的默认（可编辑 HTML ✓）一致 ✓ ⇒ ⇒ 行为不变 ✓ ⇒⇒
+  // **HTML 组的开关** ✓：带源载荷 ⇒⇒ 可再编辑、可恢复原始 Markdown ✓ ⇒⇒
+  // 默认**带上** ✓ ⇒⇒ 与合并前的默认（可编辑 HTML ✓）一致 ✓ ⇒⇒ 行为不变 ✓ ⇒⇒
   const [includeSourcePayload, setIncludeSourcePayload] = useState(true);
-  // **Markdown 组的开关** ✓：连资源一起打包 ⇒ ⇒ .zip ✓ ⇒⇒
+  // **Markdown 组的开关** ✓：连资源一起打包 ⇒⇒ .zip ✓ ⇒⇒
   const [includeAssets, setIncludeAssets] = useState(false);
   // **图片的编码格式** ✓ ⇒⇒ 二选一 ⇒⇒ PNG / AVIF ✓ ⇒⇒
   // **两个目标各记各的** ⇒⇒ 互不影响 ⇒⇒ 默认都是 PNG ⇒⇒（`INV-IMG-8` ✓）⇒⇒
   const [imageCodecWhole, setImageCodecWhole] = useState<ImageCodec>('png');
   const [imageCodecPages, setImageCodecPages] = useState<ImageCodec>('png');
-  // **这份文档有几页** ✓ ⇒⇒ 超五页时**提前禁用**那个目标 ✓ ⇒⇒ ⇒⇒
+  // **这份文档有几页** ✓ ⇒⇒ 超五页时**提前禁用**那个目标 ✓ ⇒⇒
   const [pageCount, setPageCount] = useState<number | undefined>(undefined);
   const wholeTooLong = pageCount !== undefined && pageCount > IMAGE_WHOLE_PAGE_LIMIT;
   /**
-   * **整篇一张为什么用不了** ⇒⇒ 一句话 ⇒⇒ 两处用：那张被禁用的卡的描述 ✓ ⇒⇒ 分页图的详情卡 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **不再挂在轨外面** ⇒⇒ 那里与选中的是哪个目标无关 ⇒⇒ 选 PDF/Word 时也挂着 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 设计 §4.5.4「一次只显示所选那一个的说明与选项」⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒ ⇒④
+   * **整篇一张为什么用不了** ⇒⇒ 一句话 ⇒⇒ 两处用：那张被禁用的卡的描述 ✓ ⇒⇒ 分页图的详情卡 ✓ ⇒⇒⇒④
+   * ⇒⇒ **不再挂在轨外面** ⇒⇒ 那里与选中的是哪个目标无关 ⇒⇒ 选 PDF/Word 时也挂着 ⇒⇒⇒④
+   * ⇒⇒ 设计 §4.5.4「一次只显示所选那一个的说明与选项」⇒⇒⇒④
+   * ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒⇒④
    */
   const wholeLimitNote = wholeTooLong
     ? `导出图（整篇一张）用不了：整篇一张限 ${IMAGE_WHOLE_PAGE_LIMIT} 页（本文 ${pageCount} 页），请改用导出分页图。`
     : undefined;
   // **具体产物由目标与开关推出** ✓ ⇒⇒ 映射只有一处 ✓（exportFile.resolveFormat ✓）⇒⇒
-  // **格式取当前那个目标的** ⇒⇒ 各目标各的 ⇒⇒ ⇒⇒
+  // **格式取当前那个目标的** ⇒⇒ 各目标各的 ⇒⇒
   const selectedFormat = resolveFormat({
     target,
     includeSourcePayload,
@@ -171,8 +171,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
   /**
-   * **六个导出目标** ✓ ⇒ ⇒ 加一个目标 ⇒ ⇒ 下面这三处各加一条 ✓ ⇒ ⇒ 不用改排布 ✓ ⇒ ⇒ ⇒⇒
-   * **卡上只有短名** ✓ ⇒ ⇒ 全名在下面那张详情卡里 ✓ ⇒ ⇒ ⇒⇒
+   * **六个导出目标** ✓ ⇒⇒ 加一个目标 ⇒⇒ 下面这三处各加一条 ✓ ⇒⇒ 不用改排布 ✓ ⇒⇒
+   * **卡上只有短名** ✓ ⇒⇒ 全名在下面那张详情卡里 ✓ ⇒⇒
    */
   const targetChoices = useMemo<readonly ExportTargetChoice[]>(
     () => [
@@ -202,14 +202,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     ],
     [doc.theme.paperSize, wholeTooLong, wholeLimitNote],
   );
-  /** **眼下选中的那个** ✓ ⇒ ⇒ 下面那张详情卡讲的是它 ✓ ⇒ ⇒ ⇒⇒ */
+  /** **眼下选中的那个** ✓ ⇒⇒ 下面那张详情卡讲的是它 ✓ ⇒⇒ */
   const selectedChoice = useMemo(
     () => targetChoices.find((choice) => choice.id === target) ?? targetChoices[0]!,
     [targetChoices, target],
   );
   /**
-   * **每个目标的说明** ✓ ⇒ ⇒ **按目标查** ⇒ ⇒ 不是一条链子 ✓ ⇒⇒ ⇒⇒
-   * ⇒⇒ 加一个目标 ⇒⇒ 这里加一条 ✓ ⇒⇒ ⇒⇒
+   * **每个目标的说明** ✓ ⇒⇒ **按目标查** ⇒⇒ 不是一条链子 ✓ ⇒⇒
+   * ⇒⇒ 加一个目标 ⇒⇒ 这里加一条 ✓ ⇒⇒
    */
   const targetDescription: Record<ExportTarget, string> = {
     html: '独立自包含排版网页。带源载荷时可再编辑、可恢复原始 Markdown；不带则更轻便，适合公开发布。',
@@ -221,8 +221,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     'image-pages': '与打印同一份分页结果，逐页截图后打包成 ZIP，内含 名称_页号.扩展名。',
   };
   /**
-   * **每个目标产出的东西** ✓ ⇒ ⇒ **按目标查** ✓ ⇒ ⇒ 一句话说清**落盘的是什么** ✓ ⇒⇒ ⇒⇒
-   * ⇒⇒ 加一个目标 ⇒⇒ 这里加一条 ✓ ⇒⇒ ⇒⇒
+   * **每个目标产出的东西** ✓ ⇒⇒ **按目标查** ✓ ⇒⇒ 一句话说清**落盘的是什么** ✓ ⇒⇒
+   * ⇒⇒ 加一个目标 ⇒⇒ 这里加一条 ✓ ⇒⇒
    */
   const targetProduct: Record<ExportTarget, string> = {
     html: '一个自包含的 .html 文件',
@@ -233,7 +233,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     'image-pages': '一个 .zip 包，内含每页一张图，格式由下面的选择定',
   };
   /**
-   * **每个目标自己的选项** ✓ ⇒ ⇒ **按目标查** ✓ ⇒ ⇒ 没有选项的目标**没有这一项** ✓ ⇒⇒ ⇒⇒
+   * **每个目标自己的选项** ✓ ⇒⇒ **按目标查** ✓ ⇒⇒ 没有选项的目标**没有这一项** ✓ ⇒⇒
    */
   const targetOptions: Record<ExportTarget, React.ReactNode> = {
     html: (
@@ -318,12 +318,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [doc.id, doc.markdown, selectedFormat, service]);
   useEffect(() => {
     /**
-     * **选中 Word 那一刻就把降级项摆出来** ⇒⇒ 提示与同意都在**选格式时**出现 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 用户勾上同意 ⇒⇒ 第一次点导出就是最后一次 ⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 出处：设计 §4.5.4；`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 路线 A ⇒⇒ ⇒④
+     * **选中 Word 那一刻就把降级项摆出来** ⇒⇒ 提示与同意都在**选格式时**出现 ⇒⇒⇒④
+     * ⇒⇒ 用户勾上同意 ⇒⇒ 第一次点导出就是最后一次 ⇒⇒⇒④
+     * ⇒⇒ 出处：设计 §4.5.4；`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 路线 A ⇒⇒⇒④
      *
-     * **算不出来不挡路** ⇒⇒ 导出那一次会自己查、自己报 ⇒⇒ 与数页数同一个做法 ⇒⇒ ⇒④
-     * **预告回来之前就点了** ⇒⇒ 不挡 ⇒⇒ 落回"导出时才问"那条路 ⇒⇒ 与改之前一样 ⇒⇒ 不会更差 ⇒⇒ ⇒④
+     * **算不出来不挡路** ⇒⇒ 导出那一次会自己查、自己报 ⇒⇒ 与数页数同一个做法 ⇒⇒⇒④
+     * **预告回来之前就点了** ⇒⇒ 不挡 ⇒⇒ 落回"导出时才问"那条路 ⇒⇒ 与改之前一样 ⇒⇒ 不会更差 ⇒⇒⇒④
      */
     if (!isOpen || service.busy || selectedFormat !== 'docx') return;
     let cancelled = false;
@@ -343,13 +343,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [isOpen, doc, service, selectedFormat, allowRemoteAssets]);
   useEffect(() => {
     if (!isOpen || service.busy) return;
-    // **数页数** ✓ ⇒⇒ 超五页时**提前禁用**整篇那张图卡 ✓ ⇒⇒ ⇒⇒
+    // **数页数** ✓ ⇒⇒ 超五页时**提前禁用**整篇那张图卡 ✓ ⇒⇒
     // 数页要先把文档冻结并分页 ⇒⇒ 是异步的 ⇒⇒ 因此先按"未知"处理 ⇒⇒
-    // ⇒⇒ 未知期间那张卡**不禁用** ⇒⇒ 导出层仍会拒（不静默截断 ✓）⇒⇒ ⇒⇒
+    // ⇒⇒ 未知期间那张卡**不禁用** ⇒⇒ 导出层仍会拒（不静默截断 ✓）⇒⇒
     let cancelled = false;
     setPageCount(undefined);
     service
-      // **冻结条件与导出那一次一样** ✓ ⇒⇒ 页数才是同一个页数 ✓ ⇒⇒ ⇒⇒
+      // **冻结条件与导出那一次一样** ✓ ⇒⇒ 页数才是同一个页数 ✓ ⇒⇒
       .countPages?.(doc, {mathMode, allowRemoteAssets})
       .then((count) => {
         if (!cancelled) setPageCount(count);
@@ -373,7 +373,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   useEffect(() => {
     if (!isOpen) {
       reviewDismissed.current = true;
-      // 关掉时确认正等着答复 ⇒ ⇒ 记一笔 ✓（偶发的那条竞态就靠它还原 ✓）。
+      // 关掉时确认正等着答复 ⇒⇒ 记一笔 ✓（偶发的那条竞态就靠它还原 ✓）。
       if (reviewResolver.current) {
         diagnostic('export-dialog', 'closed-with-review-pending');
         finishReview(false);
@@ -385,7 +385,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return () => {
       openRef.current = false;
       reviewDismissed.current = true;
-      // 卸载时确认正等着答复 ⇒ ⇒ 记一笔 ✓：它与"关闭"是**两条不同的路径** ✓，
+      // 卸载时确认正等着答复 ⇒⇒ 记一笔 ✓：它与"关闭"是**两条不同的路径** ✓，
       // 偶发的那条竞态正出在这两者之间 ✓。
       if (reviewResolver.current) diagnostic('export-dialog', 'unmounted-with-review-pending');
       reviewResolver.current?.(false);
@@ -404,21 +404,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
     // **这次导出在日志里是一个调用** ✓ ⇒⇒ 开一个 span ✓ ⇒⇒
     // ⇒⇒ 失败带上同一个关联 id ⇒⇒ **落在同一个 span 里** ✓ ⇒⇒
-    // ⇒⇒ 日志于是能看出"这次导出里出的事" ✓ ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
-    // ⇒⇒ **早退也要有这次调用** ✓ ⇒⇒ 否则那几条最该被看见的失败会挂在 run 根上 ✓ ⇒⇒ ⇒⇒
+    // ⇒⇒ 日志于是能看出"这次导出里出的事" ✓ ⇒⇒（基座 §5.2 ✓）⇒⇒
+    // ⇒⇒ **早退也要有这次调用** ✓ ⇒⇒ 否则那几条最该被看见的失败会挂在 run 根上 ✓ ⇒⇒
     // **这次调用的行为事实** ✓ ⇒⇒ 产物名 ✓ ⇒⇒ 进日志 ✓ ⇒⇒
-    // ⇒⇒ 日志于是能答出"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
-    // ⇒⇒ **产物就是这一列真正落盘的那一件** ✓ ⇒⇒ 目标与编码都已含在里面 ✓ ⇒⇒ ⇒⇒
+    // ⇒⇒ 日志于是能答出"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒
+    // ⇒⇒ **产物就是这一列真正落盘的那一件** ✓ ⇒⇒ 目标与编码都已含在里面 ✓ ⇒⇒
     const call = openPageCall('page_export', {exportFormat: selectedFormat});
     call.started();
-    // **选格式时已经同意过的那一组** ⇒⇒ 点击这一刻的快照 ⇒⇒ 导出时查到的若是同一组 ⇒⇒ 不再问 ⇒⇒ ⇒④
+    // **选格式时已经同意过的那一组** ⇒⇒ 点击这一刻的快照 ⇒⇒ 导出时查到的若是同一组 ⇒⇒ 不再问 ⇒⇒⇒④
     const preconsented =
       selectedFormat === 'docx' && allowSourceFallback && docxIssues.length > 0 && !docxBlocked
         ? docxIssueKey(docxIssues)
         : undefined;
     // **先等根解析完** ✓：用解析出来的那一个 ✓ —— 不拿"还没定"的那份去导出 ✓ ✓。
-    // **解析失败 ⇒ ⇒ 这一步自己兜住** ✓ ⇒ ⇒ 不会变成一次未处理的拒绝 ✓ ⇒ ⇒
-    // 日志里因此有类别与定位 ✓ ⇒ ⇒ 不会只剩一句"出了个拒绝" ✓。
+    // **解析失败 ⇒⇒ 这一步自己兜住** ✓ ⇒⇒ 不会变成一次未处理的拒绝 ✓ ⇒⇒
+    // 日志里因此有类别与定位 ✓ ⇒⇒ 不会只剩一句"出了个拒绝" ✓。
     const resolved = await rootPromise.current.catch((error) => {
       onNotice?.({message: '导出准备失败：无法确定导出方式', tone: 'error'});
       void reportFailure({
@@ -434,7 +434,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     const chosen = resolved.service;
     if (chosen.busy) {
       onNotice?.({message: '正在导出，请稍候', tone: 'info'});
-      // **忙不是用户取消** ✓ ⇒ ⇒ 是被挡住（稍后能再试 ✓）⇒ ⇒ ⇒⇒
+      // **忙不是用户取消** ✓ ⇒⇒ 是被挡住（稍后能再试 ✓）⇒⇒
       call.finished('blocked');
       return;
     }
@@ -454,7 +454,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     reviewDismissed.current = false;
     setIsExporting(true);
     setDocxIssues([]);
-    // 每次尝试从空轨迹开始 ✓ ⇒ ⇒ 失败时看到的是**这一次的**时间线 ✓。
+    // 每次尝试从空轨迹开始 ✓ ⇒⇒ 失败时看到的是**这一次的**时间线 ✓。
     resetDiagnosticTrace();
     diagnostic('export-dialog', 'run-started', selectedFormat);
     try {
@@ -463,13 +463,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {
           confirmDocx: (issues) => {
             if (!openRef.current || reviewDismissed.current) {
-              // 弹窗已经不在（或这次确认已被驳回）⇒ ⇒ 直接答复否 ✓
-              // ⇒ ⇒ 这一支**不问用户** ✓ ⇒ ⇒ 但记一笔 ✓：竞态就出在这里 ✓。
+              // 弹窗已经不在（或这次确认已被驳回）⇒⇒ 直接答复否 ✓
+              // ⇒⇒ 这一支**不问用户** ✓ ⇒⇒ 但记一笔 ✓：竞态就出在这里 ✓。
               diagnostic('export-dialog', 'review-skipped', issues.length);
               return Promise.resolve(false);
             }
             if (preconsented !== undefined && preconsented === docxIssueKey(issues)) {
-              // **选格式时就同意了这一组** ⇒⇒ 不再问第二次 ⇒⇒ 记一笔 ⇒⇒ 日志分得出"预先同意"与"当场同意" ⇒⇒ ⇒④
+              // **选格式时就同意了这一组** ⇒⇒ 不再问第二次 ⇒⇒ 记一笔 ⇒⇒ 日志分得出"预先同意"与"当场同意" ⇒⇒⇒④
               diagnostic('export-dialog', 'review-preconsented', issues.length);
               return Promise.resolve(true);
             }
@@ -483,8 +483,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           },
         },
       );
-      // 这次运行的结果 ✓ ⇒ ⇒ 与上面的顺序一起，就是那条竞态的完整时间线 ✓。
-      // 结束时**服务是否还忙** ✓ ⇒ ⇒ 那条偶发红断言的就是它 ✓ ⇒ ⇒ 一起记下来 ✓。
+      // 这次运行的结果 ✓ ⇒⇒ 与上面的顺序一起，就是那条竞态的完整时间线 ✓。
+      // 结束时**服务是否还忙** ✓ ⇒⇒ 那条偶发红断言的就是它 ✓ ⇒⇒ 一起记下来 ✓。
       diagnostic(
         'export-dialog',
         'run-finished',
@@ -492,13 +492,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       );
       if (result.status !== 'busy' && result.issues) setDocxIssues(result.issues);
       // The print dialog and the save picker are system windows: the outcome is reported outside this dialog.
-      // 失败 ⇒ **带机器码走那个出口** ✓ ⇒ ⇒ 通知、日志、控制台一次到位 ✓ ⇒ ⇒ 原文不进用户面 ✓。
-      // 诊断轨迹附在报告的 detail 里 ✓ ⇒ ⇒ 出问题时日志里就有那段时间线 ✓
-      // ⇒ ⇒ 不必再复现一遍 ✓（这条竞态偶发才难复现 ✓）。
+      // 失败 ⇒ **带机器码走那个出口** ✓ ⇒⇒ 通知、日志、控制台一次到位 ✓ ⇒⇒ 原文不进用户面 ✓。
+      // 诊断轨迹附在报告的 detail 里 ✓ ⇒⇒ 出问题时日志里就有那段时间线 ✓
+      // ⇒⇒ 不必再复现一遍 ✓（这条竞态偶发才难复现 ✓）。
       const trace = diagnosticTrace();
       if (result.status === 'failed')
         await reportFailure({
-          // **更细的那个码** ✓ ⇒⇒ "没成"也有几种 ⇒⇒ 日志里分得开 ✓ ⇒⇒ ⇒④
+          // **更细的那个码** ✓ ⇒⇒ "没成"也有几种 ⇒⇒ 日志里分得开 ✓ ⇒⇒⇒④
           category: result.category ?? 'export-failed',
           message: result.message,
           detail: result.message + '\n' + trace,
@@ -506,7 +506,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         });
       else if (result.status === 'blocked')
         await reportFailure({
-          // **更细的那个码** ✓ ⇒⇒ 两种"被挡住"在日志里分得开 ✓ ⇒⇒ ⇒⇒
+          // **更细的那个码** ✓ ⇒⇒ 两种"被挡住"在日志里分得开 ✓ ⇒⇒
           category: result.category ?? 'export-blocked',
           message: result.message,
           detail: result.message + '\n' + trace,
@@ -516,12 +516,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       else if (result.status !== 'busy')
         onNotice?.({
           message: result.message,
-          // **交出去了不是成功** ⇒⇒ 浏览器判不出打印还是取消 ⇒⇒ ⇒④
-          // ⇒⇒ ⇒④ ⇒⇒ 只有"真的写成了"才给成功语气 ✓ ⇒⇒ ⇒④
+          // **交出去了不是成功** ⇒⇒ 浏览器判不出打印还是取消 ⇒⇒⇒④
+          // ⇒⇒⇒④ ⇒⇒ 只有"真的写成了"才给成功语气 ✓ ⇒⇒⇒④
           tone: result.status === 'completed' ? 'success' : 'info',
         });
-      // **这次调用结束了** ✓ ⇒⇒ 日志里于是有了"开始/结果"这一对 ✓ ⇒⇒ ⇒⇒
-      // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
+      // **这次调用结束了** ✓ ⇒⇒ 日志里于是有了"开始/结果"这一对 ✓ ⇒⇒
+      // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒
       call.finished(
         result.status === 'completed' || result.status === 'handed-off'
           ? 'ok'
@@ -532,7 +532,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               : 'error',
       );
     } catch (err) {
-      // **不再弹窗，也不再把原文给用户** ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看一句可行动的话 ✓。
+      // **不再弹窗，也不再把原文给用户** ✓ ⇒⇒ 原文只进控制台 ✓ ⇒⇒ 用户看一句可行动的话 ✓。
       await reportFailure({
         category: 'export-failed',
         detail: String(err),
@@ -605,7 +605,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </p>
         </div>
 
-        {/* 导出目标：**横着的一排** ✓ ⇒ ⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒ ⇒ ⇒⇒ */}
+        {/* 导出目标：**横着的一排** ✓ ⇒⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒⇒ */}
         <div>
           <div className="mb-2 text-xs font-medium text-neutral-300">选择导出目标格式</div>
           <ExportTargetStrip
@@ -616,9 +616,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             value={target}
             onChange={setTarget}
           />
-          {/* **说明与选项** ✓ ⇒ ⇒ 那是**刚选中的那一个的展开** ✓ ⇒ ⇒ ⇒⇒
-                ⇒⇒ **全名、说明、选项都在这张卡里** ✓ ⇒⇒ 轨上只有短名 ✓ ⇒⇒ ⇒⇒
-                ⇒⇒ 卡是**定高**的 ⇒⇒ 换目标时下面的东西不跳 ✓ ⇒⇒ ⇒⇒ */}
+          {/* **说明与选项** ✓ ⇒⇒ 那是**刚选中的那一个的展开** ✓ ⇒⇒
+                ⇒⇒ **全名、说明、选项都在这张卡里** ✓ ⇒⇒ 轨上只有短名 ✓ ⇒⇒
+                ⇒⇒ 卡是**定高**的 ⇒⇒ 换目标时下面的东西不跳 ✓ ⇒⇒ */}
           <Card
             data-export-target-detail
             className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-[0.125rem] border-t-primary bg-neutral-950/40 p-4 text-neutral-100 ring-0"
@@ -632,12 +632,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2.5">
-              {/* **产物是什么** ✓ ⇒ ⇒ 一句话说清**落盘的是什么** ✓ ⇒ ⇒ ⇒⇒ */}
+              {/* **产物是什么** ✓ ⇒⇒ 一句话说清**落盘的是什么** ✓ ⇒⇒ */}
               <p className="text-xs leading-relaxed text-neutral-300">
                 <span className="text-neutral-500">产物：</span>
                 {targetProduct[target]}
               </p>
-              {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ ⇒⇒ */}
+              {/* **没有选项的目标** ⇒⇒ 不留空位 ✓ ⇒⇒ */}
               {targetOptions[target] ? targetOptions[target] : null}
               {/* **Word 的兼容性提示与同意就在 Word 这张卡里** ⇒⇒ 不另起一块摆到对话框顶上 ⇒⇒ 一处说完 ⇒④ */}
               {selectedFormat === 'docx' && docxIssues.length > 0 && (
@@ -674,7 +674,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       ))}
                     </ul>
                   </details>
-                  {/* **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（§4.5.4）⇒⇒ ⇒④ */}
+                  {/* **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（§4.5.4）⇒⇒⇒④ */}
                   {!docxBlocked && (
                     <label className="flex items-start gap-2">
                       <input
@@ -690,8 +690,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   )}
                 </section>
               )}
-              {/* **整篇一张用不了的理由** ⇒⇒ 只在分页图这里说 ⇒⇒ 那是它让人改用的目标 ⇒⇒ ⇒④
-                    ⇒⇒ 被禁用的那张卡自己也带着这句（无障碍描述）⇒⇒ ⇒④ */}
+              {/* **整篇一张用不了的理由** ⇒⇒ 只在分页图这里说 ⇒⇒ 那是它让人改用的目标 ⇒⇒⇒④
+                    ⇒⇒ 被禁用的那张卡自己也带着这句（无障碍描述）⇒⇒⇒④ */}
               {target === 'image-pages' && wholeLimitNote ? (
                 <p className="text-[0.625rem] text-amber-300/90">{wholeLimitNote}</p>
               ) : null}
@@ -730,7 +730,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 : isExporting ||
                   (selectedFormat === 'docx' &&
                     (docxBlocked ||
-                      // **有降级项就先要同意** ⇒⇒ 同意在选格式时已经摆出来了 ⇒⇒ 勾上才放行 ⇒⇒ ⇒④
+                      // **有降级项就先要同意** ⇒⇒ 同意在选格式时已经摆出来了 ⇒⇒ 勾上才放行 ⇒⇒⇒④
                       (docxIssues.length > 0 && !allowSourceFallback)))
             }
           >

@@ -1,9 +1,9 @@
 /**
  * MarkFlow (墨流) HTML 视图的工具栏
  *
- * 左边是**工具** ✓ ⇒ ⇒ 分页形态与公式引擎是这台视图的操作 ✓。
- * 右边是**状态** ✓ ⇒ ⇒ 同步联动是编辑器与这台视图之间的关系，不是操作 ✓。
- * 与编辑器工具栏同一行高 ✓ ⇒ ⇒ 两个视图的内容起点一致 ✓。
+ * 左边是**工具** ✓ ⇒⇒ 分页形态与公式引擎是这台视图的操作 ✓。
+ * 右边是**状态** ✓ ⇒⇒ 同步联动是编辑器与这台视图之间的关系，不是操作 ✓。
+ * 与编辑器工具栏同一行高 ✓ ⇒⇒ 两个视图的内容起点一致 ✓。
  */
 import React from 'react';
 import {ArrowUpDown} from 'lucide-react';
@@ -13,7 +13,7 @@ interface HtmlToolbarProps {
   onPreviewModeChange: (mode: 'flow' | 'a4') => void;
   mathMode: 'mathml' | 'svg';
   onMathModeToggle: (mode: 'mathml' | 'svg') => void;
-  /** 同步有对象才成立 ✓ ⇒ ⇒ 编辑器不在场时这一项不出现 ✓（设计 §2 ✓）。 */
+  /** 同步有对象才成立 ✓ ⇒⇒ 编辑器不在场时这一项不出现 ✓（设计 §2 ✓）。 */
   showSync: boolean;
   syncScroll: boolean;
   onToggleSyncScroll: () => void;
@@ -32,7 +32,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
     <div className="w-full min-h-[2.375rem] px-3 bg-neutral-900/95 border-b border-neutral-800 flex items-center justify-between gap-2 text-neutral-200 select-none shrink-0 no-print">
       {/* 工具 ✓：分页形态与公式引擎 ✓。 */}
       <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none py-1">
-        {/* 模式分段：**两个都是二字，平行** ✓ ⇒ ⇒ 纯文字，不给一个选项配图标 ✓。 */}
+        {/* 模式分段：**两个都是二字，平行** ✓ ⇒⇒ 纯文字，不给一个选项配图标 ✓。 */}
         <div className="flex items-center p-0.5 rounded-lg bg-neutral-950/80 border border-neutral-800 text-xs shrink-0">
           <button
             type="button"
@@ -64,7 +64,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
 
         <div className="w-px h-3.5 bg-neutral-800 shrink-0" />
 
-        {/* 公式引擎分段：**与模式分段同一套形态** ✓ ⇒ ⇒ 两个选项都看得见 ✓。 */}
+        {/* 公式引擎分段：**与模式分段同一套形态** ✓ ⇒⇒ 两个选项都看得见 ✓。 */}
         <div className="flex items-center p-0.5 rounded-lg bg-neutral-950/80 border border-neutral-800 text-xs shrink-0">
           <button
             type="button"
@@ -95,7 +95,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
         </div>
       </div>
 
-      {/* 状态 ✓：同步联动 ✓ ⇒ ⇒ 它是关系，不是操作 ✓。 */}
+      {/* 状态 ✓：同步联动 ✓ ⇒⇒ 它是关系，不是操作 ✓。 */}
       <div className="flex items-center gap-1.5 shrink-0">
         {showSync && (
           <>

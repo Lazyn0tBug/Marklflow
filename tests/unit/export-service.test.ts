@@ -88,7 +88,7 @@ it('delivers an image export through the same byte path as the other artifacts',
   expect(ports.download).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'original.png');
 });
 it('carries the chosen codec into the paged-image export', async () => {
-  // **分页图那张卡上的单选** ⇒ ⇒ 要**真的走到端口** ✓ ⇒⇒ ⇒⇒
+  // **分页图那张卡上的单选** ⇒⇒ 要**真的走到端口** ✓ ⇒⇒
   const {ports, service} = setup();
   await service.run(input('image-pages-avif'));
   expect(ports.generateImage).toHaveBeenCalledWith(expect.anything(), {
@@ -99,7 +99,7 @@ it('carries the chosen codec into the paged-image export', async () => {
   });
 });
 it('turns the two image refusals into a blocked answer with an actionable line', async () => {
-  // **超限与不支持 AVIF** ⇒ ⇒ 都不是崩溃 ⇒ ⇒ 各自一句可行动的话 ⇒ ⇒ ⇒⇒
+  // **超限与不支持 AVIF** ⇒⇒ 都不是崩溃 ⇒⇒ 各自一句可行动的话 ⇒⇒
   const {ports, service} = setup();
   vi.mocked(ports.generateImage).mockRejectedValueOnce(new ImagePageLimitError(7, 5));
   const limited = await service.run(input('image-png'));
@@ -115,8 +115,8 @@ it('turns the two image refusals into a blocked answer with an actionable line',
   expect(ports.download).not.toHaveBeenCalled();
 });
 it('gives each capture failure its own machine code', async () => {
-  // **捕获没成有四种** ⇒ ⇒ 各给各的码 ⇒ ⇒ 日志里分得开 ⇒ ⇒ ⇒⇒
-  // ⇒ ⇒ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒ ⇒ ⇒⇒
+  // **捕获没成有四种** ⇒⇒ 各给各的码 ⇒⇒ 日志里分得开 ⇒⇒
+  // ⇒⇒ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒
   const {ports, service} = setup();
   const cases = [
     {reason: 'rejected', category: 'export-image-rejected', status: 'failed'},
@@ -137,8 +137,8 @@ it('gives each capture failure its own machine code', async () => {
   expect(ports.download).not.toHaveBeenCalled();
 });
 it('gives the encode and assembly layers their own machine codes', async () => {
-  // **失败归属到层** ⇒⇒ 编码层与组装层各有各的码 ⇒⇒ 定位不靠读日志正文 ✓ ⇒⇒ ⇒④
-  // ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒ ⇒④
+  // **失败归属到层** ⇒⇒ 编码层与组装层各有各的码 ⇒⇒ 定位不靠读日志正文 ✓ ⇒⇒⇒④
+  // ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒⇒④
   const {ports, service} = setup();
   const cases = [
     {error: new ImageEncodeError('invalid-bytes'), category: 'export-image-encode-failed'},
@@ -185,9 +185,9 @@ it('INV-ART-PDF-1 routes all content formats from the single HTML contract and r
     {allowSourceFallback: false},
   );
   const result = await service.run(input('print-pdf'));
-  // **契约 `INV-ART-PDF-1`** ⇒⇒ 交出去了 ≠ 写成了 ⇒⇒ 那是"handed-off" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
-  // ⇒⇒ ⇒④ ⇒⇒ **不承诺取消提示**（浏览器判不出打印还是取消 ✓）⇒⇒ ⇒④
-  // ⇒⇒ ⇒④ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒ ⇒④
+  // **契约 `INV-ART-PDF-1`** ⇒⇒ 交出去了 ≠ 写成了 ⇒⇒ 那是"handed-off" ⇒⇒ 界面不说成功 ✓ ⇒⇒⇒④
+  // ⇒⇒⇒④ ⇒⇒ **不承诺取消提示**（浏览器判不出打印还是取消 ✓）⇒⇒⇒④
+  // ⇒⇒⇒④ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒⇒④
   expect(result.status).toBe('handed-off');
   expect(result.status !== 'busy' && result.message).toContain('已提交 PDF 输出请求');
   expect(ports.deliverPdf).toHaveBeenCalledWith(
@@ -197,8 +197,8 @@ it('INV-ART-PDF-1 routes all content formats from the single HTML contract and r
   );
 });
 it('INV-ART-PDF-2 reports the PDF receipt from the platform and never turns a failure into a success', async () => {
-  // 四个回执各自落到自己的状态 ✓：取消不是完成 ✓，失败不是完成 ✓，**交出去也不是完成** ✓ ⇒⇒ ⇒④
-  // ⇒⇒ ⇒④ 浏览器判不出打印还是取消 ⇒⇒ 那种只能说"交出去了" ⇒⇒ 界面不说成功 ✓ ⇒⇒ ⇒④
+  // 四个回执各自落到自己的状态 ✓：取消不是完成 ✓，失败不是完成 ✓，**交出去也不是完成** ✓ ⇒⇒⇒④
+  // ⇒⇒⇒④ 浏览器判不出打印还是取消 ⇒⇒ 那种只能说"交出去了" ⇒⇒ 界面不说成功 ✓ ⇒⇒⇒④
   for (const [receipt, status] of [
     ['saved', 'completed'],
     ['handed-off', 'handed-off'],
@@ -209,8 +209,8 @@ it('INV-ART-PDF-2 reports the PDF receipt from the platform and never turns a fa
     vi.mocked(ports.deliverPdf).mockResolvedValue(receipt);
     expect(await service.run(input('print-pdf'))).toMatchObject({status});
   }
-  // **桌面根分得清取消** ⇒⇒ 那句话就是那一句 ⇒⇒ 不含糊 ✓ ⇒⇒ ⇒④
-  // ⇒⇒ ⇒④ 取消**不是**"已保存" ⇒⇒ ⇒④
+  // **桌面根分得清取消** ⇒⇒ 那句话就是那一句 ⇒⇒ 不含糊 ✓ ⇒⇒⇒④
+  // ⇒⇒⇒④ 取消**不是**"已保存" ⇒⇒⇒④
   const {ports, service} = setup();
   vi.mocked(ports.deliverPdf).mockResolvedValue('cancelled');
   const cancelled = await service.run(input('print-pdf'));
@@ -363,7 +363,7 @@ it('holds the single accepted PDF operation through asynchronous platform handof
   );
   expect(ports.download).not.toHaveBeenCalled();
   release();
-  // **交出去了** ⇒⇒ 不是"写成了" ⇒⇒ ⇒④
+  // **交出去了** ⇒⇒ 不是"写成了" ⇒⇒⇒④
   expect(await running).toMatchObject({status: 'handed-off', documentId: 'A', revision: 1});
   expect(service.busy).toBe(false);
 });

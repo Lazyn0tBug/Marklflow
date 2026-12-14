@@ -108,8 +108,8 @@ async function releaseOpenKey() {
 /**
  * 问一句：**这个文件还是应用手上那一版吗** ✓（M4b 的原生取证 ✓）。
  *
- * **先读一次** ✓ ⇒ ⇒ 应用手上有了那一版 ✓ ⇒ ⇒ 紧接着问 ⇒ ⇒ 答"是" ✓。
- * **再问一次** ✓ ⇒ ⇒ 用的是同一把 key ✓ ⇒ ⇒ 中间在应用外改过文件 ⇒ ⇒ 答"不是" ✓。
+ * **先读一次** ✓ ⇒⇒ 应用手上有了那一版 ✓ ⇒⇒ 紧接着问 ⇒⇒ 答"是" ✓。
+ * **再问一次** ✓ ⇒⇒ 用的是同一把 key ✓ ⇒⇒ 中间在应用外改过文件 ⇒⇒ 答"不是" ✓。
  */
 let lastKey: string | undefined;
 
@@ -119,7 +119,7 @@ async function askSynced() {
   const file = files[0]!;
   const text = await readNativeText(file);
   lastKey = file.key;
-  // **它答的是状态** ✓ ⇒ ⇒ "不在了"与"被改过"分得开 ✓ ⇒ ⇒ 报告能说清是哪一种 ✓。
+  // **它答的是状态** ✓ ⇒⇒ "不在了"与"被改过"分得开 ✓ ⇒⇒ 报告能说清是哪一种 ✓。
   const target = await detectNativeTarget(file.key);
   return {
     step: '问一句',
@@ -132,7 +132,7 @@ async function askSynced() {
 async function askAgain() {
   if (!lastKey)
     return {step: '再问一句', status: 'cancelled' as const, message: '先做"问一句"那一步'};
-  // **它答的是状态** ✓ ⇒ ⇒ **文件被删掉 ⇒ ⇒ 答"不在了"** ✓ ⇒ ⇒ **不是报错** ✓ ⇒ ⇒
+  // **它答的是状态** ✓ ⇒⇒ **文件被删掉 ⇒⇒ 答"不在了"** ✓ ⇒⇒ **不是报错** ✓ ⇒⇒
   // **报告能说清"没了"还是"被改过"** ✓。
   const target = await detectNativeTarget(lastKey);
   const messages: Record<string, string> = {
@@ -153,17 +153,17 @@ async function askAgain() {
 /**
  * **写回落到磁盘** ✓（M5-b4 的原生那半 ✓）。
  *
- * **打开 ⇒ ⇒ 读一次** ✓ ⇒ ⇒ 原生侧记下"应用手上那一版" ✓ ⇒ ⇒
- * **写回** ✓ ⇒ ⇒ **再读一次** ✓ ⇒ ⇒ **磁盘上就是那一份** ✓ ⇒ ⇒ **逐字节相同** ✓。
+ * **打开 ⇒⇒ 读一次** ✓ ⇒⇒ 原生侧记下"应用手上那一版" ✓ ⇒⇒
+ * **写回** ✓ ⇒⇒ **再读一次** ✓ ⇒⇒ **磁盘上就是那一份** ✓ ⇒⇒ **逐字节相同** ✓。
  */
 async function writeBackToDisk() {
   const files = await selectNativeOpen();
   if (!files) return {step: '写回落到磁盘', status: 'cancelled' as const, message: CANCELLED_NOTE};
   const file = files[0]!;
-  // **先读一次** ✓ ⇒ ⇒ 那一份成了基线 ✓ ⇒ ⇒ 写回才有得复核 ✓。
+  // **先读一次** ✓ ⇒⇒ 那一份成了基线 ✓ ⇒⇒ 写回才有得复核 ✓。
   const before = await readNativeText(file);
   const payload = '原生写回探针 ' + new Date().toISOString() + '\n';
-  // **走写回那条命令** ✓ ⇒ ⇒ 复核在它内部 ✓ ⇒ ⇒ 答的是状态 ✓。
+  // **走写回那条命令** ✓ ⇒⇒ 复核在它内部 ✓ ⇒⇒ 答的是状态 ✓。
   const target = await writeNativeSync(file.key, new TextEncoder().encode(payload), 'sync');
   const after = await readNativeText(file);
   return {
@@ -179,7 +179,7 @@ async function writeBackToDisk() {
       target,
       before: previewText(before),
       after: previewText(after),
-      // **写下去的那一份** ✓ ⇒ ⇒ 留着它就能自己比 ✓。
+      // **写下去的那一份** ✓ ⇒⇒ 留着它就能自己比 ✓。
       written: previewText(payload),
       identical: after === payload,
     },

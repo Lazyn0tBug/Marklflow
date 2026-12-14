@@ -3,9 +3,9 @@ import {it, expect} from 'vitest';
 import {measureAt, placementTop, sourceLayout} from '../../src/core/model/sourceLayout';
 
 /**
- * **按事实读写编辑器的位置** ✓ ⇒⇒ 纯函数 ⇒⇒ ⇒④（总体设计 §4.3.3、`INV-SYNC-13`、`INV-SYNC-14`）
+ * **按事实读写编辑器的位置** ✓ ⇒⇒ 纯函数 ⇒⇒⇒④（总体设计 §4.3.3、`INV-SYNC-13`、`INV-SYNC-14`）
  *
- * **几何** ⇒⇒ 上内边距 12 ⇒⇒ 三行，行高 24、48（软换行折成两行）、24 ⇒⇒ 行首 12、36、84，末尾 108 ⇒⇒ ⇒④
+ * **几何** ⇒⇒ 上内边距 12 ⇒⇒ 三行，行高 24、48（软换行折成两行）、24 ⇒⇒ 行首 12、36、84，末尾 108 ⇒⇒⇒④
  */
 const wide = sourceLayout([24, 48, 24], 12);
 

@@ -12,20 +12,20 @@ import {
 /**
  * 交叉检查夹具的**模块清单** ✓。
  *
- * **清单从应用 crate 根（`lib.rs`）推出来** ✓ ⇒ ⇒ 应用加一个模块 ⇒ ⇒
- * 夹具自动带上它 ✓ ⇒ ⇒ "应用加了、夹具没加"那种洞不会再有 ✓。
+ * **清单从应用 crate 根（`lib.rs`）推出来** ✓ ⇒⇒ 应用加一个模块 ⇒⇒
+ * 夹具自动带上它 ✓ ⇒⇒ "应用加了、夹具没加"那种洞不会再有 ✓。
  *
- * **那种洞本机看不见** ✓（macOS 上没装 Windows 目标 ⇒ ⇒ 整个交叉检查跳过 ✓）
- * ⇒ ⇒ 所以**清单这件事在这里盯住** ✓ ⇒ ⇒ 任何平台都能验 ✓。
+ * **那种洞本机看不见** ✓（macOS 上没装 Windows 目标 ⇒⇒ 整个交叉检查跳过 ✓）
+ * ⇒⇒ 所以**清单这件事在这里盯住** ✓ ⇒⇒ 任何平台都能验 ✓。
  */
 
 /** 仓库根 ✓：测试从仓库根跑 ✓（与仓库里别的测试同一口径 ✓）。 */
 const repo = process.cwd();
 
-/** 应用 crate 根里声明的模块 ✓：**独立于脚本再读一遍** ✓ ⇒ ⇒ 两边对不上就是错 ✓。 */
+/** 应用 crate 根里声明的模块 ✓：**独立于脚本再读一遍** ✓ ⇒⇒ 两边对不上就是错 ✓。 */
 function declaredModules(): string[] {
   const source = readFileSync(join(repo, 'src-tauri/src/lib.rs'), 'utf8')
-    // **注释里的 `mod` 不算声明** ✓ ⇒ ⇒ 读的是声明 ✓。
+    // **注释里的 `mod` 不算声明** ✓ ⇒⇒ 读的是声明 ✓。
     .replace(/\/\/.*$/gm, '');
   return [...source.matchAll(/\bmod\s+([a-z_][a-z0-9_]*)\s*;/g)].map((match) => match[1]!).sort();
 }
@@ -36,13 +36,13 @@ describe('夹具的模块清单', () => {
   });
 
   it('字节摘要在里面，它不是靠人记得写进去的', () => {
-    // **这个洞就是这么来的** ✓：`a87c2c3` 加了 `hash.rs` ✓ ⇒ ⇒
-    // 清单是手抄的 ⇒ ⇒ 抄漏了 ⇒ ⇒ 夹具编不过 ⇒ ⇒ 而本机看不见 ✓。
+    // **这个洞就是这么来的** ✓：`a87c2c3` 加了 `hash.rs` ✓ ⇒⇒
+    // 清单是手抄的 ⇒⇒ 抄漏了 ⇒⇒ 夹具编不过 ⇒⇒ 而本机看不见 ✓。
     expect(Object.keys(appModules(repo))).toContain('hash');
   });
 
   it('应用加一个模块，清单自动带上它', () => {
-    // **用一份假 crate 来试** ✓ ⇒ ⇒ 这件事**在 macOS 上就能验** ✓ ⇒ ⇒
+    // **用一份假 crate 来试** ✓ ⇒⇒ 这件事**在 macOS 上就能验** ✓ ⇒⇒
     // 不再靠"等 CI 红了才知道" ✓。
     const root = mkdtempSync(join(tmpdir(), 'mf-module-set-'));
     try {
@@ -55,7 +55,7 @@ describe('夹具的模块清单', () => {
       writeFileSync(join(crateRoot, 'alpha.rs'), '');
       writeFileSync(join(crateRoot, 'beta.rs'), '');
       writeFileSync(join(crateRoot, 'gamma.rs'), '');
-      // **属性写在上一行也认得** ✓ ⇒ ⇒ 与应用里的写法一样 ✓。
+      // **属性写在上一行也认得** ✓ ⇒⇒ 与应用里的写法一样 ✓。
       expect(Object.keys(appModules(root)).sort()).toEqual(['alpha', 'beta', 'gamma']);
     } finally {
       rmSync(root, {recursive: true, force: true});
@@ -75,9 +75,9 @@ describe('夹具的模块清单', () => {
   });
 
   it('模块改成目录模块（x/mod.rs）时清单照样认得', () => {
-    // **Rust 认两种落法** ✓：`x.rs` ✓ 与 `x/mod.rs` ✓ ⇒ ⇒ 清单也得认两种 ✓
-    // ⇒ ⇒ **模块拆成目录时夹具不会当场报"文件不在"** ✓ ⇒ ⇒
-    // **而少认一种的后果是夹具编不起来** ✓ ⇒ ⇒ 那时候报错就晚了 ✓。
+    // **Rust 认两种落法** ✓：`x.rs` ✓ 与 `x/mod.rs` ✓ ⇒⇒ 清单也得认两种 ✓
+    // ⇒⇒ **模块拆成目录时夹具不会当场报"文件不在"** ✓ ⇒⇒
+    // **而少认一种的后果是夹具编不起来** ✓ ⇒⇒ 那时候报错就晚了 ✓。
     const root = mkdtempSync(join(tmpdir(), 'mf-module-set-'));
     try {
       const crateRoot = join(root, 'src-tauri/src');
@@ -105,8 +105,8 @@ describe('跨模块的引用', () => {
   });
 
   it('引用了 crate 根上的一个条目时会被认出来', () => {
-    // **夹具的 crate 根上只有模块** ✓ ⇒ ⇒ 引用条目 ⇒ ⇒ 夹具给不出它 ⇒ ⇒
-    // **当场说清** ✓ ⇒ ⇒ 不给一句编译器的天书 ✓。
+    // **夹具的 crate 根上只有模块** ✓ ⇒⇒ 引用条目 ⇒⇒ 夹具给不出它 ⇒⇒
+    // **当场说清** ✓ ⇒⇒ 不给一句编译器的天书 ✓。
     expect(() => assertReferencesResolve({files: 'crate::PlatformInfo::new()'})).toThrow(
       /PlatformInfo/,
     );
@@ -116,10 +116,10 @@ describe('跨模块的引用', () => {
 /**
  * 交叉检查夹具的**依赖清单** ✓。
  *
- * **同一个坑的另一个面** ✓：模块清单曾经是人抄的 ✓（抄漏一个 ⇒ ⇒ 夹具编不过 ⇒ ⇒
- * 而本机看不见 ✓）⇒ ⇒ 改成从 `lib.rs` 推 ✓。**依赖清单是人抄的** ⇒ ⇒ 同一个下场 ✓：
- * 应用给日志基座加了 `tracing-appender` ✓，夹具的清单还停在旧版本 ✓ ⇒ ⇒ 夹具编不过 ✓。
- * ⇒ ⇒ 同一个修法 ✓：**从应用那份清单取** ✓ ⇒ ⇒ 抄漏的洞关上 ✓。
+ * **同一个坑的另一个面** ✓：模块清单曾经是人抄的 ✓（抄漏一个 ⇒⇒ 夹具编不过 ⇒⇒
+ * 而本机看不见 ✓）⇒⇒ 改成从 `lib.rs` 推 ✓。**依赖清单是人抄的** ⇒⇒ 同一个下场 ✓：
+ * 应用给日志基座加了 `tracing-appender` ✓，夹具的清单还停在旧版本 ✓ ⇒⇒ 夹具编不过 ✓。
+ * ⇒⇒ 同一个修法 ✓：**从应用那份清单取** ✓ ⇒⇒ 抄漏的洞关上 ✓。
  */
 const SAMPLE = `
 [package]
@@ -168,7 +168,7 @@ other = "1"
   });
 
   it('取的是应用那份清单，不是抄的一份', () => {
-    // **清单与应用那份同一份** ✓ ⇒ ⇒ 应用加依赖，夹具自动跟上 ✓。
+    // **清单与应用那份同一份** ✓ ⇒⇒ 应用加依赖，夹具自动跟上 ✓。
     const fixture = fixtureSections();
     const names = fixture.dependencies.map((line) => line.split('=')[0]?.trim());
     // **曾经漏掉的就是这个** ✓（应用给日志基座加的 ✓）。
@@ -179,7 +179,7 @@ other = "1"
     expect(fixture.windowsDependencies.map((line) => line.split('=')[0]?.trim())).toContain(
       'webview2-com',
     );
-    // **lint 策略也照抄** ✓ ⇒ ⇒ 夹具查的与应用查的是同一套 lint ✓。
+    // **lint 策略也照抄** ✓ ⇒⇒ 夹具查的与应用查的是同一套 lint ✓。
     expect(fixture.lints.join('\n')).toContain('allow_attributes_without_reason');
   });
 });

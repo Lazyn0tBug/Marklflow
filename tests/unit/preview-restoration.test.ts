@@ -6,9 +6,9 @@ import {
 } from '../../src/components/preview/previewRestoration';
 
 /**
- * **预览自己放回自己** ✓ ⇒⇒ 排版变了按事实放回 ⇒⇒ ⇒④
+ * **预览自己放回自己** ✓ ⇒⇒ 排版变了按事实放回 ⇒⇒⇒④
  *
- * **它只决定"要不要放回去"** ⇒⇒ 位置由事实给 ⇒⇒ ⇒④
+ * **它只决定"要不要放回去"** ⇒⇒ 位置由事实给 ⇒⇒⇒④
  */
 it('INV-PREVIEW-1 排版变了：按事实给的那一行放回去', () => {
   const restoration = createPreviewRestoration();
@@ -51,7 +51,7 @@ it('INV-PREVIEW-3 内容变了：那一行已经不是那一行，不放；由�
   expect(restoration.restore('md-2', () => ({line: 201}), place)).toBe(false);
   expect(placed).toEqual([201]);
   /**
-   * **新内容上再排版变了：那是新内容的事** ⇒⇒ 放得回去 ⇒⇒ ⇒④
+   * **新内容上再排版变了：那是新内容的事** ⇒⇒ 放得回去 ⇒⇒⇒④
    */
   expect(restoration.restore('md-2', () => ({line: 210}), place)).toBe(true);
   expect(placed).toEqual([201, 210]);
@@ -70,15 +70,15 @@ it('INV-PREVIEW-4 产物还没到（内容身份为空）：那不是内容变�
 });
 
 /**
- * **位置的核对** ✓ ⇒⇒ 补观察器看不见的那一类位移 ⇒⇒ ⇒④
+ * **位置的核对** ✓ ⇒⇒ 补观察器看不见的那一类位移 ⇒⇒⇒④
  *
- * **判据来自探针** ⇒⇒ 替换全部子节点而总高不变时偏移永久保持 ⇒⇒ 那一类必须有人管 ⇒⇒ ⇒④
+ * **判据来自探针** ⇒⇒ 替换全部子节点而总高不变时偏移永久保持 ⇒⇒ 那一类必须有人管 ⇒⇒⇒④
  */
 it('没动：继续看', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
   expect(verifier.verify({scrollTop: 5390, blockTop: 5390})).toBe('hold');
-  /** **分数像素的抖动不算动** ⇒⇒ 半像素以内 ⇒⇒ ⇒④ */
+  /** **分数像素的抖动不算动** ⇒⇒ 半像素以内 ⇒⇒⇒④ */
   expect(verifier.verify({scrollTop: 5390.3, blockTop: 5390.2})).toBe('hold');
 });
 
@@ -92,37 +92,37 @@ it('INV-PREVIEW-5 别人动了视口（读者滚了、应用放了）：收手�
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
   expect(verifier.verify({scrollTop: 5600, blockTop: 5390})).toBe('stop');
-  /** **内容同时也在动** ⇒⇒ 仍然是读者优先 ⇒⇒ ⇒④ */
+  /** **内容同时也在动** ⇒⇒ 仍然是读者优先 ⇒⇒⇒④ */
   expect(verifier.verify({scrollTop: 5600, blockTop: 5384})).toBe('stop');
 });
 
 /**
- * **浏览器自己的滚动锚定挪了视口** ⇒⇒ 那不是读者 ⇒⇒ 不能因此收手 ⇒⇒ ⇒④
+ * **浏览器自己的滚动锚定挪了视口** ⇒⇒ 那不是读者 ⇒⇒ 不能因此收手 ⇒⇒⇒④
  *
- * **为什么单列** ⇒⇒ 锚定会替内容移位挪视口 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 把它当成"别人动了视口" ⇒⇒ 那个差值就永久停着** ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那正是 CI-26 的机制** ⇒⇒ ⇒④
+ * **为什么单列** ⇒⇒ 锚定会替内容移位挪视口 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 把它当成"别人动了视口" ⇒⇒ 那个差值就永久停着** ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 那正是 CI-26 的机制** ⇒⇒⇒④
  */
 it('INV-PREVIEW-6 浏览器锚定补满了：差是零，继续看', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
-  /** **内容挪了 16、视口也补了 16** ⇒⇒ 差是零 ⇒⇒ ⇒④ */
+  /** **内容挪了 16、视口也补了 16** ⇒⇒ 差是零 ⇒⇒⇒④ */
   expect(verifier.verify({scrollTop: 5406, blockTop: 5406})).toBe('hold');
 });
 
 it('INV-PREVIEW-6/INV-PREVIEW-7 浏览器锚定只补了一半：差还在，再放一次', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
-  /** **内容挪了 22、视口只补了 16** ⇒⇒ 差 6 ⇒⇒ ⇒④ */
+  /** **内容挪了 22、视口只补了 16** ⇒⇒ 差 6 ⇒⇒⇒④ */
   expect(verifier.verify({scrollTop: 5406, blockTop: 5412})).toBe('replace');
 });
 
 it('锚定补满之后读者又滚了：仍然是读者优先', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
-  /** **先补满** ⇒⇒ 基线挪到当下 ⇒⇒ ⇒④ */
+  /** **先补满** ⇒⇒ 基线挪到当下 ⇒⇒⇒④ */
   expect(verifier.verify({scrollTop: 5406, blockTop: 5406})).toBe('hold');
-  /** **读者往回滚一点** ⇒⇒ 内容没挪 ⇒⇒ 收手 ⇒⇒ ⇒④ */
+  /** **读者往回滚一点** ⇒⇒ 内容没挪 ⇒⇒ 收手 ⇒⇒⇒④ */
   expect(verifier.verify({scrollTop: 5401, blockTop: 5406})).toBe('stop');
 });
 

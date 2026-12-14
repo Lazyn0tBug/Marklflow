@@ -10,20 +10,20 @@ import {
 /**
  * **契约那道门自己** ✓ ⇒⇒
  *
- * **为什么要有这一组** ⇒⇒ 门自己**没有人盯** ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ ⇒⇒ 门绿着不代表它在查 ⇒⇒ ⇒④ ⇒⇒ ⇒④ 这组用例盯的是**它会不会红** ✓ ⇒⇒ ⇒④
+ * **为什么要有这一组** ⇒⇒ 门自己**没有人盯** ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ 门绿着不代表它在查 ⇒⇒⇒④ ⇒⇒⇒④ 这组用例盯的是**它会不会红** ✓ ⇒⇒⇒④
  *
- * **出处**：`scripts/check-contracts.ts` ✓ ⇒⇒ ⇒④
+ * **出处**：`scripts/check-contracts.ts` ✓ ⇒⇒⇒④
  */
 
-/** **一份只带一条要求的契约** ✓ ⇒⇒ 用来看门怎么说 ✓ ⇒⇒ ⇒④ */
+/** **一份只带一条要求的契约** ✓ ⇒⇒ 用来看门怎么说 ✓ ⇒⇒⇒④ */
 function contract(id: string, checkedBy: string[]) {
   return {version: 1, scope: '测试', requirements: [{id, text: '一句话', checkedBy}]};
 }
 
-/** **文件都在、随叫随到** ✓ ⇒⇒ ⇒④ */
+/** **文件都在、随叫随到** ✓ ⇒⇒⇒④ */
 const has = () => true;
-/** **文件内容由那张表给** ✓ ⇒⇒ ⇒④ */
+/** **文件内容由那张表给** ✓ ⇒⇒⇒④ */
 function reader(files: Record<string, string>) {
   return (path: string) => files[path] ?? '';
 }
@@ -40,7 +40,7 @@ describe('契约那道门的判定', () => {
   });
 
   it('reports a requirement whose id only sits in a comment', () => {
-    // **注释不是强制点** ⇒⇒ 注释留着、断言删了 ⇒⇒ 门必须红 ✓ ⇒⇒ ⇒④
+    // **注释不是强制点** ⇒⇒ 注释留着、断言删了 ⇒⇒ 门必须红 ✓ ⇒⇒⇒④
     const gaps = contractGaps(
       contract('INV-X-1', ['tests/unit/some.test.ts']),
       'docs/contracts/some.json',
@@ -74,8 +74,8 @@ describe('契约那道门的判定', () => {
   });
 
   it('does not count a manual checklist as an automatic enforcement point', () => {
-    // **人工验收的清单** ⇒⇒ 它证明的是"有人被要求核对" ⇒⇒ ⇒④
-    // ⇒⇒ ⇒④ ⇒⇒ 不是"核对过了" ⇒⇒ ⇒④ ⇒⇒ 所以它**不算**命名位置 ✓ ⇒⇒ ⇒④
+    // **人工验收的清单** ⇒⇒ 它证明的是"有人被要求核对" ⇒⇒⇒④
+    // ⇒⇒⇒④ ⇒⇒ 不是"核对过了" ⇒⇒⇒④ ⇒⇒ 所以它**不算**命名位置 ✓ ⇒⇒⇒④
     const gaps = contractGaps(
       contract('INV-X-1', ['docs/acceptance/checklist.md']),
       'docs/contracts/some.json',
@@ -106,7 +106,7 @@ describe('契约那道门的判定', () => {
 
 describe('注释与字符串的分辨', () => {
   it('does not treat a slash inside a string as a comment', () => {
-    // **网址里的 `//`** ⇒⇒ 那不是注释 ⇒⇒ ⇒④
+    // **网址里的 `//`** ⇒⇒ 那不是注释 ⇒⇒⇒④
     expect(stripComments("const u = 'https://x.test'; // 真的注释")).toContain('https://x.test');
     expect(stripComments("const u = 'https://x.test'; // 真的注释")).not.toContain('真的注释');
   });

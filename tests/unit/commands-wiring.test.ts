@@ -5,13 +5,13 @@ import {createFlowRunner} from '../../src/application/flows/flowRunner';
 import type {DocumentRecord} from '../../src/core/model/document';
 
 /**
- * **族与族之间的接线**（工作台模型 §15.4、§15.7；U14a–U14c）⇒⇒ 不起 App ⇒⇒ ⇒④
+ * **族与族之间的接线**（工作台模型 §15.4、§15.7；U14a–U14c）⇒⇒ 不起 App ⇒⇒⇒④
  *
- * **它要回答什么** ⇒⇒ 三族共用的那几个步骤 ⇒⇒ 装的时候接对了吗 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 这三族各自都有单测** ⇒⇒ **⇒⇒ 但"谁把谁给谁"只有这里能验** ⇒⇒ ⇒④
+ * **它要回答什么** ⇒⇒ 三族共用的那几个步骤 ⇒⇒ 装的时候接对了吗 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 这三族各自都有单测** ⇒⇒ **⇒⇒ 但"谁把谁给谁"只有这里能验** ⇒⇒⇒④
  *
- * **为什么单独一条** ⇒⇒ 三条接线里错一条 ⇒⇒ 只在端到端才红 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 而它们正是 U14b、U14c 搬丢的那部分** ⇒⇒ ⇒④
+ * **为什么单独一条** ⇒⇒ 三条接线里错一条 ⇒⇒ 只在端到端才红 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 而它们正是 U14b、U14c 搬丢的那部分** ⇒⇒⇒④
  */
 
 const doc = (id: string) =>
@@ -71,9 +71,9 @@ function setup(options: {bound?: boolean; confirm?: boolean; onlyA?: boolean} = 
     } as never,
     contexts: {
       /**
-       * **未同步** ⇒⇒ 关掉那一步会问、会写回 ⇒⇒ ⇒④
+       * **未同步** ⇒⇒ 关掉那一步会问、会写回 ⇒⇒⇒④
        *
-       * **为什么** ⇒⇒ `syncStatus` 看的是"基线等不等于当前修订" ⇒⇒ ⇒④
+       * **为什么** ⇒⇒ `syncStatus` 看的是"基线等不等于当前修订" ⇒⇒⇒④
        */
       read: () =>
         options.bound
@@ -133,9 +133,9 @@ describe('族与族之间的接线', () => {
   it('另存为成功 ⇒⇒ 切到新打开的那一份 ⇒⇒ 走的是打开族那一步', async () => {
     const t = setup({bound: true});
     await t.commands.saveAs();
-    // **保存本身发生了** ⇒⇒ ⇒④
+    // **保存本身发生了** ⇒⇒⇒④
     expect(t.order).toContain('save-as:A');
-    // **⇒⇒ 而且新那一份被打开了** ⇒⇒ 打开族那一步 ⇒⇒ ⇒④
+    // **⇒⇒ 而且新那一份被打开了** ⇒⇒ 打开族那一步 ⇒⇒⇒④
     expect(t.order).toContain('capture');
     expect(t.sessions.documentIds).toContain('A-copy');
   });
@@ -143,7 +143,7 @@ describe('族与族之间的接线', () => {
   it('关闭标签页 ⇒⇒ 写回用的是写回族那一步 ⇒⇒ 不是另写一遍', async () => {
     const t = setup({bound: true});
     await t.commands.closeTab('A');
-    // **写回发生了** ⇒⇒ 那是写回族的步骤 ⇒⇒ ⇒④
+    // **写回发生了** ⇒⇒ 那是写回族的步骤 ⇒⇒⇒④
     expect(t.order).toContain('write-back:A');
   });
 
@@ -151,7 +151,7 @@ describe('族与族之间的接线', () => {
     const t = setup({bound: true, onlyA: true});
     await t.commands.deleteDocument('A');
     expect(t.order).toContain('remove:A');
-    // **⇒⇒ 切到库里的下一个** ⇒⇒ 打开族那一步 ⇒⇒ ⇒④
+    // **⇒⇒ 切到库里的下一个** ⇒⇒ 打开族那一步 ⇒⇒⇒④
     expect(t.order).toContain('open:B');
   });
 });

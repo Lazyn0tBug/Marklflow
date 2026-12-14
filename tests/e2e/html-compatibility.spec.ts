@@ -62,7 +62,7 @@ test('queries its own container in wide and narrow layouts', async ({page}) => {
   await expect
     .poll(() => grid.evaluate((n) => getComputedStyle(n).gridTemplateColumns.split(' ').length))
     .toBe(2);
-  // 宽度 800：**仍在并排契约之内** ✓ ⇒ ⇒ 窄屏（< 728px）一次只显示一个视图的契约另由
+  // 宽度 800：**仍在并排契约之内** ✓ ⇒⇒ 窄屏（< 728px）一次只显示一个视图的契约另由
   // workbench-split.spec.ts 的窄屏用例覆盖 ✓（设计 §6 ✓）。
   await page.setViewportSize({width: 800, height: 900});
   await expect
@@ -74,7 +74,7 @@ test('opens HTML offline and restores editable source and assets', async ({
   page,
   context,
 }, info) => {
-  // 图片**内联** ✓ ⇒ ⇒ 仓库里不留测试夹具的二进制 ✓（导出仍要把图片带进产物 ✓）。
+  // 图片**内联** ✓ ⇒⇒ 仓库里不留测试夹具的二进制 ✓（导出仍要把图片带进产物 ✓）。
   const sourceFixture = fixture;
   await source(page, sourceFixture);
   const downloaded = await download(page);
@@ -143,7 +143,7 @@ test('reports static DOCX mappings before explicit consent', async ({page}) => {
   await source(page, fixture);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
-  // **选格式时就报** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
+  // **选格式时就报** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒⇒④
   await expect(page.getByRole('region', {name: 'DOCX 兼容性提示'})).toContainText('图片');
   await expect(page.getByRole('checkbox', {name: '接受图片静态化及语义重排'})).not.toBeChecked();
   await expect(page.getByRole('button', {name: '立即导出并保存', exact: true})).toBeDisabled();
@@ -213,7 +213,7 @@ test('prepares the print frame only after assets are ready and cleans up after p
 test('does not report successful export for a corrupt embedded image', async ({page}) => {
   await source(page, '# 损坏图片\n\n![invalid](data:image/png;base64,AAAA)');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  // **不再弹窗** ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看到的是类别与一句可行动的话 ✓。
+  // **不再弹窗** ✓ ⇒⇒ 原文只进控制台 ✓ ⇒⇒ 用户看到的是类别与一句可行动的话 ✓。
   const dialogs = recordDialogs(page);
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await expect(page.getByText(/（export-(failed|blocked) · e-\d+）/)).toBeVisible();

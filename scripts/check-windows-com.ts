@@ -17,9 +17,9 @@
  * 出了错只有到 Windows 上才暴露 ✓（已经栽过一次 ✓：调用了不存在的
  * `print_com::print_to_pdf` ✓，本机 clippy 全绿 ✓，交付宿主编译才炸 ✓）。
  *
- * **清单曾经是人抄的** ✓ ⇒ ⇒ 抄漏一个（`hash` ✓）⇒ ⇒ 夹具编不过 ✓ ⇒ ⇒
- * 而**那个错本机看不见** ✓（macOS 上没装 Windows 目标 ⇒ ⇒ 整个检查跳过 ✓）⇒ ⇒
- * 直到 CI 上那条 Windows job 编它才红 ✓ ⇒ ⇒ ⇒ 所以清单改成**从 `lib.rs` 推** ✓。
+ * **清单曾经是人抄的** ✓ ⇒⇒ 抄漏一个（`hash` ✓）⇒⇒ 夹具编不过 ✓ ⇒⇒
+ * 而**那个错本机看不见** ✓（macOS 上没装 Windows 目标 ⇒⇒ 整个检查跳过 ✓）⇒⇒
+ * 直到 CI 上那条 Windows job 编它才红 ✓ ⇒⇒⇒ 所以清单改成**从 `lib.rs` 推** ✓。
  *
  * **lint 当错误处理**（`-D warnings` ✓）：只查类型会漏掉 lint ✓，
  * 而本机编不到 Windows 那段代码 ✓，交叉检查是唯一能提前发现它们的地方 ✓。
@@ -51,10 +51,10 @@ const repo = resolve(import.meta.dirname, '..');
 /**
  * 用的工具链 ✓：**仓库钉住的那个版本** ✓，不是 `stable` ✓。
  *
- * **为什么不用 stable** ✓：`stable` 会漂 ✓ ⇒ ⇒ 今天这台机器上的 `stable` 与明天的不是同一个 ✓
- * ⇒ ⇒ 而 CI 用的是钉住的版本 ✓ ⇒ ⇒ 两边查的不是同一套 lint ✓ ⇒ ⇒
- * 而且 `stable` 可能**根本没装 rustc** ✓（本机就是这样 ✓）⇒ ⇒ 检查整条跳过 ✓
- * ⇒ ⇒ 那就是"一个恒绿的检查" ✓ ⇒ ⇒ 比没有检查更糟 ✓。
+ * **为什么不用 stable** ✓：`stable` 会漂 ✓ ⇒⇒ 今天这台机器上的 `stable` 与明天的不是同一个 ✓
+ * ⇒⇒ 而 CI 用的是钉住的版本 ✓ ⇒⇒ 两边查的不是同一套 lint ✓ ⇒⇒
+ * 而且 `stable` 可能**根本没装 rustc** ✓（本机就是这样 ✓）⇒⇒ 检查整条跳过 ✓
+ * ⇒⇒ 那就是"一个恒绿的检查" ✓ ⇒⇒ 比没有检查更糟 ✓。
  *
  * `RUST_TOOLCHAIN` 仍然可以覆盖（CI 用它显式指定）✓。
  */
@@ -77,25 +77,25 @@ const TOOLCHAIN = toolchainToUse();
 /**
  * **被检查的模块 = 应用 crate 根声明的那批** ✓。
  *
- * **清单不再手写** ✓ ⇒ ⇒ 应用加一个模块 ⇒ ⇒ 夹具自动带上它 ✓ ⇒ ⇒
- * 不会再出现"应用加了模块、夹具没加" ⇒ ⇒ 而**那种洞本机看不见** ✓
- * （macOS 上没装 Windows 目标 ⇒ ⇒ 整个检查跳过 ✓）⇒ ⇒
- * 只有 CI 上那条 Windows job 才编它 ⇒ ⇒ ⇒ 代价太大 ✓。
+ * **清单不再手写** ✓ ⇒⇒ 应用加一个模块 ⇒⇒ 夹具自动带上它 ✓ ⇒⇒
+ * 不会再出现"应用加了模块、夹具没加" ⇒⇒ 而**那种洞本机看不见** ✓
+ * （macOS 上没装 Windows 目标 ⇒⇒ 整个检查跳过 ✓）⇒⇒
+ * 只有 CI 上那条 Windows job 才编它 ⇒⇒⇒ 代价太大 ✓。
  *
- * **为什么以 `lib.rs` 为准** ✓：那是应用自己的模块图 ✓ ⇒ ⇒
- * 夹具与应用的差别只剩**位置**（`#[path]` 指向仓库里的真文件 ✓）⇒ ⇒
- * **模块集合与 `crate::` 的含义都与应用一致** ✓ ⇒ ⇒ 漂不了 ✓。
+ * **为什么以 `lib.rs` 为准** ✓：那是应用自己的模块图 ✓ ⇒⇒
+ * 夹具与应用的差别只剩**位置**（`#[path]` 指向仓库里的真文件 ✓）⇒⇒
+ * **模块集合与 `crate::` 的含义都与应用一致** ✓ ⇒⇒ 漂不了 ✓。
  *
- * **参数化仓库根** ✓：这样单测能拿一份假 crate 来试 ✓ ⇒ ⇒
- * "新加一个模块会被自动带上"这句话**在 macOS 上就能验** ✓ ⇒ ⇒
+ * **参数化仓库根** ✓：这样单测能拿一份假 crate 来试 ✓ ⇒⇒
+ * "新加一个模块会被自动带上"这句话**在 macOS 上就能验** ✓ ⇒⇒
  * 不再靠"等 CI 红了才知道" ✓。
  */
 export function appModules(root: string = repo): Record<string, string> {
   const crateRoot = join(root, 'src-tauri/src');
   const lib = readFileSync(join(crateRoot, 'lib.rs'), 'utf8');
   const modules: Record<string, string> = {};
-  // `mod x;` —— **属性行与声明行可以分开写** ✓（`#[cfg(...)]` 在上一行 ✓）⇒ ⇒
-  // 属性与声明之间的空白**允许跨行** ✓ ⇒ ⇒ 两种写法都认得 ✓。
+  // `mod x;` —— **属性行与声明行可以分开写** ✓（`#[cfg(...)]` 在上一行 ✓）⇒⇒
+  // 属性与声明之间的空白**允许跨行** ✓ ⇒⇒ 两种写法都认得 ✓。
   const declaration = /^\s*(?:#\[[^\]]*\]\s*)*mod\s+([a-z_][a-z0-9_]*)\s*;/gm;
   for (const match of lib.matchAll(declaration)) {
     const name = match[1];
@@ -111,9 +111,9 @@ export function appModules(root: string = repo): Record<string, string> {
 /**
  * **一个模块的文件在哪** ✓：**两种落法都认** ✓。
  *
- * Rust 自己认两种 ✓：`x.rs` ✓ 与 `x/mod.rs` ✓ ⇒ ⇒ 清单也得认两种 ✓
- * ⇒ ⇒ **模块改成目录模块时夹具照样编得起来** ✓ ⇒ ⇒
- * **少认一种 ⇒ ⇒ 夹具当场报"文件不在"** ✓ ⇒ ⇒ **不会静默少编一个模块** ✓。
+ * Rust 自己认两种 ✓：`x.rs` ✓ 与 `x/mod.rs` ✓ ⇒⇒ 清单也得认两种 ✓
+ * ⇒⇒ **模块改成目录模块时夹具照样编得起来** ✓ ⇒⇒
+ * **少认一种 ⇒⇒ 夹具当场报"文件不在"** ✓ ⇒⇒ **不会静默少编一个模块** ✓。
  *
  * **找不到就响着失败** ✓：清单与应用对不上时**当场说清** ✓。
  */
@@ -129,24 +129,24 @@ function modulePath(crateRoot: string, name: string): string {
 export type ModuleSources = Record<string, string>;
 
 /**
- * **夹具给得出应用里那些跨模块的引用** ✓ ⇒ ⇒ 不然就是清单与应用对不上 ✓。
+ * **夹具给得出应用里那些跨模块的引用** ✓ ⇒⇒ 不然就是清单与应用对不上 ✓。
  *
- * 应用里的模块互相引用走 `crate::x` ✓ ⇒ ⇒ 夹具把它们全放在 crate 根上 ✓
- * ⇒ ⇒ 那些引用自然解析得到 ✓。**只有一种情况解析不到** ✓：
- * 某个模块引用了 crate 根上的**条目**（不是模块 ✓）⇒ ⇒
- * 夹具的根上没有它 ⇒ ⇒ **当场说清** ✓ ⇒ ⇒ 不给一句编译器的天书 ✓。
+ * 应用里的模块互相引用走 `crate::x` ✓ ⇒⇒ 夹具把它们全放在 crate 根上 ✓
+ * ⇒⇒ 那些引用自然解析得到 ✓。**只有一种情况解析不到** ✓：
+ * 某个模块引用了 crate 根上的**条目**（不是模块 ✓）⇒⇒
+ * 夹具的根上没有它 ⇒⇒ **当场说清** ✓ ⇒⇒ 不给一句编译器的天书 ✓。
  */
 export function assertReferencesResolve(sources: ModuleSources): void {
   const known = new Set(Object.keys(sources));
   for (const [name, source] of Object.entries(sources)) {
     // **首字母大小写都认** ✓：crate 根上的条目（`PlatformInfo` ✓ 那类）常是大写开头 ✓
-    // ⇒ ⇒ 只认小写就会让它溜过去 ✓ ⇒ ⇒ 守卫就白设了 ✓。
+    // ⇒⇒ 只认小写就会让它溜过去 ✓ ⇒⇒ 守卫就白设了 ✓。
     for (const match of source.matchAll(/\bcrate::([A-Za-z_][A-Za-z0-9_]*)/g)) {
       const target = match[1];
       if (!target || known.has(target)) continue;
       throw new Error(
         `模块 ${name} 引用了 crate::${target} ⇒ 而它不是应用的一个模块 ⇒ ` +
-          `夹具给不出它 ⇒ ⇒ 模块清单与应用对不上`,
+          `夹具给不出它 ⇒⇒ 模块清单与应用对不上`,
       );
     }
   }
@@ -176,14 +176,14 @@ function run(
 }
 
 /**
- * 夹具的**依赖清单从应用那份取** ✓ ⇒ ⇒ 抄漏的洞关上 ✓。
+ * 夹具的**依赖清单从应用那份取** ✓ ⇒⇒ 抄漏的洞关上 ✓。
  *
  * **为什么不能手抄** ✓：这个洞已经踩过一次 ✓ —— 应用给日志基座加了 `tracing-appender` ✓，
- * 夹具的清单还停在旧版本 ✓ ⇒ ⇒ 夹具编不过 ✓ ⇒ ⇒ **而本机看不见** ✓（检查整条跳过 ✓）
- * ⇒ ⇒ 直到 CI 上那条 Windows job 编它才红 ✓ ⇒ ⇒ 代价太大 ✓。
- * 与"模块清单曾经是人抄的"同一个坑 ✓ ⇒ ⇒ 同一个修法 ✓：**从源头推** ✓。
+ * 夹具的清单还停在旧版本 ✓ ⇒⇒ 夹具编不过 ✓ ⇒⇒ **而本机看不见** ✓（检查整条跳过 ✓）
+ * ⇒⇒ 直到 CI 上那条 Windows job 编它才红 ✓ ⇒⇒ 代价太大 ✓。
+ * 与"模块清单曾经是人抄的"同一个坑 ✓ ⇒⇒ 同一个修法 ✓：**从源头推** ✓。
  *
- * **原样搬运，不解析值** ✓：版本与 feature 一个字不改 ✓ ⇒ ⇒ 抄不出错 ✓。
+ * **原样搬运，不解析值** ✓：版本与 feature 一个字不改 ✓ ⇒⇒ 抄不出错 ✓。
  */
 export function tomlSection(text: string, section: string): string[] {
   const out: string[] = [];
@@ -248,7 +248,7 @@ async function main(): Promise<void> {
 
 /** 在临时夹具里做一次交叉编译检查。 */
 async function crossCheck(work: string, rustcPath: string): Promise<void> {
-  // **清单从应用自己的 `lib.rs` 推** ✓ ⇒ ⇒ 加模块不用记得改这里 ✓。
+  // **清单从应用自己的 `lib.rs` 推** ✓ ⇒⇒ 加模块不用记得改这里 ✓。
   const modules = appModules();
   const sources: ModuleSources = Object.fromEntries(
     Object.entries(modules).map(([name, path]) => [name, readFileSync(path, 'utf8')]),
@@ -267,7 +267,7 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
       'version = "0.0.0"',
       'edition = "2021"',
       '',
-      // 与应用同一个 resolver ✓ ⇒ ⇒ 照着 MSRV 选依赖 ✓ ⇒ ⇒ 两边不是一套依赖 ✓。
+      // 与应用同一个 resolver ✓ ⇒⇒ 照着 MSRV 选依赖 ✓ ⇒⇒ 两边不是一套依赖 ✓。
       '[workspace]',
       'resolver = "3"',
       '',
@@ -275,15 +275,15 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
       // 与应用同名：日志基座里有几处按这个特性取舍的分支，要一起编。
       'pdf-probe = []',
       '',
-      // **依赖与应用那份同一份** ✓（从源头推 ✓ ⇒ ⇒ 抄漏的洞关上 ✓）。
-      // **构建依赖不抄** ✓：tauri-build 会去编译 Windows 资源文件 ✓ ⇒ ⇒ 那需要 llvm-rc ✓。
+      // **依赖与应用那份同一份** ✓（从源头推 ✓ ⇒⇒ 抄漏的洞关上 ✓）。
+      // **构建依赖不抄** ✓：tauri-build 会去编译 Windows 资源文件 ✓ ⇒⇒ 那需要 llvm-rc ✓。
       '[dependencies]',
       ...fixture.dependencies,
       '',
       "[target.'cfg(windows)'.dependencies]",
       ...fixture.windowsDependencies,
       '',
-      // **lint 策略也与应用那份同一份** ✓ ⇒ ⇒ 夹具查的与应用查的是同一套 lint ✓。
+      // **lint 策略也与应用那份同一份** ✓ ⇒⇒ 夹具查的与应用查的是同一套 lint ✓。
       '[lints.clippy]',
       ...fixture.lints,
       '',
@@ -294,9 +294,9 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
     [
       '// 直接编译仓库里的真实模块，不是副本。',
       '// 夹具只引用其中一个符号，其余"未使用"是夹具造成的，不是代码问题。',
-      // **未使用的导入也是夹具造成的** ✓ ⇒ ⇒ 它只引用其中一个符号 ✓ ⇒ ⇒
-      // **别的重导出它用不上** ✓ ⇒ ⇒ 那是夹具的形状 ✓ ⇒ ⇒ **不是代码问题** ✓ ⇒ ⇒
-      // **应用自己那份由 `cargo clippy --all-targets` 查** ✓ ⇒ ⇒ 这里不查 ≠ 没人查 ✓。
+      // **未使用的导入也是夹具造成的** ✓ ⇒⇒ 它只引用其中一个符号 ✓ ⇒⇒
+      // **别的重导出它用不上** ✓ ⇒⇒ 那是夹具的形状 ✓ ⇒⇒ **不是代码问题** ✓ ⇒⇒
+      // **应用自己那份由 `cargo clippy --all-targets` 查** ✓ ⇒⇒ 这里不查 ≠ 没人查 ✓。
       '#![allow(dead_code, unused_imports, reason = "夹具只引用其中一个符号，其余未使用是夹具造成的")]',
       ...Object.entries(modules).map(([name, path]) =>
         [`#[path = ${JSON.stringify(path)}]`, `mod ${name};`].join('\n'),
@@ -379,12 +379,12 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
 }
 
 /**
- * **被单测导入时不跑那件事** ✓ ⇒ ⇒ 导入不该把整棵依赖树编一遍 ✓ ⇒ ⇒
+ * **被单测导入时不跑那件事** ✓ ⇒⇒ 导入不该把整棵依赖树编一遍 ✓ ⇒⇒
  * 工具与动作分开 ✓。
  *
- * **判据是"有没有人在跑测试"** ✓（vitest 自己设 `VITEST` ✓）⇒ ⇒
- * **不是入口探测** ✓ ⇒ ⇒ 入口探测在别的运行器上可能变成**静默什么都不做** ✓
- * ⇒ ⇒ 那比不做更糟 ✓（绿的假象 ✓）⇒ ⇒ 所以这里用环境里的实据 ✓。
+ * **判据是"有没有人在跑测试"** ✓（vitest 自己设 `VITEST` ✓）⇒⇒
+ * **不是入口探测** ✓ ⇒⇒ 入口探测在别的运行器上可能变成**静默什么都不做** ✓
+ * ⇒⇒ 那比不做更糟 ✓（绿的假象 ✓）⇒⇒ 所以这里用环境里的实据 ✓。
  */
 const underTest = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
 if (!underTest) {

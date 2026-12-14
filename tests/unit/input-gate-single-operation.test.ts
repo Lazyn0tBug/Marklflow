@@ -8,7 +8,7 @@ import {
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
 
 /**
- * **输入门限** ✓ ⇒⇒ 纯规则 ⇒⇒ 单测即可 ⇒⇒ ⇒④（总体设计 §4.3.1、`INV-SYNC-16`、`INV-SYNC-7`）
+ * **输入门限** ✓ ⇒⇒ 纯规则 ⇒⇒ 单测即可 ⇒⇒⇒④（总体设计 §4.3.1、`INV-SYNC-16`、`INV-SYNC-7`）
  */
 
 it('按着键时来了指针，判为冲突，之后不再受理，直到 resume', () => {
@@ -48,19 +48,19 @@ it('合成期间来了滚轮或点击大纲，都是冲突', () => {
 
 it('合成结束后键盘这一路不残留：输入法吞掉的键没有配对的抬起', () => {
   const gate = createInputGate();
-  // **合成开始** ⇒⇒ 键盘这一路在进行 ⇒⇒ ⇒④
+  // **合成开始** ⇒⇒ 键盘这一路在进行 ⇒⇒⇒④
   expect(gate.accept({kind: 'composition-start', view: 'editor'})).toBe('accepted');
   /**
-   * **合成期按下的键** ⇒⇒ 输入法吞掉了抬起 ⇒⇒ 不进"按着的键" ⇒⇒ ⇒④
+   * **合成期按下的键** ⇒⇒ 输入法吞掉了抬起 ⇒⇒ 不进"按着的键" ⇒⇒⇒④
    *
-   * **为什么** ⇒⇒ 留下来 ⇒⇒ 合成结束后键盘这一路一直被占着 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 下一个键被判成第二台设备 ⇒⇒ 用户在正常打字时被弹窗打断 ⇒⇒ ⇒④
+   * **为什么** ⇒⇒ 留下来 ⇒⇒ 合成结束后键盘这一路一直被占着 ⇒⇒⇒④
+   * ⇒⇒ 下一个键被判成第二台设备 ⇒⇒ 用户在正常打字时被弹窗打断 ⇒⇒⇒④
    */
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA', repeat: false})).toBe(
     'accepted',
   );
   expect(gate.accept({kind: 'composition-end'})).toBe('accepted');
-  // **合成结束后按另一个键** ⇒⇒ 不判冲突 ⇒⇒ ⇒④
+  // **合成结束后按另一个键** ⇒⇒ 不判冲突 ⇒⇒⇒④
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyB', repeat: false})).toBe(
     'accepted',
   );
@@ -77,7 +77,7 @@ it('同一个操作：同一个键的自动重复、合成期间的按键，都�
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA', repeat: false})).toBe(
     'accepted',
   );
-  // **同一个键的自动重复 ⇒⇒ 同一个操作** ⇒⇒ ⇒④
+  // **同一个键的自动重复 ⇒⇒ 同一个操作** ⇒⇒⇒④
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA', repeat: true})).toBe(
     'accepted',
   );
@@ -85,7 +85,7 @@ it('同一个操作：同一个键的自动重复、合成期间的按键，都�
     'accepted',
   );
   expect(gate.accept({kind: 'composition-start', view: 'editor'})).toBe('accepted');
-  // **合成期间的按键 ⇒⇒ 还是那一台** ⇒⇒ ⇒④
+  // **合成期间的按键 ⇒⇒ 还是那一台** ⇒⇒⇒④
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyB', repeat: false})).toBe(
     'accepted',
   );
@@ -93,9 +93,9 @@ it('同一个操作：同一个键的自动重复、合成期间的按键，都�
 });
 
 /**
- * **键盘规则**（总体设计 §4.3.1「两个普通键同时按着是两个操作」、`INV-SYNC-16`）⇒⇒ ⇒④
+ * **键盘规则**（总体设计 §4.3.1「两个普通键同时按着是两个操作」、`INV-SYNC-16`）⇒⇒⇒④
  * ⇒⇒ 滚键放行 ⇒⇒ 规则 1：按着的键已自动重复、又按下另一个 ⇒⇒ 冲突 ⇒⇒
- * 规则 2：别的键按着时这个键发出自动重复 ⇒⇒ 冲突 ⇒⇒ 组合键放行 ⇒⇒ ⇒④
+ * 规则 2：别的键按着时这个键发出自动重复 ⇒⇒ 冲突 ⇒⇒ 组合键放行 ⇒⇒⇒④
  */
 it('滚键放行：B 按着、D 按下、B 抬起、D 抬起', () => {
   const gate = createInputGate();
@@ -265,7 +265,7 @@ it('窗口失去焦点后，滚轮串也作废', () => {
   const gate = createInputGate(() => clock);
   gate.accept({kind: 'wheel', view: 'preview'});
   gate.accept({kind: 'blur'});
-  // **串已经作废 ⇒⇒ 这一下是新的一串 ⇒⇒ 与键盘不冲突** ⇒⇒ ⇒④
+  // **串已经作废 ⇒⇒ 这一下是新的一串 ⇒⇒ 与键盘不冲突** ⇒⇒⇒④
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA', repeat: false})).toBe(
     'accepted',
   );
@@ -360,7 +360,7 @@ it('同一串里的后续滚轮不冲突，落在别的视图也一样，并把�
   clock += 16;
   expect(gate.accept({kind: 'wheel', view: 'editor'})).toBe('accepted');
   expect(gate.interrupted()).toBe(false);
-  // **同一串的下一圈落在哪一栏 ⇒⇒ 输入视图就跟着走到那一栏** ⇒⇒ ⇒④
+  // **同一串的下一圈落在哪一栏 ⇒⇒ 输入视图就跟着走到那一栏** ⇒⇒⇒④
   expect(gate.inputView()).toBe('editor');
 });
 
@@ -394,7 +394,7 @@ it('平台标明的惯性滚轮不算输入：不冲突、不改输入视图', (
   expect(gate.interrupted()).toBe(false);
   expect(gate.inputView()).toBe('editor');
   /**
-   * **惯性不是输入 ⇒⇒ 没有开始滚轮串** ⇒⇒ 这一下用户滚轮是新的一串 ⇒⇒ 与按着的键冲突 ⇒⇒ ⇒④
+   * **惯性不是输入 ⇒⇒ 没有开始滚轮串** ⇒⇒ 这一下用户滚轮是新的一串 ⇒⇒ 与按着的键冲突 ⇒⇒⇒④
    */
   expect(gate.accept({kind: 'wheel', view: 'preview'})).toBe('conflict');
 });
@@ -406,7 +406,7 @@ it('平台标明的惯性滚轮不延续滚轮串：串仍按用户滚轮那一�
   clock += 16;
   expect(gate.accept({kind: 'wheel', view: 'preview', momentum: true})).toBe('accepted');
   /**
-   * **从用户滚轮那一下算起已经超过 100ms** ⇒⇒ 串早就结束了 ⇒⇒ 惯性没有把它续上 ⇒⇒ 按键不冲突 ⇒⇒ ⇒④
+   * **从用户滚轮那一下算起已经超过 100ms** ⇒⇒ 串早就结束了 ⇒⇒ 惯性没有把它续上 ⇒⇒ 按键不冲突 ⇒⇒⇒④
    */
   clock += WHEEL_STREAM_GAP_MS;
   expect(gate.accept({kind: 'key-down', view: 'editor', code: 'KeyA', repeat: false})).toBe(

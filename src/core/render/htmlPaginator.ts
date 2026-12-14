@@ -14,12 +14,12 @@ export interface PaginatedDocument {
 export type HtmlLayoutInput = Pick<ExportHtmlArtifact, 'html' | 'presentation'>;
 
 /**
- * **屏外分页舞台的样式** ⇒⇒ 宽度是这张纸 ⇒⇒ 与打印宿主同一份 ⇒⇒ ⇒④
+ * **屏外分页舞台的样式** ⇒⇒ 宽度是这张纸 ⇒⇒ 与打印宿主同一份 ⇒⇒⇒④
  *
- * **为什么提出来** ⇒⇒ "同一张纸两处"要能**被核** ⇒⇒ 提出来才能被单测对照 ⇒⇒ ⇒④
- * ⇒⇒ 舞台与打印宿主都取 `paperCssSize` ⇒⇒ 构造上就不会漂 ⇒⇒ ⇒④
+ * **为什么提出来** ⇒⇒ "同一张纸两处"要能**被核** ⇒⇒ 提出来才能被单测对照 ⇒⇒⇒④
+ * ⇒⇒ 舞台与打印宿主都取 `paperCssSize` ⇒⇒ 构造上就不会漂 ⇒⇒⇒④
  *
- * **为什么写毫米** ⇒⇒ 换算交给浏览器 ⇒⇒ 应用不自己按 96dpi 换 ⇒⇒ ⇒④
+ * **为什么写毫米** ⇒⇒ 换算交给浏览器 ⇒⇒ 应用不自己按 96dpi 换 ⇒⇒⇒④
  */
 export function paginationStageStyle(size: PaperSize): string {
   const paper = paperCssSize(size);
@@ -68,9 +68,9 @@ export function paginatePreparedContent(
       // 若把 presentation.css 也塞进分页样式，同一批规则会在导出 CSS 里出现两遍，
       // 而第二遍经 Paged.js 转换后缺 @container，层叠上反盖掉容器查询（两栏不塌成单栏）。
       /**
-       * **分页不需要那条 `.no-print` 规则** ⇒⇒ 生成时不产出 ⇒⇒ 不改写样式表 ⇒⇒ ⇒④
+       * **分页不需要那条 `.no-print` 规则** ⇒⇒ 生成时不产出 ⇒⇒ 不改写样式表 ⇒⇒⇒④
        *
-       * **为什么** ⇒⇒ 以前是解析样式表再把那条规则删掉 ⇒⇒ 改写 ⇒⇒ 多一套规则 ⇒⇒ ⇒④
+       * **为什么** ⇒⇒ 以前是解析样式表再把那条规则删掉 ⇒⇒ 改写 ⇒⇒ 多一套规则 ⇒⇒⇒④
        */
       const paginationCss =
         pageCss(input.presentation.page.margins, input.presentation.page.size, {

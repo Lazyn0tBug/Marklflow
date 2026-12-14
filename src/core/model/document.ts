@@ -31,8 +31,8 @@ export interface ThemeSpec {
 /**
  * **这个文件按哪种载荷读进来** ✓（设计 §3.3 ✓、§6.1 ✓）。
  *
- * **一处定义** ✓ ⇒ ⇒ 写回那一份字节按它选 ✓ ⇒ ⇒ 纯模块与平台层用同一份 ✓。
- * **只有两种** ✓ ⇒ ⇒ 写回的内容随它而异 ✓ ⇒ ⇒ 没有第三种"不知道" ✓。
+ * **一处定义** ✓ ⇒⇒ 写回那一份字节按它选 ✓ ⇒⇒ 纯模块与平台层用同一份 ✓。
+ * **只有两种** ✓ ⇒⇒ 写回的内容随它而异 ✓ ⇒⇒ 没有第三种"不知道" ✓。
  */
 export type SourceFormat = 'markdown' | 'editable-html';
 
@@ -46,10 +46,10 @@ export interface DocumentAsset {
 }
 
 /**
- * **图片导出的默认编码质量** ✓ ⇒⇒ 与 `ravif` 的默认值一致 ✓ ⇒⇒ ⇒⇒
+ * **图片导出的默认编码质量** ✓ ⇒⇒ 与 `ravif` 的默认值一致 ✓ ⇒⇒
  *
  * **定义在 `documentSchema.ts`** ✓ ⇒⇒ 那边的常量在本模块初始化时就要用 ✓ ⇒⇒
- * ⇒⇒ 放在这里会与 `documentSchema.ts` 互引成环 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 放在这里会与 `documentSchema.ts` 互引成环 ✓ ⇒⇒
  */
 export {IMAGE_QUALITY_DEFAULT};
 

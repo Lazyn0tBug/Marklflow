@@ -7,10 +7,10 @@ import {artifactGaps, pendingRequirements} from '../../scripts/check-export-arti
 /**
  * **产物契约的三方对账** ✓ ⇒⇒
  *
- * **三方** ⇒⇒ 契约那份 ✓、前端那份（`EXPORT_FORMATS` ✓）、实现给用户的那份（`exportFile` ✓）⇒⇒ ⇒④
- * ⇒⇒ 第四方是原生侧那份（`check-export-artifacts.ts` 对账 ✓）⇒⇒ ⇒④
+ * **三方** ⇒⇒ 契约那份 ✓、前端那份（`EXPORT_FORMATS` ✓）、实现给用户的那份（`exportFile` ✓）⇒⇒⇒④
+ * ⇒⇒ 第四方是原生侧那份（`check-export-artifacts.ts` 对账 ✓）⇒⇒⇒④
  *
- * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §5（U1 ✓）⇒⇒ ⇒④
+ * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §5（U1 ✓）⇒⇒⇒④
  */
 
 describe('产物契约', () => {
@@ -30,14 +30,14 @@ describe('产物契约', () => {
 
   it('每条要求要么有强制点，要么写明是哪个单元来做', () => {
     for (const requirement of contract.requirements) {
-      // **"还没强制"是可选的** ⇒⇒ 全部都强制了的时候那份 JSON 里就没有这个键 ⇒⇒ ⇒④
+      // **"还没强制"是可选的** ⇒⇒ 全部都强制了的时候那份 JSON 里就没有这个键 ⇒⇒⇒④
       const pending =
         (requirement as {pending?: readonly {where: string; unit: string}[]}).pending ?? [];
       expect(requirement.checkedBy.length > 0 || pending.length > 0, requirement.id).toBe(true);
       for (const entry of pending) expect(entry.unit, requirement.id).toMatch(/^U\d+$/);
     }
     for (const artifact of contract.artifacts) {
-      // **"还没有要求"是可选的** ⇒⇒ 全都有要求时那份 JSON 里就没有这个键 ⇒⇒ ⇒④
+      // **"还没有要求"是可选的** ⇒⇒ 全都有要求时那份 JSON 里就没有这个键 ⇒⇒⇒④
       const pending = (artifact as {requirementsPendingIn?: string}).requirementsPendingIn;
       if (artifact.requirements.length === 0) expect(pending, artifact.id).toMatch(/^U\d+$/);
     }
@@ -125,12 +125,12 @@ describe('对账脚本自己', () => {
 
   it('把还没强制的那些列出来，已强制的不再出现', () => {
     const lines = pendingRequirements(contract).join('\n');
-    // **已强制的不许还挂在"还没强制"里** ✓ ⇒⇒ 那是过期的账 ⇒⇒ ⇒④
+    // **已强制的不许还挂在"还没强制"里** ✓ ⇒⇒ 那是过期的账 ⇒⇒⇒④
     expect(lines).not.toContain('INV-ART-AVIF-1');
     expect(lines).not.toContain('INV-ART-AVIF-2');
     expect(lines).not.toContain('INV-ART-PDF-1');
-    // **每个产物都有要求了** ⇒⇒ "还没强制"清空 ⇒⇒ ⇒④
-    // ⇒⇒ ⇒④ （要新加要求时，那一条会带着单元号回到这里 ⇒⇒ ⇒④）
+    // **每个产物都有要求了** ⇒⇒ "还没强制"清空 ⇒⇒⇒④
+    // ⇒⇒⇒④ （要新加要求时，那一条会带着单元号回到这里 ⇒⇒⇒④）
     for (const artifact of contract.artifacts)
       expect(artifact.requirements.length, artifact.id).toBeGreaterThan(0);
   });

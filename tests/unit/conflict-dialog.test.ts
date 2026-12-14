@@ -7,7 +7,7 @@ import {CONFLICT_TEXTS} from '../../src/application/messages';
 /**
  * 冲突那三个选择 ✓（设计 §8.6 ✓）。
  *
- * **走对话框不走通知** ✓ ⇒ ⇒ 它要用户**做决定** ✓ ⇒ ⇒ 决定留在原地 ✓。
+ * **走对话框不走通知** ✓ ⇒⇒ 它要用户**做决定** ✓ ⇒⇒ 决定留在原地 ✓。
  */
 
 let host: HTMLDivElement;
@@ -35,8 +35,8 @@ const render = () => {
 };
 
 /**
- * **对话框走的是共用的外壳** ✓ ⇒ ⇒ 外壳把它挂在 body 上 ✓ ⇒ ⇒ ⇒④
- * ⇒ ⇒ 因此这些断言**在文档里找** ✓ ⇒ ⇒ 找的是同一个东西 ✓ ⇒ ⇒ ⇒④
+ * **对话框走的是共用的外壳** ✓ ⇒⇒ 外壳把它挂在 body 上 ✓ ⇒⇒⇒④
+ * ⇒⇒ 因此这些断言**在文档里找** ✓ ⇒⇒ 找的是同一个东西 ✓ ⇒⇒⇒④
  */
 const button = (text: string) =>
   [...document.querySelectorAll('button')].find((node) => node.textContent?.includes(text))!;
@@ -46,15 +46,15 @@ it('是对话框，不是通知', () => {
   const dialog = document.querySelector('[role="dialog"]');
   expect(dialog).toBeTruthy();
   expect(dialog?.getAttribute('aria-modal')).toBe('true');
-  // **说清是哪一份** ✓ ⇒ ⇒ 用户知道自己在决定哪一件事 ✓。
+  // **说清是哪一份** ✓ ⇒⇒ 用户知道自己在决定哪一件事 ✓。
   expect(document.body.textContent).toContain('报告.md');
 });
 
 it('三个选择各说清它做什么', () => {
   render();
-  // **覆盖 / 重载 / 取消** ✓ ⇒ ⇒ 三个答案各落到一项写回结果上 ✓（§6.5 ✓）。
+  // **覆盖 / 重载 / 取消** ✓ ⇒⇒ 三个答案各落到一项写回结果上 ✓（§6.5 ✓）。
   expect(button(CONFLICT_TEXTS.overwrite).textContent).toContain(CONFLICT_TEXTS.overwriteHint);
-  // **重载要写清本地改动不保留** ✓ ⇒ ⇒ 用户点之前就知道会失去什么 ✓（§6.5 ✓）。
+  // **重载要写清本地改动不保留** ✓ ⇒⇒ 用户点之前就知道会失去什么 ✓（§6.5 ✓）。
   expect(button(CONFLICT_TEXTS.reload).textContent).toContain(CONFLICT_TEXTS.reloadHint);
   expect(button(CONFLICT_TEXTS.reload).textContent).toContain('本地改动不保留');
   expect(button(CONFLICT_TEXTS.cancel).textContent).toContain(CONFLICT_TEXTS.cancelHint);

@@ -9,7 +9,7 @@ async function review(page: Page) {
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
-  // **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
+  // **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒⇒④
   await expect(page.getByRole('checkbox', {name: '接受图片静态化及语义重排'})).toBeVisible();
 }
 test('keeps the accepted HTML through export even when the source changes', async ({
@@ -19,7 +19,7 @@ test('keeps the accepted HTML through export even when the source changes', asyn
   await expect(page.getByRole('region', {name: 'DOCX 兼容性提示'})).toContainText('1 个公式');
   await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
   const download = page.waitForEvent('download');
-  // **点击那一刻的快照就是导出的那一份** ⇒⇒ 点完再改源文 ⇒⇒ 产物不跟着变 ⇒⇒ ⇒④
+  // **点击那一刻的快照就是导出的那一份** ⇒⇒ 点完再改源文 ⇒⇒ 产物不跟着变 ⇒⇒⇒④
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await page.evaluate(() => {
     const editor = document.querySelector('textarea')!;
@@ -70,7 +70,7 @@ test('source bundles remain available when formula and diagram rendering cannot 
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'error');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^Markdown 源/}).check();
-  // **打包资源** ⇒ ⇒ 勾上组内的那个开关 ⇒ ⇒ ⇒⇒
+  // **打包资源** ⇒⇒ 勾上组内的那个开关 ⇒⇒
   await page.getByLabel('连图片与资源一起打包', {exact: false}).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();

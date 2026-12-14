@@ -10,8 +10,8 @@ installWindowCapture();
 
 createRoot(document.getElementById('root')!, {
   // 被边界接住的错误 ⇒ **由边界报** ✓（它知道"起不来"还是"这一部分" ✓）
-  // ⇒ ⇒ 这里什么都不做 ✓ ⇒ ⇒ React 默认的那句控制台输出也就不响了 ✓
-  // ⇒ ⇒ 控制台里只有消息端口那一份 ✓（原始文本只在一处 ✓）。
+  // ⇒⇒ 这里什么都不做 ✓ ⇒⇒ React 默认的那句控制台输出也就不响了 ✓
+  // ⇒⇒ 控制台里只有消息端口那一份 ✓（原始文本只在一处 ✓）。
   onCaughtError: () => {},
   // 没有边界接住的 ⇒ 整个工作台起不来 ⇒ 这里报 ✓。
   onUncaughtError: (error, info) => {

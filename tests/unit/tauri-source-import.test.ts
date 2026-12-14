@@ -4,9 +4,9 @@ import type {NativeSelection} from '../../src/core/platform/tauri/files';
 import {createNewDocument} from '../../src/core/storage/storage';
 
 /**
- * 桌面端那一半 ✓：**读与释放都走授权** ✓ ⇒ ⇒ 路径不出原生侧 ✓。
+ * 桌面端那一半 ✓：**读与释放都走授权** ✓ ⇒⇒ 路径不出原生侧 ✓。
  *
- * **"是不是已经绑在某个文档上"由应用侧答** ✓ ⇒ ⇒ 这里只转发 ✓ ⇒ ⇒ 绑定只有一处 ✓。
+ * **"是不是已经绑在某个文档上"由应用侧答** ✓ ⇒⇒ 这里只转发 ✓ ⇒⇒ 绑定只有一处 ✓。
  */
 
 const native = vi.hoisted(() => ({
@@ -79,9 +79,9 @@ it('reads through the grant and releases the grant it did not adopt', async () =
   const result = await importer.run([selection]);
   expect(result.status === 'completed' && result.items[0]?.status).toBe('opened');
   expect(opened).toHaveLength(1);
-  // **读走授权** ✓ ⇒ ⇒ 前端只把不透明的 key 给原生侧 ✓。
+  // **读走授权** ✓ ⇒⇒ 前端只把不透明的 key 给原生侧 ✓。
   expect(native.invoke).toHaveBeenNthCalledWith(1, 'read_native_text', {key: selection.key});
-  // **打开成功的那一项不释放** ✓ ⇒ ⇒ 那个授权是绑定的命脉 ✓（M4-5 ✓）。
+  // **打开成功的那一项不释放** ✓ ⇒⇒ 那个授权是绑定的命脉 ✓（M4-5 ✓）。
   expect(native.invoke).toHaveBeenCalledTimes(1);
 });
 
@@ -98,10 +98,10 @@ it('focuses the bound document and releases the selection it did not adopt', asy
   const result = await importer.run([selection]);
   expect(result.status === 'completed' && result.items[0]?.status).toBe('focused');
   expect(result.status === 'completed' && result.items[0]?.documentId).toBe('bound-doc');
-  // **不读、不开** ✓ ⇒ ⇒ 没有覆盖草稿 ✓（M4-4 ✓）。
+  // **不读、不开** ✓ ⇒⇒ 没有覆盖草稿 ✓（M4-4 ✓）。
   expect(opened).toHaveLength(0);
   expect(native.invoke).not.toHaveBeenCalledWith('read_native_text', expect.anything());
-  // **这一项的授权用不上** ✓ ⇒ ⇒ 释放 ✓。
+  // **这一项的授权用不上** ✓ ⇒⇒ 释放 ✓。
   expect(native.invoke).toHaveBeenCalledWith('release_native_file', {key: selection.key});
 });
 
@@ -112,7 +112,7 @@ it('reports the file as changed instead of overwriting the draft', async () => {
     async () => ({status: 'opened'}),
   );
   const result = await importer.run([selection]);
-  // **变了就是变了** ✓ ⇒ ⇒ 交给用户决定 ✓ ⇒ ⇒ 不静默覆盖 ✓（M4-9 ✓）。
+  // **变了就是变了** ✓ ⇒⇒ 交给用户决定 ✓ ⇒⇒ 不静默覆盖 ✓（M4-9 ✓）。
   expect(result.status === 'completed' && result.items[0]?.status).toBe('changed');
   expect(native.invoke).toHaveBeenCalledWith('release_native_file', {key: selection.key});
 });
@@ -124,12 +124,12 @@ it('releases the grant of an item it could not read', async () => {
   }));
   const result = await importer.run([selection]);
   expect(result.status === 'completed' && result.items[0]?.status).toBe('failed');
-  // **失败项不建绑定** ✓ ⇒ ⇒ 它的授权要释放 ✓（M4-5 ✓）。
+  // **失败项不建绑定** ✓ ⇒⇒ 它的授权要释放 ✓（M4-5 ✓）。
   expect(native.invoke).toHaveBeenCalledWith('release_native_file', {key: selection.key});
 });
 
 it('reads an editable HTML file through the payload path, not as Markdown', async () => {
-  // **可编辑 HTML 的载荷** ✓ ⇒ ⇒ 那条路径走载荷 ✓ ⇒ ⇒ 不按 Markdown 导入 ✓（M4-2 ✓）。
+  // **可编辑 HTML 的载荷** ✓ ⇒⇒ 那条路径走载荷 ✓ ⇒⇒ 不按 Markdown 导入 ✓（M4-2 ✓）。
   const payload = createNewDocument('可编辑.html');
   const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
   native.invoke.mockResolvedValueOnce(
@@ -144,7 +144,7 @@ it('reads an editable HTML file through the payload path, not as Markdown', asyn
 });
 
 it('gives two different native files with the same name and content two documents', async () => {
-  // **来源不同就是不同的文件** ✓ ⇒ ⇒ 同名同内容也不合并 ✓ ⇒ ⇒ 两个文件两个文档 ✓（§5.1 ✓）。
+  // **来源不同就是不同的文件** ✓ ⇒⇒ 同名同内容也不合并 ✓ ⇒⇒ 两个文件两个文档 ✓（§5.1 ✓）。
   native.invoke.mockResolvedValue('# 同样的内容\n');
   const opened: string[] = [];
   const importer = createNativeSourceImport(
@@ -165,12 +165,12 @@ it('gives two different native files with the same name and content two document
     'opened',
   ]);
   expect(opened).toHaveLength(2);
-  // **两个文档** ✓ ⇒ ⇒ 归属按文件引用 ✓ ⇒ ⇒ 键里不看内容摘要 ✓（§5.3 ✓）。
+  // **两个文档** ✓ ⇒⇒ 归属按文件引用 ✓ ⇒⇒ 键里不看内容摘要 ✓（§5.3 ✓）。
   expect(opened[0]).not.toBe(opened[1]);
 });
 
 it('gives the same native file one document', async () => {
-  // **同一个文件恒对应同一份内容** ✓ ⇒ ⇒ 再次打开不新建 ✓（§5.3 ✓）。
+  // **同一个文件恒对应同一份内容** ✓ ⇒⇒ 再次打开不新建 ✓（§5.3 ✓）。
   native.invoke.mockResolvedValue('# 同样的内容\n');
   const opened: string[] = [];
   const importer = createNativeSourceImport(

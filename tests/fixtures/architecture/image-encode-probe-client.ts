@@ -2,22 +2,22 @@ import {encodeAvif} from '../../../src/core/platform/web/imageExport';
 import {AvifUnsupportedError} from '../../../src/core/model/exportErrors';
 
 /**
- * **编码层的探针** ✓ ⇒⇒ 在**真浏览器**里量真实现 ✓ ⇒⇒ ⇒④
+ * **编码层的探针** ✓ ⇒⇒ 在**真浏览器**里量真实现 ✓ ⇒⇒⇒④
  *
- * **为什么要有这一页** ⇒⇒ 编码层要一张**真画布** ⇒⇒ jsdom 没有画布 ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ 而"浏览器能不能编 AVIF"这件事**本身**就是环境事实 ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ 只能在真浏览器里量 ⇒⇒ ⇒④
+ * **为什么要有这一页** ⇒⇒ 编码层要一张**真画布** ⇒⇒ jsdom 没有画布 ⇒⇒⇒④
+ * ⇒⇒⇒④ 而"浏览器能不能编 AVIF"这件事**本身**就是环境事实 ⇒⇒⇒④
+ * ⇒⇒⇒④ 只能在真浏览器里量 ⇒⇒⇒④
  *
- * **量什么** ⇒⇒ 浏览器给回的类型 ✓、字节是不是 AVIF ✓、字节是不是 PNG ✓ ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ 编成了 ⇒⇒ 把字节解回图片 ⇒⇒ 看颜色对不对 ⇒⇒ ⇒④
+ * **量什么** ⇒⇒ 浏览器给回的类型 ✓、字节是不是 AVIF ✓、字节是不是 PNG ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ 编成了 ⇒⇒ 把字节解回图片 ⇒⇒ 看颜色对不对 ⇒⇒⇒④
  *
- * **样本** ⇒⇒ 8×8 的 rgb(12,34,56) ⇒⇒ 与 Rust 侧那份用例**同一个颜色** ⇒⇒ ⇒④
- * ⇒⇒ ⇒④（`INV-TEST-3`：同一份样本贯穿各层 ✓）⇒⇒ ⇒④
+ * **样本** ⇒⇒ 8×8 的 rgb(12,34,56) ⇒⇒ 与 Rust 侧那份用例**同一个颜色** ⇒⇒⇒④
+ * ⇒⇒⇒④（`INV-TEST-3`：同一份样本贯穿各层 ✓）⇒⇒⇒④
  */
 
 const output = document.querySelector('[data-state]');
 
-/** **那一小块的颜色** ✓ ⇒⇒ 与 Rust 侧那份用例同色 ✓ ⇒⇒ ⇒④ */
+/** **那一小块的颜色** ✓ ⇒⇒ 与 Rust 侧那份用例同色 ✓ ⇒⇒⇒④ */
 const COLOUR = [12, 34, 56] as const;
 
 function paint(canvas: HTMLCanvasElement): void {
@@ -27,7 +27,7 @@ function paint(canvas: HTMLCanvasElement): void {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
-/** **是不是 PNG** ⇒⇒ 那八个魔数字节 ✓ ⇒⇒ ⇒④ */
+/** **是不是 PNG** ⇒⇒ 那八个魔数字节 ✓ ⇒⇒⇒④ */
 function isPngBytes(value: Uint8Array): boolean {
   return (
     value[0] === 0x89 &&
@@ -41,13 +41,13 @@ function isPngBytes(value: Uint8Array): boolean {
   );
 }
 
-/** **第 4–8 字节是不是 ftyp** ⇒⇒ 且前 64 字节里有 avif 品牌 ✓ ⇒⇒ ⇒④ */
+/** **第 4–8 字节是不是 ftyp** ⇒⇒ 且前 64 字节里有 avif 品牌 ✓ ⇒⇒⇒④ */
 function isAvifBytes(value: Uint8Array): boolean {
   const text = new TextDecoder().decode(value.subarray(0, 64));
   return text.slice(4, 8) === 'ftyp' && text.includes('avif');
 }
 
-/** **把字节解回图片** ⇒⇒ 看颜色对不对 ⇒⇒ ⇒④ */
+/** **把字节解回图片** ⇒⇒ 看颜色对不对 ⇒⇒⇒④ */
 async function decodedColour(bytes: Uint8Array): Promise<number[] | null> {
   try {
     const bitmap = await createImageBitmap(new Blob([bytes as BlobPart]));
@@ -71,7 +71,7 @@ void (async () => {
     canvas.height = 8;
     paint(canvas);
     const report: Record<string, unknown> = {
-      // **浏览器自己说的类型** ✓ ⇒⇒ 它说 PNG 就是编不出来 ✓ ⇒⇒ ⇒④
+      // **浏览器自己说的类型** ✓ ⇒⇒ 它说 PNG 就是编不出来 ✓ ⇒⇒⇒④
       claimedType: 'unknown',
       bytesLength: 0,
       isAvifBytes: false,
@@ -97,7 +97,7 @@ void (async () => {
         colour[2] === COLOUR[2];
       report.outcome = 'encoded';
     } catch (error) {
-      // **编不出来** ⇒⇒ 报出**是哪一种错** ⇒⇒ 端到端据此判"明说"还是"闷掉" ✓ ⇒⇒ ⇒④
+      // **编不出来** ⇒⇒ 报出**是哪一种错** ⇒⇒ 端到端据此判"明说"还是"闷掉" ✓ ⇒⇒⇒④
       report.outcome = 'refused';
       report.errorName = error instanceof AvifUnsupportedError ? 'AvifUnsupportedError' : 'other';
       report.errorMessage = String(error);

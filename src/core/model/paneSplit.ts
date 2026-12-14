@@ -3,7 +3,7 @@
 /**
  * 面板几何 ✓：**宿主给的值** ✓。
  *
- * 纯模块不读 DOM ✓ ⇒ ⇒ 也不自带一份常量 ✓ ⇒ ⇒ 取值只有一个出处（CSS 的 token）✓（原则 1.4 ✓）。
+ * 纯模块不读 DOM ✓ ⇒⇒ 也不自带一份常量 ✓ ⇒⇒ 取值只有一个出处（CSS 的 token）✓（原则 1.4 ✓）。
  */
 export interface PaneGeometry {
   /** 面板最小宽度（px，已解析）✓。 */
@@ -11,10 +11,10 @@ export interface PaneGeometry {
   /** 分隔条宽度（px，已解析）✓。 */
   splitHandleWidth: number;
   /**
-   * **两栏并排的下限**（px）✓ ⇒ ⇒ 窄屏阈值 ✓。
+   * **两栏并排的下限**（px）✓ ⇒⇒ 窄屏阈值 ✓。
    *
-   * **为什么单独一个数** ⇒ ⇒ 它是 `calc(两个面板的下限 + 分隔条)` ⇒ ⇒ 交给浏览器算 ⇒⇒ ⇒④
-   * ⇒ ⇒ 应用里不再自己乘 2 再加 ⇒⇒ ⇒④
+   * **为什么单独一个数** ⇒⇒ 它是 `calc(两个面板的下限 + 分隔条)` ⇒⇒ 交给浏览器算 ⇒⇒⇒④
+   * ⇒⇒ 应用里不再自己乘 2 再加 ⇒⇒⇒④
    */
   narrowThreshold: number;
 }
@@ -25,7 +25,7 @@ export function splitBounds(
 ): {minimum: number; maximum: number; available: number} {
   const {minimumPaneWidth, splitHandleWidth} = geometry;
   /**
-   * **下限 1** ✓ ⇒ ⇒ 几何还没读到（宿主给的是 0）时也不会 0/0 ⇒ ⇒ 比值不是 NaN ✓。
+   * **下限 1** ✓ ⇒⇒ 几何还没读到（宿主给的是 0）时也不会 0/0 ⇒⇒ 比值不是 NaN ✓。
    *
    * 正常几何时这个下限不起作用 ✓（两个面板的最小宽度已经远大于它 ✓）。
    */

@@ -3,16 +3,16 @@ import {it, expect, vi, afterEach} from 'vitest';
 import {overflowingPages, pageOverflow} from '../../src/components/preview/pageOverflow';
 
 /**
- * **页内溢出** ✓ ⇒⇒ 逐页量 ⇒⇒ ⇒④
+ * **页内溢出** ✓ ⇒⇒ 逐页量 ⇒⇒⇒④
  *
- * **判据** ⇒⇒ 子节点相对内容区伸出了多少 ⇒⇒ 不猜规则 ⇒⇒ ⇒④
+ * **判据** ⇒⇒ 子节点相对内容区伸出了多少 ⇒⇒ 不猜规则 ⇒⇒⇒④
  */
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** **造一个内容区** ⇒⇒ 它的盒子与子节点的盒子都由测试给 ⇒⇒ ⇒④ */
+/** **造一个内容区** ⇒⇒ 它的盒子与子节点的盒子都由测试给 ⇒⇒⇒④ */
 function content(children: Array<{top: number; bottom: number; left: number; right: number}>) {
   const box = document.createElement('div');
   box.className = 'pagedjs_page_content';

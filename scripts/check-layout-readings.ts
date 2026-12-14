@@ -3,26 +3,26 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 /**
- * **上层不许自己量版面** ⇒⇒ 结构检查 ⇒⇒ ⇒④（测量层 §6 L4，`INV-WB-10`）
+ * **上层不许自己量版面** ⇒⇒ 结构检查 ⇒⇒⇒④（测量层 §6 L4，`INV-WB-10`）
  *
- * **为什么要有这道门** ⇒⇒ 版面读数归测量层一处 ⇒⇒ 上层只经端口拿 ⇒⇒ ⇒④
- * ⇒⇒ 上层一旦自己读盒子、读滚动、读尺寸 ⇒⇒ 测量层换来源（M3 的结论）时，那一处不会跟着换 ⇒⇒ ⇒④
- * ⇒⇒ 那一处就是下一份"两个家" ⇒⇒ ⇒④
+ * **为什么要有这道门** ⇒⇒ 版面读数归测量层一处 ⇒⇒ 上层只经端口拿 ⇒⇒⇒④
+ * ⇒⇒ 上层一旦自己读盒子、读滚动、读尺寸 ⇒⇒ 测量层换来源（M3 的结论）时，那一处不会跟着换 ⇒⇒⇒④
+ * ⇒⇒ 那一处就是下一份"两个家" ⇒⇒⇒④
  *
- * **管哪里** ⇒⇒ 应用壳 `src/App.tsx` ⇒⇒ 应用层 `src/application/` ⇒⇒ 工作台的 hook `src/presentation/workbench/` ⇒⇒ ⇒④
+ * **管哪里** ⇒⇒ 应用壳 `src/App.tsx` ⇒⇒ 应用层 `src/application/` ⇒⇒ 工作台的 hook `src/presentation/workbench/` ⇒⇒⇒④
  * ⇒⇒ 组件给**自己的**浮层定位（`ExportTargetStrip`、`WorkbenchToolbar`、`ResizablePanes`）不是版面读数 ⇒⇒
- * 它们不在这几处 ⇒⇒ 将来若进来，逐条登记例外 ⇒⇒ ⇒④
+ * 它们不在这几处 ⇒⇒ 将来若进来，逐条登记例外 ⇒⇒⇒④
  *
- * **不许什么** ⇒⇒ 两张名单 ⇒⇒ ⇒④
- * ⇒⇒ **DOM 的量法与写法（方法）** ⇒⇒ 怎么写都不许：调用、取引用、写成字符串 ⇒⇒ 读盒子、读计算样式、写滚动位置、按坐标找元素 ⇒⇒ ⇒④
- * ⇒⇒ **DOM 的版面属性** ⇒⇒ 读、写、解构、`el['…']` 都不许 ⇒⇒ 只有后面跟着括号的调用形放过 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **为什么调用形可以放过** ⇒⇒ 这些名字在 DOM 里只是属性、从来不被调用 ⇒⇒ 写成 `x.scrollTop()` 的只能是端口的方法 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **这条放过要成立，端口就不许与 DOM 方法同名** ⇒⇒ 否则 `x.scrollTo()` 分不出是端口还是 DOM ⇒⇒
- * 单测从 `readings.ts` 取端口的方法名逐个核 ⇒⇒ ⇒④
- * ⇒⇒ **注释不算** ⇒⇒ 文档里写到这些名字是在讲道理，不是在量 ⇒⇒ ⇒④
- * ⇒⇒ **按名字查有上限** ⇒⇒ 拼出来的名字（`el['scroll' + 'Top']`）、经别名传进来的函数查不到 ⇒⇒ 名单补的是"自然会写出来的" ⇒⇒ 其余靠审查 ⇒⇒ ⇒④
+ * **不许什么** ⇒⇒ 两张名单 ⇒⇒⇒④
+ * ⇒⇒ **DOM 的量法与写法（方法）** ⇒⇒ 怎么写都不许：调用、取引用、写成字符串 ⇒⇒ 读盒子、读计算样式、写滚动位置、按坐标找元素 ⇒⇒⇒④
+ * ⇒⇒ **DOM 的版面属性** ⇒⇒ 读、写、解构、`el['…']` 都不许 ⇒⇒ 只有后面跟着括号的调用形放过 ⇒⇒⇒④
+ * ⇒⇒ **为什么调用形可以放过** ⇒⇒ 这些名字在 DOM 里只是属性、从来不被调用 ⇒⇒ 写成 `x.scrollTop()` 的只能是端口的方法 ⇒⇒⇒④
+ * ⇒⇒ **这条放过要成立，端口就不许与 DOM 方法同名** ⇒⇒ 否则 `x.scrollTo()` 分不出是端口还是 DOM ⇒⇒
+ * 单测从 `readings.ts` 取端口的方法名逐个核 ⇒⇒⇒④
+ * ⇒⇒ **注释不算** ⇒⇒ 文档里写到这些名字是在讲道理，不是在量 ⇒⇒⇒④
+ * ⇒⇒ **按名字查有上限** ⇒⇒ 拼出来的名字（`el['scroll' + 'Top']`）、经别名传进来的函数查不到 ⇒⇒ 名单补的是"自然会写出来的" ⇒⇒ 其余靠审查 ⇒⇒⇒④
  *
- * **不归它管** ⇒⇒ JS 里的 CSS 知识（`check-css-knowledge.ts`）⇒⇒ 纯模块碰不碰 DOM（`check-module-boundaries.ts`）⇒⇒ ⇒④
+ * **不归它管** ⇒⇒ JS 里的 CSS 知识（`check-css-knowledge.ts`）⇒⇒ 纯模块碰不碰 DOM（`check-module-boundaries.ts`）⇒⇒⇒④
  */
 
 const governed = (path: string) =>
@@ -106,7 +106,7 @@ const rules: ReadonlyArray<{pattern: RegExp; why: string}> = [
 ];
 
 /**
- * **例外** ⇒⇒ 逐条登记 ⇒⇒ 每条都写着为什么 ⇒⇒ 打开时为空 ⇒⇒ ⇒④
+ * **例外** ⇒⇒ 逐条登记 ⇒⇒ 每条都写着为什么 ⇒⇒ 打开时为空 ⇒⇒⇒④
  */
 export const layoutReadingExceptions: ReadonlyArray<{file: string; why: string}> = [];
 
@@ -121,17 +121,17 @@ function code(source: string): string {
 }
 
 /**
- * **查一个文件** ⇒⇒ 不在管辖范围或已登记例外的返回空 ⇒⇒ 否则每条违规一行（行号 ＋ 为什么）⇒⇒ ⇒④
+ * **查一个文件** ⇒⇒ 不在管辖范围或已登记例外的返回空 ⇒⇒ 否则每条违规一行（行号 ＋ 为什么）⇒⇒⇒④
  */
 /**
- * **App 的形状** ✓ ⇒⇒ 状态与 ref 各有名字、有归属 ⇒⇒ ⇒④
+ * **App 的形状** ✓ ⇒⇒ 状态与 ref 各有名字、有归属 ⇒⇒⇒④
  *
  * **为什么要有这道门** ⇒⇒ "App 的 useState 只存界面局部"、""不持有业务 ref" ⇒⇒
- * ⇒⇒ 那两条不写成可检查的形式，就只是一句愿望 ⇒⇒ ⇒④（工作台模型 §14.3 ✓）
+ * ⇒⇒ 那两条不写成可检查的形式，就只是一句愿望 ⇒⇒⇒④（工作台模型 §14.3 ✓）
  *
- * **名单只住在脚本里** ⇒⇒ 文档那一份是抄给人看的 ⇒⇒ 抄本会烂 ⇒⇒ ⇒④
+ * **名单只住在脚本里** ⇒⇒ 文档那一份是抄给人看的 ⇒⇒ 抄本会烂 ⇒⇒⇒④
  *
- * **不许什么** ⇒⇒ 两张名单 ⇒⇒ 多一个名字就红 ⇒⇒ ⇒④
+ * **不许什么** ⇒⇒ 两张名单 ⇒⇒ 多一个名字就红 ⇒⇒⇒④
  */
 export const appStateNames: readonly string[] = [
   'actionError',
@@ -143,12 +143,12 @@ export const appStateNames: readonly string[] = [
 ];
 
 /**
- * **App 允许留着的 ref** ✓ ⇒⇒ 两类：协作对象与视图把手 ⇒⇒ ⇒④
+ * **App 允许留着的 ref** ✓ ⇒⇒ 两类：协作对象与视图把手 ⇒⇒⇒④
  *
- * **每一类都写着为什么** ⇒⇒ 新增一个 ref 要说清它属于哪一类 ⇒⇒ ⇒④
+ * **每一类都写着为什么** ⇒⇒ 新增一个 ref 要说清它属于哪一类 ⇒⇒⇒④
  */
 export const appRefNames: readonly string[] = [
-  // **协作对象** ⇒⇒ 装配出来的、不含界面状态的那种 ⇒⇒ ⇒④
+  // **协作对象** ⇒⇒ 装配出来的、不含界面状态的那种 ⇒⇒⇒④
   // 命令层 ⇒⇒ 编排出 App 之后住那里（工作台模型 §15）
   'commands',
   'contexts',
@@ -162,7 +162,7 @@ export const appRefNames: readonly string[] = [
   'sourceBytes',
   'workbench',
   'writeBack',
-  // **视图把手** ⇒⇒ DOM 节点与预览读数 ⇒⇒ ⇒④
+  // **视图把手** ⇒⇒ DOM 节点与预览读数 ⇒⇒⇒④
   'editorHandleRef',
   'editorTextareaRef',
   'exportButtonRef',
@@ -172,7 +172,7 @@ export const appRefNames: readonly string[] = [
 ];
 
 /**
- * **查 App 的形状** ✓ ⇒⇒ 状态与 ref 的名字都要在名单里 ⇒⇒ ⇒④
+ * **查 App 的形状** ✓ ⇒⇒ 状态与 ref 的名字都要在名单里 ⇒⇒⇒④
  */
 export function checkAppShape(path: string, source: string): string[] {
   if (path.replaceAll('\\', '/') !== 'src/App.tsx') return [];

@@ -8,7 +8,7 @@ import {CONFLICT_TEXTS} from '../../src/application/messages';
 /**
  * 冲突那一次提问 ✓（设计 §8.6 ✓）。
  *
- * **问的那一方持有它** ✓ ⇒ ⇒ 上下文里不留"待用户决定" ✓。
+ * **问的那一方持有它** ✓ ⇒⇒ 上下文里不留"待用户决定" ✓。
  */
 
 it('问一次，答一次，那道题就收走', async () => {
@@ -26,13 +26,13 @@ it('问一次，答一次，那道题就收走', async () => {
     await act(async () => {
       root.render(createElement(Probe));
     });
-    // **问出去** ✓ ⇒ ⇒ 那道题就在那儿了 ✓。
+    // **问出去** ✓ ⇒⇒ 那道题就在那儿了 ✓。
     let answer: Promise<string> | undefined;
     await act(async () => {
       answer = prompt!.ask(request) as Promise<string>;
     });
     expect(prompt!.request).toEqual(request);
-    // **答了** ✓ ⇒ ⇒ 那道题收走 ✓ ⇒ ⇒ 用户看到的就是这一次冲突 ✓。
+    // **答了** ✓ ⇒⇒ 那道题收走 ✓ ⇒⇒ 用户看到的就是这一次冲突 ✓。
     await act(async () => {
       prompt!.answer('reload');
     });
@@ -69,7 +69,7 @@ it('对话框接到提示器上，点了就落到那个答案上', async () => {
     await act(async () => {
       answer = prompt!.ask(request) as Promise<string>;
     });
-    // **对话框走的是共用的外壳** ✓ ⇒ ⇒ 外壳把它挂在 body 上 ✓ ⇒ ⇒ ⇒④
+    // **对话框走的是共用的外壳** ✓ ⇒⇒ 外壳把它挂在 body 上 ✓ ⇒⇒⇒④
     expect(document.querySelector('[role="dialog"]')).toBeTruthy();
     const cancel = [...document.querySelectorAll('button')].find((node) =>
       node.textContent?.includes(CONFLICT_TEXTS.cancel),
@@ -78,7 +78,7 @@ it('对话框接到提示器上，点了就落到那个答案上', async () => {
       cancel.click();
     });
     expect(await answer!).toBe('cancel');
-    // **答完对话框就走了** ✓ ⇒ ⇒ **不留一道没答的题** ✓。
+    // **答完对话框就走了** ✓ ⇒⇒ **不留一道没答的题** ✓。
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());

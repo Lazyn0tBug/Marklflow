@@ -17,7 +17,7 @@ it('keeps a bounded single-line trace of the last events', () => {
   expect(trace).toContain('run-started docx');
   expect(trace).toContain('review-opened 2');
   expect(trace).toContain('review-answered refused');
-  // **单行** ✓ ⇒ ⇒ 日志基座的"每条记录一行"仍然成立 ✓。
+  // **单行** ✓ ⇒⇒ 日志基座的"每条记录一行"仍然成立 ✓。
   expect(trace).not.toContain('\n');
   expect(trace.split(' | ')).toHaveLength(3);
 });

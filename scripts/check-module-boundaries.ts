@@ -15,24 +15,24 @@ const htmlFormats = new Set([
 const taskRoot = 'src/application/tasks/';
 const exportRoot = 'src/application/exports/';
 const syncRoot = 'src/application/sync/';
-// **输入门限** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只与用户交互、不与组件交互 ⇒⇒ 与同步层互不引用 ⇒⇒ ⇒⇒（总体设计 §4.3.1 ✓）
+// **输入门限** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只与用户交互、不与组件交互 ⇒⇒ 与同步层互不引用 ⇒⇒（总体设计 §4.3.1 ✓）
 const inputRoot = 'src/application/input/';
-// **共享的封闭词表** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 导出层可以用它 ✓ ⇒⇒ ⇒⇒
-// **目标路径没有扩展名** ✓ ⇒⇒ 比较时不带 `.ts` ✓ ⇒⇒ ⇒⇒
+// **共享的封闭词表** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 导出层可以用它 ✓ ⇒⇒
+// **目标路径没有扩展名** ✓ ⇒⇒ 比较时不带 `.ts` ✓ ⇒⇒
 const categoryRoot = 'src/application/messagecategories';
 const sessionRoot = 'src/application/sessions/';
 const workspaceRoot = 'src/application/workspace/';
-// **工作台容器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管状态与转换、不引 React、不碰 DOM ✓ ⇒⇒ ⇒④
+// **工作台容器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管状态与转换、不引 React、不碰 DOM ✓ ⇒⇒⇒④
 const workbenchRoot = 'src/application/workbench/';
-// **流程运行器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管编排、不碰 DOM、不引 React ✓ ⇒⇒ ⇒④（工作台模型 §11 ✓）
+// **流程运行器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管编排、不碰 DOM、不引 React ✓ ⇒⇒⇒④（工作台模型 §11 ✓）
 const flowRoot = 'src/application/flows/';
-// **草稿落盘器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管排队与落盘、不碰 DOM、不引 React ✓ ⇒⇒ ⇒④（工作台模型 §13.1 ✓）
+// **草稿落盘器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管排队与落盘、不碰 DOM、不引 React ✓ ⇒⇒⇒④（工作台模型 §13.1 ✓）
 const draftRoot = 'src/application/drafts/';
 /**
- * **命令层** ✓ ⇒⇒ 纯的 ⇒⇒ 命令 ＝ 入口 ＋ 步骤 ⇒⇒ 编排出 App 之后住这里 ⇒⇒ ⇒④（工作台模型 §15.1，`INV-WB-19`）
+ * **命令层** ✓ ⇒⇒ 纯的 ⇒⇒ 命令 ＝ 入口 ＋ 步骤 ⇒⇒ 编排出 App 之后住这里 ⇒⇒⇒④（工作台模型 §15.1，`INV-WB-19`）
  *
  * **它可以引的比别的纯层多** ⇒⇒ 流程正文要同时用服务、会话、容器、落盘器、命令盒入口、文案 ⇒⇒
- * 所以它在应用层的最上面 ⇒⇒ **只有 App 引它** ⇒⇒ 反向一条都不许 ⇒⇒ ⇒④
+ * 所以它在应用层的最上面 ⇒⇒ **只有 App 引它** ⇒⇒ 反向一条都不许 ⇒⇒⇒④
  */
 const commandRoot = 'src/application/commands/';
 const commandImports = [
@@ -45,14 +45,14 @@ const commandImports = [
   exportRoot,
 ];
 const commandModules = ['src/application/messages', categoryRoot, 'src/application/notices'];
-// **测量层的上半** ⇒⇒ 纯的 ⇒⇒ 版面读数的端口类型与"谁在定" ⇒⇒ 同步层的端口类型出自这里 ⇒⇒ ⇒④（测量层 §5）
+// **测量层的上半** ⇒⇒ 纯的 ⇒⇒ 版面读数的端口类型与"谁在定" ⇒⇒ 同步层的端口类型出自这里 ⇒⇒⇒④（测量层 §5）
 const layoutRoot = 'src/application/layout/';
-/** 平台层：端口住在这儿 ✓ ⇒ ⇒ 它的 console 是**出口本身** ✓ ⇒ ⇒ 规则不管它 ✓。 */
+/** 平台层：端口住在这儿 ✓ ⇒⇒ 它的 console 是**出口本身** ✓ ⇒⇒ 规则不管它 ✓。 */
 const platformLayerRoot = 'src/core/platform/';
 const cacheRoot = 'src/application/previewcache/';
 /**
- * **契约是数据，不是层** ✓ ⇒ ⇒ 纯模块可以读 `docs/contracts/*.json` ✓
- * ⇒ ⇒ 两端读的是同一份事实 ✓ ⇒ ⇒ 某一层不必再抄一份 ✓ ⇒ ⇒ 抄的那份才是漂移的来源 ✓。
+ * **契约是数据，不是层** ✓ ⇒⇒ 纯模块可以读 `docs/contracts/*.json` ✓
+ * ⇒⇒ 两端读的是同一份事实 ✓ ⇒⇒ 某一层不必再抄一份 ✓ ⇒⇒ 抄的那份才是漂移的来源 ✓。
  */
 const contractRoot = 'docs/contracts/';
 function isContract(target: string) {
@@ -119,7 +119,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
   });
   const htmlFormat = htmlFormats.has(path);
   function dependency(name: string, typeOnly = false) {
-    // **只有 App 引命令层** ⇒⇒ 别的层引它 ⇒⇒ 层次就倒了 ⇒⇒ ⇒④（`INV-WB-19`）
+    // **只有 App 引命令层** ⇒⇒ 别的层引它 ⇒⇒ 层次就倒了 ⇒⇒⇒④（`INV-WB-19`）
     if (
       name.startsWith('.') &&
       !commandPure &&
@@ -181,20 +181,20 @@ export function checkModuleSource(file: string, source: string, root = process.c
         ) &&
         !(exportPure && (target.startsWith(exportRoot) || target === categoryRoot)) &&
         !(taskPure && target.startsWith(taskRoot)) &&
-        // **同一纯层内可以互引** ⇒⇒ 与 task/export/session 同形 ⇒⇒ 跨层仍走白名单 ⇒⇒ ⇒④
+        // **同一纯层内可以互引** ⇒⇒ 与 task/export/session 同形 ⇒⇒ 跨层仍走白名单 ⇒⇒⇒④
         !(inputPure && target.startsWith(inputRoot)) &&
-        // **工作台容器那一层也可以** ⇒⇒ 状态与机制都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
+        // **工作台容器那一层也可以** ⇒⇒ 状态与机制都在那儿 ⇒⇒ 同形 ⇒⇒⇒④
         !(workbenchPure && target.startsWith(workbenchRoot)) &&
-        // **流程运行器那一层也可以** ⇒⇒ 编排与端口都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
+        // **流程运行器那一层也可以** ⇒⇒ 编排与端口都在那儿 ⇒⇒ 同形 ⇒⇒⇒④
         !(flowPure && target.startsWith(flowRoot)) &&
-        // **草稿落盘器那一层也可以** ⇒⇒ 主人与端口都在那儿 ⇒⇒ 同形 ⇒⇒ ⇒④
+        // **草稿落盘器那一层也可以** ⇒⇒ 主人与端口都在那儿 ⇒⇒ 同形 ⇒⇒⇒④
         !(draftPure && target.startsWith(draftRoot)) &&
-        // **命令层** ⇒⇒ 白名单比别的纯层宽 ⇒⇒ 但平台层、React、组件、展示层仍不许 ⇒⇒ ⇒④
+        // **命令层** ⇒⇒ 白名单比别的纯层宽 ⇒⇒ 但平台层、React、组件、展示层仍不许 ⇒⇒⇒④
         !(
           commandPure &&
           (commandImports.some((p) => target.startsWith(p)) || commandModules.includes(target))
         ) &&
-        // **测量层同层可互引；同步层可引测量层**（端口类型的唯一出处）⇒⇒ 反向不行 ⇒⇒ ⇒④
+        // **测量层同层可互引；同步层可引测量层**（端口类型的唯一出处）⇒⇒ 反向不行 ⇒⇒⇒④
         !((layoutPure || syncPure) && target.startsWith(layoutRoot))
       )
         failures.push('pure module cannot import ' + name);
@@ -290,7 +290,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
         !dataKey
       )
         failures.push('browser/core cannot use host global ' + String(node.name));
-      // **平台层之外**都不直连 console / log_event ⇒ ⇒ 一律走消息端口 ✓（设计 §3.4 ✓）。
+      // **平台层之外**都不直连 console / log_event ⇒⇒ 一律走消息端口 ✓（设计 §3.4 ✓）。
       // 按 AST 判定 ⇒ 注释与字符串里的同名字样不算 ✓。
       if (
         !platformLayer &&

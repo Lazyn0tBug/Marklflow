@@ -6,5 +6,5 @@
     "red": [255, 0, 0],
     "size": [32, 32]
   },
-  "note": "同一份样本 ⇒⇒ 层用例（捕获层 / 组装层）与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒ ⇒④"
+  "note": "同一份样本 ⇒⇒ 层用例（捕获层 / 组装层）与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒⇒④"
 }

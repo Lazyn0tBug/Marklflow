@@ -49,7 +49,7 @@ it('reports the failure and tells the user about it', async () => {
 it('keeps a surface failure on its own surface', async () => {
   const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
   await reportFailure({category: 'preview-unavailable', detail: '预览起不来'});
-  // 预览那块自己显示 ⇒ ⇒ 不进通知面 ✓（设计 §2.1 ✓）。
+  // 预览那块自己显示 ⇒⇒ 不进通知面 ✓（设计 §2.1 ✓）。
   expect(noticeStore.list()).toHaveLength(0);
   await vi.waitFor(() => expect(spy).toHaveBeenCalledOnce());
   spy.mockRestore();
@@ -78,10 +78,10 @@ it('carries the locator to the log, so the log says where it happened', async ()
     category: 'rejection',
     source: 'TypeError@http://tauri.localhost/assets/index.js:1234',
   });
-  // **定位串进了载荷** ✓ ⇒ ⇒ 原生那条日志因此能指出是哪儿 ✓ ⇒ ⇒ 不用开控制台 ✓。
+  // **定位串进了载荷** ✓ ⇒⇒ 原生那条日志因此能指出是哪儿 ✓ ⇒⇒ 不用开控制台 ✓。
   //
   // **这一跳以前是断的** ✓：捕获器算出了定位串 ✓，原生侧也会写它 ✓，
-  // 但**中间那个失败出口没转发** ✓ ⇒ ⇒ 两端的测试都绿 ✓ ⇒ ⇒ 日志里啥也没有 ✓。
+  // 但**中间那个失败出口没转发** ✓ ⇒⇒ 两端的测试都绿 ✓ ⇒⇒ 日志里啥也没有 ✓。
   await vi.waitFor(() =>
     expect(native.invoke.mock.calls.some(([command]) => command === 'log_event')).toBe(true),
   );
@@ -90,7 +90,7 @@ it('carries the locator to the log, so the log says where it happened', async ()
   );
   expect(payload).toContain('source');
   expect(payload).toContain('index.js:1234');
-  // **原文仍然不进载荷** ✓ ⇒ ⇒ 用户数据不落日志 ✓（基座 §5.2 ✓）。
+  // **原文仍然不进载荷** ✓ ⇒⇒ 用户数据不落日志 ✓（基座 §5.2 ✓）。
   expect(payload).not.toContain('detail');
 });
 
@@ -100,9 +100,9 @@ it('carries the call correlation but never the command name', async () => {
     category: 'export-failed',
     callId: 'export-1',
   });
-  // **关联 id 在载荷里** ✓ ⇒ ⇒ 原生侧按它把失败落在**同一个 span** 里 ✓ ⇒ ⇒ ⇒⇒
-  // ⇒ ⇒ **命令名不在载荷里** ✓ ⇒ ⇒ 命令名若不在允许清单里 ⇒⇒ **整条载荷被拒收** ⇒⇒
-  // ⇒ ⇒ 那条失败就彻底没了 ⇒⇒ ⇒⇒
+  // **关联 id 在载荷里** ✓ ⇒⇒ 原生侧按它把失败落在**同一个 span** 里 ✓ ⇒⇒
+  // ⇒⇒ **命令名不在载荷里** ✓ ⇒⇒ 命令名若不在允许清单里 ⇒⇒ **整条载荷被拒收** ⇒⇒
+  // ⇒⇒ 那条失败就彻底没了 ⇒⇒
   await vi.waitFor(() =>
     expect(native.invoke.mock.calls.some(([command]) => command === 'log_event')).toBe(true),
   );
@@ -119,7 +119,7 @@ it('puts the locator in the browser console line as well', async () => {
     category: 'rejection',
     source: 'TypeError@http://localhost:1420/index.js:1234',
   });
-  // 控制台那一句与日志那一条**对得上** ✓ ⇒ ⇒ 找出处不用两处对 ✓。
+  // 控制台那一句与日志那一条**对得上** ✓ ⇒⇒ 找出处不用两处对 ✓。
   await vi.waitFor(() => expect(spy).toHaveBeenCalled());
   expect(spy.mock.calls[0]?.[4]).toBe('TypeError@http://localhost:1420/index.js:1234');
   spy.mockRestore();
@@ -144,10 +144,10 @@ it('fills in the locator when the caller did not give one', async () => {
     const payload = String(
       native.invoke.mock.calls.find(([command]) => command === 'log_event')?.[1]?.payload,
     );
-    // **定位串自动补上了** ✓ ⇒ ⇒ 日志能指出是哪儿 ✓ ⇒ ⇒ 不用每个调用点手写 ✓ ⇒ ⇒
+    // **定位串自动补上了** ✓ ⇒⇒ 日志能指出是哪儿 ✓ ⇒⇒ 不用每个调用点手写 ✓ ⇒⇒
     // 也就不会"漏填一个就没有定位" ✓。
     expect(payload).toContain('source');
-    // **落在调用它的那一处** ✓ ⇒ ⇒ 不是失败出口自己 ✓。
+    // **落在调用它的那一处** ✓ ⇒⇒ 不是失败出口自己 ✓。
     expect(payload).toContain('failures.test.ts');
     expect(payload).not.toContain('platform/failures.ts');
   } finally {

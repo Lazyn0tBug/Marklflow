@@ -53,16 +53,16 @@ function Sample() {
   const [item, setItem] = useState<{id: number; mode: Mode; auto: boolean} | null>(null);
   const [exits, setExits] = useState<number[]>([]);
   const [hides, setHides] = useState(0);
-  /** **一批结果** ⇒⇒ 主人是这里 ⇒⇒ 正在退场也在这儿 ⇒⇒ ⇒④ */
+  /** **一批结果** ⇒⇒ 主人是这里 ⇒⇒ 正在退场也在这儿 ⇒⇒⇒④ */
   const [batch, setBatch] = useState<{id: number; failed: boolean; leaving: boolean} | null>(null);
 
   /**
-   * **探针** ⇒⇒ 把"那一批"与通知列表挂到 window 上 ⇒⇒ 探针在那一刻问它 ⇒⇒ ⇒④
+   * **探针** ⇒⇒ 把"那一批"与通知列表挂到 window 上 ⇒⇒ 探针在那一刻问它 ⇒⇒⇒④
    *
-   * **它要回答什么** ⇒⇒ 那一批是被**退场**收走的、还是被 React 直接**摘了** ⇒⇒ ⇒④
-   * ⇒⇒ 两种情况在断言里长得一样（都是"不在 DOM 里"）⇒⇒ ⇒④
+   * **它要回答什么** ⇒⇒ 那一批是被**退场**收走的、还是被 React 直接**摘了** ⇒⇒⇒④
+   * ⇒⇒ 两种情况在断言里长得一样（都是"不在 DOM 里"）⇒⇒⇒④
    *
-   * **它只在 `?probe=1` 时装上** ⇒⇒ 平时夹具与产品一样干净 ⇒⇒ 不改时序 ⇒⇒ ⇒④
+   * **它只在 `?probe=1` 时装上** ⇒⇒ 平时夹具与产品一样干净 ⇒⇒ 不改时序 ⇒⇒⇒④
    */
   useEffect(() => {
     if (!location.search.includes('probe=1')) return;
@@ -80,9 +80,9 @@ function Sample() {
   }, [batch, exits, hides]);
 
   /**
-   * **探针** ⇒⇒ 谁把哪一条结果摘了、摘的时候它带着什么标志 ⇒⇒ ⇒④
+   * **探针** ⇒⇒ 谁把哪一条结果摘了、摘的时候它带着什么标志 ⇒⇒⇒④
    *
-   * **退场收走的带 `leaving=true`** ⇒⇒ **直接摘的没有** ⇒⇒ 两者一眼可分 ⇒⇒ ⇒④
+   * **退场收走的带 `leaving=true`** ⇒⇒ **直接摘的没有** ⇒⇒ 两者一眼可分 ⇒⇒⇒④
    */
   useEffect(() => {
     if (!location.search.includes('probe=1')) return;

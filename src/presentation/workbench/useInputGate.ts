@@ -4,22 +4,22 @@ import {viewOf} from '../../application/input/viewOf';
 import {toKeyDown, toPointerDown, toWheel} from '../../application/input/toGateInput';
 
 /**
- * **输入门限的接线** ✓ ⇒⇒ 浏览器事件 → 门限 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
+ * **输入门限的接线** ✓ ⇒⇒ 浏览器事件 → 门限 ⇒⇒⇒④（总体设计 §4.3.1 ✓）
  *
- * **为什么在展示层** ✓ ⇒⇒ 它是 React 的生命周期 ⇒⇒ 应用层的子目录都是纯模块 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 门限本身在 `application/input/` ⇒⇒ 纯的、可单测的 ⇒⇒ ⇒④
+ * **为什么在展示层** ✓ ⇒⇒ 它是 React 的生命周期 ⇒⇒ 应用层的子目录都是纯模块 ⇒⇒⇒④
+ * ⇒⇒ 门限本身在 `application/input/` ⇒⇒ 纯的、可单测的 ⇒⇒⇒④
  *
- * **规则在纯模块里** ✓ ⇒⇒ 落点归哪一栏（`viewOf`）⇒⇒ 事件字段怎么读（`toGateInput`）⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 这一层只做副作用：挂监听、问 DOM、把结果交给门限 ⇒⇒ ⇒④
+ * **规则在纯模块里** ✓ ⇒⇒ 落点归哪一栏（`viewOf`）⇒⇒ 事件字段怎么读（`toGateInput`）⇒⇒⇒④
+ * ⇒⇒ 这一层只做副作用：挂监听、问 DOM、把结果交给门限 ⇒⇒⇒④
  */
 export interface InputGateController {
-  /** **冲突了 ⇒⇒ 打断读者** ✓ ⇒⇒ ⇒④ */
+  /** **冲突了 ⇒⇒ 打断读者** ✓ ⇒⇒⇒④ */
   readonly interrupted: boolean;
-  /** **当前是哪一栏的输入** ✓ ⇒⇒ 位置同步只认这个视图上的视口变化 ⇒⇒ ⇒④ */
+  /** **当前是哪一栏的输入** ✓ ⇒⇒ 位置同步只认这个视图上的视口变化 ⇒⇒⇒④ */
   readonly inputView: () => GateView | null;
-  /** **放置写到了输入视图 ⇒⇒ 清空它** ✓ ⇒⇒ 放置不成为同步的源 ⇒⇒ ⇒④ */
+  /** **放置写到了输入视图 ⇒⇒ 清空它** ✓ ⇒⇒ 放置不成为同步的源 ⇒⇒⇒④ */
   readonly clearInputView: () => void;
-  /** **读者处理完了 ⇒⇒ 门限恢复** ✓ ⇒⇒ ⇒④ */
+  /** **读者处理完了 ⇒⇒ 门限恢复** ✓ ⇒⇒⇒④ */
   readonly resume: () => void;
 }
 
@@ -28,7 +28,7 @@ export function useInputGate(): InputGateController {
   const [interrupted, setInterrupted] = useState(false);
 
   useEffect(() => {
-    /** **落点在哪一栏** ✓ ⇒⇒ 问 DOM 的事在这一层 ⇒⇒ ⇒④ */
+    /** **落点在哪一栏** ✓ ⇒⇒ 问 DOM 的事在这一层 ⇒⇒⇒④ */
     const viewOfTarget = (target: EventTarget | null): GateView => {
       const element = target instanceof Element ? target : null;
       return viewOf({
@@ -70,7 +70,7 @@ export function useInputGate(): InputGateController {
     };
     const onWheel = (event: WheelEvent) => {
       /**
-       * **平台标明的惯性** ⇒⇒ macOS 的 WKWebView 不给这个字段 ⇒⇒ 读不到就不填 ⇒⇒ ⇒④
+       * **平台标明的惯性** ⇒⇒ macOS 的 WKWebView 不给这个字段 ⇒⇒ 读不到就不填 ⇒⇒⇒④
        */
       const momentum = (event as WheelEvent & {momentum?: boolean}).momentum;
       interrupt(gate.accept(toWheel(viewOfTarget(event.target), {momentum})));

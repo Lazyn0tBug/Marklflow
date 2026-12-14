@@ -8,8 +8,8 @@ import {test, expect} from './fixtures';
  * - 用例仍然通过 ⇒ 有意触发错误的用例不会被误伤（P-7 ✓）。
  *
  * **同一个信号，两个消费者** ✓：测试侧读浏览器的 `pageerror` ✓，
- * 应用侧读同一个事件的另一个出口（`window.onerror` ✓）⇒ ⇒
- * 控制台里那条 `[message] unhandled` 就是应用自己报的 ✓ ⇒ ⇒ 捕获点装上了 ✓。
+ * 应用侧读同一个事件的另一个出口（`window.onerror` ✓）⇒⇒
+ * 控制台里那条 `[message] unhandled` 就是应用自己报的 ✓ ⇒⇒ 捕获点装上了 ✓。
  */
 test('records the page errors without failing the test', async ({page, pageErrors}) => {
   const reported: string[] = [];
@@ -34,7 +34,7 @@ test('records the page errors without failing the test', async ({page, pageError
 /**
  * 通知面：**多条并存 · 可关闭** ✓（P-9 ✓）。
  *
- * 两个抛出点 ⇒ 两个来源 ⇒ ⇒ 两条通知 ⇒ ⇒ 后一条不盖掉前一条 ✓ ⇒ ⇒ 各自可关 ✓。
+ * 两个抛出点 ⇒ 两个来源 ⇒⇒ 两条通知 ⇒⇒ 后一条不盖掉前一条 ✓ ⇒⇒ 各自可关 ✓。
  */
 test('keeps one notice per problem and lets each one be closed', async ({page}) => {
   await page.goto('/');

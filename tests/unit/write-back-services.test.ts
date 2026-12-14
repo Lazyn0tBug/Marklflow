@@ -6,18 +6,18 @@ import {
 import type {DocumentRecord} from '../../src/core/model/document';
 
 /**
- * **写回族的装配**（工作台模型 §13.4；U14a 顺手更正的那一处）⇒⇒ 不起 App ⇒⇒ 端口都是假的 ⇒⇒ ⇒④
+ * **写回族的装配**（工作台模型 §13.4；U14a 顺手更正的那一处）⇒⇒ 不起 App ⇒⇒ 端口都是假的 ⇒⇒⇒④
  *
- * **它要回答什么** ⇒⇒ **选新目标时读的是哪一份文档** ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 装配只建一次** ⇒⇒ 端口闭包里若是首帧那个值 ⇒⇒ 永远是空的 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 而那份空的 ⇒⇒ 「跨目录问一句」那一条永远走不到** ⇒⇒ 桌面端另存为不问就换目录 ⇒⇒ ⇒④
+ * **它要回答什么** ⇒⇒ **选新目标时读的是哪一份文档** ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 装配只建一次** ⇒⇒ 端口闭包里若是首帧那个值 ⇒⇒ 永远是空的 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 而那份空的 ⇒⇒ 「跨目录问一句」那一条永远走不到** ⇒⇒ 桌面端另存为不问就换目录 ⇒⇒⇒④
  */
 
 const doc = (id: string) =>
   ({id, markdown: '# ' + id, meta: {title: id}, revision: 1}) as unknown as DocumentRecord;
 
 function setup(options: {sameDirectory?: boolean; confirm?: boolean} = {}) {
-  /** **当下的文档** ⇒⇒ 这一份会变 ⇒⇒ 装配只建一次 ⇒⇒ ⇒④ */
+  /** **当下的文档** ⇒⇒ 这一份会变 ⇒⇒ 装配只建一次 ⇒⇒⇒④ */
   let activeId: string | undefined = 'A';
   const asked: string[] = [];
   const confirmed: string[] = [];
@@ -57,9 +57,9 @@ function setup(options: {sameDirectory?: boolean; confirm?: boolean} = {}) {
   const ports: WriteBackPorts = {
     contexts: {
       read: (id: string) => contexts.get(id),
-      // **那个文件是不是已经开着** ⇒⇒ 没人开着新选的那个 ⇒⇒ ⇒④
+      // **那个文件是不是已经开着** ⇒⇒ 没人开着新选的那个 ⇒⇒⇒④
       documentFor: () => undefined,
-      // **写成功之后绑定** ⇒⇒ 这一份绑上那个文件 ⇒⇒ ⇒④
+      // **写成功之后绑定** ⇒⇒ 这一份绑上那个文件 ⇒⇒⇒④
       bindTo: () => {},
     } as never,
     diskPorts: () => diskPorts as never,
@@ -73,7 +73,7 @@ function setup(options: {sameDirectory?: boolean; confirm?: boolean} = {}) {
     sourceBytes: {bytesFor: async () => new Uint8Array([1])} as never,
     createDocument: (title) => doc(title),
     saveDocument: async () => {},
-    // **当下的文档** ⇒⇒ **调用时读** ⇒⇒ 不是装配那一刻的快照 ⇒⇒ ⇒④
+    // **当下的文档** ⇒⇒ **调用时读** ⇒⇒ 不是装配那一刻的快照 ⇒⇒⇒④
     currentDocumentId: () => activeId,
     suggestName: (title) => title + '.md',
   };
@@ -85,7 +85,7 @@ function setup(options: {sameDirectory?: boolean; confirm?: boolean} = {}) {
     written,
     released,
     diskPorts,
-    /** **切到另一份** ⇒⇒ 装配不动、端口读到的变了 ⇒⇒ ⇒④ */
+    /** **切到另一份** ⇒⇒ 装配不动、端口读到的变了 ⇒⇒⇒④ */
     switchTo: (id: string | undefined) => (activeId = id),
   };
 }
@@ -93,14 +93,14 @@ function setup(options: {sameDirectory?: boolean; confirm?: boolean} = {}) {
 describe('写回族的装配', () => {
   it('选新目标时读的是当下的文档 ⇒⇒ 不是装配那一刻的 ⇒⇒', async () => {
     const t = setup();
-    // **装配之后切了文档** ⇒⇒ ⇒④
+    // **装配之后切了文档** ⇒⇒⇒④
     t.switchTo('B');
     await t.services.saveTo.saveTo({
       document: doc('A'),
       bytes: new Uint8Array([1]),
       suggestedName: 'A.md',
     });
-    // **问的是 B 那一份的源文件** ⇒⇒ ⇒④
+    // **问的是 B 那一份的源文件** ⇒⇒⇒④
     expect(t.asked).toEqual(['handle-B']);
   });
 

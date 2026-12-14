@@ -4,7 +4,7 @@ import {isSaveShortcut} from '../../src/application/workspace/saveShortcut';
 /**
  * 那一个快捷键 ✓（设计 §6.3 ✓）。
  *
- * **`Ctrl/Cmd+S`** ✓ ⇒ ⇒ 两端同一个键 ✓ ⇒ ⇒ 别的键不管 ✓。
+ * **`Ctrl/Cmd+S`** ✓ ⇒⇒ 两端同一个键 ✓ ⇒⇒ 别的键不管 ✓。
  */
 
 it('Ctrl+S 与 Cmd+S 都是那一个键', () => {

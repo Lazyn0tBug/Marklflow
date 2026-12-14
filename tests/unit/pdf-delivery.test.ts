@@ -17,7 +17,7 @@ interface FakeWindow {
   focus: ReturnType<typeof vi.fn>;
   print: ReturnType<typeof vi.fn>;
   fire: (type: string) => void;
-  /** **`print()` 那一刻顶层文档的标题** ⇒⇒ 平台取名的就是它 ⇒⇒ ⇒④ */
+  /** **`print()` 那一刻顶层文档的标题** ⇒⇒ 平台取名的就是它 ⇒⇒⇒④ */
   titleAtPrint?: string;
 }
 function fakeWindow(): {
@@ -50,7 +50,7 @@ function fakeWindow(): {
   return {window, document: {defaultView: host, fonts: undefined, querySelectorAll: () => []}};
 }
 /** Drives one real delivery: the host is a real iframe, only its browsing context is replaced. */
-/** 产物名就是打印宿主该有的标题 ✓ ⇒⇒ 平台给这次打印起的名跟着它 ✓ ⇒⇒ ⇒④ */
+/** 产物名就是打印宿主该有的标题 ✓ ⇒⇒ 平台给这次打印起的名跟着它 ✓ ⇒⇒⇒④ */
 const artifact = {
   baseName: 'paged',
   name: 'paged.pdf',
@@ -98,10 +98,10 @@ it('keeps the print host inside the viewport so the browser can render it', () =
 
 it('INV-PAPER-2 gives the pagination stage and the print host the same sheet', () => {
   /**
-   * **同一张纸两处** ⇒⇒ 改了一处就漂 ⇒⇒ 而漂了没人知道 ⇒⇒ ⇒④
+   * **同一张纸两处** ⇒⇒ 改了一处就漂 ⇒⇒ 而漂了没人知道 ⇒⇒⇒④
    *
-   * **为什么这条要写** ⇒⇒ 设计 §6 L2 的证据写的是"端到端：A4 打印框与分页舞台同尺寸"⇒⇒ ⇒④
-   * ⇒⇒ 端到端核不到（舞台是屏外的、量完就删）⇒⇒ 那就在单测里把两侧钉在一起 ⇒⇒ ⇒④
+   * **为什么这条要写** ⇒⇒ 设计 §6 L2 的证据写的是"端到端：A4 打印框与分页舞台同尺寸"⇒⇒⇒④
+   * ⇒⇒ 端到端核不到（舞台是屏外的、量完就删）⇒⇒ 那就在单测里把两侧钉在一起 ⇒⇒⇒④
    */
   for (const size of ['A4', 'A3', 'B5'] as const) {
     const stage = paginationStageStyle(size);
@@ -111,7 +111,7 @@ it('INV-PAPER-2 gives the pagination stage and the print host the same sheet', (
     expect(frame).toContain('width:' + paper.width);
     expect(frame).toContain('height:' + paper.height);
   }
-  /** **舞台与打印宿主的宽度取自同一处** ⇒⇒ 构造上就不会漂 ⇒⇒ ⇒④ */
+  /** **舞台与打印宿主的宽度取自同一处** ⇒⇒ 构造上就不会漂 ⇒⇒⇒④ */
   expect(paginationStageStyle('A4')).toContain('width:' + paperCssSize('A4').width);
 });
 
@@ -122,8 +122,8 @@ it('prints only after the frozen document is ready', async () => {
 
 it('gives the print host the artifact name', async () => {
   /**
-   * **宿主的 `title` 属性是无障碍名** ⇒⇒ 它也带着产物的名字 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 保存窗口的名字是另一处给的（顶层标题 ⇒⇒ 见下一条）⇒⇒ ⇒④
+   * **宿主的 `title` 属性是无障碍名** ⇒⇒ 它也带着产物的名字 ⇒⇒⇒④
+   * ⇒⇒ 保存窗口的名字是另一处给的（顶层标题 ⇒⇒ 见下一条）⇒⇒⇒④
    */
   const {frame} = await deliver();
   expect(frame.title).toBe('paged');
@@ -132,10 +132,10 @@ it('gives the print host the artifact name', async () => {
 
 it('lends the artifact name to the top-level title while printing and returns it afterwards', async () => {
   /**
-   * **平台取的是顶层文档的标题** ⇒⇒ 不取被打印那一帧 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 所以 `print()` 那一刻顶层标题必须是产物名 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 平台是异步读的 ⇒⇒ 打印完还要保持 `TITLE_HOLD_DELAY` ⇒⇒ 之后换回原标题 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §1.4 ⇒⇒ ⇒④
+   * **平台取的是顶层文档的标题** ⇒⇒ 不取被打印那一帧 ⇒⇒⇒④
+   * ⇒⇒ 所以 `print()` 那一刻顶层标题必须是产物名 ⇒⇒⇒④
+   * ⇒⇒ 平台是异步读的 ⇒⇒ 打印完还要保持 `TITLE_HOLD_DELAY` ⇒⇒ 之后换回原标题 ⇒⇒⇒④
+   * ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §1.4 ⇒⇒⇒④
    */
   vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
   document.title = 'MarkFlow 墨流';
@@ -158,7 +158,7 @@ it('returns the top-level title at once when the page goes away', async () => {
 });
 
 it('never records a borrowed name as the original title', () => {
-  /** **连着借两次** ⇒⇒ 第二次记下的原标题必须是真的原标题 ⇒⇒ 不是第一次借来的名字 ⇒⇒ ⇒④ */
+  /** **连着借两次** ⇒⇒ 第二次记下的原标题必须是真的原标题 ⇒⇒ 不是第一次借来的名字 ⇒⇒⇒④ */
   document.title = 'MarkFlow 墨流';
   const first = borrowTopTitle('first');
   const second = borrowTopTitle('second');

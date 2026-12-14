@@ -47,7 +47,7 @@ it('reports the same problem only once', async () => {
 });
 
 it('reports a different problem at the same category', async () => {
-  // 同一个类别、不同的抛出点 ⇒ 各报各的 ✓ ⇒ ⇒ 一次崩两处不会只看见一处 ✓。
+  // 同一个类别、不同的抛出点 ⇒ 各报各的 ✓ ⇒⇒ 一次崩两处不会只看见一处 ✓。
   const {reports, sink} = fakeSink();
   const capture = new ErrorCapture(sink);
   await capture.report('render', new Error('崩了'), 'at Editor (Editor.tsx:1:1)');
@@ -103,14 +103,14 @@ it('the rejection source points at the place and keeps the message out', () => {
   error.stack =
     'TypeError: Cannot read properties of undefined\n    at saveTo (http://tauri.localhost/assets/index.js:1204:17)\n    at run (http://tauri.localhost/assets/index.js:900:5)';
   const source = rejectionSource(error);
-  // **指出是哪儿** ✓ ⇒ ⇒ **日志因此能定位** ✓ ⇒ ⇒ 不必再开控制台找那一行 ✓。
+  // **指出是哪儿** ✓ ⇒⇒ **日志因此能定位** ✓ ⇒⇒ 不必再开控制台找那一行 ✓。
   expect(source).toContain('TypeError');
   expect(source).toContain('index.js:1204');
-  // **不含空格** ✓ ⇒ ⇒ 日志里那一条始终是一行 ✓。
+  // **不含空格** ✓ ⇒⇒ 日志里那一条始终是一行 ✓。
   expect(source).not.toContain(' ');
-  // **原始 message 不在里面** ✓ ⇒ ⇒ **日志里不落用户数据** ✓（基座 §5.2 ✓）。
+  // **原始 message 不在里面** ✓ ⇒⇒ **日志里不落用户数据** ✓（基座 §5.2 ✓）。
   expect(source).not.toContain('Cannot read properties');
-  // **同一个抛出点每次都一样** ✓ ⇒ ⇒ 循环收敛成一条 ✓。
+  // **同一个抛出点每次都一样** ✓ ⇒⇒ 循环收敛成一条 ✓。
   expect(rejectionSource(error)).toBe(source);
 });
 
@@ -119,29 +119,29 @@ it('the rejection source leaves a user path out and still finds our own frame', 
   error.stack =
     'TypeError: Cannot read properties of undefined\n    at read (file:///C:/Users/someone/notes.md:12:5)\n    at saveTo (http://tauri.localhost/assets/index.js:1204:17)';
   const source = rejectionSource(error);
-  // **用户路径不进定位串** ✓ ⇒ ⇒ 日志里不落用户数据 ✓（基座 §5.2 ✓）。
-  // **这不是假设，是约束** ✓ ⇒ ⇒ 别的来源的帧一律不取 ✓。
+  // **用户路径不进定位串** ✓ ⇒⇒ 日志里不落用户数据 ✓（基座 §5.2 ✓）。
+  // **这不是假设，是约束** ✓ ⇒⇒ 别的来源的帧一律不取 ✓。
   expect(source).not.toContain('notes.md');
   expect(source).not.toContain('Users');
-  // **它仍然指出我们自己的代码** ✓ ⇒ ⇒ 定位串没白算 ✓。
+  // **它仍然指出我们自己的代码** ✓ ⇒⇒ 定位串没白算 ✓。
   expect(source).toContain('index.js:1204');
 });
 
 it('the rejection source says only the kind when no frame of ours is there', () => {
   const error = new TypeError('boom');
   error.stack = 'TypeError: boom\n    at read (file:///C:/Users/someone/notes.md:12:5)';
-  // **没有我们的帧就只说种类** ✓ ⇒ ⇒ 不拿用户路径凑数 ✓ ⇒ ⇒ 日志仍然说得清是哪种错 ✓。
+  // **没有我们的帧就只说种类** ✓ ⇒⇒ 不拿用户路径凑数 ✓ ⇒⇒ 日志仍然说得清是哪种错 ✓。
   expect(rejectionSource(error)).toBe('TypeError@no-frame');
 });
 
 it('the rejection source says what kind of value was rejected', () => {
-  // **原生命令失败拒绝的是字符串** ✓ ⇒ ⇒ 与"栈不可用"分得开 ✓ ⇒ ⇒
-  // 看日志就知道问题在哪一侧 ✓ ⇒ ⇒ 不用再猜 ✓。
+  // **原生命令失败拒绝的是字符串** ✓ ⇒⇒ 与"栈不可用"分得开 ✓ ⇒⇒
+  // 看日志就知道问题在哪一侧 ✓ ⇒⇒ 不用再猜 ✓。
   expect(rejectionSource('command not allowed')).toBe('rejection:string');
   expect(rejectionSource(undefined)).toBe('rejection:undefined');
   expect(rejectionSource(null)).toBe('rejection:null');
   expect(rejectionSource({code: 7})).toBe('rejection:object');
-  // **内容一个字都不带** ✓ ⇒ ⇒ 不落用户数据 ✓。
+  // **内容一个字都不带** ✓ ⇒⇒ 不落用户数据 ✓。
   expect(rejectionSource('/Users/someone/notes.md')).not.toContain('notes.md');
 });
 
@@ -149,7 +149,7 @@ it('hereSource points at the caller, not at the capture itself', () => {
   setOurMatcher((file) => file.includes('/src/') || file.includes('/tests/'));
   try {
     const source = hereSource();
-    // **落在调用它的那一处** ✓ ⇒ ⇒ 定位说的是"哪儿出问题" ✓ ⇒ ⇒ 不是"哪儿捕获" ✓。
+    // **落在调用它的那一处** ✓ ⇒⇒ 定位说的是"哪儿出问题" ✓ ⇒⇒ 不是"哪儿捕获" ✓。
     expect(source).toContain('capture.test.ts');
     expect(source).not.toContain('platform/web/capture.ts');
   } finally {

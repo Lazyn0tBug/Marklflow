@@ -119,7 +119,7 @@ export async function selectWebSave(file: ExportFile): Promise<ByteSaveTarget | 
         downloadBlob(blob, name);
         return 'recovered-download';
       }
-      // **不再直连 console** ✓ ⇒ ⇒ 走消息端口 ✓ ⇒ ⇒ 日志里有一条带类别的记录 ✓。
+      // **不再直连 console** ✓ ⇒⇒ 走消息端口 ✓ ⇒⇒ 日志里有一条带类别的记录 ✓。
       if (state === 'unknown')
         void reportFailure({
           category: 'export-failed',

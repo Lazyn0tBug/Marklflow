@@ -11,8 +11,8 @@ import {createNewDocument} from '../../src/core/storage/storage';
 /**
  * **写到新目标** ✓（设计 §6.2 ✓、§8.2 ✓）。
  *
- * **它是"关联为空时那一次保存"** ✓ ⇒ ⇒ **写成功即建立关联** ✓ ⇒ ⇒
- * **这一份还是这一份** ✓ ⇒ ⇒ 草稿一个字不动 ✓。
+ * **它是"关联为空时那一次保存"** ✓ ⇒⇒ **写成功即建立关联** ✓ ⇒⇒
+ * **这一份还是这一份** ✓ ⇒⇒ 草稿一个字不动 ✓。
  */
 
 const binding = (reference: string): FileReference => ({
@@ -68,13 +68,13 @@ describe('写到新目标', () => {
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
     expect(result).toEqual({kind: 'saved', revision: doc.revision});
-    // **绑定是写的副效应** ✓ ⇒ ⇒ 写成功才有绑定 ✓（§4.1 ✓、§8.2 ✓）。
+    // **绑定是写的副效应** ✓ ⇒⇒ 写成功才有绑定 ✓（§4.1 ✓、§8.2 ✓）。
     expect(contexts.read(doc.id)?.file.reference).toBe('new');
     expect(contexts.documentFor('new')).toBe(doc.id);
-    // **初始即已同步** ✓ ⇒ ⇒ 基线 = 写出的那一版 ✓（§6.2 ✓）。
+    // **初始即已同步** ✓ ⇒⇒ 基线 = 写出的那一版 ✓（§6.2 ✓）。
     expect(contexts.read(doc.id)?.sync.lastSyncedRevision).toBe(doc.revision);
     expect(syncStatus(contexts.read(doc.id), doc.revision)).toBe('synced');
-    // **写完跟一次验证读** ✓ ⇒ ⇒ **写完成的定义里含着它** ✓（§6.1 ✓）。
+    // **写完跟一次验证读** ✓ ⇒⇒ **写完成的定义里含着它** ✓（§6.1 ✓）。
     expect(calls).toEqual(['selectTarget:新的.md', 'write:h-new', 'targetPresent:h-new']);
   });
 
@@ -82,7 +82,7 @@ describe('写到新目标', () => {
     const {contexts, saveTo, calls} = setup({selectTarget: async () => undefined});
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
-    // **取消不是失败** ✓ ⇒ ⇒ 什么都没变 ✓（§6.2 ✓、§9 ✓）。
+    // **取消不是失败** ✓ ⇒⇒ 什么都没变 ✓（§6.2 ✓、§9 ✓）。
     expect(result).toEqual({kind: 'cancelled'});
     expect(contexts.read(doc.id)).toBeUndefined();
     expect(calls).toEqual(['selectTarget:新的.md']);
@@ -94,7 +94,7 @@ describe('写到新目标', () => {
     contexts.open(other.id, binding('new'), other.revision);
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
-    // **不抢** ✓ ⇒ ⇒ **不写它** ✓ ⇒ ⇒ 放掉这次的句柄 ✓（§5.1 ✓）。
+    // **不抢** ✓ ⇒⇒ **不写它** ✓ ⇒⇒ 放掉这次的句柄 ✓（§5.1 ✓）。
     expect(result).toEqual({kind: 'already-bound', documentId: other.id});
     expect(contexts.read(doc.id)).toBeUndefined();
     expect(released).toEqual(['h-new']);
@@ -109,7 +109,7 @@ describe('写到新目标', () => {
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
     expect(result.kind).toBe('failed');
-    // **写不进去 ⇒ ⇒ 没有绑定可建** ✓ ⇒ ⇒ 这一份还在原地 ✓（§6.2 ✓）。
+    // **写不进去 ⇒⇒ 没有绑定可建** ✓ ⇒⇒ 这一份还在原地 ✓（§6.2 ✓）。
     expect(contexts.read(doc.id)).toBeUndefined();
     expect(released).toEqual(['h-new']);
   });
@@ -118,9 +118,9 @@ describe('写到新目标', () => {
     const {contexts, saveTo} = setup({targetPresent: async () => false});
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
-    // **关联始终基于读成功** ✓ ⇒ ⇒ **写成功不是关联** ✓ ⇒ ⇒ **读没有确认 ⇒ ⇒ 没有关联** ✓（§4.1 ✓）。
+    // **关联始终基于读成功** ✓ ⇒⇒ **写成功不是关联** ✓ ⇒⇒ **读没有确认 ⇒⇒ 没有关联** ✓（§4.1 ✓）。
     expect(result).toEqual({kind: 'unconfirmed'});
-    // **这一份还在原地** ✓ ⇒ ⇒ 草稿一个字不动 ✓。
+    // **这一份还在原地** ✓ ⇒⇒ 草稿一个字不动 ✓。
     expect(contexts.read(doc.id)).toBeUndefined();
   });
 
@@ -132,7 +132,7 @@ describe('写到新目标', () => {
     });
     const doc = createNewDocument('新的.md');
     const result = await saveTo.saveTo({document: doc, bytes, suggestedName: '新的.md'});
-    // **答不了 ⇒ ⇒ 不知道** ✓ ⇒ ⇒ **不猜** ✓ ⇒ ⇒ **没有读成功 ⇒ ⇒ 没有关联** ✓（§4.1 ✓）。
+    // **答不了 ⇒⇒ 不知道** ✓ ⇒⇒ **不猜** ✓ ⇒⇒ **没有读成功 ⇒⇒ 没有关联** ✓（§4.1 ✓）。
     expect(result).toEqual({kind: 'unconfirmed'});
     expect(contexts.read(doc.id)).toBeUndefined();
   });

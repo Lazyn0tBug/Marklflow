@@ -7,7 +7,7 @@ import {createFlowRunner} from '../../src/application/flows/flowRunner';
 import {SAVE_AS_TEXTS, SYNC_FEEDBACK_TEXTS} from '../../src/application/messages';
 
 /**
- * **写回族的命令**（工作台模型 §13.5、§15；U14a）⇒⇒ 不起 App ⇒⇒ 端口都是假的、命令盒是真的 ⇒⇒ ⇒④
+ * **写回族的命令**（工作台模型 §13.5、§15；U14a）⇒⇒ 不起 App ⇒⇒ 端口都是假的、命令盒是真的 ⇒⇒⇒④
  */
 
 const doc = (id: string, markdown = '# ' + id) =>
@@ -201,24 +201,24 @@ describe('入口按下时取目标、开始时重读（INV-WB-20）', () => {
     expect(request.document.markdown).toBe('# A edited');
   });
   /**
-   * **写回自己进盒子等的那一路** ⇒⇒ 另存为在飞时按写回 ⇒⇒ 写回进盒子 ⇒⇒ ⇒④
+   * **写回自己进盒子等的那一路** ⇒⇒ 另存为在飞时按写回 ⇒⇒ 写回进盒子 ⇒⇒⇒④
    *
    * **为什么单列一条** ⇒⇒ 上面几条里写回都是**第一个**跑的 ⇒⇒ 立刻开跑、不进盒子 ⇒⇒
-   * ⇒⇒ **⇒⇒ 「在盒子里等的时候切了文档」只发生在另存为身上** ⇒⇒ 写回那一路没人钉 ⇒⇒ ⇒④
+   * ⇒⇒ **⇒⇒ 「在盒子里等的时候切了文档」只发生在另存为身上** ⇒⇒ 写回那一路没人钉 ⇒⇒⇒④
    */
   it('写回在盒子里等的时候切了文档 ⇒⇒ 仍写按下时那一份', async () => {
     const t = setup();
-    // **另存为占着盒子** ⇒⇒ 写回只能等 ⇒⇒ ⇒④
+    // **另存为占着盒子** ⇒⇒ 写回只能等 ⇒⇒⇒④
     t.holdSaveAs();
     const saving = t.commands.saveAs();
     await new Promise((r) => setTimeout(r, 0));
     const writing = t.commands.writeBack();
     await new Promise((r) => setTimeout(r, 0));
-    // **在盒子里等的时候切了文档** ⇒⇒ ⇒④
+    // **在盒子里等的时候切了文档** ⇒⇒⇒④
     t.sessions.activeDocumentId = 'B';
     t.releaseSaveAs();
     await Promise.all([saving, writing]);
-    // **写下的是按下时那一份** ⇒⇒ 不是开始时当下的那一份 ⇒⇒ ⇒④
+    // **写下的是按下时那一份** ⇒⇒ 不是开始时当下的那一份 ⇒⇒⇒④
     expect(t.syncer.save.mock.calls.map(([request]) => request.document.id)).toEqual(['A']);
   });
 });

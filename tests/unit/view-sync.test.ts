@@ -8,10 +8,10 @@ import {
 import type {PreviewBlock} from '../../src/application/layout/readings';
 
 /**
- * **位置同步** ✓ ⇒⇒ 纯模块 ⇒⇒ 单测即可 ⇒⇒ ⇒④（总体设计 §4.3.3、§4.3.6）
+ * **位置同步** ✓ ⇒⇒ 纯模块 ⇒⇒ 单测即可 ⇒⇒⇒④（总体设计 §4.3.3、§4.3.6）
  *
- * **假的两栏** ⇒⇒ 编辑器一行 20 像素，第 10 行起每 5 行一章 ⇒⇒ 预览每 4 行一块 ⇒⇒ ⇒④
- * ⇒⇒ 放置会真的改变"视口"，测量读的是当前视口 ⇒⇒ 这样断言的是结果，不是调用顺序 ⇒⇒ ⇒④
+ * **假的两栏** ⇒⇒ 编辑器一行 20 像素，第 10 行起每 5 行一章 ⇒⇒ 预览每 4 行一块 ⇒⇒⇒④
+ * ⇒⇒ 放置会真的改变"视口"，测量读的是当前视口 ⇒⇒ 这样断言的是结果，不是调用顺序 ⇒⇒⇒④
  */
 function panes() {
   const editor = {line: 1, pixel: 0, height: 30};
@@ -26,9 +26,9 @@ function panes() {
   const chapterOf = (line: number) => (line < 10 ? null : 'h' + Math.floor((line - 10) / 5));
   const ports: ViewSyncPorts = {
     /**
-     * **当前是哪份文档** ⇒⇒ 假端口答 ⇒⇒ ⇒④
+     * **当前是哪份文档** ⇒⇒ 假端口答 ⇒⇒⇒④
      *
-     * **怎么答** ⇒⇒ 测试改 `docId` 就是换文档 ⇒⇒ ⇒④
+     * **怎么答** ⇒⇒ 测试改 `docId` 就是换文档 ⇒⇒⇒④
      */
     currentDocId: () => docId,
     measureEditor: (): EditorMeasure => {
@@ -59,7 +59,7 @@ function panes() {
     ports,
     calls,
     editor,
-    /** **换到哪份文档** ⇒⇒ 端口这样答 ⇒⇒ ⇒④ */
+    /** **换到哪份文档** ⇒⇒ 端口这样答 ⇒⇒⇒④ */
     switchDoc(id: string) {
       docId = id;
     },
@@ -134,10 +134,10 @@ it('视图不写事实：事件不带位置，事实在触发时经端口测量�
   view.userEditor(40);
   sync.dispatch({type: 'scrolled', view: 'editor'});
   /**
-   * **触发时就量** ⇒⇒ 事实记的是读者那一刻的位置 ⇒⇒ ⇒④
+   * **触发时就量** ⇒⇒ 事实记的是读者那一刻的位置 ⇒⇒⇒④
    *
-   * **为什么不能留到帧末** ⇒⇒ 布局一变浏览器会把光标滚回来 ⇒⇒ ⇒④
-   * ⇒⇒ 帧末再量 ⇒⇒ 量到的是浏览器改过的位置 ⇒⇒ 读者的滚动就被撤掉 ⇒⇒ ⇒④
+   * **为什么不能留到帧末** ⇒⇒ 布局一变浏览器会把光标滚回来 ⇒⇒⇒④
+   * ⇒⇒ 帧末再量 ⇒⇒ 量到的是浏览器改过的位置 ⇒⇒ 读者的滚动就被撤掉 ⇒⇒⇒④
    */
   expect(view.calls).toEqual(['measureEditor']);
   expect(sync.truth('a').line).toBe(40);
@@ -150,7 +150,7 @@ it('同一拍里两栏都滚过：帧末写的是最后那条用户意图', () =
   view.userPreview(70);
   sync.dispatch({type: 'scrolled', view: 'preview'});
   sync.settle();
-  /** **后到的是预览** ⇒⇒ 编辑器落到预览那一块的开头 ⇒⇒ ⇒④ */
+  /** **后到的是预览** ⇒⇒ 编辑器落到预览那一块的开头 ⇒⇒⇒④ */
   expect(view.calls).toContain('placeEditor:69:0');
   expect(sync.truth('a')).toMatchObject({line: 69, block: {start: 69, end: 72}});
 });
@@ -256,7 +256,7 @@ it('编辑器自身几何变了：应用不替它放位置，只重量章节（I
   sync.dispatch({type: 'editor-reshaped'});
   const result = sync.settle();
   /**
-   * **放回是编辑器面板自己的事** ⇒⇒ 应用不重复写一遍 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   * **放回是编辑器面板自己的事** ⇒⇒ 应用不重复写一遍 ⇒⇒⇒④（`INV-SYNC-13` ✓）
    */
   expect(view.calls.some((call) => call.startsWith('placeEditor'))).toBe(false);
   expect(sync.truth('a')).toMatchObject({line: 20, pixel: 9});

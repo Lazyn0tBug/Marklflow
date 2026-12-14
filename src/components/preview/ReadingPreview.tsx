@@ -11,23 +11,23 @@ interface Props {
   theme: ThemeSpec;
   containerRef?: React.RefObject<HTMLDivElement | null>;
   handleRef?: React.RefObject<PreviewReadings | null>;
-  /** **视口动了** ✓ ⇒⇒ 只说"我变了"，不带位置 ⇒⇒ ⇒④（`INV-SYNC-7` ✓） */
+  /** **视口动了** ✓ ⇒⇒ 只说"我变了"，不带位置 ⇒⇒⇒④（`INV-SYNC-7` ✓） */
   onScroll?: () => void;
   /**
-   * **事实给的那一行** ✓ ⇒⇒ 排版变了按它放回 ⇒⇒ ⇒④
+   * **事实给的那一行** ✓ ⇒⇒ 排版变了按它放回 ⇒⇒⇒④
    *
-   * **为什么由事实给** ⇒⇒ 位置只此一处 ⇒⇒ 预览不另存 ⇒⇒ ⇒④
+   * **为什么由事实给** ⇒⇒ 位置只此一处 ⇒⇒ 预览不另存 ⇒⇒⇒④
    *
-   * **同步关着时给不出** ⇒⇒ 预览待在自己的地方 ⇒⇒ ⇒④
+   * **同步关着时给不出** ⇒⇒ 预览待在自己的地方 ⇒⇒⇒④
    */
   fact?: () => PreviewFact | undefined;
-  /** **文档的行数** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒ ⇒④ */
+  /** **文档的行数** ✓ ⇒⇒ 换算行与像素时用它 ✓ ⇒⇒⇒④ */
   totalLines: number;
 
   /**
-   * **它自己的位置存着多少** ✓ ⇒⇒ 重建了就放回去 ⇒⇒ ⇒④
+   * **它自己的位置存着多少** ✓ ⇒⇒ 重建了就放回去 ⇒⇒⇒④
    *
-   * **为什么由外面给** ⇒⇒ 位置归会话管 ⇒⇒ 预览不存它 ⇒⇒ ⇒④（`INV-WB-4` ✓）
+   * **为什么由外面给** ⇒⇒ 位置归会话管 ⇒⇒ 预览不存它 ⇒⇒⇒④（`INV-WB-4` ✓）
    */
   restoreTop?: () => number | undefined;
   maxWidth?: number | 'full';
@@ -48,9 +48,9 @@ export function ReadingPreview({
   const internal = useRef<HTMLDivElement>(null);
   const element = useCallback(() => (containerRef ?? internal).current, [containerRef, internal]);
   /**
-   * **落位与核对** ⇒⇒ 与分页预览共用一份 ⇒⇒ 预览读数挂到把手上 ⇒⇒ ⇒④（`usePreviewPlacement.ts`，测量层 L3）
+   * **落位与核对** ⇒⇒ 与分页预览共用一份 ⇒⇒ 预览读数挂到把手上 ⇒⇒⇒④（`usePreviewPlacement.ts`，测量层 L3）
    *
-   * **看的是内容那一块** ⇒⇒ 容器的大小不动 ⇒⇒ 变的是内容的高度 ⇒⇒ 宽度变了 ⇒⇒ 重排 ⇒⇒ 内容变高 ⇒⇒ 自己放回 ⇒⇒ ⇒④
+   * **看的是内容那一块** ⇒⇒ 容器的大小不动 ⇒⇒ 变的是内容的高度 ⇒⇒ 宽度变了 ⇒⇒ 重排 ⇒⇒ 内容变高 ⇒⇒ 自己放回 ⇒⇒⇒④
    */
   const articleRef = useRef<HTMLElement | null>(null);
   const placement = usePreviewPlacement({
@@ -71,13 +71,13 @@ export function ReadingPreview({
     <div
       ref={containerRef ?? internal}
       /**
-       * **可聚焦 ⇒⇒ 键盘的落点在这一栏身上** ⇒⇒ ⇒④
+       * **可聚焦 ⇒⇒ 键盘的落点在这一栏身上** ⇒⇒⇒④
        *
-       * **为什么** ⇒⇒ 设计要的是"用户输入移动了输入视图的视口"（总体设计 §4.3.6）⇒⇒ ⇒④
-       * ⇒⇒ ⇒⇒ 键盘滚得动这一栏 ⇒⇒ 那一下的落点就得在这一栏 ⇒⇒ ⇒④
-       * ⇒⇒ ⇒⇒ **⇒⇒ 落点不在 ⇒⇒ 门限按兜底把它记成编辑器 ⇒⇒ 那次滚动不被准入 ⇒⇒ ⇒④**
-       * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 编辑器不跟 ⇒⇒ ⇒④**
-       * ⇒⇒ ⇒⇒ 滚动区可聚焦本来就是可访问性该有的 ⇒⇒ 键盘也进得来 ⇒⇒ ⇒④
+       * **为什么** ⇒⇒ 设计要的是"用户输入移动了输入视图的视口"（总体设计 §4.3.6）⇒⇒⇒④
+       * ⇒⇒ 键盘滚得动这一栏 ⇒⇒ 那一下的落点就得在这一栏 ⇒⇒⇒④
+       * ⇒⇒ **⇒⇒ 落点不在 ⇒⇒ 门限按兜底把它记成编辑器 ⇒⇒ 那次滚动不被准入 ⇒⇒⇒④**
+       * ⇒⇒ **⇒⇒ 编辑器不跟 ⇒⇒⇒④**
+       * ⇒⇒ 滚动区可聚焦本来就是可访问性该有的 ⇒⇒ 键盘也进得来 ⇒⇒⇒④
        */
       tabIndex={0}
       aria-label="预览"
@@ -87,13 +87,13 @@ export function ReadingPreview({
       }}
       className="mf-view flex-1 h-full overflow-auto bg-neutral-100 dark:bg-neutral-900 select-text"
       /**
-       * **锚定写明为开** ✓ ⇒⇒ 与总体设计 §4.3.9 一致 ⇒⇒ ⇒④
+       * **锚定写明为开** ✓ ⇒⇒ 与总体设计 §4.3.9 一致 ⇒⇒⇒④
        *
        * **为什么依赖它** ⇒⇒ 读者滚动之后核对器收手（那是读者的输入）⇒⇒
-       * ⇒⇒ 那时的内容位移仍要靠锚定兜底 ⇒⇒ 关掉会带来新的跳动 ⇒⇒ ⇒④
+       * ⇒⇒ 那时的内容位移仍要靠锚定兜底 ⇒⇒ 关掉会带来新的跳动 ⇒⇒⇒④
        *
        * **它不管什么** ⇒⇒ 容器自身的内边距变化（探针：默认与 `none` 读数相同）⇒⇒
-       * ⇒⇒ 那一类由核对器量位置来管 ⇒⇒ ⇒④
+       * ⇒⇒ 那一类由核对器量位置来管 ⇒⇒⇒④
        */
       style={{overflowAnchor: 'auto'}}
       aria-busy={busy}

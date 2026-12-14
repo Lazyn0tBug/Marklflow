@@ -1,8 +1,8 @@
 /**
  * 消息类别（封闭）✓：**页面侧与应用侧共用这一份** ✓。
  *
- * **为什么单独一个模块** ✓ ⇒⇒ 它**没有依赖** ✓ ⇒⇒ ⇒⇒
- * ⇒⇒ 纯模块（导出层 ✓）要用这个类型 ⇒⇒ 所以不能引 `messages.ts`（那个引了非纯的 `limits` ✓）⇒⇒ ⇒⇒
+ * **为什么单独一个模块** ✓ ⇒⇒ 它**没有依赖** ✓ ⇒⇒
+ * ⇒⇒ 纯模块（导出层 ✓）要用这个类型 ⇒⇒ 所以不能引 `messages.ts`（那个引了非纯的 `limits` ✓）⇒⇒
  */
 
 /**
@@ -46,16 +46,16 @@ export const MESSAGE_CATEGORIES = [
   'document-open-failed',
   'export-failed',
   'export-blocked',
-  // **被挡住的两种** ✓ ⇒⇒ 各给一个码 ✓ ⇒⇒ 分得开才查得出 ✓ ⇒⇒ ⇒⇒
-  // ⇒⇒ "超过上限、换个目标就能成" ⇒⇒ 与"这个环境根本编不出"是两回事 ✓ ⇒⇒ ⇒⇒
+  // **被挡住的两种** ✓ ⇒⇒ 各给一个码 ✓ ⇒⇒ 分得开才查得出 ✓ ⇒⇒
+  // ⇒⇒ "超过上限、换个目标就能成" ⇒⇒ 与"这个环境根本编不出"是两回事 ✓ ⇒⇒
   'export-page-limit',
   'export-avif-unsupported',
-  // **捕获没成的四种** ✓ ⇒⇒ 各给各的码 ⇒⇒ 日志里分得开是哪一种 ✓ ⇒⇒ ⇒④
+  // **捕获没成的四种** ✓ ⇒⇒ 各给各的码 ⇒⇒ 日志里分得开是哪一种 ✓ ⇒⇒⇒④
   'export-image-rejected',
   'export-image-blank',
   'export-image-pagination-timeout',
   'export-image-canvas-unavailable',
-  // **编码层与组装层各有各的码** ⇒⇒ 机器码指得到层 ⇒⇒ ⇒④
+  // **编码层与组装层各有各的码** ⇒⇒ 机器码指得到层 ⇒⇒⇒④
   'export-image-encode-failed',
   'export-image-assemble-failed',
   'save-failed',

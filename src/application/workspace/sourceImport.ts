@@ -11,14 +11,14 @@ export interface ImportFile {
 /**
  * 一个**已经绑在某个文档上**的文件 ✓。
  *
- * **"磁盘上那份变了没有"也在这儿答** ✓ ⇒ ⇒ 批次不自己判断 ✓ ⇒ ⇒ 判断只有一处 ✓（§5.2 ✓）。
+ * **"磁盘上那份变了没有"也在这儿答** ✓ ⇒⇒ 批次不自己判断 ✓ ⇒⇒ 判断只有一处 ✓（§5.2 ✓）。
  */
 export interface BoundSelection {
-  /** 已经绑在哪个文档上 ✓ ⇒ ⇒ 命中就聚焦那个标签页 ✓ ⇒ ⇒ 不新建 ✓。 */
+  /** 已经绑在哪个文档上 ✓ ⇒⇒ 命中就聚焦那个标签页 ✓ ⇒⇒ 不新建 ✓。 */
   documentId: string;
   /**
-   * **那个目标是什么状态** ✓ ⇒ ⇒ **"没了"与"被改过"是两件事** ✓ ⇒ ⇒
-   * **界面说得不一样** ✓ ⇒ ⇒ 不让用户去重载一个不存在的文件 ✓（§8.5 ✓）。
+   * **那个目标是什么状态** ✓ ⇒⇒ **"没了"与"被改过"是两件事** ✓ ⇒⇒
+   * **界面说得不一样** ✓ ⇒⇒ 不让用户去重载一个不存在的文件 ✓（§8.5 ✓）。
    */
   target: TargetStatus;
 }
@@ -26,13 +26,13 @@ export interface BoundSelection {
 /**
  * 打开的结果 ✓。
  *
- * **聚焦时把工作区里那一份给出来** ✓ ⇒ ⇒ 归属命中时它就是这份文件对应的那份内容 ✓
- * ⇒ ⇒ 好按内容比较基线 ✓（§2.3 ✓）。
+ * **聚焦时把工作区里那一份给出来** ✓ ⇒⇒ 归属命中时它就是这份文件对应的那份内容 ✓
+ * ⇒⇒ 好按内容比较基线 ✓（§2.3 ✓）。
  */
 export interface OpenResult {
   /** 打开了新的一份 ✓，还是聚焦了工作区里已有的那一份 ✓。 */
   status: 'opened' | 'focused';
-  /** 聚焦时的那一份 ✓ ⇒ ⇒ 没有就是 undefined ✓。 */
+  /** 聚焦时的那一份 ✓ ⇒⇒ 没有就是 undefined ✓。 */
   existing?: DocumentRecord | undefined;
 }
 
@@ -44,28 +44,28 @@ export interface SourceImportPorts<F extends ImportFile> {
   /**
    * 文档键 ✓：这份内容属不属于同一个文档 ✓。
    *
-   * **文件也一并给** ✓ ⇒ ⇒ **来源不同的两份内容不该并成一个文档** ✓ ⇒ ⇒ 键由平台自己定 ✓（§5.1 ✓）。
+   * **文件也一并给** ✓ ⇒⇒ **来源不同的两份内容不该并成一个文档** ✓ ⇒⇒ 键由平台自己定 ✓（§5.1 ✓）。
    *
-   * **原生端按文件引用归属** ✓ ⇒ ⇒ 同一个文件恒对应同一份内容 ✓ ⇒ ⇒ 键里不看内容摘要 ✓（§5.3 ✓）。
+   * **原生端按文件引用归属** ✓ ⇒⇒ 同一个文件恒对应同一份内容 ✓ ⇒⇒ 键里不看内容摘要 ✓（§5.3 ✓）。
    */
   documentKey(file: F, name: string, content: string): Promise<string>;
   /**
    * 打开这份载荷 ✓。
    *
-   * **文件也一并给** ✓ ⇒ ⇒ 打开与绑定是同一件事的两面 ✓ ⇒ ⇒ 桌面端据此建立绑定 ✓
-   * ⇒ ⇒ Web 端没有文件引用 ✓ ⇒ ⇒ 它不用这个参数 ✓。
+   * **文件也一并给** ✓ ⇒⇒ 打开与绑定是同一件事的两面 ✓ ⇒⇒ 桌面端据此建立绑定 ✓
+   * ⇒⇒ Web 端没有文件引用 ✓ ⇒⇒ 它不用这个参数 ✓。
    */
   open(doc: DocumentRecord, file: F): Promise<OpenResult>;
   /**
-   * 这个文件是不是**已经绑在某个文档上** ✓ ⇒ ⇒ 命中就是聚焦 ✓ ⇒ ⇒ 不新建 ✓（§5.2 ✓）。
+   * 这个文件是不是**已经绑在某个文档上** ✓ ⇒⇒ 命中就是聚焦 ✓ ⇒⇒ 不新建 ✓（§5.2 ✓）。
    *
-   * **归属按文件引用** ✓ ⇒ ⇒ 内容哈希是二级 ✓（§5.3 ✓）⇒ ⇒ 同一个文件不会开出两个文档 ✓。
+   * **归属按文件引用** ✓ ⇒⇒ 内容哈希是二级 ✓（§5.3 ✓）⇒⇒ 同一个文件不会开出两个文档 ✓。
    */
   boundSelection(file: F): Promise<BoundSelection | undefined>;
   /**
-   * 放掉这一项的句柄 ✓ ⇒ ⇒ **没采用的不留着** ✓（§5.1 ✓、M4-5 ✓）。
+   * 放掉这一项的句柄 ✓ ⇒⇒ **没采用的不留着** ✓（§5.1 ✓、M4-5 ✓）。
    *
-   * **打开成功的那一项不放掉** ✓ ⇒ ⇒ 它的句柄是那个文档的绑定 ✓ ⇒ ⇒ 放掉了绑定就断了 ✓。
+   * **打开成功的那一项不放掉** ✓ ⇒⇒ 它的句柄是那个文档的绑定 ✓ ⇒⇒ 放掉了绑定就断了 ✓。
    */
   release(file: F): Promise<void>;
 }
@@ -78,8 +78,8 @@ export interface ImportItemResult {
 export type ImportResult = {status: 'busy'} | {status: 'completed'; items: ImportItemResult[]};
 
 /**
- * 这一批导入结果**要不要自己走** ✓ ⇒ ⇒ **有失败就留着** ✓ ⇒ ⇒
- * 其余定时消失 ✓ ⇒ ⇒ 与通知面**同一套规矩** ✓ ⇒ ⇒ 一处规则 ✓。
+ * 这一批导入结果**要不要自己走** ✓ ⇒⇒ **有失败就留着** ✓ ⇒⇒
+ * 其余定时消失 ✓ ⇒⇒ 与通知面**同一套规矩** ✓ ⇒⇒ 一处规则 ✓。
  */
 export function importResultsAutoHide(items: readonly ImportItemResult[]): boolean {
   return !items.some((item) => item.status === 'failed');
@@ -94,8 +94,8 @@ export class SourceImport<F extends ImportFile> {
   }
   async run(selection: readonly F[]): Promise<ImportResult> {
     if (this.active) {
-      // **上一批还没走完 ⇒ ⇒ 这一批不用** ✓ ⇒ ⇒ 原生侧已经为它们签发了句柄 ✓
-      // ⇒ ⇒ 放掉 ✓ ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓、M4-5 ✓）。
+      // **上一批还没走完 ⇒⇒ 这一批不用** ✓ ⇒⇒ 原生侧已经为它们签发了句柄 ✓
+      // ⇒⇒ 放掉 ✓ ⇒⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓、M4-5 ✓）。
       for (const file of selection) await this.ports.release(file).catch(() => {});
       return {status: 'busy'};
     }
@@ -105,18 +105,18 @@ export class SourceImport<F extends ImportFile> {
     try {
       for (const file of files) {
         /*
-         * **一项一条结果** ✓ ⇒ ⇒ 释放失败不会多出一条 ✓ ⇒ ⇒ 批次的形状不变 ✓。
-         * **要不要释放这一项** ✓ ⇒ ⇒ 聚焦的、失败的都释放 ✓ ⇒ ⇒ 打开成功的不释放 ✓。
+         * **一项一条结果** ✓ ⇒⇒ 释放失败不会多出一条 ✓ ⇒⇒ 批次的形状不变 ✓。
+         * **要不要释放这一项** ✓ ⇒⇒ 聚焦的、失败的都释放 ✓ ⇒⇒ 打开成功的不释放 ✓。
          */
         let item: ImportItemResult;
         let release = false;
         try {
           const bound = await this.ports.boundSelection(file);
           if (bound) {
-            // **命中既有绑定** ✓ ⇒ ⇒ 聚焦那个标签页 ✓ ⇒ ⇒ 不新建、不覆盖、不清未同步提示 ✓（§5.2 ✓）。
-            // **磁盘变了** ⇒ ⇒ 交给用户决定要不要重新载入 ✓ ⇒ ⇒ 不静默覆盖内存中的修改 ✓。
+            // **命中既有绑定** ✓ ⇒⇒ 聚焦那个标签页 ✓ ⇒⇒ 不新建、不覆盖、不清未同步提示 ✓（§5.2 ✓）。
+            // **磁盘变了** ⇒⇒ 交给用户决定要不要重新载入 ✓ ⇒⇒ 不静默覆盖内存中的修改 ✓。
             release = true;
-            // **目标没了** ✓ ⇒ ⇒ **那是另一件事** ✓ ⇒ ⇒ **说另一句话** ✓ ⇒ ⇒
+            // **目标没了** ✓ ⇒⇒ **那是另一件事** ✓ ⇒⇒ **说另一句话** ✓ ⇒⇒
             // **不让用户去重载一个不存在的文件** ✓（§8.5 ✓）。
             item =
               bound.target === 'missing'
@@ -142,8 +142,8 @@ export class SourceImport<F extends ImportFile> {
           } else {
             if (!/\.(md|markdown|txt|html|htm)$/i.test(file.name))
               throw new Error('仅支持 .md、.markdown、.txt 和可编辑 .html/.htm');
-            // **大小上限由各平台自己守** ✓ ⇒ ⇒ 原生侧随机器码带出上限 ✓ ⇒ ⇒ Web 侧用自己的 ✓
-            // ⇒ ⇒ 这里只管"大小无效" ✓ ⇒ ⇒ 纯模块不引文案表 ✓（边界规则 ✓）。
+            // **大小上限由各平台自己守** ✓ ⇒⇒ 原生侧随机器码带出上限 ✓ ⇒⇒ Web 侧用自己的 ✓
+            // ⇒⇒ 这里只管"大小无效" ✓ ⇒⇒ 纯模块不引文案表 ✓（边界规则 ✓）。
             if (!Number.isSafeInteger(file.size) || file.size < 0)
               throw new Error('导入文件的大小无效');
             const content = await this.ports.read(file);
@@ -187,7 +187,7 @@ export class SourceImport<F extends ImportFile> {
             };
           }
         } catch (error) {
-          // **失败项不建绑定** ✓ ⇒ ⇒ 它的句柄要放掉 ✓ ⇒ ⇒ 不留要回收的凭据 ✓（M4-5 ✓）。
+          // **失败项不建绑定** ✓ ⇒⇒ 它的句柄要放掉 ✓ ⇒⇒ 不留要回收的凭据 ✓（M4-5 ✓）。
           release = true;
           item = {
             name: file.name,

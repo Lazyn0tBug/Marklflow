@@ -35,7 +35,7 @@ export async function readRuntimePrefs(): Promise<RuntimePrefs | undefined> {
 
 /**
  * 是不是桌面外壳 ✓（浏览器里没有原生能力 ✓ ⇒ 返回 false ✓）。
- * 平台层的组合点靠它选实现 ✓ ⇒ ⇒ 原生 SDK 只留在这一层 ✓。
+ * 平台层的组合点靠它选实现 ✓ ⇒⇒ 原生 SDK 只留在这一层 ✓。
  */
 export async function isDesktopRuntime(): Promise<boolean> {
   if (typeof window === 'undefined') return false;

@@ -17,7 +17,7 @@ it('INV-PAPER-2 builds the delivery HTML on the paper the document chose', async
     priority: 'export',
   });
   expect(result).toContain('@page{size:A4;margin:0}');
-  // 纸张尺寸取自文档 ✓ ⇒ ⇒ 换纸即换 @page ✓（设计 §7 ✓）。
+  // 纸张尺寸取自文档 ✓ ⇒⇒ 换纸即换 @page ✓（设计 §7 ✓）。
   const base = htmlArtifact('<p>HTML SOURCE</p>');
   const a3 = {
     ...base,

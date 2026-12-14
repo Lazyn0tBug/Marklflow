@@ -1,4 +1,4 @@
 {
   "markdown": "# 源文样本\r\n\r\n正文一段，含 **粗体**。\r\n\r\n![行内图](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=)\r\n\r\n![引用图][ref]\r\n\r\n[ref]: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=\r\n",
-  "note": "同一份样本 ⇒⇒ 打包层的层用例与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒ ⇒④"
+  "note": "同一份样本 ⇒⇒ 打包层的层用例与流程用例都读它 ⇒⇒ `INV-TEST-3` ✓ ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §3（D6 ✓）⇒⇒⇒④"
 }

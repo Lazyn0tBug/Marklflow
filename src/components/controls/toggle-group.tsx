@@ -6,12 +6,12 @@ import {ToggleGroup as ToggleGroupPrimitive} from 'radix-ui';
 import {toggleVariants} from './toggle';
 
 /**
- * **单选组** ✓ ⇒ ⇒ **一组里只选中一个** ✓ ⇒ ⇒ ⇒④
+ * **单选组** ✓ ⇒⇒ **一组里只选中一个** ✓ ⇒⇒⇒④
  *
- * **模型**：一枚组 ✓ ⇒ ⇒ 组里几枚开关 ✓ ⇒ ⇒ 选中态由组给 ✓ ⇒ ⇒ ⇒④
- * **不变量**：**整组只占一个 Tab 停靠点** ✓ ⇒ ⇒ 方向键在组内换选 ✓ ⇒ ⇒ ⇒④
- * **出处**：shadcn/ui 的组实现（MIT ✓）+ Radix 的行为（`role="radiogroup"` ✓ `role="radio"` ✓ `aria-checked` ✓）⇒ ⇒ **行为留着 ✓ 样式换成应用自己的** ✓ ⇒ ⇒ ⇒④
- * **许可**：见仓库根的 [第三方许可声明](../../../THIRD_PARTY_NOTICES.md) ✓ ⇒ ⇒ ⇒④
+ * **模型**：一枚组 ✓ ⇒⇒ 组里几枚开关 ✓ ⇒⇒ 选中态由组给 ✓ ⇒⇒⇒④
+ * **不变量**：**整组只占一个 Tab 停靠点** ✓ ⇒⇒ 方向键在组内换选 ✓ ⇒⇒⇒④
+ * **出处**：shadcn/ui 的组实现（MIT ✓）+ Radix 的行为（`role="radiogroup"` ✓ `role="radio"` ✓ `aria-checked` ✓）⇒⇒ **行为留着 ✓ 样式换成应用自己的** ✓ ⇒⇒⇒④
+ * **许可**：见仓库根的 [第三方许可声明](../../../THIRD_PARTY_NOTICES.md) ✓ ⇒⇒⇒④
  */
 
 const ToggleGroupContext = React.createContext<

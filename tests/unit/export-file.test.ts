@@ -108,8 +108,8 @@ it('repairs names and known suffixes exposed by grapheme truncation', () => {
 });
 
 /**
- * **目标 + 开关 ⇒ ⇒ 具体产物** ✓ ⇒⇒ 这条映射**只有一处** ✓ ⇒⇒ 它决定对话框上
- * 四张卡与两个开关怎么落到六个产物 ✓ ⇒⇒ ⇒⇒
+ * **目标 + 开关 ⇒⇒ 具体产物** ✓ ⇒⇒ 这条映射**只有一处** ✓ ⇒⇒ 它决定对话框上
+ * 四张卡与两个开关怎么落到六个产物 ✓ ⇒⇒
  */
 it('maps the target and its switch to the concrete product', () => {
   const cases: [ExportOptions, ExportFormat][] = [
@@ -133,7 +133,7 @@ it('ignores the switch that belongs to the other group', () => {
 });
 it('carries the codec of each image card into the product', () => {
   // **两张图卡各带自己的编码选择** ✓ ⇒⇒ 产物要**自己说清**自己是哪种编码 ✓ ⇒⇒
-  // ⇒⇒ 否则服务层只能猜 ⇒⇒ 那张卡上的单选就白给了 ✓ ⇒⇒ ⇒⇒
+  // ⇒⇒ 否则服务层只能猜 ⇒⇒ 那张卡上的单选就白给了 ✓ ⇒⇒
   const cases: [ExportOptions, ExportFormat][] = [
     [
       {target: 'image-whole', includeSourcePayload: false, includeAssets: false, imageCodec: 'png'},
@@ -172,7 +172,7 @@ it('carries the codec of each image card into the product', () => {
 
 /**
  * **分页图在 zip 里的文件名** ✓ ⇒⇒ `a_001.png` ✓ ⇒⇒ 序号三位补零、从 1 起 ✓ ⇒⇒
- * 后缀跟着编码格式走 ✓ ⇒⇒ ⇒⇒
+ * 后缀跟着编码格式走 ✓ ⇒⇒
  */
 it('names the page images by base name and a three-digit page number', () => {
   expect(imagePageName('a', 1, 'png')).toBe('a_001.png');

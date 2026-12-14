@@ -102,7 +102,7 @@ async function create(page: Page, name: string) {
 const tab = (page: Page, name: string) => page.getByRole('tab', {name: new RegExp('^' + name)});
 
 /**
- * **编辑器视口顶部对着第几行** ✓ ⇒⇒ 行号列是滚动位置的镜子 ⇒⇒ ⇒④
+ * **编辑器视口顶部对着第几行** ✓ ⇒⇒ 行号列是滚动位置的镜子 ⇒⇒⇒④
  */
 function editorTopLine(el: HTMLTextAreaElement): number {
   const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
@@ -129,10 +129,10 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
   await editor.pressSequentially('ADRAFT_ALPHA');
   await ready(page, 'Alpha');
   /*
-   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒ ⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
+   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
    *
-   * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒ ⇒④
-   * ⇒⇒ 这一条与下面那条（`:366`）是同一件事 ⇒⇒ 少一次输入 ⇒⇒ 事实停在旧位置 ⇒⇒ ⇒④
+   * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒⇒④
+   * ⇒⇒ 这一条与下面那条（`:366`）是同一件事 ⇒⇒ 少一次输入 ⇒⇒ 事实停在旧位置 ⇒⇒⇒④
    */
   await editor.dispatchEvent('pointerdown');
   await editor.evaluate((el: HTMLTextAreaElement) => {
@@ -195,14 +195,14 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
 });
 
 /**
- * **切回标签 ⇒⇒ 编辑器当拍就回到读者离开的地方** ✓ ⇒⇒ ⇒④
+ * **切回标签 ⇒⇒ 编辑器当拍就回到读者离开的地方** ✓ ⇒⇒⇒④
  *
- * **为什么单列一条** ⇒⇒ 上面那条等预览就绪再量 ⇒⇒ 量到的是**下一帧**的位置 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 这一条量的是**点完标签那一刻** ⇒⇒ 放回若落在帧末 ⇒⇒ 量到的是旧位置 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那就是 CI-22 的机制 ⇒⇒** 帧末的结算慢了一拍 ⇒⇒ ⇒④
+ * **为什么单列一条** ⇒⇒ 上面那条等预览就绪再量 ⇒⇒ 量到的是**下一帧**的位置 ⇒⇒⇒④
+ * ⇒⇒ 这一条量的是**点完标签那一刻** ⇒⇒ 放回若落在帧末 ⇒⇒ 量到的是旧位置 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 那就是 CI-22 的机制 ⇒⇒** 帧末的结算慢了一拍 ⇒⇒⇒④
  *
- * **为什么该当拍** ⇒⇒ 编辑器自己放自己 ⇒⇒ 换文档那一刻内容就换了 ⇒⇒ 位置也该那一刻换 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 预览就是自己放自己（`createPreviewRestoration`）⇒⇒ 两栏一个规矩 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+ * **为什么该当拍** ⇒⇒ 编辑器自己放自己 ⇒⇒ 换文档那一刻内容就换了 ⇒⇒ 位置也该那一刻换 ⇒⇒⇒④
+ * ⇒⇒ 预览就是自己放自己（`createPreviewRestoration`）⇒⇒ 两栏一个规矩 ⇒⇒⇒④（`INV-SYNC-13` ✓）
  */
 test('switches back to the reader’s place in the same commit, not one frame later', async ({
   page,
@@ -210,7 +210,7 @@ test('switches back to the reader’s place in the same commit, not one frame la
   await boot(page);
   const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
   /*
-   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒ ⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
+   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
    */
   await editor.dispatchEvent('pointerdown');
   await editor.evaluate((el: HTMLTextAreaElement) => {
@@ -328,14 +328,14 @@ test('INV-CLOSE-2/INV-CLOSE-3 closing a tab asks only about the write, and a tab
 }) => {
   await boot(page);
   const dialogs = recordDialogs(page);
-  // **刚打开未改动的文档** ✓ ⇒ ⇒ **不提示** ✓（M5-8 ✓）。
+  // **刚打开未改动的文档** ✓ ⇒⇒ **不提示** ✓（M5-8 ✓）。
   await page.getByTitle('创建新空白 Markdown 文档').click();
   await expect(page.getByRole('tab')).toHaveCount(2);
   await page.getByRole('button', {name: '关闭 新建 Markdown 文档', exact: true}).click();
   await expect(page.getByRole('tab')).toHaveCount(1);
   expect(dialogs).toHaveLength(0);
-  // **改了但没有要写回的文件** ✓ ⇒ ⇒ **不提示** ✓ ⇒ ⇒ **那一句只问写回文件** ✓（§16 ✓）。
-  // ⇒ ⇒ **草稿那边自己报它自己** ✓ ⇒ ⇒ **关掉不丢** ✓。
+  // **改了但没有要写回的文件** ✓ ⇒⇒ **不提示** ✓ ⇒⇒ **那一句只问写回文件** ✓（§16 ✓）。
+  // ⇒⇒ **草稿那边自己报它自己** ✓ ⇒⇒ **关掉不丢** ✓。
   await page.locator('textarea').fill(source('UNSAVED'));
   await page.getByRole('button', {name: '关闭 UNSAVED', exact: true}).click();
   expect(dialogs).toHaveLength(0);
@@ -351,17 +351,17 @@ test('INV-CLOSE-1/INV-CLOSE-5/INV-DRAFT-6 a failed draft save while closing is r
     IDBObjectStore.prototype.put = function () {
       throw new Error('u6e controlled save failure');
     };
-  }); // **不再弹窗** ✓ ⇒ ⇒ 原文只进控制台 ✓ ⇒ ⇒ 用户看到的是一条可关闭的通知 ✓。
+  }); // **不再弹窗** ✓ ⇒⇒ 原文只进控制台 ✓ ⇒⇒ 用户看到的是一条可关闭的通知 ✓。
   const dialogs = recordDialogs(page);
   await page.locator('textarea').fill(source('UNSAVED'));
   await page.getByRole('button', {name: '关闭 UNSAVED', exact: true}).click();
-  // **这一条是草稿没存住** ✓ ⇒ ⇒ 类别是 `storage-write-failed` ✓ ⇒ ⇒ 不是"保存失败" ✓
-  // ⇒ ⇒ **"保存"现在指写回文件** ✓（设计 §6.4 ✓）⇒ ⇒ 写回失败才是那一条 ✓。
+  // **这一条是草稿没存住** ✓ ⇒⇒ 类别是 `storage-write-failed` ✓ ⇒⇒ 不是"保存失败" ✓
+  // ⇒⇒ **"保存"现在指写回文件** ✓（设计 §6.4 ✓）⇒⇒ 写回失败才是那一条 ✓。
   await expect(page.getByText(/（storage-write-failed · e-\d+）/)).toBeVisible();
-  // **失败不再用弹窗告知** ✓ ⇒ ⇒ 通知面给 ✓。
+  // **失败不再用弹窗告知** ✓ ⇒⇒ 通知面给 ✓。
   expect(dialogs.some((value) => value.includes('没能存下来'))).toBe(false);
-  // **标签页不会被困住** ✓ ⇒ ⇒ 写不进去也关得掉 ✓ ⇒ ⇒ **关掉不丢** ✓ ⇒ ⇒
-  // **内容还在工作区** ✓ ⇒ ⇒ 重新打开还在 ✓（§16 ✓）。
+  // **标签页不会被困住** ✓ ⇒⇒ 写不进去也关得掉 ✓ ⇒⇒ **关掉不丢** ✓ ⇒⇒
+  // **内容还在工作区** ✓ ⇒⇒ 重新打开还在 ✓（§16 ✓）。
   await expect(tab(page, 'UNSAVED')).toHaveCount(0);
   await page.getByText('UNSAVED', {exact: true}).click();
   await ready(page, 'UNSAVED');
@@ -396,9 +396,9 @@ test("restores the reader's place across a Tab switch after the geometry changed
   const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
     line = 37;
   /*
-   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒ ⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
+   * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
    *
-   * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒ ⇒④
+   * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒⇒④
    */
   await editor.dispatchEvent('pointerdown');
   await editor.evaluate((el: HTMLTextAreaElement, line) => {
@@ -418,10 +418,10 @@ test("restores the reader's place across a Tab switch after the geometry changed
   await tab(page, 'Alpha').click();
   await ready(page, 'Alpha');
   /**
-   * **切回来按事实放** ⇒⇒ 落在**同一逻辑行** ⇒⇒ ⇒④（`INV-SYNC-1` ✓）
+   * **切回来按事实放** ⇒⇒ 落在**同一逻辑行** ⇒⇒⇒④（`INV-SYNC-1` ✓）
    *
-   * **为什么不是同一个像素** ⇒⇒ 宽度变了 ⇒⇒ 那一行的顶像素变了 ⇒⇒ ⇒④
-   * ⇒⇒ 行内的偏移夹到新行高以内 ⇒⇒ 行不变 ⇒⇒ ⇒④（`INV-SYNC-13` ✓）
+   * **为什么不是同一个像素** ⇒⇒ 宽度变了 ⇒⇒ 那一行的顶像素变了 ⇒⇒⇒④
+   * ⇒⇒ 行内的偏移夹到新行高以内 ⇒⇒ 行不变 ⇒⇒⇒④（`INV-SYNC-13` ✓）
    */
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before.line, 0);
   expect(await editor.inputValue()).toBe(before.value);
@@ -474,7 +474,7 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
   await expect(editor).toHaveAttribute('wrap', 'soft');
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
   await page.keyboard.press('Escape');
-  // 宽度 900：**仍在并排契约之内** ✓ ⇒ ⇒ 预览保持可见 ✓（窄屏另由 workbench-split 覆盖 ✓）。
+  // 宽度 900：**仍在并排契约之内** ✓ ⇒⇒ 预览保持可见 ✓（窄屏另由 workbench-split 覆盖 ✓）。
   await page.setViewportSize({width: 900, height: 900});
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
   expect(await editor.inputValue()).toBe(value);

@@ -10,14 +10,14 @@ import {
 } from '../../src/application/flows/flowRunner';
 
 /**
- * **流程运行器** ✓ ⇒⇒ 单一命令盒（长度为一）⇒⇒ ⇒④
+ * **流程运行器** ✓ ⇒⇒ 单一命令盒（长度为一）⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2、§13.2 ⇒⇒ ⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2、§13.2 ⇒⇒⇒④
  *
- * **判别力** ⇒⇒ 每条规则都有一条例外 ⇒⇒ 改回去就红 ⇒⇒ ⇒④
+ * **判别力** ⇒⇒ 每条规则都有一条例外 ⇒⇒ 改回去就红 ⇒⇒⇒④
  */
 
-/** **一个可控的时钟** ✓ ⇒⇒ "到点"由用例说 ⇒⇒ ⇒④ */
+/** **一个可控的时钟** ✓ ⇒⇒ "到点"由用例说 ⇒⇒⇒④ */
 function fakeClock() {
   let now = 0;
   const timers = new Map<number, {at: number; callback: () => void}>();
@@ -40,7 +40,7 @@ function fakeClock() {
         timer.callback();
       }
     },
-    /** **还挂着几个定时器** ✓ ⇒⇒ 用例据此核"计时器清了没有" ⇒⇒ ⇒④ */
+    /** **还挂着几个定时器** ✓ ⇒⇒ 用例据此核"计时器清了没有" ⇒⇒⇒④ */
     pending: () => timers.size,
   };
 }
@@ -50,7 +50,7 @@ interface Question {
 }
 type Answer = 'ok' | 'cancelled';
 
-/** **一个可控的对话框端口** ✓ ⇒⇒ 什么时候答由用例说 ⇒⇒ ⇒④ */
+/** **一个可控的对话框端口** ✓ ⇒⇒ 什么时候答由用例说 ⇒⇒⇒④ */
 function fakeDialog() {
   const asked: Question[] = [];
   let answer: ((value: Answer) => void) | undefined;
@@ -72,7 +72,7 @@ function fakeDialog() {
   };
 }
 
-/** **一条流程** ✓ ⇒⇒ 跑它做什么由用例说 ⇒⇒ ⇒④ */
+/** **一条流程** ✓ ⇒⇒ 跑它做什么由用例说 ⇒⇒⇒④ */
 function flow(
   name: string,
   body: (ports: FlowPorts<Question, Answer>) => Promise<void>,
@@ -101,7 +101,7 @@ it('同一时刻一条：盒子里的那条等第一条走完才跑', async () =
   );
   expect(order).toEqual(['import:start']);
   expect(runner.state().current).toBe('导入');
-  // **盒子里至多一条** ⇒⇒ ⇒④
+  // **盒子里至多一条** ⇒⇒⇒④
   expect(runner.state().waiting).toBe('写回');
   dialog.answer('ok');
   await Promise.resolve();
@@ -129,14 +129,14 @@ it('盒子满了：新来的那一条被丢弃，盒子里的那条不动', asyn
       started.push('另存为');
     }),
   );
-  // **再来一条 ⇒⇒ 盒子满了 ⇒⇒ 它被丢弃** ⇒⇒ ⇒④
+  // **再来一条 ⇒⇒ 盒子满了 ⇒⇒ 它被丢弃** ⇒⇒⇒④
   const dropped = runner.run(
     flow('保存', async () => {
       started.push('保存');
     }),
   );
   await expect(dropped).resolves.toEqual({status: 'dropped', reason: 'busy'});
-  // **盒子里还是那一条** ⇒⇒ ⇒④
+  // **盒子里还是那一条** ⇒⇒⇒④
   expect(runner.state().waiting).toBe('另存为');
   dialog.answer('ok');
   await running;
@@ -152,7 +152,7 @@ it('盒子里等超时的：丢弃', async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   /**
-   * **它自己在跑、没问任何人** ⇒⇒ 那就是用户干等 ⇒⇒ 时限该走 ⇒⇒ ⇒④
+   * **它自己在跑、没问任何人** ⇒⇒ 那就是用户干等 ⇒⇒ 时限该走 ⇒⇒⇒④
    */
   const running = runner.run(
     flow('导入', async () => {
@@ -165,7 +165,7 @@ it('盒子里等超时的：丢弃', async () => {
       started.push('另存为');
     }),
   );
-  // **到点还没轮到 ⇒⇒ 丢弃** ⇒⇒ ⇒④
+  // **到点还没轮到 ⇒⇒ 丢弃** ⇒⇒⇒④
   advance(10000);
   await expect(waiting).resolves.toEqual({status: 'timeout', reason: 'wait'});
   expect(started).toEqual(['导入']);
@@ -175,17 +175,17 @@ it('盒子里等超时的：丢弃', async () => {
 });
 
 /**
- * **盒子里那一条的时限** ✓ ⇒⇒ 量的是"用户干等"的那段 ⇒⇒ ⇒④
+ * **盒子里那一条的时限** ✓ ⇒⇒ 量的是"用户干等"的那段 ⇒⇒⇒④
  *
- * **为什么问用户的时间不算** ⇒⇒ 用户在想答案时不是干等 ⇒⇒ 那段时间不该算进他的等待 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 与执行上限的口径一致** ⇒⇒ 等对话框的时间在那里已经不算了 ⇒⇒ ⇒④
+ * **为什么问用户的时间不算** ⇒⇒ 用户在想答案时不是干等 ⇒⇒ 那段时间不该算进他的等待 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 与执行上限的口径一致** ⇒⇒ 等对话框的时间在那里已经不算了 ⇒⇒⇒④
  */
 it('前面那条在问用户 ⇒⇒ 盒子里那一条的等待暂停 ⇒⇒ 问完了续上', async () => {
   const dialog = fakeDialog();
   const {clock, advance} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock, waitLimitMs: 10000});
   const started: string[] = [];
-  // **第一条开始问用户** ⇒⇒ ⇒④
+  // **第一条开始问用户** ⇒⇒⇒④
   const running = runner.run(
     flow('导入', async (ports) => {
       started.push('导入');
@@ -194,17 +194,17 @@ it('前面那条在问用户 ⇒⇒ 盒子里那一条的等待暂停 ⇒⇒ 问
   );
   await Promise.resolve();
   expect(dialog.asked).toHaveLength(1);
-  // **这时用户才按下第二条** ⇒⇒ 它进盒子 ⇒⇒ ⇒④
+  // **这时用户才按下第二条** ⇒⇒ 它进盒子 ⇒⇒⇒④
   const waiting = runner.run(
     flow('另存为', async () => {
       started.push('另存为');
     }),
   );
-  // **问用户期间走了 30 秒** ⇒⇒ 那不是用户干等 ⇒⇒ ⇒④
+  // **问用户期间走了 30 秒** ⇒⇒ 那不是用户干等 ⇒⇒⇒④
   advance(30000);
-  // **还没超时** ⇒⇒ 计时暂停了 ⇒⇒ ⇒④
+  // **还没超时** ⇒⇒ 计时暂停了 ⇒⇒⇒④
   expect(runner.state().waiting).toBe('另存为');
-  // **用户答了 ⇒⇒ 前面那条走完 ⇒⇒ 轮到后面那条** ⇒⇒ ⇒④
+  // **用户答了 ⇒⇒ 前面那条走完 ⇒⇒ 轮到后面那条** ⇒⇒⇒④
   dialog.answer('ok');
   await running;
   await waiting;
@@ -213,7 +213,7 @@ it('前面那条在问用户 ⇒⇒ 盒子里那一条的等待暂停 ⇒⇒ 问
 
 it('一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条的等待不该续上', async () => {
   const {clock, advance} = fakeClock();
-  /** **能问两次的对话框** ⇒⇒ 两次各一次 ⇒⇒ ⇒④ */
+  /** **能问两次的对话框** ⇒⇒ 两次各一次 ⇒⇒⇒④ */
   const asked: string[] = [];
   let answerFirst: ((value: Answer) => void) | undefined;
   let answerSecond: ((value: Answer) => void) | undefined;
@@ -229,7 +229,7 @@ it('一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条
     {clock, waitLimitMs: 10000},
   );
   const started: string[] = [];
-  /** **第一条流程问两次** ⇒⇒ ⇒④ */
+  /** **第一条流程问两次** ⇒⇒⇒④ */
   const running = runner.run(
     flow('导入', async (ports) => {
       started.push('导入');
@@ -239,7 +239,7 @@ it('一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条
   );
   await Promise.resolve();
   expect(asked).toEqual(['第一问']);
-  // **这时用户按下第二条** ⇒⇒ 它进盒子 ⇒⇒ 那时前面正在问 ⇒⇒ ⇒④
+  // **这时用户按下第二条** ⇒⇒ 它进盒子 ⇒⇒ 那时前面正在问 ⇒⇒⇒④
   const waiting = runner.run(
     flow('另存为', async () => {
       started.push('另存为');
@@ -247,15 +247,15 @@ it('一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条
   );
   await Promise.resolve();
   expect(runner.state().waiting).toBe('另存为');
-  // **第一问答了 ⇒⇒ 流程进了第二问 ⇒⇒ 用户还在想答案 ⇒⇒ ⇒④
+  // **第一问答了 ⇒⇒ 流程进了第二问 ⇒⇒ 用户还在想答案 ⇒⇒⇒④
   answerFirst?.('ok');
   await Promise.resolve();
   await Promise.resolve();
   expect(asked).toEqual(['第一问', '第二问']);
-  // **⇒⇒ 计时不该在这里续上** ⇒⇒ 用户还在第二问里 ⇒⇒ ⇒④
+  // **⇒⇒ 计时不该在这里续上** ⇒⇒ 用户还在第二问里 ⇒⇒⇒④
   advance(30000);
   expect(runner.state().waiting).toBe('另存为');
-  // **第二问答了 ⇒⇒ 前面那条走完 ⇒⇒ 轮到后面那条** ⇒⇒ ⇒④
+  // **第二问答了 ⇒⇒ 前面那条走完 ⇒⇒ 轮到后面那条** ⇒⇒⇒④
   answerSecond?.('ok');
   await running;
   await waiting;
@@ -269,7 +269,7 @@ it('问完了、前面那条还在跑 ⇒⇒ 后面那一条的等待续上 ⇒�
   const started: string[] = [];
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
-  /** **第一条问完用户之后还要再跑一会儿** ⇒⇒ ⇒④ */
+  /** **第一条问完用户之后还要再跑一会儿** ⇒⇒⇒④ */
   const running = runner.run(
     flow('导入', async (ports) => {
       started.push('导入');
@@ -283,13 +283,13 @@ it('问完了、前面那条还在跑 ⇒⇒ 后面那一条的等待续上 ⇒�
       started.push('另存为');
     }),
   );
-  // **问用户期间走了 30 秒** ⇒⇒ 那是他在想答案、不算干等 ⇒⇒ ⇒④
+  // **问用户期间走了 30 秒** ⇒⇒ 那是他在想答案、不算干等 ⇒⇒⇒④
   advance(30000);
   expect(runner.state().waiting).toBe('另存为');
-  // **用户答了 ⇒⇒ 前面那条还在跑 ⇒⇒ 计时从刚才剩下的那段继续走** ⇒⇒ ⇒④
+  // **用户答了 ⇒⇒ 前面那条还在跑 ⇒⇒ 计时从刚才剩下的那段继续走** ⇒⇒⇒④
   dialog.answer('ok');
   await Promise.resolve();
-  // **再走满 10 秒 ⇒⇒ 这次是真的干等 ⇒⇒ 超时** ⇒⇒ ⇒④
+  // **再走满 10 秒 ⇒⇒ 这次是真的干等 ⇒⇒ 超时** ⇒⇒⇒④
   advance(10000);
   await expect(waiting).resolves.toEqual({status: 'timeout', reason: 'wait'});
   expect(started).toEqual(['导入']);
@@ -305,9 +305,9 @@ it('轮到它的时候计时器已清 ⇒⇒ 假时钟里不留挂着的定时�
   const waiting = runner.run(flow('另存为', async () => {}));
   await running;
   await waiting;
-  // **它已经在跑 ⇒⇒ 那个到点的回调不该还挂着** ⇒⇒ ⇒④
+  // **它已经在跑 ⇒⇒ 那个到点的回调不该还挂着** ⇒⇒⇒④
   expect(pending()).toBe(0);
-  // **再走 10 秒 ⇒⇒ 什么也不该发生** ⇒⇒ ⇒④
+  // **再走 10 秒 ⇒⇒ 什么也不该发生** ⇒⇒⇒④
   advance(10000);
   expect(runner.state().current).toBeUndefined();
 });
@@ -354,7 +354,7 @@ it('同名同目标：合并成一条，不入盒', async () => {
     ),
   );
   await expect(same).resolves.toEqual({status: 'merged'});
-  // **不同的目标不算同一件事** ⇒⇒ ⇒④
+  // **不同的目标不算同一件事** ⇒⇒⇒④
   const other = runner.run(
     flow(
       '关闭',
@@ -436,11 +436,11 @@ it('等对话框的时间不算在执行上限里', async () => {
   const running = runner.run(
     flow('另存为', async (ports) => {
       await ports.ask({text: '选目标'});
-      // **真正干活只用了 500ms** ⇒⇒ 对话框开着的那 5000ms 不算 ⇒⇒ ⇒④
+      // **真正干活只用了 500ms** ⇒⇒ 对话框开着的那 5000ms 不算 ⇒⇒⇒④
       advance(500);
     }),
   );
-  // **对话框开着的那段时间不算** ⇒⇒ 没有诊断 ⇒⇒ ⇒④
+  // **对话框开着的那段时间不算** ⇒⇒ 没有诊断 ⇒⇒⇒④
   advance(5000);
   dialog.answer('ok');
   await running;

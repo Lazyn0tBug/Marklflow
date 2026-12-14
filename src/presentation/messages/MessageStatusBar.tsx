@@ -5,19 +5,19 @@ import type {MessageAction, MessageTone, Optional} from './types';
 /**
  * 持续状态条 ✓：**纯呈现** ✓（设计 §5、§8 ✓）。
  *
- * **它长在条件还成立的时候** ✓ ⇒ ⇒ 与瞬时那条的区别不是样式，是**消失的条件** ✓
- * ⇒ ⇒ 谁来收走它由外面决定 ✓ ⇒ ⇒ 组件自己不定时、不消失 ✓。
+ * **它长在条件还成立的时候** ✓ ⇒⇒ 与瞬时那条的区别不是样式，是**消失的条件** ✓
+ * ⇒⇒ 谁来收走它由外面决定 ✓ ⇒⇒ 组件自己不定时、不消失 ✓。
  *
- * **确认是它自己的动作** ✓：`onAcknowledge` ✓ ⇒ ⇒ 与瞬时那条的"关闭"不是一回事 ✓
- * ⇒ ⇒ 一条要人确认的消息，等的就是这个动作 ✓。
+ * **确认是它自己的动作** ✓：`onAcknowledge` ✓ ⇒⇒ 与瞬时那条的"关闭"不是一回事 ✓
+ * ⇒⇒ 一条要人确认的消息，等的就是这个动作 ✓。
  *
- * **消息上不挂重试** ✓：重试是用户再点一次保存 ⇒ ⇒ 同一条路 ✓ ⇒ ⇒ 不新创路径 ✓。
+ * **消息上不挂重试** ✓：重试是用户再点一次保存 ⇒⇒ 同一条路 ✓ ⇒⇒ 不新创路径 ✓。
  */
 
 export interface MessageStatusBarProps {
   /** Optional element handle for an external lifecycle adapter. */
   elementRef?: Optional<RefObject<HTMLDivElement | null>>;
-  /** 视觉语气 ✓（只改颜色 ✓ ⇒ ⇒ 不管播报紧急度 ✓）。 */
+  /** 视觉语气 ✓（只改颜色 ✓ ⇒⇒ 不管播报紧急度 ✓）。 */
   tone?: Optional<MessageTone>;
   /** 标题 ✓（持续的那条总得说清是什么 ✓）。 */
   title: string;
@@ -31,7 +31,7 @@ export interface MessageStatusBarProps {
   onToggleDetail?: Optional<() => void>;
   /** 别的动作 ✓（比如"另存为" ✓）。 */
   actions?: Optional<readonly MessageAction[]>;
-  /** 确认 ✓：**由外面给** ✓ ⇒ ⇒ 用户认了它才收 ✓。 */
+  /** 确认 ✓：**由外面给** ✓ ⇒⇒ 用户认了它才收 ✓。 */
   onAcknowledge?: Optional<() => void>;
   /** 确认按钮的字 ✓（默认"知道了" ✓）。 */
   acknowledgeLabel?: Optional<string>;
@@ -43,7 +43,7 @@ export interface MessageStatusBarProps {
   className?: Optional<string>;
   /** 这一条的无障碍名 ✓（不给就没有名字 ✓）。 */
   ariaLabel?: Optional<string>;
-  /** 正在退场 ✓（渐隐往下沉 ✓ ⇒ ⇒ 组件不决定它什么时候没 ✓）。 */
+  /** 正在退场 ✓（渐隐往下沉 ✓ ⇒⇒ 组件不决定它什么时候没 ✓）。 */
   leaving?: Optional<boolean>;
 }
 

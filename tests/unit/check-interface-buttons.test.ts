@@ -2,9 +2,9 @@ import {describe, it, expect} from 'vitest';
 import {checkButtons, CONTRACT} from '../../scripts/check-interface-buttons';
 
 /**
- * **界面层按钮那道门** ✓ ⇒ ⇒ 它盯的是"状态只有一处"这条规矩 ✓ ⇒ ⇒ ⇒④
+ * **界面层按钮那道门** ✓ ⇒⇒ 它盯的是"状态只有一处"这条规矩 ✓ ⇒⇒⇒④
  *
- * **它能听出两种坏处** ✓ ⇒ ⇒ 少了契约 ✓ ⇒ ⇒ 位置算错 ✓ ⇒ ⇒ ⇒④
+ * **它能听出两种坏处** ✓ ⇒⇒ 少了契约 ✓ ⇒⇒ 位置算错 ✓ ⇒⇒⇒④
  */
 
 describe('界面层的按钮都带着状态契约', () => {
@@ -25,7 +25,7 @@ describe('界面层的按钮都带着状态契约', () => {
   });
 
   it('标签里有箭头也不会算错位置', () => {
-    // **`onClick={() => …}` 里的 `=>`** ✓ ⇒ ⇒ 那不是标签的结尾 ✓ ⇒ ⇒ ⇒④
+    // **`onClick={() => …}` 里的 `=>`** ✓ ⇒⇒ 那不是标签的结尾 ✓ ⇒⇒⇒④
     const failures = checkButtons([
       {
         path: 'src/components/x.tsx',
@@ -43,7 +43,7 @@ describe('界面层的按钮都带着状态契约', () => {
   });
 
   it('标签在同一行闭合时，位置也算得对', () => {
-    // **一行写完的标签** ✓ ⇒ ⇒ 那一行里有 `=>` ✓ ⇒ ⇒ 深度才算得准 ✓ ⇒ ⇒ ⇒④
+    // **一行写完的标签** ✓ ⇒⇒ 那一行里有 `=>` ✓ ⇒⇒ 深度才算得准 ✓ ⇒⇒⇒④
     const failures = checkButtons([
       {
         path: 'src/components/x.tsx',

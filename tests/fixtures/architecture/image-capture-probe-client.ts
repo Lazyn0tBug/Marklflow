@@ -5,21 +5,21 @@ import {createNewDocument} from '../../../src/core/storage/storage';
 import corpus from '../export-source/image-corpus.json';
 
 /**
- * **捕获层与组装层的探针** ✓ ⇒⇒ 在**真浏览器**里量真实现 ✓ ⇒⇒ ⇒④
+ * **捕获层与组装层的探针** ✓ ⇒⇒ 在**真浏览器**里量真实现 ✓ ⇒⇒⇒④
  *
  * **量哪两层** ⇒⇒
- * - **捕获层**（`generateImages` ✓）⇒⇒ 页 ⇒⇒ 画布 ⇒⇒ ⇒④
- * - **组装层**（`generateImageWeb` ✓）⇒⇒ 字节 ⇒⇒ 产物文件 ⇒⇒ ⇒④
+ * - **捕获层**（`generateImages` ✓）⇒⇒ 页 ⇒⇒ 画布 ⇒⇒⇒④
+ * - **组装层**（`generateImageWeb` ✓）⇒⇒ 字节 ⇒⇒ 产物文件 ⇒⇒⇒④
  *
  * **样本** ⇒⇒ `tests/fixtures/export-source/image-corpus.json` ✓ ⇒⇒
- * ⇒⇒ ⇒④ 与流程用例**同一份** ⇒⇒（`INV-TEST-3` ✓）⇒⇒ ⇒④
+ * ⇒⇒⇒④ 与流程用例**同一份** ⇒⇒（`INV-TEST-3` ✓）⇒⇒⇒④
  *
- * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §6（U3 ✓）⇒⇒ ⇒④
+ * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §6（U3 ✓）⇒⇒⇒④
  */
 
 const output = document.querySelector('[data-state]');
 
-/** **是不是 PNG** ⇒⇒ 那八个魔数字节 ✓ ⇒⇒ ⇒④ */
+/** **是不是 PNG** ⇒⇒ 那八个魔数字节 ✓ ⇒⇒⇒④ */
 function isPngBytes(value: Uint8Array): boolean {
   return (
     value[0] === 0x89 &&
@@ -33,7 +33,7 @@ function isPngBytes(value: Uint8Array): boolean {
   );
 }
 
-/** **画布上那一种颜色有多少个像素** ⇒⇒ 用来证"文档里那张图真的进去了" ✓ ⇒⇒ ⇒④ */
+/** **画布上那一种颜色有多少个像素** ⇒⇒ 用来证"文档里那张图真的进去了" ✓ ⇒⇒⇒④ */
 function countColour(canvas: HTMLCanvasElement, colour: readonly [number, number, number]): number {
   const ctx = canvas.getContext('2d');
   if (!ctx) return -1;
@@ -53,7 +53,7 @@ function countColour(canvas: HTMLCanvasElement, colour: readonly [number, number
   return count;
 }
 
-/** **画布上有没有墨** ⇒⇒ 与捕获层自己的判据**同一个口径** ✓ ⇒⇒ ⇒④ */
+/** **画布上有没有墨** ⇒⇒ 与捕获层自己的判据**同一个口径** ✓ ⇒⇒⇒④ */
 function hasInk(canvas: HTMLCanvasElement): boolean {
   const ctx = canvas.getContext('2d');
   if (!ctx) return false;
@@ -66,7 +66,7 @@ void (async () => {
   try {
     const doc = createNewDocument('图样本');
     doc.markdown = corpus.markdown;
-    // **冻结条件与导出那一次一样** ⇒⇒ 页与图才是同一份 ⇒⇒ ⇒④
+    // **冻结条件与导出那一次一样** ⇒⇒ 页与图才是同一份 ⇒⇒⇒④
     const artifact = await prepareExportContent(doc, {mathMode: 'svg', allowRemoteAssets: false});
     const captured = await generateImages(artifact, {title: 'sample', scope: 'pages'});
     const capture = captured.map((page) => ({
@@ -78,7 +78,7 @@ void (async () => {
       hasInk: hasInk(page.canvas),
       redPixels: countColour(page.canvas, corpus.asset.red as unknown as [number, number, number]),
     }));
-    // **组装层** ⇒⇒ 分页图 ⇒⇒ ZIP ⇒⇒ ⇒④
+    // **组装层** ⇒⇒ 分页图 ⇒⇒ ZIP ⇒⇒⇒④
     const zip = await generateImageWeb(artifact, {
       title: 'sample',
       codec: 'png',
@@ -108,7 +108,7 @@ void (async () => {
   }
 })();
 
-/** **读 ZIP 里的条目名与首字节** ⇒⇒ 组装层的契约就这两样 ✓ ⇒⇒ ⇒④ */
+/** **读 ZIP 里的条目名与首字节** ⇒⇒ 组装层的契约就这两样 ✓ ⇒⇒⇒④ */
 async function readZipEntries(
   bytes: Uint8Array,
 ): Promise<{name: string; isPngBytes: boolean; size: number}[]> {

@@ -3,94 +3,94 @@ import {initialLayoutState, togglePane, type LayoutState, type Pane} from './lay
 import {initialPreferences, type PreferenceState} from './preferences';
 
 /**
- * **工作台容器：A 阶段（文档库、档位表）＋ B 阶段前半（布局、偏好）的状态与操作** ✓ ⇒⇒ 纯模块 ⇒⇒ 可单测 ⇒⇒ ⇒④
+ * **工作台容器：A 阶段（文档库、档位表）＋ B 阶段前半（布局、偏好）的状态与操作** ✓ ⇒⇒ 纯模块 ⇒⇒ 可单测 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §6、§10 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 容器只管状态与转换 ⇒⇒ 规则在 `layout.ts` ⇒⇒ 上层只发操作、不自己判断 ⇒⇒ ⇒④
+ * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §6、§10 ⇒⇒⇒④
+ * ⇒⇒ 容器只管状态与转换 ⇒⇒ 规则在 `layout.ts` ⇒⇒ 上层只发操作、不自己判断 ⇒⇒⇒④
  *
- * **状态的几片** ⇒⇒ ⇒④
- * ⇒⇒ **文档库** ⇒⇒ 存储里有哪些文档、侧栏的顺序 ⇒⇒ 存储的镜像 ⇒⇒ ⇒④
- * ⇒⇒ **档位表** ⇒⇒ 每份已打开文档的预览档位 ⇒⇒ 缺省 `flow` ⇒⇒ ⇒④
- * ⇒⇒ **布局** ⇒⇒ 用户的显隐意图 ⇒⇒ 屏幕上有什么是派生的 ⇒⇒ ⇒④
- * ⇒⇒ **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒ ⇒④
+ * **状态的几片** ⇒⇒⇒④
+ * ⇒⇒ **文档库** ⇒⇒ 存储里有哪些文档、侧栏的顺序 ⇒⇒ 存储的镜像 ⇒⇒⇒④
+ * ⇒⇒ **档位表** ⇒⇒ 每份已打开文档的预览档位 ⇒⇒ 缺省 `flow` ⇒⇒⇒④
+ * ⇒⇒ **布局** ⇒⇒ 用户的显隐意图 ⇒⇒ 屏幕上有什么是派生的 ⇒⇒⇒④
+ * ⇒⇒ **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒⇒④
  *
- * **不归它管** ⇒⇒ 流程（U9 起）⇒⇒ 版面读数（测量层 §2.1：不存）⇒⇒ ⇒④
+ * **不归它管** ⇒⇒ 流程（U9 起）⇒⇒ 版面读数（测量层 §2.1：不存）⇒⇒⇒④
  */
 
-/** **预览的档位** ✓ ⇒⇒ ⇒④ */
+/** **预览的档位** ✓ ⇒⇒⇒④ */
 export type PreviewMode = 'flow' | 'a4';
 
-/** **容器的状态** ✓ ⇒⇒ ⇒④ */
+/** **容器的状态** ✓ ⇒⇒⇒④ */
 /**
- * **启动那一档** ✓ ⇒⇒ **这一次起成了没有** ⇒⇒ ⇒④
+ * **启动那一档** ✓ ⇒⇒ **这一次起成了没有** ⇒⇒⇒④
  *
- * **它不是通知** ⇒⇒ 通知是"运行中出了事" ⇒⇒ 这里是"起没好" ⇒⇒ ⇒④（工作台模型 §14.1 ✓）
+ * **它不是通知** ⇒⇒ 通知是"运行中出了事" ⇒⇒ 这里是"起没好" ⇒⇒⇒④（工作台模型 §14.1 ✓）
  */
 export interface StartupState {
-  /** **起成没有** ⇒⇒ `loading` 还在起 · `ready` 起好了 · `failed` 起砸了 ⇒⇒ ⇒④ */
+  /** **起成没有** ⇒⇒ `loading` 还在起 · `ready` 起好了 · `failed` 起砸了 ⇒⇒⇒④ */
   readonly status: 'loading' | 'ready' | 'failed';
-  /** **起砸了的那一句** ⇒⇒ 没有就是 undefined ⇒⇒ ⇒④ */
+  /** **起砸了的那一句** ⇒⇒ 没有就是 undefined ⇒⇒⇒④ */
   readonly error: string | undefined;
-  /** **存储警告那几条** ⇒⇒ ⇒④ */
+  /** **存储警告那几条** ⇒⇒⇒④ */
   readonly warnings: readonly string[];
-  /** **可恢复的有几份** ⇒⇒ ⇒④ */
+  /** **可恢复的有几份** ⇒⇒⇒④ */
   readonly recoveryCount: number;
-  /** **运行环境** ⇒⇒ 启动时测得 ⇒⇒ ⇒④ */
+  /** **运行环境** ⇒⇒ 启动时测得 ⇒⇒⇒④ */
   readonly desktop: boolean;
 }
 
 export interface WorkbenchState {
-  /** **文档库** ⇒⇒ 存储里有哪些文档、侧栏的顺序 ⇒⇒ 存储的镜像 ⇒⇒ ⇒④ */
+  /** **文档库** ⇒⇒ 存储里有哪些文档、侧栏的顺序 ⇒⇒ 存储的镜像 ⇒⇒⇒④ */
   readonly library: readonly DocumentRecord[];
-  /** **档位表** ⇒⇒ 每份已打开文档的预览档位 ⇒⇒ 缺省 `flow` ⇒⇒ ⇒④ */
+  /** **档位表** ⇒⇒ 每份已打开文档的预览档位 ⇒⇒ 缺省 `flow` ⇒⇒⇒④ */
   readonly previewModes: ReadonlyMap<string, PreviewMode>;
-  /** **布局** ⇒⇒ 用户的显隐意图 ⇒⇒ ⇒④ */
+  /** **布局** ⇒⇒ 用户的显隐意图 ⇒⇒⇒④ */
   readonly layout: LayoutState;
-  /** **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒ ⇒④ */
+  /** **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒⇒④ */
   readonly preferences: PreferenceState;
-  /** **启动** ⇒⇒ 这一次起成了没有 ⇒⇒ ⇒④ */
+  /** **启动** ⇒⇒ 这一次起成了没有 ⇒⇒⇒④ */
   readonly startup: StartupState;
 }
 
 /**
- * **容器的操作** ✓ ⇒⇒ 有限的集合 ⇒⇒ 状态只经由它们改变 ⇒⇒ ⇒④
+ * **容器的操作** ✓ ⇒⇒ 有限的集合 ⇒⇒ 状态只经由它们改变 ⇒⇒⇒④
  *
- * **为什么不是任意 setter** ⇒⇒ 那样状态就又有多个写入点 ⇒⇒ ⇒④
+ * **为什么不是任意 setter** ⇒⇒ 那样状态就又有多个写入点 ⇒⇒⇒④
  */
 export type WorkbenchOperation =
-  /** **文档库整个换掉** ⇒⇒ 存储的结果到了 ⇒⇒ ⇒④ */
+  /** **文档库整个换掉** ⇒⇒ 存储的结果到了 ⇒⇒⇒④ */
   | {readonly type: 'library.loaded'; readonly documents: readonly DocumentRecord[]}
-  /** **新打开了一份** ⇒⇒ 移到最前（已有则先去掉）⇒⇒ ⇒④ */
+  /** **新打开了一份** ⇒⇒ 移到最前（已有则先去掉）⇒⇒⇒④ */
   | {readonly type: 'library.opened'; readonly doc: DocumentRecord}
-  /** **存下去了** ⇒⇒ 原位替换那一条 ⇒⇒ ⇒④ */
+  /** **存下去了** ⇒⇒ 原位替换那一条 ⇒⇒⇒④ */
   | {readonly type: 'library.stored'; readonly doc: DocumentRecord}
-  /** **删掉了** ⇒⇒ 去掉那一条 ⇒⇒ ⇒④ */
+  /** **删掉了** ⇒⇒ 去掉那一条 ⇒⇒⇒④ */
   | {readonly type: 'library.removed'; readonly id: string}
-  /** **改档位** ⇒⇒ 档位表[docId] = mode ⇒⇒ ⇒④ */
+  /** **改档位** ⇒⇒ 档位表[docId] = mode ⇒⇒⇒④ */
   | {readonly type: 'mode.set'; readonly id: string; readonly mode: PreviewMode}
-  /** **关掉了** ⇒⇒ 去掉档位表[docId] ⇒⇒ ⇒④ */
+  /** **关掉了** ⇒⇒ 去掉档位表[docId] ⇒⇒⇒④ */
   | {readonly type: 'mode.dropped'; readonly id: string}
   /**
-   * **点了一个开关** ⇒⇒ 规则算新的显隐 ⇒⇒ ⇒④
+   * **点了一个开关** ⇒⇒ 规则算新的显隐 ⇒⇒⇒④
    *
-   * **为什么操作里带着"窄不窄"** ⇒⇒ 那是**当下的读数** ⇒⇒ 规则要靠它判 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **它不是存起来的读数** ⇒⇒ 操作是一次事件的记述 ⇒⇒ 容器不存它 ⇒⇒ ⇒④（`INV-WB-9` ✓）
+   * **为什么操作里带着"窄不窄"** ⇒⇒ 那是**当下的读数** ⇒⇒ 规则要靠它判 ⇒⇒⇒④
+   * ⇒⇒ **它不是存起来的读数** ⇒⇒ 操作是一次事件的记述 ⇒⇒ 容器不存它 ⇒⇒⇒④（`INV-WB-9` ✓）
    */
   | {readonly type: 'layout.toggled'; readonly pane: Pane; readonly narrow: boolean}
-  /** **焦点换了一侧** ⇒⇒ 窄屏时显示那一侧 ⇒⇒ ⇒④ */
+  /** **焦点换了一侧** ⇒⇒ 窄屏时显示那一侧 ⇒⇒⇒④ */
   | {readonly type: 'layout.focused'; readonly view: 'editor' | 'preview'}
-  /** **软换行** ⇒⇒ ⇒④ */
+  /** **软换行** ⇒⇒⇒④ */
   | {readonly type: 'preference.softWrap'; readonly value: boolean}
-  /** **正文的最大宽度** ⇒⇒ ⇒④ */
+  /** **正文的最大宽度** ⇒⇒⇒④ */
   | {readonly type: 'preference.contentMaxWidth'; readonly value: number | 'full'}
-  /** **深色** ⇒⇒ ⇒④ */
+  /** **深色** ⇒⇒⇒④ */
   | {readonly type: 'preference.dark'; readonly value: boolean}
-  /** **同步滚动** ⇒⇒ ⇒④ */
+  /** **同步滚动** ⇒⇒⇒④ */
   | {readonly type: 'preference.syncScroll'; readonly value: boolean}
   /**
-   * **启动有结果了** ⇒⇒ ⇒④
+   * **启动有结果了** ⇒⇒⇒④
    *
-   * **为什么一次说完** ⇒⇒ 加载、恢复备份、存储警告是一件事的结果 ⇒⇒ ⇒④
+   * **为什么一次说完** ⇒⇒ 加载、恢复备份、存储警告是一件事的结果 ⇒⇒⇒④
    */
   | {
       readonly type: 'startup.settled';
@@ -99,10 +99,10 @@ export type WorkbenchOperation =
       readonly warnings: readonly string[];
       readonly recoveryCount: number;
     }
-  /** **运行环境测到了** ⇒⇒ ⇒④ */
+  /** **运行环境测到了** ⇒⇒⇒④ */
   | {readonly type: 'startup.environment'; readonly desktop: boolean};
 
-/** **空容器** ✓ ⇒⇒ ⇒④ */
+/** **空容器** ✓ ⇒⇒⇒④ */
 export function initialWorkbenchState(): WorkbenchState {
   return {
     library: [],
@@ -120,11 +120,11 @@ export function initialWorkbenchState(): WorkbenchState {
 }
 
 /**
- * **一次操作后的状态** ✓ ⇒⇒ 纯的 ⇒⇒ ⇒④
+ * **一次操作后的状态** ✓ ⇒⇒ 纯的 ⇒⇒⇒④
  *
- * **它没有副作用** ⇒⇒ 端口的事留给 B 阶段的流程 ⇒⇒ ⇒④
+ * **它没有副作用** ⇒⇒ 端口的事留给 B 阶段的流程 ⇒⇒⇒④
  *
- * **没变就还是那一份** ⇒⇒ 订阅者的快照因此恒等 ⇒⇒ 界面不会为一次空操作重画 ⇒⇒ ⇒④
+ * **没变就还是那一份** ⇒⇒ 订阅者的快照因此恒等 ⇒⇒ 界面不会为一次空操作重画 ⇒⇒⇒④
  */
 export function reduceWorkbench(
   state: WorkbenchState,
@@ -194,11 +194,11 @@ export function reduceWorkbench(
 }
 
 /**
- * **容器的不变量** ✓ ⇒⇒ 查出来的是**说法**，不是异常 ⇒⇒ ⇒④
+ * **容器的不变量** ✓ ⇒⇒ 查出来的是**说法**，不是异常 ⇒⇒⇒④
  *
- * **为什么返回说法** ⇒⇒ 违反时要说得清是哪一条 ⇒⇒ ⇒④
+ * **为什么返回说法** ⇒⇒ 违反时要说得清是哪一条 ⇒⇒⇒④
  *
- * **打开了哪些文档由外面给** ⇒⇒ 那是会话的事 ⇒⇒ ⇒④
+ * **打开了哪些文档由外面给** ⇒⇒ 那是会话的事 ⇒⇒⇒④
  */
 export function checkWorkbenchInvariants(
   state: WorkbenchState,
@@ -215,25 +215,25 @@ export function checkWorkbenchInvariants(
     if (mode !== 'flow' && mode !== 'a4') failures.push(`档位表里 ${id} 的档位不对`);
   }
   /**
-   * **打开着的文档都要在库里** ⇒⇒ 侧栏的列表是"库逐条" ⇒⇒ 不在库的会被藏掉 ⇒⇒ ⇒④
+   * **打开着的文档都要在库里** ⇒⇒ 侧栏的列表是"库逐条" ⇒⇒ 不在库的会被藏掉 ⇒⇒⇒④
    */
   for (const id of opened) if (!seen.has(id)) failures.push(`打开着的文档 ${id} 不在库里`);
   /**
-   * **至少一个面板可见** ⇒⇒ 关掉最后一个可见的就一个都不剩了 ⇒⇒ ⇒④（`INV-WB-11` ✓）
+   * **至少一个面板可见** ⇒⇒ 关掉最后一个可见的就一个都不剩了 ⇒⇒⇒④（`INV-WB-11` ✓）
    *
-   * **为什么只数宽屏那三个位** ⇒⇒ 窄屏的左栏是临时的 ⇒⇒ 它开着的时候内容区还有一侧 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **规则挡住了这条路** ⇒⇒ 显隐操作走不到"全关" ⇒⇒ ⇒④
+   * **为什么只数宽屏那三个位** ⇒⇒ 窄屏的左栏是临时的 ⇒⇒ 它开着的时候内容区还有一侧 ⇒⇒⇒④
+   * ⇒⇒ **规则挡住了这条路** ⇒⇒ 显隐操作走不到"全关" ⇒⇒⇒④
    */
   const layout = state.layout;
   if (!layout.sidebarOpen && !layout.editorVisible && !layout.previewVisible)
     failures.push('三个显隐位全是关的：一个面板都不剩');
   /**
-   * **焦点总在两个内容视图之一** ⇒⇒ 窄屏才有意义 ⇒⇒ ⇒④（`INV-WB-12` ✓）
+   * **焦点总在两个内容视图之一** ⇒⇒ 窄屏才有意义 ⇒⇒⇒④（`INV-WB-12` ✓）
    */
   if (layout.focusedView !== 'editor' && layout.focusedView !== 'preview')
     failures.push(`焦点不在任何一个视图上：${layout.focusedView}`);
   /**
-   * **正文的最大宽度要么是"铺满"、要么是一个正数** ⇒⇒ ⇒④
+   * **正文的最大宽度要么是"铺满"、要么是一个正数** ⇒⇒⇒④
    */
   const width = state.preferences.contentMaxWidth;
   if (width !== 'full' && (!Number.isFinite(width) || width <= 0))

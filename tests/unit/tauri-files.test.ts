@@ -96,13 +96,13 @@ it('maps a native machine code to a friendly message and keeps the code for evid
   expect((error as {code?: string}).code).toBe('native-source-denied');
 });
 it('states the real limit when the native side gives one', async () => {
-  // **上限由原生侧给出** ✓ ⇒ ⇒ 文案说得出是多少 ✓ ⇒ ⇒ 不猜 ✓（§8.5 ✓）。
+  // **上限由原生侧给出** ✓ ⇒⇒ 文案说得出是多少 ✓ ⇒⇒ 不猜 ✓（§8.5 ✓）。
   native.invoke.mockRejectedValueOnce({code: 'file-too-large', limitBytes: 52428800});
   const error = await selectNativeOpen().catch((failure) => failure);
   expect(String(error)).toContain('文件超过 50MiB 的上限');
-  // **上限留在错误对象上** ✓ ⇒ ⇒ 诊断与日志要它 ✓。
+  // **上限留在错误对象上** ✓ ⇒⇒ 诊断与日志要它 ✓。
   expect((error as {limitBytes?: number}).limitBytes).toBe(52428800);
-  // **没有上限就不编数字** ✓ ⇒ ⇒ 退回一句概括的 ✓。
+  // **没有上限就不编数字** ✓ ⇒⇒ 退回一句概括的 ✓。
   native.invoke.mockRejectedValueOnce({code: 'file-too-large'});
   const plain = await selectNativeOpen().catch((failure) => failure);
   expect(String(plain)).toContain('文件超过可处理的大小上限');
@@ -142,31 +142,31 @@ it('passes only the opaque key to read and release commands and validates read r
   await expect(readNativeText(selected)).rejects.toThrow();
 });
 it('asks the native side what state that target is in', async () => {
-  // **它答的是那个集合里的一个** ✓ ⇒ ⇒ **不在了与写不进去也在里面** ✓ ⇒ ⇒
-  // **应用侧按状态选处理** ✓ ⇒ ⇒ **那两条分支因此走得到** ✓（§6.1 ✓）。
+  // **它答的是那个集合里的一个** ✓ ⇒⇒ **不在了与写不进去也在里面** ✓ ⇒⇒
+  // **应用侧按状态选处理** ✓ ⇒⇒ **那两条分支因此走得到** ✓（§6.1 ✓）。
   native.invoke.mockResolvedValueOnce('ready').mockResolvedValueOnce('missing');
   expect(await detectNativeTarget(selected.key)).toBe('ready');
   expect(await detectNativeTarget(selected.key)).toBe('missing');
   expect(native.invoke).toHaveBeenNthCalledWith(1, 'detect_native_target', {key: selected.key});
-  // **回的不是集合里的一个就是坏数据** ✓ ⇒ ⇒ 不能悄悄当真 ✓。
+  // **回的不是集合里的一个就是坏数据** ✓ ⇒⇒ 不能悄悄当真 ✓。
   native.invoke.mockResolvedValueOnce('yes');
   await expect(detectNativeTarget(selected.key)).rejects.toThrow();
-  // **答不了的时候给机器码** ✓ ⇒ ⇒ 应用侧据此处理 ✓（§9 ✓）。
+  // **答不了的时候给机器码** ✓ ⇒⇒ 应用侧据此处理 ✓（§9 ✓）。
   const failure = new Error('native state unavailable');
   native.invoke.mockRejectedValueOnce(failure);
   await expect(detectNativeTarget(selected.key)).rejects.toBe(failure);
 });
 
 it('answers the old yes or no question from the same status', async () => {
-  // **它只是那句检测的一个薄包装** ✓ ⇒ ⇒ **状态集合只定义一处** ✓ ⇒ ⇒
-  // **答"就绪"就是那一版** ✓ ⇒ ⇒ 其余都是"不是" ✓。
+  // **它只是那句检测的一个薄包装** ✓ ⇒⇒ **状态集合只定义一处** ✓ ⇒⇒
+  // **答"就绪"就是那一版** ✓ ⇒⇒ 其余都是"不是" ✓。
   native.invoke.mockResolvedValueOnce('ready').mockResolvedValueOnce('changed');
   expect(await isNativeSynced(selected.key)).toBe(true);
   expect(await isNativeSynced(selected.key)).toBe(false);
   expect(native.invoke).toHaveBeenNthCalledWith(1, 'detect_native_target', {key: selected.key});
 });
 it('asks the native side whether two files sit in the same directory', async () => {
-  // **只回一句是或不是** ✓ ⇒ ⇒ 路径不出原生侧 ✓ ⇒ ⇒ 应用侧拿不到路径 ✓（§3.4 ✓）。
+  // **只回一句是或不是** ✓ ⇒⇒ 路径不出原生侧 ✓ ⇒⇒ 应用侧拿不到路径 ✓（§3.4 ✓）。
   native.invoke.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
   expect(await isNativeSameDirectory(selected.key, 'other-key')).toBe(true);
   expect(await isNativeSameDirectory(selected.key, 'other-key')).toBe(false);
@@ -174,33 +174,33 @@ it('asks the native side whether two files sit in the same directory', async () 
     firstKey: selected.key,
     secondKey: 'other-key',
   });
-  // **回的不是布尔就是坏数据** ✓ ⇒ ⇒ 不能悄悄当真 ✓。
+  // **回的不是布尔就是坏数据** ✓ ⇒⇒ 不能悄悄当真 ✓。
   native.invoke.mockResolvedValueOnce('yes');
   await expect(isNativeSameDirectory(selected.key, 'other-key')).rejects.toThrow();
 });
 it('asks the native side whether that target is still there', async () => {
-  // **只回一句是或不是** ✓ ⇒ ⇒ 目标没了 ⇒ ⇒ 回"否" ✓ ⇒ ⇒ **不是报错** ✓（§8.2 ✓）。
+  // **只回一句是或不是** ✓ ⇒⇒ 目标没了 ⇒⇒ 回"否" ✓ ⇒⇒ **不是报错** ✓（§8.2 ✓）。
   native.invoke.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
   expect(await isNativeTargetPresent(selected.key)).toBe(true);
   expect(await isNativeTargetPresent(selected.key)).toBe(false);
   expect(native.invoke).toHaveBeenNthCalledWith(1, 'is_native_target_present', {
     key: selected.key,
   });
-  // **回的不是布尔就是坏数据** ✓ ⇒ ⇒ 不能悄悄当真 ✓。
+  // **回的不是布尔就是坏数据** ✓ ⇒⇒ 不能悄悄当真 ✓。
   native.invoke.mockResolvedValueOnce('yes');
   await expect(isNativeTargetPresent(selected.key)).rejects.toThrow();
 });
 it('gives the save target its reference so the new document can bind to it', async () => {
   native.invoke.mockResolvedValueOnce(selected);
   const target = await selectNativeSave('report.md');
-  // **另存为要拿到新文件的引用** ✓ ⇒ ⇒ 新文档绑的是**那个文件** ✓（M5-5 ✓）。
+  // **另存为要拿到新文件的引用** ✓ ⇒⇒ 新文档绑的是**那个文件** ✓（M5-5 ✓）。
   expect(target!.reference).toBe(selected.reference);
   expect(target!.name).toBe(selected.name);
 });
 it('writes bytes to a chosen target without the sync recheck', async () => {
   native.invoke.mockResolvedValueOnce(undefined);
   await writeNativeBytes(selected.key, new Uint8Array([104, 105]));
-  // **通用字节写入** ✓ ⇒ ⇒ **不走写回原文件那条路** ✓ ⇒ ⇒ 那里没有基线 ✓ ⇒ ⇒ 无从复核 ✓（§6.2 ✓）。
+  // **通用字节写入** ✓ ⇒⇒ **不走写回原文件那条路** ✓ ⇒⇒ 那里没有基线 ✓ ⇒⇒ 无从复核 ✓（§6.2 ✓）。
   expect(native.invoke).toHaveBeenCalledExactlyOnceWith('write_native_bytes', {
     key: selected.key,
     bytes: [104, 105],

@@ -11,12 +11,12 @@ vi.mock('../../src/core/export/docxExporter', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/core/export/docxExporter')>();
   return {...actual, exportDocumentToDocx: state.generateDocx};
 });
-// **截图那一段打桩** ⇒⇒ 用例只管"失败有没有自己的码" ⇒⇒ 不去真截一次图 ⇒⇒ ⇒④
+// **截图那一段打桩** ⇒⇒ 用例只管"失败有没有自己的码" ⇒⇒ 不去真截一次图 ⇒⇒⇒④
 vi.mock('../../src/core/export/imageCapture', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/core/export/imageCapture')>();
   return {...actual, generateImages: vi.fn(actual.generateImages)};
 });
-// **web 根的图片导出也打桩** ⇒⇒ 用例只管失败落到哪一层 ⇒⇒ ⇒④
+// **web 根的图片导出也打桩** ⇒⇒ 用例只管失败落到哪一层 ⇒⇒⇒④
 vi.mock('../../src/core/platform/web/imageExport', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/core/platform/web/imageExport')>();
   return {...actual, generateImageWeb: vi.fn(actual.generateImageWeb)};
@@ -32,10 +32,10 @@ import {generateImageWeb} from '../../src/core/platform/web/imageExport';
 import {htmlArtifact} from './export-fixtures';
 
 /**
- * **等到条件成立** ✓ ⇒ ⇒ 不靠"数几次微任务" ✓。
+ * **等到条件成立** ✓ ⇒⇒ 不靠"数几次微任务" ✓。
  *
  * 固定次数的 `await Promise.resolve()` 是在赌那条异步链恰好那么长 ✓
- * ⇒ ⇒ 链上多一个 await 就赌输了 ✓ ⇒ ⇒ 用例偶尔变红 ✓（实测过 ✓）。
+ * ⇒⇒ 链上多一个 await 就赌输了 ✓ ⇒⇒ 用例偶尔变红 ✓（实测过 ✓）。
  */
 async function settle(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -64,7 +64,7 @@ it('does not leave export busy if the dialog unmounts before preparation asks fo
     [...document.body.querySelectorAll<HTMLButtonElement>('#export-overlay button')].find((node) =>
       node.textContent?.includes(text),
     )!;
-  // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒ ⇒⇒
+  // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒
   const radio = (text: string) =>
     [...document.body.querySelectorAll<HTMLElement>('#export-overlay [role="radio"]')].find(
       (node) => node.getAttribute('aria-label')?.includes(text),
@@ -130,7 +130,7 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
     [...document.body.querySelectorAll<HTMLButtonElement>('#export-overlay button')].find((node) =>
       node.textContent?.includes(text),
     )!;
-  // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒ ⇒⇒
+  // **导出目标是单选** ✓ ⇒⇒ 目标的名字是那张卡的**无障碍名** ⇒⇒ 不在按钮文字上 ✓ ⇒⇒
   const radio = (text: string) =>
     [...document.body.querySelectorAll<HTMLElement>('#export-overlay [role="radio"]')].find(
       (node) => node.getAttribute('aria-label')?.includes(text),
@@ -162,8 +162,8 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
     });
     expect(webExportService.busy, 'export trace:\n' + diagnosticTrace()).toBe(false);
     /**
-     * **被驳回的那次确认没有复活** ⇒⇒ 界面不在"等确认"里（没有「确认并导出」）⇒⇒ ⇒④
-     * ⇒⇒ ⇒⇒ 同意框可以在 ⇒⇒ 那是选 Word 时的**预告**（设计 §4.5.4）⇒⇒ 但必须是没勾的 ⇒⇒ ⇒④
+     * **被驳回的那次确认没有复活** ⇒⇒ 界面不在"等确认"里（没有「确认并导出」）⇒⇒⇒④
+     * ⇒⇒ 同意框可以在 ⇒⇒ 那是选 Word 时的**预告**（设计 §4.5.4）⇒⇒ 但必须是没勾的 ⇒⇒⇒④
      */
     expect(button('确认并导出'), 'export trace:\n' + diagnosticTrace()).toBeUndefined();
     const consent = document.body.querySelector<HTMLInputElement>(
@@ -180,13 +180,13 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
 });
 
 /**
- * **DOCX 的同意在选格式时就摆出来** ⇒⇒ 勾上之后第一次点击就是最后一次 ⇒⇒ ⇒④
- * ⇒⇒ 出处：设计 §4.5.4；`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 ⇒⇒ ⇒④
+ * **DOCX 的同意在选格式时就摆出来** ⇒⇒ 勾上之后第一次点击就是最后一次 ⇒⇒⇒④
+ * ⇒⇒ 出处：设计 §4.5.4；`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 ⇒⇒⇒④
  *
  * **公式宿主要给足三样** ⇒⇒ 语义（`.mf-math-semantics math` ✓）、图像后备（`<svg>` ✓）、
- * ⇒⇒ 源式（`data-mf-tex` ✓）⇒⇒ ⇒④
- * ⇒⇒ 少一样就是**不支持** ⇒⇒ 导出被挡 ⇒⇒ 同意框压根不出现 ⇒⇒ 用例测不到它要测的那件事 ✓ ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ 这里给的是**降级但能导出**那一种（求和没有原生对应 ⇒⇒ 转成图片 ✓）⇒⇒ ⇒④
+ * ⇒⇒ 源式（`data-mf-tex` ✓）⇒⇒⇒④
+ * ⇒⇒ 少一样就是**不支持** ⇒⇒ 导出被挡 ⇒⇒ 同意框压根不出现 ⇒⇒ 用例测不到它要测的那件事 ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ 这里给的是**降级但能导出**那一种（求和没有原生对应 ⇒⇒ 转成图片 ✓）⇒⇒⇒④
  */
 function formulaHost(id: string, tex: string, line: string): string {
   return (
@@ -240,7 +240,7 @@ it('shows DOCX consent as soon as Word is chosen and exports on the first click'
     await act(async () => {
       await settle(() => view.consent() !== null);
     });
-    // **选格式时就摆出来** ⇒⇒ 还没点过导出 ⇒⇒ 没勾就不放行 ⇒⇒ ⇒④
+    // **选格式时就摆出来** ⇒⇒ 还没点过导出 ⇒⇒ 没勾就不放行 ⇒⇒⇒④
     expect(view.button('确认并导出')).toBeUndefined();
     expect(view.button('立即导出并保存')!.disabled).toBe(true);
     await act(async () => {
@@ -253,7 +253,7 @@ it('shows DOCX consent as soon as Word is chosen and exports on the first click'
     await act(async () => {
       await settle(() => diagnosticTrace().includes('run-finished'));
     });
-    // **同一组降级项** ⇒⇒ 选格式时的同意作数 ⇒⇒ 不问第二次 ⇒⇒ ⇒④
+    // **同一组降级项** ⇒⇒ 选格式时的同意作数 ⇒⇒ 不问第二次 ⇒⇒⇒④
     expect(diagnosticTrace()).toContain('review-preconsented');
     expect(diagnosticTrace()).not.toContain('review-opened');
   } finally {
@@ -273,7 +273,7 @@ it('asks again when the issues found at export are not the ones agreed to', asyn
     await act(async () => {
       view.consent()!.click();
     });
-    // **导出那一刻查到的是另一组** ⇒⇒ 同意不跨到另一组上 ⇒⇒ 照旧当场问 ⇒⇒ ⇒④
+    // **导出那一刻查到的是另一组** ⇒⇒ 同意不跨到另一组上 ⇒⇒ 照旧当场问 ⇒⇒⇒④
     html = twoFormulas;
     await act(async () => {
       view.button('立即导出并保存')!.click();
@@ -291,8 +291,8 @@ it('asks again when the issues found at export are not the ones agreed to', asyn
 });
 
 it('reports an image encode failure with its own machine code', async () => {
-  // **编码层失败** ⇒⇒ 它的码与捕获层**不同** ⇒⇒ 定位指得到层 ⇒⇒ ⇒④
-  // ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒ ⇒④
+  // **编码层失败** ⇒⇒ 它的码与捕获层**不同** ⇒⇒ 定位指得到层 ⇒⇒⇒④
+  // ⇒⇒ 出处：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒⇒④
   const doc = createNewDocument('EncodeFailure');
   state.prepare.mockImplementation(async () => htmlArtifact(oneFormula, doc));
   vi.mocked(generateImageWeb).mockRejectedValueOnce(new ImageEncodeError('invalid-bytes'));
@@ -320,9 +320,9 @@ it('reports an image encode failure with its own machine code', async () => {
 });
 
 it('reports an image capture failure with its own machine code', async () => {
-  // **失败也有自己的码** ⇒⇒ 通知上就是那个码 ⇒⇒ 而不是笼统的 export-failed ⇒⇒ ⇒④
-  // ⇒⇒ 这条同时钉住两处：**服务给出的码** ✓ 与**通知面没有把它吞掉** ✓ ⇒⇒ ⇒④
-  // ⇒⇒ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒ ⇒④
+  // **失败也有自己的码** ⇒⇒ 通知上就是那个码 ⇒⇒ 而不是笼统的 export-failed ⇒⇒⇒④
+  // ⇒⇒ 这条同时钉住两处：**服务给出的码** ✓ 与**通知面没有把它吞掉** ✓ ⇒⇒⇒④
+  // ⇒⇒ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒⇒④
   const doc = createNewDocument('CaptureFailure');
   state.prepare.mockImplementation(async () => htmlArtifact(oneFormula, doc));
   vi.mocked(generateImages).mockRejectedValueOnce(new ImageCaptureError('rejected'));

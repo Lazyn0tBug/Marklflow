@@ -12,7 +12,7 @@ import type {DocumentRecord} from '../../src/core/model/document';
 import type {ImportFile, ImportResult} from '../../src/application/workspace/sourceImport';
 
 /**
- * **打开与导入的命令**（工作台模型 §12.4、§15；U14b）⇒⇒ 不起 App ⇒⇒ 端口是假的、命令盒是真的 ⇒⇒ ⇒④
+ * **打开与导入的命令**（工作台模型 §12.4、§15；U14b）⇒⇒ 不起 App ⇒⇒ 端口是假的、命令盒是真的 ⇒⇒⇒④
  */
 
 const doc = (id: string) =>

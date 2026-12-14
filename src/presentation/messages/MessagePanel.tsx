@@ -4,12 +4,12 @@ import type {MessageAction, Optional} from './types';
 /**
  * 消息的内里 ✓：**三种形状共用** ✓（标题、正文、详情、动作 ✓）。
  *
- * **它不持有任何状态** ✓ ⇒ ⇒ 展开与否由外面给 ✓ ⇒ ⇒ 组件只画 ✓。
+ * **它不持有任何状态** ✓ ⇒⇒ 展开与否由外面给 ✓ ⇒⇒ 组件只画 ✓。
  *
- * **动作就是动作** ✓：给什么画什么 ✓ ⇒ ⇒ 组件不替业务决定哪一步 ✓。
+ * **动作就是动作** ✓：给什么画什么 ✓ ⇒⇒ 组件不替业务决定哪一步 ✓。
  */
 
-/** 动作行 ✓：三种形状共用 ✓ ⇒ ⇒ 形状之间不重复写 ✓。 */
+/** 动作行 ✓：三种形状共用 ✓ ⇒⇒ 形状之间不重复写 ✓。 */
 export function MessageActions({
   actions,
   label,
@@ -61,8 +61,8 @@ export function MessagePanel(props: MessagePanelProps): ReactNode {
   const open = expanded === true;
   const hasDetail = Boolean(detail);
   /*
-   * 详情的开关**自己画** ✓ ⇒ ⇒ 它才带得上 `aria-expanded` 与 `aria-controls` ✓
-   * ⇒ ⇒ 混进动作列表里就没有了 ✓。
+   * 详情的开关**自己画** ✓ ⇒⇒ 它才带得上 `aria-expanded` 与 `aria-controls` ✓
+   * ⇒⇒ 混进动作列表里就没有了 ✓。
    */
   const toggle =
     hasDetail && onToggleDetail ? (

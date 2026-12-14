@@ -6,17 +6,17 @@ import type {SaveControlView} from '../../application/workspace/saveControl';
 /**
  * 顶栏那个分裂按钮 ✓（设计 §8.2 ✓）。
  *
- * **主区 = 把这一份写到一个本地文件** ✓ ⇒ ⇒ 写回是高频动作 ✓ ⇒ ⇒ **不该多一次点击** ✓。
- * **箭头 = 菜单** ✓ ⇒ ⇒ 菜单里是**另存为…** ✓。
+ * **主区 = 把这一份写到一个本地文件** ✓ ⇒⇒ 写回是高频动作 ✓ ⇒⇒ **不该多一次点击** ✓。
+ * **箭头 = 菜单** ✓ ⇒⇒ 菜单里是**另存为…** ✓。
  *
- * **可用性由派生好的形状给** ✓ ⇒ ⇒ **组件不自己判** ✓（§8.6 ✓）。
+ * **可用性由派生好的形状给** ✓ ⇒⇒ **组件不自己判** ✓（§8.6 ✓）。
  *
- * **三种关联状态，三个形状** ✓ ⇒ ⇒ **组件只照着渲染** ✓ ⇒ ⇒
- * 关联为空 ⇒ ⇒ 主区可用（点了会选一个目标 ✓）✓；关联有效 ⇒ ⇒ 两个都可用 ✓；
- * 关联无效 ⇒ ⇒ 主区灰掉 ✓ ⇒ ⇒ 另存为可用 ✓（§8.2 ✓）。
+ * **三种关联状态，三个形状** ✓ ⇒⇒ **组件只照着渲染** ✓ ⇒⇒
+ * 关联为空 ⇒⇒ 主区可用（点了会选一个目标 ✓）✓；关联有效 ⇒⇒ 两个都可用 ✓；
+ * 关联无效 ⇒⇒ 主区灰掉 ✓ ⇒⇒ 另存为可用 ✓（§8.2 ✓）。
  */
 export interface SaveSplitButtonProps {
-  /** 派生好的形状 ✓ ⇒ ⇒ 界面不自己判 ✓。 */
+  /** 派生好的形状 ✓ ⇒⇒ 界面不自己判 ✓。 */
   view: SaveControlView;
   /** 主区：把这一份写到一个本地文件 ✓。 */
   onWriteBack: () => void;
@@ -25,10 +25,10 @@ export interface SaveSplitButtonProps {
 }
 
 /**
- * **主区那一句话** ✓ ⇒ ⇒ **按关联状态给** ✓ ⇒ ⇒ **组件不自己判** ✓（§8.5 ✓）。
+ * **主区那一句话** ✓ ⇒⇒ **按关联状态给** ✓ ⇒⇒ **组件不自己判** ✓（§8.5 ✓）。
  *
- * **关联为空 ⇒ ⇒ 它会选一个目标** ✓ ⇒ ⇒ 那一句说清这一点 ✓；
- * **关联无效 ⇒ ⇒ 它点不动** ✓ ⇒ ⇒ 那一句说清为什么 ✓ ⇒ ⇒ **另存为是出路** ✓。
+ * **关联为空 ⇒⇒ 它会选一个目标** ✓ ⇒⇒ 那一句说清这一点 ✓；
+ * **关联无效 ⇒⇒ 它点不动** ✓ ⇒⇒ 那一句说清为什么 ✓ ⇒⇒ **另存为是出路** ✓。
  */
 function writeBackHint(view: SaveControlView): string {
   if (view.bindingState === 'invalid') return SAVE_CONTROL_TEXTS.invalidTargetHint;
@@ -40,7 +40,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // **点外面收起** ✓ ⇒ ⇒ 菜单不是黏在屏幕上 ✓。
+  // **点外面收起** ✓ ⇒⇒ 菜单不是黏在屏幕上 ✓。
   useEffect(() => {
     if (!open) return;
     const dismiss = (event: MouseEvent) => {
@@ -59,7 +59,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
 
   return (
     <div className="relative flex items-stretch" ref={menuRef}>
-      {/* 主区 ✓：**写回文件** ✓ ⇒ ⇒ 高频动作不必多一次点击 ✓。 */}
+      {/* 主区 ✓：**写回文件** ✓ ⇒⇒ 高频动作不必多一次点击 ✓。 */}
       <button
         type="button"
         onClick={onWriteBack}
@@ -87,7 +87,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
           role="menu"
           className="absolute right-0 top-full mt-1 z-50 min-w-52 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-xl"
         >
-          {/* **写回文件**那一项 ✓ ⇒ ⇒ 没有同步目标时它也灰 ✓ ⇒ ⇒ **另存为仍可选** ✓（§8.2 ✓）。 */}
+          {/* **写回文件**那一项 ✓ ⇒⇒ 没有同步目标时它也灰 ✓ ⇒⇒ **另存为仍可选** ✓（§8.2 ✓）。 */}
           <button
             type="button"
             role="menuitem"

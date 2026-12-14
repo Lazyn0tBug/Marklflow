@@ -4,11 +4,11 @@ import {createDraftPersister, type DraftPorts} from '../../src/application/draft
 import type {DocumentRecord} from '../../src/core/model/document';
 
 /**
- * **草稿落盘器** ✓ ⇒⇒ 每份文档至多一条"待落盘" ⇒⇒ ⇒④
+ * **草稿落盘器** ✓ ⇒⇒ 每份文档至多一条"待落盘" ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §13.1 ⇒⇒ ⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §13.1 ⇒⇒⇒④
  *
- * **判别力** ⇒⇒ 每条规则都有一条例外 ⇒⇒ 改回去就红 ⇒⇒ ⇒④
+ * **判别力** ⇒⇒ 每条规则都有一条例外 ⇒⇒ 改回去就红 ⇒⇒⇒④
  */
 
 function doc(id: string, revision = 1): DocumentRecord {
@@ -21,7 +21,7 @@ function doc(id: string, revision = 1): DocumentRecord {
   } as unknown as DocumentRecord;
 }
 
-/** **一个可控的计时器** ⇒⇒ "到点"由用例说 ⇒⇒ 不依赖真时钟 ⇒⇒ ⇒④ */
+/** **一个可控的计时器** ⇒⇒ "到点"由用例说 ⇒⇒ 不依赖真时钟 ⇒⇒⇒④ */
 function fakeClock() {
   const timers = new Map<number, () => void>();
   let next = 1;
@@ -34,7 +34,7 @@ function fakeClock() {
     cancel: (timer: number) => {
       timers.delete(timer);
     },
-    /** **到点** ⇒⇒ 只跑还没被撤掉的那些 ⇒⇒ ⇒④ */
+    /** **到点** ⇒⇒ 只跑还没被撤掉的那些 ⇒⇒⇒④ */
     tick: () => {
       for (const [id, run] of [...timers]) {
         timers.delete(id);
@@ -45,7 +45,7 @@ function fakeClock() {
   };
 }
 
-/** **落盘器 ＋ 假计时器 ＋ 落盘记录** ⇒⇒ ⇒④ */
+/** **落盘器 ＋ 假计时器 ＋ 落盘记录** ⇒⇒⇒④ */
 function setup() {
   const clock = fakeClock();
   const persisted: string[] = [];
@@ -82,7 +82,7 @@ it('INV-DRAFT-2/INV-DRAFT-3 重排即重置计时：只落一次，落的是最�
   const {clock, persisted, drafts} = setup();
   drafts.queue(doc('a', 1));
   drafts.queue(doc('a', 2));
-  // **同一份文档只有一条计时** ⇒⇒ 前一条被撤了 ⇒⇒ ⇒④
+  // **同一份文档只有一条计时** ⇒⇒ 前一条被撤了 ⇒⇒⇒④
   expect(clock.count()).toBe(1);
   clock.tick();
   expect(persisted).toEqual(['a@2']);
@@ -93,7 +93,7 @@ it('INV-DRAFT-4 flush：立刻落，去抖那一次之后不再落', async () =>
   drafts.queue(doc('a', 1));
   await drafts.flush(doc('a', 3));
   expect(persisted).toEqual(['a@3']);
-  // **去抖那一次被撤了** ⇒⇒ 不会再落一次 ⇒⇒ ⇒④
+  // **去抖那一次被撤了** ⇒⇒ 不会再落一次 ⇒⇒⇒④
   clock.tick();
   expect(persisted).toEqual(['a@3']);
 });
@@ -105,7 +105,7 @@ it('INV-DRAFT-5 drop：撤掉待落的那条，不落', () => {
   clock.tick();
   expect(persisted).toEqual([]);
   expect(drafts.hasPending()).toBe(false);
-  // **drop 一份没有的** ⇒⇒ 什么也不发生 ⇒⇒ ⇒④
+  // **drop 一份没有的** ⇒⇒ 什么也不发生 ⇒⇒⇒④
   drafts.drop('b');
   expect(drafts.hasPending()).toBe(false);
 });
@@ -130,7 +130,7 @@ it('INV-DRAFT-6 落盘失败：状态照样一致，那一份不丢（在会话�
   failWith(new Error('存不住'));
   drafts.queue(doc('a'));
   expect(() => clock.tick()).toThrow('存不住');
-  // **失败的那一条不再占着位置** ⇒⇒ 会话里还是脏的 ⇒⇒ 下次编辑再排 ⇒⇒ ⇒④
+  // **失败的那一条不再占着位置** ⇒⇒ 会话里还是脏的 ⇒⇒ 下次编辑再排 ⇒⇒⇒④
   expect(drafts.hasPending()).toBe(false);
 });
 
@@ -145,17 +145,17 @@ it('INV-DRAFT-7 dispose：收摊时撤掉还没落的那几条', () => {
 });
 
 /**
- * **`INV-WB-18`** ⇒⇒ 关闭或删除之后，落盘器里没有那份文档的条目 ⇒⇒ ⇒④
+ * **`INV-WB-18`** ⇒⇒ 关闭或删除之后，落盘器里没有那份文档的条目 ⇒⇒⇒④
  *
- * **关闭先 flush、删除 drop** ⇒⇒ 两份文档各走各的那条 ⇒⇒ ⇒④
+ * **关闭先 flush、删除 drop** ⇒⇒ 两份文档各走各的那条 ⇒⇒⇒④
  */
 it('INV-WB-18：关闭先 flush、删除 drop，之后落盘器里没有那份文档的条目', async () => {
   const {clock, persisted, drafts} = setup();
   drafts.queue(doc('closed'));
   drafts.queue(doc('deleted'));
-  // **关闭** ⇒⇒ 先落、再撤 ⇒⇒ ⇒④
+  // **关闭** ⇒⇒ 先落、再撤 ⇒⇒⇒④
   await drafts.flush(doc('closed'));
-  // **删除** ⇒⇒ 撤掉待落的那条、不落 ⇒⇒ ⇒④
+  // **删除** ⇒⇒ 撤掉待落的那条、不落 ⇒⇒⇒④
   drafts.drop('deleted');
   expect(drafts.hasPending()).toBe(false);
   clock.tick();

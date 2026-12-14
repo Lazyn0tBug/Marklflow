@@ -4,7 +4,7 @@ import {checkAppShape, checkLayoutReadings, domMethods} from '../../scripts/chec
 
 /**
  * **上层不许自己量版面**（测量层 §6 L4，`INV-WB-10`）⇒⇒ 这里核的是**规则本身**（喂合成的源码串）⇒⇒
- * 真文件由 `bun run check:layout-readings`（在 `lint` 里）逐文件核，打开时违规数为 0 ⇒⇒ ⇒④
+ * 真文件由 `bun run check:layout-readings`（在 `lint` 里）逐文件核，打开时违规数为 0 ⇒⇒⇒④
  */
 
 const governedPaths = [
@@ -95,7 +95,7 @@ it('reports the line and the reason', () => {
 });
 
 /**
- * **App 的形状**（工作台模型 §14.3）⇒⇒ 状态与 ref 的名字都要在名单里 ⇒⇒ ⇒④
+ * **App 的形状**（工作台模型 §14.3）⇒⇒ 状态与 ref 的名字都要在名单里 ⇒⇒⇒④
  */
 it('App 的状态与 ref 只许名单里的名字', () => {
   expect(

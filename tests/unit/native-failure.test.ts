@@ -21,7 +21,7 @@ it('maps the native codes to words and keeps the code on the error', () => {
 });
 
 it('carries the limit when the failure is about the size', () => {
-  // **上限随标识一起走** ✓ ⇒ ⇒ 两端给的是同一个标识 + 同一个数 ✓（§8.5 ✓）。
+  // **上限随标识一起走** ✓ ⇒⇒ 两端给的是同一个标识 + 同一个数 ✓（§8.5 ✓）。
   const error = new FileFailure('file-too-large', {limitBytes: 50 * 1024 * 1024});
   expect(error.code).toBe('file-too-large');
   expect(error.limitBytes).toBe(50 * 1024 * 1024);

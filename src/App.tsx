@@ -735,7 +735,7 @@ export default function App() {
 
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
-      // **插入的规则只有一处** ✓ ⇒⇒ 与快捷键共用它 ✓ ⇒⇒ ⇒④
+      // **插入的规则只有一处** ✓ ⇒⇒ 与快捷键共用它 ✓ ⇒⇒⇒④
       const insertion = insertAtSelection(
         currentDoc.markdown,
         start,

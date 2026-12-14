@@ -68,8 +68,8 @@ it('blocks a rustfmt that comes from another toolchain', () => {
 });
 
 it('finds the executable with and without the .exe suffix', () => {
-  // **Windows 上 PATH 里放的是 `rustc.exe`** ✓ ⇒ ⇒ 只找无扩展名的那个 ⇒ ⇒
-  // 那道门在 Windows 上会误报"找不到 rustc" ⇒ ⇒ 原生档在那边根本跑不起来 ⇒ ⇒
+  // **Windows 上 PATH 里放的是 `rustc.exe`** ✓ ⇒⇒ 只找无扩展名的那个 ⇒⇒
+  // 那道门在 Windows 上会误报"找不到 rustc" ⇒⇒ 原生档在那边根本跑不起来 ⇒⇒
   // 两个名字都要找 ✓。
   const root = mkdtempSync(join(tmpdir(), 'mf-toolchain-path-'));
   try {

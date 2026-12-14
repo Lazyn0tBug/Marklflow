@@ -100,8 +100,8 @@ async function install(
 /**
  * 打开导出对话框并选好目标 ✓。
  *
- * **组内的差别由该组的开关决定** ✓ ⇒ ⇒ `option` 是那个开关的文案 ✓ ⇒ ⇒ 不给就用默认 ✓
- * ⇒ ⇒ （默认：带源载荷 ✓、不打包资源 ✓ ⇒⇒ 与合并前一致 ✓ ⇒⇒）
+ * **组内的差别由该组的开关决定** ✓ ⇒⇒ `option` 是那个开关的文案 ✓ ⇒⇒ 不给就用默认 ✓
+ * ⇒⇒ （默认：带源载荷 ✓、不打包资源 ✓ ⇒⇒ 与合并前一致 ✓ ⇒⇒）
  */
 async function open(
   page: Page,
@@ -259,12 +259,12 @@ test('a chosen path that holds no file hands the bytes to the browser and says s
 test('DOCX consent occurs before a selected file is opened for writing', async ({page}) => {
   await install(page);
   await open(page, 'Word 原生文档 (.docx)', '# CONSENT_SOURCE\n\n$\\sum_{i=1}^{n} x_i$');
-  // **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒ ⇒④
+  // **同意在选格式时就摆出来** ⇒⇒ 不等第一次点击 ⇒⇒（设计 §4.5.4）⇒⇒⇒④
   await expect(page.getByRole('checkbox', {name: '接受图片静态化及语义重排'})).toBeVisible();
   await expect(page.getByRole('button', {name: '立即导出并保存', exact: true})).toBeDisabled();
   expect(await page.evaluate(() => window.saveProbe.creates)).toBe(0);
   await page.getByRole('checkbox', {name: '接受图片静态化及语义重排'}).check();
-  // **勾上之后一次点完** ⇒⇒ 没有第二个按钮 ⇒⇒ ⇒④
+  // **勾上之后一次点完** ⇒⇒ 没有第二个按钮 ⇒⇒⇒④
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await expect(page.getByText(/已保存文件/)).toBeVisible();
   expect(await page.evaluate(() => window.saveProbe)).toMatchObject({
@@ -288,7 +288,7 @@ test('PDF keeps native HTML delivery and the normalized title without a byte pic
         ) {
           const frame = event.target;
           frame.contentWindow!.print = () => {
-            // **平台取名的是顶层文档的标题** ⇒⇒ 记下 `print()` 那一刻它是什么 ⇒⇒ ⇒④
+            // **平台取名的是顶层文档的标题** ⇒⇒ 记下 `print()` 那一刻它是什么 ⇒⇒⇒④
             frame.setAttribute('data-top-title', document.title);
             frame.setAttribute('data-delivered', 'true');
           };
@@ -305,8 +305,8 @@ test('PDF keeps native HTML delivery and the normalized title without a byte pic
   expect(await frame.evaluate((node) => (node as HTMLIFrameElement).contentDocument!.title)).toBe(
     '中文',
   );
-  // **保存窗口的名字取自顶层标题** ⇒⇒ `print()` 那一刻它就是产物名 ⇒⇒ ⇒④
-  // ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §1.4 ⇒⇒ ⇒④
+  // **保存窗口的名字取自顶层标题** ⇒⇒ `print()` 那一刻它就是产物名 ⇒⇒⇒④
+  // ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §1.4 ⇒⇒⇒④
   await expect(frame).toHaveAttribute('data-top-title', '中文');
   expect(await page.evaluate(() => window.saveProbe.calls)).toBe(0);
   await expect(page.getByText(/已提交 PDF 输出请求/)).toBeVisible();
@@ -383,8 +383,8 @@ test('generation failure never asks for a location and permits an explicit sourc
     aborts: 0,
   });
   expect(downloads).toBe(0);
-  // 通知在模态之上 ✓ ⇒ ⇒ 盖住动作按钮 ✓ ⇒ ⇒ 点击通知不触发下层按钮 ✓
-  // （11-12 的明文契约 ✓）⇒ ⇒ 重试前先关掉那条通知 ✓。
+  // 通知在模态之上 ✓ ⇒⇒ 盖住动作按钮 ✓ ⇒⇒ 点击通知不触发下层按钮 ✓
+  // （11-12 的明文契约 ✓）⇒⇒ 重试前先关掉那条通知 ✓。
   await page
     .getByRole('button', {name: /知道了|关闭通知/})
     .first()
@@ -486,8 +486,8 @@ test('F2 uses the same grapheme-budgeted PDF title while keeping native handoff 
     expected.slice(0, -4),
   );
   /**
-   * **宿主的无障碍名也带着那个名字** ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 保存窗口取名的那一处（顶层标题）见上一条用例 ⇒⇒ ⇒④
+   * **宿主的无障碍名也带着那个名字** ⇒⇒⇒④
+   * ⇒⇒ 保存窗口取名的那一处（顶层标题）见上一条用例 ⇒⇒⇒④
    */
   expect(await frame.evaluate((node) => (node as HTMLIFrameElement).title)).toBe(
     expected.slice(0, -4),

@@ -124,7 +124,7 @@ const ToolbarButton: React.FC<ToolbarButtonProps> = ({
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      /** 键盘聚焦也能拿到同一份提示 ✓ ⇒ ⇒ 提示不是悬停才有的东西 ✓（设计 §4 ✓）。 */
+      /** 键盘聚焦也能拿到同一份提示 ✓ ⇒⇒ 提示不是悬停才有的东西 ✓（设计 §4 ✓）。 */
       onFocus={handleMouseEnter}
       onBlur={handleMouseLeave}
       disabled={disabled}
@@ -435,7 +435,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
 
             <div className="w-[1px] h-3.5 bg-neutral-800 mx-1 shrink-0" />
 
-            {/* 分页符：图标是"一页被横线分开" ✓ ⇒ ⇒ 不再读成裁剪 ✓（设计 §4 ✓）。 */}
+            {/* 分页符：图标是"一页被横线分开" ✓ ⇒⇒ 不再读成裁剪 ✓（设计 §4 ✓）。 */}
             <ToolbarButton
               onClick={() => onInsertText('\n---pagebreak---\n', '', '')}
               title="分页符"

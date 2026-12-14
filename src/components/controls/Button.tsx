@@ -3,28 +3,28 @@ import {cva, type VariantProps} from 'class-variance-authority';
 import {cn} from '../../lib/utils';
 
 /**
- * **按钮** ✓ ⇒ ⇒ 应用里唯一的那个按钮 ✓ ⇒ ⇒ ⇒④
+ * **按钮** ✓ ⇒⇒ 应用里唯一的那个按钮 ✓ ⇒⇒⇒④
  *
- * **模型**：一枚按钮 ✓ ⇒ ⇒ 变体管**底色与字色** ✓ ⇒ ⇒ 尺寸管**内边距** ✓ ⇒ ⇒ ⇒④
- * **不变量**：**三态只有一个出处** ✓ ⇒ ⇒ 悬停 ✓ 焦点 ✓ 禁用 ✓ ⇒ ⇒ ⇒④
- * **焦点**：焦点环用强调墨 ✓ ⇒ ⇒ 与「焦点和当前选中强调」同一条 ✓ ⇒ ⇒ ⇒④
- * **边界**：**不决定做什么** ✓ ⇒ ⇒ 动作由调用方给 ✓ ⇒ ⇒ ⇒④
+ * **模型**：一枚按钮 ✓ ⇒⇒ 变体管**底色与字色** ✓ ⇒⇒ 尺寸管**内边距** ✓ ⇒⇒⇒④
+ * **不变量**：**三态只有一个出处** ✓ ⇒⇒ 悬停 ✓ 焦点 ✓ 禁用 ✓ ⇒⇒⇒④
+ * **焦点**：焦点环用强调墨 ✓ ⇒⇒ 与「焦点和当前选中强调」同一条 ✓ ⇒⇒⇒④
+ * **边界**：**不决定做什么** ✓ ⇒⇒ 动作由调用方给 ✓ ⇒⇒⇒④
  */
 const buttonVariants = cva(
   'mf-button inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium',
   {
     variants: {
       variant: {
-        // **主操作** ✓ ⇒ ⇒ 一屏里只有一个 ✓ ⇒ ⇒ ⇒④
+        // **主操作** ✓ ⇒⇒ 一屏里只有一个 ✓ ⇒⇒⇒④
         primary:
           'bg-primary text-white shadow-md shadow-primary-surface-deep/30 hover:bg-primary-bright',
-        // **次要** ✓ ⇒ ⇒ 中性底 ✓ ⇒ ⇒ ⇒④
+        // **次要** ✓ ⇒⇒ 中性底 ✓ ⇒⇒⇒④
         secondary: 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700',
-        // **描边** ✓ ⇒ ⇒ 同一组里挨着的那个 ✓ ⇒ ⇒ ⇒④
+        // **描边** ✓ ⇒⇒ 同一组里挨着的那个 ✓ ⇒⇒⇒④
         outline: 'border border-neutral-700 text-neutral-200 hover:bg-neutral-800',
-        // **破坏性** ✓ ⇒ ⇒ 删掉与覆盖 ✓ ⇒ ⇒ ⇒④
+        // **破坏性** ✓ ⇒⇒ 删掉与覆盖 ✓ ⇒⇒⇒④
         danger: 'border border-red-900/70 bg-red-950/40 text-red-200 hover:bg-red-900/40',
-        // **无底** ✓ ⇒ ⇒ 图标按钮 ✓ ⇒ ⇒ ⇒④
+        // **无底** ✓ ⇒⇒ 图标按钮 ✓ ⇒⇒⇒④
         ghost: 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100',
       },
       size: {

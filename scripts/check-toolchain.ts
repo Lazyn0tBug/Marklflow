@@ -5,13 +5,13 @@ import {dirname, join, resolve} from 'node:path';
 /**
  * 核对本地 Rust 工具链与仓库钉住的是**同一个**。
  *
- * **为什么这道门存在** ✓：lint 集合跟着编译器走 ✓ ⇒ ⇒ 本地 1.9x 与 CI 1.94 各查各的 ✓
- * ⇒ ⇒ "本地 clippy 全绿"不代表 CI 也绿 ✓ ⇒ ⇒ 两边的门就不是同一道门 ✓。
+ * **为什么这道门存在** ✓：lint 集合跟着编译器走 ✓ ⇒⇒ 本地 1.9x 与 CI 1.94 各查各的 ✓
+ * ⇒⇒ "本地 clippy 全绿"不代表 CI 也绿 ✓ ⇒⇒ 两边的门就不是同一道门 ✓。
  * CI 用 `dtolnay/rust-toolchain` 显式钉住版本（.github/workflows/ci.yml）✓，
  * 本地由 `rust-toolchain.toml` 钉住 ✓ —— 但**包管理器装的 rustc 不认那个文件** ✓
- * （Homebrew、发行版自带的 ✓）⇒ ⇒ 所以这里直接问**实际的版本** ✓。
+ * （Homebrew、发行版自带的 ✓）⇒⇒ 所以这里直接问**实际的版本** ✓。
  *
- * **它必须能红** ✓：版本对不上就退出非零 ✓ ⇒ ⇒ 给出一条能照着做的修法 ✓。
+ * **它必须能红** ✓：版本对不上就退出非零 ✓ ⇒⇒ 给出一条能照着做的修法 ✓。
  * 一个恒绿的检查比没有检查更糟 ✓（它给的是虚假的安全感 ✓）。
  *
  * 用法：bun scripts/check-toolchain.ts
@@ -57,9 +57,9 @@ function probe(command: string, args: string[]): string | undefined {
 /**
  * 在 PATH 里找一个可执行文件，返回它的绝对路径。
  *
- * **`.exe` 也要找** ✓：Windows 上 PATH 里放的是 `rustc.exe` ✓ ⇒ ⇒ 只找无扩展名的那个
- * ⇒ ⇒ 在 Windows 上这道门会误报"找不到 rustc" ✓ ⇒ ⇒ 于是原生档在 Windows 上根本跑
- * 不起来 ✓ ⇒ ⇒ 两个名字都找 ✓（同一个目录里无扩展名的那个优先 ✓）。
+ * **`.exe` 也要找** ✓：Windows 上 PATH 里放的是 `rustc.exe` ✓ ⇒⇒ 只找无扩展名的那个
+ * ⇒⇒ 在 Windows 上这道门会误报"找不到 rustc" ✓ ⇒⇒ 于是原生档在 Windows 上根本跑
+ * 不起来 ✓ ⇒⇒ 两个名字都找 ✓（同一个目录里无扩展名的那个优先 ✓）。
  */
 export function findOnPath(
   name: string,
@@ -117,25 +117,25 @@ export function inspectToolchain(): ToolchainReport {
 /** 为什么这道门该拦下来；没有理由时返回 undefined。 */
 export function toolchainProblem(report: ToolchainReport): string | undefined {
   if (!report.rustc)
-    return '找不到 rustc ⇒ ⇒ 本地没有原生侧的门 ⇒ ⇒ 装一个（版本见 rust-toolchain.toml）';
+    return '找不到 rustc ⇒⇒ 本地没有原生侧的门 ⇒⇒ 装一个（版本见 rust-toolchain.toml）';
   if (report.rustc !== report.pinned)
     return (
-      `本地 rustc 是 ${report.rustc}，仓库钉的是 ${report.pinned} ⇒ ⇒ 两边查的不是同一套 lint ⇒ ⇒ ` +
-      '本地绿不代表 CI 绿 ⇒ ⇒ 装一个匹配的（rustup toolchain install ' +
+      `本地 rustc 是 ${report.rustc}，仓库钉的是 ${report.pinned} ⇒⇒ 两边查的不是同一套 lint ⇒⇒ ` +
+      '本地绿不代表 CI 绿 ⇒⇒ 装一个匹配的（rustup toolchain install ' +
       `${report.pinned} && rustup override set ${report.pinned}）`
     );
   if (!report.clippy)
-    return `rustc 是 ${report.rustc}，但没有 clippy ⇒ ⇒ 原生侧的 lint 那一道门跑不起来 ⇒ ⇒ rustup component add clippy`;
+    return `rustc 是 ${report.rustc}，但没有 clippy ⇒⇒ 原生侧的 lint 那一道门跑不起来 ⇒⇒ rustup component add clippy`;
   if (report.rustc.split('.')[1] !== report.clippyMinor)
     return (
-      `rustc 是 ${report.rustc}，clippy 是 ${report.clippy} ⇒ ⇒ 两者不是同一个发行 ⇒ ⇒ ` +
-      'lint 集合与编译器对不上 ⇒ ⇒ rustup component add clippy'
+      `rustc 是 ${report.rustc}，clippy 是 ${report.clippy} ⇒⇒ 两者不是同一个发行 ⇒⇒ ` +
+      'lint 集合与编译器对不上 ⇒⇒ rustup component add clippy'
     );
   if (!report.rustfmt)
-    return `rustc 是 ${report.rustc}，但没有 rustfmt ⇒ ⇒ 原生侧的格式那一道门跑不起来 ⇒ ⇒ rustup component add rustfmt`;
+    return `rustc 是 ${report.rustc}，但没有 rustfmt ⇒⇒ 原生侧的格式那一道门跑不起来 ⇒⇒ rustup component add rustfmt`;
   if (!report.sameToolchainDir)
     return (
-      'rustfmt 与 rustc 不在同一个工具链目录里 ⇒ ⇒ 格式那一道门排出来的结果可能与编译器对不上 ⇒ ⇒ ' +
+      'rustfmt 与 rustc 不在同一个工具链目录里 ⇒⇒ 格式那一道门排出来的结果可能与编译器对不上 ⇒⇒ ' +
       '让它们来自同一个工具链（rustup component add rustfmt）'
     );
   return undefined;

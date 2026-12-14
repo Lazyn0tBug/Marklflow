@@ -55,13 +55,13 @@ for (const environment of ['development', 'built', 'http'] as const)
     });
     expect(report.dom).not.toHaveProperty('active');
     expect(report.cancelled).toMatch(/cancelled|已取消/);
-    // **契约 `INV-PAGE-4`** ⇒⇒ 分页宿主不留残骸 ⇒⇒ 样式回到基线 ⇒⇒ ⇒④
+    // **契约 `INV-PAGE-4`** ⇒⇒ 分页宿主不留残骸 ⇒⇒ 样式回到基线 ⇒⇒⇒④
     expect(report.styleCount).toBe(report.baselineStyles);
     for (const result of [report.first, report.recovered]) {
-      // **契约 `INV-PAGE-1`** ⇒⇒ 页数 == 页面里数出来的页数 ⇒⇒ 少一页就是没分完 ⇒⇒ ⇒④
+      // **契约 `INV-PAGE-1`** ⇒⇒ 页数 == 页面里数出来的页数 ⇒⇒ 少一页就是没分完 ⇒⇒⇒④
       expect(result.total).toBeGreaterThan(1);
       expect(result.pageElements).toBe(result.total);
-      // **契约 `INV-PAGE-3`** ⇒⇒ 页里带着正文与行号映射 ⇒⇒ ⇒④
+      // **契约 `INV-PAGE-3`** ⇒⇒ 页里带着正文与行号映射 ⇒⇒⇒④
       expect(result).toMatchObject({validMap: true, lastMapped: true, css: true});
       expect(result.math).toBeGreaterThan(0);
       expect(result.svg).toBeGreaterThanOrEqual(2);

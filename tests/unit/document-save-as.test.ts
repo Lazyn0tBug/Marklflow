@@ -11,7 +11,7 @@ import {createNewDocument} from '../../src/core/storage/storage';
 /**
  * 另存为 ✓（设计 §6.2 ✓、§4.3 的 `save-as` 转移 ✓）。
  *
- * **规则在这儿** ✓ ⇒ ⇒ 不必起浏览器就能盯住 ✓。
+ * **规则在这儿** ✓ ⇒⇒ 不必起浏览器就能盯住 ✓。
  */
 
 const binding = (reference: string): FileReference => ({
@@ -82,7 +82,7 @@ function setup(
 const bytes = new Uint8Array([1, 2, 3]);
 
 /**
- * 一份**改过几轮**的源文档 ✓：**修订不是 1** ✓ ⇒ ⇒ "钉在冻结那一版"这件事才看得出来 ✓。
+ * 一份**改过几轮**的源文档 ✓：**修订不是 1** ✓ ⇒⇒ "钉在冻结那一版"这件事才看得出来 ✓。
  */
 const edited = (): ReturnType<typeof createNewDocument> => ({
   ...createNewDocument('原文.md'),
@@ -99,11 +99,11 @@ describe('另存为', () => {
       bytes,
       suggestedName: '新文件.md',
     });
-    // **取消不是失败** ✓ ⇒ ⇒ 没有新文档 ✓ ⇒ ⇒ 旧文档与上下文都不动 ✓（§6.2 ✓、§9 ✓）。
+    // **取消不是失败** ✓ ⇒⇒ 没有新文档 ✓ ⇒⇒ 旧文档与上下文都不动 ✓（§6.2 ✓、§9 ✓）。
     expect(result.kind).toBe('cancelled');
     expect(contexts.list()).toHaveLength(1);
     expect(contexts.read(source.id)?.file.reference).toBe('old');
-    // **一次系统对话框都没开** ✓ ⇒ ⇒ 一次写都没有 ✓。
+    // **一次系统对话框都没开** ✓ ⇒⇒ 一次写都没有 ✓。
     expect(calls).toEqual(['selectTarget:新文件.md']);
   });
 
@@ -118,21 +118,21 @@ describe('另存为', () => {
     });
     expect(result.kind).toBe('saved');
     if (result.kind !== 'saved') return;
-    // **另一个文档** ✓ ⇒ ⇒ 新 id ✓ ⇒ ⇒ 旧文档还在 ✓（§6.2 ✓）。
+    // **另一个文档** ✓ ⇒⇒ 新 id ✓ ⇒⇒ 旧文档还在 ✓（§6.2 ✓）。
     expect(result.document.id).not.toBe(source.id);
     expect(contexts.list()).toHaveLength(2);
     const created = contexts.read(result.document.id);
     expect(created?.file.reference).toBe('new');
-    // **初始即已同步** ✓ ⇒ ⇒ 基线 = 写出的修订 ✓ ⇒ ⇒ 那一行说"已同步" ✓（M5-5 ✓）。
+    // **初始即已同步** ✓ ⇒⇒ 基线 = 写出的修订 ✓ ⇒⇒ 那一行说"已同步" ✓（M5-5 ✓）。
     expect(created?.sync.lastSyncedRevision).toBe(source.revision);
     expect(syncStatus(created, result.document.revision)).toBe('synced');
-    // **写的是冻结的那一份字节** ✓ ⇒ ⇒ 草稿与文件不会差一个按键 ✓（§6.2 ✓）。
+    // **写的是冻结的那一份字节** ✓ ⇒⇒ 草稿与文件不会差一个按键 ✓（§6.2 ✓）。
     expect(written).toEqual([{handle: 'h-new', bytes}]);
   });
 
   it('INV-SAVE-13 新文档的修订钉在冻结的那一版，不是宿主给的那个', async () => {
     const {saver} = setup({
-      // **宿主给一个新文档** ✓ ⇒ ⇒ 它的修订是它自己的 ✓ ⇒ ⇒ **那不该算数** ✓。
+      // **宿主给一个新文档** ✓ ⇒⇒ 它的修订是它自己的 ✓ ⇒⇒ **那不该算数** ✓。
       createDocument: async () => createNewDocument('宿主给的名字.md'),
     });
     const source = edited();
@@ -143,7 +143,7 @@ describe('另存为', () => {
     });
     expect(result.kind).toBe('saved');
     if (result.kind !== 'saved') return;
-    // **只记录实际写出的冻结修订** ✓ ⇒ ⇒ 钉在冻结那一版 ✓（§4.3 ✓、M5-12 ✓）。
+    // **只记录实际写出的冻结修订** ✓ ⇒⇒ 钉在冻结那一版 ✓（§4.3 ✓、M5-12 ✓）。
     expect(result.document.revision).toBe(source.revision);
   });
 
@@ -157,7 +157,7 @@ describe('另存为', () => {
       suggestedName: '新文件.md',
     });
     expect(result.kind).toBe('saved');
-    // **旧文档的绑定不动** ✓ ⇒ ⇒ 它继续同步它自己的文件 ✓ ⇒ ⇒ **不是"改指绑定"** ✓（§6.2 ✓）。
+    // **旧文档的绑定不动** ✓ ⇒⇒ 它继续同步它自己的文件 ✓ ⇒⇒ **不是"改指绑定"** ✓（§6.2 ✓）。
     const old = contexts.read(source.id);
     expect(old?.file.reference).toBe('old');
     expect(old?.sync.lastSyncedRevision).toBe(source.revision);
@@ -176,10 +176,10 @@ describe('另存为', () => {
       bytes,
       suggestedName: '新文件.md',
     });
-    // **失败不改上下文** ✓ ⇒ ⇒ 没有新文档 ✓ ⇒ ⇒ 旧文档不动 ✓（§9 ✓）。
+    // **失败不改上下文** ✓ ⇒⇒ 没有新文档 ✓ ⇒⇒ 旧文档不动 ✓（§9 ✓）。
     expect(result.kind).toBe('failed');
     expect(contexts.list()).toHaveLength(1);
-    // **没采用的授权放掉** ✓ ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓）。
+    // **没采用的授权放掉** ✓ ⇒⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓）。
     expect(released).toEqual(['h-new']);
   });
 
@@ -193,11 +193,11 @@ describe('另存为', () => {
       bytes,
       suggestedName: '新文件.md',
     });
-    // **不抢** ✓ ⇒ ⇒ 交回去让调用方聚焦那个标签页 ✓（§5.1 ✓）。
+    // **不抢** ✓ ⇒⇒ 交回去让调用方聚焦那个标签页 ✓（§5.1 ✓）。
     expect(result.kind).toBe('already-bound');
     if (result.kind !== 'already-bound') return;
     expect(result.documentId).toBe(other.id);
-    // **在写之前就停** ✓ ⇒ ⇒ 两个文档不会指同一个文件 ✓。
+    // **在写之前就停** ✓ ⇒⇒ 两个文档不会指同一个文件 ✓。
     expect(calls).not.toContain('write:h-new');
     expect(contexts.list()).toHaveLength(1);
   });
@@ -213,7 +213,7 @@ describe('另存为', () => {
     });
     expect(result.kind).toBe('saved');
     if (result.kind !== 'saved') return;
-    // **冻结之后的那一次编辑仍算未同步** ✓ ⇒ ⇒ 新文档的基线停在冻结那一版 ✓（M5-12 ✓）。
+    // **冻结之后的那一次编辑仍算未同步** ✓ ⇒⇒ 新文档的基线停在冻结那一版 ✓（M5-12 ✓）。
     const edited = {...result.document, revision: result.document.revision + 1};
     expect(contexts.read(edited.id)?.sync.lastSyncedRevision).toBe(source.revision);
     expect(syncStatus(contexts.read(edited.id), edited.revision)).toBe('unsynced');

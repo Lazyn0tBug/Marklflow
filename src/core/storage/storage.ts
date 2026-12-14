@@ -128,8 +128,8 @@ export function extractPayloadFromHtml(htmlContent: string): DocumentRecord | nu
       };
     }
   } catch (err) {
-    // **不再直连 console** ✓ ⇒ ⇒ 走消息端口 ✓ ⇒ ⇒ 日志里有一条带类别的记录 ✓
-    // ⇒ ⇒ 而原文只进控制台 ✓ ⇒ ⇒ 类别是"导入被拒" ✓。
+    // **不再直连 console** ✓ ⇒⇒ 走消息端口 ✓ ⇒⇒ 日志里有一条带类别的记录 ✓
+    // ⇒⇒ 而原文只进控制台 ✓ ⇒⇒ 类别是"导入被拒" ✓。
     void reportFailure({
       category: 'import-rejected',
       detail: 'Failed to parse embedded MarkFlow payload',

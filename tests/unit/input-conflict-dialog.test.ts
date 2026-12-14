@@ -5,7 +5,7 @@ import {InputConflictDialog} from '../../src/components/workspace/InputConflictD
 import {INPUT_INTERRUPT_TEXTS} from '../../src/application/messages';
 
 /**
- * **并发输入的打断** ✓ ⇒⇒ 是对话框，不是通知 ⇒⇒ ⇒④（总体设计 §4.3.1、`INV-SYNC-16`）
+ * **并发输入的打断** ✓ ⇒⇒ 是对话框，不是通知 ⇒⇒⇒④（总体设计 §4.3.1、`INV-SYNC-16`）
  */
 
 let host: HTMLDivElement;

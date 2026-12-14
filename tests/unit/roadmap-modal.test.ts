@@ -5,9 +5,9 @@ import {RoadmapModal} from '../../src/components/roadmap/RoadmapModal';
 import {createNewDocument} from '../../src/core/storage/storage';
 
 /**
- * **版本规划那块看板** ✓ ⇒ ⇒ 它是一个**对话框** ✓ ⇒ ⇒ 不是一块贴在页面上的东西 ✓ ⇒ ⇒ ⇒④
+ * **版本规划那块看板** ✓ ⇒⇒ 它是一个**对话框** ✓ ⇒⇒ 不是一块贴在页面上的东西 ✓ ⇒⇒⇒④
  *
- * **它走的是共用的外壳** ✓ ⇒ ⇒ 于是它有角色 ✓ 有 ESC ✓ 有焦点陷阱 ✓ ⇒ ⇒ ⇒④
+ * **它走的是共用的外壳** ✓ ⇒⇒ 于是它有角色 ✓ 有 ESC ✓ 有焦点陷阱 ✓ ⇒⇒⇒④
  */
 
 let host: HTMLDivElement;
@@ -41,7 +41,7 @@ describe('版本规划那块看板', () => {
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).toBeTruthy();
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
-    // **无障碍名由标题给出** ✓ ⇒ ⇒ 读屏软件念得出它是什么 ✓。
+    // **无障碍名由标题给出** ✓ ⇒⇒ 读屏软件念得出它是什么 ✓。
     const title = document.getElementById(dialog!.getAttribute('aria-labelledby')!);
     expect(title?.textContent).toContain('审查看板');
   });

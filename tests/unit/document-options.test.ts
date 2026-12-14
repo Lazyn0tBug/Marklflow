@@ -7,11 +7,11 @@ import {
 import {createNewDocument} from '../../src/core/storage/storage';
 
 /**
- * **文档那几个选项的操作** ✓ ⇒⇒ 纯的 ⇒⇒ ⇒④
+ * **文档那几个选项的操作** ✓ ⇒⇒ 纯的 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §10.3 ⇒⇒ ⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §10.3 ⇒⇒⇒④
  *
- * **判别力** ⇒⇒ 规则在应用层 ⇒⇒ 界面层不自己拼 ⇒⇒ ⇒④
+ * **判别力** ⇒⇒ 规则在应用层 ⇒⇒ 界面层不自己拼 ⇒⇒⇒④
  */
 describe('文档那几个选项的操作', () => {
   const doc = createNewDocument('报告');
@@ -20,7 +20,7 @@ describe('文档那几个选项的操作', () => {
     const next = withMathMode(doc, 'svg');
     expect(next.options.mathMode).toBe('svg');
     expect(next.revision).toBe(doc.revision + 1);
-    // **原来那一份不动** ⇒⇒ 纯的 ⇒⇒ ⇒④
+    // **原来那一份不动** ⇒⇒ 纯的 ⇒⇒⇒④
     expect(doc.options.mathMode).toBe('mathml');
   });
 

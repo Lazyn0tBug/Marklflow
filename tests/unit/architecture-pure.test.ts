@@ -40,7 +40,7 @@ it('rejects layer violations including re-exports and computed imports', () => {
   ).toEqual([]);
 });
 it('lets a pure module read a shared contract and still refuses anything else under docs', () => {
-  // **契约是数据，不是层** ✓ ⇒ ⇒ 两端读的是同一份事实 ✓ ⇒ ⇒ 纯模块可以读它 ✓。
+  // **契约是数据，不是层** ✓ ⇒⇒ 两端读的是同一份事实 ✓ ⇒⇒ 纯模块可以读它 ✓。
   expect(
     checkModuleSource(
       'src/core/model/good.ts',
@@ -53,7 +53,7 @@ it('lets a pure module read a shared contract and still refuses anything else un
       "import budget from '../../../docs/contracts/architecture-runtime-budget.json'",
     ),
   ).toEqual([]);
-  // **放行的只是契约** ✓ ⇒ ⇒ docs 下的别的东西仍然越界 ✓ ⇒ ⇒ 这条豁免不是个洞 ✓。
+  // **放行的只是契约** ✓ ⇒⇒ docs 下的别的东西仍然越界 ✓ ⇒⇒ 这条豁免不是个洞 ✓。
   expect(
     checkModuleSource(
       'src/core/model/bad.ts',

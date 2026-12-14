@@ -35,10 +35,10 @@ afterEach(async () => {
 });
 it('removes the pagination host when the pagination fails', async () => {
   /**
-   * **分页失败 ⇒⇒ 宿主被清掉 ⇒⇒ 之后还能再分页** ✓ ⇒⇒ ⇒④
+   * **分页失败 ⇒⇒ 宿主被清掉 ⇒⇒ 之后还能再分页** ✓ ⇒⇒⇒④
    *
-   * **为什么不再测"CSS 预处理失败"** ⇒⇒ 分页样式不再由 `css-tree` 改写 ⇒⇒ ⇒④
-   * ⇒⇒ 那条失败口子在分页路径上不存在了 ⇒⇒ 契约换成仍然成立的那一条 ⇒⇒ ⇒④
+   * **为什么不再测"CSS 预处理失败"** ⇒⇒ 分页样式不再由 `css-tree` 改写 ⇒⇒⇒④
+   * ⇒⇒ 那条失败口子在分页路径上不存在了 ⇒⇒ 契约换成仍然成立的那一条 ⇒⇒⇒④
    */
   const doc = createNewDocument('pagination failure');
   doc.markdown = '# title';

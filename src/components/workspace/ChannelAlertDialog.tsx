@@ -4,19 +4,19 @@ import {DialogShell} from '../controls/Dialog';
 import type {ChannelAlertRequest} from './channelAlert';
 
 /**
- * **命令盒被丢弃时的弹窗** ✓ ⇒⇒ **告知**或**让用户决定** ✓ ⇒⇒ ⇒④
+ * **命令盒被丢弃时的弹窗** ✓ ⇒⇒ **告知**或**让用户决定** ✓ ⇒⇒⇒④
  *
- * **它与确认框分开** ✓ ⇒⇒ 确认框是"决定"、这个是"你没做成" ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **纯告知时只有一个按钮** ✓ ⇒⇒ 「知道了」⇒⇒ ⇒④
+ * **它与确认框分开** ✓ ⇒⇒ 确认框是"决定"、这个是"你没做成" ⇒⇒⇒④
+ * ⇒⇒ **纯告知时只有一个按钮** ✓ ⇒⇒ 「知道了」⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2 ⇒⇒ ⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2 ⇒⇒⇒④
  */
 export interface ChannelAlertDialogProps {
-  /** **说的是哪一条** ✓ ⇒⇒ ⇒④ */
+  /** **说的是哪一条** ✓ ⇒⇒⇒④ */
   request: ChannelAlertRequest;
-  /** **继续** ✓ ⇒⇒ ⇒④ */
+  /** **继续** ✓ ⇒⇒⇒④ */
   onConfirm: () => void;
-  /** **算了** ✓ ⇒⇒ ⇒④ */
+  /** **算了** ✓ ⇒⇒⇒④ */
   onCancel: () => void;
 }
 

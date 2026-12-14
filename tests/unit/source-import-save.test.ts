@@ -38,8 +38,8 @@ function setup() {
   return {ports, docs, order, released};
 }
 /**
- * **上一批没走完 ⇒ ⇒ 这一批不用** ✓ ⇒ ⇒ 原生侧已经为它签发了句柄 ✓ ⇒ ⇒ 放掉 ✓
- * ⇒ ⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓、M4-5 ✓）。
+ * **上一批没走完 ⇒⇒ 这一批不用** ✓ ⇒⇒ 原生侧已经为它签发了句柄 ✓ ⇒⇒ 放掉 ✓
+ * ⇒⇒ 原生侧不留无主的凭据 ✓（§5.1 ✓、M4-5 ✓）。
  */
 it('keeps one import batch busy and processes the selected files serially', async () => {
   const {ports, order, released} = setup();
@@ -64,8 +64,8 @@ it('keeps one import batch busy and processes the selected files serially', asyn
   expect(service.busy).toBe(false);
 });
 it('INV-IMPORT-1/INV-IMPORT-2 reports per-file read failures and continues a mixed batch without opening the failed item', async () => {
-  // **契约 `INV-IMPORT-1`** ⇒⇒ 一项一条结果 ⇒⇒ 批次形状不变 ⇒⇒ ⇒④
-  // **契约 `INV-IMPORT-2`** ⇒⇒ 失败的项不进工作区 ⇒⇒ 不建绑定 ⇒⇒ ⇒④
+  // **契约 `INV-IMPORT-1`** ⇒⇒ 一项一条结果 ⇒⇒ 批次形状不变 ⇒⇒⇒④
+  // **契约 `INV-IMPORT-2`** ⇒⇒ 失败的项不进工作区 ⇒⇒ 不建绑定 ⇒⇒⇒④
   const {ports, docs} = setup();
   ports.read = async (input) => {
     if (input.name === 'broken.md') throw new Error('read failed');
@@ -79,7 +79,7 @@ it('INV-IMPORT-1/INV-IMPORT-2 reports per-file read failures and continues a mix
   expect(docs.map((doc) => doc.meta.title)).toEqual(['good.md']);
 });
 it('INV-IMPORT-5 rejects unsupported extensions before reading', async () => {
-  // **契约 `INV-IMPORT-5`** ⇒⇒ 不按上限截断 ⇒⇒ 拒掉这一项 ⇒⇒ ⇒④
+  // **契约 `INV-IMPORT-5`** ⇒⇒ 不按上限截断 ⇒⇒ 拒掉这一项 ⇒⇒⇒④
   const {ports} = setup();
   ports.read = vi.fn();
   const result = await new SourceImport(ports).run([file('bad.pdf')]);
@@ -111,24 +111,24 @@ it('never opens invalid HTML, invalid source records or corrupt assets', async (
   expect(docs).toHaveLength(0);
 });
 it('INV-IMPORT-3 focuses the document an identity is already bound to instead of opening a second one', async () => {
-  // **契约 `INV-IMPORT-3`** ⇒⇒ 聚焦已有文档时不覆盖它 ⇒⇒ ⇒④
-  // **契约 `INV-IMPORT-4`** ⇒⇒ 没采用的句柄都放掉 ⇒⇒ ⇒④
+  // **契约 `INV-IMPORT-3`** ⇒⇒ 聚焦已有文档时不覆盖它 ⇒⇒⇒④
+  // **契约 `INV-IMPORT-4`** ⇒⇒ 没采用的句柄都放掉 ⇒⇒⇒④
   const {ports, docs, order, released} = setup();
   ports.boundSelection = async () => ({documentId: 'bound-doc', target: 'ready'});
   const result = await new SourceImport(ports).run([file('same.md')]);
   expect(result.status === 'completed' && result.items[0]?.status).toBe('focused');
-  expect(result.status === 'completed' && result.items[0]?.documentId).toBe('bound-doc'); // **不新建、不覆盖** ✓ ⇒ ⇒ 没有读、没有开 ✓。
+  expect(result.status === 'completed' && result.items[0]?.documentId).toBe('bound-doc'); // **不新建、不覆盖** ✓ ⇒⇒ 没有读、没有开 ✓。
   expect(docs).toHaveLength(0);
   expect(order).toEqual([]);
   expect(released).toEqual(['same.md']);
 });
 it('INV-IMPORT-6 says the file changed on disk instead of overwriting the draft quietly', async () => {
-  // **契约 `INV-IMPORT-6`** ⇒⇒ 磁盘上的文件变了就说变了 ⇒⇒ 不静默覆盖草稿 ⇒⇒ ⇒④
+  // **契约 `INV-IMPORT-6`** ⇒⇒ 磁盘上的文件变了就说变了 ⇒⇒ 不静默覆盖草稿 ⇒⇒⇒④
   const {ports, docs, order, released} = setup();
   ports.boundSelection = async () => ({documentId: 'bound-doc', target: 'changed'});
   const result = await new SourceImport(ports).run([file('changed.md')]);
   expect(result.status === 'completed' && result.items[0]?.status).toBe('changed');
-  expect(result.status === 'completed' && result.items[0]?.documentId).toBe('bound-doc'); // **不静默覆盖** ✓ ⇒ ⇒ 草稿一个字没动 ✓。
+  expect(result.status === 'completed' && result.items[0]?.documentId).toBe('bound-doc'); // **不静默覆盖** ✓ ⇒⇒ 草稿一个字没动 ✓。
   expect(docs).toHaveLength(0);
   expect(order).toEqual([]);
   expect(released).toEqual(['changed.md']);
@@ -138,19 +138,19 @@ it('says the file is gone instead of saying it changed', async () => {
   ports.boundSelection = async () => ({documentId: 'bound-doc', target: 'missing'});
   const result = await new SourceImport(ports).run([file('gone.md')]);
   const item = result.status === 'completed' ? result.items[0] : undefined;
-  // **目标没了 ⇒ ⇒ 那是另一件事** ✓ ⇒ ⇒ **说另一句话** ✓ ⇒ ⇒
+  // **目标没了 ⇒⇒ 那是另一件事** ✓ ⇒⇒ **说另一句话** ✓ ⇒⇒
   // **不让用户去重载一个不存在的文件** ✓（§8.5 ✓）。
   expect(item?.status).toBe('missing');
   expect(item?.message).toContain('已经不在了');
   expect(item?.message).not.toContain('已变化');
-  // **还是聚焦那个文档** ✓ ⇒ ⇒ 草稿一个字没动 ✓。
+  // **还是聚焦那个文档** ✓ ⇒⇒ 草稿一个字没动 ✓。
   expect(item?.documentId).toBe('bound-doc');
   expect(docs).toHaveLength(0);
   expect(order).toEqual([]);
   expect(released).toEqual(['gone.md']);
 });
 it('INV-IMPORT-4 releases the grant of an item it could not open, and keeps the one it opened', async () => {
-  // **契约 `INV-IMPORT-4`** ⇒⇒ 没采用的句柄都放掉 ⇒⇒ 打开成功的那一项不放 ✓ ⇒⇒ ⇒④
+  // **契约 `INV-IMPORT-4`** ⇒⇒ 没采用的句柄都放掉 ⇒⇒ 打开成功的那一项不放 ✓ ⇒⇒⇒④
   const {ports, released} = setup();
   ports.read = async (input) => {
     if (input.name === 'broken.md') throw new Error('read failed');
@@ -160,7 +160,7 @@ it('INV-IMPORT-4 releases the grant of an item it could not open, and keeps the 
   expect(result.status === 'completed' && result.items.map((item) => item.status)).toEqual([
     'failed',
     'opened',
-  ]); // **失败项的授权释放** ✓ ⇒ ⇒ 打开成功的那一项不释放 ✓ ⇒ ⇒ 那个授权是绑定的命脉 ✓。
+  ]); // **失败项的授权释放** ✓ ⇒⇒ 打开成功的那一项不释放 ✓ ⇒⇒ 那个授权是绑定的命脉 ✓。
   expect(released).toEqual(['broken.md']);
 });
 it('releases import busy after a rejected write and permits an explicit retry', async () => {
@@ -248,7 +248,7 @@ it('rejects malformed UTF-8 rather than silently replacing source bytes', async 
   );
 });
 it('refuses a file over the import limit and says how much the limit is', async () => {
-  // **上限由 Web 侧自己守** ✓ ⇒ ⇒ 与原生侧刻意一致 ✓（设计 §5.1 ✓）。
+  // **上限由 Web 侧自己守** ✓ ⇒⇒ 与原生侧刻意一致 ✓（设计 §5.1 ✓）。
   const tooBig = new File([new Uint8Array(IMPORT_BYTE_LIMIT + 1)], 'big.md');
   await expect(readSourceFile(tooBig)).rejects.toThrow('文件超过 50MiB 的上限');
 });
@@ -263,9 +263,9 @@ it('rejects an invalid source revision before calling storage', async () => {
 });
 
 /**
- * 导入结果**要不要自己走** ✓ ⇒ ⇒ 与通知面同一套规矩 ✓。
+ * 导入结果**要不要自己走** ✓ ⇒⇒ 与通知面同一套规矩 ✓。
  *
- * **有失败就留着** ✓ ⇒ ⇒ 用户得看见哪一份没进来 ✓ ⇒ ⇒ 其余定时消失 ✓。
+ * **有失败就留着** ✓ ⇒⇒ 用户得看见哪一份没进来 ✓ ⇒⇒ 其余定时消失 ✓。
  */
 it('导入结果：没有失败就自己走，有失败就留着', () => {
   const item = (status: ImportItemResult['status']): ImportItemResult => ({

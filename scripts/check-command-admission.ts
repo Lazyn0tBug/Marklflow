@@ -18,14 +18,14 @@ import {readRustSources} from './rust-sources';
  * 准入规则散在三个地方 ✓（`lib.rs` 的注册表 ✓、**原生侧的守卫入口** ✓、
  * `logging/mod.rs` 的写日志准入 ✓），所以这里要有一张把它们对起来的表 ✓。
  *
- * **守卫入口在哪个文件里是实现细节** ✓ ⇒ ⇒ 它每搬一次就要改一次路径 ✓ ⇒⇒
- * ⇒ ⇒ **改漏了 ⇒ ⇒ 扫描覆盖不到 ⇒ ⇒ 命令看着有守卫 ✓ 实际没有 ✓** ⇒ ⇒
- * ⇒ ⇒ **所以这里扫全部原生源码** ✓ ⇒ ⇒ **搬文件不用改这里** ✓ ⇒ ⇒ **缺口当场露出来** ✓。
+ * **守卫入口在哪个文件里是实现细节** ✓ ⇒⇒ 它每搬一次就要改一次路径 ✓ ⇒⇒
+ * ⇒⇒ **改漏了 ⇒⇒ 扫描覆盖不到 ⇒⇒ 命令看着有守卫 ✓ 实际没有 ✓** ⇒⇒
+ * ⇒⇒ **所以这里扫全部原生源码** ✓ ⇒⇒ **搬文件不用改这里** ✓ ⇒⇒ **缺口当场露出来** ✓。
  *
  * 另有一层编译器保证 ✓：受保护命令的入口收的是 `WebCommand` 枚举 ✓，
  * 新加一个受保护命令而忘了进枚举 ✓，**编译不过** ✓。
  *
- * **枚举在 `commands.rs` 里** ✓ ⇒ ⇒ 那是**中性契约** ✓ ⇒ ⇒ 不依赖 files / logging ✓。
+ * **枚举在 `commands.rs` 里** ✓ ⇒⇒ 那是**中性契约** ✓ ⇒⇒ 不依赖 files / logging ✓。
  */
 
 /** 仓库根。 */
@@ -118,11 +118,11 @@ export interface CommandSurface {
 
 export function readCommandSurface(root: string = repo): CommandSurface {
   const lib = readFileSync(join(root, 'src-tauri/src/lib.rs'), 'utf8');
-  // **守卫入口扫全部原生源码** ✓ ⇒ ⇒ 它在哪个文件里都行 ✓ ⇒⇒
-  // ⇒ ⇒ **搬文件不用改这里** ✓ ⇒ ⇒ 少一条守卫 ⇒ ⇒ 当场报出来 ✓。
+  // **守卫入口扫全部原生源码** ✓ ⇒⇒ 它在哪个文件里都行 ✓ ⇒⇒
+  // ⇒⇒ **搬文件不用改这里** ✓ ⇒⇒ 少一条守卫 ⇒⇒ 当场报出来 ✓。
   const sources = readRustSources(join(root, 'src-tauri/src'));
-  // **枚举在中性契约模块里** ✓ ⇒ ⇒ 它不依赖 files / logging ✓ ⇒⇒
-  // ⇒ ⇒ **它在 crate 根** ✓ ⇒ ⇒ 那是它的家 ✓ ⇒ ⇒ **它不搬** ✓ ⇒ ⇒ **这里也不用改** ✓。
+  // **枚举在中性契约模块里** ✓ ⇒⇒ 它不依赖 files / logging ✓ ⇒⇒
+  // ⇒⇒ **它在 crate 根** ✓ ⇒⇒ 那是它的家 ✓ ⇒⇒ **它不搬** ✓ ⇒⇒ **这里也不用改** ✓。
   const commands = readFileSync(join(root, 'src-tauri/src/commands.rs'), 'utf8');
   return {
     registered: registeredCommands(lib),

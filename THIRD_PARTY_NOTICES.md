@@ -1,10 +1,10 @@
 # 第三方许可声明
 
-本仓库里有从别处取来的代码。取来的那部分**保留原来的许可声明** ✓ ⇒ ⇒ 下面逐条列出 ✓ ⇒ ⇒ ⇒④
+本仓库里有从别处取来的代码。取来的那部分**保留原来的许可声明** ✓ ⇒⇒ 下面逐条列出 ✓ ⇒⇒⇒④
 
 ## shadcn/ui（`src/components/controls/` 里的 badge / card / toggle / toggle-group）
 
-那四个文件取自 [shadcn/ui](https://github.com/shadcn-ui/ui) ✓ ⇒ ⇒ **结构与行为留着 ✓ 样式换成了应用自己的** ✓ ⇒ ⇒ ⇒④
+那四个文件取自 [shadcn/ui](https://github.com/shadcn-ui/ui) ✓ ⇒⇒ **结构与行为留着 ✓ 样式换成了应用自己的** ✓ ⇒⇒⇒④
 
 ```
 MIT License

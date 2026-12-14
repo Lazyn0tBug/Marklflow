@@ -7,23 +7,23 @@ import {ChannelAlertDialog} from '../../../src/components/workspace/ChannelAlert
 import '../../../src/index.css';
 
 /**
- * **命令盒夹具** ✓ ⇒⇒ 盒子里那一条的时限取**半秒** ⇒⇒ ⇒④
+ * **命令盒夹具** ✓ ⇒⇒ 盒子里那一条的时限取**半秒** ⇒⇒⇒④
  *
- * **它要回答什么** ⇒⇒ "等太久"那一支的**界面** ⇒⇒ 两键弹窗 ⇒⇒ 选了就回盒子 ⇒⇒ ⇒④
+ * **它要回答什么** ⇒⇒ "等太久"那一支的**界面** ⇒⇒ 两键弹窗 ⇒⇒ 选了就回盒子 ⇒⇒⇒④
  *
- * **为什么是夹具页** ⇒⇒ 应用那一份的时限是 10 秒 ⇒⇒ 网页端没有一条流程跑得满 10 秒 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 端到端要碰它 ⇒⇒ 只能自己带一个半秒的盒子** ⇒⇒ ⇒④
+ * **为什么是夹具页** ⇒⇒ 应用那一份的时限是 10 秒 ⇒⇒ 网页端没有一条流程跑得满 10 秒 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 端到端要碰它 ⇒⇒ 只能自己带一个半秒的盒子** ⇒⇒⇒④
  *
- * **用的是产品的那些件** ⇒⇒ 运行器、入口那条规矩、告警提示器、那个弹窗 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 夹具只决定"哪一条流程占着盒子"** ⇒⇒ 其余都是产品代码 ⇒⇒ ⇒④
+ * **用的是产品的那些件** ⇒⇒ 运行器、入口那条规矩、告警提示器、那个弹窗 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 夹具只决定"哪一条流程占着盒子"** ⇒⇒ 其余都是产品代码 ⇒⇒⇒④
  */
 
-/** **盒子里那一条的时限** ✓ ⇒⇒ 半秒 ⇒⇒ ⇒④ */
+/** **盒子里那一条的时限** ✓ ⇒⇒ 半秒 ⇒⇒⇒④ */
 const WAIT_LIMIT_MS = 500;
 
 function Sample() {
   const channelAlert = useChannelAlert();
-  /** **盒子建一次** ✓ ⇒⇒ 端口是稳的 ⇒⇒ ⇒④ */
+  /** **盒子建一次** ✓ ⇒⇒ 端口是稳的 ⇒⇒⇒④ */
   const runner = useRef(
     createFlowRunner<unknown, unknown>(
       {
@@ -34,20 +34,20 @@ function Sample() {
       {waitLimitMs: WAIT_LIMIT_MS},
     ),
   ).current;
-  /** **入口那条规矩** ✓ ⇒⇒ 产品代码 ⇒⇒ ⇒④ */
+  /** **入口那条规矩** ✓ ⇒⇒ 产品代码 ⇒⇒⇒④ */
   const entry = useMemo(
     () => createFlowEntry(runner, {alert: channelAlert.alert}),
     [runner, channelAlert.alert],
   );
   const state = useSyncExternalStore(runner.subscribe, runner.state);
-  /** **走完了的那些** ✓ ⇒⇒ 按走的顺序 ⇒⇒ ⇒④ */
+  /** **走完了的那些** ✓ ⇒⇒ 按走的顺序 ⇒⇒⇒④ */
   const [ran, setRan] = useState<string[]>([]);
-  /** **放行那一条** ✓ ⇒⇒ 由用例说 ⇒⇒ ⇒④ */
+  /** **放行那一条** ✓ ⇒⇒ 由用例说 ⇒⇒⇒④ */
   const release = useRef<(() => void) | undefined>(undefined);
 
   const hold = useCallback(() => {
     void entry('长流程', async () => {
-      // **占着盒子，直到用例放行** ⇒⇒ ⇒④
+      // **占着盒子，直到用例放行** ⇒⇒⇒④
       await new Promise<void>((resolve) => {
         release.current = resolve;
       });

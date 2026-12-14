@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "scope": "测量层的读数清单 ⇒⇒ 应用需要的版面读数、今天由谁定、量法依据的标准、实现在哪 ⇒⇒ 唯一出处 ⇒⇒ ⇒⇒",
-  "covers": "src/application/layout/readings.ts 读它（READING_SOURCES 由它派生）⇒⇒ docs/design/layout-layer-2026-12-07.md §3 按 id 引用它 ⇒⇒ tests/unit/layout-readings.test.ts 三方对账 ⇒⇒ 来源变了（L2、L3、M3）改这里 ⇒⇒ ⇒⇒",
+  "scope": "测量层的读数清单 ⇒⇒ 应用需要的版面读数、今天由谁定、量法依据的标准、实现在哪 ⇒⇒ 唯一出处 ⇒⇒",
+  "covers": "src/application/layout/readings.ts 读它（READING_SOURCES 由它派生）⇒⇒ docs/design/layout-layer-2026-12-07.md §3 按 id 引用它 ⇒⇒ tests/unit/layout-readings.test.ts 三方对账 ⇒⇒ 来源变了（L2、L3、M3）改这里 ⇒⇒",
   "readings": [
     {
       "id": "editor-lines",

@@ -6,17 +6,17 @@ import {generatePdfHtml} from './pdfExporter';
 /**
  * **模型：图片导出** ✓ ⇒⇒
  *
- * **实体**：冻结产物 ⇒ ⇒ 页 ⇒ ⇒ 导出图（整篇一张 ✓）/ 分页图（每页一张 ✓）✓ ⇒⇒
- * **关系**：两者取**同一份分页结果** ⇒ ⇒ **不重新分页** ✓ ⇒ ⇒ 纸张与页边距因此与 PDF 一致 ✓（`INV-IMG-1` ✓）⇒⇒
- * **不变量**：导出图 ≤ 五页 ⇒ ⇒ 超限即拒 ✓（`INV-IMG-2` ✓）；导出图 = **整篇合成的一张** ✓（`INV-IMG-9` ✓）；截图**带上那一页的样式** ✓（`INV-IMG-10` ✓）；整页空白即失败 ✓（`INV-IMG-6` ✓）；截图的载体是**良构的 XML** ✓（`INV-IMG-12` ✓）⇒⇒
- * **边界**：不负责编码格式 ✓ ⇒ ⇒ 不负责保存对话框 ✓ ⇒ ⇒ ⇒⇒
- * **出处**：设计 §8.6 ✓ ⇒ ⇒ 不变量编号 `INV-IMG-*` ✓ ⇒ ⇒ ⇒⇒
+ * **实体**：冻结产物 ⇒⇒ 页 ⇒⇒ 导出图（整篇一张 ✓）/ 分页图（每页一张 ✓）✓ ⇒⇒
+ * **关系**：两者取**同一份分页结果** ⇒⇒ **不重新分页** ✓ ⇒⇒ 纸张与页边距因此与 PDF 一致 ✓（`INV-IMG-1` ✓）⇒⇒
+ * **不变量**：导出图 ≤ 五页 ⇒⇒ 超限即拒 ✓（`INV-IMG-2` ✓）；导出图 = **整篇合成的一张** ✓（`INV-IMG-9` ✓）；截图**带上那一页的样式** ✓（`INV-IMG-10` ✓）；整页空白即失败 ✓（`INV-IMG-6` ✓）；截图的载体是**良构的 XML** ✓（`INV-IMG-12` ✓）⇒⇒
+ * **边界**：不负责编码格式 ✓ ⇒⇒ 不负责保存对话框 ✓ ⇒⇒
+ * **出处**：设计 §8.6 ✓ ⇒⇒ 不变量编号 `INV-IMG-*` ✓ ⇒⇒
  */
 
 /** 整篇一张的页数上限 ✓ ⇒⇒ 画布有上限，且长图不可读 ⇒⇒ */
 export const IMAGE_WHOLE_PAGE_LIMIT = 5;
 
-/** 这两个命名空间串**只有一个事实** ✓ ⇒⇒ 拼错就是别的语言 ✓ ⇒⇒ ⇒④ */
+/** 这两个命名空间串**只有一个事实** ✓ ⇒⇒ 拼错就是别的语言 ✓ ⇒⇒⇒④ */
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
 
@@ -42,8 +42,8 @@ interface PageBox {
  * **把页面文档装进隐藏 iframe 并等它分页完成** ✓ ⇒⇒
  *
  * **为什么要隐藏 iframe 而不是工作台页面** ✓ ⇒⇒ paged.js 按**容器宽度**分页 ✓ ⇒⇒
- * ⇒⇒ 离屏容器宽度一变 ⇒⇒ **分页结果就变** ✓ ⇒⇒ ⇒⇒ 而 iframe 里那份是
- * `generatePdfHtml` 的产物 ⇒⇒ 与 PDF 逐字同源 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 离屏容器宽度一变 ⇒⇒ **分页结果就变** ✓ ⇒⇒ 而 iframe 里那份是
+ * `generatePdfHtml` 的产物 ⇒⇒ 与 PDF 逐字同源 ✓ ⇒⇒
  */
 async function openPagedDocument(
   html: string,
@@ -62,7 +62,7 @@ async function openPagedDocument(
   });
   const doc = frame.contentDocument;
   if (!doc) throw new ImageCaptureError('rejected');
-  // **paged.js 是异步分页的** ⇒⇒ 页面元素出现才算分页完成 ✓ ⇒⇒ ⇒⇒
+  // **paged.js 是异步分页的** ⇒⇒ 页面元素出现才算分页完成 ✓ ⇒⇒
   const deadline = Date.now() + 20000;
   for (;;) {
     const pages = Array.from(doc.querySelectorAll('.pagedjs_page'));
@@ -83,10 +83,10 @@ function pageBox(page: Element): PageBox {
  * **把一个 DOM 节点画成 PNG 字节** ✓ ⇒⇒
  *
  * **用 SVG foreignObject 承载** ⇒⇒ 与 §8.5 的既有约束一致（消除外部字体、CSS 与
- * foreignObject 依赖 ⇒⇒ 不能消除时使用明确的图片回退）⇒⇒ ⇒⇒
+ * foreignObject 依赖 ⇒⇒ 不能消除时使用明确的图片回退）⇒⇒
  *
  * **空白检测** ✓ ⇒⇒ 截图结果可能整页为空 ⇒⇒ **宁可失败也不给白图** ✓ ⇒⇒
- * ⇒⇒ 重试若干次、每次重新装载 ⇒⇒ 仍为空则中止 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 重试若干次、每次重新装载 ⇒⇒ 仍为空则中止 ✓ ⇒⇒
  */
 async function capturePage(
   element: Element,
@@ -95,7 +95,7 @@ async function capturePage(
   attempts = 3,
 ): Promise<{png: Uint8Array; canvas: HTMLCanvasElement}> {
   const css = cssTextOf(element.ownerDocument);
-  // **最后一次的原因** ⇒⇒ 重试都失败时要说出**哪一种** ⇒⇒ ⇒④
+  // **最后一次的原因** ⇒⇒ 重试都失败时要说出**哪一种** ⇒⇒⇒④
   let reason: ImageCaptureFailure = 'blank';
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0) await new Promise<void>((resolve) => setTimeout(resolve, 60));
@@ -108,17 +108,17 @@ async function capturePage(
 
 /**
  * **把这个文档的样式抄成一段 CSS** ✓ ⇒⇒ 外部样式表不作用于 foreignObject ⇒⇒
- * ⇒⇒ 因此要**整份带进去** ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 因此要**整份带进去** ✓ ⇒⇒
  *
  * **为什么整份带** ✓ ⇒⇒ 只带"命中页面元素"的那几条 ⇒⇒ **页内内容的样式全丢** ✓ ⇒⇒
- * ⇒⇒（标题 ✓、段落 ✓、表格 ✓、代码块 ✓ …… 都不命中页面元素自己 ✓）⇒⇒ ⇒⇒
+ * ⇒⇒（标题 ✓、段落 ✓、表格 ✓、代码块 ✓ …… 都不命中页面元素自己 ✓）⇒⇒
  *
  * **为什么不按类型挑规则** ✓ ⇒⇒ **跨 realm 的 `instanceof` 不成立** ✓ ⇒⇒
- * ⇒⇒ 那个 iframe 里的规则**不是本窗口的** `CSSStyleRule` ✓ ⇒⇒ ⇒⇒
- * ⇒⇒ 用 `instanceof` 挑 ⇒⇒ **一条都挑不出来** ⇒⇒ 于是样式全丢 ⇒⇒ ⇒⇒
- * ⇒⇒ `cssText` 是**字符串属性** ✓ ⇒⇒ 跨 realm 照样读得到 ✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 那个 iframe 里的规则**不是本窗口的** `CSSStyleRule` ✓ ⇒⇒
+ * ⇒⇒ 用 `instanceof` 挑 ⇒⇒ **一条都挑不出来** ⇒⇒ 于是样式全丢 ⇒⇒
+ * ⇒⇒ `cssText` 是**字符串属性** ✓ ⇒⇒ 跨 realm 照样读得到 ✓ ⇒⇒
  *
- * **给的是 CSS 本体** ✓ ⇒⇒ `<style>` 由造 SVG 的那一步建 ✓ ⇒⇒ ⇒④
+ * **给的是 CSS 本体** ✓ ⇒⇒ `<style>` 由造 SVG 的那一步建 ✓ ⇒⇒⇒④
  */
 function cssTextOf(doc: Document): string {
   const parts: string[] = [];
@@ -142,12 +142,12 @@ function cssTextOf(doc: Document): string {
  * **造一份良构的 SVG 文档** ✓ ⇒⇒
  *
  * **为什么用 DOM 造而不是拼字符串** ✓ ⇒⇒ `data:image/svg+xml` 按 **XML** 解析 ✓ ⇒⇒
- * ⇒⇒ HTML 序列化里的 void 元素（`<br>` `<img>` `<hr>`）在 XML 里**不合法** ⇒⇒ ⇒④
- * ⇒⇒ 浏览器于是**整份不收** ⇒⇒ 解码失败 ⇒⇒ 截出空白 ⇒⇒ "不给白图"的守卫误伤 ✓ ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ 证据：`docs/reviews/image-export-capture-xml-2026-12-13.md`（探针：纯段落过 ✓、
- * ⇒⇒ ⇒④ void 元素与裸 `&` 全挂在 decode ✓）⇒⇒ ⇒④
- * ⇒⇒ ⇒④ 交给 `XMLSerializer` 出去 ⇒⇒ void 元素自闭合 ✓ ⇒⇒ 裸 `&` 被转义 ✓ ⇒⇒ ⇒④
- * ⇒⇒ ⇒④（`INV-IMG-12` ✓）⇒⇒ ⇒④
+ * ⇒⇒ HTML 序列化里的 void 元素（`<br>` `<img>` `<hr>`）在 XML 里**不合法** ⇒⇒⇒④
+ * ⇒⇒ 浏览器于是**整份不收** ⇒⇒ 解码失败 ⇒⇒ 截出空白 ⇒⇒ "不给白图"的守卫误伤 ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ 证据：`docs/reviews/image-export-capture-xml-2026-12-13.md`（探针：纯段落过 ✓、
+ * ⇒⇒⇒④ void 元素与裸 `&` 全挂在 decode ✓）⇒⇒⇒④
+ * ⇒⇒⇒④ 交给 `XMLSerializer` 出去 ⇒⇒ void 元素自闭合 ✓ ⇒⇒ 裸 `&` 被转义 ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④（`INV-IMG-12` ✓）⇒⇒⇒④
  */
 function buildSvg(element: Element, css: string, width: number, height: number): string {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -163,7 +163,7 @@ function buildSvg(element: Element, css: string, width: number, height: number):
     style.textContent = css;
     box.append(style);
   }
-  // **页面那份是克隆的** ✓ ⇒⇒ 不动那个 iframe 里的真页面 ✓ ⇒⇒ ⇒④
+  // **页面那份是克隆的** ✓ ⇒⇒ 不动那个 iframe 里的真页面 ✓ ⇒⇒⇒④
   box.append(element.cloneNode(true));
   host.append(box);
   svg.append(host);
@@ -171,13 +171,13 @@ function buildSvg(element: Element, css: string, width: number, height: number):
 }
 
 /**
- * **SVG 字符串 ⇒ ⇒ PNG 字节** ✓ ⇒⇒
+ * **SVG 字符串 ⇒⇒ PNG 字节** ✓ ⇒⇒
  *
  * **空白检测在这一步做** ✓ ⇒⇒ 画布刚画完就能判 ⇒⇒ 不用再解一遍 PNG ✓ ⇒⇒
- * ⇒⇒ 判据与 DOCX 图片栅格化一致（画完看有没有墨）✓ ⇒⇒ ⇒⇒
+ * ⇒⇒ 判据与 DOCX 图片栅格化一致（画完看有没有墨）✓ ⇒⇒
  *
- * **为什么带原因** ✓ ⇒⇒ "没成"有好几种 ⇒⇒ 分开说才查得出 ✓ ⇒⇒ ⇒④
- * ⇒⇒ ⇒④ `rejected`（浏览器没接受 ✓）／`blank`（整页没有墨 ✓）⇒⇒ ⇒④
+ * **为什么带原因** ✓ ⇒⇒ "没成"有好几种 ⇒⇒ 分开说才查得出 ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ `rejected`（浏览器没接受 ✓）／`blank`（整页没有墨 ✓）⇒⇒⇒④
  */
 async function rasterizeSvg(
   svg: string,
@@ -192,7 +192,7 @@ async function rasterizeSvg(
   try {
     await image.decode();
   } catch {
-    // **解码不过 ⇒⇒ 浏览器没收这份图** ⇒⇒ 不是空白 ⇒⇒ ⇒④
+    // **解码不过 ⇒⇒ 浏览器没收这份图** ⇒⇒ 不是空白 ⇒⇒⇒④
     return {ok: false, reason: 'rejected'};
   }
   const canvas = document.createElement('canvas');
@@ -204,7 +204,7 @@ async function rasterizeSvg(
   try {
     if (!hasInk(ctx, canvas.width, canvas.height)) return {ok: false, reason: 'blank'};
   } catch {
-    // **画布被污染 ⇒⇒ 浏览器不给像素** ⇒⇒ 与空白是两回事 ⇒⇒ ⇒④
+    // **画布被污染 ⇒⇒ 浏览器不给像素** ⇒⇒ 与空白是两回事 ⇒⇒⇒④
     return {ok: false, reason: 'rejected'};
   }
   const blob = await new Promise<Blob | null>((resolve) =>
@@ -214,7 +214,7 @@ async function rasterizeSvg(
   return {ok: true, png: new Uint8Array(await blob.arrayBuffer()), canvas};
 }
 
-/** **画布上有没有墨** ✓ ⇒⇒ 整页空白 ⇒ ⇒ 判为空 ⇒⇒ ⇒⇒ */
+/** **画布上有没有墨** ✓ ⇒⇒ 整页空白 ⇒⇒ 判为空 ⇒⇒ */
 function hasInk(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
   const data = ctx.getImageData(0, 0, width, height).data;
   for (let index = 3; index < data.length; index += 4) {
@@ -224,10 +224,10 @@ function hasInk(ctx: CanvasRenderingContext2D, width: number, height: number): b
 }
 
 /**
- * **把几页合成一张** ✓ ⇒⇒ "导出图"要的是**整篇一张** ✓ ⇒⇒ ⇒⇒（`INV-IMG-9` ✓）⇒⇒
+ * **把几页合成一张** ✓ ⇒⇒ "导出图"要的是**整篇一张** ✓ ⇒⇒（`INV-IMG-9` ✓）⇒⇒
  *
- * **为什么在这里合** ⇒⇒ 只有这里拿着每一页的画布 ✓ ⇒⇒ ⇒⇒
- * **高度** ⇒⇒ 至多五页之和 ⇒⇒ 在浏览器的画布上限之内 ✓ ⇒⇒ ⇒⇒
+ * **为什么在这里合** ⇒⇒ 只有这里拿着每一页的画布 ✓ ⇒⇒
+ * **高度** ⇒⇒ 至多五页之和 ⇒⇒ 在浏览器的画布上限之内 ✓ ⇒⇒
  */
 async function composePages(pages: CapturedPage[]): Promise<CapturedPage> {
   const width = Math.max(...pages.map((page) => page.width));
@@ -256,7 +256,7 @@ async function composePages(pages: CapturedPage[]): Promise<CapturedPage> {
 }
 
 /**
- * **导出图片** ✓ ⇒⇒ 两个范围 ✓ ⇒⇒ 整篇一张 / 每页一张 ✓ ⇒⇒ ⇒⇒
+ * **导出图片** ✓ ⇒⇒ 两个范围 ✓ ⇒⇒ 整篇一张 / 每页一张 ✓ ⇒⇒
  */
 export async function generateImages(
   artifact: ExportHtmlArtifact,
@@ -266,7 +266,7 @@ export async function generateImages(
   const {frame, pages} = await openPagedDocument(html);
   try {
     if (options.scope === 'whole' && pages.length > IMAGE_WHOLE_PAGE_LIMIT) {
-      // **超限即拒** ⇒ ⇒ 不是截断 ⇒ ⇒ 带着页数与上限抛出去 ⇒ ⇒ 上层据此给一句话 ⇒ ⇒ ⇒⇒
+      // **超限即拒** ⇒⇒ 不是截断 ⇒⇒ 带着页数与上限抛出去 ⇒⇒ 上层据此给一句话 ⇒⇒
       throw new ImagePageLimitError(pages.length, IMAGE_WHOLE_PAGE_LIMIT);
     }
     const captured: CapturedPage[] = [];
@@ -281,7 +281,7 @@ export async function generateImages(
         height: box.height,
       });
     }
-    // **整篇一张 ⇒ ⇒ 把几页合成一张** ✓ ⇒⇒ 每页一张 ⇒ ⇒ 各页各的 ✓ ⇒⇒ ⇒⇒
+    // **整篇一张 ⇒⇒ 把几页合成一张** ✓ ⇒⇒ 每页一张 ⇒⇒ 各页各的 ✓ ⇒⇒
     if (options.scope === 'whole') return [await composePages(captured)];
     return captured;
   } finally {
@@ -290,10 +290,10 @@ export async function generateImages(
 }
 
 /**
- * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张卡 ✓ ⇒⇒ ⇒⇒
+ * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张卡 ✓ ⇒⇒
  *
- * **为什么要提前问** ✓ ⇒⇒ 页数只有分页后才知道 ✓ ⇒⇒ ⇒⇒ 而"导出图"的上限是五页 ✓
- * ⇒⇒ ⇒⇒ 若等到导出时才知道 ⇒⇒ 用户已经点了导出 ⇒⇒ 那不算"提示并禁止" ✓ ⇒⇒ ⇒⇒
+ * **为什么要提前问** ✓ ⇒⇒ 页数只有分页后才知道 ✓ ⇒⇒ 而"导出图"的上限是五页 ✓
+ * ⇒⇒ 若等到导出时才知道 ⇒⇒ 用户已经点了导出 ⇒⇒ 那不算"提示并禁止" ✓ ⇒⇒
  */
 export async function countPages(artifact: ExportHtmlArtifact): Promise<number> {
   const html = await generatePdfHtml(artifact, {title: artifact.meta.title});

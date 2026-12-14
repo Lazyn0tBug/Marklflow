@@ -42,10 +42,10 @@ async function boot(page: Page) {
   await page.getByRole('button', {name: /^大纲 \(/}).click();
 }
 /**
- * **等排布落定** ✓ ⇒⇒ 两帧之后行号列的高度才是真的 ✓ ⇒⇒ ⇒④
+ * **等排布落定** ✓ ⇒⇒ 两帧之后行号列的高度才是真的 ✓ ⇒⇒⇒④
  *
- * **为什么** ⇒⇒ 面板宽度一变 ⇒⇒ 软换行重排 ⇒⇒ 行号列的高度在**下一次布局**才更新 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 量到旧行高 ⇒⇒ 滚到错的地方 ⇒⇒ 编辑器的还原再把它拉回来 ⇒⇒ ⇒④
+ * **为什么** ⇒⇒ 面板宽度一变 ⇒⇒ 软换行重排 ⇒⇒ 行号列的高度在**下一次布局**才更新 ⇒⇒⇒④
+ * ⇒⇒ 量到旧行高 ⇒⇒ 滚到错的地方 ⇒⇒ 编辑器的还原再把它拉回来 ⇒⇒⇒④
  */
 async function settledRowTop(row: Locator): Promise<number> {
   return row.evaluate(async (el: HTMLElement) => {
@@ -66,8 +66,8 @@ async function editorAt(page: Page, line: number) {
     await settledRowTop(row),
   );
   /*
-   * **等这一次滚动被应用处理完** ✓ ⇒⇒ 行号列是滚动事件的镜子 ⇒⇒ 事件没到之前它停在上一帧 ⇒⇒ ⇒④
-   * ⇒⇒ 不等 ⇒⇒ 读到的是旧位置 ⇒⇒ 后面比对的才是"有没有被动过" ⇒⇒ ⇒④
+   * **等这一次滚动被应用处理完** ✓ ⇒⇒ 行号列是滚动事件的镜子 ⇒⇒ 事件没到之前它停在上一帧 ⇒⇒⇒④
+   * ⇒⇒ 不等 ⇒⇒ 读到的是旧位置 ⇒⇒ 后面比对的才是"有没有被动过" ⇒⇒⇒④
    */
   await expect.poll(async () => editorLine(page)).toBeCloseTo(line, 0);
 }
@@ -90,7 +90,7 @@ async function previewAt(page: Page, line: number) {
   await view.evaluate(async (el: HTMLElement, line) => {
     const target = el.querySelector<HTMLElement>('[data-line="' + line + '"]');
     if (!target) throw new Error('Missing source node ' + line);
-    // **等产物重排落定** ✓ ⇒⇒ 目标的像素才是现在的 ⇒⇒ ⇒④
+    // **等产物重排落定** ✓ ⇒⇒ 目标的像素才是现在的 ⇒⇒⇒④
     await new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
     );
@@ -139,9 +139,9 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
   const codeLine = lineOf('```ts');
   await editorAt(page, codeLine + 25);
   /*
-   * **共享坐标是块起始源行** ✓ ⇒⇒ 编辑器落在代码块里的第 25 行 ⇒⇒ ⇒④
-   * ⇒⇒ 预览落在**含它的那一块**的开头 ⇒⇒ 代码块的开头就在视口顶 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 这就是块级近似的代价（设计 §4.3.2「预览显示段落开头、编辑器显示段落中间」✓）⇒⇒ ⇒④
+   * **共享坐标是块起始源行** ✓ ⇒⇒ 编辑器落在代码块里的第 25 行 ⇒⇒⇒④
+   * ⇒⇒ 预览落在**含它的那一块**的开头 ⇒⇒ 代码块的开头就在视口顶 ⇒⇒⇒④
+   * ⇒⇒ 这就是块级近似的代价（设计 §4.3.2「预览显示段落开头、编辑器显示段落中间」✓）⇒⇒⇒④
    */
   await expect
     .poll(() =>
@@ -170,47 +170,47 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
 test("the outline follows the preview's scroll", async ({page}) => {
   await boot(page);
   /*
-   * **预览滚到哪儿 ⇒ ⇒ 大纲就强调哪一章** ✓ ⇒⇒（设计 §4.3.1 的表 ✓）⇒⇒ ⇒④
+   * **预览滚到哪儿 ⇒⇒ 大纲就强调哪一章** ✓ ⇒⇒（设计 §4.3.1 的表 ✓）⇒⇒⇒④
    *
-   * 选第四章里的一段 ✓ ⇒⇒ 视口中心仍在第四章或跨到第五章 ✓ ⇒⇒ 断言稳 ✓ ⇒⇒ ⇒④
+   * 选第四章里的一段 ✓ ⇒⇒ 视口中心仍在第四章或跨到第五章 ✓ ⇒⇒ 断言稳 ✓ ⇒⇒⇒④
    */
   await previewAt(page, lineOf('Paragraph 4_0'));
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section [45] /);
 });
 
 /**
- * **键盘在预览里翻页 ⇒⇒ 视口动了 ⇒⇒ 编辑器跟上** ✓ ⇒⇒ ⇒④
+ * **键盘在预览里翻页 ⇒⇒ 视口动了 ⇒⇒ 编辑器跟上** ✓ ⇒⇒⇒④
  *
- * **为什么单列一条** ⇒⇒ 滚轮那条路早就通 ⇒⇒ 键盘这条不通 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 差别不在"监控 scroll" ⇒⇒ scroll 事件照发 ⇒⇒ ⇒④**
- * ⇒⇒ ⇒⇒ **⇒⇒ 差别在落点 ⇒⇒** 点进预览时落点掉在 body 上 ⇒⇒ 门限按兜底把它记成编辑器 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那次滚动不被准入（`not-the-input-view`）⇒⇒ 事实不改写 ⇒⇒ 编辑器不跟 ⇒⇒ ⇒④**
+ * **为什么单列一条** ⇒⇒ 滚轮那条路早就通 ⇒⇒ 键盘这条不通 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 差别不在"监控 scroll" ⇒⇒ scroll 事件照发 ⇒⇒⇒④**
+ * ⇒⇒ **⇒⇒ 差别在落点 ⇒⇒** 点进预览时落点掉在 body 上 ⇒⇒ 门限按兜底把它记成编辑器 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 那次滚动不被准入（`not-the-input-view`）⇒⇒ 事实不改写 ⇒⇒ 编辑器不跟 ⇒⇒⇒④**
  *
- * **判据** ⇒⇒ 预览的视口确实动了（键盘这一条路）⇒⇒ 编辑器落到预览顶所落块的起始源行 ⇒⇒ ⇒④
+ * **判据** ⇒⇒ 预览的视口确实动了（键盘这一条路）⇒⇒ 编辑器落到预览顶所落块的起始源行 ⇒⇒⇒④
  */
 test('the keyboard moves the preview viewport and the editor follows', async ({page}) => {
   await boot(page);
   const view = page.locator('[data-view=html] > .mf-view');
   /*
-   * **读者点进预览** ⇒⇒ 键盘的落点就在这一栏 ⇒⇒ ⇒④
+   * **读者点进预览** ⇒⇒ 键盘的落点就在这一栏 ⇒⇒⇒④
    *
-   * **为什么必须用点** ⇒⇒ 脚本聚焦落在预览身上，键盘也归预览 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 而点进来时落点掉在 body 上 ⇒⇒ 键盘归了编辑器 ⇒⇒ ⇒④**
-   * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那就是"点进预览按 PageDown，编辑器不跟"这条症状 ⇒⇒ ⇒④**
+   * **为什么必须用点** ⇒⇒ 脚本聚焦落在预览身上，键盘也归预览 ⇒⇒⇒④
+   * ⇒⇒ **⇒⇒ 而点进来时落点掉在 body 上 ⇒⇒ 键盘归了编辑器 ⇒⇒⇒④**
+   * ⇒⇒ **⇒⇒ 那就是"点进预览按 PageDown，编辑器不跟"这条症状 ⇒⇒⇒④**
    */
   await view.click();
   /*
-   * **先放到文档中间** ⇒⇒ 起始位置在中间 ⇒⇒ 往下翻有得翻 ⇒⇒ ⇒④
+   * **先放到文档中间** ⇒⇒ 起始位置在中间 ⇒⇒ 往下翻有得翻 ⇒⇒⇒④
    *
-   * **为什么要点完再放** ⇒⇒ 点会把这一栏滚到可见处 ⇒⇒ 起点不确定 ⇒⇒ ⇒④
+   * **为什么要点完再放** ⇒⇒ 点会把这一栏滚到可见处 ⇒⇒ 起点不确定 ⇒⇒⇒④
    */
   await previewAt(page, lineOf('Paragraph 4_0'));
   const before = await view.evaluate((el) => el.scrollTop);
   await page.keyboard.press('PageDown');
   await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
   /*
-   * **等这一下滚完** ⇒⇒ 浏览器的键盘滚动是带动画的 ⇒⇒ 视口一帧一帧地挪 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 不等它落定 ⇒⇒ 量到的是半路 ⇒⇒ 编辑器落在半路那一块 ⇒⇒ ⇒④**
+   * **等这一下滚完** ⇒⇒ 浏览器的键盘滚动是带动画的 ⇒⇒ 视口一帧一帧地挪 ⇒⇒⇒④
+   * ⇒⇒ **⇒⇒ 不等它落定 ⇒⇒ 量到的是半路 ⇒⇒ 编辑器落在半路那一块 ⇒⇒⇒④**
    */
   let previous = -1;
   await expect
@@ -222,10 +222,10 @@ test('the keyboard moves the preview viewport and the editor follows', async ({p
     })
     .toBe(true);
   /*
-   * **预览视口顶所落的那一块** ⇒⇒ 编辑器就该落在它的起始源行 ⇒⇒ ⇒④
+   * **预览视口顶所落的那一块** ⇒⇒ 编辑器就该落在它的起始源行 ⇒⇒⇒④
    *
-   * **怎么找** ⇒⇒ 顶在视口顶之上、又是最后一块的那一块 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ **⇒⇒ 顶不在视口顶之上（视口在文首之前）⇒⇒ 取最早的那一块 ⇒⇒ ⇒④**
+   * **怎么找** ⇒⇒ 顶在视口顶之上、又是最后一块的那一块 ⇒⇒⇒④
+   * ⇒⇒ **⇒⇒ 顶不在视口顶之上（视口在文首之前）⇒⇒ 取最早的那一块 ⇒⇒⇒④**
    */
   const top = await view.evaluate((el) => {
     const viewTop = el.getBoundingClientRect().top;
@@ -245,10 +245,10 @@ test('the keyboard moves the preview viewport and the editor follows', async ({p
 });
 
 /**
- * **键盘在分页预览里翻页 ⇒⇒ 视口动了 ⇒⇒ 编辑器跟上** ✓ ⇒⇒ ⇒④
+ * **键盘在分页预览里翻页 ⇒⇒ 视口动了 ⇒⇒ 编辑器跟上** ✓ ⇒⇒⇒④
  *
- * **为什么单列一条** ⇒⇒ 分页那一栏是另一个滚动区 ⇒⇒ 另一处可聚焦 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 去掉它 ⇒⇒ 没有测试会红 ⇒⇒ ⇒④**
+ * **为什么单列一条** ⇒⇒ 分页那一栏是另一个滚动区 ⇒⇒ 另一处可聚焦 ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 去掉它 ⇒⇒ 没有测试会红 ⇒⇒⇒④**
  */
 test('the keyboard moves the paged preview viewport and the editor follows', async ({page}) => {
   await boot(page);
@@ -260,7 +260,7 @@ test('the keyboard moves the paged preview viewport and the editor follows', asy
   );
   const view = page.locator('[data-view=html] > .mf-view');
   /*
-   * **读者点进分页预览** ⇒⇒ 键盘的落点就在这一栏 ⇒⇒ ⇒④
+   * **读者点进分页预览** ⇒⇒ 键盘的落点就在这一栏 ⇒⇒⇒④
    */
   await view.click();
   await previewAt(page, lineOf('Paragraph 4_0'));
@@ -268,7 +268,7 @@ test('the keyboard moves the paged preview viewport and the editor follows', asy
   await page.keyboard.press('PageDown');
   await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
   /*
-   * **等这一下滚完** ⇒⇒ 浏览器的键盘滚动是带动画的 ⇒⇒ 视口一帧一帧地挪 ⇒⇒ ⇒④
+   * **等这一下滚完** ⇒⇒ 浏览器的键盘滚动是带动画的 ⇒⇒ 视口一帧一帧地挪 ⇒⇒⇒④
    */
   let previous = -1;
   await expect
@@ -299,24 +299,24 @@ test('the keyboard moves the paged preview viewport and the editor follows', asy
 test('the outline follows the editor viewport centre, not its top', async ({page}) => {
   await boot(page);
   /*
-   * **视口顶在第四章，中心在第五章** ✓ ⇒⇒ 两者的章节不同 ⇒⇒ ⇒④
-   * ⇒⇒ 大纲的当前章节由**中心**判定 ⇒⇒ 它该是第五章 ⇒⇒ ⇒④
-   * ⇒⇒ 若按顶判定 ⇒⇒ 会答成第四章 ⇒⇒ ⇒④
+   * **视口顶在第四章，中心在第五章** ✓ ⇒⇒ 两者的章节不同 ⇒⇒⇒④
+   * ⇒⇒ 大纲的当前章节由**中心**判定 ⇒⇒ 它该是第五章 ⇒⇒⇒④
+   * ⇒⇒ 若按顶判定 ⇒⇒ 会答成第四章 ⇒⇒⇒④
    */
   await editorAt(page, lineOf('Paragraph 4_12'));
   const section4 = lineOf('## Section 4'),
     section5 = lineOf('## Section 5');
   const top = await editorLine(page),
     centre = await editorLine(page, 0.5);
-  // **前提** ⇒⇒ 顶在第四章，中心在第五章 ⇒⇒ 这一条才分得开 ⇒⇒ ⇒④
+  // **前提** ⇒⇒ 顶在第四章，中心在第五章 ⇒⇒ 这一条才分得开 ⇒⇒⇒④
   expect(top).toBeGreaterThan(section4);
   expect(top).toBeLessThan(section5);
   expect(centre).toBeGreaterThanOrEqual(section5);
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 5 /);
   /*
-   * **另一条路：读者动的是预览** ⇒⇒ 编辑器被链带过去 ⇒⇒ ⇒④
-   * ⇒⇒ 大纲跟的仍是**编辑器中心** ⇒⇒ 仍是第五章 ⇒⇒ ⇒④
-   * ⇒⇒ 先把编辑器挪开 ⇒⇒ 预览那一下才是真的移动 ⇒⇒ ⇒④
+   * **另一条路：读者动的是预览** ⇒⇒ 编辑器被链带过去 ⇒⇒⇒④
+   * ⇒⇒ 大纲跟的仍是**编辑器中心** ⇒⇒ 仍是第五章 ⇒⇒⇒④
+   * ⇒⇒ 先把编辑器挪开 ⇒⇒ 预览那一下才是真的移动 ⇒⇒⇒④
    */
   await editorAt(page, lineOf('Paragraph 1_0'));
   await previewAt(page, lineOf('Paragraph 4_12'));
@@ -338,19 +338,19 @@ test("INV-PREVIEW-1 keeps the app's placement when the editor geometry changes i
   }
   const line = lineOf('Paragraph 5_2');
   /*
-   * **预览滚动 ⇒⇒ 应用把编辑器放到那一行 ⇒⇒ 同一拍里把编辑器的宽度改掉 ⇒⇒ ⇒④**
+   * **预览滚动 ⇒⇒ 应用把编辑器放到那一行 ⇒⇒ 同一拍里把编辑器的宽度改掉 ⇒⇒⇒④**
    *
-   * **预览的滚动要先有输入** ⇒⇒ 输入视图是预览 ⇒⇒ 这一栏的视口变化算数 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
-   * ⇒⇒ 不派输入直接写 scrollTop ⇒⇒ 那一栏不是输入视图 ⇒⇒ 不算数 ⇒⇒ ⇒④（U4(b) ✓）
+   * **预览的滚动要先有输入** ⇒⇒ 输入视图是预览 ⇒⇒ 这一栏的视口变化算数 ⇒⇒⇒④（`INV-SYNC-7` ✓）
+   * ⇒⇒ 不派输入直接写 scrollTop ⇒⇒ 那一栏不是输入视图 ⇒⇒ 不算数 ⇒⇒⇒④（U4(b) ✓）
    *
-   * 几何在下一帧才变 ⇒⇒ 那时滚动事件还没派发 ⇒⇒ 编辑器只听得见"布局变了" ⇒⇒ ⇒④
-   * ⇒⇒ 若事实没跟着应用这次放置走 ⇒⇒ 编辑器会按**旧事实**贴回去 ⇒⇒ ⇒④
-   * ⇒⇒ **应用刚放下的位置被撤掉** ⇒⇒ 这一条就是钉它的 ⇒⇒ ⇒④
+   * 几何在下一帧才变 ⇒⇒ 那时滚动事件还没派发 ⇒⇒ 编辑器只听得见"布局变了" ⇒⇒⇒④
+   * ⇒⇒ 若事实没跟着应用这次放置走 ⇒⇒ 编辑器会按**旧事实**贴回去 ⇒⇒⇒④
+   * ⇒⇒ **应用刚放下的位置被撤掉** ⇒⇒ 这一条就是钉它的 ⇒⇒⇒④
    */
   await page.evaluate((line) => {
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
     if (!view) throw new Error('Missing reading view');
-    // **先派一次指针输入** ⇒⇒ 预览成为输入视图 ⇒⇒ ⇒④
+    // **先派一次指针输入** ⇒⇒ 预览成为输入视图 ⇒⇒⇒④
     view.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
     const target = view.querySelector<HTMLElement>('[data-line="' + line + '"]');
     if (!target) throw new Error('Missing source node ' + line);
@@ -371,12 +371,12 @@ test("INV-PREVIEW-5 does not overwrite the user's preview scroll with the editor
   await boot(page);
   const line = lineOf('Paragraph 4_3');
   /*
-   * **同一拍里：编辑器先滚 ⇒⇒ 预览再滚 ⇒⇒ 两个滚动事件在同一帧到达 ⇒⇒ ⇒④**
+   * **同一拍里：编辑器先滚 ⇒⇒ 预览再滚 ⇒⇒ 两个滚动事件在同一帧到达 ⇒⇒⇒④**
    *
-   * **编辑器的滚动没有输入** ⇒⇒ 它不是输入视图上的视口变化 ⇒⇒ 不算数 ⇒⇒ ⇒④（`INV-SYNC-7` ✓）
-   * ⇒⇒ 应用不因此放置预览 ⇒⇒ 预览的滚动不会被抹掉 ⇒⇒ ⇒④
+   * **编辑器的滚动没有输入** ⇒⇒ 它不是输入视图上的视口变化 ⇒⇒ 不算数 ⇒⇒⇒④（`INV-SYNC-7` ✓）
+   * ⇒⇒ 应用不因此放置预览 ⇒⇒ 预览的滚动不会被抹掉 ⇒⇒⇒④
    *
-   * **预览的滚动有输入** ⇒⇒ 预览是输入视图 ⇒⇒ 编辑器跟到那一块的开头 ⇒⇒ ⇒④
+   * **预览的滚动有输入** ⇒⇒ 预览是输入视图 ⇒⇒ 编辑器跟到那一块的开头 ⇒⇒⇒④
    */
   await page.evaluate((line) => {
     const editor = document.querySelector<HTMLTextAreaElement>('textarea');
@@ -384,7 +384,7 @@ test("INV-PREVIEW-5 does not overwrite the user's preview scroll with the editor
     editor.scrollTop += 120;
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
     if (!view) throw new Error('Missing reading view');
-    // **先派一次指针输入** ⇒⇒ 预览成为输入视图 ⇒⇒ ⇒④
+    // **先派一次指针输入** ⇒⇒ 预览成为输入视图 ⇒⇒⇒④
     view.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
     const target = view.querySelector<HTMLElement>('[data-line="' + line + '"]');
     if (!target) throw new Error('Missing source node ' + line);
@@ -397,7 +397,7 @@ test('INV-PREVIEW-2 does not sync the position while the content is not synced, 
   page,
 }) => {
   await boot(page);
-  // **把预览的渲染按住** ✓ ⇒⇒ 预览停在"更新中" ⇒⇒ ⇒④
+  // **把预览的渲染按住** ✓ ⇒⇒ 预览停在"更新中" ⇒⇒⇒④
   await page.evaluate(() => {
     const post = Worker.prototype.postMessage;
     let hold = true;
@@ -415,7 +415,7 @@ test('INV-PREVIEW-2 does not sync the position while the content is not synced, 
   });
   await page.locator('textarea').fill(source + '\nPENDING_END');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
-  // **预览还在显示上一份内容** ✓ ⇒⇒ 两边不是同一份内容 ⇒⇒ ⇒④
+  // **预览还在显示上一份内容** ✓ ⇒⇒ 两边不是同一份内容 ⇒⇒⇒④
   const before = await editorLine(page);
   const target = lineOf('Paragraph 4_5');
   await page.evaluate((line) => {
@@ -425,16 +425,16 @@ test('INV-PREVIEW-2 does not sync the position while the content is not synced, 
     if (!node) throw new Error('Missing source node ' + line);
     view.scrollTop += node.getBoundingClientRect().top - view.getBoundingClientRect().top;
   }, target);
-  // **内容没同步完 ⇒⇒ 不做位置同步** ✓ ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
+  // **内容没同步完 ⇒⇒ 不做位置同步** ✓ ⇒⇒ 编辑器不动 ⇒⇒⇒④
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
   await ready(page);
-  // **就绪后按当前状态重新对齐** ✓ ⇒⇒ 不追认 pending 那一下 ⇒⇒ ⇒④
+  // **就绪后按当前状态重新对齐** ✓ ⇒⇒ 不追认 pending 那一下 ⇒⇒⇒④
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
 });
 
 test('INV-PREVIEW-7 keeps the last viewable frame while the preview re-renders', async ({page}) => {
   await boot(page);
-  // **把预览的渲染按住** ✓ ⇒⇒ 预览停在"更新中" ✓ ⇒⇒ ⇒④
+  // **把预览的渲染按住** ✓ ⇒⇒ 预览停在"更新中" ✓ ⇒⇒⇒④
   await page.evaluate(() => {
     const post = Worker.prototype.postMessage;
     let hold = true;
@@ -452,7 +452,7 @@ test('INV-PREVIEW-7 keeps the last viewable frame while the preview re-renders',
   });
   await page.locator('textarea').fill(source + '\nPENDING_END');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
-  // **画面还在** ✓ ⇒⇒ 不留白 ✓ ⇒⇒（设计：预览重渲染优化 §2 V1 ✓）⇒⇒ ⇒④
+  // **画面还在** ✓ ⇒⇒ 不留白 ✓ ⇒⇒（设计：预览重渲染优化 §2 V1 ✓）⇒⇒⇒④
   const chars = await page
     .locator('[data-render-state]')
     .evaluate((el) => (el.textContent ?? '').length);
@@ -575,7 +575,7 @@ test('records the large-document layer measurement without imposing a timing thr
       state = {rows: 0, start: 0, end: 0};
     Object.defineProperty(window, '__e1MirrorMeasure', {configurable: true, value: state});
     HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-      // **只数替身里逻辑行的读数** ⇒⇒ 每一遍测量每行读一次 ⇒⇒ M1 起替身常驻，被叫醒几次就量几遍 ⇒⇒ ⇒④
+      // **只数替身里逻辑行的读数** ⇒⇒ 每一遍测量每行读一次 ⇒⇒ M1 起替身常驻，被叫醒几次就量几遍 ⇒⇒⇒④
       if (this.parentElement?.hasAttribute('data-source-rows')) {
         if (state.rows === 0) state.start = performance.now();
         state.rows++;
@@ -596,7 +596,7 @@ test('records the large-document layer measurement without imposing a timing thr
       (window as unknown as {__e1MirrorMeasure: {rows: number; start: number; end: number}})
         .__e1MirrorMeasure.start,
   }));
-  // **每一遍都量全部逻辑行** ⇒⇒ 遍数只记录、不设上限（不加时间门槛，与原用例同）⇒⇒ ⇒④
+  // **每一遍都量全部逻辑行** ⇒⇒ 遍数只记录、不设上限（不加时间门槛，与原用例同）⇒⇒⇒④
   expect(metrics.rows).toBeGreaterThanOrEqual(logicalLines);
   expect(metrics.rows % logicalLines).toBe(0);
   expect(metrics.elapsedMs).toBeGreaterThanOrEqual(0);
@@ -703,33 +703,33 @@ test('defers wrapped row measurement during IME composition and measures the com
 });
 
 /**
- * **拖分隔条时不做位置同步** ✓ ⇒⇒ 拖动是一件正在进行的事 ⇒⇒ 应用知道 ⇒⇒ ⇒④
+ * **拖分隔条时不做位置同步** ✓ ⇒⇒ 拖动是一件正在进行的事 ⇒⇒ 应用知道 ⇒⇒⇒④
  *
- * **期间视口在变** ⇒⇒ 那不是读者的滚动 ⇒⇒ 拖完按当前状态对齐一次 ⇒⇒ ⇒④
+ * **期间视口在变** ⇒⇒ 那不是读者的滚动 ⇒⇒ 拖完按当前状态对齐一次 ⇒⇒⇒④
  */
 /**
- * **拖动时的位置** ✓ ⇒⇒ 闸门接上拖动 ⇒⇒ 期间不做位置同步 ⇒⇒ 拖完按当前状态对齐一次 ⇒⇒ ⇒④
+ * **拖动时的位置** ✓ ⇒⇒ 闸门接上拖动 ⇒⇒ 期间不做位置同步 ⇒⇒ 拖完按当前状态对齐一次 ⇒⇒⇒④
  *
- * **这一条曾经读作"未修"** ✓ ⇒⇒ 查下来是**读数的问题** ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 拖动之前编辑器已经停在读者要的那一行（line 201）⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 那一行的位置是应用自己写的（测试里 `editorAt` 直接写 scrollTop）⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 断言取的"拖动前位置"却是在**滚动事件到达之前**读的 ⇒⇒ 行号列还停在上一帧 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 于是比的是"上一帧的行"与"现在的行" ⇒⇒ 差 90 行 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 现在 `editorAt` 等这一次滚动被处理完再返回 ⇒⇒ 读到的才是那一位读者 ⇒⇒ ⇒④
+ * **这一条曾经读作"未修"** ✓ ⇒⇒ 查下来是**读数的问题** ⇒⇒⇒④
+ * ⇒⇒ 拖动之前编辑器已经停在读者要的那一行（line 201）⇒⇒⇒④
+ * ⇒⇒ 那一行的位置是应用自己写的（测试里 `editorAt` 直接写 scrollTop）⇒⇒⇒④
+ * ⇒⇒ 断言取的"拖动前位置"却是在**滚动事件到达之前**读的 ⇒⇒ 行号列还停在上一帧 ⇒⇒⇒④
+ * ⇒⇒ 于是比的是"上一帧的行"与"现在的行" ⇒⇒ 差 90 行 ⇒⇒⇒④
+ * ⇒⇒ 现在 `editorAt` 等这一次滚动被处理完再返回 ⇒⇒ 读到的才是那一位读者 ⇒⇒⇒④
  */
 test('the preview comes back aligned when it is shown again', async ({page}) => {
   await boot(page);
   const line = lineOf('Paragraph 4_5');
   await editorAt(page, line);
   /*
-   * **藏起编辑器 ⇒⇒ 那一栏不在场 ⇒⇒ 事实不动 ⇒⇒ ⇒④**
+   * **藏起编辑器 ⇒⇒ 那一栏不在场 ⇒⇒ 事实不动 ⇒⇒⇒④**
    *
-   * **为什么先藏编辑器** ⇒⇒ 编辑器在场的宽度变化会带出一次滚动 ⇒⇒ 那条路会把预览对齐掉 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 藏起它 ⇒⇒ 只剩"预览可对齐"这一条路 ⇒⇒ ⇒④
+   * **为什么先藏编辑器** ⇒⇒ 编辑器在场的宽度变化会带出一次滚动 ⇒⇒ 那条路会把预览对齐掉 ⇒⇒⇒④
+   * ⇒⇒ 藏起它 ⇒⇒ 只剩"预览可对齐"这一条路 ⇒⇒⇒④
    */
   await page.getByRole('button', {name: '编辑器', exact: true}).click();
   await expect(page.locator('[data-view=editor]')).toBeHidden();
-  // **藏起再打开预览 ⇒⇒ 预览按事实落位 ⇒⇒ ⇒④（`INV-SYNC-18` ✓）
+  // **藏起再打开预览 ⇒⇒ 预览按事实落位 ⇒⇒⇒④（`INV-SYNC-18` ✓）
   await page.getByRole('button', {name: '预览', exact: true}).click();
   await expect(page.locator('[data-view=html]')).toBeHidden();
   await page.getByRole('button', {name: '预览', exact: true}).click();
@@ -753,10 +753,10 @@ test('the preview keeps its own place while the sync is off', async ({page}) => 
   const view = page.locator('[data-view=html] > .mf-view');
   await previewAt(page, lineOf('Paragraph 4_3'));
   /*
-   * **先存一次** ⇒⇒ 存档里那个像素是这时候的 ⇒⇒ ⇒④
+   * **先存一次** ⇒⇒ 存档里那个像素是这时候的 ⇒⇒⇒④
    *
-   * **为什么要先存一次** ⇒⇒ 存档值为 0 时压根不还原 ⇒⇒ 那样这条钉不住 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 拖分隔条会存档 ⇒⇒ 面板开关也会（但它会把预览重建 ⇒⇒ 存档归零 ⇒⇒ ⇒④
+   * **为什么要先存一次** ⇒⇒ 存档值为 0 时压根不还原 ⇒⇒ 那样这条钉不住 ⇒⇒⇒④
+   * ⇒⇒ 拖分隔条会存档 ⇒⇒ 面板开关也会（但它会把预览重建 ⇒⇒ 存档归零 ⇒⇒⇒④
    */
   const handle = page.getByRole('separator', {name: '调整编辑器与 HTML 视图宽度'});
   const box = await handle.boundingBox();
@@ -766,9 +766,9 @@ test('the preview keeps its own place while the sync is off', async ({page}) => 
   await page.mouse.move(box!.x + 120, box!.y + box!.height / 2, {steps: 4});
   await page.mouse.up();
   /*
-   * **再滚一段** ⇒⇒ 存档里那个像素已经旧了 ⇒⇒ ⇒④
+   * **再滚一段** ⇒⇒ 存档里那个像素已经旧了 ⇒⇒⇒④
    *
-   * **为什么要有这一段** ⇒⇒ 只在离散时刻记 ⇒⇒ 存档与读者当前位置脱节 ⇒⇒ ⇒④
+   * **为什么要有这一段** ⇒⇒ 只在离散时刻记 ⇒⇒ 存档与读者当前位置脱节 ⇒⇒⇒④
    */
   await view.evaluate((el: HTMLElement) => {
     el.scrollTop += 400;
@@ -776,9 +776,9 @@ test('the preview keeps its own place while the sync is off', async ({page}) => 
   const before = await view.evaluate((el: HTMLElement) => el.scrollTop);
   expect(before).toBeGreaterThan(0);
   /**
-   * **改一个字** ⇒⇒ 产物换身份 ⇒⇒ 那个布局效果重跑 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
+   * **改一个字** ⇒⇒ 产物换身份 ⇒⇒ 那个布局效果重跑 ⇒⇒⇒④（设计 §4.3.9 ✓）
    *
-   * **同步关着 ⇒⇒ 预览保留自己的滚动位置** ⇒⇒ 不回旧存档 ⇒⇒ ⇒④
+   * **同步关着 ⇒⇒ 预览保留自己的滚动位置** ⇒⇒ 不回旧存档 ⇒⇒⇒④
    */
   await page.locator('textarea').fill(source + '\n改动');
   await ready(page);
@@ -788,23 +788,23 @@ test('the preview keeps its own place while the sync is off', async ({page}) => 
 });
 
 /**
- * **U6b 的两条行为** ⇒⇒ 章节只来自事实、预览自己的位置只有一个写入点 ⇒⇒ ⇒④
+ * **U6b 的两条行为** ⇒⇒ 章节只来自事实、预览自己的位置只有一个写入点 ⇒⇒⇒④
  */
 test('the outline does not point at the first heading while the reader is above it', async ({
   page,
 }) => {
   await boot(page);
   /*
-   * **文首是一段没有标题的文字** ⇒⇒ 第一个标题在下面 ⇒⇒ ⇒④
+   * **文首是一段没有标题的文字** ⇒⇒ 第一个标题在下面 ⇒⇒⇒④
    *
-   * **中心也在文首** ⇒⇒ 它之前没有标题 ⇒⇒ 没有章节 ⇒⇒ ⇒④（设计 §4.3.8 ✓）
+   * **中心也在文首** ⇒⇒ 它之前没有标题 ⇒⇒ 没有章节 ⇒⇒⇒④（设计 §4.3.8 ✓）
    */
   await page.locator('textarea').fill('引言段落。\n'.repeat(200) + source);
   await ready(page);
   /**
-   * **回到文首** ⇒⇒ 读者的中心也在文首 ⇒⇒ ⇒④
+   * **回到文首** ⇒⇒ 读者的中心也在文首 ⇒⇒⇒④
    *
-   * **为什么要有这一步** ⇒⇒ 换了内容 ⇒⇒ 编辑器的位置留着 ⇒⇒ 中心还在下面 ⇒⇒ ⇒④
+   * **为什么要有这一步** ⇒⇒ 换了内容 ⇒⇒ 编辑器的位置留着 ⇒⇒ 中心还在下面 ⇒⇒⇒④
    */
   await editorAt(page, 1);
   await expect(page.locator('[aria-current=location]')).toHaveCount(0);
@@ -813,24 +813,24 @@ test('the outline does not point at the first heading while the reader is above 
 test('the preview keeps its own place when the sync is turned off again', async ({page}) => {
   await boot(page);
   /*
-   * **同步关着时读者在预览里滚** ⇒⇒ 自己的位置被记下 ⇒⇒ ⇒④
+   * **同步关着时读者在预览里滚** ⇒⇒ 自己的位置被记下 ⇒⇒⇒④
    */
   await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
   await previewAt(page, lineOf('Paragraph 2_3'));
   const own = await page.locator('[data-view=html] > .mf-view').evaluate((el) => el.scrollTop);
   expect(own).toBeGreaterThan(0);
   /**
-   * **同步开着 ⇒⇒ 预览跟着编辑器** ⇒⇒ 它的位置不再由读者决定 ⇒⇒ ⇒④
+   * **同步开着 ⇒⇒ 预览跟着编辑器** ⇒⇒ 它的位置不再由读者决定 ⇒⇒⇒④
    */
   await page.getByRole('button', {name: '双向同步滚动：已暂停', exact: true}).click();
   await editorAt(page, lineOf('Paragraph 4_5'));
   /**
-   * **切面板** ⇒⇒ 那是离散时刻 ⇒⇒ 以前会在这里把预览自己的位置覆盖掉 ⇒⇒ ⇒④
+   * **切面板** ⇒⇒ 那是离散时刻 ⇒⇒ 以前会在这里把预览自己的位置覆盖掉 ⇒⇒⇒④
    */
   await page.getByRole('button', {name: '预览', exact: true}).click();
   await page.getByRole('button', {name: '预览', exact: true}).click();
   /**
-   * **再关同步** ⇒⇒ 预览回到自己的位置 ⇒⇒ ⇒④（设计 §4.3.9 ✓）
+   * **再关同步** ⇒⇒ 预览回到自己的位置 ⇒⇒⇒④（设计 §4.3.9 ✓）
    */
   await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
   await expect
@@ -846,9 +846,9 @@ test('a pane dragged to a new width does not look like the reader moved', async 
   await editorAt(page, lineOf('Paragraph 4_5'));
   const before = await editorLine(page);
   /*
-   * **真的拖一次分隔条** ⇒⇒ 宽度连续变 ⇒⇒ 内容连续重排 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 浏览器每一次都挪滚动位置 ⇒⇒ 那不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 断言的是**行** ⇒⇒ 像素随宽度变是正常的 ⇒⇒ ⇒④
+   * **真的拖一次分隔条** ⇒⇒ 宽度连续变 ⇒⇒ 内容连续重排 ⇒⇒⇒④
+   * ⇒⇒ 浏览器每一次都挪滚动位置 ⇒⇒ 那不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒⇒④
+   * ⇒⇒ 断言的是**行** ⇒⇒ 像素随宽度变是正常的 ⇒⇒⇒④
    */
   const box = await handle.boundingBox();
   expect(box).not.toBeNull();
@@ -866,8 +866,8 @@ test('a pane whose width changes does not look like the reader moved', async ({p
   await editorAt(page, lineOf('Paragraph 4_5'));
   const before = await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
   /*
-   * **预览那一栏变窄** ⇒⇒ 内容重排 ⇒⇒ 浏览器挪动滚动位置 ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 那是版面造成的 ⇒⇒ 不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
+   * **预览那一栏变窄** ⇒⇒ 内容重排 ⇒⇒ 浏览器挪动滚动位置 ⇒⇒⇒④
+   * ⇒⇒ 那是版面造成的 ⇒⇒ 不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒⇒④
    */
   await page.evaluate(() => {
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
@@ -885,8 +885,8 @@ test('ignores a scroll made while the editor is composing, and says so', async (
   const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
   const before = await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
   /*
-   * **合成期间滚动 ⇒ ⇒ 位置同步不放行** ✓ ⇒⇒ 输入的那一下更重要 ✓ ⇒⇒ ⇒④
-   * ⇒⇒ ⇒⇒ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒ ⇒④
+   * **合成期间滚动 ⇒⇒ 位置同步不放行** ✓ ⇒⇒ 输入的那一下更重要 ✓ ⇒⇒⇒④
+   * ⇒⇒ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒⇒④
    */
   await editor.evaluate((el: HTMLTextAreaElement) => {
     el.focus();
@@ -894,7 +894,7 @@ test('ignores a scroll made while the editor is composing, and says so', async (
   });
   await previewAt(page, lineOf('Paragraph 2_6'));
   /*
-   * **告知变成打断** ✓ ⇒⇒ 并发输入弹对话框 ⇒⇒ 不再是一句通知 ⇒⇒ ⇒④（总体设计 §4.3.1 ✓）
+   * **告知变成打断** ✓ ⇒⇒ 并发输入弹对话框 ⇒⇒ 不再是一句通知 ⇒⇒⇒④（总体设计 §4.3.1 ✓）
    */
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
@@ -1055,7 +1055,7 @@ test('keeps sync when restoring hidden panes, width dialogs and all seven A4 pan
     'data-preview-reference',
     a4!,
   );
-  // 宽度 800：**仍在并排契约之内** ✓ ⇒ ⇒ 窄屏（< 728px）一次只显示一个视图的契约另由
+  // 宽度 800：**仍在并排契约之内** ✓ ⇒⇒ 窄屏（< 728px）一次只显示一个视图的契约另由
   // workbench-split.spec.ts 的窄屏用例覆盖 ✓（设计 §6 ✓）。
   await page.setViewportSize({width: 800, height: 900});
   for (const name of ['outline', 'editor', 'html'])
@@ -1123,13 +1123,13 @@ test('applies an outline jump selected while the replacement artifact is pending
 });
 
 /**
- * **U4 判别用例** ✓ ⇒⇒ 在**旧代码**上跑一遍记红绿 ⇒⇒ 计划 §六 U4、§九 判别表 ✓ ⇒⇒ ⇒④
+ * **U4 判别用例** ✓ ⇒⇒ 在**旧代码**上跑一遍记红绿 ⇒⇒ 计划 §六 U4、§九 判别表 ✓ ⇒⇒⇒④
  *
- * **它们测的是新规则** ⇒⇒ 旧代码按旧前提 ⇒⇒ 预期红 ⇒⇒ ⇒④
- * ⇒⇒ 预期红而实际绿的 ⇒⇒ 用例没有判别力 ⇒⇒ 改用例 ⇒⇒ 不进 U5 ⇒⇒ ⇒④
+ * **它们测的是新规则** ⇒⇒ 旧代码按旧前提 ⇒⇒ 预期红 ⇒⇒⇒④
+ * ⇒⇒ 预期红而实际绿的 ⇒⇒ 用例没有判别力 ⇒⇒ 改用例 ⇒⇒ 不进 U5 ⇒⇒⇒④
  */
 
-/** **预览视口顶所在的那一块** ✓ ⇒⇒ 只取叶子块（与应用的块表同一条规则）⇒⇒ ⇒④ */
+/** **预览视口顶所在的那一块** ✓ ⇒⇒ 只取叶子块（与应用的块表同一条规则）⇒⇒⇒④ */
 async function previewTopBlock(page: Page) {
   return page.locator('[data-view=html] > .mf-view').evaluate((view: HTMLElement) => {
     const top = view.getBoundingClientRect().top;
@@ -1142,7 +1142,7 @@ async function previewTopBlock(page: Page) {
   });
 }
 
-/** **预览那一块覆盖到哪一行** ✓ ⇒⇒ ⇒④ */
+/** **预览那一块覆盖到哪一行** ✓ ⇒⇒⇒④ */
 async function previewTopBlockEnd(page: Page) {
   return page.locator('[data-view=html] > .mf-view').evaluate((view: HTMLElement) => {
     const top = view.getBoundingClientRect().top;
@@ -1155,7 +1155,7 @@ async function previewTopBlockEnd(page: Page) {
   });
 }
 
-/** **编辑器视口中心落在第几行** ✓ ⇒⇒ 与大纲判章节的参照点同一个 ⇒⇒ ⇒④ */
+/** **编辑器视口中心落在第几行** ✓ ⇒⇒ 与大纲判章节的参照点同一个 ⇒⇒⇒④ */
 async function editorCentreLine(page: Page) {
   return page.locator('textarea').evaluate((el: HTMLTextAreaElement) => {
     const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
@@ -1169,7 +1169,7 @@ async function editorCentreLine(page: Page) {
   });
 }
 
-/** **把某一行放到编辑器视口的中心** ✓ ⇒⇒ 行号列量行盒的位置 ⇒⇒ ⇒④ */
+/** **把某一行放到编辑器视口的中心** ✓ ⇒⇒ 行号列量行盒的位置 ⇒⇒⇒④ */
 async function centreAt(page: Page, line: number) {
   const editor = page.locator('textarea');
   await editor.dispatchEvent('pointerdown');
@@ -1186,7 +1186,7 @@ async function centreAt(page: Page, line: number) {
     .toBeLessThanOrEqual(1);
 }
 
-/** **大纲里各章的标题与行号（应用自己的行号）** ✓ ⇒⇒ 章节边界以它为准 ⇒⇒ ⇒④ */
+/** **大纲里各章的标题与行号（应用自己的行号）** ✓ ⇒⇒ 章节边界以它为准 ⇒⇒⇒④ */
 async function outlineChapters(page: Page) {
   const titles = await page
     .locator('button[title]')
@@ -1199,20 +1199,20 @@ async function outlineChapters(page: Page) {
     .filter((entry): entry is {text: string; line: number} => entry !== null);
 }
 
-/** **某一行属于哪一章** ✓ ⇒⇒ 章节边界取自大纲 ⇒⇒ ⇒④ */
+/** **某一行属于哪一章** ✓ ⇒⇒ 章节边界取自大纲 ⇒⇒⇒④ */
 function chapterAt(line: number, chapters: readonly {text: string; line: number}[]): string {
   let chapter = '';
   for (const entry of chapters) if (entry.line <= line) chapter = entry.text;
   return chapter;
 }
 
-/** **大纲当前章节的标题** ✓ ⇒⇒ ⇒④ */
+/** **大纲当前章节的标题** ✓ ⇒⇒⇒④ */
 async function outlineChapter(page: Page) {
   return (await page.locator('[aria-current=location]').getAttribute('title')) ?? '';
 }
 
 test('U4(a) a width change keeps both panes on the same source lines', async ({page}) => {
-  // **面板要宽过宽度上限** ⇒⇒ 改宽度上限才真的改到排布 ⇒⇒ ⇒④
+  // **面板要宽过宽度上限** ⇒⇒ 改宽度上限才真的改到排布 ⇒⇒⇒④
   await page.setViewportSize({width: 2000, height: 960});
   await boot(page);
   await editorAt(page, lineOf('Paragraph 4_5'));
@@ -1230,7 +1230,7 @@ test('U4(b) a scroll the program wrote does not move the other pane', async ({pa
   await boot(page);
   await editorAt(page, lineOf('Paragraph 4_5'));
   const before = await editorLine(page);
-  // **不派任何输入** ⇒⇒ 直接写预览的滚动位置 ⇒⇒ ⇒④
+  // **不派任何输入** ⇒⇒ 直接写预览的滚动位置 ⇒⇒⇒④
   await page.evaluate(() => {
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
     if (!view) throw new Error('Missing reading view');
@@ -1245,7 +1245,7 @@ test('U4(c) scrolling the preview while a key is held interrupts the reader', as
   const editor = page.locator('textarea'),
     view = page.locator('[data-view=html] > .mf-view');
   await editor.click();
-  // **按着一个非修饰键** ⇒⇒ 键盘那一路在进行 ⇒⇒ ⇒④
+  // **按着一个非修饰键** ⇒⇒ 键盘那一路在进行 ⇒⇒⇒④
   await page.keyboard.down('ArrowDown');
   const box = await view.boundingBox();
   expect(box).not.toBeNull();
@@ -1277,8 +1277,8 @@ test('U4(e) the outline chapter follows the editor centre when the viewport heig
   const boundary = chapters.find((entry) => entry.text === 'Section 5')?.line;
   expect(boundary).toBeDefined();
   /*
-   * **视口一矮 ⇒⇒ 中心上移 ⇒⇒ 落点会跨过章节边界** ⇒⇒ ⇒④
-   * ⇒⇒ 上移多少行取决于行高与视口 ⇒⇒ 先量出来 ⇒⇒ 后面照它挑位置 ⇒⇒ ⇒④
+   * **视口一矮 ⇒⇒ 中心上移 ⇒⇒ 落点会跨过章节边界** ⇒⇒⇒④
+   * ⇒⇒ 上移多少行取决于行高与视口 ⇒⇒ 先量出来 ⇒⇒ 后面照它挑位置 ⇒⇒⇒④
    */
   await centreAt(page, boundary! + 2);
   await page.setViewportSize({width: 1440, height: 500});
@@ -1288,10 +1288,10 @@ test('U4(e) the outline chapter follows the editor centre when the viewport heig
   await page.setViewportSize({width: 1440, height: 960});
   await page.waitForTimeout(300);
   /*
-   * **中心放在边界下移一半的地方** ⇒⇒ 一矮就退回上一章 ⇒⇒ 两边都留出余量 ⇒⇒ ⇒④
+   * **中心放在边界下移一半的地方** ⇒⇒ 一矮就退回上一章 ⇒⇒ 两边都留出余量 ⇒⇒⇒④
    */
   await centreAt(page, boundary! + Math.floor(delta / 2));
-  // **等应用把这一次滚动算完** ⇒⇒ 否则缩放抢在结算前面 ⇒⇒ ⇒④
+  // **等应用把这一次滚动算完** ⇒⇒ 否则缩放抢在结算前面 ⇒⇒⇒④
   await expect.poll(async () => await outlineChapter(page)).toContain('Section 5');
   await page.waitForTimeout(500);
   const centreBefore = await editorCentreLine(page);
@@ -1299,7 +1299,7 @@ test('U4(e) the outline chapter follows the editor centre when the viewport heig
   await page.setViewportSize({width: 1440, height: 500});
   await page.waitForTimeout(500);
   const centreAfter = await editorCentreLine(page);
-  // **中心跨过了章节边界** ⇒⇒ 这一条才分得开"重算"与"停在旧值" ⇒⇒ ⇒④
+  // **中心跨过了章节边界** ⇒⇒ 这一条才分得开"重算"与"停在旧值" ⇒⇒⇒④
   expect(chapterAt(centreAfter, chapters)).toBe('Section 4');
   await expect.poll(async () => await outlineChapter(page)).toContain('Section 4');
 });
@@ -1312,11 +1312,11 @@ test('U4(f) with the sync off each pane keeps its own place, and turning it on a
   const editorBefore = await editorLine(page);
   await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
   await expect(page.getByRole('button', {name: '双向同步滚动：已暂停'})).toBeVisible();
-  // **同步关着 ⇒⇒ 预览自己滚 ⇒⇒ 编辑器不动 ⇒⇒ ⇒④
+  // **同步关着 ⇒⇒ 预览自己滚 ⇒⇒ 编辑器不动 ⇒⇒⇒④
   await previewAt(page, lineOf('Paragraph 2_6'));
   await page.waitForTimeout(400);
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(editorBefore, 1);
-  // **打开同步 ⇒⇒ 预览跟到编辑器那一行** ⇒⇒ ⇒④
+  // **打开同步 ⇒⇒ 预览跟到编辑器那一行** ⇒⇒⇒④
   await page.getByRole('button', {name: '双向同步滚动：已暂停'}).click();
   await page.waitForTimeout(500);
   const blockLine = await previewTopBlock(page),
@@ -1330,22 +1330,22 @@ test('U4(g) a key pressed in the middle of a wheel in the preview interrupts the
   page,
 }) => {
   await boot(page);
-  // **聚焦编辑器但不按下指针** ⇒⇒ 不产生指针路 ⇒⇒ 后面那一下才只是键盘路 ⇒⇒ ⇒④
+  // **聚焦编辑器但不按下指针** ⇒⇒ 不产生指针路 ⇒⇒ 后面那一下才只是键盘路 ⇒⇒⇒④
   await page.locator('textarea').focus();
   const view = page.locator('[data-view=html] > .mf-view');
   const box = await view.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.mouse.wheel(0, 200);
-  // **滚轮串还在进行时按键** ⇒⇒ 另一路 ⇒⇒ 打断 ⇒⇒ ⇒④
+  // **滚轮串还在进行时按键** ⇒⇒ 另一路 ⇒⇒ 打断 ⇒⇒⇒④
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
 });
 
 /*
- * **U0 门限的键盘规则** ⇒⇒ 总体设计 §4.3.1「两个普通键同时按着是两个操作」、`INV-SYNC-16` ⇒⇒ ⇒④
- * ⇒⇒ Playwright 对已经按下的键再调一次 `keyboard.down` ⇒⇒ 派发 `repeat = true` ⇒⇒ 用它模拟自动重复 ⇒⇒ ⇒④
+ * **U0 门限的键盘规则** ⇒⇒ 总体设计 §4.3.1「两个普通键同时按着是两个操作」、`INV-SYNC-16` ⇒⇒⇒④
+ * ⇒⇒ Playwright 对已经按下的键再调一次 `keyboard.down` ⇒⇒ 派发 `repeat = true` ⇒⇒ 用它模拟自动重复 ⇒⇒⇒④
  */
 test('U0(a) a second key pressed after the first has auto-repeated interrupts the reader', async ({
   page,
@@ -1353,7 +1353,7 @@ test('U0(a) a second key pressed after the first has auto-repeated interrupts th
   await boot(page);
   await page.locator('textarea').focus();
   await page.keyboard.down('KeyB');
-  // **B 自动重复** ⇒⇒ 它被按住了超过系统的重复延迟 ⇒⇒ ⇒④
+  // **B 自动重复** ⇒⇒ 它被按住了超过系统的重复延迟 ⇒⇒⇒④
   await page.keyboard.down('KeyB');
   await page.keyboard.down('KeyD');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -1367,7 +1367,7 @@ test('U0(b) rolling over from one key to the next while typing does not interrup
 }) => {
   await boot(page);
   await page.locator('textarea').focus();
-  // **滚键** ⇒⇒ B 还没抬、D 已按下 ⇒⇒ 都没有自动重复 ⇒⇒ ⇒④
+  // **滚键** ⇒⇒ B 还没抬、D 已按下 ⇒⇒ 都没有自动重复 ⇒⇒⇒④
   await page.keyboard.down('KeyB');
   await page.keyboard.down('KeyD');
   await page.keyboard.up('KeyB');
@@ -1377,10 +1377,10 @@ test('U0(b) rolling over from one key to the next while typing does not interrup
 });
 
 /**
- * **预览对齐的判据只看最终位置** ✓ ⇒⇒ 制造一个位移，量"那一行现在离视口顶多少" ⇒⇒ ⇒④
+ * **预览对齐的判据只看最终位置** ✓ ⇒⇒ 制造一个位移，量"那一行现在离视口顶多少" ⇒⇒⇒④
  *
  * **为什么不看原因** ⇒⇒ 位移可能来自内边距、兄弟节点、节点替换、字体、锚定、夹取 ⇒⇒
- * ⇒⇒ 触发信号只负责"叫醒"，判据只有量出来的位置 ⇒⇒ ⇒④
+ * ⇒⇒ 触发信号只负责"叫醒"，判据只有量出来的位置 ⇒⇒⇒④
  */
 async function alignedPreview(page: Page, line: number) {
   await boot(page);
@@ -1404,13 +1404,13 @@ async function previewOffset(page: Page, line: number) {
 }
 
 /**
- * **容器内边距跳一档（6px）时预览仍然对齐** ✓ ⇒⇒ ⇒④
+ * **容器内边距跳一档（6px）时预览仍然对齐** ✓ ⇒⇒⇒④
  *
  * **为什么** ⇒⇒ `.mf-view` 的 `--mf-view-padding` 按 `mf-pane` 容器查询取 12 / 18 / 24px ⇒⇒
- * ⇒⇒ 内边距在**容器**上 ⇒⇒ 内容的高度一个像素不变 ⇒⇒ 只看内容的观察器不报 ⇒⇒ ⇒④
+ * ⇒⇒ 内边距在**容器**上 ⇒⇒ 内容的高度一个像素不变 ⇒⇒ 只看内容的观察器不报 ⇒⇒⇒④
  *
  * **证据** ⇒⇒ 这一档会让偏移变成 6.3281 并**永久保持**；锚定默认与 `none` 读数完全相同 ⇒⇒
- * ⇒⇒ 所以它只能靠"量位置"来管 ⇒⇒ ⇒④
+ * ⇒⇒ 所以它只能靠"量位置"来管 ⇒⇒⇒④
  */
 test('the preview stays aligned when the view padding steps', async ({page}) => {
   const line = lineOf('Paragraph 4_5');
@@ -1427,12 +1427,12 @@ test('the preview stays aligned when the view padding steps', async ({page}) => 
 });
 
 /**
- * **内容上方多出一个兄弟节点时预览仍然对齐** ✓ ⇒⇒ ⇒④
+ * **内容上方多出一个兄弟节点时预览仍然对齐** ✓ ⇒⇒⇒④
  *
  * **为什么** ⇒⇒ 状态段那一类：容器里的兄弟变了 ⇒⇒ 内容高度与容器尺寸都可能不变 ⇒⇒
- * ⇒⇒ 观察器都不报 ⇒⇒ 只有"节点变了"这一条能叫醒 ⇒⇒ ⇒④
+ * ⇒⇒ 观察器都不报 ⇒⇒ 只有"节点变了"这一条能叫醒 ⇒⇒⇒④
  *
- * **证据** ⇒⇒ 锚定关掉时这一类原本永久停在 16.3281 ⇒⇒ ⇒④
+ * **证据** ⇒⇒ 锚定关掉时这一类原本永久停在 16.3281 ⇒⇒⇒④
  */
 test('the preview stays aligned when a sibling appears above the content', async ({page}) => {
   const line = lineOf('Paragraph 4_5');
@@ -1450,15 +1450,15 @@ test('the preview stays aligned when a sibling appears above the content', async
 });
 
 /**
- * **兄弟节点与内边距同时变 ⇒⇒ 预览仍然对齐** ✓ ⇒⇒ ⇒④
+ * **兄弟节点与内边距同时变 ⇒⇒ 预览仍然对齐** ✓ ⇒⇒⇒④
  *
- * **为什么要有这一条** ⇒⇒ 浏览器自己的滚动锚定只能补一半（它要同时补两处）⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 而应用的核对器把"视口被别人动过"判成"收手"** ⇒⇒ **⇒⇒ 那半个差值就永久停着** ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 2026-12-10 在 CI 上红过的那一次就是这一族**（见故障档案 CI-26）⇒⇒ ⇒④
+ * **为什么要有这一条** ⇒⇒ 浏览器自己的滚动锚定只能补一半（它要同时补两处）⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 而应用的核对器把"视口被别人动过"判成"收手"** ⇒⇒ **⇒⇒ 那半个差值就永久停着** ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 2026-12-10 在 CI 上红过的那一次就是这一族**（见故障档案 CI-26）⇒⇒⇒④
  *
- * **判据的来源** ⇒⇒ 探针量到：内容挪 22px、浏览器只补 16px ⇒⇒ 差 6px ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ 而"内容挪了"这件事由 `blockTop` 量得出来**（它量的是内容坐标）⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 视口被读者挪动时内容没挪 ⇒⇒ 两者分得开** ⇒⇒ ⇒④
+ * **判据的来源** ⇒⇒ 探针量到：内容挪 22px、浏览器只补 16px ⇒⇒ 差 6px ⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 而"内容挪了"这件事由 `blockTop` 量得出来**（它量的是内容坐标）⇒⇒⇒④
+ * ⇒⇒ **⇒⇒ 视口被读者挪动时内容没挪 ⇒⇒ 两者分得开** ⇒⇒⇒④
  */
 test('the preview stays aligned when a sibling and the padding change together', async ({page}) => {
   const line = lineOf('Paragraph 4_5');
@@ -1471,7 +1471,7 @@ test('the preview stays aligned when a sibling and the padding change together',
     const spacer = document.createElement('div');
     spacer.style.height = '16px';
     shell.parentElement!.insertBefore(spacer, shell);
-    // **内边距也跳一档** ⇒⇒ 锚定要同时补两处 ⇒⇒ 只补得上一半 ⇒⇒ ⇒④
+    // **内边距也跳一档** ⇒⇒ 锚定要同时补两处 ⇒⇒ 只补得上一半 ⇒⇒⇒④
     const current = parseFloat(getComputedStyle(view).paddingTop) || 0;
     const style = document.createElement('style');
     style.textContent = '.mf-view { --mf-view-padding: ' + (current + 6) + 'px !important; }';
@@ -1481,10 +1481,10 @@ test('the preview stays aligned when a sibling and the padding change together',
 });
 
 /*
- * **M1 编辑器几何改为测量**（measure-not-replicate-2026-12-07.md §4）⇒⇒ ⇒④
- * ⇒⇒ 判据：行号列每一行的高度 = 原生 textarea 排出来的那一行的高度 ⇒⇒ 只断言最终结果 ⇒⇒ ⇒④
- * ⇒⇒ 神谕：把 textarea 的全部计算样式抄给一个屏外 textarea，逐行量它的 scrollHeight ⇒⇒ 这是测试侧的对照，不是产品做法 ⇒⇒ ⇒④
- * ⇒⇒ 判别力：产品侧若回到"抄一份属性清单"的镜像 ⇒⇒ 清单外的 `font-size-adjust` 一变就对不上 ⇒⇒ 第一条红 ⇒⇒ ⇒④
+ * **M1 编辑器几何改为测量**（measure-not-replicate-2026-12-07.md §4）⇒⇒⇒④
+ * ⇒⇒ 判据：行号列每一行的高度 = 原生 textarea 排出来的那一行的高度 ⇒⇒ 只断言最终结果 ⇒⇒⇒④
+ * ⇒⇒ 神谕：把 textarea 的全部计算样式抄给一个屏外 textarea，逐行量它的 scrollHeight ⇒⇒ 这是测试侧的对照，不是产品做法 ⇒⇒⇒④
+ * ⇒⇒ 判别力：产品侧若回到"抄一份属性清单"的镜像 ⇒⇒ 清单外的 `font-size-adjust` 一变就对不上 ⇒⇒ 第一条红 ⇒⇒⇒④
  */
 async function gutterAgainstNativeRows(editor: Locator) {
   return editor.evaluate((el: HTMLTextAreaElement) => {
@@ -1543,7 +1543,7 @@ test('M1 the gutter follows the native rows after the source typography changes'
   await expect
     .poll(async () => (await gutterAgainstNativeRows(editor)).worst)
     .toBeLessThanOrEqual(1);
-  // **改字号、字距与 font-size-adjust** ⇒⇒ 都写在两者共用的类上 ⇒⇒ 替身靠层叠拿到 ⇒⇒ ⇒④
+  // **改字号、字距与 font-size-adjust** ⇒⇒ 都写在两者共用的类上 ⇒⇒ 替身靠层叠拿到 ⇒⇒⇒④
   await page.addStyleTag({
     content: '.mf-source-text{font-size:17px;letter-spacing:0.5px;font-size-adjust:0.62}',
   });
@@ -1578,7 +1578,7 @@ test('M1 the gutter follows the native rows when a tenth line widens the line nu
 }) => {
   await boot(page);
   const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
-  // **九行到十行** ⇒⇒ 行号多一位 ⇒⇒ 行号列宽一个 ch（常落在小数像素上）⇒⇒ 正文变窄 ⇒⇒ 折行跟着变 ⇒⇒ ⇒④
+  // **九行到十行** ⇒⇒ 行号多一位 ⇒⇒ 行号列宽一个 ch（常落在小数像素上）⇒⇒ 正文变窄 ⇒⇒ 折行跟着变 ⇒⇒⇒④
   const nine = Array.from({length: 9}, (_, i) =>
     i === 0 ? 'w'.repeat(400) : 'line ' + (i + 1),
   ).join('\n');
@@ -1598,12 +1598,12 @@ test('M1 the gutter follows the native rows when a tenth line widens the line nu
 });
 
 /**
- * **A4 预览注入后没有页内溢出** ✓ ⇒⇒ ⇒④
+ * **A4 预览注入后没有页内溢出** ✓ ⇒⇒⇒④
  *
- * **为什么** ⇒⇒ 屏外分页 ⇒⇒ 字符串注回预览 ⇒⇒ 显示出来的那份**没人检查过** ⇒⇒ ⇒④
- * ⇒⇒ 两处的排版环境一旦不同 ⇒⇒ 页内就溢出 ⇒⇒ 没人知道 ⇒⇒ ⇒④
+ * **为什么** ⇒⇒ 屏外分页 ⇒⇒ 字符串注回预览 ⇒⇒ 显示出来的那份**没人检查过** ⇒⇒⇒④
+ * ⇒⇒ 两处的排版环境一旦不同 ⇒⇒ 页内就溢出 ⇒⇒ 没人知道 ⇒⇒⇒④
  *
- * **判据** ⇒⇒ 只断言最终结果 ⇒⇒ 溢出多少不算 ⇒⇒ 有没有算才算 ⇒⇒ ⇒④
+ * **判据** ⇒⇒ 只断言最终结果 ⇒⇒ 溢出多少不算 ⇒⇒ 有没有算才算 ⇒⇒⇒④
  */
 test('the paged preview reports no page overflowing its box', async ({page}) => {
   await boot(page);
@@ -1615,10 +1615,10 @@ test('the paged preview reports no page overflowing its box', async ({page}) => 
 });
 
 /**
- * **页内真的溢出时它要报出来** ✓ ⇒⇒ ⇒④
+ * **页内真的溢出时它要报出来** ✓ ⇒⇒⇒④
  *
- * **为什么** ⇒⇒ 上一条是"没有溢出"的守门 ⇒⇒ 它证明不了检测器在工作 ⇒⇒ ⇒④
- * ⇒⇒ 这里**造一个溢出** ⇒⇒ 检测器必须报出页码 ⇒⇒ ⇒④
+ * **为什么** ⇒⇒ 上一条是"没有溢出"的守门 ⇒⇒ 它证明不了检测器在工作 ⇒⇒⇒④
+ * ⇒⇒ 这里**造一个溢出** ⇒⇒ 检测器必须报出页码 ⇒⇒⇒④
  */
 test('the paged preview reports the page whose content exceeds its box', async ({page}) => {
   await boot(page);

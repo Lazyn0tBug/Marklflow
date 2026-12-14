@@ -1,7 +1,7 @@
 {
   "version": 1,
   "scope": "导入 ⇒⇒ 一批文件变成工作区里的文档 ⇒⇒ 这件事必须成立的几条 ⇒⇒ 一份事实 ⇒⇒",
-  "covers": "只管**导入这一批的结果** ⇒⇒ 打开与聚焦的语义在本地文档支持那份里 ⇒⇒ ⇒④ 文件读写机制在原生侧 `files/` ⇒⇒ ⇒④ 浏览器那一份的读法在 `core/platform/web/sourceImport.ts` ⇒⇒ ⇒④",
+  "covers": "只管**导入这一批的结果** ⇒⇒ 打开与聚焦的语义在本地文档支持那份里 ⇒⇒⇒④ 文件读写机制在原生侧 `files/` ⇒⇒⇒④ 浏览器那一份的读法在 `core/platform/web/sourceImport.ts` ⇒⇒⇒④",
   "requirements": [
     {
       "id": "INV-IMPORT-1",
@@ -10,7 +10,7 @@
     },
     {
       "id": "INV-IMPORT-2",
-      "text": "**失败的项不进工作区** ⇒⇒ 不建绑定 ⇒⇒ 工作区里原有的草稿不动 ⇒⇒ ⇒④ 这是数据安全那一条 ⇒⇒ ⇒④",
+      "text": "**失败的项不进工作区** ⇒⇒ 不建绑定 ⇒⇒ 工作区里原有的草稿不动 ⇒⇒⇒④ 这是数据安全那一条 ⇒⇒⇒④",
       "checkedBy": ["tests/unit/source-import-save.test.ts", "tests/e2e/source-import.spec.ts"]
     },
     {

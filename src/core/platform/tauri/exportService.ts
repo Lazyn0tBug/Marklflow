@@ -24,7 +24,7 @@ import type {PaperSize} from '../../model/paperSizes';
  * 目标在 finally 里释放 ✓ —— 成败都撤 ✓ ✓。
  *
  * **那张纸一起过去** ✓ ⇒⇒ 原生侧按它设页面尺寸 ✓ ⇒⇒ 产物与预览同一张纸 ✓
- * ⇒⇒ 契约 `INV-PAPER-2` ✓ ⇒⇒ ⇒④
+ * ⇒⇒ 契约 `INV-PAPER-2` ✓ ⇒⇒⇒④
  */
 export async function deliverPdfNative(
   html: string,

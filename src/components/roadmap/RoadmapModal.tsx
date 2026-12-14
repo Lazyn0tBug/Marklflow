@@ -193,7 +193,7 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
   return (
     <DialogShell
       titleId="roadmap-modal-title"
-      // **打开就落在关上它的那一处** ✓ ⇒ ⇒ 看板是读的 ⇒ ⇒ 先能出去 ✓ ⇒ ⇒ ⇒④
+      // **打开就落在关上它的那一处** ✓ ⇒⇒ 看板是读的 ⇒⇒ 先能出去 ✓ ⇒⇒⇒④
       initialFocus="#roadmap-modal-close"
       onClose={onClose}
       className="w-full max-w-4xl max-h-[88vh] flex flex-col border-neutral-700/80 overflow-hidden"

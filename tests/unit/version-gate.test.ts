@@ -11,8 +11,8 @@ import {
 } from '../../scripts/check-version';
 
 /**
- * **这条门必须会红** ✓ ⇒ ⇒ 一个恒绿的门比没有门更糟 ✓（[故障档案](../../docs/ci-incidents.md)
- * 的元规则 1 ✓）⇒ ⇒ 所以这里**造出不一致的状态**并断言它红 ✓。
+ * **这条门必须会红** ✓ ⇒⇒ 一个恒绿的门比没有门更糟 ✓（[故障档案](../../docs/ci-incidents.md)
+ * 的元规则 1 ✓）⇒⇒ 所以这里**造出不一致的状态**并断言它红 ✓。
  */
 
 /** 造一份仓库：几处版本、CHANGELOG ✓。 */
@@ -61,7 +61,7 @@ it('passes when every site agrees and the changelog has the section', () => {
 });
 
 it('fails when two sites disagree', () => {
-  // **少改一处** ⇒ ⇒ 应用自报一个、产物名带另一个 ⇒ ⇒ ⇒⇒ 这里要红 ✓。
+  // **少改一处** ⇒⇒ 应用自报一个、产物名带另一个 ⇒⇒ 这里要红 ✓。
   expect(() => checkVersion(repo({cargoVersion: '0.9.8'}))).toThrow(/对不上/);
 });
 
@@ -72,17 +72,17 @@ it('fails when the changelog has no section for the current version', () => {
 });
 
 it('rejects a pre-release identifier that the MSI target cannot express', () => {
-  // **`pre1` 不是纯数字** ⇒ ⇒ MSI 的第四段装不下 ⇒ ⇒ ⇒⇒ 这就是这次 tag 撞上的那条 ✓。
+  // **`pre1` 不是纯数字** ⇒⇒ MSI 的第四段装不下 ⇒⇒ 这就是这次 tag 撞上的那条 ✓。
   expect(() => checkVersion(repo({version: '0.9.9-pre1'}))).toThrow(/MSI/);
 });
 
 it('accepts a numeric pre-release identifier', () => {
-  // **数字预发布号可以** ⇒ ⇒ 那是 MSI 装得下的那种 ✓。
+  // **数字预发布号可以** ⇒⇒ 那是 MSI 装得下的那种 ✓。
   expect(() => checkVersion(repo({version: '0.9.9-1'}))).not.toThrow();
 });
 
 it('says the gate does not apply when the branch has no native side', () => {
-  // **明说不适用** ⇒ ⇒ 不静默跳过 ✓ ⇒ ⇒ 退出码是 0 ✓ ⇒ ⇒ 别的分支不会因此红 ✓。
+  // **明说不适用** ⇒⇒ 不静默跳过 ✓ ⇒⇒ 退出码是 0 ✓ ⇒⇒ 别的分支不会因此红 ✓。
   expect(() => checkVersion(repo({native: false}))).not.toThrow();
 });
 

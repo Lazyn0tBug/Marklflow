@@ -5,8 +5,8 @@ import type {PreviewReadings} from '../../src/application/layout/readings';
 import {usePreviewPlacement} from '../../src/components/preview/usePreviewPlacement';
 
 /**
- * **预览读数**（测量层第 2 条，L3）⇒⇒ 流式与分页共用的那一份挂到把手上 ⇒⇒ 应用只经把手拿读数 ⇒⇒ ⇒④
- * ⇒⇒ jsdom 不排版 ⇒⇒ 这里把"浏览器排好的盒子"喂进去 ⇒⇒ 断言只看端口怎么读它们 ⇒⇒ ⇒④
+ * **预览读数**（测量层第 2 条，L3）⇒⇒ 流式与分页共用的那一份挂到把手上 ⇒⇒ 应用只经把手拿读数 ⇒⇒⇒④
+ * ⇒⇒ jsdom 不排版 ⇒⇒ 这里把"浏览器排好的盒子"喂进去 ⇒⇒ 断言只看端口怎么读它们 ⇒⇒⇒④
  */
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;

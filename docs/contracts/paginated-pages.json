@@ -1,7 +1,7 @@
 {
   "version": 1,
   "scope": "分页产物 ⇒⇒ 页数、纸张、行号映射、宿主残骸 ⇒⇒ 一份事实 ⇒⇒",
-  "covers": "只管**分页出来的那几页** ⇒⇒ 冻结与资源在导出产物那一份里 ⇒⇒ ⇒④ 量法与读数在 `docs/contracts/layout-readings.json` ⇒⇒ ⇒④ 预览怎么摆放是读数的事 ⇒⇒ ⇒④",
+  "covers": "只管**分页出来的那几页** ⇒⇒ 冻结与资源在导出产物那一份里 ⇒⇒⇒④ 量法与读数在 `docs/contracts/layout-readings.json` ⇒⇒⇒④ 预览怎么摆放是读数的事 ⇒⇒⇒④",
   "requirements": [
     {
       "id": "INV-PAGE-1",
@@ -25,7 +25,7 @@
     },
     {
       "id": "INV-PAGE-5",
-      "text": "**预览的页与导出图的页是同一张纸** ⇒⇒ 两处量出来的宽高相等 ⇒⇒ ⇒④ 三条路（预览 / 导出图 / PDF）因此是同一份分页 ⇒⇒ ⇒④",
+      "text": "**预览的页与导出图的页是同一张纸** ⇒⇒ 两处量出来的宽高相等 ⇒⇒⇒④ 三条路（预览 / 导出图 / PDF）因此是同一份分页 ⇒⇒⇒④",
       "checkedBy": ["tests/e2e/paginated-preview-parity.spec.ts"]
     }
   ]

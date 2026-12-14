@@ -2,7 +2,7 @@ import {expect, it} from 'vitest';
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
 
 /**
- * **命令层的边界**（工作台模型 §15.1，`INV-WB-19`）⇒⇒ 喂合成的源码串核规则本身 ⇒⇒ 真文件由 `lint` 逐个核 ⇒⇒ ⇒④
+ * **命令层的边界**（工作台模型 §15.1，`INV-WB-19`）⇒⇒ 喂合成的源码串核规则本身 ⇒⇒ 真文件由 `lint` 逐个核 ⇒⇒⇒④
  */
 const commands = 'src/application/commands/writeBackCommands.ts';
 

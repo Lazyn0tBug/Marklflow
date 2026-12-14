@@ -209,7 +209,7 @@ describe('document sessions', () => {
     expect(seen.length).toBeGreaterThan(0);
 
     const afterOpen = s.version();
-    // **选区与预览自己的位置是快照** ⇒⇒ 界面不读 ⇒⇒ 不加版本 ⇒⇒ ⇒④
+    // **选区与预览自己的位置是快照** ⇒⇒ 界面不读 ⇒⇒ 不加版本 ⇒⇒⇒④
     s.setPosition('A', {
       selectionStart: 0,
       selectionEnd: 1,
@@ -218,7 +218,7 @@ describe('document sessions', () => {
     });
     expect(s.version()).toBe(afterOpen);
 
-    // **改内容、撤销、标记已存 ⇒⇒ React 看得见 ⇒⇒ 加版本** ⇒⇒ ⇒④
+    // **改内容、撤销、标记已存 ⇒⇒ React 看得见 ⇒⇒ 加版本** ⇒⇒⇒④
     s.update({...a, revision: 2});
     expect(s.version()).toBeGreaterThan(afterOpen);
     const afterUpdate = s.version();

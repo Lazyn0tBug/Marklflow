@@ -7,19 +7,19 @@ import {readRustSources} from './rust-sources';
 /**
  * 词表对齐：**两侧那一份封闭词表必须是同一份** ✓。
  *
- * 词表跨 Rust 与前端两侧 ⇒ ⇒ 两边各存一份就一定会漂 ✓ ⇒ ⇒ 这里把它们对起来 ✓。
- * 这不是"检查一下心里踏实" ⇒ ⇒ 这是**唯一的同步保障** ✓：
- * 基座已有的"两处必须同步改"是先例 ✓ ⇒ ⇒ 那条约定要有兜底 ✓ ⇒ ⇒ 就是这个检查 ✓。
+ * 词表跨 Rust 与前端两侧 ⇒⇒ 两边各存一份就一定会漂 ✓ ⇒⇒ 这里把它们对起来 ✓。
+ * 这不是"检查一下心里踏实" ⇒⇒ 这是**唯一的同步保障** ✓：
+ * 基座已有的"两处必须同步改"是先例 ✓ ⇒⇒ 那条约定要有兜底 ✓ ⇒⇒ 就是这个检查 ✓。
  *
- * **前端那份是导入进来的** ✓（不是抄一份来比 ✓）⇒ ⇒ 抄一份就是又一处事实的副本 ✓
- * ⇒ ⇒ 副本会自己烂掉 ✓ ⇒ ⇒ 那就白检查了 ✓。
+ * **前端那份是导入进来的** ✓（不是抄一份来比 ✓）⇒⇒ 抄一份就是又一处事实的副本 ✓
+ * ⇒⇒ 副本会自己烂掉 ✓ ⇒⇒ 那就白检查了 ✓。
  *
  * **Rust 那边只有一个字面量** ✓：宏把变体、线上名字与取名字的函数一起生成 ✓
- * ⇒ ⇒ 名字改一处就够 ✓ ⇒ ⇒ 枚举内部不会自己漂 ✓。
+ * ⇒⇒ 名字改一处就够 ✓ ⇒⇒ 枚举内部不会自己漂 ✓。
  *
- * **这里对两份** ✓ ⇒ ⇒ 失败类别 ✓ 与导出产物 ✓ ⇒ ⇒ 两份都是跨两侧的封闭词表 ✓
- * ⇒ ⇒ 两份的漂法不同 ⇒⇒ 类别漂了 ⇒⇒ 那条失败就没了 ✓ ⇒⇒ 产物漂了 ⇒⇒ 那次调用就没了 ✓
- * ⇒ ⇒ ⇒⇒ **⇒⇒ 所以两份都要对** ✓ ⇒ ⇒ ⇒⇒
+ * **这里对两份** ✓ ⇒⇒ 失败类别 ✓ 与导出产物 ✓ ⇒⇒ 两份都是跨两侧的封闭词表 ✓
+ * ⇒⇒ 两份的漂法不同 ⇒⇒ 类别漂了 ⇒⇒ 那条失败就没了 ✓ ⇒⇒ 产物漂了 ⇒⇒ 那次调用就没了 ✓
+ * ⇒⇒ **⇒⇒ 所以两份都要对** ✓ ⇒⇒
  */
 
 /** 仓库根。 */
@@ -28,10 +28,10 @@ const repo = resolve(import.meta.dirname, '..');
 /**
  * Rust 侧的封闭词表：变体 => 线上名字 ✓。
  *
- * **按宏的调用处取** ✓，不按宏的定义取 ✓ ⇒ ⇒ 定义里的 `$name` 不会被当成词表项 ✓。
+ * **按宏的调用处取** ✓，不按宏的定义取 ✓ ⇒⇒ 定义里的 `$name` 不会被当成词表项 ✓。
  * 解析不出像词表项的东西就**响着失败** ✓：宁可失败 ✓，不可静默放过 ✓。
  *
- * **参数是宏的名字与给人看的说法** ✓ ⇒ ⇒ 两份词表走同一段解析 ✓ ⇒ ⇒ 写法变了就一起红 ✓
+ * **参数是宏的名字与给人看的说法** ✓ ⇒⇒ 两份词表走同一段解析 ✓ ⇒⇒ 写法变了就一起红 ✓
  */
 export function nativeVocabulary(source: string, macro: string, label: string): string[] {
   const anchor = macro + '!';
@@ -56,12 +56,12 @@ export function nativeVocabulary(source: string, macro: string, label: string): 
   return names;
 }
 
-/** **失败类别那一份** ✓ ⇒⇒ 从 `web_error_categories!` 的调用处取 ✓ ⇒⇒ ⇒⇒ */
+/** **失败类别那一份** ✓ ⇒⇒ 从 `web_error_categories!` 的调用处取 ✓ ⇒⇒ */
 export function nativeCategories(source: string): string[] {
   return nativeVocabulary(source, 'web_error_categories', '类别');
 }
 
-/** **导出产物那一份** ✓ ⇒⇒ 从 `export_formats!` 的调用处取 ✓ ⇒⇒ ⇒⇒ */
+/** **导出产物那一份** ✓ ⇒⇒ 从 `export_formats!` 的调用处取 ✓ ⇒⇒ */
 export function nativeFormats(source: string): string[] {
   return nativeVocabulary(source, 'export_formats', '产物');
 }
@@ -98,20 +98,20 @@ export function vocabularyGap(native: string[], web: string[]): VocabularyGap {
 
 /** 两份名单都取回来 ✓。 */
 export function readVocabulary(root: string = repo): {native: string[]; web: string[]} {
-  // **扫全部原生源码** ✓ ⇒ ⇒ 宏在哪个文件里都行 ✓ ⇒ ⇒ **搬文件不用改这里** ✓。
+  // **扫全部原生源码** ✓ ⇒⇒ 宏在哪个文件里都行 ✓ ⇒⇒ **搬文件不用改这里** ✓。
   const source = readRustSources(join(root, 'src-tauri/src'));
   return {native: nativeCategories(source), web: [...MESSAGE_CATEGORIES]};
 }
 
-/** **产物那两份** ✓ ⇒⇒ 同样从宏的调用处取 ✓ ⇒⇒ ⇒⇒ */
+/** **产物那两份** ✓ ⇒⇒ 同样从宏的调用处取 ✓ ⇒⇒ */
 export function readFormatVocabulary(root: string = repo): {native: string[]; web: string[]} {
-  // **扫全部原生源码** ✓ ⇒ ⇒ 宏在哪个文件里都行 ✓ ⇒ ⇒ **搬文件不用改这里** ✓。
+  // **扫全部原生源码** ✓ ⇒⇒ 宏在哪个文件里都行 ✓ ⇒⇒ **搬文件不用改这里** ✓。
   const source = readRustSources(join(root, 'src-tauri/src'));
   return {native: nativeFormats(source), web: [...EXPORT_FORMATS]};
 }
 
 /**
- * **把一处差异讲成人能改的话** ✓ ⇒⇒ 差在哪边 ✓ ⇒⇒ 该改哪儿 ✓ ⇒⇒ ⇒⇒
+ * **把一处差异讲成人能改的话** ✓ ⇒⇒ 差在哪边 ✓ ⇒⇒ 该改哪儿 ✓ ⇒⇒
  */
 function reportGap(
   gap: VocabularyGap,

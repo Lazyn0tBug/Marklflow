@@ -18,12 +18,12 @@ it('dismisses one notice without touching the others', () => {
   const store = new NoticeStore();
   const first = store.push({tone: 'info', message: '一'});
   store.push({tone: 'info', message: '二'});
-  // 关闭分两段 ✓ ⇒ ⇒ 先标记退场 ✓ ⇒ ⇒ 那一条还在列表里 ✓。
+  // 关闭分两段 ✓ ⇒⇒ 先标记退场 ✓ ⇒⇒ 那一条还在列表里 ✓。
   store.dismiss(first);
   expect(store.list()).toHaveLength(2);
   expect(store.list()[0]?.leaving).toBe(true);
   expect(store.list()[1]?.leaving).toBeUndefined();
-  // 动画走完才真的收走 ✓ ⇒ ⇒ 别的没动 ✓。
+  // 动画走完才真的收走 ✓ ⇒⇒ 别的没动 ✓。
   store.remove(first);
   expect(store.list()).toHaveLength(1);
   expect(store.list()[0]?.message).toBe('二');
@@ -60,11 +60,11 @@ it('tells the failures the user has to know from the ones that stay on their sur
 });
 
 it('holds the save failure until the user acknowledges it', () => {
-  // 内容还在工作区 ⇒ ⇒ 不点破就一直不知道 ⇒ ⇒ 它不能自己走 ✓（设计 §8 ✓）。
+  // 内容还在工作区 ⇒⇒ 不点破就一直不知道 ⇒⇒ 它不能自己走 ✓（设计 §8 ✓）。
   expect(needsAcknowledgement('save-failed')).toBe(true);
-  // 一次告知就是一次告知 ⇒ ⇒ 其余的照旧定时走 ✓。
+  // 一次告知就是一次告知 ⇒⇒ 其余的照旧定时走 ✓。
   expect(needsAcknowledgement('export-failed')).toBe(true);
   expect(needsAcknowledgement('unhandled')).toBe(true);
-  // 没有类别的通知不是失败 ⇒ ⇒ 不等确认 ✓。
+  // 没有类别的通知不是失败 ⇒⇒ 不等确认 ✓。
   expect(needsAcknowledgement(undefined)).toBe(false);
 });

@@ -5,15 +5,15 @@ test.use({viewport: {width: 1440, height: 960}});
 /**
  * 面板几何 ✓：**让浏览器解析 CSS 的 token** ✓（设计 §6 ✓、测量不复刻 ✓）。
  *
- * 断言不写死数值 ✓ ⇒ ⇒ 契约的取值改了，测试按同一规则跟着算 ✓。
- * **探针量的** ✓ ⇒ ⇒ token 写成 `calc()` / `em` 也照样读得出 ✓ ⇒ ⇒ ⇒④
+ * 断言不写死数值 ✓ ⇒⇒ 契约的取值改了，测试按同一规则跟着算 ✓。
+ * **探针量的** ✓ ⇒⇒ token 写成 `calc()` / `em` 也照样读得出 ✓ ⇒⇒⇒④
  */
 const paneGeometry = (page: Page) =>
   page.evaluate(() => {
     const probe = document.createElement('div');
     probe.style.cssText =
       'position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;';
-    /** **探针要进 DOM 才有布局盒子** ⇒⇒ ⇒④ */
+    /** **探针要进 DOM 才有布局盒子** ⇒⇒⇒④ */
     document.body.append(probe);
     const measure = (expression: string) => {
       const child = document.createElement('div');
@@ -244,7 +244,7 @@ test('scales the pane limits and the narrow threshold with the root font size', 
   const before = await paneGeometry(page);
   await expect(page.locator('#workbench-document')).toHaveCSS('min-width', `${before.threshold}px`);
 
-  // 根字号放大 ⇒ ⇒ 面板下限**由 token 直接驱动** ⇒ ⇒ 跟着放大 ✓（设计 §6 ✓）。
+  // 根字号放大 ⇒⇒ 面板下限**由 token 直接驱动** ⇒⇒ 跟着放大 ✓（设计 §6 ✓）。
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '24px';
   });
@@ -254,7 +254,7 @@ test('scales the pane limits and the narrow threshold with the root font size', 
   expect(scaled.minimum).toBeCloseTo(before.minimum * 1.5);
   await expect(page.locator('#workbench-document')).toHaveCSS('min-width', `${scaled.threshold}px`);
 
-  // 窄屏阈值**一起放大** ⇒ ⇒ 同一个窗口宽度现在放不下两个面板 ⇒ ⇒ 进入单视图 ✓。
+  // 窄屏阈值**一起放大** ⇒⇒ 同一个窗口宽度现在放不下两个面板 ⇒⇒ 进入单视图 ✓。
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '32px';
   });
@@ -268,11 +268,11 @@ test('scales the pane limits and the narrow threshold with the root font size', 
 });
 
 /**
- * **token 写成 `calc()` / `em` 时窄屏切换仍正确** ✓ ⇒⇒ ⇒④
+ * **token 写成 `calc()` / `em` 时窄屏切换仍正确** ✓ ⇒⇒⇒④
  *
- * **为什么** ⇒⇒ 面板下限是 CSS 的 token ⇒⇒ 它可以是任何表达式 ⇒⇒ ⇒④
- * ⇒⇒ JS 自己解析 token 字符串 ⇒⇒ 遇到 `calc()` / `em` 会**静默算成 0** ⇒⇒ ⇒④
- * ⇒⇒ 让浏览器解析 ⇒⇒ 任何表达式都对 ⇒⇒ ⇒④
+ * **为什么** ⇒⇒ 面板下限是 CSS 的 token ⇒⇒ 它可以是任何表达式 ⇒⇒⇒④
+ * ⇒⇒ JS 自己解析 token 字符串 ⇒⇒ 遇到 `calc()` / `em` 会**静默算成 0** ⇒⇒⇒④
+ * ⇒⇒ 让浏览器解析 ⇒⇒ 任何表达式都对 ⇒⇒⇒④
  */
 test('the narrow threshold follows a token written as calc() or em', async ({page}) => {
   await page.goto('/');
@@ -280,20 +280,20 @@ test('the narrow threshold follows a token written as calc() or em', async ({pag
   await page.addStyleTag({content: ':root{--mf-pane-min:calc(20rem + 4px)}'});
   await page.waitForTimeout(300);
   const calculated = await paneGeometry(page);
-  // **探针量到的就是浏览器解析出来的** ⇒ ⇒ 20rem + 4px ⇒ ⇒ ⇒④
+  // **探针量到的就是浏览器解析出来的** ⇒⇒ 20rem + 4px ⇒⇒⇒④
   expect(calculated.minimum).toBeCloseTo(calculated.root * 20 + 4, 1);
   await expect(page.locator('#workbench-document')).toHaveCSS(
     'min-width',
     `${calculated.threshold}px`,
   );
 
-  // **窗口放不下两个面板 ⇒ ⇒ 进入单视图** ⇒⇒ ⇒④
+  // **窗口放不下两个面板 ⇒⇒ 进入单视图** ⇒⇒⇒④
   await page.setViewportSize({width: Math.round(calculated.threshold) - 40, height: 900});
   await page.waitForTimeout(300);
   await expect(page.locator('[data-view=editor]')).toBeVisible();
   await expect(page.locator('[data-view=html]')).toBeHidden();
 
-  // **改成 `em`** ⇒ ⇒ 相对字号 ⇒ ⇒ 门槛跟着字号走 ⇒⇒ ⇒④
+  // **改成 `em`** ⇒⇒ 相对字号 ⇒⇒ 门槛跟着字号走 ⇒⇒⇒④
   await page.addStyleTag({content: ':root{--mf-pane-min:24em}'});
   await page.waitForTimeout(300);
   const emBased = await paneGeometry(page);
@@ -304,16 +304,16 @@ test('the narrow threshold follows a token written as calc() or em', async ({pag
 test('in narrow mode the displayed view follows the side the user last touched', async ({page}) => {
   await page.goto('/');
   await expect(page.locator('textarea')).toBeVisible();
-  // 宽窗下点预览 ⇒ ⇒ 焦点落在预览那一侧 ✓。
+  // 宽窗下点预览 ⇒⇒ 焦点落在预览那一侧 ✓。
   await page.locator('[data-view=html]').click({position: {x: 240, y: 200}});
   await page.waitForTimeout(200);
-  // 窗口收窄 ⇒ ⇒ 只显示一个视图 ⇒ ⇒ 显示的是刚碰过的那一侧 ✓。
+  // 窗口收窄 ⇒⇒ 只显示一个视图 ⇒⇒ 显示的是刚碰过的那一侧 ✓。
   await page.setViewportSize({width: 600, height: 900});
   await page.waitForTimeout(400);
   await expect(page.locator('[data-view=html]')).toBeVisible();
   await expect(page.locator('[data-view=editor]')).toBeHidden();
 
-  // 反过来：焦点在编辑器 ⇒ ⇒ 窄屏显示编辑器 ✓。
+  // 反过来：焦点在编辑器 ⇒⇒ 窄屏显示编辑器 ✓。
   await page.setViewportSize({width: 1440, height: 900});
   await page.waitForTimeout(300);
   await page.locator('textarea').focus();
@@ -329,22 +329,22 @@ test('shows one content view on a narrow screen and restores both when the windo
 }) => {
   await page.goto('/');
   await expect(page.locator('textarea')).toBeVisible();
-  // **窄屏** ✓ ⇒ ⇒ 连两个面板的最小宽度都放不下时，左栏收起、主区一次只显示一个视图 ✓（设计 §6 ✓）。
+  // **窄屏** ✓ ⇒⇒ 连两个面板的最小宽度都放不下时，左栏收起、主区一次只显示一个视图 ✓（设计 §6 ✓）。
   await page.setViewportSize({width: 684, height: 900});
   await expect(page.locator('[data-view=outline]')).toBeHidden();
   await expect(page.locator('[data-view=editor]')).toBeVisible();
   await expect(page.locator('[data-view=html]')).toBeHidden();
-  // 顶栏的视图开关在窄屏下是**切换**而不是叠加 ✓ ⇒ ⇒ 点哪一个就显示哪一个 ✓。
+  // 顶栏的视图开关在窄屏下是**切换**而不是叠加 ✓ ⇒⇒ 点哪一个就显示哪一个 ✓。
   await page.getByRole('button', {name: '预览', exact: true}).click();
   await expect(page.locator('[data-view=html]')).toBeVisible();
   await expect(page.locator('[data-view=editor]')).toBeHidden();
   await page.getByRole('button', {name: '编辑器', exact: true}).click();
   await expect(page.locator('[data-view=editor]')).toBeVisible();
   await expect(page.locator('[data-view=html]')).toBeHidden();
-  // 左栏仍然可达 ✓ ⇒ ⇒ 顶栏的侧栏开关能把它叫回来 ✓。
+  // 左栏仍然可达 ✓ ⇒⇒ 顶栏的侧栏开关能把它叫回来 ✓。
   await page.getByRole('button', {name: '大纲', exact: true}).click();
   await expect(page.locator('[data-view=outline]')).toBeVisible();
-  // 窗口变宽 ⇒ ⇒ 两个视图回到并排 ✓ ⇒ ⇒ 显隐意图没有被改写 ✓。
+  // 窗口变宽 ⇒⇒ 两个视图回到并排 ✓ ⇒⇒ 显隐意图没有被改写 ✓。
   await page.setViewportSize({width: 1600, height: 900});
   await expect(page.locator('[data-view=editor]')).toBeVisible();
   await expect(page.locator('[data-view=html]')).toBeVisible();
@@ -372,7 +372,7 @@ test('keeps all seven visibility combinations and scrolls the workbench on narro
     if ((mask & 6) === 6) await expect(separator(page)).toBeVisible();
     else await expect(separator(page)).toHaveCount(0);
   }
-  // 宽度 800：**仍在并排契约之内** ✓ ⇒ ⇒ 窄屏（< 728px）一次只显示一个视图的契约另由
+  // 宽度 800：**仍在并排契约之内** ✓ ⇒⇒ 窄屏（< 728px）一次只显示一个视图的契约另由
   // workbench-split.spec.ts 的窄屏用例覆盖 ✓（设计 §6 ✓）。
   await page.setViewportSize({width: 800, height: 900});
   const workbench = page.locator('[data-workbench]');

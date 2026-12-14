@@ -3,20 +3,20 @@ export interface SourceGeometry {
   lineHeight: number;
   paddingTop: number;
   /**
-   * **每个逻辑行的行首，外加最后一行的行尾** ⇒⇒ 必有 ⇒⇒ ⇒④
+   * **每个逻辑行的行首，外加最后一行的行尾** ⇒⇒ 必有 ⇒⇒⇒④
    *
-   * **为什么必有** ⇒⇒ 行首是量出来的（测量文档 §3.1 第 3 处）⇒⇒ 量不到就没有几何 ⇒⇒ 不拿行高去估 ⇒⇒ ⇒④
+   * **为什么必有** ⇒⇒ 行首是量出来的（测量文档 §3.1 第 3 处）⇒⇒ 量不到就没有几何 ⇒⇒ 不拿行高去估 ⇒⇒⇒④
    */
   lineTops: readonly number[];
 }
 
 /**
- * **像素网格** ⇒ ⇒ 浏览器的滚动偏移只落在整像素上 ⇒ ⇒ ⇒④
+ * **像素网格** ⇒⇒ 浏览器的滚动偏移只落在整像素上 ⇒⇒⇒④
  *
- * **为什么模型也要落在网格上** ⇒ ⇒ 浏览器把 `scrollTop` 取整 ⇒ ⇒ ⇒④
- * ⇒⇒ 行首带小数 ⇒⇒ 应用写下去的行首放不进去 ⇒⇒ 读回来少一点 ⇒⇒ ⇒④
- * ⇒⇒ **差这一点就换一行** ⇒⇒ 于是得靠容差去猜 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 网格对齐以后 ⇒⇒ 一个像素只属于一行 ⇒⇒ 不用猜 ⇒⇒ ⇒④
+ * **为什么模型也要落在网格上** ⇒⇒ 浏览器把 `scrollTop` 取整 ⇒⇒⇒④
+ * ⇒⇒ 行首带小数 ⇒⇒ 应用写下去的行首放不进去 ⇒⇒ 读回来少一点 ⇒⇒⇒④
+ * ⇒⇒ **差这一点就换一行** ⇒⇒ 于是得靠容差去猜 ⇒⇒⇒④
+ * ⇒⇒ 网格对齐以后 ⇒⇒ 一个像素只属于一行 ⇒⇒ 不用猜 ⇒⇒⇒④
  */
 export function snapToPixel(value: number): number {
   return Math.round(value);
@@ -29,7 +29,7 @@ export function sourceLayout(heights: readonly number[], paddingTop: number): So
     heights.some((height) => !Number.isFinite(height) || height <= 0)
   )
     throw new Error('Invalid source layout');
-  // **行首落在像素网格上** ⇒ ⇒ 浏览器的滚动偏移也落在那儿 ⇒ ⇒ 落位原样保留 ⇒ ⇒ ⇒④
+  // **行首落在像素网格上** ⇒⇒ 浏览器的滚动偏移也落在那儿 ⇒⇒ 落位原样保留 ⇒⇒⇒④
   const base = snapToPixel(paddingTop),
     lineTops = [base];
   for (const height of heights) lineTops.push(snapToPixel(lineTops[lineTops.length - 1]! + height));
@@ -57,17 +57,17 @@ export function sourceLineAt(top: number, geometry: SourceGeometry): number {
 }
 
 /**
- * **视口顶在哪一行** ⇒ ⇒ 包含关系 ⇒ ⇒ 不用容差 ⇒ ⇒ ⇒④
+ * **视口顶在哪一行** ⇒⇒ 包含关系 ⇒⇒ 不用容差 ⇒⇒⇒④
  *
- * **行是最终对齐依据** ⇒ ⇒ 像素只用来缩小匹配空间 ⇒ ⇒ ⇒④
- * ⇒⇒ 行首与滚动偏移同网格 ⇒⇒ 一个像素只属于一行 ⇒⇒ ⇒④
- * ⇒⇒ ⇒⇒ 落在行首上 ⇒⇒ 那一行自己说了算 ⇒⇒ ⇒④
+ * **行是最终对齐依据** ⇒⇒ 像素只用来缩小匹配空间 ⇒⇒⇒④
+ * ⇒⇒ 行首与滚动偏移同网格 ⇒⇒ 一个像素只属于一行 ⇒⇒⇒④
+ * ⇒⇒ 落在行首上 ⇒⇒ 那一行自己说了算 ⇒⇒⇒④
  */
 export function sourceLineIndexAt(top: number, geometry: SourceGeometry): number {
   const tops = geometry.lineTops;
   const count = tops.length - 1;
   if (top <= tops[0]!) return 1;
-  // **末行的起点之后都算末行** ⇒ ⇒ 没有第 count+1 行 ⇒ ⇒ ⇒④
+  // **末行的起点之后都算末行** ⇒⇒ 没有第 count+1 行 ⇒⇒⇒④
   if (top >= tops[count - 1]!) return count;
   let low = 0,
     high = tops.length - 1;
@@ -79,10 +79,10 @@ export function sourceLineIndexAt(top: number, geometry: SourceGeometry): number
   return low + 1;
 }
 /**
- * **编辑器的一次读数** ⇒ ⇒ 视口顶落在哪一行、在这一行的行盒里偏移多少 ⇒ ⇒ ⇒④（总体设计 §4.3.3 ✓）
+ * **编辑器的一次读数** ⇒⇒ 视口顶落在哪一行、在这一行的行盒里偏移多少 ⇒⇒⇒④（总体设计 §4.3.3 ✓）
  *
- * **判定用包含** ⇒ ⇒ 行首与滚动偏移同网格 ⇒ ⇒ 一个像素只属于一行 ⇒ ⇒ ⇒④（`INV-SYNC-14`）
- * ⇒⇒ 视口顶在首行之上时偏移是负的 ⇒⇒ 那是内容还没到行首（文首留白）⇒⇒ 保留 ⇒⇒ ⇒④
+ * **判定用包含** ⇒⇒ 行首与滚动偏移同网格 ⇒⇒ 一个像素只属于一行 ⇒⇒⇒④（`INV-SYNC-14`）
+ * ⇒⇒ 视口顶在首行之上时偏移是负的 ⇒⇒ 那是内容还没到行首（文首留白）⇒⇒ 保留 ⇒⇒⇒④
  */
 export function measureAt(top: number, geometry: SourceGeometry): {line: number; pixel: number} {
   const count = geometry.lineTops.length - 1;
@@ -92,10 +92,10 @@ export function measureAt(top: number, geometry: SourceGeometry): {line: number;
 }
 
 /**
- * **按事实放编辑器** ⇒ ⇒ 第 line 行的行首加上 pixel ⇒ ⇒ ⇒④（`INV-SYNC-13`）
+ * **按事实放编辑器** ⇒⇒ 第 line 行的行首加上 pixel ⇒⇒⇒④（`INV-SYNC-13`）
  *
- * **pixel 夹到当前行高以内** ⇒ ⇒ 行高没变时不起作用 ⇒ ⇒ 软换行让这一行变矮时不越过本行 ⇒ ⇒ ⇒④
- * ⇒⇒ 不需要另记"这个偏移是在哪份几何下量的" ⇒⇒ 夹一下就够 ⇒⇒ ⇒④
+ * **pixel 夹到当前行高以内** ⇒⇒ 行高没变时不起作用 ⇒⇒ 软换行让这一行变矮时不越过本行 ⇒⇒⇒④
+ * ⇒⇒ 不需要另记"这个偏移是在哪份几何下量的" ⇒⇒ 夹一下就够 ⇒⇒⇒④
  */
 export function placementTop(line: number, pixel: number, geometry: SourceGeometry): number {
   const count = geometry.lineTops.length - 1;
@@ -105,8 +105,8 @@ export function placementTop(line: number, pixel: number, geometry: SourceGeomet
 }
 
 /**
- * **这一行里最后一个像素** ⇒ ⇒ 行首落在整像素上 ⇒ ⇒ 行高是整数 ⇒ ⇒ 最后一个像素是行高减一 ⇒ ⇒ ⇒④
- * ⇒⇒ 再往下一个像素就属于下一行了 ⇒⇒ ⇒④
+ * **这一行里最后一个像素** ⇒⇒ 行首落在整像素上 ⇒⇒ 行高是整数 ⇒⇒ 最后一个像素是行高减一 ⇒⇒⇒④
+ * ⇒⇒ 再往下一个像素就属于下一行了 ⇒⇒⇒④
  */
 function lastPixel(line: number, start: number, geometry: SourceGeometry): number {
   const height = (geometry.lineTops[line] ?? start) - start;

@@ -2,26 +2,26 @@ import {readdir, readFile} from 'node:fs/promises';
 import {extname, join} from 'node:path';
 
 /**
- * **JS 里不许有 CSS 的知识** ✓ ⇒⇒ 结构检查 ⇒⇒ ⇒④
+ * **JS 里不许有 CSS 的知识** ✓ ⇒⇒ 结构检查 ⇒⇒⇒④
  * （《测量，不复刻》§2、§4 末尾的门禁 ✓）
  *
- * **为什么要有这道门** ⇒⇒ 位置、尺寸、断行、分页由浏览器决定 ⇒⇒ ⇒④
- * ⇒⇒ JS 里每多一份"CSS 的知识"，就多一处会与真的那个不一致 ⇒⇒ ⇒④
- * ⇒⇒ 不一致的那一处，就是下一个间歇失败 ⇒⇒ ⇒④
+ * **为什么要有这道门** ⇒⇒ 位置、尺寸、断行、分页由浏览器决定 ⇒⇒⇒④
+ * ⇒⇒ JS 里每多一份"CSS 的知识"，就多一处会与真的那个不一致 ⇒⇒⇒④
+ * ⇒⇒ 不一致的那一处，就是下一个间歇失败 ⇒⇒⇒④
  *
- * **两条规则** ⇒⇒ ⇒④
+ * **两条规则** ⇒⇒⇒④
  *
- * 1. **`src/` 里不得出现 `css-tree`** ⇒⇒ 自己解析 CSS 就是重做一个 CSS 引擎 ⇒⇒ ⇒④
- * 2. **`getComputedStyle(...)` 的读数不得再进 `parseFloat` 去做长度运算** ⇒⇒ ⇒④
- *    ⇒⇒ 读关键字、读颜色不在此列 ⇒⇒ 那不是长度 ⇒⇒ ⇒④
+ * 1. **`src/` 里不得出现 `css-tree`** ⇒⇒ 自己解析 CSS 就是重做一个 CSS 引擎 ⇒⇒⇒④
+ * 2. **`getComputedStyle(...)` 的读数不得再进 `parseFloat` 去做长度运算** ⇒⇒⇒④
+ *    ⇒⇒ 读关键字、读颜色不在此列 ⇒⇒ 那不是长度 ⇒⇒⇒④
  */
 
 /**
- * **规则 1 的例外** ⇒⇒ 逐条登记 ⇒⇒ 每条都写着为什么 ⇒⇒ ⇒④
+ * **规则 1 的例外** ⇒⇒ 逐条登记 ⇒⇒ 每条都写着为什么 ⇒⇒⇒④
  *
- * **例外的形状** ⇒⇒ 解析**不可信输入**以判断它安不安全 ⇒⇒ ⇒④
- * ⇒⇒ 那不是"复刻浏览器的排版规则"，是**安全检查** ⇒⇒ 浏览器替不了这个判断 ⇒⇒ ⇒④
- * ⇒⇒ 但它仍然是"JS 里的 CSS 知识" ⇒⇒ 所以登记在册，改动时要在意 ⇒⇒ ⇒④
+ * **例外的形状** ⇒⇒ 解析**不可信输入**以判断它安不安全 ⇒⇒⇒④
+ * ⇒⇒ 那不是"复刻浏览器的排版规则"，是**安全检查** ⇒⇒ 浏览器替不了这个判断 ⇒⇒⇒④
+ * ⇒⇒ 但它仍然是"JS 里的 CSS 知识" ⇒⇒ 所以登记在册，改动时要在意 ⇒⇒⇒④
  */
 const cssTreeExceptions: ReadonlyArray<{file: string; why: string}> = [
   {
@@ -38,7 +38,7 @@ const cssTreeExceptions: ReadonlyArray<{file: string; why: string}> = [
   },
 ];
 
-/** **规则 2 的例外** ⇒⇒ 逐条登记 ⇒⇒ ⇒④ */
+/** **规则 2 的例外** ⇒⇒ 逐条登记 ⇒⇒⇒④ */
 const computedStyleExceptions: ReadonlyArray<{file: string; why: string}> = [];
 
 const roots = ['src'];
@@ -55,10 +55,10 @@ async function files(directory: string): Promise<string[]> {
 }
 
 /**
- * **规则 2 的形状** ⇒⇒ `parseFloat` 的参数里带着计算样式 ⇒⇒ ⇒④
+ * **规则 2 的形状** ⇒⇒ `parseFloat` 的参数里带着计算样式 ⇒⇒⇒④
  *
- * **为什么这样找** ⇒⇒ 只看"从计算样式读出来的长度" ⇒⇒ 别的 `parseFloat` 不犯这条 ⇒⇒ ⇒④
- * ⇒⇒ 例如 `parseFloat(style.fontSize)`、`parseFloat(getPropertyValue('--x'))` ⇒⇒ ⇒④
+ * **为什么这样找** ⇒⇒ 只看"从计算样式读出来的长度" ⇒⇒ 别的 `parseFloat` 不犯这条 ⇒⇒⇒④
+ * ⇒⇒ 例如 `parseFloat(style.fontSize)`、`parseFloat(getPropertyValue('--x'))` ⇒⇒⇒④
  */
 const computedStyleLength =
   /parseFloat\s*\(\s*(?:[\w.]*\.)?(?:getComputedStyle|getPropertyValue|style)\b[^)]*\)/;

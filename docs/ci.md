@@ -2,7 +2,7 @@
 
 GitHub Actions 工作流：`.github/workflows/ci.yml`。
 
-**怎么理解这类对象**（它分哪几段、每段的问题从哪来、防法与边界）⇒ ⇒ 见[CI 脚本的分段模型](development/ci-script-model.md) ⇒ ⇒ 这一页是**机制与清单**，那一页是**模型** ⇒ ⇒ 两页分工不同 ⇒ ⇒ ⇒⇒ 本页里的每一条门，都归到那一页的某一段 ⇒ ⇒ ⇒⇒
+**怎么理解这类对象**（它分哪几段、每段的问题从哪来、防法与边界）⇒⇒ 见[CI 脚本的分段模型](development/ci-script-model.md) ⇒⇒ 这一页是**机制与清单**，那一页是**模型** ⇒⇒ 两页分工不同 ⇒⇒ 本页里的每一条门，都归到那一页的某一段 ⇒⇒
 
 ## 触发与检查
 
@@ -11,8 +11,8 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 - 桌面构建（`.github/workflows/tauri-build.yml`）同样只由 tag 触发：先跑同一套门禁（复用 ci.yml），再产出 macOS/Windows/Linux 三个平台的桌面包，按提交 SHA 上传，保存14天。
 - Ubuntu 24.04，Bun 1.4.2，15 分钟超时；同分支/PR 的旧运行由新运行取消。
 - `bun install --frozen-lockfile`，不更新锁文件。
-- **格式检查是这一档的一个节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓ ⇒ ⇒ CI 与本地日常档跑的是同一串节点（typecheck → format:check → lint → 单元/契约测试 → 构建）✓ ⇒ ⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒ ⇒ CI 少一个节点 ⇒ ⇒ 那条测试就红 ✓。
-- `bun run --bun lint`：类型检查（`tsc --noEmit`）+ 源码/旧位置机制/边界/原生隔离/命令准入/词表/色板/按钮/版本/CSS 知识/版面读数/空箭头/工作流文件十三道本地检查 + Oxlint；**不是 ESLint** ⇒ ⇒ 换工具要有意识地改这一行与本地脚本 ⇒ ⇒ ⇒⇒ 节点清单的**事实来源是 `tests/unit/verification-gates.test.ts`** ⇒ ⇒ 少一个节点就红 ⇒ ⇒ ⇒④
+- **格式检查是这一档的一个节点** ✓ ⇒⇒ 它不是 lint 的子项 ✓ ⇒⇒ CI 与本地日常档跑的是同一串节点（typecheck → format:check → lint → 单元/契约测试 → 构建）✓ ⇒⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ CI 少一个节点 ⇒⇒ 那条测试就红 ✓。
+- `bun run --bun lint`：类型检查（`tsc --noEmit`）+ 源码/旧位置机制/边界/原生隔离/命令准入/词表/色板/按钮/版本/CSS 知识/版面读数/空箭头/工作流文件十三道本地检查 + Oxlint；**不是 ESLint** ⇒⇒ 换工具要有意识地改这一行与本地脚本 ⇒⇒ 节点清单的**事实来源是 `tests/unit/verification-gates.test.ts`** ⇒⇒ 少一个节点就红 ⇒⇒⇒④
 - `bun run --bun build`：使用 Bun 运行现有 Vite 构建；类型检查失败后仍收集构建结果，但整体不会变绿。
 - 验证 dist/index.html、JavaScript 构建资产及清单/锁文件没有被改写。
 - 全部成功才上传带提交 SHA 的 dist 产物，保存14天。
@@ -29,7 +29,7 @@ bun run --bun build
 
 Action 固定到官方仓库提交；默认只读权限，checkout 不持久化凭据；无需 Secrets。不使用 pull_request_target，不部署站点、不公开预览、不发布软件包。
 
-**四条 job，四条都要设成必需检查** ✓（全在 `CI` 那条工作流里 ✓）⇒ ⇒ ⇒ ⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒ ⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
+**四条 job，四条都要设成必需检查** ✓（全在 `CI` 那条工作流里 ✓）⇒⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
 
 | job                   | 工作流 | 跑什么                                                                                  | 为什么单独一条                  |
 | --------------------- | ------ | --------------------------------------------------------------------------------------- | ------------------------------- |
@@ -38,47 +38,47 @@ Action 固定到官方仓库提交；默认只读权限，checkout 不持久化�
 | `Rust build macOS`    | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（macOS）                                       | macOS 那一列原先只在开发机上验  |
 | `Windows build`       | `CI`   | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到 |
 
-⇒ ⇒ 四个 context 与 [ruleset](../.github/ruleset.json) 里那四个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒ ⇒⇒
+⇒⇒ 四个 context 与 [ruleset](../.github/ruleset.json) 里那四个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒
 
-测试、代码风格、浏览器、离线与打印验收**都在** `Typecheck and build` 那条 job 里 ⇒ ⇒ （格式 → lint → 单元/契约测试 → 端到端 → 生产构建 ✓）⇒ ⇒ ⇒⇒ 不另设占位步骤 ⇒ ⇒ ⇒⇒
+测试、代码风格、浏览器、离线与打印验收**都在** `Typecheck and build` 那条 job 里 ⇒⇒ （格式 → lint → 单元/契约测试 → 端到端 → 生产构建 ✓）⇒⇒ 不另设占位步骤 ⇒⇒
 
-可在 GitHub 分支保护中把上面那**四条** job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒ ⇒ 见本节"权限和范围" ✓ ⇒ ⇒ 定义在 [.github/ruleset.json](../.github/ruleset.json) ✓ ⇒ ⇒ 与那四个 context 一一对应 ✓ ⇒ ⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒ ⇒ 少一条就红 ✓ ⇒⇒）。
+可在 GitHub 分支保护中把上面那**四条** job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒⇒ 见本节"权限和范围" ✓ ⇒⇒ 定义在 [.github/ruleset.json](../.github/ruleset.json) ✓ ⇒⇒ 与那四个 context 一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒）。
 
 ## 版本与发版
 
-**版本号在四处** ⇒ ⇒ 四处必须相等 ⇒ ⇒ 有一道门管这件事 ⇒ ⇒ [scripts/check-version.ts](../scripts/check-version.ts)（`bun run check:version`，在 `lint` 那条链里 ⇒ ⇒ 本地与 CI 同一档 ✓）：
+**版本号在四处** ⇒⇒ 四处必须相等 ⇒⇒ 有一道门管这件事 ⇒⇒ [scripts/check-version.ts](../scripts/check-version.ts)（`bun run check:version`，在 `lint` 那条链里 ⇒⇒ 本地与 CI 同一档 ✓）：
 
-| 地方                        | 它决定什么                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------ |
-| `package.json`              | 前端侧与工具看到的版本                                                         |
-| `src-tauri/Cargo.toml`      | 原生 crate 的版本                                                              |
-| `src-tauri/tauri.conf.json` | **应用自报的版本** ⇒ ⇒ 装机后"关于"里那个                                      |
-| `src-tauri/Cargo.lock` 根包 | 锁文件里的根包版本 ⇒ ⇒ `cargo --locked` 会因它对不上而拒绝 ⇒ ⇒ ⇒⇒ 顺带被守着 ✓ |
+| 地方                        | 它决定什么                                                                |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `package.json`              | 前端侧与工具看到的版本                                                    |
+| `src-tauri/Cargo.toml`      | 原生 crate 的版本                                                         |
+| `src-tauri/tauri.conf.json` | **应用自报的版本** ⇒⇒ 装机后"关于"里那个                                  |
+| `src-tauri/Cargo.lock` 根包 | 锁文件里的根包版本 ⇒⇒ `cargo --locked` 会因它对不上而拒绝 ⇒⇒ 顺带被守着 ✓ |
 
-⇒ ⇒ 少改一处 ⇒ ⇒ 应用自报一个版本、产物名带另一个 ⇒ ⇒ 而那两样是**各自**从不同地方取的 ⇒ ⇒ ⇒⇒ 门在这里红 ✓。
+⇒⇒ 少改一处 ⇒⇒ 应用自报一个版本、产物名带另一个 ⇒⇒ 而那两样是**各自**从不同地方取的 ⇒⇒ 门在这里红 ✓。
 
 **门还查两条**：
 
-- **MSI 的预约束** ✓ ⇒ ⇒ Windows Installer 的 `ProductVersion` 是四段数字 ⇒ ⇒ tauri 把**预发布号塞进第四段** ⇒ ⇒ 所以预发布标识必须是**纯数字且 ≤ 65535** ⇒ ⇒ ⇒⇒ `0.9.9-pre1` 打不出 MSI ✓ ⇒ ⇒ `0.9.9-1` 可以 ✓ ⇒ ⇒ ⇒⇒ 这条在**推 tag 之前**就能看出来 ✓ ⇒ ⇒ 不用等三个平台的 runner 跑完才发现 ✓（那次撞上的经过见[故障档案](ci-incidents.md) CI-17 ✓）。
-- **CHANGELOG 要有当前版本那一节** ✓ ⇒ ⇒ "记了产品变更"不能靠自觉 ✓。
+- **MSI 的预约束** ✓ ⇒⇒ Windows Installer 的 `ProductVersion` 是四段数字 ⇒⇒ tauri 把**预发布号塞进第四段** ⇒⇒ 所以预发布标识必须是**纯数字且 ≤ 65535** ⇒⇒ `0.9.9-pre1` 打不出 MSI ✓ ⇒⇒ `0.9.9-1` 可以 ✓ ⇒⇒ 这条在**推 tag 之前**就能看出来 ✓ ⇒⇒ 不用等三个平台的 runner 跑完才发现 ✓（那次撞上的经过见[故障档案](ci-incidents.md) CI-17 ✓）。
+- **CHANGELOG 要有当前版本那一节** ✓ ⇒⇒ "记了产品变更"不能靠自觉 ✓。
 
 **发版要做的事**（顺序就是依赖关系）：
 
-1. **四处版本一起改** ⇒ ⇒ 同一个版本号 ✓ ⇒ ⇒ 改完跑一次 `cargo check --offline` 让锁文件跟上 ✓（`cargo --locked` 会替你拦一次 ✓）。
-2. **CHANGELOG 加一节** `## [x.y.z] - 日期` ⇒ ⇒ 内容写**这次做了什么** ⇒ ⇒ 底下补一行 compare 链接 ✓ ⇒ ⇒ 门会查这两样 ✓。
-3. **跑本地档** ⇒ ⇒ `bun run check` ✓ ⇒ ⇒ 含那条版本门 ✓。
-4. **推分支** ⇒ ⇒ 等 CI 绿 ✓ ⇒ ⇒ 再打 tag ✓ ⇒ ⇒ tag 打在**绿的那一个 commit** 上 ✓。
-5. **打 tag 并推** ⇒ ⇒ `git tag -a <版本> -m "<一句话>"` ⇒ ⇒ 命名沿用仓库现状（裸版本号 ✓，无 `v` 前缀 ✓）⇒ ⇒ 推上去 ⇒ ⇒ ⇒⇒ tag 会触发构建与产物上传（**不发 Release** ✓）。
+1. **四处版本一起改** ⇒⇒ 同一个版本号 ✓ ⇒⇒ 改完跑一次 `cargo check --offline` 让锁文件跟上 ✓（`cargo --locked` 会替你拦一次 ✓）。
+2. **CHANGELOG 加一节** `## [x.y.z] - 日期` ⇒⇒ 内容写**这次做了什么** ⇒⇒ 底下补一行 compare 链接 ✓ ⇒⇒ 门会查这两样 ✓。
+3. **跑本地档** ⇒⇒ `bun run check` ✓ ⇒⇒ 含那条版本门 ✓。
+4. **推分支** ⇒⇒ 等 CI 绿 ✓ ⇒⇒ 再打 tag ✓ ⇒⇒ tag 打在**绿的那一个 commit** 上 ✓。
+5. **打 tag 并推** ⇒⇒ `git tag -a <版本> -m "<一句话>"` ⇒⇒ 命名沿用仓库现状（裸版本号 ✓，无 `v` 前缀 ✓）⇒⇒ 推上去 ⇒⇒ tag 会触发构建与产物上传（**不发 Release** ✓）。
 
 **tag 触发的是什么、不是什么**（别把两件事混了）：
 
-| 是                                                                       | 不是                                                              |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `CI`（typecheck/格式/lint/单测/e2e）+ 生产构建产物                       | GitHub Release（tauri-action 不带 release 入参 ✓）                |
-| `Build Tauri Desktop`：macOS dmg / Linux deb+appimage / Windows msi+nsis | 分发与安装包签名                                                  |
-| 产物按提交 SHA 归档、保存 14 天                                          | 许可清单与校验值（设计文档的发布内容要求 ✓ ⇒ ⇒ 不在这条路径上 ✓） |
+| 是                                                                       | 不是                                                             |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `CI`（typecheck/格式/lint/单测/e2e）+ 生产构建产物                       | GitHub Release（tauri-action 不带 release 入参 ✓）               |
+| `Build Tauri Desktop`：macOS dmg / Linux deb+appimage / Windows msi+nsis | 分发与安装包签名                                                 |
+| 产物按提交 SHA 归档、保存 14 天                                          | 许可清单与校验值（设计文档的发布内容要求 ✓ ⇒⇒ 不在这条路径上 ✓） |
 
-⇒ ⇒ ⇒⇒ 所以"打了 tag"**不等于**"发布了" ⇒ ⇒ ⇒⇒ 两者在 CHANGELOG 与 README 里都别混着说 ✓。
+⇒⇒ 所以"打了 tag"**不等于**"发布了" ⇒⇒ 两者在 CHANGELOG 与 README 里都别混着说 ✓。
 
 ## html 分支增加的门禁
 
@@ -117,29 +117,29 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 原生侧的 crate 是 `src-tauri/`，它的门在**三条** job 上：
 
 - **`Rust build`（Linux）**：格式（`cargo fmt --check`）→ 默认构建的 clippy → `--all-features` 的 clippy → 默认构建的测试 → `--all-features` 的测试。
-  **两种 feature 形状都要过** ✓ ⇒ ⇒ `pdf-probe` 默认关闭 ⇒ ⇒ 默认构建编不到它 ⇒ ⇒ 没人编的 feature 会静悄悄腐烂 ✓。
-  这条 job 存在的理由：原生侧原先只有 Windows 那一条 job 碰过 ⇒ ⇒ Linux 上从来没有编过这个 crate（见[故障档案](ci-incidents.md) CI-8）。
-- **`Rust build macOS`（macOS）**：格式 → 两种 feature 形状的 clippy 与测试 ⇒ ⇒ **macOS 那一列原先只在开发机上验** ⇒ ⇒ 这一条补上它 ✓（见[分段模型](development/ci-script-model.md) §3 段 2 的矩阵覆盖清单 ✓）。
+  **两种 feature 形状都要过** ✓ ⇒⇒ `pdf-probe` 默认关闭 ⇒⇒ 默认构建编不到它 ⇒⇒ 没人编的 feature 会静悄悄腐烂 ✓。
+  这条 job 存在的理由：原生侧原先只有 Windows 那一条 job 碰过 ⇒⇒ Linux 上从来没有编过这个 crate（见[故障档案](ci-incidents.md) CI-8）。
+- **`Rust build macOS`（macOS）**：格式 → 两种 feature 形状的 clippy 与测试 ⇒⇒ **macOS 那一列原先只在开发机上验** ⇒⇒ 这一条补上它 ✓（见[分段模型](development/ci-script-model.md) §3 段 2 的矩阵覆盖清单 ✓）。
 - **`Windows build`（Windows）**：Windows 专属那一段的交叉检查（`bun scripts/check-windows-com.ts`）→ 默认构建的 `cargo clippy`。
 
-**工具链钉在 1.94.0** ✓：三条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒ ⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒ ⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒ ⇒ 本地那道门是 `bun run check:toolchain` ✓。
+**工具链钉在 1.94.0** ✓：三条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒⇒ 本地那道门是 `bun run check:toolchain` ✓。
 
 本地对应命令：`bun run check:rust`（工具链核对 → 格式 → 两种 feature 形状的测试与 lint）。约 15 秒。
 
 ## 工作流自身的检查（CI 上一道 + 本地一道）
 
-工作流文件决定"什么会被执行、什么被发布"，它们自己也要有人看 ⇒ ⇒
+工作流文件决定"什么会被执行、什么被发布"，它们自己也要有人看 ⇒⇒
 
-**CI 上那道** ✓ ⇒ ⇒ `bun run check:workflow-gates` ⇒ ⇒ 它在 `lint` 链里 ⇒ ⇒ **CI 的 `Lint` 步骤会跑它** ✓
-⇒ ⇒ ⇒⇒ **它只查文件里的字面量**（action 钉没钉 SHA、setup-bun 关没关缓存、用了 `$VAR` 的步骤声明没声明 `shell`、`run:` 里有没有直接展开模板、`permissions` 声明没声明且是不是只读、job 有没有放大权限、job 引用别的工作流钉没钉）⇒ ⇒
-⇒ ⇒ ⇒⇒ **零网络** ⇒ ⇒ 本地与 CI 是同一道门 ✓
+**CI 上那道** ✓ ⇒⇒ `bun run check:workflow-gates` ⇒⇒ 它在 `lint` 链里 ⇒⇒ **CI 的 `Lint` 步骤会跑它** ✓
+⇒⇒ **它只查文件里的字面量**（action 钉没钉 SHA、setup-bun 关没关缓存、用了 `$VAR` 的步骤声明没声明 `shell`、`run:` 里有没有直接展开模板、`permissions` 声明没声明且是不是只读、job 有没有放大权限、job 引用别的工作流钉没钉）⇒⇒
+⇒⇒ **零网络** ⇒⇒ 本地与 CI 是同一道门 ✓
 
-**本地那道** ✓ ⇒ ⇒ actionlint（语法、表达式类型、`needs`、runner 标签、action 入参）⇒ ⇒
-⇒ ⇒ ⇒⇒ **它要装二进制** ⇒ ⇒ CI 里装不得 ⇒ ⇒ 查不动的那些留在本地 ⇒ ⇒
+**本地那道** ✓ ⇒⇒ actionlint（语法、表达式类型、`needs`、runner 标签、action 入参）⇒⇒
+⇒⇒ **它要装二进制** ⇒⇒ CI 里装不得 ⇒⇒ 查不动的那些留在本地 ⇒⇒
 
-**为什么第一版没有 CI 门** ✓ ⇒ ⇒ 那道门（actionlint + zizmor）**依赖在线服务** ⇒ ⇒ zizmor 的在线审计要打 GitHub API ⇒ ⇒ actionlint 的发布件要在运行时下载 ⇒ ⇒ ⇒⇒ **网络一抖，这道门就跑不了** ⇒ ⇒ ⇒⇒ 而一道"有时跑不了"的门比没有门更糟（它给的是虚假的安全感 ⇒ ⇒）⇒ ⇒
-⇒ ⇒ ⇒⇒ **所以 2026-12-11 补的是"不依赖在线服务的那一半"** ⇒ ⇒ 边界画在"文件里能读出来的" ⇒ ⇒ 剩下的那一半仍是本地 ⇒ ⇒ 详见[故障档案](ci-incidents.md) 的 CI-14 ✓
-⇒ ⇒ ⇒⇒ **工作流文件改完，本地跑一遍 actionlint** ✓ ⇒ ⇒ 工具见[工作流自身的门：怎么用](development/workflow-lint.md) ✓
+**为什么第一版没有 CI 门** ✓ ⇒⇒ 那道门（actionlint + zizmor）**依赖在线服务** ⇒⇒ zizmor 的在线审计要打 GitHub API ⇒⇒ actionlint 的发布件要在运行时下载 ⇒⇒ **网络一抖，这道门就跑不了** ⇒⇒ 而一道"有时跑不了"的门比没有门更糟（它给的是虚假的安全感 ⇒⇒）⇒⇒
+⇒⇒ **所以 2026-12-11 补的是"不依赖在线服务的那一半"** ⇒⇒ 边界画在"文件里能读出来的" ⇒⇒ 剩下的那一半仍是本地 ⇒⇒ 详见[故障档案](ci-incidents.md) 的 CI-14 ✓
+⇒⇒ **工作流文件改完，本地跑一遍 actionlint** ✓ ⇒⇒ 工具见[工作流自身的门：怎么用](development/workflow-lint.md) ✓
 
 ## 普通 HTTP 兼容性回归（0.9.1 之后）
 
