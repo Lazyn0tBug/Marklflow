@@ -55,6 +55,15 @@ describe('待写字节', () => {
     expect(written.length).toBe(new TextEncoder().encode('中文标题').length);
   });
 
+  it('INV-IMPORT-7 写回时按打开时那一款行尾', async () => {
+    const {bytes} = setup();
+    // **这一份是 CRLF 打开的** ✓ ⇒⇒ 编辑器那份是 LF ✓ ⇒⇒
+    const doc = {...document('# 标题\n\n正文。'), lineEnding: 'crlf' as const};
+    const written = await bytes.bytesFor(doc, 'markdown');
+    // **写出去的是 CRLF** ✓ ⇒⇒ Windows 用户看到的不是整文件 diff ✓ ⇒⇒⇒④
+    expect(new TextDecoder().decode(written)).toBe('# 标题\r\n\r\n正文。');
+  });
+
   it('同一份文档取两次，字节一样', async () => {
     const {bytes} = setup();
     const doc = document('# 标题');

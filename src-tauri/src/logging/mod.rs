@@ -232,16 +232,21 @@ pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
             log_retention_days = retention_days,
             log_rotation = "daily_utc",
             // **目录来源** ✓ ⇒ ⇒ 只有一处答案 ✓ ⇒⇒ 换地方就换应用所在目录 ✓ ⇒⇒ ⇒④
-            log_directory_source = "current_directory",
+            log_directory_source = crate::app_root::app_root_source(),
         );
     });
 }
 
 /// **日志目录的路径** ✓ ⇒ ⇒ 只给本机入口用 ✓ ⇒ ⇒ 实际路径不进记录 ✓ ⇒ ⇒ ⇒④
 ///
-/// **它在应用当前目录下** ✓ ⇒ ⇒ 小工具的定位 ✓ ⇒ ⇒ 换地方就换应用所在目录 ✓ ⇒ ⇒ ⇒④
-pub fn log_directory_path() -> Option<String> {
-    log_directory().map(|path| path.to_string_lossy().into_owned())
+/// **它在应用根下面** ✓ ⇒ ⇒ 小工具的定位 ✓ ⇒ ⇒ 换地方就换应用所在目录 ✓ ⇒ ⇒ ⇒④
+/// **发布构建 ⇒⇒ 应用自己所在的目录** ✓ ⇒ ⇒ Windows 上从开始菜单启动时
+/// cwd 不是应用目录 ✓ ⇒ ⇒ 那条路靠不住 ✓ ⇒ ⇒⇒④
+///
+/// **给的是 PathBuf** ✓ ⇒ ⇒ 不是 String ✓ ⇒ ⇒ 绕一次 String ⇒ ⇒ 不是合法 UTF-8 的
+/// 路径会被改写成**另一个**路径 ✓ ⇒ ⇒ 打开的就不是日志落地的那个 ✓ ⇒ ⇒⇒④
+pub fn log_directory_path() -> Option<PathBuf> {
+    log_directory()
 }
 
 /// 日志目录：当前目录下的 `log` 子目录。
@@ -249,8 +254,8 @@ pub fn log_directory_path() -> Option<String> {
 /// 取不到当前目录就没有文件 sink ✓ —— 那是一条降级路径 ✓，
 /// 不是应用的启动条件 ✓。
 fn log_directory() -> Option<PathBuf> {
-    let cwd = std::env::current_dir().ok()?;
-    Some(cwd.join(LOG_DIR_NAME))
+    let root = crate::app_root::app_root()?;
+    Some(root.join(LOG_DIR_NAME))
 }
 
 /// 级别的记法：与契约里的枚举风格一致（小写）✓。
@@ -343,13 +348,16 @@ mod tests {
     }
 
     #[test]
-    fn the_log_directory_is_the_log_subdirectory_of_the_current_directory() {
-        // 日志落在跑它的地方底下 ✓：不是用户配置目录 ✓，是当前目录下的 log ✓。
-        let directory = log_directory().expect("当前目录可取");
+    fn the_log_directory_is_the_log_subdirectory_of_the_application_root() {
+        // 日志落在**应用根**底下 ✓：不是用户配置目录 ✓，是应用根下的 log ✓。
+        let directory = log_directory().expect("应用根可取");
         assert_eq!(
             directory.file_name().and_then(|name| name.to_str()),
             Some(LOG_DIR_NAME)
         );
+        // **它就在应用根下面** ✓ ⇒ ⇒ 记进日志的那一句与实际是同一个地方 ✓ ⇒ ⇒⇒④
+        let root = crate::app_root::app_root().expect("应用根可取");
+        assert_eq!(directory.parent(), Some(root.as_path()));
     }
 
     #[test]

@@ -31,7 +31,7 @@ pub const FIXTURE_CONTENT: &str = "MF-PROBE-FIXTURE-20261103";
 /// 探针页在仓库中的路径。由开发服务器提供，与生产前端同源，不放宽生产 CSP。
 const PROBE_PAGE_PATH: &str = "/tests/fixtures/architecture/pdf-probe-client.html";
 
-/// 冻结样本的归档原件路径（按配置给的相对路径，按当前目录解析）。
+/// 冻结样本的归档原件路径（按配置给的相对路径，按应用根解析）。
 ///
 /// **必须加载归档原件，不能走 dev server**：dev server 会往 HTML 里注入
 /// react-refresh 前导与 vite client，注入后的字节与被记录了 SHA-256 的原件不是同一份
@@ -48,7 +48,7 @@ fn frozen_sample_path(config: &Config, cwd: &Path) -> Option<PathBuf> {
     }
 }
 
-/// 静默 PDF 的输出目标路径（按配置给的相对路径，按当前目录解析）。
+/// 静默 PDF 的输出目标路径（按配置给的相对路径，按应用根解析）。
 fn pdf_output_path(config: &Config, cwd: &Path) -> PathBuf {
     config::resolve(cwd, &config.probe.pdf_output)
 }
@@ -139,7 +139,7 @@ fn assemble(app: &tauri::AppHandle, config: &Config, cwd: &Path) -> Result<(), P
     let read_key = read_grant.key.clone();
     let write_key = write_grant.key.clone();
     let fixture_dir = fixture_dir;
-    // 配置与当前目录进线程：线程要活过 setup ✓，借用活不到那里 ✓ —— 各带一份 ✓。
+    // 配置与应用根进线程：线程要活过 setup ✓，借用活不到那里 ✓ —— 各带一份 ✓。
     let config = config.clone();
     let cwd = cwd.to_path_buf();
     std::thread::spawn(move || {

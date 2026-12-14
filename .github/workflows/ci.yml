@@ -120,12 +120,13 @@ jobs:
   # 那四条按 `/src/` 匹配栈帧的单测就是这样的 ⇒ ⇒ 在 Windows 上必红 ✓ ⇒ ⇒
   # 而**没人跑就没人知道** ✓ ⇒ ⇒ ⇒④
   #
-  # **端到端不在这一条里** ✓：它要装浏览器 ✓ 要起两个服务 ✓ ⇒ ⇒ 代价大得多 ✓ ⇒ ⇒
-  # 那一条另说 ✓（见 CI 说明里"还缺的那一条" ✓）⇒ ⇒⇒④
+  # **端到端也在这条里** ✓：浏览器那一侧的行为在发布目标上也要有人证 ✓ ⇒ ⇒
+  # **装浏览器不带 `--with-deps`** ✓ ⇒ ⇒ 那是 Linux 专属的 ✓ ⇒ ⇒⇒④
   windows-check:
     name: Windows check
     runs-on: windows-latest
-    timeout-minutes: 20
+    # **端到端也在这一条里** ✓ ⇒⇒ 装浏览器 ✓ 编一遍 ✓ 跑五分钟 ⇒⇒ ⇒④
+    timeout-minutes: 35
     env:
       CI: 'true'
     steps:
@@ -155,6 +156,15 @@ jobs:
 
       - name: Unit and contract tests
         run: bun run test:unit
+
+      # **端到端也在发布目标上跑** ✓ ⇒⇒ 浏览器那一侧的行为在那边也要有人证 ✓ ⇒⇒⇒④
+      #
+      # **不带 `--with-deps`** ✓ ⇒⇒ 那是 Linux 专属的 ✓ ⇒⇒ Windows 上它会让命令失败 ✓ ⇒⇒⇒④
+      - name: Install test browser
+        run: bun run --bun playwright install chromium
+
+      - name: Production HTML end-to-end tests
+        run: bun run test:e2e
 
   # 原生侧（Rust）在 Linux 上的那一道门 ✓。
   #

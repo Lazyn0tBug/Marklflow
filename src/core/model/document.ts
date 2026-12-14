@@ -36,6 +36,37 @@ export interface ThemeSpec {
  */
 export type SourceFormat = 'markdown' | 'editable-html';
 
+/**
+ * **行尾那一份** ✓ ⇒⇒ 只有两种 ✓ ⇒⇒ LF ✓ 与 CRLF ✓ ⇒⇒⇒④
+ *
+ * **为什么要有它** ✓ ⇒⇒ **编辑器的文本框给的是 LF** ✓ ⇒⇒
+ * 那一份 HTML 规范把行尾归一了 ✓ ⇒⇒ 文档里存的就是 LF ✓ ⇒⇒
+ * ⇒⇒ **不记打开时是哪种** ⇒⇒ 第一次保存就把 CRLF 文件写成 LF ⇒⇒
+ * ⇒⇒ **Windows 用户看到的是整文件 diff** ⇒⇒ ⇒④
+ */
+export type LineEnding = 'lf' | 'crlf';
+
+/**
+ * **这段文字用的哪一行尾** ✓ ⇒⇒ 有 CRLF 就是 CRLF ✓ ⇒⇒ 没有就是 LF ✓ ⇒⇒⇒④
+ *
+ * **判据是"有没有那一段"** ✓ ⇒⇒ 混着写的那份按 CRLF 写回 ✓ ⇒⇒
+ * **全文归一** ⇒⇒ 写回时不会有半个 LF 半个 CRLF ✓ ⇒⇒ ⇒④
+ */
+export function detectLineEnding(text: string): LineEnding {
+  return text.includes('\r\n') ? 'crlf' : 'lf';
+}
+
+/**
+ * **按这一份的行尾写回** ✓ ⇒⇒ 先归一到 LF ✓ ⇒⇒ 再换成那一款 ✓ ⇒⇒ ⇒④
+ *
+ * **幂等** ✓ ⇒⇒ 同一段文字换多少次都是同一份 ✓ ⇒⇒ ⇒④
+ * **缺这一份就是 LF** ✓ ⇒⇒ 旧存下来的文档没有这个字段 ✓ ⇒⇒ 那是 LF ✓ ⇒⇒ ⇒④
+ */
+export function applyLineEnding(text: string, lineEnding: LineEnding | undefined): string {
+  const normalized = text.replace(/\r\n/g, '\n');
+  return lineEnding === 'crlf' ? normalized.replace(/\n/g, '\r\n') : normalized;
+}
+
 export interface DocumentAsset {
   source: string;
   mime: string;
@@ -59,6 +90,13 @@ export interface DocumentRecord {
   id: string;
   revision: number;
   markdown: string;
+  /**
+   * **写回时用哪一行尾** ✓ ⇒⇒ 按打开时的样子写回 ✓ ⇒⇒ ⇒④
+   *
+   * **它不在 markdown 里** ✓ ⇒⇒ 编辑器那份是 LF ✓ ⇒⇒ 行尾要单独记 ✓ ⇒⇒⇒④
+   * **可选** ✓ ⇒⇒ 旧存下来的文档没有这一项 ✓ ⇒⇒ 那就是 LF ✓ ⇒⇒⇒④
+   */
+  lineEnding?: LineEnding;
   meta: DocumentMeta;
   theme: ThemeSpec;
   options: {

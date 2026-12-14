@@ -4,7 +4,7 @@ import {
   type ImportFile,
   type OpenResult,
 } from '../../application/workspace/sourceImport';
-import type {DocumentRecord} from '../model/document';
+import {detectLineEnding, type DocumentRecord} from '../model/document';
 import {createNewDocument, extractPayloadFromHtml} from '../storage/storage';
 import {verifyAssets} from '../export/documentAssets';
 import {sha256Hex} from './crypto';
@@ -45,7 +45,14 @@ export function createSourceImport<F extends ImportFile>(
     decodeHtml: extractPayloadFromHtml,
     createMarkdown: (name, content) => {
       const doc = createNewDocument(name.replace(/\.[^/.]+$/, ''));
-      return {...doc, markdown: content, meta: {...doc.meta, author: 'Imported'}};
+      // **记下打开时是哪一款行尾** ✓ ⇒⇒ 写回时按它写 ✓ ⇒⇒
+      // **编辑器的文本框给的是 LF** ✓ ⇒⇒ 不记这一份 ⇒⇒ 第一次保存就把 CRLF 改成 LF ✓ ⇒⇒⇒④
+      return {
+        ...doc,
+        markdown: content,
+        lineEnding: detectLineEnding(content),
+        meta: {...doc.meta, author: 'Imported'},
+      };
     },
     verify: (doc) => verifyAssets(doc.assets),
     // **原生端按引用归属** ✓ ⇒⇒ 同一个文件恒对应同一份内容 ✓ ⇒⇒ 键里不看内容摘要 ✓（§5.3 ✓）。

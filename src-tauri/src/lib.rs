@@ -1,5 +1,6 @@
 // **中性命令契约** ✓：命令枚举与稳定名称 ✓ ⇒ ⇒ 不依赖 files / logging ✓ ⇒⇒
 // ⇒ ⇒ 业务不再经由 logging 取得命令分类 ✓ ⇒⇒ 日志那边怎么拆都不影响这边 ✓。
+mod app_root;
 mod commands;
 mod config;
 mod files;
@@ -102,9 +103,11 @@ fn get_runtime_prefs() -> RuntimePrefs {
 #[tauri::command]
 fn open_log_directory() -> Result<String, String> {
     let directory = logging::log_directory_path().ok_or_else(|| "取不到日志目录".to_owned())?;
-    let path = std::path::PathBuf::from(&directory);
-    platform::open_directory::open(&path)?;
-    Ok(directory)
+    // **打开的是那个 PathBuf 本身** ✓ ⇒⇒ 不绕一次 String ✓ ⇒⇒ 不是合法 UTF-8 的路径
+    // ⇒⇒ 绕过去就变成**另一个**路径了 ⇒⇒ ⇒④
+    platform::open_directory::open(&directory)?;
+    // **答给用户的是那条路径** ✓ ⇒⇒ 实际路径只在本机入口露 ✓ ⇒⇒ ⇒④
+    Ok(directory.to_string_lossy().into_owned())
 }
 
 /// web 侧日志回传：**只写日志，不铸任何授权**。
@@ -141,16 +144,18 @@ pub fn run() {
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。
     let builder = builder.setup(|_app| {
-        // **当前目录是运行期的根** ✓：配置从这儿读 ✓，日志落在这儿 ✓，
+        // **应用根是运行期的根** ✓：配置从这儿读 ✓，日志落在这儿 ✓，
         // 配置里的相对路径也按这儿解析 ✓ —— 一个根 ✓，不留第二个答案 ✓。
-        let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-        let (loaded, source) = config::load(&cwd);
+        // **发布构建 ⇒⇒ 应用自己所在的目录** ✓ ⇒⇒ Windows 上从开始菜单启动时
+        // cwd 不是应用目录 ✓ ⇒⇒ 那条路靠不住 ✓ ⇒⇒⇒④
+        let root = app_root::app_root().unwrap_or_else(|| std::path::PathBuf::from("."));
+        let (loaded, source) = config::load(&root);
         config::set_config(loaded);
         let config = config::config();
         logging::init(&config.log, source, feature_name());
         // 探针要用应用句柄 ✓；默认构建里没有探针 ✓，句柄也就没人要 ✓。
         #[cfg(feature = "pdf-probe")]
-        probe::run(_app.handle(), config, &cwd)?;
+        probe::run(_app.handle(), config, &root)?;
         Ok(())
     });
     // 拖放进来的文件：与选择器同一套授权与身份 ✓（§5.4）。

@@ -105,7 +105,12 @@ export function createWriteBackServices(ports: WriteBackPorts): WriteBackService
     createDocument: async (source) => {
       const created = ports.createDocument(source.meta.title || source.id);
       await ports.saveDocument(created);
-      return {...created, markdown: source.markdown};
+      // **行尾那一款也带过去** ✓ ⇒⇒ 另存出来的那份与原来一样 ✓ ⇒⇒⇒④
+      return {
+        ...created,
+        markdown: source.markdown,
+        ...(source.lineEnding === undefined ? {} : {lineEnding: source.lineEnding}),
+      };
     },
   });
 

@@ -1,4 +1,4 @@
-//! 运行期配置：`<当前目录>\conf\markflow.toml`。
+//! 运行期配置：`<应用根>\conf\markflow.toml`。
 //!
 //! ## 配置是唯一的输入面 ✓
 //!
@@ -9,8 +9,10 @@
 //!
 //! ## 位置 ✓
 //!
-//! - 读的位置：**当前目录下的 `conf\markflow.toml`** ✓（不是仓库根 ✓ ——
+//! - 读的位置：**应用根下的 `conf\markflow.toml`** ✓（不是仓库根 ✓ ——
 //!   编译期的仓库路径在别的机器上不存在 ✓）。
+//!   **发布构建的应用根 = 应用自己所在的目录** ✓ ⇒⇒ Windows 上从开始菜单启动时
+//!   cwd 不是应用目录 ✓ ⇒⇒ 那条路靠不住 ✓ ⇒⇒ 开发构建的应用根 = 当前目录 ✓ ⇒⇒⇒④
 //! - 开发期当前目录恒为仓库根 ✓，故这份文件就在 `<仓库>\conf\markflow.toml` ✓，
 //!   **随仓库管理** ✓（改用例就是改文件 ✓，改动看得见 ✓）。
 //! - 发布时仓库里那份**改名成 `markflow.toml.example`** ✓（见 runtime-config 文档 ✓）：
@@ -25,7 +27,7 @@
 //!
 //! ## 相对路径 ✓
 //!
-//! 配置里的相对路径按**当前目录**解析 ✓ —— 与配置本身同一个根 ✓，
+//! 配置里的相对路径按**应用根**解析 ✓ —— 与配置本身同一个根 ✓，
 //! 不引入第二个"相对谁"的答案 ✓。
 
 use std::path::{Path, PathBuf};
@@ -33,7 +35,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
-/// 配置目录名（相对当前目录）。
+/// 配置目录名（相对应用根）。
 pub const CONFIG_DIR_NAME: &str = "conf";
 
 /// 配置文件名。
@@ -83,9 +85,9 @@ impl Default for LogConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct ProbeConfig {
-    /// 受控样本归档原件（相对路径按当前目录解析）。
+    /// 受控样本归档原件（相对路径按应用根解析）。
     pub sample: String,
-    /// 静默 PDF 的输出目标（相对路径按当前目录解析）。
+    /// 静默 PDF 的输出目标（相对路径按应用根解析）。
     pub pdf_output: String,
     /// 是否让探针页做一次产品形态的打印。
     pub product_print: bool,
@@ -191,7 +193,7 @@ impl Config {
 pub enum Source {
     /// 读到了文件并解析成功。
     File,
-    /// 当前目录下没有这个文件。
+    /// 应用根下没有这个文件。
     Missing,
     /// 文件在，但解析不了（走的默认值）。
     Invalid,
@@ -208,9 +210,9 @@ impl Source {
     }
 }
 
-/// 配置文件的位置：`<当前目录>\conf\markflow.toml`。
-pub fn config_path(cwd: &Path) -> PathBuf {
-    cwd.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME)
+/// 配置文件的位置：`<应用根>\conf\markflow.toml`。
+pub fn config_path(root: &Path) -> PathBuf {
+    root.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME)
 }
 
 /// 解析一份配置文本。
@@ -223,12 +225,12 @@ pub fn parse(text: &str) -> Result<Config, toml::de::Error> {
     Ok(config)
 }
 
-/// 读当前目录下的配置。
+/// 读应用根下的配置。
 ///
 /// 返回配置与来源 ✓：缺失与损坏都走默认值 ✓，但来源不同 ✓，
 /// 调用方据此在日志里留痕 ✓。
-pub fn load(cwd: &Path) -> (Config, Source) {
-    let path = config_path(cwd);
+pub fn load(root: &Path) -> (Config, Source) {
+    let path = config_path(root);
     let Ok(text) = std::fs::read_to_string(&path) else {
         return (Config::default(), Source::Missing);
     };
@@ -251,9 +253,9 @@ pub fn config() -> &'static Config {
     CONFIG.get_or_init(Config::default)
 }
 
-/// 相对路径按当前目录解析。
+/// 相对路径按应用根解析。
 ///
-/// 绝对路径原样用 ✓；相对路径挂在当前目录下 ✓。
+/// 绝对路径原样用 ✓；相对路径挂在应用根下 ✓。
 ///
 /// **只有探针用得到** ✓（受控样本与打印目标 ✓）——
 /// 默认构建里没人调 ✓，故此处按形状标 `expect(dead_code)` ✓。
@@ -270,12 +272,12 @@ pub fn config() -> &'static Config {
     not(any(test, feature = "pdf-probe")),
     expect(dead_code, reason = "只有探针构建用得到")
 )]
-pub fn resolve(cwd: &Path, value: &str) -> PathBuf {
+pub fn resolve(root: &Path, value: &str) -> PathBuf {
     let path = Path::new(value);
     if path.is_absolute() {
         path.to_path_buf()
     } else {
-        cwd.join(path)
+        root.join(path)
     }
 }
 

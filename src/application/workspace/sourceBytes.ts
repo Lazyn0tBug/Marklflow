@@ -1,4 +1,4 @@
-import type {DocumentRecord, SourceFormat} from '../../core/model/document';
+import {applyLineEnding, type DocumentRecord, type SourceFormat} from '../../core/model/document';
 
 /**
  * **待写字节从哪来** ✓（设计 §6.1 ✓）。
@@ -23,7 +23,7 @@ export interface SourceBytesPorts {
 /**
  * **一份文档按它的源格式，待写字节是什么** ✓（设计 §6.1 ✓）。
  *
- * **字节就是那一段的 UTF-8** ✓ ⇒⇒ **无 BOM** ✓ ⇒⇒ 换行是编辑器那份（LF）✓（§6.1 的已知限制 ✓）。
+ * **字节就是那一段的 UTF-8** ✓ ⇒⇒ **无 BOM** ✓ ⇒⇒ 换行按**打开时那一款** ✓（§6.1 那条已知限制已改 ✓）。
  */
 export class SourceBytes {
   constructor(private readonly ports: SourceBytesPorts) {}
@@ -33,6 +33,7 @@ export class SourceBytes {
    */
   async bytesFor(doc: DocumentRecord, format: SourceFormat): Promise<Uint8Array> {
     const text = format === 'editable-html' ? await this.ports.editableHtml(doc) : doc.markdown;
-    return new TextEncoder().encode(text);
+    // **按打开时那一款行尾写回** ✓ ⇒⇒ Windows 用户看到的不是整文件 diff ✓ ⇒⇒⇒④
+    return new TextEncoder().encode(applyLineEnding(text, doc.lineEnding));
   }
 }

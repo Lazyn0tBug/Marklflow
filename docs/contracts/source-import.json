@@ -32,6 +32,11 @@
       "id": "INV-IMPORT-6",
       "text": "**磁盘上的文件变了就说变了** ⇒⇒ 不静默覆盖工作区里的草稿 ⇒⇒ 重新载入由用户决定 ⇒⇒",
       "checkedBy": ["tests/unit/source-import-save.test.ts"]
+    },
+    {
+      "id": "INV-IMPORT-7",
+      "text": "**写回按打开时那一款行尾** ⇒⇒ CRLF 文件不被改成 LF ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/line-ending.test.ts", "tests/unit/source-bytes.test.ts"]
     }
   ]
 }
