@@ -41,7 +41,7 @@ it('reports only the headings that have children as collapsible', () => {
   ).toEqual([true, false, false]);
 });
 
-it('hides the descendants of a collapsed heading and leaves the siblings alone', () => {
+it('INV-OUTLINE-2 hides the descendants of a collapsed heading and leaves the siblings alone', () => {
   const items = [h(1, '甲', 1), h(2, '乙', 3), h(3, '丙', 5), h(1, '丁', 7)];
   const collapsed = new Set(['甲']);
   expect(keys(rowsOf(items, collapsed).map((row) => row.item))).toEqual(['甲', '丁']);
@@ -49,7 +49,7 @@ it('hides the descendants of a collapsed heading and leaves the siblings alone',
   expect(rowsOf(items, collapsed)[1]!.collapsed).toBe(false);
 });
 
-it('collapses by depth unless the user chose otherwise', () => {
+it('INV-OUTLINE-1 collapses by depth unless the user chose otherwise', () => {
   const items = [h(1, '甲', 1), h(2, '乙', 3), h(3, '丙', 5), h(4, '丁', 7), h(5, '戊', 9)];
   const tree = buildOutlineTree(items);
   // 甲=0 乙=1 丙=2 丁=3 戊=4：深度 3 起默认收起，只有有子节点的标题可折叠。
@@ -58,7 +58,7 @@ it('collapses by depth unless the user chose otherwise', () => {
   expect([...effectiveCollapsed(tree, new Map([['甲', true]]), 3)]).toEqual(['甲', '丁']);
 });
 
-it('drops the overrides of a heading that became ambiguous and never moves them to another section', () => {
+it('INV-OUTLINE-5 drops the overrides of a heading that became ambiguous and never moves them to another section', () => {
   const single = new Map([['概述', true]]);
   const two = new Map([
     ['概述' + SEP + '1', true],
@@ -97,7 +97,7 @@ it('separates the headings that share a text by their order', () => {
   ]);
 });
 
-it('finds the collapsed ancestors that hold the active heading', () => {
+it('INV-OUTLINE-7 finds the collapsed ancestors that hold the active heading', () => {
   const items = [h(1, '甲', 1), h(2, '乙', 3), h(3, '丙', 5)];
   const tree = buildOutlineTree(items);
   const collapsed = new Set(['甲', '乙']);

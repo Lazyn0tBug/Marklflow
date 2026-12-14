@@ -47,7 +47,9 @@ async function openOutline(page: Page, source = md) {
   return editor;
 }
 
-test('collapses the deep branches by default and expands them on demand', async ({page}) => {
+test('INV-OUTLINE-1/INV-OUTLINE-2 collapses the deep branches by default and expands them on demand', async ({
+  page,
+}) => {
   await openOutline(page);
   // 深度 3 的「四级」默认收起：它自己仍然可见，五级不可见。
   await expect(row(page, '四级')).toHaveCount(1);
@@ -75,7 +77,7 @@ test('folds and unfolds every branch from the toolbar', async ({page}) => {
   await expect(row(page, '一级')).toHaveCount(1);
 });
 
-test('jumps to a heading and keeps the active row marked', async ({page}) => {
+test('INV-OUTLINE-6 jumps to a heading and keeps the active row marked', async ({page}) => {
   const editor = await openOutline(page);
   await page.getByRole('button', {name: /^展开 四级/}).click();
   await row(page, '五级').click();
@@ -84,7 +86,9 @@ test('jumps to a heading and keeps the active row marked', async ({page}) => {
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^五级 \(第/);
 });
 
-test('finds a hidden heading by search without folding the result', async ({page}) => {
+test('INV-OUTLINE-3 finds a hidden heading by search without folding the result', async ({
+  page,
+}) => {
   await openOutline(page);
   await expect(row(page, '五级')).toHaveCount(0);
   await page.getByPlaceholder('搜索标题大纲...').fill('五级');
@@ -96,7 +100,9 @@ test('finds a hidden heading by search without folding the result', async ({page
   await expect(row(page, '五级')).toHaveCount(0);
 });
 
-test('marks the branch that holds the active heading instead of opening it', async ({page}) => {
+test('INV-OUTLINE-7 marks the branch that holds the active heading instead of opening it', async ({
+  page,
+}) => {
   const editor = await openOutline(page);
   // 把视口中线落到文末，当前章节就是收在里面的五级。
   await editor.evaluate((node) => {
@@ -135,7 +141,9 @@ test('toggles a branch from the keyboard', async ({page}) => {
   await expect(row(page, '五级')).toHaveCount(0);
 });
 
-test('starts from the default state again after another document was open', async ({page}) => {
+test('INV-OUTLINE-4 starts from the default state again after another document was open', async ({
+  page,
+}) => {
   await openOutline(page);
   await page.getByRole('button', {name: /^展开 四级/}).click();
   await expect(row(page, '五级')).toHaveCount(1);

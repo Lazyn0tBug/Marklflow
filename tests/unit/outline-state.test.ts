@@ -36,7 +36,7 @@ const state = (
 });
 const texts = (view: {rows: {item: {text: string}}[]}) => view.rows.map((row) => row.item.text);
 
-it('collapses the deep branches by default and marks the leaves as unfoldable', () => {
+it('INV-OUTLINE-1 collapses the deep branches by default and marks the leaves as unfoldable', () => {
   const view = outlineView(state(), 'doc-1', null);
   // 深度 3 的「丁」默认收起：它自己可见，更深的「戊」不可见。
   expect(texts(view)).toEqual(['甲', '乙', '丙', '丁']);
@@ -54,7 +54,7 @@ it('collapses the deep branches by default and marks the leaves as unfoldable', 
   expect(leaf.rows[1]!.foldable).toBe(false);
 });
 
-it('hides only the descendants of a collapsed heading', () => {
+it('INV-OUTLINE-2 hides only the descendants of a collapsed heading', () => {
   const items = [h(1, '甲', 1), h(2, '乙', 3), h(3, '丙', 5), h(1, '丁', 7)];
   const view = outlineView(state(new Map([['甲', true]]), items), 'doc-1', null);
   // 「甲」的子树（乙、丙）隐藏，兄弟根「丁」不受影响。
@@ -76,7 +76,7 @@ it('gives every row the marks the render needs', () => {
   expect(view.rows.every((candidate) => candidate.key.length > 0)).toBe(true);
 });
 
-it('tells where the active heading is when a collapsed branch hides it', () => {
+it('INV-OUTLINE-7 tells where the active heading is when a collapsed branch hides it', () => {
   const view = outlineView(state(new Map([['丁', true]])), 'doc-1', 'heading_9_戊');
   // 高亮「戊」被收起的「丁」挡住 ⇒ 入口是「丁」。
   expect(view.entrance).toBe('丁');
@@ -91,7 +91,7 @@ it('tells where the active heading is when a collapsed branch hides it', () => {
   ).toBe(null);
 });
 
-it('ignores the fold state while searching and shows no fold buttons', () => {
+it('INV-OUTLINE-3 ignores the fold state while searching and shows no fold buttons', () => {
   const view = outlineView(state(new Map([['丁', true]]), chain, '戊'), 'doc-1', null);
   // 命中项在收起的分支里，仍然可见。
   expect(texts(view)).toEqual(['戊']);
@@ -112,7 +112,7 @@ it('leaves the branch of the active heading alone and marks its collapsed ancest
   expect(plain.rows.find((row) => row.item.text === '丁')!.marked).toBe(false);
 });
 
-it('treats the overrides of another document as empty', () => {
+it('INV-OUTLINE-8 treats the overrides of another document as empty', () => {
   const mine = state(new Map([['丙', true]]));
   // 状态属于别的文档：覆盖不适用，等同默认状态（「丁」按深度默认收起）。
   const other = outlineView(mine, 'doc-2', null);
@@ -149,7 +149,7 @@ const allKeys = (items: readonly HeadingItem[]): string[] => {
   return out;
 };
 
-it('clears the choices when the document changes and keeps them cleared when coming back', () => {
+it('INV-OUTLINE-4 clears the choices when the document changes and keeps them cleared when coming back', () => {
   const first = reduce(state(new Map([['丁', true]])), {
     type: 'sync',
     docId: 'doc-1',
@@ -164,7 +164,7 @@ it('clears the choices when the document changes and keeps them cleared when com
   expect(texts(outlineView(back, 'doc-1', null))).toEqual(['甲', '乙', '丙', '丁']);
 });
 
-it('drops the choices of a heading that became ambiguous and never moves them to another one', () => {
+it('INV-OUTLINE-5 drops the choices of a heading that became ambiguous and never moves them to another one', () => {
   const one = [h(1, '概述', 1), h(2, '结论', 3)];
   const two = [h(1, '概述', 1), h(2, '概述', 3), h(2, '结论', 5)];
   const single = reduce(state(new Map([['概述', true]])), {
@@ -214,7 +214,7 @@ it('writes the choices so that the view agrees with them', () => {
   expect(texts(outlineView(collapsed, 'doc-1', null))).toEqual(['甲']);
 });
 
-it('opens the path of the heading it jumps to', () => {
+it('INV-OUTLINE-6 opens the path of the heading it jumps to', () => {
   const closed = reduce(
     state(
       new Map([
