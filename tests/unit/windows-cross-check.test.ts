@@ -6,6 +6,7 @@ import {
   appModules,
   assertReferencesResolve,
   fixtureSections,
+  skipIsFailure,
   tomlSection,
 } from '../../scripts/check-windows-com';
 
@@ -181,5 +182,21 @@ other = "1"
     );
     // **lint 策略也照抄** ✓ ⇒⇒ 夹具查的与应用查的是同一套 lint ✓。
     expect(fixture.lints.join('\n')).toContain('allow_attributes_without_reason');
+  });
+});
+
+describe('缺件时是跳过还是失败', () => {
+  it('CI 里不跳过：跳过就是恒绿', () => {
+    // **这道门是 Windows 那半边唯一的编译证据** ✓ ⇒⇒ 跳过 ⇒⇒
+    // 那个 job 可以在"一行 Windows 代码都没编过"的情况下是绿的 ✓ ⇒⇒
+    // **一个恒绿的检查比没有检查更糟** ✓ ⇒⇒ ⇒④
+    expect(skipIsFailure({CI: 'true'})).toBe(true);
+    expect(skipIsFailure({CI: '1'})).toBe(true);
+  });
+
+  it('本机才跳过：macOS 上没装 Windows 目标不是代码问题', () => {
+    expect(skipIsFailure({})).toBe(false);
+    expect(skipIsFailure({CI: ''})).toBe(false);
+    expect(skipIsFailure({CI: 'false'})).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
 import {expect, it} from 'vitest';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {delimiter, join} from 'node:path';
 import {
   clippyMinor,
   findOnPath,
@@ -80,5 +80,23 @@ it('finds the executable with and without the .exe suffix', () => {
     expect(findOnPath('cargo', root)).toBeUndefined();
   } finally {
     rmSync(root, {recursive: true, force: true});
+  }
+});
+
+it('splits the PATH by the separator of the platform it runs on', () => {
+  const first = mkdtempSync(join(tmpdir(), 'mf-toolchain-path-a-'));
+  const second = mkdtempSync(join(tmpdir(), 'mf-toolchain-path-b-'));
+  try {
+    writeFileSync(join(second, 'rustc.exe'), '');
+    // **平台自己的分隔符** ✓：Windows 上是 `;` ✓ ⇒⇒ 用 `:` 切 ⇒⇒ 整条 PATH 变成一项
+    // ⇒⇒ 什么也找不到 ⇒⇒ 而盘符里那个 `:` 又把一项劈成两半 ✓ ⇒⇒
+    // 那道门在发布目标上永远报"找不到 rustc" ⇒⇒ 原生档在那边根本跑不起来 ✓。
+    expect(findOnPath('rustc', `${first}${delimiter}${second}`)).toBe(join(second, 'rustc.exe'));
+    // **Windows 那个分隔符也要认** ✓ ⇒⇒ 这一条在 macOS 上也能验 ✓ ⇒⇒
+    // 不用等"哪天在 Windows 上红了"才知道 ✓。
+    expect(findOnPath('rustc', `${first};${second}`, ';')).toBe(join(second, 'rustc.exe'));
+  } finally {
+    rmSync(first, {recursive: true, force: true});
+    rmSync(second, {recursive: true, force: true});
   }
 });

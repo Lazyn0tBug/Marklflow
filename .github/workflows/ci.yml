@@ -112,6 +112,50 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # 前端那一档在**发布目标上**也跑一遍 ✓。
+  #
+  # **为什么要有这条** ✓：那一整条链（类型 ✓ 排版 ✓ 那十九道门 ✓ 单测 ✓）此前**只在
+  # ubuntu 上跑过** ✓ ⇒ ⇒ Windows 上一个都没跑过 ✓ ⇒ ⇒
+  # **只在 macOS/Linux 上能过的门，在发布目标上没人知道** ✓ ⇒ ⇒
+  # 那四条按 `/src/` 匹配栈帧的单测就是这样的 ⇒ ⇒ 在 Windows 上必红 ✓ ⇒ ⇒
+  # 而**没人跑就没人知道** ✓ ⇒ ⇒ ⇒④
+  #
+  # **端到端不在这一条里** ✓：它要装浏览器 ✓ 要起两个服务 ✓ ⇒ ⇒ 代价大得多 ✓ ⇒ ⇒
+  # 那一条另说 ✓（见 CI 说明里"还缺的那一条" ✓）⇒ ⇒⇒④
+  windows-check:
+    name: Windows check
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          # 同上：tag 与发布那条路上的缓存不能留 ✓。
+          no-cache: true
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Format check
+        run: bun run format:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Unit and contract tests
+        run: bun run test:unit
+
   # 原生侧（Rust）在 Linux 上的那一道门 ✓。
   #
   # **为什么单独一条** ✓：原生侧的门本来只有 Windows 那一条 ✓ ⇒ ⇒
@@ -280,10 +324,20 @@ jobs:
           toolchain: '1.94.0'
           # **clippy 组件必须显式装** ✓：那个 action 默认只装工具链本身 ✓，
           # 而交叉检查与默认构建的 lint 都跑 clippy ✓（缺它 ⇒ `cargo-clippy.exe is not installed` ✓）。
-          components: clippy
+          # **rustfmt 也要装** ✓：格式那道门在发布目标上也该有人跑 ✓ ⇒⇒
+          # 否则它只在 Linux 与 macOS 上被查过 ✓。
+          components: clippy, rustfmt
+
+      # **工具链那道门在发布目标上也要有人跑** ✓：它查的是"本地与 CI 是同一个工具链" ✓
+      # ⇒⇒ 而它此前**在 CI 上一次都没跑过** ✓ ⇒⇒ 它在 Windows 上把 PATH 用 `:` 切这件事
+      # ⇒⇒ 就没有任何人发现 ✓ ⇒⇒ 那道门在发布目标上根本跑不起来 ✓ ⇒⇒⇒④
+      - name: Check the Rust toolchain
+        run: bun run check:toolchain
 
       - name: Cross check the Windows print chain
-        run: bun scripts/check-windows-com.ts
+        # **走 package.json 里的脚本** ✓ ⇒⇒ 与本地那一档是同一道门 ✓ ⇒⇒
+        # 直接调脚本文件就绕开了脚本表 ✓ ⇒⇒ 绕开就测了上一次的产物 ✓。
+        run: bun run check:windows
         env:
           RUST_TOOLCHAIN: '1.94.0'
 
@@ -298,3 +352,16 @@ jobs:
       - name: Lint the default build
         working-directory: src-tauri
         run: cargo clippy --locked --all-targets -- -D warnings
+
+      # **格式那道门在发布目标上也要有人跑** ✓ ⇒⇒ 否则它只在 Linux 与 macOS 上被查过 ✓。
+      - name: Rust formatting
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      # **测试要在发布目标上真的跑一遍** ✓。
+      #
+      # 此前 Windows 那条 job 只 lint 不测 ✓ ⇒⇒ 原生的那些测试**在任何 runner 上都没执行过** ✓
+      # ⇒⇒ 路径与文件系统的语义差别（大小写 ✓ 替换 ✓ 锁 ✓）在那边没人证过 ✓ ⇒⇒⇒④
+      - name: Rust tests on the release target
+        working-directory: src-tauri
+        run: cargo test --locked

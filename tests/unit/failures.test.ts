@@ -3,6 +3,7 @@ import {reportFailure} from '../../src/core/platform/failures';
 import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
 import {tauriMessagePort} from '../../src/core/platform/tauri/messages';
 import {noticeStore} from '../../src/application/notices';
+import {isOurSourceFile} from './ourSourceFiles';
 
 /**
  * The failure outlet: one report ⇒ the log, the console and (when the user has to know it) a
@@ -135,7 +136,7 @@ it('shows feedback and returns without waiting for the native log channel', asyn
 
 it('fills in the locator when the caller did not give one', async () => {
   native.isTauri.mockReturnValue(true);
-  setOurMatcher((file) => file.includes('/src/') || file.includes('/tests/'));
+  setOurMatcher(isOurSourceFile);
   try {
     await reportFailure({category: 'save-failed'});
     await vi.waitFor(() =>
@@ -149,7 +150,7 @@ it('fills in the locator when the caller did not give one', async () => {
     expect(payload).toContain('source');
     // **落在调用它的那一处** ✓ ⇒⇒ 不是失败出口自己 ✓。
     expect(payload).toContain('failures.test.ts');
-    expect(payload).not.toContain('platform/failures.ts');
+    expect(payload).not.toMatch(/platform[\\/]failures\.ts/);
   } finally {
     setOurMatcher(isOurBuildUrl);
   }

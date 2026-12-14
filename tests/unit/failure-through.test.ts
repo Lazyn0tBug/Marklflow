@@ -2,6 +2,7 @@ import {it, expect, vi, beforeEach} from 'vitest';
 import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
 import {reportFailureThrough, type FailureInput} from '../../src/core/platform/failures';
 import {noticeStore} from '../../src/application/notices';
+import {isOurSourceFile} from './ourSourceFiles';
 
 /**
  * **隔一层转发的失败** ⇒⇒ 定位落在**转发者的调用点**上 ⇒⇒⇒④
@@ -49,7 +50,7 @@ function hereLine(): number {
  */
 it('定位落在转发者的调用点那一行 ⇒⇒ 不是转发者自己那一行', async () => {
   native.isTauri.mockReturnValue(true);
-  setOurMatcher((file) => file.includes('/src/') || file.includes('/tests/'));
+  setOurMatcher(isOurSourceFile);
   try {
     // **调用点就在下一行** ⇒⇒ 记下的行号加一 ⇒⇒
     const line = hereLine() + 1;

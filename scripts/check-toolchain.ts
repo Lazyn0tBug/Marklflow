@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
-import {dirname, join, resolve} from 'node:path';
+import {delimiter, dirname, join, resolve} from 'node:path';
 
 /**
  * 核对本地 Rust 工具链与仓库钉住的是**同一个**。
@@ -60,12 +60,18 @@ function probe(command: string, args: string[]): string | undefined {
  * **`.exe` 也要找** ✓：Windows 上 PATH 里放的是 `rustc.exe` ✓ ⇒⇒ 只找无扩展名的那个
  * ⇒⇒ 在 Windows 上这道门会误报"找不到 rustc" ✓ ⇒⇒ 于是原生档在 Windows 上根本跑
  * 不起来 ✓ ⇒⇒ 两个名字都找 ✓（同一个目录里无扩展名的那个优先 ✓）。
+ *
+ * **分隔符是平台自己的那个** ✓：Windows 上 PATH 用 `;` 分 ✓ ⇒⇒ 用 `:` 切 ⇒⇒
+ * 整条 PATH 变成一项 ⇒⇒ 什么也找不到 ⇒⇒ 而盘符里那个 `:` 又会把一项劈成两半 ✓
+ * ⇒⇒ 那道门在 Windows 上永远报"找不到 rustc" ✓ ⇒⇒ 原生档在发布目标上根本跑不起来 ✓
+ * ⇒⇒ 所以这里问 `node:path` 要那个分隔符 ✓（单测可以显式给一个来验 ✓）。
  */
 export function findOnPath(
   name: string,
   path: string = process.env.PATH ?? '',
+  separator: string = delimiter,
 ): string | undefined {
-  for (const dir of path.split(':')) {
+  for (const dir of path.split(separator)) {
     if (!dir) continue;
     for (const candidate of [name, `${name}.exe`]) {
       try {

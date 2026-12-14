@@ -18,6 +18,7 @@ import {
 import {measureAt, placementTop} from '../../core/model/sourceLayout';
 import {generateMarkdownTable} from '../../core/parse/markdown';
 import {insertAtSelection} from '../../core/model/sourceInsert';
+import {editorShortcut} from '../../application/workspace/editorShortcuts';
 
 /**
  * **编辑器对外的把手** ✓ ⇒⇒ 应用要挪编辑器时用它 ✓ ⇒⇒⇒④
@@ -347,8 +348,27 @@ export const Editor: React.FC<EditorProps> = ({
     if (composing.current || e.nativeEvent.isComposing) return;
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key))
       measureLayout();
-    // 快捷键支持: Ctrl/Cmd + B, Ctrl/Cmd + I, Ctrl/Cmd + Z
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'Home' || e.key === 'End')) {
+    // **那几个快捷键的判法在应用层** ✓ ⇒⇒ 界面不自己判 ✓ ⇒⇒ 组件只照着做 ✓ ⇒⇒⇒④
+    const shortcut = editorShortcut(e);
+    if (shortcut === 'undo') {
+      e.preventDefault();
+      if (onUndo) onUndo();
+    } else if (shortcut === 'redo') {
+      e.preventDefault();
+      if (onRedo) onRedo();
+    } else if (shortcut === 'bold') {
+      e.preventDefault();
+      insertTextAtCursor('**', '**', '粗体文本');
+    } else if (shortcut === 'italic') {
+      e.preventDefault();
+      insertTextAtCursor('*', '*', '斜体文本');
+    } else if (shortcut === 'link') {
+      e.preventDefault();
+      insertTextAtCursor('[', '](https://example.com)', '链接描述');
+    } else if (shortcut === 'table') {
+      e.preventDefault();
+      insertTextAtCursor(generateMarkdownTable(3, 3));
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'Home' || e.key === 'End')) {
       e.preventDefault();
       const textarea = activeTextareaRef.current;
       if (!textarea) return;
@@ -356,29 +376,6 @@ export const Editor: React.FC<EditorProps> = ({
         position = end ? value.length : 0;
       textarea.setSelectionRange(position, position);
       textarea.scrollTo({top: end ? textarea.scrollHeight : 0, behavior: 'instant'});
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
-      e.preventDefault();
-      insertTextAtCursor('**', '**', '粗体文本');
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'i') {
-      e.preventDefault();
-      insertTextAtCursor('*', '*', '斜体文本');
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-      if (e.shiftKey) {
-        e.preventDefault();
-        if (onRedo) onRedo();
-      } else {
-        e.preventDefault();
-        if (onUndo) onUndo();
-      }
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-      e.preventDefault();
-      insertTextAtCursor('[', '](https://example.com)', '链接描述');
-    } else if (
-      ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 't' || e.key === 'T')) ||
-      (e.altKey && (e.key === 't' || e.key === 'T'))
-    ) {
-      e.preventDefault();
-      insertTextAtCursor(generateMarkdownTable(3, 3));
     } else if (e.key === 'Tab') {
       e.preventDefault();
       insertTextAtCursor('  ');

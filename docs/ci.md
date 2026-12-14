@@ -29,20 +29,21 @@ bun run --bun build
 
 Action 固定到官方仓库提交；默认只读权限，checkout 不持久化凭据；无需 Secrets。不使用 pull_request_target，不部署站点、不公开预览、不发布软件包。
 
-**四条 job，四条都要设成必需检查** ✓（全在 `CI` 那条工作流里 ✓）⇒⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
+**五条 job，五条都要设成必需检查** ✓（全在 `CI` 那条工作流里 ✓）⇒⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
 
-| job                   | 工作流 | 跑什么                                                                                  | 为什么单独一条                  |
-| --------------------- | ------ | --------------------------------------------------------------------------------------- | ------------------------------- |
-| `Typecheck and build` | `CI`   | typecheck → format:check → lint → 单元/契约测试 → （tag 时）生产构建与产物上传 → 端到端 | 前端与浏览器侧的门              |
-| `Rust build`          | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（Linux）                                       | 原生侧在非 Windows 上也要有人编 |
-| `Rust build macOS`    | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（macOS）                                       | macOS 那一列原先只在开发机上验  |
-| `Windows build`       | `CI`   | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到 |
+| job                   | 工作流 | 跑什么                                                                                  | 为什么单独一条                   |
+| --------------------- | ------ | --------------------------------------------------------------------------------------- | -------------------------------- |
+| `Typecheck and build` | `CI`   | typecheck → format:check → lint → 单元/契约测试 → （tag 时）生产构建与产物上传 → 端到端 | 前端与浏览器侧的门               |
+| `Windows check`       | `CI`   | typecheck → format:check → lint → 单元/契约测试（Windows）                              | 那一整条链原先只在 ubuntu 上跑过 |
+| `Rust build`          | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（Linux）                                       | 原生侧在非 Windows 上也要有人编  |
+| `Rust build macOS`    | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（macOS）                                       | macOS 那一列原先只在开发机上验   |
+| `Windows build`       | `CI`   | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到  |
 
-⇒⇒ 四个 context 与 [ruleset](../.github/ruleset.json) 里那四个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒
+⇒⇒ 五个 context 与 [ruleset](../.github/ruleset.json) 里那五个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒
 
 测试、代码风格、浏览器、离线与打印验收**都在** `Typecheck and build` 那条 job 里 ⇒⇒ （格式 → lint → 单元/契约测试 → 端到端 → 生产构建 ✓）⇒⇒ 不另设占位步骤 ⇒⇒
 
-可在 GitHub 分支保护中把上面那**四条** job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒⇒ 见本节"权限和范围" ✓ ⇒⇒ 定义在 [.github/ruleset.json](../.github/ruleset.json) ✓ ⇒⇒ 与那四个 context 一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒）。
+可在 GitHub 分支保护中把上面那**五条** job 都配置成必需检查（一条都不能少）。远端分支保护**已设**（ruleset `CI required` ⇒⇒ 见本节"权限和范围" ✓ ⇒⇒ 定义在 [.github/ruleset.json](../.github/ruleset.json) ✓ ⇒⇒ 与那四个 context 一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒）。
 
 ## 版本与发版
 
@@ -120,7 +121,8 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
   **两种 feature 形状都要过** ✓ ⇒⇒ `pdf-probe` 默认关闭 ⇒⇒ 默认构建编不到它 ⇒⇒ 没人编的 feature 会静悄悄腐烂 ✓。
   这条 job 存在的理由：原生侧原先只有 Windows 那一条 job 碰过 ⇒⇒ Linux 上从来没有编过这个 crate（见[故障档案](ci-incidents.md) CI-8）。
 - **`Rust build macOS`（macOS）**：格式 → 两种 feature 形状的 clippy 与测试 ⇒⇒ **macOS 那一列原先只在开发机上验** ⇒⇒ 这一条补上它 ✓（见[分段模型](development/ci-script-model.md) §3 段 2 的矩阵覆盖清单 ✓）。
-- **`Windows build`（Windows）**：Windows 专属那一段的交叉检查（`bun scripts/check-windows-com.ts`）→ 默认构建的 `cargo clippy`。
+- **`Windows check`（Windows）**：typecheck → format:check → lint → 单元/契约测试 ✓ ⇒⇒ **那一整条链原先只在 ubuntu 上跑过** ✓ ⇒⇒ 只在 macOS/Linux 上能过的门在发布目标上没人知道 ✓ ⇒⇒ 这一条补上它 ✓（见[操作系统兼容审计](reviews/os-compatibility-audit-2026-12-14.md) ✓）
+- **`Windows build`（Windows）**：工具链核对（`bun run check:toolchain`）→ Windows 专属那一段的交叉检查（`bun run check:windows`）→ 默认构建的 `cargo clippy` → 格式 → **默认构建的测试** ✓ ⇒⇒ 此前只 lint 不测 ⇒⇒ 原生那些测试在任何 runner 上都没执行过 ✓
 
 **工具链钉在 1.94.0** ✓：三条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒⇒ 本地那道门是 `bun run check:toolchain` ✓。
 

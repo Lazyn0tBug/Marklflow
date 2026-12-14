@@ -28,7 +28,8 @@
  *
  * 用法：bun scripts/check-windows-com.ts
  * 需要：rustup 的 Windows 目标（`rustup target add x86_64-pc-windows-msvc`）。
- * 目标不在时**跳过并说明**，不当作失败——这是环境缺件，不是代码问题。
+ * 目标不在时**本机跳过并说明**——这是环境缺件，不是代码问题；
+ * **CI 里不跳过**——那道门是 Windows 那半边唯一的编译证据，跳过就是恒绿。
  */
 import {execFileSync} from 'node:child_process';
 import {
@@ -41,7 +42,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join, resolve} from 'node:path';
+import {delimiter, dirname, join, resolve} from 'node:path';
 
 /** 交叉编译的目标。WebView2 是 Windows 专属，故取 MSVC 目标。 */
 const TARGET = 'x86_64-pc-windows-msvc';
@@ -220,18 +221,45 @@ export function fixtureSections(): {
   };
 }
 
+/**
+ * **缺件时是跳过还是失败** ✓ ⇒⇒ **CI 里必须失败** ✓ ⇒⇒ 本机才跳过 ✓ ⇒⇒⇒④
+ *
+ * **为什么** ✓：这道门是 Windows 那半边**唯一**的编译证据 ✓ ⇒⇒ 跳过 ⇒⇒
+ * 那个 job 可以在"一行 Windows 代码都没编过"的情况下是绿的 ✓ ⇒⇒
+ * **一个恒绿的检查比没有检查更糟** ✓ ⇒⇒ ⇒④
+ *
+ * **本机跳过** ✓：macOS 上没装 Windows 目标 ⇒⇒ 整条检查跳过 ✓ ⇒⇒
+ * 那不是代码问题 ✓ ⇒⇒ 是环境缺件 ✓ ⇒⇒ 本地不该红 ✓ ⇒⇒⇒④
+ */
+export function skipIsFailure(environment: NodeJS.ProcessEnv = process.env): boolean {
+  const ci = environment['CI'];
+  return ci !== undefined && ci !== '' && ci !== 'false';
+}
+
 async function main(): Promise<void> {
   // 目标是否可用。Homebrew 的 rustc 不带 Windows 标准库，须用 rustup 工具链的。
   const rustc = run('rustup', ['which', '--toolchain', TOOLCHAIN, 'rustc']);
   if (rustc.code !== 0) {
-    console.log('跳过：本机没有 rustup 工具链，Windows 侧代码无法交叉编译验证');
+    const message = '跳过：本机没有 rustup 工具链，Windows 侧代码无法交叉编译验证';
+    if (skipIsFailure()) {
+      console.error('CI 里不能跳过：' + message + ' ⇒⇒ 那道门会一直是绿的 ⇒⇒ 它得跑');
+      process.exitCode = 1;
+      return;
+    }
+    console.log(message);
     process.exitCode = 0;
     return;
   }
   const rustcPath = rustc.output.trim();
   const installed = run(rustcPath, ['--print', 'target-libdir', '--target', TARGET]);
   if (installed.code !== 0) {
-    console.log(`跳过：rustup 工具链没装 ${TARGET}（rustup target add ${TARGET}）`);
+    const message = `跳过：rustup 工具链没装 ${TARGET}（rustup target add ${TARGET}）`;
+    if (skipIsFailure()) {
+      console.error('CI 里不能跳过：' + message + ' ⇒⇒ 那道门会一直是绿的 ⇒⇒ 它得跑');
+      process.exitCode = 1;
+      return;
+    }
+    console.log(message);
     process.exitCode = 0;
     return;
   }
@@ -333,6 +361,11 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
   // PATH 上工具链优先：clippy 用的是它自己的 driver，driver 又按 PATH 上的 rustc
   // 找 sysroot——PATH 上若是 Homebrew 的工具链，它没有 Windows 标准库。
   const toolchainBin = dirname(rustcPath);
+  // **PATH 用平台自己的分隔符** ✓：Windows 上是 `;` ✓ ⇒⇒ 用 `:` 拼 ⇒⇒
+  // 工具链那个目录**不在 PATH 上** ✓ ⇒⇒ clippy 按 PATH 找 rustc ⇒⇒ 找到的是别的那个
+  // ⇒⇒ 那一个没有 Windows 标准库 ⇒⇒ 夹具编不过 ✓ ⇒⇒ 而这条门只在这一个 OS 上跑
+  // ⇒⇒ 所以它必须是平台自己的分隔符 ✓。
+  const toolchainPath = `${toolchainBin}${delimiter}${process.env.PATH ?? ''}`;
   // **先取依赖** ✓：夹具是临时目录 ✓，runner 上什么都没有 ✓，
   // 而下面那次 clippy 走 `--offline` ✓（构建要可复现 ✓）——
   // 没有先取过，`--offline` 就会以"没有这些 crate"失败 ✓。
@@ -341,7 +374,7 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
   // 依赖版本仍按抄来的那份锁走 ✓ ✓。
   const fetched = run('rustup', ['run', TOOLCHAIN, 'cargo', 'fetch'], {
     cwd: work,
-    env: {RUSTC: rustcPath, PATH: `${toolchainBin}:${process.env.PATH ?? ''}`},
+    env: {RUSTC: rustcPath, PATH: toolchainPath},
   });
   if (fetched.code !== 0) {
     console.error('夹具依赖取不到：\n' + fetched.output);
@@ -367,7 +400,7 @@ async function crossCheck(work: string, rustcPath: string): Promise<void> {
     ],
     {
       cwd: work,
-      env: {RUSTC: rustcPath, PATH: `${toolchainBin}:${process.env.PATH ?? ''}`},
+      env: {RUSTC: rustcPath, PATH: toolchainPath},
     },
   );
   if (checked.code !== 0) {

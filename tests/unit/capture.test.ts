@@ -3,6 +3,7 @@ import {ErrorCapture, describeError} from '../../src/application/capture';
 import {hereSource, rejectionSource} from '../../src/core/platform/web/capture';
 import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
 import type {ProblemReport} from '../../src/application/messages';
+import {isOurSourceFile} from './ourSourceFiles';
 
 /**
  * The capture policy: one report per problem, the raw text never leaves the console side, and a
@@ -146,12 +147,12 @@ it('the rejection source says what kind of value was rejected', () => {
 });
 
 it('hereSource points at the caller, not at the capture itself', () => {
-  setOurMatcher((file) => file.includes('/src/') || file.includes('/tests/'));
+  setOurMatcher(isOurSourceFile);
   try {
     const source = hereSource();
     // **落在调用它的那一处** ✓ ⇒⇒ 定位说的是"哪儿出问题" ✓ ⇒⇒ 不是"哪儿捕获" ✓。
     expect(source).toContain('capture.test.ts');
-    expect(source).not.toContain('platform/web/capture.ts');
+    expect(source).not.toMatch(/platform[\\/]web[\\/]capture\.ts/);
   } finally {
     setOurMatcher(isOurBuildUrl);
   }

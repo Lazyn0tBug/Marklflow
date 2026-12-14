@@ -2,6 +2,7 @@ import {it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {resolveExportRoot} from '../../src/core/platform/exportRoot';
 import {reportAsync} from '../../src/core/platform/failures';
 import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
+import {isOurSourceFile} from './ourSourceFiles';
 
 /**
  * 原生读取失败时，那次失败**有类别、有定位** ✓ ⇒⇒ 不是一句笼统的"出了个拒绝" ✓。
@@ -21,7 +22,7 @@ beforeEach(() => {
   native.isTauri.mockReturnValue(true);
   // **原生拒绝的是字符串** ✓ ⇒⇒ 与"栈不可用"分得开 ✓。
   native.invoke.mockRejectedValue('command not allowed');
-  setOurMatcher((file) => file.includes('/src/') || file.includes('/tests/'));
+  setOurMatcher(isOurSourceFile);
 });
 
 afterEach(() => {

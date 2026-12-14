@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "scope": "编辑器那几个快捷键 ⇒⇒ 按那个键会发生什么 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "⇒⇒ 只管**快捷键** ⇒⇒ 工具栏那些插入动作在 `toolbar-insertions.json` 里 ⇒⇒ 撤销栈本身在 `document-session.json` 里 ⇒⇒ ⇒④",
+  "requirements": [
+    {
+      "id": "INV-EDIT-1",
+      "text": "**撤销是 Ctrl/Cmd+Z** ⇒⇒ 撤的是**应用自己那份历史** ⇒⇒ 不是浏览器那份 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/editor-shortcuts.test.ts", "tests/e2e/editor-shortcuts.spec.ts"]
+    },
+    {
+      "id": "INV-EDIT-2",
+      "text": "**按住 Shift 那个键是大写的** ⇒⇒ 重做照样认 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/editor-shortcuts.test.ts", "tests/e2e/editor-shortcuts.spec.ts"]
+    },
+    {
+      "id": "INV-EDIT-3",
+      "text": "**Windows 上重做也是 Ctrl+Y** ⇒⇒ 那个键在那儿也要能用 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/editor-shortcuts.test.ts", "tests/e2e/editor-shortcuts.spec.ts"]
+    }
+  ]
+}

@@ -293,7 +293,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               onClick={() => onInsertText('**', '**', '粗体文本')}
               title="粗体"
               syntax="**文本**"
-              shortcut="Ctrl+B"
+              shortcut="Ctrl/Cmd+B"
             >
               <Bold className="w-3.5 h-3.5" />
             </ToolbarButton>
@@ -301,7 +301,7 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
               onClick={() => onInsertText('*', '*', '斜体文本')}
               title="斜体"
               syntax="*文本*"
-              shortcut="Ctrl+I"
+              shortcut="Ctrl/Cmd+I"
             >
               <Italic className="w-3.5 h-3.5" />
             </ToolbarButton>
@@ -452,11 +452,16 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
         <div className="flex items-center gap-1.5 shrink-0 pl-2">
           <div className="w-[1px] h-3.5 bg-neutral-800 mx-0.5 shrink-0" />
 
-          <ToolbarButton onClick={onUndo} disabled={!canUndo} title="撤销" shortcut="Ctrl+Z">
+          <ToolbarButton onClick={onUndo} disabled={!canUndo} title="撤销" shortcut="Ctrl/Cmd+Z">
             <RotateCcw className="w-3.5 h-3.5" />
           </ToolbarButton>
 
-          <ToolbarButton onClick={onRedo} disabled={!canRedo} title="重做" shortcut="Ctrl+Shift+Z">
+          <ToolbarButton
+            onClick={onRedo}
+            disabled={!canRedo}
+            title="重做"
+            shortcut="Ctrl/Cmd+Shift+Z"
+          >
             <RotateCw className="w-3.5 h-3.5" />
           </ToolbarButton>
         </div>

@@ -18,6 +18,9 @@
             "context": "Typecheck and build"
           },
           {
+            "context": "Windows check"
+          },
+          {
             "context": "Rust build"
           },
           {
