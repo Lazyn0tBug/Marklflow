@@ -26,7 +26,7 @@ const put = (cache: MemoryPreviewCache, id: string) => {
   if (!reference) throw new Error('Unexpected rejection');
   return reference;
 };
-it('matches exact document, mode, Markdown hash and configuration, independent of revisions', () => {
+it('INV-PCACHE-1 matches exact document, mode, Markdown hash and configuration, independent of revisions', () => {
   const c = new MemoryPreviewCache(),
     a = put(c, 'A');
   expect(c.lookup(key())).toBe(a);
@@ -55,7 +55,7 @@ it('owns and freezes complete candidate data and uses shared immutable artifact 
   expect(() => Reflect.set(first.artifact, 'content', 'bad')).not.toThrow();
   expect(first.artifact.content).toBe('<h1>Test</h1>');
 });
-it('evicts least recently used entries and refreshes order on lookup and resolve', () => {
+it('INV-PCACHE-6 evicts least recently used entries and refreshes order on lookup and resolve', () => {
   const c = new MemoryPreviewCache({entries: 2}),
     a = put(c, 'A'),
     b = put(c, 'B');
@@ -82,7 +82,7 @@ it('accounts serialized UTF-8 bytes and evicts to satisfy the total byte limit',
   expect(c.resolve(a)).toBeUndefined();
   expect(c.stats().estimatedBytes).toBeLessThanOrEqual(bytes * 2 + 50);
 });
-it('rejects oversized or blocked admissions without destructive partial eviction', () => {
+it('INV-PCACHE-7 rejects oversized or blocked admissions without destructive partial eviction', () => {
   const c = new MemoryPreviewCache({entries: 1}),
     a = put(c, 'A');
   c.setActive(a);
@@ -113,7 +113,7 @@ it('protects the active entry from LRU and retains invalid active bytes until re
   expect(c.stats().entries).toBe(1);
   expect(c.stats().estimatedBytes).toBeLessThan(bytes);
 });
-it('invalidates by document and mode and never resurrects an expired reference', () => {
+it('INV-PCACHE-2 invalidates by document and mode and never resurrects an expired reference', () => {
   const c = new MemoryPreviewCache(),
     a = put(c, 'A'),
     a4 = c.put(key('A', 'preview.a4'), artifact())!,
@@ -129,7 +129,7 @@ it('invalidates by document and mode and never resurrects an expired reference',
   c.invalidate();
   expect(c.stats().estimatedBytes).toBe(0);
 });
-it('reuses an existing valid key and rejects malformed candidates without evicting data', () => {
+it('INV-PCACHE-4 reuses an existing valid key and rejects malformed candidates without evicting data', () => {
   const c = new MemoryPreviewCache(),
     a = put(c, 'A');
   expect(c.put(key(), artifact())).toBe(a);

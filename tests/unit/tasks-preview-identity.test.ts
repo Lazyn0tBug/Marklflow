@@ -22,7 +22,7 @@ it('reuses cache keys across source revisions and roles while keeping task ids d
   expect(samePreviewCacheKey(first.cacheKey, second.cacheKey)).toBe(true);
   expect(first.taskId).not.toBe(second.taskId);
 });
-it('invalidates changed Markdown/configuration and partitions document/preview kind', () => {
+it('INV-PCACHE-1/INV-PCACHE-2/INV-PCACHE-3 invalidates changed Markdown/configuration and partitions document/preview kind', () => {
   const first = previewRequest(request(), 'foreground', 1);
   const changed = request();
   changed.document.markdown = 'changed';
@@ -34,7 +34,7 @@ it('invalidates changed Markdown/configuration and partitions document/preview k
   ])
     expect(samePreviewCacheKey(first.cacheKey, next.cacheKey)).toBe(false);
 });
-it('rejects unknown envelopes, forged hashes, export kinds and legacy identity envelopes', () => {
+it('INV-PCACHE-7 rejects unknown envelopes, forged hashes, export kinds and legacy identity envelopes', () => {
   const valid = previewRequest(request(), 'foreground', 1);
   for (const value of [
     {...valid, protocolVersion: 2},

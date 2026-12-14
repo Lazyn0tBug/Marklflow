@@ -115,7 +115,7 @@ it('invalidates the outgoing run, queues the incoming demand and leaves unrelate
   expect(s.generated).toHaveBeenCalledTimes(1);
   expect(s.coordinator.scheduler.snapshot().queue.active).toHaveLength(2);
 });
-it('discards an unfinished background task on activation and restarts both affected documents from scratch', async () => {
+it('INV-PCACHE-5 discards an unfinished background task on activation and restarts both affected documents from scratch', async () => {
   const s = setup();
   s.coordinator.activate('A');
   s.coordinator.activate('B');
@@ -135,7 +135,7 @@ it('discards an unfinished background task on activation and restarts both affec
     s.runs.foreground[0]?.identity.task.taskId,
   );
 });
-it('returns the same completed cache reference without generating A again', async () => {
+it('INV-PCACHE-4 returns the same completed cache reference without generating A again', async () => {
   const s = setup();
   s.coordinator.activate('A');
   s.send('foreground', 'result');
@@ -170,7 +170,7 @@ it('removes an incoming pending background task while C continues and preserves 
   await flush();
   expect(s.runs.background[1]?.input.document.id).toBe('B');
 });
-it('uses Markdown hash, mode and configuration version for cache lookup', async () => {
+it('INV-PCACHE-1/INV-PCACHE-2/INV-PCACHE-3 uses Markdown hash, mode and configuration version for cache lookup', async () => {
   const s = setup();
   s.coordinator.activate('A');
   s.send('foreground', 'result');
