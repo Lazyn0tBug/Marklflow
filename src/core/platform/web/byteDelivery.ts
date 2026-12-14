@@ -12,7 +12,10 @@ function downloadBlob(blob: Blob, name: string): void {
     link.click();
   } finally {
     link.remove();
-    URL.revokeObjectURL(url);
+    // **延后一秒再放掉那个 URL** ✓ ⇒⇒ 同一拍就放 ⇒⇒ Chromium 与 WebView2 会把下载掐掉 ✓
+    // ⇒⇒ **而这一条是 Windows 桌面壳唯一的导出路径** ✓ ⇒⇒ ⇒④
+    // （页面自己发的那条早就延后了 ✓ ⇒⇒ 两处一处写法 ✓ ⇒⇒⇒④）
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
 /**

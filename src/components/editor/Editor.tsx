@@ -247,10 +247,12 @@ export const Editor: React.FC<EditorProps> = ({
     };
   }, [value, maxWidth, activeTextareaRef, sessionId, softWrap]);
 
-  const lines = value.split('\n');
+  // **不留行尾那个 `\r`** ✓ ⇒⇒ 文本框给的是 LF ✓ ⇒⇒ 镜像层量的与用户看到的不是同一份 ✓
+  // ⇒⇒ **CRLF 文档的折行位置会偏** ✓ ⇒⇒ ⇒④
+  const lines = value.replace(/\r\n/g, '\n').split('\n');
   const lineCount = lines.length;
   /** **替身显示的就是 textarea 显示的** ⇒⇒ 合成期间是合成中的文本（几何在合成期沿用，不重量）⇒⇒ */
-  const shownLines = (composition ?? value).split('\n');
+  const shownLines = (composition ?? value).replace(/\r\n/g, '\n').split('\n');
 
   /** **量一次排布** ✓ ⇒⇒ 输入之后按最新的一行量 ⇒⇒⇒④ */
   const measureLayout = () => {

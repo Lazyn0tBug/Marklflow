@@ -121,5 +121,10 @@ export type ImageScope = 'whole' | 'pages';
  */
 export function imagePageName(baseName: string, page: number, codec: ImageCodec): string {
   const index = String(Math.max(1, Math.trunc(page))).padStart(3, '0');
-  return `${baseName}_${index}.${codec}`;
+  const tail = `_${index}.${codec}`;
+  // **整个条目名要进 255 字节** ✓ ⇒⇒ 基名让出后缀那几字节 ✓ ⇒⇒
+  // **拼上就超** ⇒⇒ ZIP 在 Windows 与 macOS 上解不开 ✓ ⇒⇒ ⇒④
+  // **重新洗一遍** ✓ ⇒⇒ 截断可能露出尾点尾空格 ✓ ⇒⇒ ⇒④
+  const base = cleanBase(fitUtf8(baseName, 255 - encoder.encode(tail).length));
+  return `${base}${tail}`;
 }

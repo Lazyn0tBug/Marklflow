@@ -36,6 +36,14 @@ it('没有标题就没有大纲', () => {
 /**
  * **状态栏的三个数**（工作台模型 §15.8，U15）⇒⇒ 从 App 挪进派生层 ⇒⇒ 口径与搬之前一样 ⇒⇒⇒④
  */
+it('INV-IMPORT-7 CRLF 文档的字数不多算那个回车', () => {
+  // **CRLF 文档** ✓ ⇒⇒ 行尾那个回车不是一个字符 ✓ ⇒⇒
+  const crlf = '# 标题\r\n\r\n正文';
+  const lf = '# 标题\n\n正文';
+  // **两个是同一份文字** ✓ ⇒⇒ 字数该一样 ✓ ⇒⇒
+  expect(documentStats(crlf).characters).toBe(documentStats(lf).characters);
+});
+
 it('状态栏：字符、词、行与搬之前同一个口径', () => {
   expect(documentStats('# 标题\n\n正文 两个词')).toEqual({characters: 12, words: 4, lines: 3});
   // **词按空白切** ⇒⇒ 首尾与连续的空白不算词 ⇒⇒

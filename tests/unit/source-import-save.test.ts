@@ -1,4 +1,5 @@
-import {it, expect, vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
+import {webDocumentKey} from '../../src/core/platform/sourceImport';
 import {
   SourceImport,
   importResultsAutoHide,
@@ -277,4 +278,14 @@ it('导入结果：没有失败就自己走，有失败就留着', () => {
   expect(importResultsAutoHide([item('focused'), item('changed')])).toBe(true);
   expect(importResultsAutoHide([item('opened'), item('failed')])).toBe(false);
   expect(importResultsAutoHide([])).toBe(true);
+});
+
+describe('浏览器那个壳的文档键', () => {
+  it('INV-IMPORT-8 名字按小写找，同一个文件只有一个文档', () => {
+    // **大小写不敏感的文件系统上**（Windows ✓ macOS ✓）⇒⇒ 那是同一个文件 ⇒⇒
+    // ⇒⇒ 键必须一样 ⇒⇒ 否则一份文档裂成两份 ⇒⇒ ⇒④
+    expect(webDocumentKey('报告.MD', 'abc')).toBe(webDocumentKey('报告.md', 'abc'));
+    // **内容不同仍是两份** ✓ ⇒⇒ 摘要还在 ⇒⇒ ⇒④
+    expect(webDocumentKey('报告.md', 'abc')).not.toBe(webDocumentKey('报告.md', 'def'));
+  });
 });

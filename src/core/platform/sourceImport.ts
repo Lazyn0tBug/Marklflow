@@ -30,6 +30,17 @@ export interface SourceImportPlatform<F extends ImportFile> {
 }
 
 /**
+ * **浏览器那个壳的文档键** ✓ ⇒⇒ **名字按小写** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么** ✓ ⇒⇒ **大小写不敏感的文件系统上**（Windows ✓ macOS ✓）同一个文件
+ * ⇒⇒ 只能是**一个**文档 ⇒⇒ 否则一份文档裂成两份 ⇒⇒ ⇒④
+ * **内容摘要还在** ✓ ⇒⇒ 内容不同 ⇒⇒ 仍是两份 ✓ ⇒⇒ ⇒④
+ */
+export function webDocumentKey(name: string, hash: string): string {
+  return name.toLowerCase() + '\0' + hash;
+}
+
+/**
  * 造一个批次 ✓：**平台相关的只有四样** ✓ ⇒⇒ 其余的共用一份 ✓。
  *
  * **打开的那一份由调用方给** ✓ ⇒⇒ 打开与绑定是同一件事的两面 ✓ ⇒⇒ 不会漏 ✓。
@@ -61,7 +72,10 @@ export function createSourceImport<F extends ImportFile>(
       if (reference) return reference;
       // **Web 端没有引用** ✓ ⇒⇒ 只能按"同名 + 内容摘要"代理 ✓ ⇒⇒ 已知近似 ✓（§5.1 ✓）。
       const hash = await sha256Hex(new TextEncoder().encode(content));
-      return name + '\0' + hash;
+      // **名字按小写找** ✓ ⇒⇒ **大小写不敏感的文件系统上**（Windows ✓ macOS ✓）同一个文件
+      // ⇒⇒ 只能是**一个**文档 ⇒⇒ 否则一份文档裂成两份 ⇒⇒ ⇒④
+      // **内容摘要还在** ⇒⇒ 内容不同 ⇒⇒ 仍是两份 ✓ ⇒⇒ ⇒④
+      return webDocumentKey(name, hash);
     },
     open,
   });

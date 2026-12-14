@@ -37,6 +37,11 @@
       "id": "INV-IMPORT-7",
       "text": "**写回按打开时那一款行尾** ⇒⇒ CRLF 文件不被改成 LF ⇒⇒ ⇒④",
       "checkedBy": ["tests/unit/line-ending.test.ts", "tests/unit/source-bytes.test.ts"]
+    },
+    {
+      "id": "INV-IMPORT-8",
+      "text": "**同一个文件只有一个文档** ⇒⇒ **名字按小写找** ⇒⇒ 大小写不敏感的文件系统上也是一份 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/source-import-save.test.ts"]
     }
   ]
 }

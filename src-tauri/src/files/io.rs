@@ -14,9 +14,29 @@ use super::{READ_LIMIT, WRITE_LIMIT};
 /// **超过大小上限**这一类的机器码 ✓：一处定义 ✓ ⇒ ⇒ 命令体据此把上限带出去 ✓。
 pub(super) const FILE_TOO_LARGE: &str = "file-too-large";
 
+/// **Windows 的锁** ✓ ⇒⇒ 共享冲突 ✓ 与锁冲突 ✓ ⇒⇒ 那两个机器码 ✓ ⇒⇒⇒④
+///
+/// **它们在 Rust 里落成"未归类"** ✓ ⇒⇒ ⇒④
+/// ⇒⇒ ⇒□ 于是那条"在、但写不进去 ⇒⇒ 建议另存"的状态在 Windows 上从来没到过 ⇒□ ⇒□ ⇒□
+#[cfg(target_os = "windows")]
+fn is_sharing_violation(error: &std::io::Error) -> bool {
+    // ERROR_SHARING_VIOLATION = 32 ✓、ERROR_LOCK_VIOLATION = 33 ✓ ⇒⇒⇒④
+    matches!(error.raw_os_error(), Some(32) | Some(33))
+}
+
+/// **别的平台没有那一类** ✓ ⇒⇒ ⇒④
+#[cfg(not(target_os = "windows"))]
+fn is_sharing_violation(_: &std::io::Error) -> bool {
+    false
+}
+
 /// IO 失败按原因细分 ✓：UI 要能区分"文件被移走"与"磁盘写不进去"（§9）。
 /// 目标不存在 / 权限不足 / 其余，各有自己的机器码 ✓。
 pub(super) fn io_error(error: &std::io::Error) -> String {
+    // **被别的进程占着** ✓ ⇒⇒ 那是"写不进去" ✓ ⇒⇒ 不是"磁盘坏了" ✓ ⇒⇒⇒④
+    if is_sharing_violation(error) {
+        return "native-permission-denied".into();
+    }
     match error.kind() {
         std::io::ErrorKind::NotFound => "native-target-missing".into(),
         std::io::ErrorKind::PermissionDenied => "native-permission-denied".into(),

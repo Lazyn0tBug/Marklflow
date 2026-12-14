@@ -20,6 +20,7 @@ function setup(read?: () => Promise<unknown>) {
   return {stream, handle, picker};
 }
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -89,6 +90,8 @@ it('rejects createWritable failure without attempting a download', async () => {
   await expect(target!.save(new Blob())).rejects.toThrow('open denied');
 });
 it('uses download when insecure, unsupported or without activation and cleans URL/anchor even on failure', async () => {
+  // **假时钟** ✓ ⇒⇒ 那个 URL 是延后放的 ✓ ⇒⇒ 要自己推时间 ✓ ⇒⇒⇒④
+  vi.useFakeTimers();
   for (const condition of ['http', 'missing', 'inactive']) {
     const {picker} = setup();
     if (condition === 'http') vi.stubGlobal('isSecureContext', false);
@@ -107,12 +110,17 @@ it('uses download when insecure, unsupported or without activation and cleans UR
     const target = await selectWebSave(file);
     expect(await target!.save(new Blob())).toBe(expected);
     expect(picker).not.toHaveBeenCalled();
+    // **不在同一拍放掉那个 URL** ✓ ⇒⇒ 同一拍就放 ⇒⇒ Chromium 与 WebView2 会把下载掐掉 ✓
+    // ⇒⇒ **而这一条是 Windows 桌面壳唯一的导出路径** ✓ ⇒⇒⇒④
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
     expect(revoke).toHaveBeenCalledWith('blob:test');
     expect(document.querySelector('a[download]')).toBeNull();
     click.mockImplementation(() => {
       throw new Error('download failed');
     });
     await expect(target!.save(new Blob())).rejects.toThrow('download failed');
+    vi.advanceTimersByTime(1000);
     expect(revoke).toHaveBeenCalledTimes(2);
     expect(document.querySelector('a[download]')).toBeNull();
     click.mockRestore();

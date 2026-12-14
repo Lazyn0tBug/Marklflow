@@ -265,6 +265,35 @@ fn paths_of(
         })
         .transpose()
 }
+/// **那个文件名能不能用** ✓ ⇒⇒ 有一处判法 ✓ ⇒⇒ 应用侧不必再判一遍 ✓ ⇒⇒⇒④
+///
+/// **不能用的那几类** ✓ ⇒⇒
+/// - 路径分隔符 ✓ 与空字节 ✓ ⇒⇒
+/// - `.` ✓ 与 `..` ✓ ⇒⇒
+/// - **Windows 的保留设备名** ✓ ⇒⇒ `CON` ✓ `PRN` ✓ `AUX` ✓ `NUL` ✓ `COM1..9` ✓
+///   `LPT1..9` ✓ ⇒⇒ **带扩展名也算** ✓ ⇒⇒ `CON.txt` 仍是那个设备 ✓ ⇒⇒⇒④
+/// - **尾点与尾空格** ✓ ⇒⇒ Win32 静默去掉它们 ✓ ⇒⇒ 要的名字与磁盘上的不是一回事 ✓ ⇒⇒⇒④
+/// - **`:`** ✓ ⇒⇒ NTFS 的备用数据流语法 ✓ ⇒⇒ ⇒④
+pub fn is_usable_file_name(name: &str) -> bool {
+    if name.is_empty() || name.contains(['/', '\\', '\0', ':']) {
+        return false;
+    }
+    if name == "." || name == ".." {
+        return false;
+    }
+    if name.ends_with('.') || name.ends_with(' ') {
+        return false;
+    }
+    // **设备名只看第一个点之前那一段** ✓ ⇒⇒ `CON.txt` 仍是那个设备 ✓ ⇒⇒⇒④
+    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.as_bytes()[3].is_ascii_digit()
+            && stem.as_bytes()[3] != b'0');
+    !reserved
+}
+
 #[tauri::command]
 pub async fn select_native_save(
     app: tauri::AppHandle,
@@ -278,7 +307,7 @@ pub async fn select_native_save(
         &webview,
         call_id.as_deref(),
         |started, cmd| {
-            if name.is_empty() || name.contains(['/', '\\', '\0']) || name == "." || name == ".." {
+            if !is_usable_file_name(&name) {
                 tracing::warn!(
                     event = "operation_result",
                     result = "error",
@@ -876,5 +905,32 @@ mod tests {
             value.get("limitBytes").and_then(serde_json::Value::as_u64),
             Some(READ_LIMIT)
         );
+    }
+
+    /// **Windows 上不能用的那些名字** ✓ ⇒⇒ ⇒④
+    #[test]
+    fn the_names_windows_cannot_use_are_refused() {
+        // **设备名** ✓ ⇒⇒ 带扩展名也是那个设备 ✓ ⇒⇒ ⇒④
+        assert!(!is_usable_file_name("CON"));
+        assert!(!is_usable_file_name("con.txt"));
+        assert!(!is_usable_file_name("NUL"));
+        assert!(!is_usable_file_name("COM1"));
+        assert!(!is_usable_file_name("LPT9"));
+        // **尾点与尾空格** ✓ ⇒⇒ Win32 静默去掉它们 ✓ ⇒⇒ ⇒④
+        assert!(!is_usable_file_name("报告."));
+        assert!(!is_usable_file_name("报告 "));
+        // **冒号** ✓ ⇒⇒ NTFS 的备用数据流 ✓ ⇒⇒ ⇒④
+        assert!(!is_usable_file_name("报告:摘要"));
+        // **路径那几样** ✓ ⇒⇒ ⇒④
+        assert!(!is_usable_file_name("a/b"));
+        assert!(!is_usable_file_name("a\\b"));
+        assert!(!is_usable_file_name(""));
+        assert!(!is_usable_file_name("."));
+        assert!(!is_usable_file_name(".."));
+        // **能用的那些** ✓ ⇒⇒ ⇒④
+        assert!(is_usable_file_name("报告.md"));
+        assert!(is_usable_file_name("COM10"));
+        assert!(is_usable_file_name("console"));
+        assert!(is_usable_file_name("a.b.c"));
     }
 }

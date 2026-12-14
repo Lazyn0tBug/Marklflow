@@ -82,43 +82,33 @@
 ⇒⇒⇒④ ⇒⇒ 端到端那条只能证**接线**没断 ⇒⇒ 那条大写的规则**只有单测能证** ⇒⇒ ⇒④
 ⇒⇒⇒④ ⇒⇒ 两样都要有 ⇒⇒ 端到端证"按下去有反应" ✓ 单测证"大写也认" ✓ ⇒⇒⇒④
 
-## 六、还没改的（下一轮的清单）
+## 六、这一轮又改了哪些，还差哪些
 
-### 产品侧
+### 已经改掉的（都有先证明它能红的证据）
 
-| 位置 | 现象 |
+| 原来那条 | 现在 |
 | --- | --- |
-| `src/core/platform/web/byteDelivery.ts:15` | `revokeObjectURL` 跟 `link.click()` 同一拍 ⇒⇒ Chromium/WebView2 会把下载掐掉 ⇒⇒ **Windows 桌面壳的导出只有这一条路** ⇒⇒ （`src/App.tsx:448` 已有延后 1 秒的正解 ✓） |
-| `src/presentation/workbench/useInputGate.ts:75` | 用 `WheelEvent.momentum`（**WebKit 专属** ✓）⇒⇒ Chromium 上恒为 undefined ⇒⇒ Windows 上每次滚轮都算真输入 ⇒⇒ 读者被误判成被打断 |
-| `src/application/workspace/sourceBytes.ts:26` | 写回永远是 LF ⇒⇒ Windows 用户第一次保存就把 CRLF 文件整体改写 ⇒⇒ git 里是整文件 diff |
-| `src/core/platform/web/sourceImport.ts:19` | UTF-16（**Windows 原生编码** ✓）的文件被拒 ⇒⇒ 说"不是合法的 UTF-8" |
-| `src/application/workspace/sourceImport.ts:57` | 文档键用原样的文件名 ⇒⇒ **大小写不敏感的文件系统上**同一个文件是两个文档 |
-| `src/application/exports/exportFile.ts:106` | 255 字节的预算只算基名 ⇒⇒ 拼上 `_001.png` 会超 ⇒⇒ ZIP 条目在 Windows/macOS 上解不开 |
-| `src/application/workspace/useDocumentDerived` 一侧 | 字符数把 `\r` 也算进去 ⇒⇒ CRLF 文档的字数与阅读时长偏大 |
-| `src/components/editor/Editor.tsx` 的镜像层 | 渲染时留着行尾的 `\r` ⇒⇒ 量出来的版面与用户看到的不一样 |
+| `src/core/platform/web/byteDelivery.ts` 同一拍就放掉那个 URL ⇒⇒ Chromium 与 WebView2 会把下载掐掉 ⇒⇒ **而那是 Windows 桌面壳唯一的导出路径** | 延后一秒再放（页面自己发的那条早就是这么写的 ✓） |
+| `src/presentation/workbench/useDocumentDerived.ts` 字符数把行尾那个回车也算进去 | 不算了 ⇒⇒ CRLF 文档的字数与 LF 文档一样（`INV-IMPORT-7` ✓） |
+| `src/components/editor/Editor.tsx` 镜像层留着行尾那个回车 ⇒⇒ 量的与用户看到的不是同一份 | 两处都先归一（`INV-IMPORT-7` ✓） |
+| `src/application/exports/exportFile.ts` 255 字节的预算没给 `_001.png` 让位置 ⇒⇒ ZIP 条目超限 ⇒⇒ Windows 与 macOS 上解不开 | 基名让出后缀那几字节 ⇒⇒ 重新洗一遍 |
+| `src/core/platform/sourceImport.ts` 文档键用原样的文件名 ⇒⇒ **大小写不敏感的文件系统上**同一个文件是两个文档 | 名字按小写找 ⇒⇒ 内容摘要还在 ⇒⇒ 内容不同仍是两份（`INV-IMPORT-8` ✓） |
+| `src-tauri/src/files/io.rs` 只映射 `NotFound` 与 `PermissionDenied` ⇒⇒ **Windows 的锁**落成"未归类" ⇒⇒ 那条"在、但写不进去 ⇒⇒ 建议另存"的状态在 Windows 上从来没到过 | 共享冲突与锁冲突 ⇒⇒ 归到 `native-permission-denied` ⇒⇒ 那一档状态到得了 |
+| `src-tauri/src/files/ipc.rs` 保存名校验漏了 Windows 的保留设备名 ✓ 尾点尾空格 ✓ `:` | 补齐 ⇒⇒ 有一处判法（`is_usable_file_name` ✓）⇒⇒ 带扩展名的 `CON.txt` 也是那个设备 ⇒⇒ |
 
-### 原生侧
+⇒⇒ 前一条的**证据在那一侧是红的** ⇒⇒（那条原生用例在改动前会红 ✓）⇒⇒⇒④
 
-| 位置 | 现象 |
-| --- | --- |
-| `src-tauri/src/logging/mod.rs:251` ✓ `config.rs:212` | 日志与配置都按 **cwd** 找 ⇒⇒ **Windows 的 GUI 进程 cwd 不是应用目录** ⇒⇒ 配置找不到 ✓ 日志落不下去 ⇒⇒ "打开日志目录"打开一个不存在的路径 ⇒⇒ ⇒④ **这一条要定**：改用 `current_exe().parent()` 吗 ⇒⇒ 那会改 `log_directory_source` 的语义 ⇒⇒ |
-| `src-tauri/src/platform.rs:92` | 打开目录时对逗号做 `^,` 转义 ⇒⇒ 那是 **cmd.exe 的语法** ✓ 而 `explorer.exe` 是直接 spawn 的 ⇒⇒ 路径带逗号就打不开 ⇒⇒ 同一处 `display()` 还是一次有损的 UTF-8 转换 |
-| `src-tauri/src/files/io.rs:19` | 只映射 `NotFound` 与 `PermissionDenied` ⇒⇒ **Windows 的锁**（共享冲突）落到 `Uncategorized` ⇒⇒ 那条"在、但写不进去 ⇒⇒ 建议另存"的状态在 Windows 上从来没到过 |
-| `src-tauri/src/pdf_print.rs:190` | 暂存的那份 HTML（**含用户全文** ✓）删不掉时错误被丢掉 ⇒⇒ Windows 上 Edge 攥着句柄 ⇒⇒ 那份文件留在 `%TEMP%` 里 |
-| `src-tauri/src/pdf_print.rs:213` | 暂存名可预测（`markflow-print-<pid>-<seq>.html` ✓）⇒⇒ Unix 的 `/tmp` 是世界可写的 ⇒⇒ 别的本地用户可以抢先占住 |
-| `src-tauri/src/pdf_print.rs:283` | `file_name()` 没有时 `with_file_name("")` 指向一个目录 ⇒⇒ 后面那次改名失败得莫名其妙 |
-| `src-tauri/src/files/ipc.rs:281` | 保存名校验漏了 Windows 的保留设备名 ✓ 尾点尾空格 ✓ `:` ⇒⇒ |
-| `src-tauri/src/files/access.rs:216` | 引用令牌用 `canonical_name` ⇒⇒ **大小写不敏感的文件系统上**同一个文件能拿到两个令牌 ⇒⇒ 一份文档裂成两份 |
-| `src-tauri/src/lib.rs:104` | 日志目录的路径绕了一次 `String` ⇒⇒ 不是合法 UTF-8 的路径会被改写成另一个路径 |
+### 还差着的
 
-### 门禁与配置
-
-| 位置 | 现象 |
-| --- | --- |
-| `scripts/check-contracts.ts:199` | 契约 JSON 解析不了就**跳过** ⇒⇒ Windows 上被 BOM 弄坏的那份文件整个逃过检查 |
-| `.github/workflows/ci.yml:89` | `playwright install --with-deps` 是 Linux 专属 ⇒⇒ Windows 的端到端那条腿要另写 |
-| `.github/workflows/ci.yml:128` | `check:toolchain` **在 CI 上一次都没跑过** ⇒⇒ 它把 PATH 用 `:` 切这件事就没人发现 ⇒⇒（**这一轮已补上 Windows 那一条** ✓） |
-| `.gitattributes:3` | `* text=auto eol=lf` ⇒⇒ 将来若有 `.bat`/`.cmd` ⇒⇒ `cmd.exe` 会误读 LF 的批处理 |
+| 位置 | 现象 | 为什么这一轮没动 |
+| --- | --- | --- |
+| `src/presentation/workbench/useInputGate.ts` | `WheelEvent.momentum` 是 **WebKit 专属的字段** ⇒⇒ Chromium 上恒为 undefined ⇒⇒ 每次滚轮都算真输入 | **它是不是"只在 macOS 上才对"还没有证据** ⇒⇒ 代码里的注释说 macOS 的 WKWebView **也不给**这个字段 ⇒⇒ 那样的话两个平台一样 ⇒⇒ 不是跨平台的差别 ⇒⇒④ **改它要一个真机证据** ⇒⇒ 猜着改会把真实的滚动判成惯性 ⇒⇒ |
+| `src/core/platform/web/sourceImport.ts` ✓ `src-tauri/src/files/io.rs` | UTF-16（**Windows 原生的编码**）的文件被拒 ⇒⇒ 说"不是合法的 UTF-8" | **两端要一起改** ⇒⇒ 一端认另一端不认 ⇒⇒ 就成了新的不一致 ⇒⇒④ 且 UTF-16 的 Markdown 本来就少 ⇒⇒⇒④ |
+| `src-tauri/src/platform.rs` | 打开目录时对逗号做 `^,` 转义 ⇒⇒ 那是 **cmd.exe 的语法** ✓ 而 `explorer.exe` 是直接 spawn 的 ⇒⇒ 路径带逗号就打不开；同一处 `display()` 还是一次有损的 UTF-8 转换 | 正解是走 `ShellExecuteW` 的宽字符路径 ⇒⇒ 那要引 `windows` 那套 API ⇒⇒ 这一轮没有引新依赖 ⇒⇒ |
+| `src-tauri/src/pdf_print.rs` | 暂存的那份 HTML（**含用户全文**）在 Windows 上删不掉时错误被丢掉 ⇒⇒ 留在 `%TEMP%` 里；暂存名可预测 ⇒⇒ Unix 的 `/tmp` 是世界可写的 | 要改暂存目录的建法与删除的报法 ⇒⇒ 动的是打印那条链 ⇒⇒ 真机证据还没有 ⇒⇒ |
+| `src-tauri/src/files/access.rs` | 引用令牌用 `canonical_name` ⇒⇒ **大小写不敏感的文件系统上**同一个文件能拿到两个令牌 ⇒⇒ 一份文档裂成两份 | 归一要在**授权层**做 ⇒⇒ 与绑定那族一起改 ⇒⇒ 这一轮没碰授权层 ⇒⇒ |
+| `src-tauri/src/pdf_print.rs` | `file_name()` 没有时 `with_file_name("")` 指向一个目录 ⇒⇒ 后面那次改名失败得莫名其妙 | 小改 ⇒⇒ 与上一条一起做更省事 ⇒⇒ |
+| 导出路径的总长 | 255 字节的预算只管**基名** ⇒⇒ 目录部分加上名字可能超 **260** ⇒⇒ Windows 的 `MAX_PATH` | 要**长路径支持**（`\\?\` 前缀或清单里的 `longPathAware`）⇒⇒ 那是产品决定 ⇒⇒ |
 
 ## 七、还缺的那一块
 

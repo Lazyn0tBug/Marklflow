@@ -29,7 +29,9 @@ export interface DocumentStats {
 /** 纯函数：规则在这里、可直接单测，hook 只做记忆。 */
 export function documentStats(markdown: string): DocumentStats {
   return {
-    characters: markdown.length,
+    // **不算行尾那个回车** ✓ ⇒⇒ CRLF 文档的字数不多那一列 ✓ ⇒⇒
+    // **Windows 上那是常态** ✓ ⇒⇒ 少算一行就多算一个字 ✓ ⇒⇒⇒④
+    characters: markdown.replace(/\r\n/g, '\n').length,
     words: markdown.trim().split(/\s+/).filter(Boolean).length,
     lines: markdown.split('\n').length,
   };

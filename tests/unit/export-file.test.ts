@@ -179,6 +179,12 @@ it('names the page images by base name and a three-digit page number', () => {
   expect(imagePageName('a', 12, 'png')).toBe('a_012.png');
   expect(imagePageName('a', 123, 'png')).toBe('a_123.png');
   expect(imagePageName('a', 2, 'avif')).toBe('a_002.avif');
+  // **整个条目名要进 255 字节** ✓ ⇒⇒ 基名让出后缀那几字节 ✓ ⇒⇒
+  // **拼上就超** ⇒⇒ ZIP 在 Windows 与 macOS 上解不开 ✓ ⇒⇒ ⇒④
+  const long = 'x'.repeat(300);
+  const name = imagePageName(long, 12, 'png');
+  expect(new TextEncoder().encode(name).length).toBeLessThanOrEqual(255);
+  expect(name.endsWith('_012.png')).toBe(true);
   expect(imagePageName('报告', 3, 'png')).toBe('报告_003.png');
   // **页号从 1 起** ✓ ⇒⇒ 第 0 页不存在 ⇒⇒ 传 0 也落到 1 ✓ ⇒⇒ 不出现 a_000.png ✓
   expect(imagePageName('a', 0, 'png')).toBe('a_001.png');
