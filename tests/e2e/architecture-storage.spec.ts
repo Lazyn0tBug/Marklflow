@@ -1,7 +1,7 @@
 import {test, expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import {DEFAULT_THEME} from '../../src/core/model/document';
-test('keeps legacy IDB version and metadata while exposing untouched invalid records', async ({
+test('INV-STORE-1/INV-STORE-6 keeps legacy IDB version and metadata while exposing untouched invalid records keeps legacy IDB version and metadata while exposing untouched invalid records', async ({
   page,
 }, info) => {
   await page.route('**/__architecture-host__', (route) =>
@@ -81,7 +81,7 @@ test('keeps legacy IDB version and metadata while exposing untouched invalid rec
   );
   expect(metadata).toEqual({version: 1, value: {key: 'legacy-meta', value: 'KEEP_META'}});
 });
-test('corrupt fallback storage offers recovery without silently replacing original bytes', async ({
+test('INV-STORE-1/INV-STORE-5 corrupt fallback storage offers recovery without silently replacing original bytes corrupt fallback storage offers recovery without silently replacing original bytes', async ({
   page,
 }) => {
   await page.addInitScript(() =>

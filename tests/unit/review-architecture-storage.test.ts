@@ -39,7 +39,7 @@ it('keeps valid documents readable when persisting quarantine fails', async () =
   expect(localStorage.getItem('markflow_docs')).toBe(raw);
   expect((await repo.recoveries())[0]?.raw).toEqual(bad);
 });
-it('rejects conflicting content at the same revision and accepts idempotent retry', async () => {
+it('INV-STORE-4 rejects conflicting content at the same revision and accepts idempotent retry rejects conflicting content at the same revision and accepts idempotent retry', async () => {
   const repo = new WebDocumentRepository(),
     doc = createNewDocument('revision');
   await repo.save(doc);

@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
 });
-it('loads valid legacy records, quarantines invalid records without changing source bytes', async () => {
+it('INV-STORE-1 loads valid legacy records, quarantines invalid records without changing source bytes loads valid legacy records, quarantines invalid records without changing source bytes', async () => {
   const good = createNewDocument('good'),
     bad = {id: 'bad', schemaVersion: 99, markdown: 'KEEP_RAW'};
   const raw = JSON.stringify([good, bad]);
@@ -25,7 +25,7 @@ it('loads valid legacy records, quarantines invalid records without changing sou
   await expect(repo.save({...good, id: 'bad'})).rejects.toThrow('不能覆盖');
   await expect(repo.delete('bad')).rejects.toThrow('不能删除');
 });
-it('keeps malformed JSON intact and makes its raw backup accessible', async () => {
+it('INV-STORE-5 keeps malformed JSON intact and makes its raw backup accessible keeps malformed JSON intact and makes its raw backup accessible', async () => {
   const raw = '[{broken 🧪';
   localStorage.setItem('markflow_docs', raw);
   const repo = new WebDocumentRepository();
@@ -33,7 +33,7 @@ it('keeps malformed JSON intact and makes its raw backup accessible', async () =
   expect(localStorage.getItem('markflow_docs')).toBe(raw);
   expect((await repo.recoveries())[0]?.raw).toBe(raw);
 });
-it('reads known envelopes and refuses unknown migrations instead of resetting them', async () => {
+it('INV-STORE-6 reads known envelopes and refuses unknown migrations instead of resetting them reads known envelopes and refuses unknown migrations instead of resetting them', async () => {
   const good = createNewDocument('v1');
   localStorage.setItem(
     'markflow_docs',
@@ -49,7 +49,7 @@ it('reads known envelopes and refuses unknown migrations instead of resetting th
   await expect(repo.save(good)).rejects.toThrow('不能覆盖');
   expect(localStorage.getItem('markflow_docs')).toBe(unknown);
 });
-it('preserves source when quarantine storage is full; transient backup remains downloadable', async () => {
+it('INV-STORE-7 preserves source when quarantine storage is full; transient backup remains downloadable preserves source when quarantine storage is full; transient backup remains downloadable', async () => {
   const raw = JSON.stringify([{id: 'bad', schemaVersion: 99}]);
   localStorage.setItem('markflow_docs', raw);
   const original = Storage.prototype.setItem;
@@ -62,7 +62,7 @@ it('preserves source when quarantine storage is full; transient backup remains d
   expect(localStorage.getItem('markflow_docs')).toBe(raw);
   expect((await repo.recoveries()).length).toBe(1);
 });
-it('rejects invalid writes before mutation and isolates duplicate identifiers', async () => {
+it('INV-STORE-2 rejects invalid writes before mutation and isolates duplicate identifiers rejects invalid writes before mutation and isolates duplicate identifiers', async () => {
   const repo = new WebDocumentRepository(),
     good = createNewDocument('good');
   await expect(
@@ -91,7 +91,7 @@ it('serializes fallback writes so concurrent document saves cannot erase one ano
   expect(docs).toHaveLength(2);
   expect(docs.find((d) => d.id === a.id)?.markdown).not.toBe(a.markdown);
 });
-it('does not overwrite a damaged recovery index and still exposes both raw sources', async () => {
+it('INV-STORE-8 does not overwrite a damaged recovery index and still exposes both raw sources does not overwrite a damaged recovery index and still exposes both raw sources', async () => {
   localStorage.setItem('markflow_docs', 'bad docs');
   localStorage.setItem('markflow_recovery_v1', 'bad backup');
   const repo = new WebDocumentRepository();
@@ -102,7 +102,7 @@ it('does not overwrite a damaged recovery index and still exposes both raw sourc
   expect(entries.some((e) => e.raw === 'bad backup')).toBe(true);
 });
 
-it('rejects stale revisions without poisoning the next valid write', async () => {
+it('INV-STORE-3 rejects stale revisions without poisoning the next valid write rejects stale revisions without poisoning the next valid write', async () => {
   const repo = new WebDocumentRepository(),
     doc = {...createNewDocument('revision'), revision: 3};
   await repo.save(doc);
