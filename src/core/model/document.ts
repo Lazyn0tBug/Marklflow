@@ -93,8 +93,8 @@ export const DEFAULT_THEME: ThemeSpec = {
 
 export const INITIAL_SAMPLE_MARKDOWN = `# 量子退相干与量子计算系统工程报告
 
-> **编制单位**：MarkFlow 量子系统架构组  
-> **文档版本**：v0.9-RC2 (基线稳定版)  
+> **编制单位**：MarkFlow 量子系统架构组
+> **文档版本**：v0.9-RC2 (基线稳定版)
 > **保密级别**：公开技术报告 · 遵守 CC-BY 4.0 协议
 
 ---
