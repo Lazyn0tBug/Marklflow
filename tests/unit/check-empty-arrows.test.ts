@@ -1,5 +1,9 @@
 import {expect, it} from 'vitest';
-import {checkEmptyArrows, isEmptyArrowLine} from '../../scripts/check-empty-arrows';
+import {
+  checkEmptyArrows,
+  findEmptyArrowMarkers,
+  isEmptyArrowLine,
+} from '../../scripts/check-empty-arrows';
 
 /**
  * **空箭头行** ⇒⇒ 这里核的是**规则本身**（喂合成的行）⇒⇒
@@ -34,4 +38,15 @@ it('报出行号与那句话', () => {
   const [failure] = checkEmptyArrows('docs/x.md', '第一行\n⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒**\n第三行');
   expect(failure).toContain('docs/x.md:2');
   expect(failure).toContain('只剩箭头');
+});
+
+it('认得出那个空标记，也认得出只剩它的那一行', () => {
+  // **那个标记不是本文的写法** ⇒ ⇒⇒ 仓库里一个都没有 ⇒
+  const mark = String.fromCharCode(0x21d2, 0x25a1);
+  expect(isEmptyArrowLine(mark)).toBe(true);
+  expect(isEmptyArrowLine('  ' + mark + ' ' + mark)).toBe(true);
+  const [failure] = findEmptyArrowMarkers('docs/x.md', '第一行\n' + mark + ' 第二行');
+  expect(failure).toContain('docs/x.md:2');
+  expect(failure).toContain('空标记');
+  expect(findEmptyArrowMarkers('docs/x.md', '普通的一行')).toEqual([]);
 });

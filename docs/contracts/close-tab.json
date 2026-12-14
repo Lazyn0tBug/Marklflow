@@ -1,7 +1,7 @@
 {
   "version": 1,
   "scope": "关掉一个标签页 ⇒⇒ 问什么、落什么、写不写 ⇒⇒ 一份事实 ⇒⇒",
-  "covers": "只管**关掉那一下** ⇒⇒ 写入那族在 `write-back-status.json` ✓ ⇒⇒ 草稿落盘在 `src/application/drafts/` ✓ ⇒⇒ ⇒④ ⇒⇒ 问句那句话在 `src/application/messages.ts` 的 `CLOSE_TAB_TEXTS` ✓ ⇒⇒ ⇒④ ⇒⇒ **网页端没有可写的目标** ⇒⇒ ⇒④ ⇒⇒ ⇒□ ⇒⇒ ⇒□ ⇒⇒ ⇒□ ⇒⇒ **问的那一路只在桌面端走得到** ⇒⇒ ⇒□ ⇒⇒ ⇒□",
+  "covers": "只管**关掉那一下** ⇒⇒ 写入那族在 `write-back-status.json` ✓ ⇒⇒ 草稿落盘在 `src/application/drafts/` ✓ ⇒⇒ ⇒④ ⇒⇒ 问句那句话在 `src/application/messages.ts` 的 `CLOSE_TAB_TEXTS` ✓ ⇒⇒ ⇒④ ⇒⇒ **网页端没有可写的目标** ⇒⇒ ⇒④ ⇒⇒ **问的那一路只在桌面端走得到** ⇒⇒ ",
   "requirements": [
     {
       "id": "INV-CLOSE-1",

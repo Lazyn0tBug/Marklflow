@@ -10,10 +10,8 @@ import type {WriteBackResult} from '../../src/application/workspace/documentSync
 
 /**
  * 关闭标签页 ✓（设计 M5-8 ✓、§16 ✓）。
- *
  * **它是"一次写"** ✓ ⇒ ⇒ 提示只问**写**那件 ✓ ⇒ ⇒ **放弃 = 不写回直接关** ✓
  * ⇒ ⇒ **标签页不会再被困住** ✓。
- *
  * **出处**：`docs/contracts/close-tab.json` ✓ ⇒⇒ ⇒④
  */
 
@@ -126,7 +124,7 @@ describe('关之前那几步', () => {
 
   it('INV-CLOSE-6 关掉只有一种结果', async () => {
     // **没有「关不掉」的状态** ✓ ⇒ ⇒ 每一条路都得到同一个结果 ✓ ⇒⇒ ⇒④
-    // ⇒⇒ ⇒□ 出现第三种结果 ⇒⇒ 标签页就可能被困住 ✓ ⇒⇒ ⇒□
+    // ⇒⇒ 出现第三种结果 ⇒⇒ 标签页就可能被困住 ✓ ⇒⇒
     const cases = [
       {status: 'none' as const, answer: true},
       {status: 'synced' as const, answer: true},

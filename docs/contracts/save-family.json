@@ -1,7 +1,7 @@
 {
   "version": 1,
   "scope": "写回那一族 ⇒⇒ 写回、写到新目标、另存为 ⇒⇒ 一份事实 ⇒⇒",
-  "covers": "⇒⇒ 只管**存到文件** ⇒⇒ 草稿落盘在 `draft-persist.json` ✓ ⇒⇒ 导出那条路在 `export-artifacts.json` ✓ ⇒⇒ ⇒⇒ ⇒④ ⇒⇒ **这一族要有一个本机文件目标** ⇒⇒ ⇒□ ⇒⇒ ⇒□ 网页端没有 ⇒□ ⇒□ 只在桌面端走得到 ⇒□",
+  "covers": "⇒⇒ 只管**存到文件** ⇒⇒ 草稿落盘在 `draft-persist.json` ✓ ⇒⇒ 导出那条路在 `export-artifacts.json` ✓ ⇒⇒ ⇒④ ⇒⇒ **这一族要有一个本机文件目标** ⇒⇒ 网页端没有 只在桌面端走得到 ",
   "requirements": [
     {
       "id": "INV-SAVE-1",

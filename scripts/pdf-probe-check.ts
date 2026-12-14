@@ -1,14 +1,11 @@
 /**
  * D1b 的机器校验器：从 JSONL 日志核对六条断言。
- *
  * 取信规则（见 docs/design/log-base-plan-2026-11-03.md §5）：
  * - native 侧断言只认 `origin=rust`，web 侧断言只认 `origin=web`；
  * - 跨侧对照只作诊断，不作判据；web 的成功声明不能覆盖 native 的拒绝或缺证；
  * - 日志是如实记录，不是防伪造机制——本校验器不证明事件为真，只核对"记下来的内容"。
- *
  * 证据不足一律记「未能确认」，不自动补齐：缺 run_start、未知 schema、JSON 损坏、
  * 所需事件缺失/重复、关联不匹配，都属此类。
- *
  * 用法：bun scripts/pdf-probe-check.ts <日志文件或目录...> [--run <run_id>] [--json]
  * 退出码：0 全部通过；1 有未通过或有错误级诊断；2 有未能确认。
  */
@@ -98,10 +95,9 @@ export interface CheckReport {
 
 /**
  * **全部断言的编号与标题** ✓ ⇒⇒ **一份名单** ✓ ⇒⇒ ⇒④
- *
  * **为什么它要有人盯着** ⇒⇒ 断言是在别处一条条写的 ⇒⇒ ⇒④
- * ⇒⇒ ⇒□ 两处各写一遍 ⇒⇒ 改了一处就漂 ⇒⇒ ⇒□
- * ⇒⇒ ⇒□ 此前**这份名单没人看** ⇒⇒ 漂了也没人知道 ⇒⇒ ⇒□
+ * ⇒⇒ 两处各写一遍 ⇒⇒ 改了一处就漂 ⇒⇒
+ * ⇒⇒ 此前**这份名单没人看** ⇒⇒ 漂了也没人知道 ⇒⇒
  * ⇒⇒ ⇒④ ⇒⇒ `assertionTitleMismatches` ⇒⇒ 名单与写出来的那份**对账** ✓ ⇒⇒ ⇒④
  */
 const ASSERTION_TITLES: [string, string][] = [
@@ -116,7 +112,6 @@ const ASSERTION_TITLES: [string, string][] = [
 
 /**
  * **名单与写出来的那份对不上** ✓ ⇒⇒ 返回人话版的清单 ✓ ⇒⇒ 空数组表示一致 ✓ ⇒⇒ ⇒④
- *
  * **为什么要有这条** ⇒⇒ 断言的编号与标题**写在那份名单里** ✓ ⇒⇒ ⇒④
  * ⇒⇒ ⇒④ 而断言**在别处一条条写** ⇒⇒ ⇒④ ⇒⇒ 两处会漂 ⇒⇒ ⇒④
  * ⇒⇒ ⇒④ ⇒⇒ **没有这一条 ⇒⇒ 名单就是一张废纸** ⇒⇒ ⇒④
@@ -143,15 +138,12 @@ const MAX_LOG_BYTES = 256 * 1024 * 1024;
 
 /**
  * 原生侧实际守卫过的命令。
- *
  * **这里没有硬编码清单** ✓ —— 那份清单与 Rust 的命令枚举曾同时漏掉同一个命令 ✓，
  * 于是页面回传的事件被整条拒收 ✓，而**两端都没有人看** ✓：
  * 原生那边有守卫记录 ✓，校验器那边却不查这个命令 ✓。
- *
  * 现在从**原生自己的守卫记录**推出来 ✓：**有守卫记录的命令就是受保护的命令** ✓。
  * 于是"页面说了、原生那边没有对应观察"这条诊断对每一个受保护命令都成立 ✓，
  * 不依赖任何一份要人维护的名单 ✓。
- *
  * 页面声明了、原生却从头到尾没见过面的命令不在这个集合里 ✓（如 `get_platform_info` ✓，
  * 它不受来源守卫管 ✓）——那种情况另有诊断管 ✓。
  */
@@ -210,7 +202,6 @@ const text = (value: string | undefined): string => value ?? '';
 
 /**
  * 读一个可能改过名的字段 ✓。
- *
  * **历史验收记录保留当时实际执行的字段名** ✓（见分析与验证规范 ✓），
  * 所以改名之前的证据也得读得出来 ✓——新旧两个名字都认 ✓。
  * 改名窗口过去之后，这里可以收掉旧名字 ✓。
@@ -230,7 +221,6 @@ const number = (value: string | undefined): number | undefined => {
 
 /**
  * 解析一行日志。返回记录或问题。
- *
  * 两种形态都认：JSONL（机器形态）与人读文本。两者由**同一个写出器**从同一批记录
  * 生成，字段与脱敏规则相同；人读形态的值里没有转义，含空格的字段由续写规则还原。
  */
@@ -296,7 +286,6 @@ export function parseJsonLine(
 
 /**
  * 解析一行人读形态：`时间 级别 run_id=… event=… span=… 字段=值…`。
- *
  * span 写作 `name{id=…,parent_id=…}`，无 span 写作 `-`。
  * 值不含转义：含空格的字段按"续写上一个字段"还原（写出器的字段值里目前没有空格，
  * 这条规则只是兜底；值里若含 `=` 则以第一个 `=` 分界）。
@@ -546,7 +535,6 @@ const identityKey = (window: string, webview: string): string => `${window}|${we
 
 /**
  * **有页面侧事件的身份** ✓：只有这些身份上的原生调用才是页面驱动的 ✓。
- *
  * 一个身份**根本没有页面侧事件** ✓ ⇒ 那条原生调用**不经过页面** ✓
  * （生产轮的导出由界面发起 ✓）—— 那不是"页面调了而原生没记" ✓，
  * 而是"这条路径本来就不走页面" ✓ ✓。
@@ -685,14 +673,12 @@ function duplicateDiagnostics(run: RunView): Diagnostic[] {
 
 /**
  * 诊断：同一次页面调用的事件被报了两次。
- *
  * **按 `call_id` + 页面事件名去重** ✓，不看 span ✓ —— 页面侧每个 web 事件各开一个 span ✓
  * （契约写的是"每次调用一个 span" ✓，实现是每事件一个 ✓），
  * 所以同一个 `call_id` 的同名事件落在不同 span 里 ✓，
  * **上面那条"同一 span 内重复"抓不到它** ✓。交付宿主上就漏过一次 ✓：
  * 同一份 `call_finished` 被提交了两遍 ✓，日志里长得不一样 ✓（时间戳与 span id 不同 ✓），
  * 而契约说的是"同一事件不得重复输出" ✓。
- *
  * 一次调用有 `call_started` 与 `call_finished` ✓ —— 事件名不同 ✓，不算重复 ✓。
  */
 function duplicateWebEventDiagnostics(run: RunView): Diagnostic[] {
@@ -789,7 +775,6 @@ function unfinishedCallDiagnostics(run: RunView): Diagnostic[] {
 
 /**
  * 诊断：command span 的完整性——每个受保护命令的 span 都该有 operation_result 与 elapsed_ms。
- *
  * **不再按命令名过滤** ✓：command span 只有走守卫的命令才会有 ✓，
  * 所以"每个 command span 都得完整"就是契约那句话本身 ✓（§5.1 ✓）。
  */
@@ -1040,7 +1025,6 @@ function healthDiagnostics(run: RunView): Diagnostic[] {
 
 /**
  * 查询串里的凭据参数名：出现凭据词就算泄露。
- *
  * 参数名**含**凭据词即算，不要求恰好是 key：交付宿主上的一次运行把
  * `readKey=` 与 `writeKey=` 原样写进了日志，而只匹配 `?key=` 的规则漏了它。
  */
@@ -1627,7 +1611,7 @@ export function renderReport(report: CheckReport): string {
   if (report.files.length === 0) lines.push('（无）');
   for (const file of report.files) {
     lines.push(
-      `${file.path}\n  sha256=${file.sha256} bytes=${file.bytes} 记录=${file.records} 形态=${file.format === 'jsonl' ? 'JSONL' : '人读文本'}`,
+      `${file.path}\n sha256=${file.sha256} bytes=${file.bytes} 记录=${file.records} 形态=${file.format === 'jsonl' ? 'JSONL' : '人读文本'}`,
     );
   }
   lines.push('== 运行 ==');
@@ -1637,15 +1621,15 @@ export function renderReport(report: CheckReport): string {
       `run_id=${run.run_id} feature=${run.feature} 记录=${run.records}${env ? ` 环境=${env}` : ''}`,
     );
     if (run.guarded_commands?.length) {
-      lines.push(`  受保护命令（由原生守卫记录推出）：${run.guarded_commands.join('、')}`);
+      lines.push(` 受保护命令（由原生守卫记录推出）：${run.guarded_commands.join('、')}`);
     }
   }
   lines.push('== 断言 ==');
   for (const item of report.assertions) {
     lines.push(`${item.id} ${item.title}：${VERDICT_TEXT[item.verdict]}`);
-    for (const basis of item.basis) lines.push(`  依据：${basis}`);
-    for (const issue of item.issues) lines.push(`  问题：${issue}`);
-    if (item.manual) lines.push(`  人工项：${item.manual}`);
+    for (const basis of item.basis) lines.push(` 依据：${basis}`);
+    for (const issue of item.issues) lines.push(` 问题：${issue}`);
+    if (item.manual) lines.push(` 人工项：${item.manual}`);
   }
   const errors = report.diagnostics.filter((item) => item.severity === 'error');
   const warnings = report.diagnostics.filter((item) => item.severity === 'warning');
