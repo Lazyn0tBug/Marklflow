@@ -1,4 +1,4 @@
-import contract from '../../../docs/contracts/file-read.json';
+import contract from '../../../docs/contracts/file-read.json' with {type: 'json'};
 
 /**
  * 应用自己知道的上限 ✓（§8.5 ✓）。

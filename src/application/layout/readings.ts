@@ -18,7 +18,7 @@
  * CSS Inline Layout 4（`text-box`）⇒⇒⇒④
  */
 import type {PaneGeometry} from '../../core/model/paneSplit';
-import contract from '../../../docs/contracts/layout-readings.json';
+import contract from '../../../docs/contracts/layout-readings.json' with {type: 'json'};
 
 /**
  * **编辑器的一次读数**（第 1 条）⇒⇒ 视口顶所落的源行、在该行行盒内的偏移、视口中心所落的源行 ⇒⇒⇒④

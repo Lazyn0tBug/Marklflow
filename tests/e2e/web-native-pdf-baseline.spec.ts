@@ -57,7 +57,8 @@ for (const environment of ['development', 'built', 'http'] as const)
         laterSourcePresent: false,
         busy: false,
         saveObservedByApplication: false,
-        result: {status: 'completed', revision: 1},
+        // **Web 根交出去了 ⇒⇒ 结果未知** ⇒⇒ 那不是 completed ⇒⇒ ⇒④
+        result: {status: 'handed-off', revision: 1},
       });
       await info.attach('handoff-observation.json', {body: raw, contentType: 'application/json'});
       const frame = page.locator('iframe[data-pdf-print-host]');
@@ -264,7 +265,8 @@ test('page departure after native handoff removes the delivery frame without cla
   const report: unknown = JSON.parse((await page.locator('[data-state]').textContent()) || '{}');
   expect(report).toMatchObject({
     saveObservedByApplication: false,
-    result: {status: 'completed'},
+    // **Web 根交出去了 ⇒⇒ 结果未知** ⇒⇒ 那不是 completed ⇒⇒ ⇒④
+    result: {status: 'handed-off'},
     pagehideObserved: true,
     remainingFrames: 0,
   });

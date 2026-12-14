@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import proposed from '../../../docs/contracts/architecture-dual-worker-budget.json';
+import proposed from '../../../docs/contracts/architecture-dual-worker-budget.json' with {type: 'json'};
 import {taskBudget} from './budget';
 export const dualWorkerPolicySchema = z
   .object({

@@ -1,4 +1,4 @@
-import frozen from '../../../docs/contracts/architecture-runtime-budget.json';
+import frozen from '../../../docs/contracts/architecture-runtime-budget.json' with {type: 'json'};
 import type {TaskKind} from './contracts';
 /** Frozen A0 policy is shared, not a second hand-maintained set of values. */
 function freeze<T extends object>(value: T): Readonly<T> {

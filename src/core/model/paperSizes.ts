@@ -1,4 +1,4 @@
-import contract from '../../../docs/contracts/paper-sizes.json';
+import contract from '../../../docs/contracts/paper-sizes.json' with {type: 'json'};
 
 /**
  * 纸张尺寸 ✓：**封闭词表** ✓ ⇒⇒ 每种纸的物理尺寸只在这里定义一次 ✓。
