@@ -68,7 +68,7 @@ function setup() {
   };
 }
 
-it('排一次：到点才落，没到点不落', () => {
+it('INV-DRAFT-1 排一次：到点才落，没到点不落', () => {
   const {clock, persisted, drafts} = setup();
   drafts.queue(doc('a'));
   expect(persisted).toEqual([]);
@@ -78,7 +78,7 @@ it('排一次：到点才落，没到点不落', () => {
   expect(drafts.hasPending()).toBe(false);
 });
 
-it('重排即重置计时：只落一次，落的是最后那一份', () => {
+it('INV-DRAFT-2/INV-DRAFT-3 重排即重置计时：只落一次，落的是最后那一份', () => {
   const {clock, persisted, drafts} = setup();
   drafts.queue(doc('a', 1));
   drafts.queue(doc('a', 2));
@@ -88,7 +88,7 @@ it('重排即重置计时：只落一次，落的是最后那一份', () => {
   expect(persisted).toEqual(['a@2']);
 });
 
-it('flush：立刻落，去抖那一次之后不再落', async () => {
+it('INV-DRAFT-4 flush：立刻落，去抖那一次之后不再落', async () => {
   const {clock, persisted, drafts} = setup();
   drafts.queue(doc('a', 1));
   await drafts.flush(doc('a', 3));
@@ -98,7 +98,7 @@ it('flush：立刻落，去抖那一次之后不再落', async () => {
   expect(persisted).toEqual(['a@3']);
 });
 
-it('drop：撤掉待落的那条，不落', () => {
+it('INV-DRAFT-5 drop：撤掉待落的那条，不落', () => {
   const {clock, persisted, drafts} = setup();
   drafts.queue(doc('a'));
   drafts.drop('a');
@@ -110,7 +110,7 @@ it('drop：撤掉待落的那条，不落', () => {
   expect(drafts.hasPending()).toBe(false);
 });
 
-it('hasPending ＋ 订阅：排上、落掉、撤掉都通知', () => {
+it('INV-DRAFT-8 hasPending ＋ 订阅：排上、落掉、撤掉都通知', () => {
   const {clock, drafts} = setup();
   const seen: number[] = [];
   drafts.subscribe(() => seen.push(seen.length));
@@ -125,7 +125,7 @@ it('hasPending ＋ 订阅：排上、落掉、撤掉都通知', () => {
   expect(seen.length).toBe(4);
 });
 
-it('落盘失败：状态照样一致，那一份不丢（在会话里）', () => {
+it('INV-DRAFT-6 落盘失败：状态照样一致，那一份不丢（在会话里）', () => {
   const {clock, drafts, failWith} = setup();
   failWith(new Error('存不住'));
   drafts.queue(doc('a'));
@@ -134,7 +134,7 @@ it('落盘失败：状态照样一致，那一份不丢（在会话里）', () =
   expect(drafts.hasPending()).toBe(false);
 });
 
-it('dispose：收摊时撤掉还没落的那几条', () => {
+it('INV-DRAFT-7 dispose：收摊时撤掉还没落的那几条', () => {
   const {clock, persisted, drafts} = setup();
   drafts.queue(doc('a'));
   drafts.queue(doc('b'));

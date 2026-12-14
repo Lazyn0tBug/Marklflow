@@ -342,7 +342,7 @@ test('INV-CLOSE-2/INV-CLOSE-3 closing a tab asks only about the write, and a tab
   await expect(tab(page, 'UNSAVED')).toHaveCount(0);
 });
 
-test('INV-CLOSE-1/INV-CLOSE-5 a failed draft save while closing is reported but does not trap the tab', async ({
+test('INV-CLOSE-1/INV-CLOSE-5/INV-DRAFT-6 a failed draft save while closing is reported but does not trap the tab', async ({
   page,
 }) => {
   await boot(page);
