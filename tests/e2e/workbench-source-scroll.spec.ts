@@ -324,7 +324,7 @@ test('the outline follows the editor viewport centre, not its top', async ({page
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 5 /);
 });
 
-test("keeps the app's placement when the editor geometry changes in the same frame", async ({
+test("INV-PREVIEW-1 keeps the app's placement when the editor geometry changes in the same frame", async ({
   page,
   pageErrors,
   consoleErrors,
@@ -365,7 +365,7 @@ test("keeps the app's placement when the editor geometry changes in the same fra
   await expect.poll(async () => Math.abs((await editorLine(page)) - line)).toBeLessThan(1.1);
 });
 
-test("does not overwrite the user's preview scroll with the editor's own placement", async ({
+test("INV-PREVIEW-5 does not overwrite the user's preview scroll with the editor's own placement", async ({
   page,
 }) => {
   await boot(page);
@@ -393,7 +393,7 @@ test("does not overwrite the user's preview scroll with the editor's own placeme
   await expect.poll(async () => Math.abs((await editorLine(page)) - line)).toBeLessThan(1.1);
 });
 
-test('does not sync the position while the content is not synced, and aligns on the current state', async ({
+test('INV-PREVIEW-2 does not sync the position while the content is not synced, and aligns on the current state', async ({
   page,
 }) => {
   await boot(page);
@@ -432,7 +432,7 @@ test('does not sync the position while the content is not synced, and aligns on 
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
 });
 
-test('keeps the last viewable frame while the preview re-renders', async ({page}) => {
+test('INV-PREVIEW-7 keeps the last viewable frame while the preview re-renders', async ({page}) => {
   await boot(page);
   // **把预览的渲染按住** ✓ ⇒⇒ 预览停在"更新中" ✓ ⇒⇒ ⇒④
   await page.evaluate(() => {

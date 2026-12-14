@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "scope": "预览放在哪 ⇒⇒ 放不放、谁来放、读者滚了算谁的 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "只管**位置** ⇒⇒ 渲染与分页在 `paginated-pages.json` ✓ ⇒⇒ 同步滚动在 `layout-readings.json` ✓ ⇒⇒ ⇒④",
+  "requirements": [
+    {
+      "id": "INV-PREVIEW-1",
+      "text": "**排版变了 ⇒⇒ 按事实给的那一行放回** ⇒⇒ 预览自己放自己 ✓ ⇒⇒ ⇒④",
+      "checkedBy": [
+        "tests/unit/preview-restoration.test.ts",
+        "tests/e2e/workbench-source-scroll.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-PREVIEW-2",
+      "text": "**事实给不出那一行 ⇒⇒ 不放** ⇒⇒ 同步关着时预览待在自己的地方 ✓ ⇒⇒ ⇒④",
+      "checkedBy": [
+        "tests/unit/preview-restoration.test.ts",
+        "tests/e2e/workbench-source-scroll.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-PREVIEW-3",
+      "text": "**内容变了 ⇒⇒ 不放** ⇒⇒ 那一行已经不是那一行 ⇒⇒ 由事实重新对齐 ✓ ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/preview-restoration.test.ts"]
+    },
+    {
+      "id": "INV-PREVIEW-4",
+      "text": "**产物还没到（内容身份为空）⇒⇒ 那不是内容变了** ⇒⇒ 放得回去 ✓ ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/preview-restoration.test.ts"]
+    },
+    {
+      "id": "INV-PREVIEW-5",
+      "text": "**读者动了视口 ⇒⇒ 收手** ⇒⇒ 不跟他抢 ✓ ⇒⇒ ⇒④",
+      "checkedBy": [
+        "tests/unit/preview-restoration.test.ts",
+        "tests/e2e/workbench-source-scroll.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-PREVIEW-6",
+      "text": "**浏览器锚定的补偿 ⇒⇒ 不算读者动** ⇒⇒ 与内容同向且不超过它 ✓ ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/preview-restoration.test.ts"]
+    },
+    {
+      "id": "INV-PREVIEW-7",
+      "text": "**漂了 ⇒⇒ 再放一次** ⇒⇒ ⇒④",
+      "checkedBy": [
+        "tests/unit/preview-restoration.test.ts",
+        "tests/e2e/workbench-source-scroll.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-PREVIEW-8",
+      "text": "**没放过 ⇒⇒ 不再核对** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/preview-restoration.test.ts"]
+    }
+  ]
+}

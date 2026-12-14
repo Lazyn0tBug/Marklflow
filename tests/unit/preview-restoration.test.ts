@@ -10,7 +10,7 @@ import {
  *
  * **它只决定"要不要放回去"** ⇒⇒ 位置由事实给 ⇒⇒ ⇒④
  */
-it('排版变了：按事实给的那一行放回去', () => {
+it('INV-PREVIEW-1 排版变了：按事实给的那一行放回去', () => {
   const restoration = createPreviewRestoration();
   const placed: number[] = [];
   const restored = restoration.restore(
@@ -25,7 +25,7 @@ it('排版变了：按事实给的那一行放回去', () => {
   expect(placed).toEqual([201]);
 });
 
-it('事实给不出那一行（同步关着）：不放，预览待在自己的地方', () => {
+it('INV-PREVIEW-2 事实给不出那一行（同步关着）：不放，预览待在自己的地方', () => {
   const restoration = createPreviewRestoration();
   const placed: number[] = [];
   const restored = restoration.restore(
@@ -40,7 +40,7 @@ it('事实给不出那一行（同步关着）：不放，预览待在自己的�
   expect(placed).toEqual([]);
 });
 
-it('内容变了：那一行已经不是那一行，不放；由事实重新对齐', () => {
+it('INV-PREVIEW-3 内容变了：那一行已经不是那一行，不放；由事实重新对齐', () => {
   const restoration = createPreviewRestoration();
   const placed: number[] = [];
   const place = (line: number) => {
@@ -57,7 +57,7 @@ it('内容变了：那一行已经不是那一行，不放；由事实重新对�
   expect(placed).toEqual([201, 210]);
 });
 
-it('产物还没到（内容身份为空）：那不是内容变了，放得回去', () => {
+it('INV-PREVIEW-4 产物还没到（内容身份为空）：那不是内容变了，放得回去', () => {
   const restoration = createPreviewRestoration();
   const placed: number[] = [];
   const place = (line: number) => {
@@ -82,13 +82,13 @@ it('没动：继续看', () => {
   expect(verifier.verify({scrollTop: 5390.3, blockTop: 5390.2})).toBe('hold');
 });
 
-it('内容动了而视口没动：再放一次', () => {
+it('INV-PREVIEW-7 内容动了而视口没动：再放一次', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
   expect(verifier.verify({scrollTop: 5390, blockTop: 5384})).toBe('replace');
 });
 
-it('别人动了视口（读者滚了、应用放了）：收手，不跟他抢', () => {
+it('INV-PREVIEW-5 别人动了视口（读者滚了、应用放了）：收手，不跟他抢', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
   expect(verifier.verify({scrollTop: 5600, blockTop: 5390})).toBe('stop');
@@ -103,14 +103,14 @@ it('别人动了视口（读者滚了、应用放了）：收手，不跟他抢'
  * ⇒⇒ ⇒⇒ **⇒⇒ 把它当成"别人动了视口" ⇒⇒ 那个差值就永久停着** ⇒⇒ ⇒④
  * ⇒⇒ ⇒⇒ **⇒⇒ ⇒⇒ 那正是 CI-26 的机制** ⇒⇒ ⇒④
  */
-it('浏览器锚定补满了：差是零，继续看', () => {
+it('INV-PREVIEW-6 浏览器锚定补满了：差是零，继续看', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
   /** **内容挪了 16、视口也补了 16** ⇒⇒ 差是零 ⇒⇒ ⇒④ */
   expect(verifier.verify({scrollTop: 5406, blockTop: 5406})).toBe('hold');
 });
 
-it('浏览器锚定只补了一半：差还在，再放一次', () => {
+it('INV-PREVIEW-6/INV-PREVIEW-7 浏览器锚定只补了一半：差还在，再放一次', () => {
   const verifier = createPreviewVerifier();
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
   /** **内容挪了 22、视口只补了 16** ⇒⇒ 差 6 ⇒⇒ ⇒④ */
@@ -126,7 +126,7 @@ it('锚定补满之后读者又滚了：仍然是读者优先', () => {
   expect(verifier.verify({scrollTop: 5401, blockTop: 5406})).toBe('stop');
 });
 
-it('没放过、收手之后：不再核对', () => {
+it('INV-PREVIEW-8 没放过、收手之后：不再核对', () => {
   const verifier = createPreviewVerifier();
   expect(verifier.verify({scrollTop: 0, blockTop: 0})).toBe('stop');
   verifier.record({scrollTop: 5390, blockLine: 201, blockTop: 5390});
