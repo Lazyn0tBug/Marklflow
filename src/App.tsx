@@ -30,8 +30,9 @@ import {useDemoMessages} from './components/message/useDemoMessages';
 import {MessageCard, MessageViewport} from './presentation/messages';
 import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
-import {CONFIRM_TEXTS, messageText} from './application/messages';
+import {CONFIRM_TEXTS, LOG_DIRECTORY_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from './core/platform/failures';
+import {logDirectory} from './core/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
 import {DocumentRecord, IMAGE_QUALITY_DEFAULT, deriveDocumentTitle} from './core/model/document';
@@ -111,6 +112,7 @@ import {createCommands, importBusy as isImportBusy} from './application/commands
 import {createFlowRunner} from './application/flows/flowRunner';
 import {createFlowEntry, type FlowDialogRequest} from './application/flows/flowEntry';
 import {createImportServices} from './application/workspace/importServices';
+import {openLogDirectory} from './application/workspace/logDirectoryEntry';
 import {layoutView} from './application/workbench/layout';
 import {startWorkbench} from './application/workbench/startup';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
@@ -1153,6 +1155,35 @@ export default function App() {
     </div>
   );
 
+  /**
+   * **点那个日志入口** ✓ ⇒⇒ 规则在应用层 ✓ ⇒⇒ 这里只把结果说给用户 ✓ ⇒⇒⇒④
+   *
+   * **打开了就把路径答给他** ✓ ⇒⇒ 路径只在这儿露 ✓ ⇒⇒ 不进日志 ✓ ⇒⇒⇒④
+   * **打不开就报失败** ✓ ⇒⇒ 不假装打开 ✓ ⇒⇒ 失败也有去处 ✓ ⇒⇒⇒④
+   */
+  const openLogs = async () => {
+    const outcome = await openLogDirectory(logDirectory);
+    if (outcome.kind === 'opened') {
+      noticeStore.push({tone: 'info', message: LOG_DIRECTORY_TEXTS.opened(outcome.directory)});
+      return;
+    }
+    if (outcome.kind === 'unavailable') {
+      noticeStore.push({tone: 'warning', message: LOG_DIRECTORY_TEXTS.unavailable});
+      return;
+    }
+    const diagnosticId = await reportFailure({
+      category: 'native-internal-failed',
+      detail: String(outcome.cause),
+      cause: outcome.cause,
+    });
+    noticeStore.push({
+      tone: 'error',
+      message: LOG_DIRECTORY_TEXTS.failed,
+      category: 'native-internal-failed',
+      diagnosticId,
+    });
+  };
+
   const statusBar = (
     <StatusBar
       charCount={derived.stats.characters}
@@ -1163,6 +1194,8 @@ export default function App() {
       isDirty={isDirty}
       syncStatus={syncStatus}
       onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
+      // **那个入口只在桌面壳出现** ✓ ⇒⇒ 浏览器里那个壳没有目录 ✓ ⇒⇒ 不给一个点了没用的按钮 ✓ ⇒⇒⇒④
+      onOpenLogs={desktop ? () => void openLogs() : undefined}
     />
   );
 

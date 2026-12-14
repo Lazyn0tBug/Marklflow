@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scope": "日志目录 ⇒⇒ 那个入口点了会发生什么 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "⇒⇒ 只管**那个入口** ⇒⇒ 日志怎么写、写在哪儿是原生侧的事 ⇒⇒⇒④",
+  "requirements": [
+    {
+      "id": "INV-LOGDIR-1",
+      "text": "**那个入口只在桌面壳出现** ⇒⇒ 浏览器那个壳没有那个目录 ⇒⇒ 不给一个点了没用的按钮 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/e2e/log-directory-entry.spec.ts"]
+    },
+    {
+      "id": "INV-LOGDIR-2",
+      "text": "**打开了就把路径答给用户** ⇒⇒ 他知道去哪儿找 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/log-directory-entry.test.ts"]
+    },
+    {
+      "id": "INV-LOGDIR-3",
+      "text": "**这个壳没有就说没有** ⇒⇒ 与打不开分得开 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/log-directory-entry.test.ts"]
+    },
+    {
+      "id": "INV-LOGDIR-4",
+      "text": "**打不开就报失败** ⇒⇒ 不假装打开 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/log-directory-entry.test.ts"]
+    },
+    {
+      "id": "INV-LOGDIR-5",
+      "text": "**失败那一条不带目录** ⇒⇒ 路径只露在界面上 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/log-directory-entry.test.ts"]
+    }
+  ]
+}
