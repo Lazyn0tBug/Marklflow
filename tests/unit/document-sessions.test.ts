@@ -26,7 +26,7 @@ describe('document sessions', () => {
       position: {previewScrollTop: 80, selectionEnd: 4},
     });
   });
-  it('isolates content, options, undo/redo and positions across activation', () => {
+  it('INV-SESSION-1 isolates content, options, undo/redo and positions across activation', () => {
     const s = new DocumentSessions(),
       a = doc('A'),
       b = doc('B');
@@ -87,7 +87,7 @@ describe('document sessions', () => {
     s.close('C');
     expect(s.documentIds).toEqual([]);
   });
-  it('owns inputs and snapshots and rejects invalid updates atomically', () => {
+  it('INV-SESSION-4 owns inputs and snapshots and rejects invalid updates atomically', () => {
     const s = new DocumentSessions(),
       a = doc('A');
     s.open(a);
@@ -113,7 +113,7 @@ describe('document sessions', () => {
     expect(() => s.activate('missing')).toThrow();
     expect(s.activeDocumentId).toBe('A');
   });
-  it('clears redo after editing and keeps revisions monotonic with bounded history', () => {
+  it('INV-SESSION-2/INV-SESSION-3 clears redo after editing and keeps revisions monotonic with bounded history', () => {
     const s = new DocumentSessions(),
       a = doc('A');
     s.open(a);
@@ -127,7 +127,7 @@ describe('document sessions', () => {
     expect(s.redo('A')).toBe(false);
     expect(s.read('A').dirty).toBe(true);
   });
-  it('validates positions, clamps selection after shorter edits and limits open documents', () => {
+  it('INV-SESSION-5 validates positions, clamps selection after shorter edits and limits open documents', () => {
     const s = new DocumentSessions();
     s.open(doc('A'));
     s.setPosition('A', {

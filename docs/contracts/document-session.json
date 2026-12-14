@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scope": "会话 ⇒⇒ 每个文档一份 ⇒⇒ 内容、选项、撤销栈、位置 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "⇒⇒ 只管**会话这一层** ⇒⇒ 落盘在 `draft-persist.json` ✓ ⇒⇒ 写回在 `write-back-status.json` ✓ ⇒⇒ ⇒④",
+  "requirements": [
+    {
+      "id": "INV-SESSION-1",
+      "text": "**每个文档一份会话** ⇒⇒ 内容、选项、撤销栈、位置都不串 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-sessions.test.ts", "tests/e2e/review-workbench.spec.ts"]
+    },
+    {
+      "id": "INV-SESSION-2",
+      "text": "**编辑之后 redo 清空** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-sessions.test.ts"]
+    },
+    {
+      "id": "INV-SESSION-3",
+      "text": "**修订号单调** ⇒⇒ 历史有上限 ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-sessions.test.ts"]
+    },
+    {
+      "id": "INV-SESSION-4",
+      "text": "**输入与快照归会话所有** ⇒⇒ 不合法的更新**整条拒收** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-sessions.test.ts"]
+    },
+    {
+      "id": "INV-SESSION-5",
+      "text": "**编辑之后选区被夹到新长度** ⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/document-sessions.test.ts"]
+    }
+  ]
+}

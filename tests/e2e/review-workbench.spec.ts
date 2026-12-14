@@ -73,7 +73,7 @@ test('opens hidden width settings as a real dialog and closes with Escape', asyn
   await expect(page.locator('.mf-document-shell')).toHaveCSS('max-width', '800px');
   await expect(page.getByRole('button', {name: '设置', exact: true})).toBeFocused();
 });
-test('saves undo and redo revisions and restores the selected document math preference', async ({
+test('INV-SESSION-1 saves undo and redo revisions and restores the selected document math preference', async ({
   page,
 }) => {
   await page.goto('/');
