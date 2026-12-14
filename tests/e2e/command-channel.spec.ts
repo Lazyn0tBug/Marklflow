@@ -20,7 +20,7 @@ async function ready(page: Page): Promise<void> {
   });
 }
 
-test('撞上了的命令：被丢掉的那一条弹窗告诉用户', async ({page}) => {
+test('INV-BOX-2/INV-BOX-8 撞上了的命令：被丢掉的那一条弹窗告诉用户', async ({page}) => {
   await page.goto('/');
   await ready(page);
   /**
@@ -59,7 +59,7 @@ test('撞上了的命令：被丢掉的那一条弹窗告诉用户', async ({pag
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('导入在飞时关标签：那条命令进盒子，导入完了才关掉', async ({page}) => {
+test('INV-BOX-1 导入在飞时关标签：那条命令进盒子，导入完了才关掉', async ({page}) => {
   /**
    * **拖住文件读** ⇒⇒ 导入在飞 ⇒⇒⇒④
    *
@@ -90,7 +90,7 @@ test('导入在飞时关标签：那条命令进盒子，导入完了才关掉',
   await expect(page.getByRole('tab', {name: title, exact: true})).toHaveCount(0, {timeout: 15000});
 });
 
-test('连按两次新建：两份都在，第二条没有被合并掉', async ({page}) => {
+test('INV-BOX-3 连按两次新建：两份都在，第二条没有被合并掉', async ({page}) => {
   await page.goto('/');
   await ready(page);
   const before = await page.getByRole('tab').count();

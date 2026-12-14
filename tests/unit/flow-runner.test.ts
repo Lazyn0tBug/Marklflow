@@ -81,7 +81,7 @@ function flow(
   return {name, target, run: body};
 }
 
-it('同一时刻一条：盒子里的那条等第一条走完才跑', async () => {
+it('INV-BOX-1 同一时刻一条：盒子里的那条等第一条走完才跑', async () => {
   const dialog = fakeDialog();
   const {clock} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock});
@@ -113,7 +113,7 @@ it('同一时刻一条：盒子里的那条等第一条走完才跑', async () =
   expect(runner.state()).toEqual({current: undefined, waiting: undefined});
 });
 
-it('盒子满了：新来的那一条被丢弃，盒子里的那条不动', async () => {
+it('INV-BOX-2 盒子满了：新来的那一条被丢弃，盒子里的那条不动', async () => {
   const dialog = fakeDialog();
   const {clock} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock});
@@ -144,7 +144,7 @@ it('盒子满了：新来的那一条被丢弃，盒子里的那条不动', asyn
   expect(started).toEqual(['导入', '另存为']);
 });
 
-it('盒子里等超时的：丢弃', async () => {
+it('INV-BOX-4 盒子里等超时的：丢弃', async () => {
   const dialog = fakeDialog();
   const {clock, advance} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock, waitLimitMs: 10000});
@@ -211,7 +211,7 @@ it('前面那条在问用户 ⇒⇒ 盒子里那一条的等待暂停 ⇒⇒ 问
   expect(started).toEqual(['导入', '另存为']);
 });
 
-it('一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条的等待不该续上', async () => {
+it('INV-BOX-5 一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条的等待不该续上', async () => {
   const {clock, advance} = fakeClock();
   /** **能问两次的对话框** ⇒⇒ 两次各一次 ⇒⇒⇒④ */
   const asked: string[] = [];
@@ -262,7 +262,7 @@ it('一条流程问两次 ⇒⇒ 用户还在想第二问 ⇒⇒ 后面那一条
   expect(started).toEqual(['导入', '另存为']);
 });
 
-it('问完了、前面那条还在跑 ⇒⇒ 后面那一条的等待续上 ⇒⇒ 到点仍会超时', async () => {
+it('INV-BOX-4/INV-BOX-5 问完了、前面那条还在跑 ⇒⇒ 后面那一条的等待续上 ⇒⇒ 到点仍会超时', async () => {
   const dialog = fakeDialog();
   const {clock, advance} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock, waitLimitMs: 10000});
@@ -312,7 +312,7 @@ it('轮到它的时候计时器已清 ⇒⇒ 假时钟里不留挂着的定时�
   expect(runner.state().current).toBeUndefined();
 });
 
-it('流程里再进通道：抛错', async () => {
+it('INV-BOX-7 流程里再进通道：抛错', async () => {
   const dialog = fakeDialog();
   const {clock} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock});
@@ -329,7 +329,7 @@ it('流程里再进通道：抛错', async () => {
   expect(thrown).toBeInstanceOf(FlowReentryError);
 });
 
-it('同名同目标：合并成一条，不入盒', async () => {
+it('INV-BOX-3 同名同目标：合并成一条，不入盒', async () => {
   const dialog = fakeDialog();
   const {clock} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock});
@@ -371,7 +371,7 @@ it('同名同目标：合并成一条，不入盒', async () => {
   expect(started).toEqual(['关闭:1', '关闭:3']);
 });
 
-it('盒子里那一条同名同目标：合并，不占位', async () => {
+it('INV-BOX-3 盒子里那一条同名同目标：合并，不占位', async () => {
   const dialog = fakeDialog();
   const {clock} = fakeClock();
   const runner = createFlowRunner(dialog.ports, {clock});
@@ -405,7 +405,7 @@ it('盒子里那一条同名同目标：合并，不占位', async () => {
   await running;
 });
 
-it('执行超上限：只记诊断，不中止', async () => {
+it('INV-BOX-6 执行超上限：只记诊断，不中止', async () => {
   const dialog = fakeDialog();
   const {clock, advance} = fakeClock();
   const diagnostics: FlowDiagnostic[] = [];
@@ -424,7 +424,7 @@ it('执行超上限：只记诊断，不中止', async () => {
   expect(diagnostics[0]?.reason).toBe('executionLimit');
 });
 
-it('等对话框的时间不算在执行上限里', async () => {
+it('INV-BOX-5/INV-BOX-6 等对话框的时间不算在执行上限里', async () => {
   const dialog = fakeDialog();
   const {clock, advance} = fakeClock();
   const diagnostics: FlowDiagnostic[] = [];

@@ -13,7 +13,9 @@ import {test, expect} from './fixtures';
  */
 const url = 'http://127.0.0.1:4175/tests/fixtures/flows/command-box.html';
 
-test('等太久：弹窗问一次「再等一次」，选了它那一条还在，前一条走完后它才跑', async ({page}) => {
+test('INV-BOX-4/INV-BOX-5 等太久：弹窗问一次「再等一次」，选了它那一条还在，前一条走完后它才跑', async ({
+  page,
+}) => {
   await page.goto(url);
   // **长流程占着盒子** ⇒⇒⇒④
   await page.getByRole('button', {name: '长流程', exact: true}).click();
@@ -47,7 +49,7 @@ test('等太久：弹窗问一次「再等一次」，选了它那一条还在�
   await expect(page.locator('[data-ran]')).toHaveText('长流程,第二条');
 });
 
-test('等太久：选「算了」就不等了，那一条没有跑', async ({page}) => {
+test('INV-BOX-4 等太久：选「算了」就不等了，那一条没有跑', async ({page}) => {
   await page.goto(url);
   await page.getByRole('button', {name: '长流程', exact: true}).click();
   await page.getByRole('button', {name: '第二条', exact: true}).click();

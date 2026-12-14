@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "scope": "命令盒 ⇒⇒ 长度为一的队列 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "⇒⇒ 只管**盒子** ⇒⇒ 写回那族在 `write-back-status.json` ✓ ⇒⇒ 导入在 `source-import.json` ✓ ⇒⇒⇒⇒ ⇒④ ⇒⇒ **一条流程跑完后，盒子里的那条才跑** ⇒⇒⇒⇒ ⇒④",
+  "requirements": [
+    {
+      "id": "INV-BOX-1",
+      "text": "**同一时刻一条** ⇒⇒ 一条执行 ＋ 至多一条在盒子里等 ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/flow-runner.test.ts", "tests/e2e/command-channel.spec.ts"]
+    },
+    {
+      "id": "INV-BOX-2",
+      "text": "**盒子满了 ⇒⇒ 新来的那一条被丢弃** ⇒⇒ 盒子里的那条不动 ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/flow-runner.test.ts", "tests/e2e/command-channel.spec.ts"]
+    },
+    {
+      "id": "INV-BOX-3",
+      "text": "**同名同目标 ⇒⇒ 合并成一条** ⇒⇒ 不入盒、不占位 ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/flow-runner.test.ts", "tests/e2e/command-channel.spec.ts"]
+    },
+    {
+      "id": "INV-BOX-4",
+      "text": "**盒子里那一条有时限** ⇒⇒ 到点丢弃 ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/flow-runner.test.ts", "tests/e2e/command-box-timeout.spec.ts"]
+    },
+    {
+      "id": "INV-BOX-5",
+      "text": "**等对话框的时间不算在时限里** ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/flow-runner.test.ts", "tests/e2e/command-box-timeout.spec.ts"]
+    },
+    {
+      "id": "INV-BOX-6",
+      "text": "**执行超上限 ⇒⇒ 只记诊断、不中止** ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/flow-runner.test.ts"]
+    },
+    {
+      "id": "INV-BOX-7",
+      "text": "**流程里再进 ⇒⇒ 抛错** ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/unit/flow-runner.test.ts"]
+    },
+    {
+      "id": "INV-BOX-8",
+      "text": "**被丢掉的那一条要告诉用户** ⇒⇒⇒⇒ ⇒④",
+      "checkedBy": ["tests/e2e/command-channel.spec.ts"]
+    }
+  ]
+}
