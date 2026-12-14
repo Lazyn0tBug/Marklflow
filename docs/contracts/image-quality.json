@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scope": "图片质量 ⇒⇒ 拖一下滑块会发生什么 ⇒⇒ 一份事实 ⇒⇒",
+  "covers": "⇒⇒ 只管**质量这一个选项** ⇒⇒ 文档选项那族在 `document-options` 之前那几份契约里 ⇒⇒⇒④",
+  "requirements": [
+    {
+      "id": "INV-QUALITY-1",
+      "text": "**质量夹在 0..100 并取整** ⇒⇒ 界面给什么都要夹 ⇒⇒⇒④",
+      "checkedBy": ["tests/unit/document-options.test.ts"]
+    },
+    {
+      "id": "INV-QUALITY-2",
+      "text": "**滑块拖动时只改草稿，不进文档** ⇒⇒ 拖一次经过的那些中间值一个都不写进文档 ⇒⇒⇒④",
+      "checkedBy": ["tests/e2e/image-export.spec.ts"]
+    },
+    {
+      "id": "INV-QUALITY-3",
+      "text": "**一次手势提交一次** ⇒⇒ 拖一次算一次 ⇒⇒ 按一次键算一次 ⇒⇒⇒④",
+      "checkedBy": ["tests/e2e/image-export.spec.ts"]
+    },
+    {
+      "id": "INV-QUALITY-4",
+      "text": "**没变就不提交** ⇒⇒⇒④",
+      "checkedBy": ["tests/e2e/image-export.spec.ts", "tests/unit/quality-draft.test.ts"]
+    },
+    {
+      "id": "INV-QUALITY-5",
+      "text": "**质量进导出请求** ⇒⇒ 那一版的质量 ⇒⇒⇒④",
+      "checkedBy": ["tests/unit/export-service.test.ts"]
+    }
+  ]
+}

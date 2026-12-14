@@ -77,7 +77,7 @@ it('holds busy and captures source/options before one HTML preparation', async (
   expect(ports.download).toHaveBeenCalledWith(expect.any(Blob), 'original.markflow.html');
   expect(service.busy).toBe(false);
 });
-it('delivers an image export through the same byte path as the other artifacts', async () => {
+it('INV-QUALITY-5 delivers an image export through the same byte path as the other artifacts', async () => {
   const {ports, service} = setup();
   const result = await service.run(input('image-png'));
   expect(result.status).toBe('completed');
@@ -87,7 +87,7 @@ it('delivers an image export through the same byte path as the other artifacts',
   );
   expect(ports.download).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'original.png');
 });
-it('carries the chosen codec into the paged-image export', async () => {
+it('INV-QUALITY-5 carries the chosen codec into the paged-image export', async () => {
   // **分页图那张卡上的单选** ⇒⇒ 要**真的走到端口** ✓ ⇒⇒
   const {ports, service} = setup();
   await service.run(input('image-pages-avif'));

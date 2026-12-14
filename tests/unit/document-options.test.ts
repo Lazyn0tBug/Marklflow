@@ -36,7 +36,7 @@ describe('文档那几个选项的操作', () => {
     expect(withPaperSize(doc, doc.theme.paperSize)).toBe(doc);
   });
 
-  it('图片质量：夹在 0..100', () => {
+  it('INV-QUALITY-1 图片质量：夹在 0..100', () => {
     expect(withImageQuality(doc, 150).options.imageQuality).toBe(100);
     expect(withImageQuality(doc, -5).options.imageQuality).toBe(0);
     expect(withImageQuality(doc, 42.7).options.imageQuality).toBe(42);

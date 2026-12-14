@@ -23,6 +23,7 @@ import type {SyncStatus} from '../../application/workspace/documentFileContext';
 import type {SaveControlView} from '../../application/workspace/saveControl';
 import type {LayoutView} from '../../application/workbench/layout';
 import {Button} from '../controls/Button';
+import {qualityChanged} from '../../core/model/qualityDraft';
 import {SaveSplitButton} from './SaveSplitButton';
 import {PAPER_SIZE_NAMES, PAPER_SIZES, type PaperSize} from '../../core/model/paperSizes';
 
@@ -131,8 +132,9 @@ export const TopBar: React.FC<TopBarProps> = ({
    * ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 用户要按几十次撤销才回得去 ⇒⇒
    */
   const [qualityDraft, setQualityDraft] = useState(imageQuality);
+  // **提交那条规则只有一处** ⇒⇒ 值没变就不提交 ⇒⇒⇒④
   const commitQuality = () => {
-    if (qualityDraft !== imageQuality) onImageQualityChange(qualityDraft);
+    if (qualityChanged(qualityDraft, imageQuality)) onImageQualityChange(qualityDraft);
   };
   // **文档里那份变了（别处改的 ✓、撤销回来的 ✓）** ⇒⇒ 跟着它 ✓ ⇒⇒
   useEffect(() => setQualityDraft(imageQuality), [imageQuality]);

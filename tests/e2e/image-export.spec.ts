@@ -165,7 +165,9 @@ test('INV-ART-ZIP-1/INV-ART-ZIP-2 exports one PNG per page in a ZIP with page-or
   expect(first.subarray(0, 8)).toEqual(pngMagic);
 });
 
-test('commits the quality once per drag so one undo restores it', async ({page}) => {
+test('INV-QUALITY-2/INV-QUALITY-3/INV-QUALITY-4 commits the quality once per drag so one undo restores it', async ({
+  page,
+}) => {
   await page.goto('/');
   await page.locator('textarea').fill('# QUALITY\n\n正文');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
@@ -182,6 +184,30 @@ test('commits the quality once per drag so one undo restores it', async ({page})
   // **设置是模态窗** ✓ ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ✓ ⇒⇒
   await page.keyboard.press('Escape');
   // **一次撤销就回到原处** ✓ ⇒⇒ 若每格都写进文档 ⇒⇒ 撤销只退一格 ⇒⇒
+  await page.getByRole('button', {name: '撤销', exact: true}).click();
+  await expect(slider).toHaveValue('80');
+});
+
+test('INV-QUALITY-3 the keyboard path commits once per press, so one undo takes back one press', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('textarea').fill('# QUALITY\n\n正文');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  const slider = page.getByLabel('图片导出质量');
+  await expect(slider).toHaveValue('80');
+  // **键盘改值** ⇒⇒ 松键时才提交 ⇒⇒⇒④
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveValue('81');
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveValue('82');
+  // **设置是模态窗** ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ⇒⇒⇒④
+  await page.keyboard.press('Escape');
+  // **按了几次就退几次** ⇒⇒ 一次撤销退一步 ⇒⇒⇒④
+  await page.getByRole('button', {name: '撤销', exact: true}).click();
+  await expect(slider).toHaveValue('81');
   await page.getByRole('button', {name: '撤销', exact: true}).click();
   await expect(slider).toHaveValue('80');
 });
