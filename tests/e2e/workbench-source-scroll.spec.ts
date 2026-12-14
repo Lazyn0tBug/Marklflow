@@ -570,7 +570,7 @@ test('records the large-document layer measurement without imposing a timing thr
   const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
     large = await readFile(resolve(process.cwd(), 'tests/fixtures/architecture/large.md'), 'utf8'),
     logicalLines = large.split('\n').length;
-  await editor.evaluate((el: HTMLTextAreaElement) => {
+  await editor.evaluate((_el: HTMLTextAreaElement) => {
     const original = HTMLElement.prototype.getBoundingClientRect,
       state = {rows: 0, start: 0, end: 0};
     Object.defineProperty(window, '__e1MirrorMeasure', {configurable: true, value: state});

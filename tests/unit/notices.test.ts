@@ -1,4 +1,4 @@
-import {it, expect, vi, beforeEach} from 'vitest';
+import {it, expect, vi} from 'vitest';
 import {NoticeStore, needsAcknowledgement, notifiesUser} from '../../src/application/notices';
 
 /**

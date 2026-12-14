@@ -32,7 +32,6 @@ import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from './core/platform/failures';
-import {logDirectory} from './core/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
 import {DocumentRecord, IMAGE_QUALITY_DEFAULT, deriveDocumentTitle} from './core/model/document';
@@ -76,7 +75,6 @@ import {webDiskPorts} from './core/platform/web/filePorts';
 import {editableHtmlSource} from './core/export/editableSource';
 import {exportFile} from './application/exports/exportFile';
 import {INPUT_INTERRUPT_TEXTS, SAVE_AS_TEXTS, GATE_TEXTS} from './application/messages';
-import {SaveSplitButton} from './components/header/SaveSplitButton';
 import {ConflictDialog} from './components/workspace/ConflictDialog';
 import {InputConflictDialog} from './components/workspace/InputConflictDialog';
 import {useConflictPrompt} from './components/workspace/conflictPrompt';
@@ -88,10 +86,6 @@ import {
   DocumentFileContexts,
   syncStatus as syncStatusOf,
 } from './application/workspace/documentFileContext';
-import {DocumentOpener} from './application/workspace/documentOpen';
-import {DocumentSyncer} from './application/workspace/documentSyncer';
-import {DocumentSaveAs} from './application/workspace/documentSaveAs';
-import {DocumentSaveTo} from './application/workspace/documentSaveTo';
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
 import {isSaveShortcut} from './application/workspace/saveShortcut';
@@ -122,8 +116,6 @@ import {startWorkbench} from './application/workbench/startup';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
 import {usePositionTriggers} from './presentation/workbench/usePositionTriggers';
 import {usePositionEvents} from './presentation/workbench/usePositionEvents';
-import {admitSync} from './application/sync/admission';
-import {contentSyncedSyncAllowed} from './application/sync/contentBaseline';
 import {useInputGate} from './presentation/workbench/useInputGate';
 
 export default function App() {

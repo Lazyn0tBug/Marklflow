@@ -3,7 +3,6 @@ import {
   checkPalette,
   checkRawTeal,
   normalizeColor,
-  parseColorValues,
   ROLE_SOURCES,
 } from '../../scripts/check-interface-palette';
 

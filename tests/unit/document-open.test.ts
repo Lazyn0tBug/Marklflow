@@ -169,7 +169,7 @@ describe('打开本地文件', () => {
   });
 
   it('finds the bound document and says the file did not change', async () => {
-    const {contexts, opener} = setup();
+    const {contexts: _contexts, opener} = setup();
     const doc = createNewDocument('本地.md');
     await opener.open(doc, file('本地.md'));
     // **命中既有绑定** ✓ ⇒ ⇒ 聚焦那个标签页 ✓ ⇒ ⇒ 不新建 ✓。

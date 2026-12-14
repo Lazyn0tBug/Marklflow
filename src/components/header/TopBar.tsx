@@ -15,8 +15,6 @@ import {
   Sun,
   ShieldCheck,
   SlidersHorizontal,
-  ChevronDown,
-  Check,
   MessageSquare,
   ListTree,
 } from 'lucide-react';

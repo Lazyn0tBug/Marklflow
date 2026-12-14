@@ -13,6 +13,8 @@ export function escapeHtml(v: string): string {
 }
 export function safeUrl(value: string, image = false): boolean {
   const v = value.trim();
+  // **控制字符要挡** ✓ ⇒⇒ 那是 URL 注入的路子 ✓ ⇒⇒ 这一条就是查它的 ✓ ⇒⇒ ⇒④
+  // oxlint-disable-next-line no-control-regex -- 这一条**就是**查控制字符的 ⇒⇒ 正是它要报的那个 ✓
   if (/[\u0000-\u0020\u007f]/.test(v)) return false;
   if (v.startsWith('#')) return true;
   if (image && /^data:image\/(png|jpeg|gif|webp|avif);base64,[a-z0-9+/=]+$/i.test(v)) return true;

@@ -47,7 +47,6 @@ const commandImports = [
 const commandModules = ['src/application/messages', categoryRoot, 'src/application/notices'];
 // **测量层的上半** ⇒⇒ 纯的 ⇒⇒ 版面读数的端口类型与"谁在定" ⇒⇒ 同步层的端口类型出自这里 ⇒⇒ ⇒④（测量层 §5）
 const layoutRoot = 'src/application/layout/';
-const applicationLayerRoot = 'src/application/';
 /** 平台层：端口住在这儿 ✓ ⇒ ⇒ 它的 console 是**出口本身** ✓ ⇒ ⇒ 规则不管它 ✓。 */
 const platformLayerRoot = 'src/core/platform/';
 const cacheRoot = 'src/application/previewcache/';
@@ -112,7 +111,6 @@ export function checkModuleSource(file: string, source: string, root = process.c
       commandPure ||
       layoutPure,
     pure = corePure || applicationPure,
-    applicationLayer = path.startsWith(applicationLayerRoot),
     platformLayer = path.startsWith(platformLayerRoot);
   const tree = parse(source, {
     sourceType: 'module',

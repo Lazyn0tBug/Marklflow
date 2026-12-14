@@ -2,7 +2,7 @@ import {webExportService} from '../../core/platform/web/exportService';
 import {nativeExportService} from '../../core/platform/tauri/exportService';
 import {resolveExportRoot, type ExportRootChoice} from '../../core/platform/exportRoot';
 import {IMAGE_WHOLE_PAGE_LIMIT} from '../../core/export/imageCapture';
-import type {ExportFormat, ExportService} from '../../application/exports/exportService';
+import type {ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
 import {groupDocxIssues, type OutputIssue} from '../../core/export/outputCapabilities';
 import {documentTitle} from '../../core/parse/frontMatter';
@@ -285,7 +285,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [allowSourceFallback, setAllowSourceFallback] = useState(false);
   // 导出服务：**启动时定下走哪个根** ✓（配置说了算 ✓）。
   const [service, setService] = useState<ExportService>(webExportService);
-  const [root, setRoot] = useState<ExportRootChoice>({root: 'web', nativePdfAvailable: false});
   // 根的解析结果也留一份**可等**的 ✓：导出时必须用**解析出来的那一个** ✓ ——
   // 否则解析还没回来就点导出的话 ✓，会悄悄走 Web 根 ✓（那正是"不许回落"要防的 ✓）。
   const rootPromise = useRef<Promise<{choice: ExportRootChoice; service: ExportService}>>(
@@ -304,7 +303,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       'export-failed',
       rootPromise.current.then((resolved) => {
         if (cancelled) return;
-        setRoot(resolved.choice);
         setService(resolved.service);
       }),
     );

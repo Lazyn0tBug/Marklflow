@@ -2,7 +2,6 @@ import {readTauriPlatformInfo} from '../../../src/core/platform/tauri/runtime';
 import {
   detectNativeTarget,
   readNativeText,
-  readNativeTextByKey,
   releaseNativeFile,
   selectNativeOpen,
   selectNativeSave,

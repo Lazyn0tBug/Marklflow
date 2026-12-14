@@ -144,7 +144,7 @@ it('hands the bytes to the browser when the chosen path holds no file', async ()
 });
 it('waits for a late commit before it declares the write lost', async () => {
   let calls = 0;
-  const {handle} = setup(async () => ({size: ++calls < 2 ? 0 : 7}));
+  const {handle: _handle} = setup(async () => ({size: ++calls < 2 ? 0 : 7}));
   const target = await selectWebSave(file);
   expect(await target!.save(new Blob(['CONTENT']))).toBe('saved');
 });

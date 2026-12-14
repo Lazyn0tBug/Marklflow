@@ -108,7 +108,7 @@ export async function generateImageWeb(
   }
   try {
     return await zip.generateAsync({type: 'blob'});
-  } catch (error) {
+  } catch {
     // **打包没成** ⇒⇒ 那是组装层的事 ⇒⇒ ⇒④
     throw new ImageAssemblyError('pack-failed');
   }

@@ -96,7 +96,14 @@ export interface CheckReport {
   diagnostics: Diagnostic[];
 }
 
-/** 六条断言的编号与标题。 */
+/**
+ * **全部断言的编号与标题** ✓ ⇒⇒ **一份名单** ✓ ⇒⇒ ⇒④
+ *
+ * **为什么它要有人盯着** ⇒⇒ 断言是在别处一条条写的 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒□ 两处各写一遍 ⇒⇒ 改了一处就漂 ⇒⇒ ⇒□
+ * ⇒⇒ ⇒□ 此前**这份名单没人看** ⇒⇒ 漂了也没人知道 ⇒⇒ ⇒□
+ * ⇒⇒ ⇒④ ⇒⇒ `assertionTitleMismatches` ⇒⇒ 名单与写出来的那份**对账** ✓ ⇒⇒ ⇒④
+ */
 const ASSERTION_TITLES: [string, string][] = [
   ['D1b-1', '通道阳性'],
   ['D1b-2', '主窗口同命令允许'],
@@ -104,7 +111,32 @@ const ASSERTION_TITLES: [string, string][] = [
   ['D1b-4', '选择器补充（机器部分）'],
   ['D1b-5', 'feature 关闭构建'],
   ['D1b-6', '清理证据'],
+  ['call-correlation', '受保护命令同请求关联'],
 ];
+
+/**
+ * **名单与写出来的那份对不上** ✓ ⇒⇒ 返回人话版的清单 ✓ ⇒⇒ 空数组表示一致 ✓ ⇒⇒ ⇒④
+ *
+ * **为什么要有这条** ⇒⇒ 断言的编号与标题**写在那份名单里** ✓ ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ 而断言**在别处一条条写** ⇒⇒ ⇒④ ⇒⇒ 两处会漂 ⇒⇒ ⇒④
+ * ⇒⇒ ⇒④ ⇒⇒ **没有这一条 ⇒⇒ 名单就是一张废纸** ⇒⇒ ⇒④
+ */
+export function assertionTitleMismatches(assertions: readonly AssertionResult[]): string[] {
+  const known = new Map(ASSERTION_TITLES);
+  const problems: string[] = [];
+  for (const one of assertions) {
+    const title = known.get(one.id);
+    if (title === undefined) problems.push('断言「' + one.id + '」不在那份名单里');
+    else if (title !== one.title)
+      problems.push(
+        '断言「' + one.id + '」的标题是「' + one.title + '」，名单说该是「' + title + '」',
+      );
+  }
+  for (const [id] of ASSERTION_TITLES)
+    if (!assertions.some((one) => one.id === id))
+      problems.push('名单里的「' + id + '」这次没有产出');
+  return problems;
+}
 
 /** 输入日志的大小上限：文件会被逐行解析成对象，量级与文件同阶。 */
 const MAX_LOG_BYTES = 256 * 1024 * 1024;
@@ -1087,7 +1119,7 @@ export function evaluateProbeRun(
 
   // 全局前提：缺 run_start 时一律未能确认。
   if (!run.runStart) {
-    for (const id of ['D1b-1', 'D1b-2', 'D1b-3', 'D1b-4', 'D1b-5', 'D1b-6', 'call-correlation']) {
+    for (const [id] of ASSERTION_TITLES) {
       assertions.push(
         assertion(id, '', 'unconfirmed', [], ['本次运行缺 run_start：无法圈定运行边界']),
       );
@@ -1510,6 +1542,9 @@ export function evaluateRuns(runs: RunView[], targetRunId?: string): CheckReport
     const evaluated = evaluateProbeRun(target, defaultRuns);
     assertions.push(...evaluated.assertions);
     diagnostics.push(...evaluated.diagnostics);
+    // **名单与写出来的那份对账** ✓ ⇒⇒ 漂了就报出来 ✓ ⇒⇒ ⇒④
+    for (const problem of assertionTitleMismatches(evaluated.assertions))
+      diagnostics.push({id: 'assertion-title-mismatch', severity: 'error', message: problem});
   }
   return {
     files: [],

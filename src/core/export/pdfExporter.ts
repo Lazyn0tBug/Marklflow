@@ -1,7 +1,6 @@
 import type {ExportHtmlArtifact} from '../model/exportHtml';
 import {paginatePreparedContent} from '../render/htmlPaginator';
 import {escapeHtml} from '../render/htmlPolicy';
-import {PAPER_SIZES} from '../model/paperSizes';
 /** The PDF export is generated from frozen source, independent of workbench visibility or preview readiness. */
 export async function generatePdfHtml(
   input: ExportHtmlArtifact,

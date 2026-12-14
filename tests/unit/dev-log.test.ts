@@ -1,5 +1,5 @@
 // @vitest-environment node
-import {it, expect, vi} from 'vitest';
+import {it, expect} from 'vitest';
 import {
   appendDevLogLine,
   createDevLogMiddleware,

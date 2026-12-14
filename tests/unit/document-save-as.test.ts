@@ -1,9 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {DocumentSaveAs} from '../../src/application/workspace/documentSaveAs';
-import type {
-  DocumentSaveAsPorts,
-  SaveAsResult,
-} from '../../src/application/workspace/documentSaveAs';
+import type {DocumentSaveAsPorts} from '../../src/application/workspace/documentSaveAs';
 import {
   DocumentFileContexts,
   syncStatus,

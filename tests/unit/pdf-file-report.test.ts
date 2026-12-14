@@ -13,7 +13,7 @@ const minimal = (streams: string[]) => {
     '<</Type /Pages /Kids [3 0 R] /Count 1>>',
     '<</Type /Page /MediaBox [0 0 595.92 842.88] /Parent 2 0 R>>',
   ];
-  streams.forEach((body, index) =>
+  streams.forEach((body, _index) =>
     objects.push(
       '<</Length ' + body.length + ' /Filter /FlateDecode>>stream\n' + body + '\nendstream',
     ),

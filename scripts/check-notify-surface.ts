@@ -18,13 +18,8 @@
  * ⇒⇒ 契约 `INV-NOTIFY-1` / `INV-NOTIFY-2` ✓ ⇒⇒ ⇒④
  */
 
-import {readFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
 import {MESSAGE_CATEGORIES, MESSAGE_TEXTS} from '../src/application/messages';
 import {notifyingCategories} from '../src/application/notices';
-
-/** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
 
 /**
  * **通知面的一致性** ✓ ⇒⇒ 返回人话版的清单 ✓ ⇒⇒ 空数组表示一致 ✓ ⇒⇒ ⇒④
