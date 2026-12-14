@@ -50,7 +50,7 @@ const render = (
   });
 };
 
-it('目标不在了就说清为什么，不与别的说法混着', () => {
+it('INV-SYNC-2 目标不在了就说清为什么，不与别的说法混着', () => {
   render('target-missing');
   // **那一行说清为什么保存灰着** ✓ ⇒⇒ **另存为是出路** ✓（§8.2 ✓、§8.6 ✓）。
   expect(host.textContent).toContain(SYNC_STATUS_TEXTS['target-missing']);
@@ -62,7 +62,7 @@ it('目标不在了就说清为什么，不与别的说法混着', () => {
   expect(host.textContent).not.toContain(SYNC_FAILURE_HINT);
 });
 
-it('失败就说失败，并说清草稿还在', () => {
+it('INV-SYNC-3 失败就说失败，并说清草稿还在', () => {
   render('failed');
   // **失败有自己那一句** ✓ ⇒⇒ 不与"未同步"混着说 ✓（§8.6 ✓）。
   expect(host.textContent).toContain(SYNC_STATUS_TEXTS.failed);
@@ -71,7 +71,7 @@ it('失败就说失败，并说清草稿还在', () => {
   expect(host.textContent).toContain(SYNC_FAILURE_HINT);
 });
 
-it('失败给重试入口', () => {
+it('INV-SYNC-3 失败给重试入口', () => {
   const onRetry = vi.fn();
   render('failed', onRetry);
   const retry = [...host.querySelectorAll('button')].find((node) =>
@@ -82,7 +82,7 @@ it('失败给重试入口', () => {
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
-it('没有同步目标时那一行整行不显示，只剩草稿那一行', () => {
+it('INV-SYNC-9 没有同步目标时那一行整行不显示，只剩草稿那一行', () => {
   render('none');
   // **没有同步目标时只显示草稿那一行** ✓（§8.4 ✓）。
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.none);
@@ -90,7 +90,7 @@ it('没有同步目标时那一行整行不显示，只剩草稿那一行', () =
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.failed);
 });
 
-it('已同步与未同步各说各的', () => {
+it('INV-SYNC-10 已同步与未同步各说各的', () => {
   render('synced');
   expect(host.textContent).toContain(SYNC_STATUS_TEXTS.synced);
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.failed);

@@ -20,7 +20,7 @@ const binding = (reference: string, handle = reference): FileReference => ({
 });
 
 describe('文档-文件上下文', () => {
-  it('打开就位，刚打开不显示未同步', () => {
+  it('INV-SYNC-1 打开就位，刚打开不显示未同步', () => {
     const contexts = new DocumentFileContexts();
     const outcome = contexts.open('d1', binding('f1'), 7);
     expect(outcome.kind).toBe('bound');
@@ -36,7 +36,7 @@ describe('文档-文件上下文', () => {
     expect(syncStatus(context, 8)).toBe('unsynced');
   });
 
-  it('目标不在了就说目标不在了，不说已同步', () => {
+  it('INV-SYNC-2 目标不在了就说目标不在了，不说已同步', () => {
     const contexts = new DocumentFileContexts();
     contexts.open('d1', binding('f1'), 7);
     // **读判断答"不在了"** ✓ ⇒⇒ **状态因此说清为什么** ✓ ⇒⇒ **不撒谎** ✓（§2.3 ✓、§8.2 ✓）。
@@ -50,7 +50,7 @@ describe('文档-文件上下文', () => {
     expect(syncStatus(contexts.read('d1'), 7)).toBe('synced');
   });
 
-  it('同一个文件再来一次是聚焦，不是新建', () => {
+  it('INV-SYNC-6 同一个文件再来一次是聚焦，不是新建', () => {
     const contexts = new DocumentFileContexts();
     contexts.open('d1', binding('f1'), 1);
     const again = contexts.open('d2', binding('f1'), 1);
@@ -61,7 +61,7 @@ describe('文档-文件上下文', () => {
     expect(contexts.documentFor('f1')).toBe('d1');
   });
 
-  it('没有"改绑"这个动作', () => {
+  it('INV-SYNC-5 没有"改绑"这个动作', () => {
     const contexts = new DocumentFileContexts();
     contexts.open('d1', binding('f1'), 3);
     // **重新关联那个概念没有了** ✓ ⇒⇒ **不是"本期不做"** ✓ ⇒⇒
@@ -71,7 +71,7 @@ describe('文档-文件上下文', () => {
     expect(Object.getOwnPropertyNames(DocumentFileContexts.prototype)).not.toContain('reAssociate');
   });
 
-  it('关掉文档，句柄跟着放掉', async () => {
+  it('INV-SYNC-7 关掉文档，句柄跟着放掉', async () => {
     const contexts = new DocumentFileContexts();
     contexts.open('d1', binding('f1', 'grant-1'), 1);
     const released: string[] = [];
@@ -90,7 +90,7 @@ describe('文档-文件上下文', () => {
     expect(released).toEqual(['grant-1']);
   });
 
-  it('上下文里不留摘要副本', () => {
+  it('INV-SYNC-8 上下文里不留摘要副本', () => {
     const contexts = new DocumentFileContexts();
     contexts.open('d1', binding('f1'), 1);
     const context = contexts.read('d1');
@@ -99,7 +99,7 @@ describe('文档-文件上下文', () => {
     expect(text).not.toMatch(/digest|sha|hash|摘要/i);
   });
 
-  it('写回失败优先于基线：基线相等也说失败', () => {
+  it('INV-SYNC-3 写回失败优先于基线：基线相等也说失败', () => {
     const contexts = new DocumentFileContexts();
     contexts.open('d1', binding('f1'), 7);
     // **还没失败** ⇒⇒ 基线相等就是已同步 ✓。
@@ -111,7 +111,7 @@ describe('文档-文件上下文', () => {
     expect(contexts.read('d1')?.sync.lastSyncedRevision).toBe(7);
   });
 
-  it('写回成功或反向同步都把失败清掉', () => {
+  it('INV-SYNC-4 写回成功或反向同步都把失败清掉', () => {
     const contexts = new DocumentFileContexts();
     contexts.open('d1', binding('f1'), 7);
     contexts.markFailed('d1');
