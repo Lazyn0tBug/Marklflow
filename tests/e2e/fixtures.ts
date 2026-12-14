@@ -36,7 +36,7 @@ export function recordDialogs(page: Page): string[] {
  * 这是同一个信号的两个消费者，不是两套机制 ✓（见设计 §5 测试侧）。
  */
 export const test = base.extend<MessageFixtures>({
-  pageErrors: async (_deps, use, testInfo: TestInfo) => {
+  pageErrors: async ({}, use, testInfo: TestInfo) => {
     const errors: string[] = [];
     await use(errors);
     if (errors.length) {
@@ -45,7 +45,7 @@ export const test = base.extend<MessageFixtures>({
       await testInfo.attach('page-errors', {body: text, contentType: 'text/plain'});
     }
   },
-  consoleErrors: async (_deps, use) => {
+  consoleErrors: async ({}, use) => {
     const errors: string[] = [];
     await use(errors);
   },

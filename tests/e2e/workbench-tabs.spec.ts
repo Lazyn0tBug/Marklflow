@@ -306,7 +306,7 @@ test.fixme('keeps flow/A4 cache entries independent and invalidates a changed ma
   ).not.toBe(flow);
 });
 
-test('closing saved tabs preserves workspace files including when the last tab is closed', async ({
+test('INV-CLOSE-2/INV-CLOSE-5/INV-CLOSE-6 closing saved tabs preserves workspace files including when the last tab is closed', async ({
   page,
 }) => {
   await boot(page);
@@ -323,7 +323,7 @@ test('closing saved tabs preserves workspace files including when the last tab i
   await expect(tab(page, 'Beta')).toHaveCount(1);
 });
 
-test('closing a tab asks only about the write, and a tab with nothing to write closes silently', async ({
+test('INV-CLOSE-2/INV-CLOSE-3 closing a tab asks only about the write, and a tab with nothing to write closes silently', async ({
   page,
 }) => {
   await boot(page);
@@ -342,7 +342,9 @@ test('closing a tab asks only about the write, and a tab with nothing to write c
   await expect(tab(page, 'UNSAVED')).toHaveCount(0);
 });
 
-test('a failed draft save while closing is reported but does not trap the tab', async ({page}) => {
+test('INV-CLOSE-1/INV-CLOSE-5 a failed draft save while closing is reported but does not trap the tab', async ({
+  page,
+}) => {
   await boot(page);
   await create(page, 'Beta');
   await page.evaluate(() => {

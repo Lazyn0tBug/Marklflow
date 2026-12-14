@@ -50,6 +50,12 @@
       "rules": {
         "no-restricted-imports": "off"
       }
+    },
+    {
+      "files": ["tests/e2e/fixtures.ts"],
+      "rules": {
+        "no-empty-pattern": "off"
+      }
     }
   ]
 }
