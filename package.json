@@ -21,7 +21,7 @@
     "test:unit:changed": "vitest run --changed",
     "test:e2e": "bun run --bun build && playwright test",
     "test:e2e:scroll": "bun run --bun build && playwright test tests/e2e/workbench-source-scroll.spec.ts",
-    "test:e2e:export": "bun run --bun build && playwright test tests/e2e/export-dialog.spec.ts tests/e2e/export-service.spec.ts tests/e2e/export-confirmation.spec.ts tests/e2e/markdown-bundle.spec.ts tests/e2e/html-export.spec.ts",
+    "test:e2e:export": "bun run --bun build && playwright test tests/e2e/export-dialog.spec.ts tests/e2e/export-service.spec.ts tests/e2e/export-confirmation.spec.ts tests/e2e/markdown-bundle.spec.ts tests/e2e/html-export.spec.ts tests/e2e/engine-corpus-export.spec.ts",
     "check:sync": "bun run typecheck && bun run format:check && bun run lint && bun run test:unit && bun run build && bun run test:e2e:scroll",
     "check:engine-package": "tsc --noEmit -p engine/tsconfig.json && bun scripts/check-engine-package.ts",
     "check": "bun run typecheck && bun run check:engine-package && bun run format:check && bun run lint && bun run test:unit && bun run build",

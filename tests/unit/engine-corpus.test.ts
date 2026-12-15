@@ -41,7 +41,8 @@ for (const name of cases) {
  *
  * **宿主边界如实登记** ✓（能力×端口矩阵 ✓）：导出渲染档的宿主要求含 **MathJax 接口与 SVG 测宽** ✓
  * ⇒⇒ `math` / `code-and-diagrams` / `author-html` 样本在 jsdom 跑不动（实测：MathJax 接口不可用 /
- * getComputedTextLength 不存在 / 字形自包含断言 ✓）⇒⇒ 那些样本的导出对拍归 **e2e（真浏览器宿主）** ✓。
+ * getComputedTextLength 不存在 / 字形自包含断言 ✓）⇒⇒ 那些样本的导出对拍归
+ * **e2e 真宿主**（`tests/e2e/engine-corpus-export.spec.ts` ✓，金样同一份 ✓，2026-12-16 落地 ✓）。
  */
 const EXPORT_CASES = ['structure.md', 'front-matter-pagebreak.md'];
 
