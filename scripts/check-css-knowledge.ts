@@ -1,5 +1,5 @@
 import {readdir, readFile} from 'node:fs/promises';
-import {extname, join} from 'node:path';
+import {extname, join, sep} from 'node:path';
 
 /**
  * **JS 里不许有 CSS 的知识** ✓ ⇒⇒ 结构检查 ⇒⇒⇒④
@@ -64,8 +64,13 @@ const computedStyleLength =
   /parseFloat\s*\(\s*(?:[\w.]*\.)?(?:getComputedStyle|getPropertyValue|style)\b[^)]*\)/;
 
 for (const root of roots) {
-  for (const path of await files(root)) {
-    const source = await readFile(path, 'utf8');
+  for (const found of await files(root)) {
+    /**
+     * **路径一律按 `/` 比** ✓ ⇒⇒ `join()` 在 Windows 上给出反斜杠 ⇒⇒ 与例外名单里那些
+     * 正斜杠字面量永远对不上 ⇒⇒ 登记在册的例外反而被当成违规 ⇒⇒⇒
+     */
+    const path = found.split(sep).join('/');
+    const source = await readFile(found, 'utf8');
     const exception = cssTreeExceptions.find((entry) => entry.file === path);
     if (source.includes('css-tree') && !exception)
       failures.push(`${path} 用了 css-tree：自己解析 CSS 就是重做一个 CSS 引擎`);

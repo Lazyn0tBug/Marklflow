@@ -1,5 +1,5 @@
 import {readFile, readdir} from 'node:fs/promises';
-import {join, relative, resolve} from 'node:path';
+import {join, relative, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 /**
@@ -141,7 +141,13 @@ async function interfaceFiles(root: string): Promise<{path: string; source: stri
     if (/\.tsx?$/.test(target)) files.push({path, source: await readFile(path, 'utf8')});
     else await walk(path);
   }
-  return files.filter((file) => !EXCLUDED.some((prefix) => file.path.startsWith(prefix)));
+  /**
+   * **路径一律按 `/` 比** ✓ ⇒⇒ `relative()` 在 Windows 上给出反斜杠 ⇒⇒ 与 `EXCLUDED` 里
+   * 那些正斜杠字面量永远对不上 ⇒⇒ 原语层自己（**定义**那一份）反而被当成使用方检查 ⇒⇒⇒
+   */
+  return files
+    .map((file) => ({...file, path: file.path.split(sep).join('/')}))
+    .filter((file) => !EXCLUDED.some((prefix) => file.path.startsWith(prefix)));
 }
 
 /** **定义那一份与样式那一份** ✓ ⇒⇒ 排在排除之外 ✓ ⇒⇒⇒④ */
