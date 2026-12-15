@@ -57,14 +57,14 @@
 1. **统一入口与事务边界**：`freeze()` 即**事务开始**——产物从冻结输入确定性产出。应用只知道"何时开始"（接受操作那一刻），引擎知道"如何冻结"（拷缓存 + 锚定在途，M6c 已实现）。编排（busy、确认流、回执分类）留在应用。
 2. **产物契约清单**：每种产物一份（输入、不变量 `INV-ART-*`、确定性来源）。引擎有自己的**版本身份**（`renderConfigVersion` 是雏形），行为变更即升版，宿主可 pin。
 3. **诊断码表归引擎**：现在四套（render diagnostics、`OutputIssue`、pending/unavailable 14 码、image capture 码）。分层不变——应用只翻译（`RESOURCE_REASON_TEXTS` 是对的形态）——但**码表的归属与版本化**是引擎契约：宿主不读引擎内部也能渲染错误状态。
-4. **能力 × 宿主端口矩阵**：parse 零端口；render 要 dom + 调度；资产组织要 dom + remoteFetch；Markdown 打包只要 sha256——**打包在无 DOM 宿主可跑**（worker / CLI / 将来 Rust 化）。矩阵是部分嵌入与替换实现路线图的依据（§4）。
+4. **能力 × 宿主端口矩阵**（R4 实测修订 ✓）：parse 零端口；render 要 dom + 调度；**渲染的导出档还要 MathJax 接口与 SVG 测宽**（语料实测：math/diagrams 样本 jsdom 供不动 ⇒⇒ 导出对拍归真宿主 e2e ✓）；资产组织要 dom + remoteFetch；**Markdown 打包要 sha256 + 结构化 dom 端口**（html 走访 ✓）——但**无需任何 DOM 全局**（parse5 第二实现已证 ✓，R4 验收 ⑤ ✓；worker / CLI / 将来 Rust 化 ✓）。矩阵是部分嵌入与替换实现路线图的依据（§4）。
 5. **会话资产集进公开面**：`ResourceSet`（`organize` / `freeze`）是引擎的事务接口；`enginePublicModules` 白名单特批已随 R4 门面落地移除（`check-module-boundaries` 的门面断言接管 ✓）。
 6. **格式注册表**：引擎声明"能产什么、各要什么"（mathMode 约束、是否需捕获）；交付要求（纸张、mime、建议名）由产物元数据携带（`presentation.page.size` 是雏形）。
 7. **门面族，不是单个文件**（R4 实施教训 ✓）：逻辑上**一个门面契约**，物理上是 `src/core/engine/` 门面族——`index` 聚合（给有 DOM 的宿主 ✓）+ 域子门面（`scheduling`、`ports`，给受限编译图与装配链 ✓）。两条钉住的纪律：
    - **受限编译图按需引子门面**：聚合 `index` 的 re-export 会把整个引擎拉进消费方的**类型编译图**（`tsconfig.worker` 无 DOM lib ⇒⇒ 163 个类型错，2026-12-15 实测 ✓）。
    - **装配链（tests/setup → 平台装配）不走聚合门面**：聚合门面会在 `vi.mock` 注册前把引擎拉进模块注册表 ⇒⇒ 单测对已加载模块的内部绑定失效（8 个测试文件 mock 失灵，同日实测 ✓）。装配按最小面引子门面或直引 ✓。
 
-**负边界不变**：交付（保存/打印/下载）、捕获（canvas）、UI、用户时机（何时冻结、确认什么）永远在宿主。
+**负边界不变**（R4 裁定修订 ✓）：交付（保存/打印/下载）、**捕获的宿主接线**（对话框、宿主窗口侧）、UI、用户时机（何时冻结、确认什么）永远在宿主。**捕获的编排与不变量留在引擎**（`imageCapture` ✓：页数上限、空白判定、良构 XML 是产物契约 `INV-IMG-*` 的一部分 ✓——搬走等于把不变量搬出引擎 ✓；原文"捕获（canvas）"的措辞过宽，与归置相矛盾，2026-12-15 核对时收窄 ✓）。
 
 ## 4. 实现语言与运行形态：Rust 与 WASM 判读（按本仓库自己的判据）
 
@@ -101,7 +101,7 @@
 ### 6.1 R4 剩余：包化迁移方案（待独立一轮执行）
 
 - **目录映射**：`src/core/{model,parse,policy,render,export,storage}` → `engine/src/`；`src/core/platform` 留应用（宿主适配 ✓）；`src/core/engine/` 门面族随包走（包的公开面）。`docs/contracts/` 被引擎读取的几份契约随包（判据"留给未来的是端口、契约、语料" ✓），应用侧脚本读的那份保持不动或双读——实施时按 `check:contracts` 的调用方清点定归属。
-- **import 策略**：包内一律相对（包自包含 ✓）；应用 → `@marklflow/engine`（workspace 名 ✓）；`@/` 锚点保留给应用自身的 src/tests/scripts ✓。存量 `@/src/core/...` 的 909 静态与 12 动态（census 已入档 ✓）随迁移一次清——**迁移工具走 AST 重写**（今天三次字符层事故在案 ⇒⇒ 门禁 `check:character-operations` 已立 ✓）。
+- **import 策略**：包内一律相对（包自包含 ✓）；应用 → `@marklflow/engine`（workspace 名 ✓）；`@/` 锚点保留给应用自身的 src/tests/scripts ✓。存量 `@/src/core/...` 的 909 静态与 12 动态（census 已入档 ✓）随迁移一次清——**census 数字是入档时快照，执行轮开头重跑一次**（门面化与 scripts 迁移已使它漂移 ✓）；**迁移工具走 AST 重写**（今天三次字符层事故在案 ⇒⇒ 门禁 `check:character-operations` 已立 ✓）。
 - **配置清单**：vitest/vite alias、tsconfig×4 的 include 与 `paths`、`tsconfig.worker`（lib 只有 WebWorker——引擎包的 DOM 类型靠包内结构化类型 ✓ 门面族纪律不变 ✓）、探针 12 页与 `measure-architecture-baseline`/`pdf-probe-sample` 的 `new URL('/src/core/...')`（dev-server 路径全变）、`check:boundaries` 的 pureRoots/engineRoots/isEngineFacade 前缀、CI 工作流（新 CI 档：`engine/` 独立构建 + 测试 + 包体对照 ✓）。
 - **分批与回滚点**：每批一个可验证终点（①目录搬移+包声明 → ②应用侧 import 重写 → ③配置与探针 → ④CI 档与包体 after 对照），批间跑 `bun run check:sync` 与定向 e2e（探针页是第三类宿主 ✓）。
 
