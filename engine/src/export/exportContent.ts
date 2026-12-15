@@ -1,5 +1,6 @@
 import type {DocumentRecord} from '../model/document';
 import {documentSchema} from '../model/documentSchema';
+import {ENGINE_VERSION} from '../model/engineVersion';
 import {exportHtmlSchema, type ExportHtmlArtifact} from '../model/exportHtml';
 import {renderDocument, assertArtifact} from '../render/documentRenderer';
 import {DOCUMENT_CSS, documentStyle} from '../render/documentPresentation';
@@ -52,7 +53,13 @@ export async function prepareExportContent(
   );
   const artifact = exportHtmlSchema.parse({
     schemaVersion: 1,
-    source: {documentId: doc.id, revision: doc.revision, mdHash, renderConfigVersion},
+    source: {
+      documentId: doc.id,
+      revision: doc.revision,
+      mdHash,
+      renderConfigVersion,
+      engineVersion: ENGINE_VERSION,
+    },
     meta: exportMeta(doc),
     html: collected.html,
     presentation: {

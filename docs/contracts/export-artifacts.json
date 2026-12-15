@@ -8,14 +8,14 @@
       "extension": ".markflow.html",
       "mime": "text/html",
       "implementation": ["engine/src/export/htmlExporter.ts"],
-      "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-2", "INV-ART-HTML-4"]
+      "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-2", "INV-ART-HTML-4", "INV-ART-VER-1"]
     },
     {
       "id": "reading-html",
       "extension": ".html",
       "mime": "text/html",
       "implementation": ["engine/src/export/htmlExporter.ts"],
-      "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-3", "INV-ART-HTML-4"]
+      "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-3", "INV-ART-HTML-4", "INV-ART-VER-1"]
     },
     {
       "id": "print-pdf",
@@ -47,7 +47,7 @@
       "extension": ".zip",
       "mime": "application/zip",
       "implementation": ["engine/src/export/markdownBundle.ts"],
-      "requirements": ["INV-ART-ZIP-1", "INV-ART-MDB-1", "INV-ART-MDB-2"]
+      "requirements": ["INV-ART-ZIP-1", "INV-ART-MDB-1", "INV-ART-MDB-2", "INV-ART-VER-1"]
     },
     {
       "id": "image-png",
@@ -250,6 +250,11 @@
         "tests/e2e/image-export.spec.ts",
         "tests/e2e/export-surface.spec.ts"
       ]
+    },
+    {
+      "id": "INV-ART-VER-1",
+      "text": "产物携带引擎版本身份 ⇒⇒ HTML 产物在 artifact.source.engineVersion ✓、资源包在 manifest.json 的 engineVersion ✓ ⇒⇒ 宿主可 pin（§3.1 第 2 件 ✓）",
+      "checkedBy": ["tests/unit/export-content.test.ts", "tests/unit/markdown-bundle.test.ts"]
     }
   ]
 }

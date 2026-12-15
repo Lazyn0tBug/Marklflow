@@ -9,6 +9,7 @@ vi.mock('@marklflow/engine/src/export/documentAssets', async (importOriginal) =>
   collectAssets: vi.fn(async (html: string) => ({html, assets: []})),
 }));
 import {exportHtmlSchema} from '@marklflow/engine/src/model/exportHtml';
+import {ENGINE_VERSION} from '@marklflow/engine/src/model/engineVersion';
 import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
 import {renderDocument} from '@marklflow/engine/src/render/documentRenderer';
 import {collectAssets} from '@marklflow/engine/src/export/documentAssets';
@@ -52,6 +53,8 @@ it('returns an owned serializable HTML contract without editable source or mutab
   expect(artifact).not.toHaveProperty('markdown');
   expect(artifact).not.toHaveProperty('document');
   expect(artifact.source.mdHash).toMatch(/^[a-f0-9]{64}$/);
+  // **引擎身份入指纹** ✓（§3.1 第 2 件 ✓）：与配置哈希分开 ⇒⇒ 宿主可 pin ✓。
+  expect(artifact.source.engineVersion, 'INV-ART-VER-1').toBe(ENGINE_VERSION);
   for (const value of [
     artifact,
     artifact.source,

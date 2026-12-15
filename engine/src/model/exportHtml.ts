@@ -12,6 +12,8 @@ export const exportHtmlSchema = z
         revision: z.number().int().nonnegative(),
         mdHash: hash,
         renderConfigVersion: hash,
+        // **引擎身份入指纹** ✓（§3.1 第 2 件 ✓）：与配置哈希分开——那是"这次怎么渲的"，这是"哪个引擎渲的" ✓。
+        engineVersion: z.number().int().nonnegative(),
       })
       .readonly(),
     meta: z

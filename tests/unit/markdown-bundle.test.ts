@@ -8,6 +8,7 @@ import {
 } from '@marklflow/engine/src/export/markdownBundle';
 import {collectAssets} from '@marklflow/engine/src/export/documentAssets';
 import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {ENGINE_VERSION} from '@marklflow/engine/src/model/engineVersion';
 import corpus from '../fixtures/export-source/markdown-corpus.json' with {type: 'json'};
 const data =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';
@@ -55,6 +56,11 @@ it('writes a portable ZIP with byte-identical assets and license/hash manifest',
   expect(await zip.file(path)!.async('base64')).toBe(data.split(',')[1]);
   expect(await zip.file('manifest.json')!.async('string')).toContain('CC0');
   expect(await zip.file('manifest.json')!.async('string')).toContain(asset.sha256);
+  // **引擎身份入指纹** ✓（§3.1 第 2 件 ✓）：打包产物的字节携带版本身份 ⇒⇒ 宿主可 pin ✓。
+  expect(
+    JSON.parse(await zip.file('manifest.json')!.async('string')).engineVersion,
+    'INV-ART-VER-1',
+  ).toBe(ENGINE_VERSION);
 });
 it('preserves escaped reference labels as valid Markdown', async () => {
   const {assets} = await collectAssets('<img src="' + data + '">');

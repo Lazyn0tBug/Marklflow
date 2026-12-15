@@ -6,6 +6,7 @@ import type {DocumentRecord, DocumentAsset} from '../model/document';
 import {decodeImage, assertNoUnresolvedResources} from './documentAssets';
 import {ResourceSet, type AssetOrganizer} from './resourceSet';
 import {documentSchema} from '../model/documentSchema';
+import {ENGINE_VERSION} from '../model/engineVersion';
 import {escapeHtml} from '../policy/htmlRules';
 function pathFor(asset: DocumentAsset): string {
   return 'assets/' + asset.sha256 + '.' + asset.mime.split('/')[1];
@@ -103,7 +104,12 @@ export async function buildMarkdownBundle(
   });
   zip.file(
     'manifest.json',
-    JSON.stringify({schemaVersion: 1, document: source, assets: manifest}, null, 2),
+    // **引擎身份入指纹** ✓（§3.1 第 2 件 ✓）：打包是引擎自家字节产物 ⇒⇒ 版本身份进 manifest ✓。
+    JSON.stringify(
+      {schemaVersion: 1, engineVersion: ENGINE_VERSION, document: source, assets: manifest},
+      null,
+      2,
+    ),
   );
   const bytes = await zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
   if (bytes.byteLength > 50 * 1024 * 1024) throw new Error('Markdown资源包超过50MB限制');

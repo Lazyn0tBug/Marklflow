@@ -10,8 +10,8 @@
  * `model / parse / policy` 纯层不在此列 ✓（它们同时是应用的领域模型 ✓，分层另有门禁 ✓）。
  */
 
-/** **引擎行为契约版本** ✓：行为变更即升版（§3.1 产物契约 ✓）；并入产物指纹的时机随语料扩展评估。 */
-export const ENGINE_VERSION = 1;
+/** **引擎行为契约版本** ✓：行为变更即升版（§3.1 产物契约 ✓）；已并入产物指纹（artifact.source 与 bundle manifest ✓）。 */
+export {ENGINE_VERSION} from './src/model/engineVersion';
 
 // ---- 端口装配（宿主启动 / 测试 setup 各一次） ----
 // **只导 install** ✓（④ 清单审查 ✓）：取端口（`enginePorts()`）是引擎内部动作 ✓——宿主是装配方，不取回 ✓。

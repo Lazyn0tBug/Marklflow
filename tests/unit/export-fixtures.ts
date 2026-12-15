@@ -1,5 +1,6 @@
 import {parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
 import {exportHtmlSchema} from '@marklflow/engine/src/model/exportHtml';
+import {ENGINE_VERSION} from '@marklflow/engine/src/model/engineVersion';
 import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import {DOCUMENT_CSS, documentStyle} from '@marklflow/engine/src/render/documentPresentation';
 import type {DocumentRecord} from '@marklflow/engine/src/model/document';
@@ -11,6 +12,7 @@ export function htmlArtifact(html: string, doc: DocumentRecord = createNewDocume
       revision: doc.revision,
       mdHash: '0'.repeat(64),
       renderConfigVersion: '1'.repeat(64),
+      engineVersion: ENGINE_VERSION,
     },
     meta: doc.meta,
     html,
