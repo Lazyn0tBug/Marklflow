@@ -72,20 +72,20 @@ try {
       throw new Error('Fixture changed: ' + fixture.id);
     const result = await page.evaluate(
       async ({markdown, end, sections}) => {
-        const renderer: typeof import('@/src/core/render/documentRenderer') = await import(
-          new URL('/src/core/render/documentRenderer.ts', location.href).href
+        const renderer: typeof import('../engine/src/render/documentRenderer') = await import(
+          new URL('/engine/src/render/documentRenderer.ts', location.href).href
         );
-        const paginator: typeof import('@/src/core/render/documentPaginator') = await import(
-          new URL('/src/core/render/documentPaginator.ts', location.href).href
+        const paginator: typeof import('../engine/src/render/documentPaginator') = await import(
+          new URL('/engine/src/render/documentPaginator.ts', location.href).href
         );
-        const parser: typeof import('@/src/core/parse/markdown') = await import(
-          new URL('/src/core/parse/markdown.ts', location.href).href
+        const parser: typeof import('../engine/src/parse/markdown') = await import(
+          new URL('/engine/src/parse/markdown.ts', location.href).href
         );
-        const storage: typeof import('@/src/core/storage/storage') = await import(
-          new URL('/src/core/storage/storage.ts', location.href).href
+        const storage: typeof import('../engine/src/storage/storage') = await import(
+          new URL('/engine/src/storage/storage.ts', location.href).href
         );
-        const pure: typeof import('@/src/core/parse/markdown') = await import(
-          new URL('/src/core/parse/markdown.ts', location.href).href
+        const pure: typeof import('../engine/src/parse/markdown') = await import(
+          new URL('/engine/src/parse/markdown.ts', location.href).href
         );
         const analysis = pure.analyzeMarkdown(markdown);
         if (
@@ -148,8 +148,8 @@ try {
   );
   const negativeResult = await page.evaluate(
     async ({markdown, expected}) => {
-      const renderer: typeof import('@/src/core/render/documentRenderer') = await import(
-        new URL('/src/core/render/documentRenderer.ts', location.href).href
+      const renderer: typeof import('../engine/src/render/documentRenderer') = await import(
+        new URL('/engine/src/render/documentRenderer.ts', location.href).href
       );
       const messages: string[] = [];
       try {
@@ -168,8 +168,8 @@ try {
       for (const text of expected)
         if (!messages.some((message) => message.includes(text)))
           throw new Error('Missing negative diagnostic: ' + text);
-      const assets: typeof import('@/src/core/export/documentAssets') = await import(
-        new URL('/src/core/export/documentAssets.ts', location.href).href
+      const assets: typeof import('../engine/src/export/documentAssets') = await import(
+        new URL('/engine/src/export/documentAssets.ts', location.href).href
       );
       let missingRejected = false;
       try {

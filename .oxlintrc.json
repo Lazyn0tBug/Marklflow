@@ -40,7 +40,7 @@
   "ignorePatterns": ["public/vendor/**", "dist/**", "test-results/**", "playwright-report/**"],
   "overrides": [
     {
-      "files": ["src/core/export/documentAssets.ts"],
+      "files": ["engine/src/export/documentAssets.ts"],
       "rules": {
         "no-restricted-imports": "off"
       }

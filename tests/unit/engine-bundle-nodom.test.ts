@@ -2,10 +2,10 @@
 import {it, expect} from 'vitest';
 import {createHash} from 'node:crypto';
 import {parseFragment, serialize, type DefaultTreeAdapterMap} from 'parse5';
-import {installEnginePorts} from '@/src/core/export/enginePorts';
-import {ResourceSet} from '@/src/core/export/resourceSet';
-import {generateMarkdownBundle} from '@/src/core/export/markdownBundle';
-import {createNewDocument} from '@/src/core/storage/storage';
+import {installEnginePorts} from '@marklflow/engine/src/export/enginePorts';
+import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
+import {generateMarkdownBundle} from '@marklflow/engine/src/export/markdownBundle';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import JSZip from 'jszip';
 import fixtures from '../fixtures/image-signature/samples.json';
 
@@ -67,6 +67,8 @@ installEnginePorts({
   sha256Hex: async (bytes) => createHash('sha256').update(bytes).digest('hex'),
   createRenderNonce: () => 'nonce-nodom',
   selfOrigin: () => 'node://no-origin',
+  // **node 宿主没有消息通道** ✓：端口契约要求在 ⇒⇒ 落 no-op（本测试不打导入被拒路径 ✓）。
+  reportFailure: () => {},
   remoteFetch: () => {
     throw new Error('无 DOM 宿主不读远端');
   },

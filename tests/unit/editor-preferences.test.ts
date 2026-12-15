@@ -2,7 +2,7 @@ import {afterEach, expect, it, vi} from 'vitest';
 import {
   readSoftWrapPreference,
   writeSoftWrapPreference,
-} from '../../src/core/platform/web/editorPreferences';
+} from '@/src/platform/web/editorPreferences';
 
 afterEach(() => {
   localStorage.clear();

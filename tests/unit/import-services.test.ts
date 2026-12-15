@@ -2,7 +2,7 @@
 import {it, expect} from 'vitest';
 import {createImportServices} from '../../src/application/workspace/importServices';
 import {DocumentFileContexts} from '../../src/application/workspace/documentFileContext';
-import type {DocumentRecord} from '../../src/core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 /**
  * **导入那几个协作对象的一次装配** ✓ ⇒⇒ 纯模块 ⇒⇒ 直接调 ⇒⇒⇒④

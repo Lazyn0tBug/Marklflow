@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
-import {parseMarkdownToHtml, parseMarkdownDocument} from '../../src/core/render/markdownHtml';
-import {sanitizeDocumentHtml} from '../../src/core/render/htmlPolicy';
+import {parseMarkdownToHtml, parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
+import {sanitizeDocumentHtml} from '@marklflow/engine/src/render/htmlPolicy';
 it('preserves static GFM task state without interactive controls', () => {
   const html = parseMarkdownToHtml('- [x] 完成\n- [ ] 待办');
   expect(html).toContain('已完成');
@@ -34,7 +34,7 @@ it('keeps SVG relative image references for the asset collector', () => {
 });
 
 it('renders cyclic DOT graphs without revisiting nodes forever', async () => {
-  const {renderDotToSVG} = await import('../../src/core/render/graphvizRender');
+  const {renderDotToSVG} = await import('@marklflow/engine/src/render/graphvizRender');
   const svg = renderDotToSVG('digraph G {\n A -> B;\n B -> A;\n}');
   expect(svg).toContain('<svg');
 });

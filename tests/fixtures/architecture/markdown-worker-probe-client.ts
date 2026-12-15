@@ -1,4 +1,4 @@
-import {MarkdownWorkerAdapter} from '../../../src/core/platform/web/markdownWorkerAdapter';
+import {MarkdownWorkerAdapter} from '@/src/platform/web/markdownWorkerAdapter';
 import {PreviewActivation} from '../../../src/application/workspace/previewActivation';
 import {DocumentSessions} from '../../../src/application/sessions/documentSessions';
 import {MemoryPreviewCache} from '../../../src/application/previewCache/memoryPreviewCache';
@@ -8,7 +8,7 @@ import {
   executorMessageSchema,
   type ExecutionIdentity,
 } from '../../../src/application/tasks/contracts';
-import {DEFAULT_THEME} from '../../../src/core/model/document';
+import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
 const source =
   '\ufeff# 标题 🧪 &copy;\r\n\r\n段落 $x^2$\r\n\r\n| A | B |\r\n| - | - |\r\n| 1 | 2 |\r\n\r\n```ts\r\nconst n=1;\r\n```';
 const output = document.querySelector('[data-parse-state]');

@@ -10,7 +10,7 @@ import {
   selectNativeOpen,
   selectNativeSave,
   writeNativeBytes,
-} from '../../src/core/platform/tauri/files';
+} from '@/src/platform/tauri/files';
 
 const native = vi.hoisted(() => ({
   isTauri: vi.fn(),
@@ -18,8 +18,8 @@ const native = vi.hoisted(() => ({
   logs: vi.fn(),
   calls: [] as {command: string; args: Record<string, unknown> | undefined}[],
 }));
-vi.mock('../../src/core/platform/tauri/messages', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/core/platform/tauri/messages')>();
+vi.mock('@/src/platform/tauri/messages', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/platform/tauri/messages')>();
   return {
     ...actual,
     tauriMessagePort: actual.createTauriMessagePort(

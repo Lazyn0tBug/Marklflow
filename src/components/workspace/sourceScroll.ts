@@ -1,5 +1,5 @@
-import {sourceLineIndexAt} from '../../core/model/sourceLayout';
-import type {SourceGeometry} from '../../core/model/sourceLayout';
+import {sourceLineIndexAt} from '@marklflow/engine/src/model/sourceLayout';
+import type {SourceGeometry} from '@marklflow/engine/src/model/sourceLayout';
 export type EditorGeometry = SourceGeometry;
 /**
  * **跨栏共享的行** ⇒⇒ 先算像素，后算行 ⇒⇒⇒④

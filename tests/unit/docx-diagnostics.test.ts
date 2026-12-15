@@ -1,13 +1,13 @@
-import {prepareExportContent} from '../../src/core/export/exportContent';
+import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
 import {diagnosticArtifact} from './export-fixtures';
 import {it, expect} from 'vitest';
 import {
   groupDocxIssues,
   inspectDocx,
   DOCX_FORMULA_IMAGE_MESSAGE,
-} from '../../src/core/export/outputCapabilities';
-import {exportDocumentToDocx} from '../../src/core/export/docxExporter';
-import {createNewDocument} from '../../src/core/storage/storage';
+} from '@marklflow/engine/src/export/outputCapabilities';
+import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import fixture from '../fixtures/docx-math/o0-cases.json' with {type: 'json'};
 it('groups repeated formula notices once and preserves every source detail in order', () => {
   const sample = fixture.cases[0]!,

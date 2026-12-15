@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import contract from '../../docs/contracts/selection-payload.json';
-import {selectedSchema} from '../../src/core/platform/tauri/files';
+import {selectedSchema} from '@/src/platform/tauri/files';
 
 /**
  * **选择载荷的字段两边一致** ✓ ⇒⇒

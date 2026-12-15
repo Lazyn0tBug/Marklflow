@@ -1,9 +1,9 @@
-import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
-import {paginateDocument, type PaginatedDocument} from '@/src/core/render/documentPaginator';
-import {sharedDom} from '@/src/core/platform/web/sharedDom';
-import {createNewDocument} from '@/src/core/storage/storage';
+import {paginateDocument, type PaginatedDocument} from '@marklflow/engine/src/render/documentPaginator';
+import {sharedDom} from '@/src/platform/web/sharedDom';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 const output = document.querySelector('[data-state]'),
   fence = String.fromCharCode(96).repeat(3);
 const pixel =

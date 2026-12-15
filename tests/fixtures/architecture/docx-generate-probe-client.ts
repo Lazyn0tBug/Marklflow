@@ -1,11 +1,11 @@
-import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
 import JSZip from 'jszip';
-import {exportDocumentToDocx} from '@/src/core/export/docxExporter';
-import {inspectDocx} from '@/src/core/export/outputCapabilities';
-import {prepareExportContent} from '@/src/core/export/exportContent';
-import {createNewDocument} from '@/src/core/storage/storage';
+import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
+import {inspectDocx} from '@marklflow/engine/src/export/outputCapabilities';
+import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import corpus from '../export-source/docx-corpus.json';
 
 /**

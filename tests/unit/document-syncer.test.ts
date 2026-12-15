@@ -13,7 +13,7 @@ import {
   syncStatus,
   type FileReference,
 } from '../../src/application/workspace/documentFileContext';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 /**
  * 应用层同步 ✓（设计 §6.5 ✓、§17 的 M5-b1 ✓）。

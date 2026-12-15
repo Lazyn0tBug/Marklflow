@@ -3,13 +3,13 @@ import {
   previewBlockAtLine,
   previewBlockAtTop,
   previewSourceBlocks,
-} from '../../src/core/platform/web/layout/previewBlocks';
+} from '@/src/platform/web/layout/previewBlocks';
 import {
   sourceLayout,
   sourceLineAt,
   sourceLineIndexAt,
   sourceTopAt,
-} from '../../src/core/model/sourceLayout';
+} from '@marklflow/engine/src/model/sourceLayout';
 it('lands on block boundaries instead of interpolating between them', () => {
   const blocks = [
     {line: 1, end: 10, top: 0, bottom: 600},

@@ -4,7 +4,7 @@ import {
   verifyAssets,
   decodeImage,
   hashBytes,
-} from '../../src/core/export/documentAssets';
+} from '@marklflow/engine/src/export/documentAssets';
 import fixtures from '../fixtures/image-signature/samples.json';
 const data = (mime: string, base64: string) => 'data:' + mime + ';base64,' + base64;
 afterEach(() => vi.restoreAllMocks());

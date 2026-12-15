@@ -2,7 +2,7 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {act, createElement} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {RoadmapModal} from '../../src/components/roadmap/RoadmapModal';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 /**
  * **版本规划那块看板** ✓ ⇒⇒ 它是一个**对话框** ✓ ⇒⇒ 不是一块贴在页面上的东西 ✓ ⇒⇒⇒④

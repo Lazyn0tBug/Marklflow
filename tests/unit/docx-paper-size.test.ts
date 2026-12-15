@@ -1,6 +1,6 @@
 import {it, expect} from 'vitest';
 import JSZip from 'jszip';
-import {exportDocumentToDocx} from '../../src/core/export/docxExporter';
+import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
 import {htmlArtifact} from './export-fixtures';
 
 it('writes the document paper size into the DOCX page setup', async () => {

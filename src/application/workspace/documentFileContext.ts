@@ -13,7 +13,7 @@
  * ⇒⇒ 少一份会漂的副本 ✓ ⇒⇒ 少一次误判 ✓。
  */
 
-import type {SourceFormat} from '../../core/model/document';
+import type {SourceFormat} from '@marklflow/engine/src/model/document';
 
 /**
  * 文件引用 ✓（file 面 ✓）：这个文档对应磁盘上的哪个文件 ✓。

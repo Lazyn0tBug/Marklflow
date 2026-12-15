@@ -19,7 +19,7 @@ import {
   previewBlockAtTop,
   previewPlacementTop,
   previewSourceBlocks,
-} from '../../core/platform/web/layout/previewBlocks';
+} from '@/src/platform/web/layout/previewBlocks';
 import {
   createPreviewRestoration,
   createPreviewVerifier,

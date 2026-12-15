@@ -47,7 +47,7 @@ it('keeps task governance free of renderers, UI and native runtime access', () =
   ])
     expect(checkModuleSource('src/application/tasks/sample.ts', source).length).toBeGreaterThan(0);
   expect(
-    checkModuleSource('src/core/model/sample.ts', "import '../../application/tasks/contracts'")
+    checkModuleSource('engine/src/model/sample.ts', "import '@/src/application/tasks/contracts'")
       .length,
   ).toBeGreaterThan(0);
 });
@@ -82,7 +82,7 @@ it('keeps export application code independent of preview governance, UI, DOM and
   expect(
     checkModuleSource(
       'src/application/exports/sample.ts',
-      "import type {DocumentRecord} from '../../core/model/document'; export function copy(input:DocumentRecord){return structuredClone(input)}",
+      "import type {DocumentRecord} from '@marklflow/engine/src/model/document'; export function copy(input:DocumentRecord){return structuredClone(input)}",
     ),
   ).toEqual([]);
   expect(

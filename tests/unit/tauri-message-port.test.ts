@@ -1,6 +1,6 @@
 import {describe, expect, it, vi, beforeEach, afterEach} from 'vitest';
-import {createTauriMessagePort} from '../../src/core/platform/tauri/messages';
-import {pageBuildCommit} from '../../src/core/platform/buildInfo';
+import {createTauriMessagePort} from '@/src/platform/tauri/messages';
+import {pageBuildCommit} from '@/src/platform/buildInfo';
 
 /**
  * 桌面消息端口：进原生日志基座的那条路。

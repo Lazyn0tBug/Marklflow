@@ -1,4 +1,4 @@
-import type {DocumentRecord} from '../../core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 import type {FlowDialogRequest, FlowEntry} from '../flows/flowEntry';
 import type {FlowState} from '../flows/flowRunner';
 import type {DocumentSessions} from '../sessions/documentSessions';

@@ -1,9 +1,9 @@
-import {prepareExportContent} from '../../src/core/export/exportContent';
+import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
 import {expect, it} from 'vitest';
-import {documentStyle, DOCUMENT_CSS} from '../../src/core/render/documentPresentation';
-import {pageCss} from '../../src/core/render/pagePresentation';
-import {generateExportHtml} from '../../src/core/export/htmlExporter';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {documentStyle, DOCUMENT_CSS} from '@marklflow/engine/src/render/documentPresentation';
+import {pageCss} from '@marklflow/engine/src/render/pagePresentation';
+import {generateExportHtml} from '@marklflow/engine/src/export/htmlExporter';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import {parse, walk} from 'css-tree';
 /**
  * CSS 里声明过的**容器名** ✓：**按语义问，不按字面问** ✓。

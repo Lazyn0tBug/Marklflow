@@ -5,7 +5,7 @@
  * 同名组所需的当前与上一修订的重复标题。视图（outlineView）是纯函数：给它状态、
  * 当前文档与高亮标题，它给出要渲染的行。组件只渲染，不判断（见设计 §3）。
  */
-import type {HeadingItem} from '../../core/parse/markdown';
+import type {HeadingItem} from '@marklflow/engine/src/parse/markdown';
 import {
   ancestorKeys,
   buildOutlineTree,
@@ -16,7 +16,7 @@ import {
   effectiveCollapsed,
   outlineRows,
   pruneOverrides,
-} from '../../core/parse/outlineTree';
+} from '@marklflow/engine/src/parse/outlineTree';
 
 /** 深度 ≥ 3 的分支默认收起（根的深度是 0）。 */
 const DEFAULT_COLLAPSED_DEPTH = 3;

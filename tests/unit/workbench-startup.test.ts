@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import type {DocumentRecord} from '../../src/core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 import {startWorkbench, type StartupPorts} from '../../src/application/workbench/startup';
 
 /**

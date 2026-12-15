@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
-import {constrainSplit, splitBounds, type PaneGeometry} from '../../core/model/paneSplit';
-import {readSplitPreference, writeSplitPreference} from '../../core/platform/web/splitPreferences';
+import {constrainSplit, splitBounds, type PaneGeometry} from '@marklflow/engine/src/model/paneSplit';
+import {readSplitPreference, writeSplitPreference} from '@/src/platform/web/splitPreferences';
 interface Props {
   editor: ReactNode;
   preview: ReactNode;

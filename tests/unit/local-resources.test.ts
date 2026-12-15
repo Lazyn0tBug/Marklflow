@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
-import {collectAssets, inlineSvgDataUri} from '../../src/core/export/documentAssets';
-import {ResourceSet} from '../../src/core/export/resourceSet';
-import {FileFailure} from '../../src/core/platform/fileFailure';
+import {collectAssets, inlineSvgDataUri} from '@marklflow/engine/src/export/documentAssets';
+import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
+import {FileFailure} from '@/src/platform/fileFailure';
 import fixtures from '../fixtures/image-signature/samples.json';
 
 const pngBytes = () =>

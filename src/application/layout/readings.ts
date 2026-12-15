@@ -17,7 +17,7 @@
  * **标准依据**（按读数）⇒⇒ CSSOM View（盒子、滚动偏移、尺寸观察）⇒⇒ CSSOM（计算值）⇒⇒ CSS Paged Media（打印分页）⇒⇒
  * CSS Inline Layout 4（`text-box`）⇒⇒⇒④
  */
-import type {PaneGeometry} from '../../core/model/paneSplit';
+import type {PaneGeometry} from '@marklflow/engine/src/model/paneSplit';
 import contract from '../../../docs/contracts/layout-readings.json' with {type: 'json'};
 
 /**

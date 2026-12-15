@@ -4,7 +4,7 @@ import {
   createNewDocument,
   encodeSourcePayload,
   extractPayloadFromHtml,
-} from '../../src/core/storage/storage';
+} from '@marklflow/engine/src/storage/storage';
 describe('HTML contract baseline', () => {
   it('declares separate target formats and does not claim verified support', () => {
     const ids = capabilities.features.map((f) => f.id);

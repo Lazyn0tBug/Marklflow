@@ -25,15 +25,15 @@ import {walkFiles, portable} from './lib/paths';
  */
 const cssTreeExceptions: ReadonlyArray<{file: string; why: string}> = [
   {
-    file: 'src/core/policy/htmlRules.ts',
+    file: 'engine/src/policy/htmlRules.ts',
     why: '清洗行内样式与属性值：不可信输入要先判断安不安全，浏览器不替我们做这个判断',
   },
   {
-    file: 'src/core/render/htmlPolicy.ts',
+    file: 'engine/src/render/htmlPolicy.ts',
     why: 'DOMPurify 的钩子：SVG 呈现属性与行内样式要逐条看，浏览器不替我们做这个判断',
   },
   {
-    file: 'src/core/export/documentAssets.ts',
+    file: 'engine/src/export/documentAssets.ts',
     why: '交付前检查文档样式有没有外部资源：判的是"能不能交付"，不是排版',
   },
 ];
@@ -41,7 +41,7 @@ const cssTreeExceptions: ReadonlyArray<{file: string; why: string}> = [
 /** **规则 2 的例外** ⇒⇒ 逐条登记 ⇒⇒⇒④ */
 const computedStyleExceptions: ReadonlyArray<{file: string; why: string}> = [];
 
-const roots = ['src'];
+const roots = ['src', 'engine'];
 const failures: string[] = [];
 
 async function files(directory: string): Promise<string[]> {

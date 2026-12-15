@@ -14,14 +14,14 @@ import {portable, ranDirectly, walkFiles} from './lib/paths';
  * **顺带对账**（P2-9 ✓）：`data:` 图片判形正则三处内联（不建共享模块——环与 zod 双实例症状实测过 ✓）
  * ⇒⇒ 三处的 mime 集合与 base64 段必须逐字一致 ⇒⇒ 漂移即红 ✓。
  *
- * **范围** ✓：`src/**` 全三条名单；`scripts/**` 管分隔符归一与 `unescape`（重灾区 ✓）；`tests/**` 不管（夹具自由 ✓）。
+ * **范围** ✓：`src/**` 与 `engine/**` 全三条名单；`scripts/**` 管分隔符归一与 `unescape`（重灾区 ✓）；`tests/**` 不管（夹具自由 ✓）。
  */
 
 /** **实现点白名单** ✓（按 portable 路径，小写 ✓）：语义操作的本体住这些文件 ✓。
  * 本文件也在名单里 ✓：名单本体含模式串与对账段（自指豁免 ✓）。 */
 const IMPLEMENTERS = new Set([
-  'src/core/export/documentassets.ts', // bytesFromBase64 / base64Bytes / dataUri 的唯一实现 ✓
-  'src/core/storage/storage.ts', // 恢复载荷的编解码对（存量格式，永不动 ✓）
+  'engine/src/export/documentassets.ts', // bytesFromBase64 / base64Bytes / dataUri 的唯一实现 ✓
+  'engine/src/storage/storage.ts', // 恢复载荷的编解码对（存量格式，永不动 ✓）
   'scripts/lib/paths.ts', // portable 的唯一实现 ✓
   'scripts/lib/hash.ts',
   'scripts/check-character-operations.ts',
@@ -82,9 +82,9 @@ export function checkCharacterOperations(path: string, source: string): string[]
 
 /** **三处判形正则的一致段** ✓：mime 集合与 base64 段——漂移即红 ✓（P2-9 ✓）。 */
 const DATA_URI_SYNC = [
-  'src/core/model/documentSchema.ts',
-  'src/core/policy/htmlRules.ts',
-  'src/core/export/documentAssets.ts',
+  'engine/src/model/documentSchema.ts',
+  'engine/src/policy/htmlRules.ts',
+  'engine/src/export/documentAssets.ts',
 ];
 
 export async function checkDataUriRegexSync(root: string): Promise<string[]> {
@@ -105,6 +105,9 @@ export async function checkDataUriRegexSync(root: string): Promise<string[]> {
 if (ranDirectly(import.meta.url)) {
   const failures: string[] = [];
   for (const path of walkFiles('src', {ext: ['.ts', '.tsx']}))
+    failures.push(...checkCharacterOperations(path, await readFile(path, 'utf8')));
+  // **引擎搬出 src 后由这里接管** ✓（§6.1 ✓）：documentAssets / storage 的字符操作仍在名单内受管 ✓。
+  for (const path of walkFiles('engine', {ext: ['.ts', '.tsx']}))
     failures.push(...checkCharacterOperations(path, await readFile(path, 'utf8')));
   for (const path of walkFiles('scripts', {ext: ['.ts']}))
     failures.push(...checkCharacterOperations(path, await readFile(path, 'utf8')));

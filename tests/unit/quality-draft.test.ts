@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {qualityChanged} from '../../src/core/model/qualityDraft';
+import {qualityChanged} from '@marklflow/engine/src/model/qualityDraft';
 
 /**
  * **图片质量那一条草稿** ✓ ⇒⇒

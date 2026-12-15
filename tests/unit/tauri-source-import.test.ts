@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
-import {createNativeSourceImport} from '../../src/core/platform/tauri/sourceImport';
-import type {NativeSelection} from '../../src/core/platform/tauri/files';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {createNativeSourceImport} from '@/src/platform/tauri/sourceImport';
+import type {NativeSelection} from '@/src/platform/tauri/files';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 /**
  * 桌面端那一半 ✓：**读与释放都走授权** ✓ ⇒⇒ 路径不出原生侧 ✓。
@@ -15,8 +15,8 @@ const native = vi.hoisted(() => ({
   logs: vi.fn(),
   calls: [] as {command: string; args: Record<string, unknown> | undefined}[],
 }));
-vi.mock('../../src/core/platform/tauri/messages', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/core/platform/tauri/messages')>();
+vi.mock('@/src/platform/tauri/messages', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/platform/tauri/messages')>();
   return {
     ...actual,
     tauriMessagePort: actual.createTauriMessagePort(

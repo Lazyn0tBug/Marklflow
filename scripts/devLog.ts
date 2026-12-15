@@ -1,6 +1,6 @@
 import {appendFile, mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
-import {DEV_LOG_PATH} from '../src/core/platform/devLogPath.ts';
+import {DEV_LOG_PATH} from '../src/platform/devLogPath.ts';
 
 export {DEV_LOG_PATH};
 

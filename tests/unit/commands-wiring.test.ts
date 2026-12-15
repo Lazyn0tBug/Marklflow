@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {createCommands} from '../../src/application/commands/commands';
 import {createFlowEntry, type FlowDialogRequest} from '../../src/application/flows/flowEntry';
 import {createFlowRunner} from '../../src/application/flows/flowRunner';
-import type {DocumentRecord} from '../../src/core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 /**
  * **族与族之间的接线**（工作台模型 §15.4、§15.7；U14a–U14c）⇒⇒ 不起 App ⇒⇒⇒④

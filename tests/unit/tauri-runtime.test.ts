@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
-import {readTauriPlatformInfo} from '../../src/core/platform/tauri/runtime';
+import {readTauriPlatformInfo} from '@/src/platform/tauri/runtime';
 
 const native = vi.hoisted(() => ({isTauri: vi.fn(), invoke: vi.fn()}));
 vi.mock('@tauri-apps/api/core', () => native);

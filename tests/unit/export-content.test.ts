@@ -1,18 +1,18 @@
-import {sha256Hex} from '../../src/core/platform/crypto';
+import {sha256Hex} from '@/src/platform/crypto';
 import {it, expect, vi} from 'vitest';
-vi.mock('../../src/core/render/documentRenderer', () => ({
+vi.mock('@marklflow/engine/src/render/documentRenderer', () => ({
   renderDocument: vi.fn(async () => ({html: '<p>frozen</p>', diagnostics: []})),
   assertArtifact: vi.fn(),
 }));
-vi.mock('../../src/core/export/documentAssets', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/core/export/documentAssets')>()),
+vi.mock('@marklflow/engine/src/export/documentAssets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@marklflow/engine/src/export/documentAssets')>()),
   collectAssets: vi.fn(async (html: string) => ({html, assets: []})),
 }));
-import {exportHtmlSchema} from '../../src/core/model/exportHtml';
-import {prepareExportContent} from '../../src/core/export/exportContent';
-import {renderDocument} from '../../src/core/render/documentRenderer';
-import {collectAssets} from '../../src/core/export/documentAssets';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {exportHtmlSchema} from '@marklflow/engine/src/model/exportHtml';
+import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
+import {renderDocument} from '@marklflow/engine/src/render/documentRenderer';
+import {collectAssets} from '@marklflow/engine/src/export/documentAssets';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 it('freezes source and permissions and collects assets once after static rendering', async () => {
   vi.clearAllMocks();
   const doc = createNewDocument(),

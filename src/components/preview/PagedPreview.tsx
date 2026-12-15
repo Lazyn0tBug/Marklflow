@@ -1,5 +1,5 @@
 import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
-import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
+import type {PreviewView} from '@/src/platform/web/workbenchPreviewRuntime';
 import type {PreviewReadings} from '../../application/layout/readings';
 import type {PreviewFact} from './previewRestoration';
 import {usePreviewPlacement} from './usePreviewPlacement';

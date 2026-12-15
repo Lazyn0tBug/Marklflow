@@ -1,7 +1,7 @@
 import {it, expect} from 'vitest';
 import contract from '../../docs/contracts/file-read.json';
-import {readSourceFile} from '../../src/core/platform/web/sourceImport';
-import {FileFailure} from '../../src/core/platform/fileFailure';
+import {readSourceFile} from '@/src/platform/web/sourceImport';
+import {FileFailure} from '@/src/platform/fileFailure';
 
 /**
  * **同一批字节 ⇒ 同一个标识** ✓。

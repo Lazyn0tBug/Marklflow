@@ -4,8 +4,8 @@ import {
   closeTabReason,
   type CloseTabPorts,
 } from '../../src/application/workspace/closeTab';
-import {createNewDocument} from '../../src/core/storage/storage';
-import type {DocumentRecord} from '../../src/core/model/document';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 import type {WriteBackResult} from '../../src/application/workspace/documentSyncer';
 
 /**

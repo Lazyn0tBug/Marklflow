@@ -1,5 +1,5 @@
-import type {DocumentRecord} from '../../core/model/document';
-import {documentSchema} from '../../core/model/documentSchema';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
 import type {PreviewReference} from '../previewCache/contracts';
 type PreviewKind = PreviewReference['key']['previewKind'];
 type PreviewReferences = Partial<Record<PreviewKind, PreviewReference>>;

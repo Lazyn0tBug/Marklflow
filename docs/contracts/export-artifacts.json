@@ -7,14 +7,14 @@
       "id": "editable-html",
       "extension": ".markflow.html",
       "mime": "text/html",
-      "implementation": ["src/core/export/htmlExporter.ts"],
+      "implementation": ["engine/src/export/htmlExporter.ts"],
       "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-2", "INV-ART-HTML-4"]
     },
     {
       "id": "reading-html",
       "extension": ".html",
       "mime": "text/html",
-      "implementation": ["src/core/export/htmlExporter.ts"],
+      "implementation": ["engine/src/export/htmlExporter.ts"],
       "requirements": ["INV-ART-HTML-1", "INV-ART-HTML-3", "INV-ART-HTML-4"]
     },
     {
@@ -22,8 +22,8 @@
       "extension": ".pdf",
       "mime": "application/pdf",
       "implementation": [
-        "src/core/export/pdfExporter.ts",
-        "src/core/platform/web/pdfDelivery.ts",
+        "engine/src/export/pdfExporter.ts",
+        "src/platform/web/pdfDelivery.ts",
         "src-tauri/src/files/pdf.rs"
       ],
       "requirements": ["INV-ART-PDF-1", "INV-ART-PDF-2"]
@@ -32,7 +32,7 @@
       "id": "docx",
       "extension": ".docx",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "implementation": ["src/core/export/docxExporter.ts"],
+      "implementation": ["engine/src/export/docxExporter.ts"],
       "requirements": ["INV-ART-DOCX-1", "INV-ART-DOCX-2", "INV-ART-DOCX-3"]
     },
     {
@@ -46,7 +46,7 @@
       "id": "markdown-bundle",
       "extension": ".zip",
       "mime": "application/zip",
-      "implementation": ["src/core/export/markdownBundle.ts"],
+      "implementation": ["engine/src/export/markdownBundle.ts"],
       "requirements": ["INV-ART-ZIP-1", "INV-ART-MDB-1", "INV-ART-MDB-2"]
     },
     {
@@ -54,9 +54,9 @@
       "extension": ".png",
       "mime": "image/png",
       "implementation": [
-        "src/core/export/imageCapture.ts",
-        "src/core/platform/web/imageExport.ts",
-        "src/core/platform/tauri/imageExport.ts"
+        "engine/src/export/imageCapture.ts",
+        "src/platform/web/imageExport.ts",
+        "src/platform/tauri/imageExport.ts"
       ],
       "requirements": ["INV-ART-PNG-1"]
     },
@@ -65,9 +65,9 @@
       "extension": ".avif",
       "mime": "image/avif",
       "implementation": [
-        "src/core/export/imageCapture.ts",
-        "src/core/platform/web/imageExport.ts",
-        "src/core/platform/tauri/imageExport.ts",
+        "engine/src/export/imageCapture.ts",
+        "src/platform/web/imageExport.ts",
+        "src/platform/tauri/imageExport.ts",
         "src-tauri/src/image_encode.rs"
       ],
       "requirements": ["INV-ART-AVIF-1", "INV-ART-AVIF-2"]
@@ -77,9 +77,9 @@
       "extension": ".zip",
       "mime": "application/zip",
       "implementation": [
-        "src/core/export/imageCapture.ts",
-        "src/core/platform/web/imageExport.ts",
-        "src/core/platform/tauri/imageExport.ts"
+        "engine/src/export/imageCapture.ts",
+        "src/platform/web/imageExport.ts",
+        "src/platform/tauri/imageExport.ts"
       ],
       "requirements": ["INV-ART-ZIP-1", "INV-ART-ZIP-2", "INV-ART-PNG-1"]
     },
@@ -88,9 +88,9 @@
       "extension": ".zip",
       "mime": "application/zip",
       "implementation": [
-        "src/core/export/imageCapture.ts",
-        "src/core/platform/web/imageExport.ts",
-        "src/core/platform/tauri/imageExport.ts",
+        "engine/src/export/imageCapture.ts",
+        "src/platform/web/imageExport.ts",
+        "src/platform/tauri/imageExport.ts",
         "src-tauri/src/image_encode.rs"
       ],
       "requirements": ["INV-ART-ZIP-1", "INV-ART-ZIP-2", "INV-ART-AVIF-1", "INV-ART-AVIF-2"]

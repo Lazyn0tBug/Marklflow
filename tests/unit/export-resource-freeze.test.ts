@@ -1,10 +1,10 @@
 import {expect, it} from 'vitest';
 import JSZip from 'jszip';
-import {ResourceSet, type AssetOrganizer} from '../../src/core/export/resourceSet';
-import {collectAssets} from '../../src/core/export/documentAssets';
-import {prepareExportContent} from '../../src/core/export/exportContent';
-import {generateMarkdownBundle} from '../../src/core/export/markdownBundle';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {ResourceSet, type AssetOrganizer} from '@marklflow/engine/src/export/resourceSet';
+import {collectAssets} from '@marklflow/engine/src/export/documentAssets';
+import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
+import {generateMarkdownBundle} from '@marklflow/engine/src/export/markdownBundle';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import fixtures from '../fixtures/image-signature/samples.json';
 
 /**

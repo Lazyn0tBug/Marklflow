@@ -18,15 +18,15 @@ import {
   FileCode,
   Search,
 } from 'lucide-react';
-import {DocumentRecord} from '../../core/model/document';
-import {extractOutline} from '../../core/parse/markdown';
+import {DocumentRecord} from '@marklflow/engine/src/model/document';
+import {extractOutline} from '@marklflow/engine/src/parse/markdown';
 import {
   outlineReducer,
   outlineView,
   type OutlineState,
   type OutlineView,
 } from '../../application/workspace/outlineState';
-import {measureOpticalShift} from '../../core/platform/web/textMetrics';
+import {measureOpticalShift} from '@/src/platform/web/textMetrics';
 import {Input} from '../controls/Input';
 
 interface SidebarProps {

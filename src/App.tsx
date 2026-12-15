@@ -31,27 +31,27 @@ import {MessageCard, MessageViewport} from './presentation/messages';
 import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, LOG_DIRECTORY_TEXTS, messageText} from './application/messages';
-import {reportAsync, reportFailure, reportFailureThrough} from './core/platform/failures';
-import {logDirectory} from './core/platform/logDirectory';
+import {reportAsync, reportFailure, reportFailureThrough} from '@/src/platform/failures';
+import {logDirectory} from '@/src/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
-import {DocumentRecord, IMAGE_QUALITY_DEFAULT, deriveDocumentTitle} from './core/model/document';
+import {DocumentRecord, IMAGE_QUALITY_DEFAULT, deriveDocumentTitle} from '@marklflow/engine/src/model/document';
 import {
   loadDocuments,
   saveDocument,
   deleteDocument,
-  createNewDocument,
   getStorageRecoveries,
   recoveryJson,
-} from './core/storage/storage';
+} from '@/src/platform/web/documentStore';
+import { createNewDocument } from '@marklflow/engine/src/storage/storage';
 import {
   readSoftWrapPreference,
   writeSoftWrapPreference,
-} from './core/platform/web/editorPreferences';
-import {hereSource, markAppReady} from './core/platform/web/capture';
+} from '@/src/platform/web/editorPreferences';
+import {hereSource, markAppReady} from '@/src/platform/web/capture';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
-import type {PaperSize} from './core/model/paperSizes';
-import {observePaneLayout} from './core/platform/web/layout/paneObservation';
+import type {PaperSize} from '@marklflow/engine/src/model/paperSizes';
+import {observePaneLayout} from '@/src/platform/web/layout/paneObservation';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {createDraftPersister} from './application/drafts/draftPersister';
@@ -61,24 +61,24 @@ import {
   withMathMode,
   withPaperSize,
 } from './application/workspace/documentOptions';
-import {createWebSourceImport} from './core/platform/web/sourceImport';
-import {createNativeSourceImport, nativeFileReference} from './core/platform/tauri/sourceImport';
+import {createWebSourceImport} from '@/src/platform/web/sourceImport';
+import {createNativeSourceImport, nativeFileReference} from '@/src/platform/tauri/sourceImport';
 import {
   detectNativeTarget,
   listenNativeDrop,
   releaseNativeFile,
   selectNativeOpen,
   type NativeSelection,
-} from './core/platform/tauri/files';
-import {isDesktopRuntime} from './core/platform/tauri/runtime';
-import {nativeDiskPorts} from './core/platform/tauri/filePorts';
-import {webDiskPorts} from './core/platform/web/filePorts';
-import {WorkspaceResourceSets} from '@/src/core/platform/web/workspaceResourceSets';
+} from '@/src/platform/tauri/files';
+import {isDesktopRuntime} from '@/src/platform/tauri/runtime';
+import {nativeDiskPorts} from '@/src/platform/tauri/filePorts';
+import {webDiskPorts} from '@/src/platform/web/filePorts';
+import {WorkspaceResourceSets} from '@/src/platform/web/workspaceResourceSets';
 // 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：引擎不知道宿主，
 // 读宿主全局的那一半在平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
-import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 installWebEnginePorts();
-import { editableHtmlSource } from '@/src/core/engine';
+import { editableHtmlSource } from '@marklflow/engine';
 import {exportFile} from './application/exports/exportFile';
 import {INPUT_INTERRUPT_TEXTS, SAVE_AS_TEXTS, GATE_TEXTS} from './application/messages';
 import {ConflictDialog} from './components/workspace/ConflictDialog';
@@ -104,10 +104,10 @@ import {
   WorkbenchPreviewRuntime,
   derivePreviewView,
   type PreviewView,
-} from './core/platform/web/workbenchPreviewRuntime';
+} from '@/src/platform/web/workbenchPreviewRuntime';
 import {markdownSha256} from './application/tasks/previewIdentity';
-import {DOCUMENT_MARKDOWN_MAX} from './core/model/documentSchema';
-import {insertAtSelection} from './core/model/sourceInsert';
+import {DOCUMENT_MARKDOWN_MAX} from '@marklflow/engine/src/model/documentSchema';
+import {insertAtSelection} from '@marklflow/engine/src/model/sourceInsert';
 import type {PreviewReadings} from './application/layout/readings';
 import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';

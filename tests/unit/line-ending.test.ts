@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {applyLineEnding, detectLineEnding} from '../../src/core/model/document';
+import {applyLineEnding, detectLineEnding} from '@marklflow/engine/src/model/document';
 
 /**
  * **行尾那一份** ✓ ⇒⇒ 这一层是纯规则 ✓ ⇒⇒ 没有替身 ✓ ⇒⇒⇒④

@@ -8,8 +8,8 @@ import {
   parseDevLogPayload,
   type DevLogRequest,
 } from '../../scripts/devLog';
-import {eventPayload, reportPayload} from '../../src/core/platform/logPayload';
-import {createWebMessagePort} from '../../src/core/platform/web/messages';
+import {eventPayload, reportPayload} from '@/src/platform/logPayload';
+import {createWebMessagePort} from '@/src/platform/web/messages';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {mkdtemp} from 'node:fs/promises';

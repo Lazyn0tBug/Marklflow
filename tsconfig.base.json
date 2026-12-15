@@ -10,7 +10,9 @@
     "moduleDetection": "force",
     "allowJs": false,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      "@marklflow/engine": ["./engine/index.ts"],
+      "@marklflow/engine/*": ["./engine/*"]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true,

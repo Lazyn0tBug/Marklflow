@@ -6,16 +6,16 @@ import {
   type ExportPorts,
 } from '../../src/application/exports/exportService';
 import type {ExportFile} from '../../src/application/exports/exportFile';
-import type {OutputIssue} from '../../src/core/model/exportDiagnostics';
+import type {OutputIssue} from '@marklflow/engine/src/model/exportDiagnostics';
 import {
   AvifUnsupportedError,
   ImageAssemblyError,
   ImageCaptureError,
   ImageEncodeError,
   ImagePageLimitError,
-} from '../../src/core/model/exportErrors';
+} from '@marklflow/engine/src/model/exportErrors';
 import {htmlArtifact} from './export-fixtures';
-import {ResourceSet} from '../../src/core/export/resourceSet';
+import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
 import {request} from './task-fixtures';
 function setup() {
   const ports: ExportPorts & {download(blob: Blob, name: string): void} = {

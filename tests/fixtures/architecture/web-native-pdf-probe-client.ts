@@ -1,8 +1,8 @@
-import {ResourceSet} from '@/src/core/engine';
-import {sharedDom} from '../../../src/core/platform/web/sharedDom';
-import {webExportService} from '../../../src/core/platform/web/exportService';
-import {createNewDocument} from '../../../src/core/storage/storage';
-import {sha256Hex} from '../../../src/core/platform/crypto';
+import {ResourceSet} from '@marklflow/engine';
+import {sharedDom} from '@/src/platform/web/sharedDom';
+import {webExportService} from '@/src/platform/web/exportService';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {sha256Hex} from '@/src/platform/crypto';
 import {pdfName, pdfSource, rowMarkers, paragraphMarkers} from './web-native-pdf-source';
 const output = document.querySelector<HTMLPreElement>('[data-state]')!;
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('button')];

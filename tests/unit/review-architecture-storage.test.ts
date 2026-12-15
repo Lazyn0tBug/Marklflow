@@ -1,6 +1,6 @@
 import {beforeEach, afterEach, it, expect, vi} from 'vitest';
-import {WebDocumentRepository, recoveryJson} from '../../src/core/platform/web/documentRepository';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {WebDocumentRepository, recoveryJson} from '@/src/platform/web/documentRepository';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 beforeEach(() => {
   vi.stubGlobal('indexedDB', undefined);
   localStorage.clear();
@@ -69,7 +69,7 @@ it('serializes shared JSON values completely and marks real cycles with a path',
 });
 
 it('distinguishes native recovery values and avoids content-deduplication of opaque values', async () => {
-  const {recoveryIdentity} = await import('../../src/core/model/recoveryEncoding');
+  const {recoveryIdentity} = await import('@marklflow/engine/src/model/recoveryEncoding');
   expect(recoveryIdentity({x: /a/}).text).not.toBe(recoveryIdentity({x: /b/}).text);
   expect(recoveryIdentity(new Map([['x', 1]])).text).not.toBe(
     recoveryIdentity({$type: 'Map', entries: [['x', 1]]}).text,

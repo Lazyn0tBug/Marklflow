@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
-import {themeSchema} from '../../src/core/model/themeSchema';
-import {DEFAULT_THEME} from '../../src/core/model/document';
+import {themeSchema} from '@marklflow/engine/src/model/themeSchema';
+import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
 import paperSizes from '../../docs/contracts/paper-sizes.json';
 
 /**

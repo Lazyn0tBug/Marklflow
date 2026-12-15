@@ -1,7 +1,7 @@
 {
   "version": 1,
   "scope": "外来 HTML 的边界规则 ⇒⇒ 打开一份别人写的 HTML ⇒⇒ 它能带进来什么、不能带进来什么 ⇒⇒ 一份事实 ⇒⇒",
-  "covers": "只管**外来 HTML 进门时的那道边界** ⇒⇒ 规则本体在 `src/core/policy/htmlRules.ts` ✓ ⇒⇒ 净化那层在 `src/core/render/htmlPolicy.ts` ✓ ⇒⇒⇒④ 导出那侧的产物与字节在 `export-artifacts.json` ✓ ⇒⇒ 不在这份里 ⇒⇒⇒④",
+  "covers": "只管**外来 HTML 进门时的那道边界** ⇒⇒ 规则本体在 `engine/src/policy/htmlRules.ts` ✓ ⇒⇒ 净化那层在 `engine/src/render/htmlPolicy.ts` ✓ ⇒⇒⇒④ 导出那侧的产物与字节在 `export-artifacts.json` ✓ ⇒⇒ 不在这份里 ⇒⇒⇒④",
   "requirements": [
     {
       "id": "INV-HTML-1",

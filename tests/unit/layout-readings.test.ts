@@ -19,7 +19,7 @@ import contract from '../../docs/contracts/layout-readings.json';
 it('the boundary rule keeps DOM, components and the sync layer out of the layout layer', () => {
   const file = 'src/application/layout/readings.ts';
   expect(
-    checkModuleSource(file, "import type {PaneGeometry} from '../../core/model/paneSplit'"),
+    checkModuleSource(file, "import type {PaneGeometry} from '@marklflow/engine/src/model/paneSplit'"),
   ).toEqual([]);
   expect(
     checkModuleSource(file, "import contract from '../../../docs/contracts/layout-readings.json'"),

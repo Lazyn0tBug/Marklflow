@@ -1,5 +1,5 @@
 import {it, expect} from 'vitest';
-import {inkCenterOffset} from '../../src/core/platform/web/textMetrics';
+import {inkCenterOffset} from '@/src/platform/web/textMetrics';
 
 /**
  * The marker is aligned with the ink of the title, not with its line box. The ink centre sits

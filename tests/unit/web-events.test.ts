@@ -1,6 +1,6 @@
 import {describe, expect, it, vi, beforeEach} from 'vitest';
-import {tauriMessagePort} from '../../src/core/platform/tauri/messages';
-import {markAppReady} from '../../src/core/platform/web/capture';
+import {tauriMessagePort} from '@/src/platform/tauri/messages';
+import {markAppReady} from '@/src/platform/web/capture';
 
 /**
  * 页面侧回传的业务事件 ✓。

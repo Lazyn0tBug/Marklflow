@@ -3,8 +3,8 @@ import {
   collectAssets,
   applyDocumentAssets,
   verifyAssets,
-} from '../../src/core/export/documentAssets';
-import {prepareMath} from '../../src/core/render/mathRender';
+} from '@marklflow/engine/src/export/documentAssets';
+import {prepareMath} from '@marklflow/engine/src/render/mathRender';
 const data =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';
 afterEach(() => {

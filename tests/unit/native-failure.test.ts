@@ -1,5 +1,5 @@
 import {it, expect} from 'vitest';
-import {fileFailureMessage, FileFailure} from '../../src/core/platform/fileFailure';
+import {fileFailureMessage, FileFailure} from '@/src/platform/fileFailure';
 
 /**
  * The native side reports a stable machine code; the words the user reads are mapped here, so

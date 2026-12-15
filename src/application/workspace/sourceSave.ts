@@ -1,5 +1,5 @@
-import type {DocumentRecord} from '../../core/model/document';
-import {documentSchema} from '../../core/model/documentSchema';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
 import type {DocumentSessions} from '../sessions/documentSessions';
 /** Freeze the source before awaiting storage; active Tab changes cannot redirect the result. */
 export async function saveSource(

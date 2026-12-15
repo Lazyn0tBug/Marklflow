@@ -1,6 +1,6 @@
 import {expect, it, vi} from 'vitest';
-import {CleanupList} from '../../src/core/render/domScheduling';
-import {createPagedAdapter, loadPagedAdapter} from '../../src/core/render/pagedJsAdapter';
+import {CleanupList} from '@marklflow/engine/src/render/domScheduling';
+import {createPagedAdapter, loadPagedAdapter} from '@marklflow/engine/src/render/pagedJsAdapter';
 function runtime() {
   const chunkerDestroy = vi.fn(),
     polisherDestroy = vi.fn(),

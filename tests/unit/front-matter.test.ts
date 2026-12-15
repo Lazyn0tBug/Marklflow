@@ -1,8 +1,8 @@
 import {expect, it} from 'vitest';
-import {analyzeMarkdown, extractOutline} from '../../src/core/parse/markdown';
-import {documentTitle, readFrontMatter} from '../../src/core/parse/frontMatter';
-import {summarizeMarkdown, validateMarkdownSummary} from '../../src/core/parse/markdownSummary';
-import {parseMarkdownDocument} from '../../src/core/render/markdownHtml';
+import {analyzeMarkdown, extractOutline} from '@marklflow/engine/src/parse/markdown';
+import {documentTitle, readFrontMatter} from '@marklflow/engine/src/parse/frontMatter';
+import {summarizeMarkdown, validateMarkdownSummary} from '@marklflow/engine/src/parse/markdownSummary';
+import {parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
 
 const HEAD = '---\ntitle: "季度报告"\nauthor: 石井\ndate: 2026-12-13\nlang: ja-JP\n---\n';
 

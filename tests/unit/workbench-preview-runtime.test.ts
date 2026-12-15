@@ -4,7 +4,7 @@ const state = vi.hoisted(() => ({
   renders: [] as string[],
   hold: undefined as undefined | {source: string; finish: () => void},
 }));
-vi.mock('../../src/core/platform/web/markdownWorkerAdapter', () => ({
+vi.mock('@/src/platform/web/markdownWorkerAdapter', () => ({
   MarkdownWorkerAdapter: class {
     id = 'fake-' + ++sequence;
     stopped = false;
@@ -43,7 +43,7 @@ vi.mock('../../src/core/platform/web/markdownWorkerAdapter', () => ({
     }
   },
 }));
-vi.mock('../../src/core/render/documentRenderer', () => ({
+vi.mock('@marklflow/engine/src/render/documentRenderer', () => ({
   renderDocument: vi.fn(async (source: string) => {
     state.renders.push(source);
     if (state.hold?.source === source) {
@@ -57,7 +57,7 @@ vi.mock('../../src/core/render/documentRenderer', () => ({
   }),
   assertArtifact: () => {},
 }));
-vi.mock('../../src/core/render/documentPaginator', () => ({
+vi.mock('@marklflow/engine/src/render/documentPaginator', () => ({
   paginateDocument: vi.fn(async (doc: DocumentRecord) => ({
     html: '<div class="pagedjs_pages">' + doc.markdown + '</div>',
     css: '.pagedjs_page{}',
@@ -69,14 +69,14 @@ import type {
   ExecutionIdentity,
   ExecutionResources,
 } from '../../src/application/tasks/contracts';
-import type {DocumentRecord} from '../../src/core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
 import {
   WorkbenchPreviewRuntime,
   derivePreviewView,
   type PreviewView,
-} from '../../src/core/platform/web/workbenchPreviewRuntime';
+} from '@/src/platform/web/workbenchPreviewRuntime';
 import {request} from './task-fixtures';
 let sequence = 0;
 const flush = async () => {

@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import contract from '../../docs/contracts/paper-sizes.json';
-import {PAPER_SIZES, PAPER_SIZE_NAMES, paperCssSize} from '../../src/core/model/paperSizes';
+import {PAPER_SIZES, PAPER_SIZE_NAMES, paperCssSize} from '@marklflow/engine/src/model/paperSizes';
 
 /**
  * **纸张尺寸** ✓ ⇒⇒

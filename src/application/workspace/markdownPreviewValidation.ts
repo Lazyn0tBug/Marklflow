@@ -1,4 +1,4 @@
-import {validateMarkdownSummary} from '../../core/parse/markdownSummary';
+import {validateMarkdownSummary} from '@marklflow/engine/src/parse/markdownSummary';
 import type {PreviewArtifactValidator} from './previewActivation';
 export const validateMarkdownWorkerArtifact: PreviewArtifactValidator = (submission, artifact) => {
   if (artifact.mediaType !== 'application/json' || artifact.resources.length)

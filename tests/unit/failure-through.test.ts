@@ -1,6 +1,6 @@
 import {it, expect, vi, beforeEach} from 'vitest';
-import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
-import {reportFailureThrough, type FailureInput} from '../../src/core/platform/failures';
+import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
+import {reportFailureThrough, type FailureInput} from '@/src/platform/failures';
 import {noticeStore} from '../../src/application/notices';
 import {isOurSourceFile} from './ourSourceFiles';
 

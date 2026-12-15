@@ -1,13 +1,13 @@
 import {it, expect, vi} from 'vitest';
 import JSZip from 'jszip';
 import {Document as WordDocument, Packer, Paragraph} from 'docx';
-vi.mock('../../src/core/export/documentPrint', async (original) => ({
-  ...(await original<typeof import('../../src/core/export/documentPrint')>()),
+vi.mock('@marklflow/engine/src/export/documentPrint', async (original) => ({
+  ...(await original<typeof import('@marklflow/engine/src/export/documentPrint')>()),
   waitForLayout: vi.fn(async () => {}),
 }));
-import {planDocxFormula, docxFormulaSource} from '../../src/core/export/mathmlToOoml';
-import {exportDocumentToDocx} from '../../src/core/export/docxExporter';
-import {inspectDocx, DOCX_FORMULA_IMAGE_MESSAGE} from '../../src/core/export/outputCapabilities';
+import {planDocxFormula, docxFormulaSource} from '@marklflow/engine/src/export/mathmlToOoml';
+import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
+import {inspectDocx, DOCX_FORMULA_IMAGE_MESSAGE} from '@marklflow/engine/src/export/outputCapabilities';
 import {diagnosticArtifact, nativeFormulaArtifact} from './export-fixtures';
 import corpus from '../fixtures/mathml-corpus.json' with {type: 'json'};
 

@@ -1,4 +1,4 @@
-import type {DocumentRecord, SourceFormat} from '../../core/model/document';
+import type {DocumentRecord, SourceFormat} from '@marklflow/engine/src/model/document';
 import type {DocumentFileContexts} from './documentFileContext';
 import type {TargetStatus} from './targetStatus';
 

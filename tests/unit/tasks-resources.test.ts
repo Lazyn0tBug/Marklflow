@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {it, expect, vi} from 'vitest';
-import {CleanupList} from '../../src/core/render/domScheduling';
+import {CleanupList} from '@marklflow/engine/src/render/domScheduling';
 it('cleans task-local entries once across concurrent and repeated disposal', async () => {
   const list = new CleanupList(),
     done = vi.fn();

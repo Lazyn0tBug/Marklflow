@@ -16,8 +16,8 @@
 import type {SyncStatus} from './workspace/documentFileContext';
 import type {SyncFeedbackKind} from './workspace/syncFeedback';
 import type {CloseTabReason} from './workspace/closeTab';
-import {formatBytes} from '../core/model/limits';
-import type {ExportFormat} from '../core/model/exportFormats';
+import {formatBytes} from '@marklflow/engine/src/model/limits';
+import type {ExportFormat} from '@marklflow/engine/src/model/exportFormats';
 export {formatBytes};
 
 /**

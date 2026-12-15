@@ -1,5 +1,5 @@
 import {it, expect, vi, afterEach, type Mock} from 'vitest';
-import {selectWebSave} from '../../src/core/platform/web/byteDelivery';
+import {selectWebSave} from '@/src/platform/web/byteDelivery';
 import {exportFile} from '../../src/application/exports/exportFile';
 const file = exportFile('中文.html', 'reading-html');
 function setup(read?: () => Promise<unknown>) {

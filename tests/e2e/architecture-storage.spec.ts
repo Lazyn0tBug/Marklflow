@@ -1,6 +1,6 @@
 import {test, expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
-import {DEFAULT_THEME} from '../../src/core/model/document';
+import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
 test('INV-STORE-1/INV-STORE-6 keeps legacy IDB version and metadata while exposing untouched invalid records keeps legacy IDB version and metadata while exposing untouched invalid records', async ({
   page,
 }, info) => {

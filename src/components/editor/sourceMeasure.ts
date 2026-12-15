@@ -11,7 +11,7 @@
  *
  * **不归它管** ⇒⇒ textarea 自己的断行规则仍然看不见 ⇒⇒ 替身与真身的差异由端到端钉住（`workbench-source-scroll.spec.ts` 的行高对照用例）⇒⇒⇒④
  */
-import {sourceLayout, snapToPixel, type SourceGeometry} from '../../core/model/sourceLayout';
+import {sourceLayout, snapToPixel, type SourceGeometry} from '@marklflow/engine/src/model/sourceLayout';
 
 export interface MeasuredSource {
   readonly geometry: SourceGeometry;

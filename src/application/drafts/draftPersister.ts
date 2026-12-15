@@ -1,4 +1,4 @@
-import type {DocumentRecord} from '../../core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 /**
  * **草稿落盘器** ✓ ⇒⇒ 每份文档至多一条"待落盘" ⇒⇒⇒④

@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import hash from 'hash.js';
-import {documentSchema} from '../../core/model/documentSchema';
+import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
 export const previewRoleSchema = z.enum(['foreground', 'background']);
 export const previewKindSchema = z.enum(['preview.flow', 'preview.a4']);
 const version = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);

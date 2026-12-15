@@ -10,7 +10,7 @@ import {
 import type {WorkerRole} from './roleQueue';
 // **应用消费引擎公开面** ✓：清理账本随 DOM 调度住在引擎（单一实现 ✓，引擎抽取 R3 ✓）。
 // **调度子门面** ✓（R4 门面族 ✓）：任务层在 worker 编译图里 ⇒⇒ 不引聚合门面（会把引擎拉进无 DOM 的 worker 类型图 ✓）。
-import {CleanupList} from '@/src/core/engine/scheduling';
+import {CleanupList} from '@marklflow/engine/scheduling';
 import {TaskDeadlines, type DeadlineReason} from './deadlines';
 interface Running {
   identity: ExecutionIdentity;

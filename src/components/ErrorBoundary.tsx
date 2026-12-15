@@ -1,6 +1,6 @@
 import {Component, type ErrorInfo, type ReactNode} from 'react';
 import type {MessageCategory} from '../application/messages';
-import {isAppReady, reactSource, reportCapture} from '../core/platform/web/capture';
+import {isAppReady, reactSource, reportCapture} from '@/src/platform/web/capture';
 
 /**
  * 错误边界：**渲染期的错误局部降级** ✓。

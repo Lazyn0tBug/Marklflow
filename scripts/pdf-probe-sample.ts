@@ -17,7 +17,7 @@
  * 用法：bun scripts/pdf-probe-sample.ts [--origin http://127.0.0.1:4175]
  */
 import {chromium, type Page} from '@playwright/test';
-import {bytesFromBase64} from '../src/core/export/documentAssets';
+import {bytesFromBase64} from '../engine/src/export/documentAssets';
 import {spawn} from 'node:child_process';
 import {sha256Hex} from './lib/hash';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
@@ -163,9 +163,9 @@ try {
       };
       try {
         const [{generatePdfHtml}, {prepareExportContent}, {createNewDocument}] = await Promise.all([
-          import('/src/core/export/pdfExporter.ts'),
-          import('/src/core/export/exportContent.ts'),
-          import('/src/core/storage/storage.ts'),
+          import('/engine/src/export/pdfExporter.ts'),
+          import('/engine/src/export/exportContent.ts'),
+          import('/engine/src/storage/storage.ts'),
         ]);
         const doc = createNewDocument('静默 PDF 探针受控样本');
         doc.markdown = markdown;

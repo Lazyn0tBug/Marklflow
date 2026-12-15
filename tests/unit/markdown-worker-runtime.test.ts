@@ -1,5 +1,5 @@
 import {it, expect, vi, afterEach} from 'vitest';
-import {MarkdownWorkerRuntime} from '../../src/core/platform/web/markdownWorkerRuntime';
+import {MarkdownWorkerRuntime} from '@/src/platform/web/markdownWorkerRuntime';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
 import {MemoryPreviewCache} from '../../src/application/previewCache/memoryPreviewCache';
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';

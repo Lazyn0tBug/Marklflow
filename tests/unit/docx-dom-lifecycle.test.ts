@@ -1,12 +1,12 @@
 import JSZip from 'jszip';
 import {it, expect, vi} from 'vitest';
-vi.mock('../../src/core/export/documentPrint', async (original) => ({
-  ...(await original<typeof import('../../src/core/export/documentPrint')>()),
+vi.mock('@marklflow/engine/src/export/documentPrint', async (original) => ({
+  ...(await original<typeof import('@marklflow/engine/src/export/documentPrint')>()),
   waitForLayout: vi.fn(async () => {}),
 }));
-import {exportDocumentToDocx} from '../../src/core/export/docxExporter';
-import {waitForLayout} from '../../src/core/export/documentPrint';
-import {sharedDom} from '../../src/core/platform/web/sharedDom';
+import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
+import {waitForLayout} from '@marklflow/engine/src/export/documentPrint';
+import {sharedDom} from '@/src/platform/web/sharedDom';
 import {htmlArtifact} from './export-fixtures';
 const flush = async () => {
   for (let i = 0; i < 60; i++) await Promise.resolve();

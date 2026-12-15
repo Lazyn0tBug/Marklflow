@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {parseDotToGraph, renderDotToSVG} from '../../src/core/render/graphvizRender';
+import {parseDotToGraph, renderDotToSVG} from '@marklflow/engine/src/render/graphvizRender';
 
 it('keeps DOT default attribute statements out of the node list', () => {
   const graph = parseDotToGraph(

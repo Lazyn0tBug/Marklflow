@@ -1,8 +1,8 @@
-import {parseMarkdownDocument} from '../../src/core/render/markdownHtml';
-import {exportHtmlSchema} from '../../src/core/model/exportHtml';
-import {createNewDocument} from '../../src/core/storage/storage';
-import {DOCUMENT_CSS, documentStyle} from '../../src/core/render/documentPresentation';
-import type {DocumentRecord} from '../../src/core/model/document';
+import {parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
+import {exportHtmlSchema} from '@marklflow/engine/src/model/exportHtml';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {DOCUMENT_CSS, documentStyle} from '@marklflow/engine/src/render/documentPresentation';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 export function htmlArtifact(html: string, doc: DocumentRecord = createNewDocument('Fixture')) {
   return exportHtmlSchema.parse({
     schemaVersion: 1,

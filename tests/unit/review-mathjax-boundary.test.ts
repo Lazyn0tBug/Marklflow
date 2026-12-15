@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest';
-import {loadMathJaxAdapter} from '../../src/core/render/mathJaxAdapter';
+import {loadMathJaxAdapter} from '@marklflow/engine/src/render/mathJaxAdapter';
 function runtime() {
   return {
     startup: {

@@ -5,9 +5,9 @@
     "lib": ["ES2022", "WebWorker"]
   },
   "include": [
-    "src/core/model/**/*",
-    "src/core/parse/**/*",
-    "src/core/policy/**/*",
+    "engine/src/model/**/*",
+    "engine/src/parse/**/*",
+    "engine/src/policy/**/*",
     "tests/types/worker-contracts.ts",
     "tests/fixtures/architecture/pure-worker.ts",
     "src/application/tasks/**/*",

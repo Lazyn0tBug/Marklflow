@@ -1,4 +1,4 @@
-import type {NativeSelection} from '../../../src/core/platform/tauri/files';
+import type {NativeSelection} from '@/src/platform/tauri/files';
 
 /**
  * The reporting rules of the M3 platform interface fixture, kept apart from the page so they can

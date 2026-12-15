@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import contract from '../../docs/contracts/export-artifacts.json';
 import {exportFile} from '../../src/application/exports/exportFile';
-import {EXPORT_FORMATS} from '../../src/core/model/exportFormats';
+import {EXPORT_FORMATS} from '@marklflow/engine/src/model/exportFormats';
 import {artifactGaps, pendingRequirements} from '../../scripts/check-export-artifacts';
 
 /**
@@ -56,7 +56,7 @@ describe('对账脚本自己', () => {
   const noFile = () => false;
   const emptyText = () => '';
   /** 只有这一个文件"在" ⇒⇒ 于是能验"在但没引用那个编号"那一支 ✓ */
-  const oneFile = (path: string) => path === 'src/core/export/imageCapture.ts';
+  const oneFile = (path: string) => path === 'engine/src/export/imageCapture.ts';
 
   it('把三类漂移各自说出来', () => {
     const broken = {
@@ -74,7 +74,7 @@ describe('对账脚本自己', () => {
         {
           id: 'INV-ART-PNG-1',
           text: '…',
-          checkedBy: ['src/core/export/imageCapture.ts'],
+          checkedBy: ['engine/src/export/imageCapture.ts'],
           pending: [{where: '…', unit: 'not-a-unit'}],
         },
       ],

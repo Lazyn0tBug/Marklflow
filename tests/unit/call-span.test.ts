@@ -1,5 +1,5 @@
 import {it, expect, vi, beforeEach} from 'vitest';
-import {openPageCall} from '../../src/core/platform/callSpan';
+import {openPageCall} from '@/src/platform/callSpan';
 
 /**
  * 页面侧的一次调用 ⇒⇒ 在日志里是一个 span ⇒⇒

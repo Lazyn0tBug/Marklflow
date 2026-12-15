@@ -1,9 +1,9 @@
 import {RoleTaskScheduler} from '../../../src/application/tasks/roleScheduler';
 import {IdentityGate} from '../../../src/application/tasks/identity';
 import {markdownSha256} from '../../../src/application/tasks/previewIdentity';
-import {analyzeMarkdown, extractOutline} from '../../../src/core/parse/markdown';
-import {documentSchema} from '../../../src/core/model/documentSchema';
-import {DEFAULT_THEME} from '../../../src/core/model/document';
+import {analyzeMarkdown, extractOutline} from '@marklflow/engine/src/parse/markdown';
+import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
+import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
 const source = '# Worker 🧪\r\n\r\n$a+b$';
 const input = {
   schemaVersion: 1,

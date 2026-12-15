@@ -23,6 +23,6 @@ it('未安装 ⇒ 明确报错，不静默猜宿主', async () => {
   // **resetModules 后拿一份未安装的模块副本** ✓ ⇒⇒ 不给产品代码加测试钩子 ✓。
   // 放在本文件最后：此后本文件不再使用引擎（副本未安装 ✓）。
   vi.resetModules();
-  const fresh = await import('@/src/core/export/enginePorts');
+  const fresh = await import('@marklflow/engine/src/export/enginePorts');
   expect(() => fresh.enginePorts()).toThrow('引擎端口未安装');
 });

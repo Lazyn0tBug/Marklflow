@@ -6,7 +6,10 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": ["./*"],
-      "/src/*": ["./src/*"]
+      "@marklflow/engine": ["./engine/index.ts"],
+      "@marklflow/engine/*": ["./engine/*"],
+      "/src/*": ["./src/*"],
+      "/engine/*": ["./engine/*"]
     }
   },
   "include": [

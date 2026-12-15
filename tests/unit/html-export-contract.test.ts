@@ -1,8 +1,8 @@
 import {it, expect} from 'vitest';
-import {generateExportHtml} from '../../src/core/export/htmlExporter';
-import {encodeEditableSource} from '../../src/core/export/sourceAttachment';
-import {prepareExportContent} from '../../src/core/export/exportContent';
-import {createNewDocument, extractPayloadFromHtml} from '../../src/core/storage/storage';
+import {generateExportHtml} from '@marklflow/engine/src/export/htmlExporter';
+import {encodeEditableSource} from '@marklflow/engine/src/export/sourceAttachment';
+import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
+import {createNewDocument, extractPayloadFromHtml} from '@marklflow/engine/src/storage/storage';
 import corpus from '../fixtures/export-source/html-corpus.json' with {type: 'json'};
 
 /**

@@ -1,5 +1,5 @@
 import {afterEach, expect, it, vi} from 'vitest';
-import {createPaneReadings} from '../../src/core/platform/web/layout/paneReadings';
+import {createPaneReadings} from '@/src/platform/web/layout/paneReadings';
 
 /**
  * **面板读数**（测量层第 3 条，L2）⇒⇒ 下限、分隔条、阈值都由探针交给浏览器解析 ⇒⇒ 窄不窄比的是两个浏览器给的数 ⇒⇒⇒④

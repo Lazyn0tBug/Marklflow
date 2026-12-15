@@ -1,6 +1,6 @@
 import {join} from 'node:path';
 import {MESSAGE_CATEGORIES} from '../src/application/messages';
-import {EXPORT_FORMATS} from '../src/core/model/exportFormats';
+import {EXPORT_FORMATS} from '../engine/src/model/exportFormats';
 import {readRustSources} from './rust-sources';
 import {repoRoot, ranDirectly} from './lib/paths';
 
@@ -159,7 +159,7 @@ export default function checkMessageVocabulary(): void {
       formatGap,
       '产物',
       '把它们加进原生侧的 export_formats! 宏 ✓。',
-      '把它们加进 src/core/model/exportFormats.ts 的 EXPORT_FORMATS ✓。',
+      '把它们加进 engine/src/model/exportFormats.ts 的 EXPORT_FORMATS ✓。',
     ),
   ];
   if (problems.length) {

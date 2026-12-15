@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect} from 'react';
 import type {ViewSync} from '../../application/sync/viewSync';
-import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
+import type {PreviewView} from '@/src/platform/web/workbenchPreviewRuntime';
 
 /**
  * **位置同步的程序侧触发** ✓ ⇒⇒ 内容同步成立、文档切换、同步开关 ⇒⇒⇒④（总体设计 §4.3.6 ✓）

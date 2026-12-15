@@ -1,4 +1,4 @@
-import type {DocumentRecord} from '../../core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 /**
  * **侧栏的文档列表** ✓ ⇒⇒ 派生式 ✓ ⇒⇒⇒④（工作台模型 §7 ✓）

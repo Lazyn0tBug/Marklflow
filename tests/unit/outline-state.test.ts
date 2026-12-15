@@ -5,8 +5,8 @@ import {
   type OutlineAction,
   type OutlineState,
 } from '../../src/application/workspace/outlineState';
-import type {HeadingItem} from '../../src/core/parse/markdown';
-import {buildOutlineTree, type OutlineNode} from '../../src/core/parse/outlineTree';
+import type {HeadingItem} from '@marklflow/engine/src/parse/markdown';
+import {buildOutlineTree, type OutlineNode} from '@marklflow/engine/src/parse/outlineTree';
 
 const h = (level: number, text: string, line: number): HeadingItem => ({
   id: `heading_${line}_${text}`,

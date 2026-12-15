@@ -6,9 +6,9 @@ import {
   printFrameStyle,
   scheduleFrameRelease,
   TITLE_HOLD_DELAY,
-} from '../../src/core/platform/web/pdfDelivery';
-import {paginationStageStyle} from '../../src/core/render/htmlPaginator';
-import {paperCssSize} from '../../src/core/model/paperSizes';
+} from '@/src/platform/web/pdfDelivery';
+import {paginationStageStyle} from '@marklflow/engine/src/render/htmlPaginator';
+import {paperCssSize} from '@marklflow/engine/src/model/paperSizes';
 
 const flush = async (count = 40) => {
   for (let i = 0; i < count; i++) await Promise.resolve();

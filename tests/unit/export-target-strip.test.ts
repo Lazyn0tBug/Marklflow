@@ -2,8 +2,8 @@ import {it, expect, vi} from 'vitest';
 import {act, createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ExportModal} from '../../src/components/export/ExportModal';
-import {ResourceSet} from '../../src/core/export/resourceSet';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 /**
  * **导出目标的那一排** ✓ ⇒⇒ **它是横着的** ✓ ⇒⇒ 六个目标 ⇒⇒ 一次只选中一个 ✓ ⇒⇒

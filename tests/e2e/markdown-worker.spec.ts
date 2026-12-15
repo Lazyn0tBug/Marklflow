@@ -1,6 +1,6 @@
 import {test, expect} from './fixtures';
 import {z} from 'zod';
-import {summarizeMarkdown} from '../../src/core/parse/markdownSummary';
+import {summarizeMarkdown} from '@marklflow/engine/src/parse/markdownSummary';
 for (const environment of ['development', 'built', 'http'] as const)
   test(`single Markdown worker parses and reports errors consistently in ${environment}`, async ({
     page,

@@ -1,4 +1,4 @@
-import {readTauriPlatformInfo} from '../../../src/core/platform/tauri/runtime';
+import {readTauriPlatformInfo} from '@/src/platform/tauri/runtime';
 import {
   detectNativeTarget,
   readNativeText,
@@ -6,7 +6,7 @@ import {
   selectNativeOpen,
   selectNativeSave,
   writeNativeSync,
-} from '../../../src/core/platform/tauri/files';
+} from '@/src/platform/tauri/files';
 import {
   CANCELLED_NOTE,
   classifyError,

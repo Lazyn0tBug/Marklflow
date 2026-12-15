@@ -4,8 +4,8 @@ import {
   cleanStyle,
   documentColor,
   rewriteFragments,
-} from '../../src/core/policy/htmlRules';
-import {sanitizeDocumentHtml} from '../../src/core/render/htmlPolicy';
+} from '@marklflow/engine/src/policy/htmlRules';
+import {sanitizeDocumentHtml} from '@marklflow/engine/src/render/htmlPolicy';
 
 /**
  * **外来 HTML 的边界规则** ✓ ⇒⇒

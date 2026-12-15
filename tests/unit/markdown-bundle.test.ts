@@ -5,9 +5,9 @@ import {
   bundleMarkdown,
   buildMarkdownBundle,
   generateMarkdownBundle,
-} from '../../src/core/export/markdownBundle';
-import {collectAssets} from '../../src/core/export/documentAssets';
-import {createNewDocument} from '../../src/core/storage/storage';
+} from '@marklflow/engine/src/export/markdownBundle';
+import {collectAssets} from '@marklflow/engine/src/export/documentAssets';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import corpus from '../fixtures/export-source/markdown-corpus.json' with {type: 'json'};
 const data =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';

@@ -1,5 +1,5 @@
 import {it, expect, vi, afterEach} from 'vitest';
-import {MarkdownWorkerAdapter} from '../../src/core/platform/web/markdownWorkerAdapter';
+import {MarkdownWorkerAdapter} from '@/src/platform/web/markdownWorkerAdapter';
 import {request, artifact} from './task-fixtures';
 import type {ExecutionIdentity, ExecutionResources} from '../../src/application/tasks/contracts';
 class FakeWorker {

@@ -14,7 +14,7 @@ it('rejects bare Node builtins and global member access in browser sources', () 
 });
 it('normalizes absolute source paths before enforcing pure module imports', () => {
   expect(
-    checkModuleSource(resolve('src/core/model/check.ts'), "export * from '../render/htmlPolicy'")
+    checkModuleSource(resolve('engine/src/model/check.ts'), "export * from '../render/htmlPolicy'")
       .length,
   ).toBeGreaterThan(0);
 });
@@ -24,7 +24,7 @@ it('keeps native SDK access inside future platform adapters', () => {
   ).toBeGreaterThan(0);
   expect(
     checkModuleSource(
-      'src/core/platform/tauri/files.ts',
+      'src/platform/tauri/files.ts',
       "import {readFile} from '@tauri-apps/plugin-fs'",
     ),
   ).toEqual([]);

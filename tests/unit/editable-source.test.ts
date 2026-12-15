@@ -1,8 +1,8 @@
 import {expect, it} from 'vitest';
-import {editableHtmlSource} from '../../src/core/export/editableSource';
-import {extractPayloadFromHtml} from '../../src/core/storage/storage';
-import {createNewDocument} from '../../src/core/storage/storage';
-import type {DocumentRecord} from '../../src/core/model/document';
+import {editableHtmlSource} from '@marklflow/engine/src/export/editableSource';
+import {extractPayloadFromHtml} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 /**
  * 可编辑 HTML 的那一份 ✓（设计 §6.1 ✓、§15 的 Q3 ✓）。

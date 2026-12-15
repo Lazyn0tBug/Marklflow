@@ -1,15 +1,15 @@
-import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
 import JSZip from 'jszip';
-import {exportDocumentToDocx} from '@/src/core/export/docxExporter';
-import {generateExportHtml} from '@/src/core/export/htmlExporter';
-import {generatePdfHtml} from '@/src/core/export/pdfExporter';
-import {exportHtmlSchema} from '@/src/core/model/exportHtml';
-import {prepareExportContent} from '@/src/core/export/exportContent';
-import {createNewDocument} from '@/src/core/storage/storage';
-import {apiObject, apiPromise} from '@/src/core/render/externalApi';
-import {sharedDom} from '@/src/core/platform/web/sharedDom';
+import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
+import {generateExportHtml} from '@marklflow/engine/src/export/htmlExporter';
+import {generatePdfHtml} from '@marklflow/engine/src/export/pdfExporter';
+import {exportHtmlSchema} from '@marklflow/engine/src/model/exportHtml';
+import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {apiObject, apiPromise} from '@marklflow/engine/src/render/externalApi';
+import {sharedDom} from '@/src/platform/web/sharedDom';
 import corpus from '../export-source/corpus.json';
 const output = document.querySelector('[data-state]');
 /** The semantic layer carries the formula source beside its structure; only the structure is document text. */

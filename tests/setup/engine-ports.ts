@@ -1,4 +1,4 @@
-import {installWebEnginePorts} from '../../src/core/platform/web/enginePorts';
+import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 
 /**
  * **测试里的引擎端口装配** ✓（[引擎抽取方案](../../docs/design/engine-extraction-plan-2026-12-15.md) §3 ✓）：

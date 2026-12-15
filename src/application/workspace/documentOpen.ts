@@ -1,4 +1,4 @@
-import type {DocumentRecord} from '../../core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 import type {BoundSelection, ImportFile, OpenResult} from './sourceImport';
 import type {DocumentFileContexts, FileReference} from './documentFileContext';
 import type {TargetStatus} from './targetStatus';

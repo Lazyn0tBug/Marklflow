@@ -6,16 +6,16 @@ const mocks = vi.hoisted(() => ({
   printNativePdf: vi.fn(),
   readRuntimePrefs: vi.fn(),
 }));
-vi.mock('../../src/core/platform/tauri/files', () => ({
+vi.mock('@/src/platform/tauri/files', () => ({
   selectNativeSave: mocks.selectNativeSave,
   printNativePdf: mocks.printNativePdf,
 }));
-vi.mock('../../src/core/platform/tauri/runtime', () => ({
+vi.mock('@/src/platform/tauri/runtime', () => ({
   readRuntimePrefs: mocks.readRuntimePrefs,
 }));
 
-import {deliverPdfNative} from '../../src/core/platform/tauri/exportService';
-import {resolveExportRoot} from '../../src/core/platform/exportRoot';
+import {deliverPdfNative} from '@/src/platform/tauri/exportService';
+import {resolveExportRoot} from '@/src/platform/exportRoot';
 
 const target = (key: string, release: () => Promise<void>) => ({
   key,

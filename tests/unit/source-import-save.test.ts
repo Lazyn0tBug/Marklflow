@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {webDocumentKey} from '../../src/core/platform/sourceImport';
+import {webDocumentKey} from '@/src/platform/sourceImport';
 import {
   SourceImport,
   importResultsAutoHide,
@@ -9,10 +9,10 @@ import {
 } from '../../src/application/workspace/sourceImport';
 import {saveSource} from '../../src/application/workspace/sourceSave';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
-import {createNewDocument} from '../../src/core/storage/storage';
-import {readSourceFile} from '../../src/core/platform/web/sourceImport';
-import {IMPORT_BYTE_LIMIT} from '../../src/core/model/limits';
-import type {DocumentRecord} from '../../src/core/model/document';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {readSourceFile} from '@/src/platform/web/sourceImport';
+import {IMPORT_BYTE_LIMIT} from '@marklflow/engine/src/model/limits';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 const file = (name: string, size = 1) => ({name, size});
 function setup() {
   const docs: DocumentRecord[] = [],

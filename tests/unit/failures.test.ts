@@ -1,7 +1,7 @@
 import {it, expect, vi, beforeEach} from 'vitest';
-import {reportFailure} from '../../src/core/platform/failures';
-import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
-import {tauriMessagePort} from '../../src/core/platform/tauri/messages';
+import {reportFailure} from '@/src/platform/failures';
+import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
+import {tauriMessagePort} from '@/src/platform/tauri/messages';
 import {noticeStore} from '../../src/application/notices';
 import {isOurSourceFile} from './ourSourceFiles';
 

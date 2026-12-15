@@ -4,7 +4,7 @@ import {
   type TaskClock,
 } from '../../src/application/tasks/contracts';
 import {createPreviewSubmission} from '../../src/application/tasks/previewIdentity';
-import {DEFAULT_THEME} from '../../src/core/model/document';
+import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
 export function request(
   id = 'task-1',
   documentId = 'A',

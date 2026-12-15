@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import {ErrorBoundary} from './components/ErrorBoundary';
-import {installWindowCapture, reactSource, reportCapture} from './core/platform/web/capture';
+import {installWindowCapture, reactSource, reportCapture} from '@/src/platform/web/capture';
 
 /** 浏览器的两个捕获点 ✓（脚本错误 ✓ 与未处理的拒绝 ✓）。 */
 installWindowCapture();

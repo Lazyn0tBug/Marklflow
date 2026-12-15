@@ -1,8 +1,8 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
-import {analyzeMarkdown, extractOutline, mathExpressions} from '../../src/core/parse/markdown';
-import {documentSchema} from '../../src/core/model/documentSchema';
-import {inspectStoredCollection} from '../../src/core/model/documentRepository';
+import {analyzeMarkdown, extractOutline, mathExpressions} from '@marklflow/engine/src/parse/markdown';
+import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
+import {inspectStoredCollection} from '@marklflow/engine/src/model/documentRepository';
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
 it('imports model/parser without a DOM and preserves serializable source ranges', () => {
   expect(typeof globalThis.window).toBe('undefined');
@@ -27,14 +27,14 @@ it('rejects layer violations including re-exports and computed imports', () => {
     "import x from 'dompurify'",
     'import(name)',
   ]) {
-    expect(checkModuleSource('src/core/parse/bad.ts', source).length).toBeGreaterThan(0);
+    expect(checkModuleSource('engine/src/parse/bad.ts', source).length).toBeGreaterThan(0);
   }
   expect(
     checkModuleSource('src/App.tsx', "import fs from 'node:fs'; process.exit();").length,
   ).toBeGreaterThan(0);
   expect(
     checkModuleSource(
-      'src/core/model/good.ts',
+      'engine/src/model/good.ts',
       "import {z} from 'zod'; import type {DocumentRecord} from './document';",
     ),
   ).toEqual([]);
@@ -43,7 +43,7 @@ it('lets a pure module read a shared contract and still refuses anything else un
   // **契约是数据，不是层** ✓ ⇒⇒ 两端读的是同一份事实 ✓ ⇒⇒ 纯模块可以读它 ✓。
   expect(
     checkModuleSource(
-      'src/core/model/good.ts',
+      'engine/src/model/good.ts',
       "import contract from '../../../docs/contracts/file-read.json'",
     ),
   ).toEqual([]);
@@ -56,12 +56,12 @@ it('lets a pure module read a shared contract and still refuses anything else un
   // **放行的只是契约** ✓ ⇒⇒ docs 下的别的东西仍然越界 ✓ ⇒⇒ 这条豁免不是个洞 ✓。
   expect(
     checkModuleSource(
-      'src/core/model/bad.ts',
+      'engine/src/model/bad.ts',
       "import x from '../../../docs/design/local-document-support-2026-11-05.md'",
     ).length,
   ).toBeGreaterThan(0);
   expect(
-    checkModuleSource('src/core/model/bad.ts', "import x from '../../../docs/contracts/notes.txt'")
+    checkModuleSource('engine/src/model/bad.ts', "import x from '../../../docs/contracts/notes.txt'")
       .length,
   ).toBeGreaterThan(0);
 });

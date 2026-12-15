@@ -1,7 +1,7 @@
 import {it, expect, vi, afterEach} from 'vitest';
 import {ErrorCapture, describeError} from '../../src/application/capture';
-import {hereSource, rejectionSource} from '../../src/core/platform/web/capture';
-import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
+import {hereSource, rejectionSource} from '@/src/platform/web/capture';
+import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
 import type {ProblemReport} from '../../src/application/messages';
 import {isOurSourceFile} from './ourSourceFiles';
 

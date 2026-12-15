@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import {parseMarkdownToHtml} from '../../src/core/render/markdownHtml';
-import {extractOutline} from '../../src/core/parse/markdown';
-import {sanitizeDocumentHtml, documentColor} from '../../src/core/render/htmlPolicy';
+import {parseMarkdownToHtml} from '@marklflow/engine/src/render/markdownHtml';
+import {extractOutline} from '@marklflow/engine/src/parse/markdown';
+import {sanitizeDocumentHtml, documentColor} from '@marklflow/engine/src/render/htmlPolicy';
 describe('H1 boundaries', () => {
   it('keeps fenced content literal and repeated headings distinct', () => {
     const md = [

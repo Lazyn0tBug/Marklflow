@@ -31,7 +31,7 @@ import {
   RotateCcw,
   RotateCw,
 } from 'lucide-react';
-import {generateMarkdownTable} from '../../core/parse/markdown';
+import {generateMarkdownTable} from '@marklflow/engine/src/parse/markdown';
 
 interface TooltipInfo {
   rect: DOMRect;

@@ -8,7 +8,7 @@ import {
   type WorkbenchState,
 } from '../../src/application/workbench/state';
 import {createWorkbenchStore} from '../../src/application/workbench/store';
-import type {DocumentRecord} from '../../src/core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 /**
  * **工作台容器：A 阶段** ✓ ⇒⇒ 纯模块 ⇒⇒ 直接调 ⇒⇒⇒④

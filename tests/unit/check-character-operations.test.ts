@@ -21,11 +21,11 @@ it('名单内的模式在普通文件里红，并指到行', () => {
 it('实现点白名单放行；注释里的名字不算', () => {
   // 实现点文件：本体随便写 ✓。
   expect(
-    checkCharacterOperations('src/core/export/documentAssets.ts', 'const x = atob(a); const y = btoa(b);'),
+    checkCharacterOperations('engine/src/export/documentAssets.ts', 'const x = atob(a); const y = btoa(b);'),
   ).toEqual([]);
   // 普通文件：注释里写到这些名字是在讲道理 ✓。
   expect(
-    checkCharacterOperations('src/core/model/x.ts', '// 旧的 atob( 循环已收编 ✓\nconst clean = 1;'),
+    checkCharacterOperations('engine/src/model/x.ts', '// 旧的 atob( 循环已收编 ✓\nconst clean = 1;'),
   ).toEqual([]);
 });
 

@@ -83,7 +83,7 @@ it('ignores comments that name these APIs while explaining the rule', () => {
 
 it('leaves the measuring layer and components that place their own overlays alone', () => {
   const line = 'const box = el.getBoundingClientRect(); el.scrollTop = 0; el.scrollTo(0, 0);';
-  expect(checkLayoutReadings('src/core/platform/web/layout/previewBlocks.ts', line)).toEqual([]);
+  expect(checkLayoutReadings('src/platform/web/layout/previewBlocks.ts', line)).toEqual([]);
   expect(checkLayoutReadings('src/components/editor/Editor.tsx', line)).toEqual([]);
   expect(checkLayoutReadings('src/components/toolbar/WorkbenchToolbar.tsx', line)).toEqual([]);
 });

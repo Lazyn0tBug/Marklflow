@@ -23,7 +23,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {exportFile} from '../src/application/exports/exportFile';
-import {EXPORT_FORMATS} from '../src/core/model/exportFormats';
+import {EXPORT_FORMATS} from '../engine/src/model/exportFormats';
 import {readFormatVocabulary} from './check-message-vocabulary';
 import {repoRoot} from './lib/paths';
 

@@ -3,7 +3,7 @@ import {
   diagnostic,
   diagnosticTrace,
   resetDiagnosticTrace,
-} from '../../src/core/platform/web/diagnostics';
+} from '@/src/platform/web/diagnostics';
 
 beforeEach(() => {
   resetDiagnosticTrace();

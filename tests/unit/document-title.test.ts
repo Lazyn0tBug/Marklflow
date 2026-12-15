@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
-import {deriveDocumentTitle} from '../../src/core/model/document';
-import {documentSchema, DOCUMENT_TITLE_MAX} from '../../src/core/model/documentSchema';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {deriveDocumentTitle} from '@marklflow/engine/src/model/document';
+import {documentSchema, DOCUMENT_TITLE_MAX} from '@marklflow/engine/src/model/documentSchema';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 it('derives a document title that fits the stored schema', () => {
   expect(deriveDocumentTitle('# 标题\n正文')).toBe('标题');

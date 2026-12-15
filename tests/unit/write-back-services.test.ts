@@ -3,7 +3,7 @@ import {
   createWriteBackServices,
   type WriteBackPorts,
 } from '../../src/application/workspace/writeBackServices';
-import type {DocumentRecord} from '../../src/core/model/document';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 /**
  * **写回族的装配**（工作台模型 §13.4；U14a 顺手更正的那一处）⇒⇒ 不起 App ⇒⇒ 端口都是假的 ⇒⇒⇒④

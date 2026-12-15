@@ -1,7 +1,7 @@
 import {it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {resolveExportRoot} from '../../src/core/platform/exportRoot';
-import {reportAsync} from '../../src/core/platform/failures';
-import {isOurBuildUrl, setOurMatcher} from '../../src/core/platform/callsite';
+import {resolveExportRoot} from '@/src/platform/exportRoot';
+import {reportAsync} from '@/src/platform/failures';
+import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
 import {isOurSourceFile} from './ourSourceFiles';
 
 /**

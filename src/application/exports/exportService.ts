@@ -1,20 +1,20 @@
-import type {DocumentRecord} from '../../core/model/document';
-import type {ExportHtmlArtifact} from '../../core/model/exportHtml';
-import type {OutputIssue} from '../../core/model/exportDiagnostics';
+import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {ExportHtmlArtifact} from '@marklflow/engine/src/model/exportHtml';
+import type {OutputIssue} from '@marklflow/engine/src/model/exportDiagnostics';
 import {
   AvifUnsupportedError,
   ImageAssemblyError,
   ImageCaptureError,
   ImageEncodeError,
   ImagePageLimitError,
-} from '../../core/model/exportErrors';
+} from '@marklflow/engine/src/model/exportErrors';
 import type {
   ImageAssemblyFailure,
   ImageCaptureFailure,
   ImageEncodeFailure,
-} from '../../core/model/exportErrors';
-import {documentSchema} from '../../core/model/documentSchema';
-import type {AssetOrganizer, ResourceSet} from '@/src/core/engine';
+} from '@marklflow/engine/src/model/exportErrors';
+import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
+import type {AssetOrganizer, ResourceSet} from '@marklflow/engine';
 import {
   exportFile,
   type ExportFile,
@@ -22,7 +22,7 @@ import {
   type ImageCodec,
   type ImageScope,
 } from './exportFile';
-import type {PaperSize} from '../../core/model/paperSizes';
+import type {PaperSize} from '@marklflow/engine/src/model/paperSizes';
 import type {MessageCategory} from '../messageCategories';
 /**
  * **模型：导出服务** ✓ ⇒⇒

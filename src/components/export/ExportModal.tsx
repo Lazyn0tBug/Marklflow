@@ -1,13 +1,13 @@
-import {webExportService} from '../../core/platform/web/exportService';
-import {nativeExportService} from '../../core/platform/tauri/exportService';
-import {resolveExportRoot, type ExportRootChoice} from '../../core/platform/exportRoot';
-import { IMAGE_WHOLE_PAGE_LIMIT, groupDocxIssues, type OutputIssue, type ResourceSet } from '@/src/core/engine';
+import {webExportService} from '@/src/platform/web/exportService';
+import {nativeExportService} from '@/src/platform/tauri/exportService';
+import {resolveExportRoot, type ExportRootChoice} from '@/src/platform/exportRoot';
+import { IMAGE_WHOLE_PAGE_LIMIT, groupDocxIssues, type OutputIssue, type ResourceSet } from '@marklflow/engine';
 import type {ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
 
-import {documentTitle} from '../../core/parse/frontMatter';
-import {reportAsync, reportFailure} from '../../core/platform/failures';
-import {openPageCall} from '../../core/platform/callSpan';
+import {documentTitle} from '@marklflow/engine/src/parse/frontMatter';
+import {reportAsync, reportFailure} from '@/src/platform/failures';
+import {openPageCall} from '@/src/platform/callSpan';
 /**
  * MarkFlow (墨流) 导出控制中心
  * 依据设计方案第 8 章与 4.5.4 节实现
@@ -28,13 +28,13 @@ import {Input} from '../controls/Input';
 import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
-import {DocumentRecord} from '../../core/model/document';
+import {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 import {
   diagnostic,
   diagnosticTrace,
   resetDiagnosticTrace,
-} from '../../core/platform/web/diagnostics';
+} from '@/src/platform/web/diagnostics';
 
 interface ExportModalProps {
   isOpen: boolean;

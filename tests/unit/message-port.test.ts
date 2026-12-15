@@ -1,7 +1,7 @@
 import {it, expect, vi, beforeEach} from 'vitest';
-import {webMessagePort} from '../../src/core/platform/web/messages';
-import {tauriMessagePort} from '../../src/core/platform/tauri/messages';
-import {resolveMessagePort} from '../../src/core/platform/messages';
+import {webMessagePort} from '@/src/platform/web/messages';
+import {tauriMessagePort} from '@/src/platform/tauri/messages';
+import {resolveMessagePort} from '@/src/platform/messages';
 
 const native = vi.hoisted(() => ({isTauri: vi.fn(), invoke: vi.fn()}));
 vi.mock('@tauri-apps/api/core', () => ({

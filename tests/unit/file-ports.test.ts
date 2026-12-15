@@ -1,8 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {nativeDiskPorts} from '../../src/core/platform/tauri/filePorts';
-import {webDiskPorts} from '../../src/core/platform/web/filePorts';
-import {sourceFormatOf} from '../../src/core/policy/sourceFormat';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {nativeDiskPorts} from '@/src/platform/tauri/filePorts';
+import {webDiskPorts} from '@/src/platform/web/filePorts';
+import {sourceFormatOf} from '@marklflow/engine/src/policy/sourceFormat';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 /**
  * 平台层给工作区那一层的端口 ✓（设计 §6.5 ✓）。
@@ -16,8 +16,8 @@ const native = vi.hoisted(() => ({
   logs: vi.fn(),
   calls: [] as {command: string; args: Record<string, unknown> | undefined}[],
 }));
-vi.mock('../../src/core/platform/tauri/messages', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/core/platform/tauri/messages')>();
+vi.mock('@/src/platform/tauri/messages', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/platform/tauri/messages')>();
   return {
     ...actual,
     tauriMessagePort: actual.createTauriMessagePort(

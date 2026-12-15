@@ -21,8 +21,8 @@ const state = vi.hoisted(() => ({
   })),
   resolve: vi.fn(),
 }));
-vi.mock('../../src/core/export/exportContent', () => ({prepareExportContent: state.prepare}));
-vi.mock('../../src/core/platform/web/exportService', () => ({
+vi.mock('@marklflow/engine/src/export/exportContent', () => ({prepareExportContent: state.prepare}));
+vi.mock('@/src/platform/web/exportService', () => ({
   webExportService: {
     busy: false,
     sourceLabel: undefined,
@@ -30,7 +30,7 @@ vi.mock('../../src/core/platform/web/exportService', () => ({
     countPages: async () => 1,
   },
 }));
-vi.mock('../../src/core/platform/tauri/exportService', () => ({
+vi.mock('@/src/platform/tauri/exportService', () => ({
   nativeExportService: {
     busy: false,
     sourceLabel: undefined,
@@ -38,11 +38,11 @@ vi.mock('../../src/core/platform/tauri/exportService', () => ({
     countPages: async () => 1,
   },
 }));
-vi.mock('../../src/core/platform/exportRoot', () => ({resolveExportRoot: state.resolve}));
+vi.mock('@/src/platform/exportRoot', () => ({resolveExportRoot: state.resolve}));
 
 import {ExportModal} from '../../src/components/export/ExportModal';
-import {ResourceSet} from '../../src/core/export/resourceSet';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 it('waits for the root to resolve and then uses the one the configuration chose', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

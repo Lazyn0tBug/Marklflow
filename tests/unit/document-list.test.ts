@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {documentList} from '../../src/application/workspace/documentList';
-import {createNewDocument} from '../../src/core/storage/storage';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 
 /**
  * **侧栏的文档列表** ✓ ⇒⇒ 派生式 ✓ ⇒⇒⇒④（工作台模型 §7 ✓）

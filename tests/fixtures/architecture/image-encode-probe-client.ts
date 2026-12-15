@@ -1,5 +1,5 @@
-import {encodeAvif} from '../../../src/core/platform/web/imageExport';
-import {AvifUnsupportedError} from '../../../src/core/model/exportErrors';
+import {encodeAvif} from '@/src/platform/web/imageExport';
+import {AvifUnsupportedError} from '@marklflow/engine/src/model/exportErrors';
 
 /**
  * **编码层的探针** ✓ ⇒⇒ 在**真浏览器**里量真实现 ✓ ⇒⇒⇒④

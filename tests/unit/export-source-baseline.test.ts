@@ -1,6 +1,6 @@
 import {it, expect} from 'vitest';
 import corpus from '../fixtures/export-source/corpus.json';
-import {mathExpressions} from '../../src/core/parse/markdown';
+import {mathExpressions} from '@marklflow/engine/src/parse/markdown';
 it('keeps an HTML-authoritative isolation fixture distinct from editable source', () => {
   const root = document.createElement('article');
   root.innerHTML = corpus.isolation.html;
