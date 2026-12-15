@@ -1,5 +1,8 @@
 import {expect, it} from 'vitest';
-import {parseMarkdownToHtml, parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
+import {
+  parseMarkdownToHtml,
+  parseMarkdownDocument,
+} from '@marklflow/engine/src/render/markdownHtml';
 import {sanitizeDocumentHtml} from '@marklflow/engine/src/render/htmlPolicy';
 it('preserves static GFM task state without interactive controls', () => {
   const html = parseMarkdownToHtml('- [x] 完成\n- [ ] 待办');

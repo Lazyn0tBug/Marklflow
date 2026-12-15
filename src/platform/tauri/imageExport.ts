@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import type {ExportHtmlArtifact} from '@marklflow/engine/src/model/exportHtml';
 import {ImageAssemblyError, ImageEncodeError} from '@marklflow/engine/src/model/exportErrors';
-import { generateImages } from '@marklflow/engine';
+import {generateImages} from '@marklflow/engine';
 import {
   imagePageName,
   type ImageCodec,

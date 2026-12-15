@@ -35,7 +35,11 @@ import {reportAsync, reportFailure, reportFailureThrough} from '@/src/platform/f
 import {logDirectory} from '@/src/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
-import {DocumentRecord, IMAGE_QUALITY_DEFAULT, deriveDocumentTitle} from '@marklflow/engine/src/model/document';
+import {
+  DocumentRecord,
+  IMAGE_QUALITY_DEFAULT,
+  deriveDocumentTitle,
+} from '@marklflow/engine/src/model/document';
 import {
   loadDocuments,
   saveDocument,
@@ -43,7 +47,7 @@ import {
   getStorageRecoveries,
   recoveryJson,
 } from '@/src/platform/web/documentStore';
-import { createNewDocument } from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine/src/storage/storage';
 import {
   readSoftWrapPreference,
   writeSoftWrapPreference,
@@ -78,7 +82,7 @@ import {WorkspaceResourceSets} from '@/src/platform/web/workspaceResourceSets';
 // 读宿主全局的那一半在平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 installWebEnginePorts();
-import { editableHtmlSource } from '@marklflow/engine';
+import {editableHtmlSource} from '@marklflow/engine';
 import {exportFile} from './application/exports/exportFile';
 import {INPUT_INTERRUPT_TEXTS, SAVE_AS_TEXTS, GATE_TEXTS} from './application/messages';
 import {ConflictDialog} from './components/workspace/ConflictDialog';

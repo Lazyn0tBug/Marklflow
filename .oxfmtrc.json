@@ -15,6 +15,7 @@
     "node_modules/**",
     "src-tauri/**",
     "docs/acceptance/**",
-    "docs/reviews/**"
+    "docs/reviews/**",
+    "tests/fixtures/engine-corpus/**"
   ]
 }

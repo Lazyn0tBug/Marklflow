@@ -9,32 +9,32 @@
 
 **状态（2026-12-15 ✓）**：三项全部收口，其中两项定性经侦察修正——
 
-| # | 问题 | 结局 |
-| --- | --- | --- |
-| 1 | UTF-8→base64 两套不一致写法 | **定性修正后完成 ✓**：storage 的两处实为**同文件自洽的编解码对**（`encodeSourcePayload`/`extractPayloadFromHtml`，percent 双重编码是设计而非 bug，且恢复文件是外部存量、解码端永不能动 ⇒⇒ **storage 不动**）；真正收敛的是 `docxExporter` 的 `btoa(unescape(...))` 废弃技法与三处 `data:` URI 散拼——统一走 `documentAssets` 导出的 `base64Bytes` / `bytesFromBase64` / **`dataUri`（mime+base64 唯一拼装点）**；等价性有对拍单测作证（`document-assets.test.ts` 末用例：与旧技法逐字节一致 + 往返） |
-| 2 | 同文件两种 sha256 口径 | **定性修正后完成 ✓**（随 P1）：两口径各有正当理由（源指纹跨平台归一 / 夹具按字节），收为 `sha256Hex` / `sha256HexText` 两个显式语义函数，非统一收敛 |
-| 3 | 手搓 `file://${argv[1]}` | **完成 ✓**（随 P1）：`ranDirectly` 统一，手拼与漏 resolve 变体一并消除 |
+| #   | 问题                        | 结局                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | UTF-8→base64 两套不一致写法 | **定性修正后完成 ✓**：storage 的两处实为**同文件自洽的编解码对**（`encodeSourcePayload`/`extractPayloadFromHtml`，percent 双重编码是设计而非 bug，且恢复文件是外部存量、解码端永不能动 ⇒⇒ **storage 不动**）；真正收敛的是 `docxExporter` 的 `btoa(unescape(...))` 废弃技法与三处 `data:` URI 散拼——统一走 `documentAssets` 导出的 `base64Bytes` / `bytesFromBase64` / **`dataUri`（mime+base64 唯一拼装点）**；等价性有对拍单测作证（`document-assets.test.ts` 末用例：与旧技法逐字节一致 + 往返） |
+| 2   | 同文件两种 sha256 口径      | **定性修正后完成 ✓**（随 P1）：两口径各有正当理由（源指纹跨平台归一 / 夹具按字节），收为 `sha256Hex` / `sha256HexText` 两个显式语义函数，非统一收敛                                                                                                                                                                                                                                                                                                                                                 |
+| 3   | 手搓 `file://${argv[1]}`    | **完成 ✓**（随 P1）：`ranDirectly` 统一，手拼与漏 resolve 变体一并消除                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## P1 — 高重复，纯搬运/合并
 
-| # | 操作 | 重复度 | 提取落点 |
-| --- | --- | --- | --- |
-| 4 | 递归 walk（readdir+withFileTypes+扩展名过滤+忽略表） | **13 处**（check 系、pdf-probe、measure 全各写各的；忽略表两处逐字相同） | `walkFiles(root, {ext, skip})`，sync/async 两版，`scripts/lib/paths.ts` |
-| 5 | `"直接运行"判定` | **17 处、4 种写法不一致**（9 处 pathToFileURL、1 处漏 resolve、1 处手拼 file://、7 处 endsWith） | `isMainModule()`，`scripts/lib/paths.ts` |
-| 6 | 仓库根定位 `resolve(import.meta.dirname,'..')` | **10 处**原句复制 | `repoRoot()`，`scripts/lib/paths.ts` |
-| 7 | sha256 摘要样板 `createHash('sha256').update().digest('hex')` | 5 处内联（desktop-artifacts 已具名未共享） | `sha256Hex` / `sha256HexText`，`scripts/lib/hash.ts`（src 侧已统一走 enginePorts，不动） |
-| 8 | 路径可移植化 `replaceAll('\\','/')`（+折叠） | 5 处手搓（先例 `portable()` 在 check-module-boundaries 内未导出） | `portable()` 导出共享；顺带消各处外层冗余 `toLowerCase` |
+| #   | 操作                                                          | 重复度                                                                                           | 提取落点                                                                                 |
+| --- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| 4   | 递归 walk（readdir+withFileTypes+扩展名过滤+忽略表）          | **13 处**（check 系、pdf-probe、measure 全各写各的；忽略表两处逐字相同）                         | `walkFiles(root, {ext, skip})`，sync/async 两版，`scripts/lib/paths.ts`                  |
+| 5   | `"直接运行"判定`                                              | **17 处、4 种写法不一致**（9 处 pathToFileURL、1 处漏 resolve、1 处手拼 file://、7 处 endsWith） | `isMainModule()`，`scripts/lib/paths.ts`                                                 |
+| 6   | 仓库根定位 `resolve(import.meta.dirname,'..')`                | **10 处**原句复制                                                                                | `repoRoot()`，`scripts/lib/paths.ts`                                                     |
+| 7   | sha256 摘要样板 `createHash('sha256').update().digest('hex')` | 5 处内联（desktop-artifacts 已具名未共享）                                                       | `sha256Hex` / `sha256HexText`，`scripts/lib/hash.ts`（src 侧已统一走 enginePorts，不动） |
+| 8   | 路径可移植化 `replaceAll('\\','/')`（+折叠）                  | 5 处手搓（先例 `portable()` 在 check-module-boundaries 内未导出）                                | `portable()` 导出共享；顺带消各处外层冗余 `toLowerCase`                                  |
 
 ## P2 — 低重复，顺手抽
 
 **状态（2026-12-15 ✓）**：
 
-| # | 操作 | 结局 |
-| --- | --- | --- |
-| 9 | data:URI 校验正则三处抄 | **改为对账方案 ✓**：三处保持内联（共享模块方案实测有环与 zod 双实例症状 ✓——policy→model 的值依赖边在 vitest 里触发 `theme: expected a Zod schema` ✓），由 `check:character-operations` 的对账段盯 mime 集合逐字一致 ✓ |
-| 10 | base64→bytes 循环 4 处 | **完成 ✓**（随 P0-1：`bytesFromBase64` 收编 docx 栅格化与探针） |
-| 11 | JSON+zod 读取样板 | **完成 ✓**：`scripts/lib/json.ts` 的 `readJson(file, schema)`，收编 measure 与 check-architecture-baseline；desktop-artifacts / check-native-failures / check-contracts 三处为**手写校验语义**（错误文案、后续核对各有含义），不强做 zod 化 |
-| 12 | src 前缀层级谓词 | **不做**：两处谓词语义域不同（layout 的管辖面 vs boundaries 的纯层集合），共享需引入层模型间接层，收益小于成本 |
+| #   | 操作                    | 结局                                                                                                                                                                                                                                        |
+| --- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9   | data:URI 校验正则三处抄 | **改为对账方案 ✓**：三处保持内联（共享模块方案实测有环与 zod 双实例症状 ✓——policy→model 的值依赖边在 vitest 里触发 `theme: expected a Zod schema` ✓），由 `check:character-operations` 的对账段盯 mime 集合逐字一致 ✓                       |
+| 10  | base64→bytes 循环 4 处  | **完成 ✓**（随 P0-1：`bytesFromBase64` 收编 docx 栅格化与探针）                                                                                                                                                                             |
+| 11  | JSON+zod 读取样板       | **完成 ✓**：`scripts/lib/json.ts` 的 `readJson(file, schema)`，收编 measure 与 check-architecture-baseline；desktop-artifacts / check-native-failures / check-contracts 三处为**手写校验语义**（错误文案、后续核对各有含义），不强做 zod 化 |
+| 12  | src 前缀层级谓词        | **不做**：两处谓词语义域不同（layout 的管辖面 vs boundaries 的纯层集合），共享需引入层模型间接层，收益小于成本                                                                                                                              |
 
 ## 门禁：`check:character-operations`（2026-12-15 立 ✓）
 

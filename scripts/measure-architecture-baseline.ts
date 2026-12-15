@@ -29,8 +29,7 @@ const manifestSchema = z.object({
 });
 const manifest = await readJson('tests/fixtures/architecture/manifest.json', manifestSchema);
 const negative = await readFile('tests/fixtures/architecture/' + manifest.negative.file, 'utf8');
-if (sha256Hex(negative) !== manifest.negative.sha256)
-  throw new Error('Negative fixture changed');
+if (sha256Hex(negative) !== manifest.negative.sha256) throw new Error('Negative fixture changed');
 const sourceStatus = execFileSync('git', ['status', '--porcelain'], {encoding: 'utf8'}).trim();
 const fingerprintFiles = execFileSync(
   'git',
@@ -68,8 +67,7 @@ try {
     const markdown = await readFile('tests/fixtures/architecture/' + fixture.file, 'utf8');
     if (Buffer.byteLength(markdown) !== fixture.bytes) throw new Error('Fixture byte size changed');
     // **夹具校验按原字节** ✓：manifest 记录的就是存储字节 ✓。
-    if (sha256Hex(markdown) !== fixture.sha256)
-      throw new Error('Fixture changed: ' + fixture.id);
+    if (sha256Hex(markdown) !== fixture.sha256) throw new Error('Fixture changed: ' + fixture.id);
     const result = await page.evaluate(
       async ({markdown, end, sections}) => {
         const renderer: typeof import('../engine/src/render/documentRenderer') = await import(

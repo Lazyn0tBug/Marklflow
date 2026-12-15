@@ -5,7 +5,9 @@ const state = vi.hoisted(() => ({
   prepare: vi.fn(),
   generateDocx: vi.fn(async () => new Blob(['docx'])),
 }));
-vi.mock('@marklflow/engine/src/export/exportContent', () => ({prepareExportContent: state.prepare}));
+vi.mock('@marklflow/engine/src/export/exportContent', () => ({
+  prepareExportContent: state.prepare,
+}));
 // **DOCX 的字节不归这条用例管** ⇒⇒ 真去生成要 DOM 与压缩器 ⇒⇒ jsdom 里不成 ⇒⇒ 打桩 ✓ ⇒⇒
 vi.mock('@marklflow/engine/src/export/docxExporter', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@marklflow/engine/src/export/docxExporter')>();

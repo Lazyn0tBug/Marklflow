@@ -26,7 +26,9 @@ it('does not silently fetch external assets without permission', async () => {
   // **远端被策略拒绝也是按引用收集** ✓（§6 ✓、§2 组织修订 ✓）：预览不因它整档失败 ✓，
   // 需要它的导出由门禁明确失败 ✓。
   const result = await collectAssets('<img src="https://example.com/private.png">');
-  expect(result.unavailable).toEqual([{source: 'https://example.com/private.png', reason: 'remote-not-allowed'}]);
+  expect(result.unavailable).toEqual([
+    {source: 'https://example.com/private.png', reason: 'remote-not-allowed'},
+  ]);
   expect(result.assets).toEqual([]);
   expect(fetchSpy).not.toHaveBeenCalled();
   fetchSpy.mockRestore();

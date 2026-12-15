@@ -1,4 +1,4 @@
-import { installEnginePorts } from '@marklflow/engine/ports';
+import {installEnginePorts} from '@marklflow/engine/ports';
 import {sha256Hex, createRenderNonce} from '@/src/platform/crypto';
 import {reportFailure as reportToChannel, type FailureInput} from '@/src/platform/failures';
 import {sharedDom} from './sharedDom';

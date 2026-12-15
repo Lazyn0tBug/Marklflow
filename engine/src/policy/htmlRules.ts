@@ -19,10 +19,7 @@ export function safeUrl(value: string, image = false): boolean {
   if (v.startsWith('#')) return true;
   // **image 分支放行内联后的新形式** ✓（设计《本地资源支持》§7.3 ✓）：
   // SVG 通用读取 ⇒⇒ 内联为 `data:image/svg+xml;base64,…` ⇒⇒ 不放行 ⇒⇒ **读到了但渲染不出来** ✓。
-  if (
-    image &&
-    /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml);base64,[a-z0-9+/=]+$/i.test(v)
-  )
+  if (image && /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml);base64,[a-z0-9+/=]+$/i.test(v))
     return true;
   if (image && /^blob:https?:\/\//i.test(v)) return true;
   if (/^(https?:|mailto:)/i.test(v)) return image ? /^https?:/i.test(v) : true;

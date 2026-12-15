@@ -42,7 +42,7 @@ const RULES: readonly Rule[] = [
   },
   {names: ['unescape('], why: '废弃 API，全禁（曾是 UTF-8→base64 的散抄技法）', scripts: true},
   {
-    names: ["replaceAll('\\\\', '/')", 'split(sep).join(\'/\')'],
+    names: ["replaceAll('\\\\', '/')", "split(sep).join('/')"],
     why: '路径分隔符归一只走 portable()',
     scripts: true,
   },
@@ -113,7 +113,10 @@ if (ranDirectly(import.meta.url)) {
     failures.push(...checkCharacterOperations(path, await readFile(path, 'utf8')));
   failures.push(...(await checkDataUriRegexSync('.')));
   if (failures.length) {
-    console.error('字符层操作要走语义操作（清单：docs/development/shared-operations-inventory-2026-12-15.md）：\n' + failures.join('\n'));
+    console.error(
+      '字符层操作要走语义操作（清单：docs/development/shared-operations-inventory-2026-12-15.md）：\n' +
+        failures.join('\n'),
+    );
     process.exitCode = 1;
   }
 }

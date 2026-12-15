@@ -120,8 +120,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             ) : null}
             {resources.unavailable.length > 0 ? (
               <span className="text-red-400 flex items-center gap-1">
-                <AlertTriangle className="w-3 h-3" />
-                有 {resources.unavailable.length} {RESOURCE_STATUS_TEXTS.unavailable}
+                <AlertTriangle className="w-3 h-3" />有 {resources.unavailable.length}{' '}
+                {RESOURCE_STATUS_TEXTS.unavailable}
               </span>
             ) : null}
           </div>

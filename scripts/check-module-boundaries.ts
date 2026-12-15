@@ -222,7 +222,12 @@ export function checkModuleSource(file: string, source: string, root = process.c
         ? portable(relative(root, resolve(root, dirname(file), name))).toLowerCase()
         : undefined);
     // **只有 App 引命令层** ⇒⇒ 别的层引它 ⇒⇒ 层次就倒了 ⇒⇒⇒④（`INV-WB-19`）
-    if (target !== undefined && !commandPure && path !== 'src/app.tsx' && inside(target, commandRoot))
+    if (
+      target !== undefined &&
+      !commandPure &&
+      path !== 'src/app.tsx' &&
+      inside(target, commandRoot)
+    )
       failures.push('only the shell imports the command layer: ' + name);
     if (
       (name === 'file-type' || name.startsWith('file-type/')) &&
@@ -235,7 +240,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
     )
       failures.push('filename library must use the approved adapter browser entry: ' + name);
     if (
-      (inside(path, ['engine', 'src', 'export']) || path === 'engine/src/render/htmlpaginator.ts') &&
+      (inside(path, ['engine', 'src', 'export']) ||
+        path === 'engine/src/render/htmlpaginator.ts') &&
       /(?:^|\/)pdfDelivery(?:\.[cm]?[jt]s)?$/i.test(name)
     )
       failures.push('HTML generation cannot depend on platform PDF delivery: ' + name);
@@ -263,7 +269,9 @@ export function checkModuleSource(file: string, source: string, root = process.c
           ['engine', 'src', 'export'],
         ])
       )
-        failures.push('engine internals are only reachable through the @marklflow/engine package: ' + name);
+        failures.push(
+          'engine internals are only reachable through the @marklflow/engine package: ' + name,
+        );
     }
     if (!pure && !engineTier) return;
     if (target !== undefined) {
@@ -274,15 +282,15 @@ export function checkModuleSource(file: string, source: string, root = process.c
         !insideAny(target, ENGINE_PURE_ROOTS) &&
         // **引擎层可引引擎同层（render/export/storage ✓）与自己的展示样式** ✓（R3/§6.1 ✓）；
         // `src/styles/` 是引擎的 CSS 事实源 ✓（storage 已随包化入引擎层 ✓）。
-        !(
-          engineTier &&
-          (insideAny(target, ENGINE_TIER_ROOTS) || inside(target, STYLES_ROOT))
-        ) &&
+        !(engineTier && (insideAny(target, ENGINE_TIER_ROOTS) || inside(target, STYLES_ROOT))) &&
         !(
           workspacePure &&
           [workspaceRoot, sessionRoot, taskRoot, cacheRoot].some((p) => inside(target, p))
         ) &&
-        !(sessionPure && (inside(target, sessionRoot) || at(target, [...cacheRoot, 'contracts']))) &&
+        !(
+          sessionPure &&
+          (inside(target, sessionRoot) || at(target, [...cacheRoot, 'contracts']))
+        ) &&
         !(
           cachePure &&
           (inside(target, cacheRoot) ||

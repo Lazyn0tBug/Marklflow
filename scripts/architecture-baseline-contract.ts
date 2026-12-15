@@ -48,9 +48,7 @@ export function measurementOutput(file: string): string {
     'architecture-a1-evidence.json',
   ];
   if (
-    frozen.some(
-      (name) => normalized === portable(resolve('docs/acceptance/' + name)).toLowerCase(),
-    )
+    frozen.some((name) => normalized === portable(resolve('docs/acceptance/' + name)).toLowerCase())
   )
     throw new Error('Frozen evidence cannot be overwritten');
   return target;

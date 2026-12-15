@@ -25,7 +25,11 @@ import type {LayoutView} from '../../application/workbench/layout';
 import {Button} from '../controls/Button';
 import {qualityChanged} from '@marklflow/engine/src/model/qualityDraft';
 import {SaveSplitButton} from './SaveSplitButton';
-import {PAPER_SIZE_NAMES, PAPER_SIZES, type PaperSize} from '@marklflow/engine/src/model/paperSizes';
+import {
+  PAPER_SIZE_NAMES,
+  PAPER_SIZES,
+  type PaperSize,
+} from '@marklflow/engine/src/model/paperSizes';
 
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
 

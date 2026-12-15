@@ -55,11 +55,7 @@ export {editableHtmlSource} from './src/export/editableSource';
 export {generatePdfHtml} from './src/export/pdfExporter';
 export {generateExportHtml} from './src/export/htmlExporter';
 export {exportDocumentToDocx} from './src/export/docxExporter';
-export {
-  generateImages,
-  countPages,
-  IMAGE_WHOLE_PAGE_LIMIT,
-} from './src/export/imageCapture';
+export {generateImages, countPages, IMAGE_WHOLE_PAGE_LIMIT} from './src/export/imageCapture';
 export {withDeadline, waitForLayout} from './src/export/documentPrint';
 
 // ---- 产物检查（诊断的引擎侧形状） ----

@@ -7,7 +7,10 @@ vi.mock('@marklflow/engine/src/export/documentPrint', async (original) => ({
 }));
 import {planDocxFormula, docxFormulaSource} from '@marklflow/engine/src/export/mathmlToOoml';
 import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
-import {inspectDocx, DOCX_FORMULA_IMAGE_MESSAGE} from '@marklflow/engine/src/export/outputCapabilities';
+import {
+  inspectDocx,
+  DOCX_FORMULA_IMAGE_MESSAGE,
+} from '@marklflow/engine/src/export/outputCapabilities';
 import {diagnosticArtifact, nativeFormulaArtifact} from './export-fixtures';
 import corpus from '../fixtures/mathml-corpus.json' with {type: 'json'};
 

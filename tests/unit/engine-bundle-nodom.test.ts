@@ -109,6 +109,8 @@ it('R4-⑤ 无 DOM 宿主（node + parse5 端口）产出 Markdown 打包', asyn
   // zip 键就是 manifest 的 path（assets/<sha>.<ext> ✓）。
   expect(await zip.file(packaged)?.async('base64')).toBe(png);
   expect(
-    createHash('sha256').update(await zip.file(packaged)!.async('uint8array')).digest('hex'),
+    createHash('sha256')
+      .update(await zip.file(packaged)!.async('uint8array'))
+      .digest('hex'),
   ).toBe(manifest.assets[0]!.sha256);
 });

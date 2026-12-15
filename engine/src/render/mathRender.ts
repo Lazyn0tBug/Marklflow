@@ -29,12 +29,17 @@ export async function prepareMath(
   let engine: MathJaxAdapter | undefined;
   try {
     if (expressions.length)
-      await enginePorts().scheduler.step(priority, 'engine', signal, async ({signal: stepSignal}) => {
-        if (typeof window === 'undefined') throw new Error('MathJax 浏览器宿主不可用');
-        engine = await loadMathJaxAdapter(window.MathJax);
-        if (stepSignal.aborted) throw new Error('MathJax 初始化已取消');
-        engine.resetDocument();
-      });
+      await enginePorts().scheduler.step(
+        priority,
+        'engine',
+        signal,
+        async ({signal: stepSignal}) => {
+          if (typeof window === 'undefined') throw new Error('MathJax 浏览器宿主不可用');
+          engine = await loadMathJaxAdapter(window.MathJax);
+          if (stepSignal.aborted) throw new Error('MathJax 初始化已取消');
+          engine.resetDocument();
+        },
+      );
     for (const expression of expressions) {
       const output = await enginePorts().scheduler.step(priority, 'engine', signal, async () => {
         if (!engine) throw new Error('MathJax 文档未初始化');
@@ -47,11 +52,16 @@ export async function prepareMath(
   } finally {
     // Release outside the cancelled signal, after all native work has actually settled.
     if (engine)
-      await enginePorts().scheduler.step(priority, 'engine', new AbortController().signal, ({resources}) => {
-        resources.register('math-document', 'host', 0, () => {
-          engine?.releaseDocument();
-        });
-      });
+      await enginePorts().scheduler.step(
+        priority,
+        'engine',
+        new AbortController().signal,
+        ({resources}) => {
+          resources.register('math-document', 'host', 0, () => {
+            engine?.releaseDocument();
+          });
+        },
+      );
   }
   let index = 0;
   const positions = new Map<number, number>(),

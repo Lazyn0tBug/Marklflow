@@ -1,9 +1,5 @@
 import {it, expect, beforeEach} from 'vitest';
-import {
-  diagnostic,
-  diagnosticTrace,
-  resetDiagnosticTrace,
-} from '@/src/platform/web/diagnostics';
+import {diagnostic, diagnosticTrace, resetDiagnosticTrace} from '@/src/platform/web/diagnostics';
 
 beforeEach(() => {
   resetDiagnosticTrace();

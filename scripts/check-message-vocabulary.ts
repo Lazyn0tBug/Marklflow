@@ -172,5 +172,4 @@ export default function checkMessageVocabulary(): void {
   );
 }
 
-if (ranDirectly(import.meta.url))
-  checkMessageVocabulary();
+if (ranDirectly(import.meta.url)) checkMessageVocabulary();

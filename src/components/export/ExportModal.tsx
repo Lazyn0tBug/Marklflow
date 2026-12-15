@@ -1,7 +1,12 @@
 import {webExportService} from '@/src/platform/web/exportService';
 import {nativeExportService} from '@/src/platform/tauri/exportService';
 import {resolveExportRoot, type ExportRootChoice} from '@/src/platform/exportRoot';
-import { IMAGE_WHOLE_PAGE_LIMIT, groupDocxIssues, type OutputIssue, type ResourceSet } from '@marklflow/engine';
+import {
+  IMAGE_WHOLE_PAGE_LIMIT,
+  groupDocxIssues,
+  type OutputIssue,
+  type ResourceSet,
+} from '@marklflow/engine';
 import type {ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
 
@@ -30,11 +35,7 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../cont
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
 import {DocumentRecord} from '@marklflow/engine/src/model/document';
 
-import {
-  diagnostic,
-  diagnosticTrace,
-  resetDiagnosticTrace,
-} from '@/src/platform/web/diagnostics';
+import {diagnostic, diagnosticTrace, resetDiagnosticTrace} from '@/src/platform/web/diagnostics';
 
 interface ExportModalProps {
   isOpen: boolean;

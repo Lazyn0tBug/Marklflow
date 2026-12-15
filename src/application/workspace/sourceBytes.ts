@@ -1,4 +1,8 @@
-import {applyLineEnding, type DocumentRecord, type SourceFormat} from '@marklflow/engine/src/model/document';
+import {
+  applyLineEnding,
+  type DocumentRecord,
+  type SourceFormat,
+} from '@marklflow/engine/src/model/document';
 
 /**
  * **待写字节从哪来** ✓（设计 §6.1 ✓）。

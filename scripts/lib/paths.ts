@@ -56,8 +56,7 @@ export function* walkFiles(root: string, options: WalkOptions = {}): Generator<s
       const full = join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!skip.has(entry.name)) yield* visit(full);
-      } else if (entry.isFile() && (ext === undefined || ext.has(extOf(entry.name))))
-        yield full;
+      } else if (entry.isFile() && (ext === undefined || ext.has(extOf(entry.name)))) yield full;
     }
   }
   yield* visit(root);

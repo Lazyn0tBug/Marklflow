@@ -40,7 +40,8 @@ export function parseSpec(spec: string): ParsedSpec {
   const q = spec.indexOf('?');
   const path = q >= 0 ? spec.slice(0, q) : spec;
   const query = q >= 0 ? spec.slice(q) : null;
-  if (path.startsWith('@/')) return {kind: 'alias', head: '@/', segments: splitSegments(path.slice(2)), query};
+  if (path.startsWith('@/'))
+    return {kind: 'alias', head: '@/', segments: splitSegments(path.slice(2)), query};
   if (path.startsWith('./') || path.startsWith('../'))
     return {
       kind: 'relative',
@@ -49,11 +50,17 @@ export function parseSpec(spec: string): ParsedSpec {
       segments: splitSegments(path.startsWith('./') ? path.slice(2) : path),
       query,
     };
-  if (path.startsWith('/')) return {kind: 'root', head: '', segments: splitSegments(path.slice(1)), query};
+  if (path.startsWith('/'))
+    return {kind: 'root', head: '', segments: splitSegments(path.slice(1)), query};
   if (path.startsWith('@')) {
     const cut = path.indexOf('/', path.indexOf('/') + 1); // '@scope/pkg' 的第二个 '/'
     if (cut < 0) return {kind: 'package', head: path + '/', segments: [], query};
-    return {kind: 'package', head: path.slice(0, cut + 1), segments: splitSegments(path.slice(cut + 1)), query};
+    return {
+      kind: 'package',
+      head: path.slice(0, cut + 1),
+      segments: splitSegments(path.slice(cut + 1)),
+      query,
+    };
   }
   return {kind: 'bare', head: '', segments: splitSegments(path), query};
 }
@@ -62,11 +69,15 @@ export function parseSpec(spec: string): ParsedSpec {
 export function joinSpec(parsed: ParsedSpec): string {
   const body = parsed.segments.join('/');
   const lead =
-    parsed.kind === 'alias' ? '@/' + body
-    : parsed.kind === 'package' ? parsed.head + body
-    : parsed.kind === 'root' ? '/' + body
-    : parsed.kind === 'relative' && parsed.segments[0] !== '..' && body ? './' + body
-    : body;
+    parsed.kind === 'alias'
+      ? '@/' + body
+      : parsed.kind === 'package'
+        ? parsed.head + body
+        : parsed.kind === 'root'
+          ? '/' + body
+          : parsed.kind === 'relative' && parsed.segments[0] !== '..' && body
+            ? './' + body
+            : body;
   return lead + (parsed.query ?? '');
 }
 

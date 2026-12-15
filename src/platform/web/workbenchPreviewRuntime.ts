@@ -9,8 +9,7 @@ import {
   validateRenderedPreview,
   type RenderedPreview,
 } from '../../application/workspace/renderedPreview';
-import { renderDocument, assertArtifact, paginateDocument, ResourceSet } from '@marklflow/engine';
-
+import {renderDocument, assertArtifact, paginateDocument, ResourceSet} from '@marklflow/engine';
 
 import type {PreviewCacheKey} from '../../application/tasks/previewIdentity';
 /** **按文档给会话资产集** ✓（§2 组织修订 ✓）：绑定在 ⇒⇒ 集合在 ✓；未绑定 ⇒⇒ 集合的读取端口为空 ⇒⇒ 相对引用记为待处理 ✓（M6-3 ✓）。 */

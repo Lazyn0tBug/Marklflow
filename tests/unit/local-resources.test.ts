@@ -4,8 +4,7 @@ import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
 import {FileFailure} from '@/src/platform/fileFailure';
 import fixtures from '../fixtures/image-signature/samples.json';
 
-const pngBytes = () =>
-  Uint8Array.from(atob(fixtures.samples.png.base64), (c) => c.charCodeAt(0));
+const pngBytes = () => Uint8Array.from(atob(fixtures.samples.png.base64), (c) => c.charCodeAt(0));
 const svgBytes = (text: string) => new TextEncoder().encode(text);
 const decodeDataUri = (uri: string) => {
   const payload = /^data:[^,]*,([a-z0-9+/=]+)$/i.exec(uri)?.[1] ?? '';

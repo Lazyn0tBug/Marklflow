@@ -1,6 +1,10 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
-import {analyzeMarkdown, extractOutline, mathExpressions} from '@marklflow/engine/src/parse/markdown';
+import {
+  analyzeMarkdown,
+  extractOutline,
+  mathExpressions,
+} from '@marklflow/engine/src/parse/markdown';
 import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
 import {inspectStoredCollection} from '@marklflow/engine/src/model/documentRepository';
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
@@ -61,7 +65,9 @@ it('lets a pure module read a shared contract and still refuses anything else un
     ).length,
   ).toBeGreaterThan(0);
   expect(
-    checkModuleSource('engine/src/model/bad.ts', "import x from '../../../docs/contracts/notes.txt'")
-      .length,
+    checkModuleSource(
+      'engine/src/model/bad.ts',
+      "import x from '../../../docs/contracts/notes.txt'",
+    ).length,
   ).toBeGreaterThan(0);
 });

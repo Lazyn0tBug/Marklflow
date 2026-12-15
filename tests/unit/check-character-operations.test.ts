@@ -1,5 +1,8 @@
 import {it, expect} from 'vitest';
-import {checkCharacterOperations, checkDataUriRegexSync} from '../../scripts/check-character-operations';
+import {
+  checkCharacterOperations,
+  checkDataUriRegexSync,
+} from '../../scripts/check-character-operations';
 
 /**
  * **字符层操作的名单制门禁** ✓（清单 P0-P2 ✓，2026-12-15 ✓）：提取只是清理一次 ⇒⇒ 门禁才是保持 ✓。
@@ -8,9 +11,11 @@ import {checkCharacterOperations, checkDataUriRegexSync} from '../../scripts/che
 it('名单内的模式在普通文件里红，并指到行', () => {
   const failures = checkCharacterOperations(
     'src/application/someModule.ts',
-    ['const raw = atob(payload);', "const p = path.split(sep).join('/');", "const uri = 'data:' + mime + ';base64,' + b64;"].join(
-      '\n',
-    ),
+    [
+      'const raw = atob(payload);',
+      "const p = path.split(sep).join('/');",
+      "const uri = 'data:' + mime + ';base64,' + b64;",
+    ].join('\n'),
   );
   expect(failures).toHaveLength(3);
   expect(failures[0]).toContain('somemodule.ts:1');
@@ -21,11 +26,17 @@ it('名单内的模式在普通文件里红，并指到行', () => {
 it('实现点白名单放行；注释里的名字不算', () => {
   // 实现点文件：本体随便写 ✓。
   expect(
-    checkCharacterOperations('engine/src/export/documentAssets.ts', 'const x = atob(a); const y = btoa(b);'),
+    checkCharacterOperations(
+      'engine/src/export/documentAssets.ts',
+      'const x = atob(a); const y = btoa(b);',
+    ),
   ).toEqual([]);
   // 普通文件：注释里写到这些名字是在讲道理 ✓。
   expect(
-    checkCharacterOperations('engine/src/model/x.ts', '// 旧的 atob( 循环已收编 ✓\nconst clean = 1;'),
+    checkCharacterOperations(
+      'engine/src/model/x.ts',
+      '// 旧的 atob( 循环已收编 ✓\nconst clean = 1;',
+    ),
   ).toEqual([]);
 });
 

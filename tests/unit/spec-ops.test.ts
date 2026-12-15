@@ -8,7 +8,10 @@ import {parseSpec, joinSpec, specOf} from '../../scripts/lib/specs';
 
 it('classifies the five syntactic kinds', () => {
   expect(parseSpec('@/src/core/storage/storage')).toEqual({
-    kind: 'alias', head: '@/', segments: ['src', 'core', 'storage', 'storage'], query: null,
+    kind: 'alias',
+    head: '@/',
+    segments: ['src', 'core', 'storage', 'storage'],
+    query: null,
   });
   expect(parseSpec('@marklflow/engine/src/model/document').kind).toBe('package');
   expect(parseSpec('@marklflow/engine/src/model/document').head).toBe('@marklflow/engine/');

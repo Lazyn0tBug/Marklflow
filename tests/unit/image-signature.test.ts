@@ -38,7 +38,10 @@ it('collects false declarations and text per reference without breaking the docu
     '<img src="' + data('image/png', btoa('<html>fake image</html>')) + '">',
   );
   expect(unreadable.unavailable).toEqual([
-    {source: data('image/png', btoa('<html>fake image</html>')), reason: 'resource-signature-mismatch'},
+    {
+      source: data('image/png', btoa('<html>fake image</html>')),
+      reason: 'resource-signature-mismatch',
+    },
   ]);
   // **著作型 data:svg 按通用集被接受** ✓（设计《本地资源支持》§7.2 ✓：范围修订取代旧的位图白名单 ✓）：
   // 作者写的 URI 与 data:png 同级 ⇒⇒ 净化义务在"读取"路径（磁盘 / 远端字节 ✓），不在这里 ✓。

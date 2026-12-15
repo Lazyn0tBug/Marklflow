@@ -144,7 +144,8 @@ async function classifyInlineAsset(bytes: Uint8Array, declaredMime?: string): Pr
   }
   const bitmapMime = detected?.mime === 'image/apng' ? 'image/png' : detected?.mime;
   if (bitmapMime) {
-    if (!mimePattern.test(bitmapMime)) return {kind: 'unavailable', reason: 'resource-type-disallowed'};
+    if (!mimePattern.test(bitmapMime))
+      return {kind: 'unavailable', reason: 'resource-type-disallowed'};
     if (declaredMime && mimePattern.test(declaredMime) && declaredMime !== bitmapMime)
       return {kind: 'unavailable', reason: 'resource-signature-mismatch'};
     return {kind: 'asset', mime: bitmapMime, data: dataUri(bytes, bitmapMime), size: bytes.length};
@@ -366,7 +367,8 @@ export async function collectAssets(
   // `#` 片段不在此列 ✓（rewriteFragments 那边的事 ✓）。
   for (const el of root.querySelectorAll('use')) {
     const ref = el.getAttribute('href') ?? el.getAttribute('xlink:href');
-    if (ref && !ref.startsWith('#')) unavailable.push({source: ref, reason: 'use-external-unsupported'});
+    if (ref && !ref.startsWith('#'))
+      unavailable.push({source: ref, reason: 'use-external-unsupported'});
   }
   return {html: root.innerHTML, assets: [...found.values()], pending, unavailable};
 }

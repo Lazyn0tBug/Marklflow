@@ -1,9 +1,10 @@
 import {afterEach, expect, it, vi} from 'vitest';
-import {constrainSplit, splitBounds, type PaneGeometry} from '@marklflow/engine/src/model/paneSplit';
 import {
-  readSplitPreference,
-  writeSplitPreference,
-} from '@/src/platform/web/splitPreferences';
+  constrainSplit,
+  splitBounds,
+  type PaneGeometry,
+} from '@marklflow/engine/src/model/paneSplit';
+import {readSplitPreference, writeSplitPreference} from '@/src/platform/web/splitPreferences';
 
 afterEach(() => {
   localStorage.clear();

@@ -21,7 +21,9 @@ const state = vi.hoisted(() => ({
   })),
   resolve: vi.fn(),
 }));
-vi.mock('@marklflow/engine/src/export/exportContent', () => ({prepareExportContent: state.prepare}));
+vi.mock('@marklflow/engine/src/export/exportContent', () => ({
+  prepareExportContent: state.prepare,
+}));
 vi.mock('@/src/platform/web/exportService', () => ({
   webExportService: {
     busy: false,

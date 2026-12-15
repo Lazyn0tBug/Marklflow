@@ -1,6 +1,6 @@
 import type {DocumentFileContexts} from '@/src/application/workspace/documentFileContext';
 import type {DiskPorts} from '@/src/application/workspace/diskPorts';
-import { ResourceSet, type LocalResourceReader } from '@marklflow/engine';
+import {ResourceSet, type LocalResourceReader} from '@marklflow/engine';
 
 /**
  * **工作台的资产集之家** ✓（设计《本地资源支持》§2 组织修订 ✓）。
