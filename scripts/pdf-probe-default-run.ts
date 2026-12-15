@@ -14,14 +14,15 @@
  */
 import {existsSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
+import {repoRoot} from './lib/paths';
 
 /** 探针页在仓库里的路径（相对仓库根）。 */
 const PROBE_PAGE = '/tests/fixtures/architecture/pdf-probe-client.html';
 /** dev server 的地址：必须与探针页同源。 */
 const DEV_ORIGIN = 'http://127.0.0.1:3000';
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /** 探针页在 dev server 上是否可取。不可取就别让人白跑一次。 */
 async function probePageReachable(): Promise<boolean> {

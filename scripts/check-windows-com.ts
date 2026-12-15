@@ -42,12 +42,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
-import {delimiter, dirname, join, resolve} from 'node:path';
+import {delimiter, dirname, join} from 'node:path';
+import {repoRoot} from './lib/paths';
 
 /** 交叉编译的目标。WebView2 是 Windows 专属，故取 MSVC 目标。 */
 const TARGET = 'x86_64-pc-windows-msvc';
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /**
  * 用的工具链 ✓：**仓库钉住的那个版本** ✓，不是 `stable` ✓。

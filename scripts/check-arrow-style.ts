@@ -1,6 +1,5 @@
 import {readdir, readFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {portable, walkFiles, ranDirectly} from './lib/paths';
 
 /**
  * **箭头的写法只有一种** ⇒⇒ 那个带空格的写法不许再出现 ⇒⇒⇒④
@@ -21,9 +20,6 @@ const ARROW = String.fromCharCode(0x21d2);
 
 /** **受管的文件后缀** ⇒⇒ 文本 ⇒⇒⇒④ */
 const governedSuffixes = ['.md', '.ts', '.tsx', '.rs', '.toml', '.json', '.yml', '.yaml', '.html'];
-
-/** **不扫的目录** ⇒⇒ 产物与依赖 ⇒⇒⇒④ */
-const skipped = ['/.git/', '/node_modules/', '/dist/', '/test-results/', '/playwright-report/'];
 
 /** **那个带空格的写法** ⇒⇒ 一个箭头 + 空白 + 一个箭头 ⇒⇒⇒④ */
 const spaced = new RegExp(ARROW + ' +' + ARROW + '(?!' + String.fromCharCode(0x2463) + ')', 'g');
@@ -50,19 +46,14 @@ export function checkArrowStyle(path: string, source: string): string[] {
 
 async function inspect(directory: string): Promise<string[]> {
   const failures: string[] = [];
-  for (const entry of await readdir(directory, {withFileTypes: true})) {
-    const path = directory + '/' + entry.name;
-    if (skipped.some((part) => path.includes(part))) continue;
-    if (entry.isDirectory()) failures.push(...(await inspect(path)));
-    else if (governedSuffixes.some((suffix) => entry.name.endsWith(suffix))) {
-      const source = await readFile(path, 'utf8');
-      failures.push(...checkArrowStyle(path, source));
-    }
+  for (const found of walkFiles(directory, {ext: governedSuffixes})) {
+    const path = portable(found);
+    failures.push(...checkArrowStyle(path, await readFile(found, 'utf8')));
   }
   return failures;
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href) {
+if (ranDirectly(import.meta.url)) {
   const failures: string[] = [];
   for (const directory of ['src', 'tests', 'scripts', 'docs'])
     failures.push(...(await inspect(directory)));

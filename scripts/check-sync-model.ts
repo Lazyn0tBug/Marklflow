@@ -1,5 +1,5 @@
-import {readdir, readFile} from 'node:fs/promises';
-import {extname, join} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {walkFiles} from './lib/paths';
 
 /**
  * **旧的位置机制不许留在代码里** ✓ ⇒⇒ 事实是唯一的位置 ⇒⇒⇒④（总体设计 §4.3.3 ✓）
@@ -54,13 +54,7 @@ const roots = ['src', 'tests', 'scripts'];
 const failures: string[] = [];
 
 async function files(directory: string): Promise<string[]> {
-  const found: string[] = [];
-  for (const entry of await readdir(directory, {withFileTypes: true})) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) found.push(...(await files(path)));
-    else if (/\.(?:ts|tsx)$/i.test(extname(entry.name))) found.push(path);
-  }
-  return found;
+  return [...walkFiles(directory, {ext: ['.ts', '.tsx']})];
 }
 
 for (const root of roots) {

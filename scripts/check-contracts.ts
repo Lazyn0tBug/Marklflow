@@ -20,10 +20,11 @@
  */
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
+import {repoRoot} from './lib/paths';
 
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /** 契约那一份。 */
 const contractsDir = join(repo, 'docs/contracts');

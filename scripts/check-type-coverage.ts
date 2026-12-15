@@ -1,24 +1,18 @@
 import {readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {pathToFileURL} from 'node:url';
+import {portable, ranDirectly, walkFiles} from './lib/paths';
 export function uncoveredSources(required: string[], covered: Set<string>): string[] {
   return required.filter((file) => !covered.has(file));
 }
-async function discover(directory: string): Promise<string[]> {
-  const result: string[] = [];
-  for (const entry of await readdir(directory, {withFileTypes: true})) {
-    const path = directory + '/' + entry.name;
-    if (entry.isDirectory()) result.push(...(await discover(path)));
-    else if (/\.(?:[cm]?ts|tsx)$/i.test(entry.name)) result.push(path);
-  }
-  return result;
+function discover(directory: string): string[] {
+  return [...walkFiles(directory, {ext: ['.ts', '.cts', '.mts', '.tsx']})];
 }
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href) {
+if (ranDirectly(import.meta.url)) {
   const required = (await Promise.all(['src', 'tests', 'scripts'].map(discover))).flat();
   for (const entry of await readdir('.', {withFileTypes: true}))
     if (entry.isFile() && /\.config\.[cm]?ts$/i.test(entry.name)) required.push(entry.name);
-  const canonical = (file: string) => resolve(file).replaceAll('\\', '/').toLowerCase();
+  const canonical = (file: string) => portable(resolve(file)).toLowerCase();
   const covered = new Set<string>();
   for (const config of [
     'tsconfig.json',

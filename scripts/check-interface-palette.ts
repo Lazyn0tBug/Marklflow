@@ -1,6 +1,6 @@
-import {readFile, readdir} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {join, relative} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {ranDirectly, walkFiles} from './lib/paths';
 
 /**
  * **界面层的色板** ✓ ⇒⇒ 两个断言 ✓ ⇒⇒⇒④
@@ -95,26 +95,19 @@ export function checkRawTeal(
 
 async function interfaceFiles(root: string): Promise<{path: string; source: string}[]> {
   const files: {path: string; source: string}[] = [];
-  const walk = async (path: string): Promise<void> => {
-    const entries = await readdir(path, {withFileTypes: true});
-    for (const entry of entries) {
-      const child = join(path, entry.name);
-      if (entry.isDirectory()) await walk(child);
-      else if (/\.tsx?$/.test(entry.name))
-        files.push({path: relative(root, child), source: await readFile(child, 'utf8')});
-    }
-  };
   for (const target of INTERFACE_ROOTS) {
     const path = join(root, target);
     // **根也可以是一个文件** ✓ ⇒⇒ `src/App.tsx` 那样 ✓ ⇒⇒⇒④
     if (/\.tsx?$/.test(target))
       files.push({path: relative(root, path), source: await readFile(path, 'utf8')});
-    else await walk(path);
+    else
+      for (const child of walkFiles(path, {ext: ['.ts', '.tsx']}))
+        files.push({path: relative(root, child), source: await readFile(child, 'utf8')});
   }
   return files;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (ranDirectly(import.meta.url)) {
   const root = process.cwd();
   const css = await readFile(join(root, 'src/index.css'), 'utf8');
   const theme = await readFile(join(root, 'node_modules/tailwindcss/theme.css'), 'utf8');

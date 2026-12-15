@@ -1,5 +1,5 @@
-import {readdirSync, readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {walkFiles} from './lib/paths';
 
 /**
  * **原生侧全部源码的文本** ✓。
@@ -12,15 +12,9 @@ import {join} from 'node:path';
  * **按目录读** ✓ ⇒⇒ 子模块在哪一层都行 ✓ ⇒⇒ **模块怎么组织都不影响它** ✓。
  */
 export function readRustSources(crateRoot: string): string {
-  const sources: string[] = [];
-  const walk = (directory: string): void => {
-    for (const entry of readdirSync(directory, {withFileTypes: true})) {
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith('.rs')) sources.push(readFileSync(path, 'utf8'));
-    }
-  };
-  walk(crateRoot);
+  const sources = [...walkFiles(crateRoot, {ext: ['.rs']})].map((path) =>
+    readFileSync(path, 'utf8'),
+  );
   if (sources.length === 0) throw new Error('原生侧一个源文件都没读到 ⇒ 清单是空的');
   return sources.join('\n');
 }

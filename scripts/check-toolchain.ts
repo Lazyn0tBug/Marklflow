@@ -1,6 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
-import {delimiter, dirname, join, resolve} from 'node:path';
+import {delimiter, dirname, join} from 'node:path';
+import {repoRoot} from './lib/paths';
 
 /**
  * 核对本地 Rust 工具链与仓库钉住的是**同一个**。
@@ -16,7 +17,7 @@ import {delimiter, dirname, join, resolve} from 'node:path';
  *
  * 用法：bun scripts/check-toolchain.ts
  */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /** 仓库根的 `rust-toolchain.toml`（钉住的版本在那里）。 */
 const PIN_FILE = join(repo, 'rust-toolchain.toml');

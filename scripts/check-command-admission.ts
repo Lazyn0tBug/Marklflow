@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
 
 import {readRustSources} from './rust-sources';
+import {repoRoot} from './lib/paths';
 
 /**
  * 命令面的准入清单：**没有命令裸奔**。
@@ -29,7 +30,7 @@ import {readRustSources} from './rust-sources';
  */
 
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /** 刻意不受来源守卫管的命令，以及各自的准入方式。 */
 export const UNGUARDED: Record<string, string> = {

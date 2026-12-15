@@ -20,11 +20,12 @@
  */
 
 import {readFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
 import {MESSAGE_CATEGORIES} from '../src/application/messageCategories';
+import {repoRoot} from './lib/paths';
 
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /** 原生侧那些**会发出失败码**的文件 ✓ ⇒⇒⇒④ */
 const nativeSources = [

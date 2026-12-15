@@ -1,7 +1,7 @@
 import {readdir, readFile} from 'node:fs/promises';
-import {join, resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
 import {parse} from 'yaml';
+import {ranDirectly} from './lib/paths';
 
 /**
  * 工作流文件自己的门（故障档案 CI-14；见 docs/development/workflow-lint.md）
@@ -270,7 +270,7 @@ function jobLinesOf(lines: string[]): Map<string, {uses: number; permissions: nu
  * **为什么不用 `import.meta.main`** ⇒⇒ 那是 Bun 的写法 ⇒⇒ 单测跑在 node 上 ⇒⇒⇒④
  * ⇒⇒ **而这个脚本两边都要能跑** ⇒⇒⇒④ ⇒⇒ 用仓库里其余脚本同一个判法 ✓
  */
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href) {
+if (ranDirectly(import.meta.url)) {
   const failures: string[] = [];
   for (const entry of await readdir(WORKFLOW_ROOT, {withFileTypes: true}))
     if (entry.isFile() && entry.name.endsWith('.yml'))

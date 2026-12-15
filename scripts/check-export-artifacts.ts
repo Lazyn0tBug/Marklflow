@@ -21,13 +21,14 @@
  */
 
 import {existsSync, readFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
 import {exportFile} from '../src/application/exports/exportFile';
 import {EXPORT_FORMATS} from '../src/core/model/exportFormats';
 import {readFormatVocabulary} from './check-message-vocabulary';
+import {repoRoot} from './lib/paths';
 
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /** 契约那一份。 */
 const contractPath = join(repo, 'docs/contracts/export-artifacts.json');

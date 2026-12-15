@@ -93,6 +93,7 @@ it('pins the nodes of the lint chain so the tier cannot lose one silently', () =
     'check:native-failures',
     'check:sync-model',
     'check:boundaries',
+    'check:character-operations',
     'check:native',
     'check:commands',
     'check:vocabulary',

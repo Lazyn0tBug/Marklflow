@@ -1,6 +1,7 @@
 import {chromium} from '@playwright/test';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
-import {createHash} from 'node:crypto';
+import {sha256Hex, sha256HexText} from './lib/hash';
+import {readJson} from './lib/json';
 import {cpus, platform, release, totalmem} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {z} from 'zod';
@@ -9,27 +10,26 @@ import {measurementOutput} from './architecture-baseline-contract';
 const output = measurementOutput(
   process.env.BASELINE_OUTPUT || 'test-results/architecture-measurement.json',
 );
-const manifest = z
-  .object({
-    workloads: z.array(
-      z.object({
-        id: z.string(),
-        file: z.string(),
-        sha256: z.string(),
-        expectedEnd: z.string(),
-        bytes: z.number(),
-        sections: z.number(),
-      }),
-    ),
-    negative: z.object({
+const manifestSchema = z.object({
+  workloads: z.array(
+    z.object({
+      id: z.string(),
       file: z.string(),
       sha256: z.string(),
-      expectedDiagnostics: z.array(z.string()),
+      expectedEnd: z.string(),
+      bytes: z.number(),
+      sections: z.number(),
     }),
-  })
-  .parse(JSON.parse(await readFile('tests/fixtures/architecture/manifest.json', 'utf8')));
+  ),
+  negative: z.object({
+    file: z.string(),
+    sha256: z.string(),
+    expectedDiagnostics: z.array(z.string()),
+  }),
+});
+const manifest = await readJson('tests/fixtures/architecture/manifest.json', manifestSchema);
 const negative = await readFile('tests/fixtures/architecture/' + manifest.negative.file, 'utf8');
-if (createHash('sha256').update(negative).digest('hex') !== manifest.negative.sha256)
+if (sha256Hex(negative) !== manifest.negative.sha256)
   throw new Error('Negative fixture changed');
 const sourceStatus = execFileSync('git', ['status', '--porcelain'], {encoding: 'utf8'}).trim();
 const fingerprintFiles = execFileSync(
@@ -53,9 +53,8 @@ const sourceFingerprints = Object.fromEntries(
   await Promise.all(
     fingerprintFiles.map(async (file) => [
       file,
-      createHash('sha256')
-        .update((await readFile(file, 'utf8')).replaceAll('\r\n', '\n'))
-        .digest('hex'),
+      // **源码指纹走跨平台口径** ✓：CRLF 归一 ⇒⇒ checkout 方式不影响指纹 ✓。
+      sha256HexText(await readFile(file, 'utf8')),
     ]),
   ),
 );
@@ -68,23 +67,24 @@ try {
   for (const fixture of manifest.workloads) {
     const markdown = await readFile('tests/fixtures/architecture/' + fixture.file, 'utf8');
     if (Buffer.byteLength(markdown) !== fixture.bytes) throw new Error('Fixture byte size changed');
-    if (createHash('sha256').update(markdown).digest('hex') !== fixture.sha256)
+    // **夹具校验按原字节** ✓：manifest 记录的就是存储字节 ✓。
+    if (sha256Hex(markdown) !== fixture.sha256)
       throw new Error('Fixture changed: ' + fixture.id);
     const result = await page.evaluate(
       async ({markdown, end, sections}) => {
-        const renderer: typeof import('../src/core/render/documentRenderer') = await import(
+        const renderer: typeof import('@/src/core/render/documentRenderer') = await import(
           new URL('/src/core/render/documentRenderer.ts', location.href).href
         );
-        const paginator: typeof import('../src/core/render/documentPaginator') = await import(
+        const paginator: typeof import('@/src/core/render/documentPaginator') = await import(
           new URL('/src/core/render/documentPaginator.ts', location.href).href
         );
-        const parser: typeof import('../src/core/parser/markdownParser') = await import(
-          new URL('/src/core/parser/markdownParser.ts', location.href).href
+        const parser: typeof import('@/src/core/parse/markdown') = await import(
+          new URL('/src/core/parse/markdown.ts', location.href).href
         );
-        const storage: typeof import('../src/core/storage/storage') = await import(
+        const storage: typeof import('@/src/core/storage/storage') = await import(
           new URL('/src/core/storage/storage.ts', location.href).href
         );
-        const pure: typeof import('../src/core/parse/markdown') = await import(
+        const pure: typeof import('@/src/core/parse/markdown') = await import(
           new URL('/src/core/parse/markdown.ts', location.href).href
         );
         const analysis = pure.analyzeMarkdown(markdown);
@@ -148,7 +148,7 @@ try {
   );
   const negativeResult = await page.evaluate(
     async ({markdown, expected}) => {
-      const renderer: typeof import('../src/core/render/documentRenderer') = await import(
+      const renderer: typeof import('@/src/core/render/documentRenderer') = await import(
         new URL('/src/core/render/documentRenderer.ts', location.href).href
       );
       const messages: string[] = [];
@@ -168,7 +168,7 @@ try {
       for (const text of expected)
         if (!messages.some((message) => message.includes(text)))
           throw new Error('Missing negative diagnostic: ' + text);
-      const assets: typeof import('../src/core/export/documentAssets') = await import(
+      const assets: typeof import('@/src/core/export/documentAssets') = await import(
         new URL('/src/core/export/documentAssets.ts', location.href).href
       );
       let missingRejected = false;

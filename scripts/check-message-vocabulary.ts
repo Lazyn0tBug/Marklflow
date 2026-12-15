@@ -1,8 +1,8 @@
-import {join, resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
 import {MESSAGE_CATEGORIES} from '../src/application/messages';
 import {EXPORT_FORMATS} from '../src/core/model/exportFormats';
 import {readRustSources} from './rust-sources';
+import {repoRoot, ranDirectly} from './lib/paths';
 
 /**
  * 词表对齐：**两侧那一份封闭词表必须是同一份** ✓。
@@ -23,7 +23,7 @@ import {readRustSources} from './rust-sources';
  */
 
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /**
  * Rust 侧的封闭词表：变体 => 线上名字 ✓。
@@ -172,5 +172,5 @@ export default function checkMessageVocabulary(): void {
   );
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href)
+if (ranDirectly(import.meta.url))
   checkMessageVocabulary();

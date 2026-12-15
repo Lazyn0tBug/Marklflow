@@ -1,5 +1,5 @@
-import {readdir, readFile} from 'node:fs/promises';
-import {extname, join, sep} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {walkFiles, portable} from './lib/paths';
 
 /**
  * **JS 里不许有 CSS 的知识** ✓ ⇒⇒ 结构检查 ⇒⇒⇒④
@@ -45,13 +45,7 @@ const roots = ['src'];
 const failures: string[] = [];
 
 async function files(directory: string): Promise<string[]> {
-  const found: string[] = [];
-  for (const entry of await readdir(directory, {withFileTypes: true})) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) found.push(...(await files(path)));
-    else if (/\.(?:ts|tsx)$/i.test(extname(entry.name))) found.push(path);
-  }
-  return found;
+  return [...walkFiles(directory, {ext: ['.ts', '.tsx']})];
 }
 
 /**
@@ -69,7 +63,7 @@ for (const root of roots) {
      * **路径一律按 `/` 比** ✓ ⇒⇒ `join()` 在 Windows 上给出反斜杠 ⇒⇒ 与例外名单里那些
      * 正斜杠字面量永远对不上 ⇒⇒ 登记在册的例外反而被当成违规 ⇒⇒⇒
      */
-    const path = found.split(sep).join('/');
+    const path = portable(found);
     const source = await readFile(found, 'utf8');
     const exception = cssTreeExceptions.find((entry) => entry.file === path);
     if (source.includes('css-tree') && !exception)

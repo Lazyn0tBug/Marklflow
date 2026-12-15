@@ -1,0 +1,52 @@
+# 可提取的通用操作清单（字符 / 路径 / 文件类，2026-12-15 扫描）
+
+- 来源：三路正交扫描（src/ + scripts/，重复 ≥2 处且无共享具名函数才算候选）。
+- 先例（正确形态参照）：`documentAssets` 的 `decodeImage`/`base64Bytes`、`check-module-boundaries` 的 `portable()`/`aliasTarget()`/`isEngineFacade()`。
+- 提取原则（用户 2026-12-15 定）：**字符层操作抽成语义操作**——共享具名函数，不做裸正则/裸拼接的散抄。
+- **P1 实施状态（2026-12-15 完成 ✓）**：`scripts/lib/paths.ts`（`walkFiles` / `repoRoot` / `portable` / `ranDirectly`）与 `scripts/lib/hash.ts`（`sha256Hex` / `sha256HexText` 双口径）落地。迁移计数：walk 11/13、repoRoot 10/10、portable 5/5（含门禁本地版收编）、ranDirectly 12/17（见下）、hash 5/5。**有理未迁**：`check-source-policy`（deny-all 门禁需要空忽略表，`walkFiles` 的 `DEFAULT_SKIP` 无法关闭——API 已知限制，需要时给 WalkOptions 加显式关闭语义）；`pdf-probe-check` 的 collectLogFiles（单层 readdir + `.log.NNN` 轮转扩展名，形状不同）；ranDirectly 的 7 处 `endsWith` 变体（与 URL 派行为不等价，保守不混）。已知微差在案：`walkFiles` 扩展名匹配大小写不敏感（原三脚本为敏感，现库存无大写扩展名文件）。门禁：lint / typecheck / 单测全绿。
+
+## P0 — 不只是重复，有行为分歧风险
+
+**状态（2026-12-15 ✓）**：三项全部收口，其中两项定性经侦察修正——
+
+| # | 问题 | 结局 |
+| --- | --- | --- |
+| 1 | UTF-8→base64 两套不一致写法 | **定性修正后完成 ✓**：storage 的两处实为**同文件自洽的编解码对**（`encodeSourcePayload`/`extractPayloadFromHtml`，percent 双重编码是设计而非 bug，且恢复文件是外部存量、解码端永不能动 ⇒⇒ **storage 不动**）；真正收敛的是 `docxExporter` 的 `btoa(unescape(...))` 废弃技法与三处 `data:` URI 散拼——统一走 `documentAssets` 导出的 `base64Bytes` / `bytesFromBase64` / **`dataUri`（mime+base64 唯一拼装点）**；等价性有对拍单测作证（`document-assets.test.ts` 末用例：与旧技法逐字节一致 + 往返） |
+| 2 | 同文件两种 sha256 口径 | **定性修正后完成 ✓**（随 P1）：两口径各有正当理由（源指纹跨平台归一 / 夹具按字节），收为 `sha256Hex` / `sha256HexText` 两个显式语义函数，非统一收敛 |
+| 3 | 手搓 `file://${argv[1]}` | **完成 ✓**（随 P1）：`ranDirectly` 统一，手拼与漏 resolve 变体一并消除 |
+
+## P1 — 高重复，纯搬运/合并
+
+| # | 操作 | 重复度 | 提取落点 |
+| --- | --- | --- | --- |
+| 4 | 递归 walk（readdir+withFileTypes+扩展名过滤+忽略表） | **13 处**（check 系、pdf-probe、measure 全各写各的；忽略表两处逐字相同） | `walkFiles(root, {ext, skip})`，sync/async 两版，`scripts/lib/paths.ts` |
+| 5 | `"直接运行"判定` | **17 处、4 种写法不一致**（9 处 pathToFileURL、1 处漏 resolve、1 处手拼 file://、7 处 endsWith） | `isMainModule()`，`scripts/lib/paths.ts` |
+| 6 | 仓库根定位 `resolve(import.meta.dirname,'..')` | **10 处**原句复制 | `repoRoot()`，`scripts/lib/paths.ts` |
+| 7 | sha256 摘要样板 `createHash('sha256').update().digest('hex')` | 5 处内联（desktop-artifacts 已具名未共享） | `sha256Hex` / `sha256HexText`，`scripts/lib/hash.ts`（src 侧已统一走 enginePorts，不动） |
+| 8 | 路径可移植化 `replaceAll('\\','/')`（+折叠） | 5 处手搓（先例 `portable()` 在 check-module-boundaries 内未导出） | `portable()` 导出共享；顺带消各处外层冗余 `toLowerCase` |
+
+## P2 — 低重复，顺手抽
+
+**状态（2026-12-15 ✓）**：
+
+| # | 操作 | 结局 |
+| --- | --- | --- |
+| 9 | data:URI 校验正则三处抄 | **改为对账方案 ✓**：三处保持内联（共享模块方案实测有环与 zod 双实例症状 ✓——policy→model 的值依赖边在 vitest 里触发 `theme: expected a Zod schema` ✓），由 `check:character-operations` 的对账段盯 mime 集合逐字一致 ✓ |
+| 10 | base64→bytes 循环 4 处 | **完成 ✓**（随 P0-1：`bytesFromBase64` 收编 docx 栅格化与探针） |
+| 11 | JSON+zod 读取样板 | **完成 ✓**：`scripts/lib/json.ts` 的 `readJson(file, schema)`，收编 measure 与 check-architecture-baseline；desktop-artifacts / check-native-failures / check-contracts 三处为**手写校验语义**（错误文案、后续核对各有含义），不强做 zod 化 |
+| 12 | src 前缀层级谓词 | **不做**：两处谓词语义域不同（layout 的管辖面 vs boundaries 的纯层集合），共享需引入层模型间接层，收益小于成本 |
+
+## 门禁：`check:character-operations`（2026-12-15 立 ✓）
+
+**提取只是清理一次，门禁才是保持**（用户定）。名单制（与 `domGlobals`、`file-type` 特定位同构 ✓）：三类**具体模式**在实现点白名单之外出现即红——base64 裸调（`atob`/`btoa`/`unescape`，实现点 documentAssets 与 storage 的存量豁免）、路径分隔符归一（`portable()`）、`data:` URI 字面拼装（`dataUri()`）；src 全管、scripts 管分隔符与 `unescape`、tests 不管；外加三处判形正则对账。单测 4 用例（`tests/unit/check-character-operations.test.ts`），lint 链登记（`verification-gates` 的清单对账同步 ✓）。**首跑即抓到三处分隔符散抄并收编** ✓。
+
+## 明确不抽
+
+- mkdir 样板（形态各异、语义即"备目录"，抽象价值低）
+- 文件内小重复（exportFile 尾缀清洗、crypto 的 hex lambda、measure 的 moduleUrl——文件内局部函数即可）
+- escapeHtml（已是共享具名函数）、'@/' 解析与剥扩展名（全仓各 1 处手搓，无重复）
+
+## 实施注意
+
+- `scripts/lib/` 会被 `tsconfig.tools.json` 编译——建目录后确认 include 覆盖。
+- 抽取属机械重构：每轮先 lint 后 test，不混入行为变更；P0-1（base64 统一）例外——它**是**行为收敛，需带对拍（同一字节两种旧编码各自有解码端，统一后两端一起改）。

@@ -1,7 +1,7 @@
-import {createHash} from 'node:crypto';
+import {sha256Hex} from './lib/hash';
 import {mkdir, readFile, readdir, stat, writeFile} from 'node:fs/promises';
-import {basename, join, resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {basename, join} from 'node:path';
+import {ranDirectly} from './lib/paths';
 import JSZip from 'jszip';
 
 export type DesktopPlatform = 'windows-x64' | 'macos-universal' | 'linux-x64';
@@ -24,7 +24,7 @@ export function desktopPlatform(value: string | undefined): DesktopPlatform {
   if (value === 'windows-x64' || value === 'macos-universal' || value === 'linux-x64') return value;
   throw new Error('Expected windows-x64, macos-universal, or linux-x64');
 }
-const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const digest = sha256Hex;
 async function nonemptyFile(path: string): Promise<void> {
   const info = await stat(path);
   if (!info.isFile() || info.size === 0) throw new Error('Expected nonempty artifact: ' + path);
@@ -120,7 +120,7 @@ export async function collectDesktopArtifacts(
   await writeFile(join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;
 }
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href) {
+if (ranDirectly(import.meta.url)) {
   const manifest = await collectDesktopArtifacts(process.cwd(), desktopPlatform(process.argv[2]));
   console.log(
     'Verified ' + manifest.artifacts.length + ' desktop artifacts for ' + manifest.platform,

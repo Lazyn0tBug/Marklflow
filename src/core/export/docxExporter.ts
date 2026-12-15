@@ -1,4 +1,5 @@
-import {sharedDom} from '../platform/web/sharedDom';
+import {enginePorts} from './enginePorts';
+import {SVG_MIME, bytesFromBase64, dataUri} from './documentAssets';
 import {
   Document as WordDocument,
   Packer,
@@ -63,7 +64,7 @@ async function rasterImage(source: string, width: number, height: number): Promi
     encoded = base64;
   }
   if (blank || !encoded) throw new Error('DOCX 图片栅格化为空，已中止导出');
-  return Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  return bytesFromBase64(encoded);
 }
 /** A raster that drew nothing is fully transparent; an opaque picture of any colour is a real picture. */
 function hasInk(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
@@ -137,7 +138,8 @@ async function picture(
     inlineGlyphReferences(clone);
     const xml = new XMLSerializer().serializeToString(clone),
       data = new TextEncoder().encode(xml);
-    const source = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml)));
+    // **拼装与编码都走唯一封装** ✓（`dataUri` ✓）：与旧 `btoa(unescape(...))` 技法数学等价 ✓（对拍在 document-assets.test ✓，清单 P0-1 ✓）。
+    const source = dataUri(data, SVG_MIME);
     const fallback = await rasterImage(source, width, height);
     const image = {
       type: 'svg' as const,
@@ -220,7 +222,7 @@ export async function exportDocumentToDocx(
         .map((group) => group.summary + '（' + group.issues[0]!.nodeId + '等，详情见导出窗口）')
         .join('\n'),
     );
-  const word = await sharedDom.step(
+  const word = await enginePorts().scheduler.step(
     'export',
     'engine',
     new AbortController().signal,

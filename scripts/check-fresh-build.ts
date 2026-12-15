@@ -1,5 +1,5 @@
-import {readdir, stat} from 'node:fs/promises';
-import {join} from 'node:path';
+import {statSync} from 'node:fs';
+import {walkFiles} from './lib/paths';
 
 /**
  * The end-to-end suite runs against the production build in dist/, not against the sources.
@@ -9,12 +9,13 @@ import {join} from 'node:path';
 const BUILD_INPUTS = ['src', 'index.html', 'vite.config.ts', 'bun.lock'];
 const newest = (times: readonly number[]) => (times.length ? Math.max(...times) : 0);
 
-export async function newestTime(path: string): Promise<number> {
-  const info = await stat(path).catch(() => null);
+const mtimeOf = (file: string): number => statSync(file, {throwIfNoEntry: false})?.mtimeMs ?? 0;
+
+export function newestTime(path: string): number {
+  const info = statSync(path, {throwIfNoEntry: false});
   if (!info) return 0;
   if (info.isFile()) return info.mtimeMs;
-  const entries = await readdir(path, {withFileTypes: true});
-  return newest(await Promise.all(entries.map((entry) => newestTime(join(path, entry.name)))));
+  return newest([...walkFiles(path)].map(mtimeOf));
 }
 
 export interface BuildFreshness {

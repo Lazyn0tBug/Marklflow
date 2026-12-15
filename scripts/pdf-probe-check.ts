@@ -9,8 +9,8 @@
  * 用法：bun scripts/pdf-probe-check.ts <日志文件或目录...> [--run <run_id>] [--json]
  * 退出码：0 全部通过；1 有未通过或有错误级诊断；2 有未能确认。
  */
-import {createHash} from 'node:crypto';
 import {readdir, readFile, stat} from 'node:fs/promises';
+import {sha256Hex} from './lib/hash';
 import {join, resolve} from 'node:path';
 
 /** 三态结论。`unconfirmed` 表示证据不足，不是失败。 */
@@ -395,7 +395,7 @@ export async function parseLogFile(path: string): Promise<ParsedFile> {
   }
   return {
     path,
-    sha256: createHash('sha256').update(bytes).digest('hex'),
+    sha256: sha256Hex(bytes),
     bytes: bytes.length,
     records,
     issues,

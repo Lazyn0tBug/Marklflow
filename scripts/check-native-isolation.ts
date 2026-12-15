@@ -1,5 +1,6 @@
 import {existsSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
+import {repoRoot} from './lib/paths';
 
 /**
  * 原生侧的隔离前提。
@@ -17,7 +18,7 @@ import {join, resolve} from 'node:path';
  */
 
 /** 仓库根。 */
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 
 /** 应用自带 ACL manifest 的目录（Tauri 从这里收集应用自身的权限定义）。 */
 export const APP_ACL_DIR = join(repo, 'src-tauri/permissions');

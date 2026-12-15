@@ -1,6 +1,5 @@
-import {readdir, readFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {readFile} from 'node:fs/promises';
+import {walkFiles, portable, ranDirectly} from './lib/paths';
 
 /**
  * **上层不许自己量版面** ⇒⇒ 结构检查 ⇒⇒⇒④（测量层 §6 L4，`INV-WB-10`）
@@ -156,6 +155,8 @@ export const appRefNames: readonly string[] = [
   'flowRunner',
   'importServices',
   'paneObservation',
+  // 资产集之家 ⇒⇒ 按绑定句柄键控会话资产集（设计《本地资源支持》§2 组织修订）
+  'resourceSets',
   // 预览运行时是个壳 ⇒⇒ 首帧就在 ⇒⇒ 引擎由它起停（工作台模型 §14.3）
   'runtime',
   'sessions',
@@ -175,7 +176,7 @@ export const appRefNames: readonly string[] = [
  * **查 App 的形状** ✓ ⇒⇒ 状态与 ref 的名字都要在名单里 ⇒⇒⇒④
  */
 export function checkAppShape(path: string, source: string): string[] {
-  if (path.replaceAll('\\', '/') !== 'src/App.tsx') return [];
+  if (portable(path) !== 'src/App.tsx') return [];
   const failures: string[] = [];
   const lines = code(source).split('\n');
   lines.forEach((line, index) => {
@@ -194,8 +195,8 @@ export function checkAppShape(path: string, source: string): string[] {
 }
 
 export function checkLayoutReadings(path: string, source: string): string[] {
-  const portable = path.replaceAll('\\', '/');
-  if (!governed(portable) || layoutReadingExceptions.some((entry) => entry.file === portable))
+  const normalized = portable(path);
+  if (!governed(normalized) || layoutReadingExceptions.some((entry) => entry.file === normalized))
     return [];
   const failures: string[] = [];
   code(source)
@@ -204,7 +205,7 @@ export function checkLayoutReadings(path: string, source: string): string[] {
       for (const rule of rules)
         if (rule.pattern.test(line))
           failures.push(
-            `${portable}:${index + 1} ${rule.why}：上层不许自己量版面，经测量层的端口拿（INV-WB-10）`,
+            `${normalized}:${index + 1} ${rule.why}：上层不许自己量版面，经测量层的端口拿（INV-WB-10）`,
           );
     });
   return failures;
@@ -212,19 +213,15 @@ export function checkLayoutReadings(path: string, source: string): string[] {
 
 async function inspect(directory: string): Promise<string[]> {
   const failures: string[] = [];
-  for (const entry of await readdir(directory, {withFileTypes: true})) {
-    const path = directory + '/' + entry.name;
-    if (entry.isDirectory()) failures.push(...(await inspect(path)));
-    else if (/\.(?:ts|tsx)$/i.test(entry.name)) {
-      const source = await readFile(path, 'utf8');
-      failures.push(...checkLayoutReadings(path, source));
-      failures.push(...checkAppShape(path, source));
-    }
+  for (const path of walkFiles(directory, {ext: ['.ts', '.tsx']})) {
+    const source = await readFile(path, 'utf8');
+    failures.push(...checkLayoutReadings(path, source));
+    failures.push(...checkAppShape(path, source));
   }
   return failures;
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href) {
+if (ranDirectly(import.meta.url)) {
   const failures = await inspect('src');
   for (const {file, why} of layoutReadingExceptions) {
     try {

@@ -17,13 +17,15 @@
  * 用法：bun scripts/pdf-probe-sample.ts [--origin http://127.0.0.1:4175]
  */
 import {chromium, type Page} from '@playwright/test';
+import {bytesFromBase64} from '../src/core/export/documentAssets';
 import {spawn} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {sha256Hex} from './lib/hash';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {arch, platform, release} from 'node:os';
-import {relative, resolve, sep} from 'node:path';
+import {relative, resolve} from 'node:path';
+import {repoRoot, portable} from './lib/paths';
 
-const repo = resolve(import.meta.dirname, '..');
+const repo = repoRoot();
 const originArg = process.argv.indexOf('--origin');
 const origin = originArg >= 0 ? process.argv[originArg + 1]! : 'http://127.0.0.1:4175';
 const samplePath = resolve(repo, 'tests/fixtures/export-source/pdf-probe-sample.md');
@@ -35,7 +37,7 @@ const HEAD_MARKER = 'MF-PROBE-HEAD-20261102-7f3dd5e';
 const TAIL_MARKER = 'MF-PROBE-TAIL-20261102-7f3dd5e';
 const VITE_ENTRY = 'node_modules/vite/bin/vite.js';
 /** 仓库相对路径（正斜杠）：meta 不记宿主绝对路径——归档要能被别人读懂。 */
-const repoRelative = (path: string): string => relative(repo, path).split(sep).join('/');
+const repoRelative = (path: string): string => portable(relative(repo, path));
 const PROBE_PAGE = '/tests/fixtures/architecture/export-html-probe.html';
 // 逐族测宽用；MISSING_FAMILY 是故意不存在的族，作为"落到默认字体"的基线。
 const FONT_FAMILIES = [
@@ -154,9 +156,7 @@ try {
       window.fetch = async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : String((input as Request).url ?? input);
         if (url.includes('/baseline.png')) {
-          const bytes = Uint8Array.from(atob(asset.data.split(',')[1]!), (char) =>
-            char.charCodeAt(0),
-          );
+          const bytes = bytesFromBase64(asset.data.split(',')[1]!);
           return new Response(bytes, {headers: {'content-type': 'image/png'}});
         }
         return originalFetch(input);
@@ -227,7 +227,7 @@ try {
     file: repoRelative(outFile),
     source: repoRelative(samplePath),
     bytes: Buffer.byteLength(html, 'utf8'),
-    sha256: createHash('sha256').update(html).digest('hex'),
+    sha256: sha256Hex(html),
     mdHash,
     renderConfigVersion,
     dataExportPages: Number(html.match(/data-export-pages="(\d+)"/)?.[1] ?? 0),

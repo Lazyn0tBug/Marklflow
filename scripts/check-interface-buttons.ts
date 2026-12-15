@@ -1,6 +1,6 @@
-import {readFile, readdir} from 'node:fs/promises';
-import {join, relative, resolve, sep} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {readFile} from 'node:fs/promises';
+import {join, relative} from 'node:path';
+import {walkFiles, ranDirectly, portable} from './lib/paths';
 
 /**
  * **界面层的按钮** ✓ ⇒⇒ 每个都带着**那一条状态契约** ✓ ⇒⇒⇒④
@@ -127,26 +127,19 @@ export function checkContractStyle(source: string): string[] {
 
 async function interfaceFiles(root: string): Promise<{path: string; source: string}[]> {
   const files: {path: string; source: string}[] = [];
-  const walk = async (path: string): Promise<void> => {
-    const entries = await readdir(path, {withFileTypes: true});
-    for (const entry of entries) {
-      const child = join(path, entry.name);
-      if (entry.isDirectory()) await walk(child);
-      else if (/\.tsx$/.test(entry.name))
-        files.push({path: relative(root, child), source: await readFile(child, 'utf8')});
-    }
-  };
   for (const target of INTERFACE_ROOTS) {
     const path = join(root, target);
     if (/\.tsx?$/.test(target)) files.push({path, source: await readFile(path, 'utf8')});
-    else await walk(path);
+    else
+      for (const child of walkFiles(path, {ext: ['.tsx']}))
+        files.push({path: relative(root, child), source: await readFile(child, 'utf8')});
   }
   /**
    * **路径一律按 `/` 比** ✓ ⇒⇒ `relative()` 在 Windows 上给出反斜杠 ⇒⇒ 与 `EXCLUDED` 里
    * 那些正斜杠字面量永远对不上 ⇒⇒ 原语层自己（**定义**那一份）反而被当成使用方检查 ⇒⇒⇒
    */
   return files
-    .map((file) => ({...file, path: file.path.split(sep).join('/')}))
+    .map((file) => ({...file, path: portable(file.path)}))
     .filter((file) => !EXCLUDED.some((prefix) => file.path.startsWith(prefix)));
 }
 
@@ -156,7 +149,7 @@ async function definitionFiles(root: string): Promise<{path: string; source: str
   return [{path: DEFINES_CONTRACT, source: await readFile(path, 'utf8')}];
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href) {
+if (ranDirectly(import.meta.url)) {
   const root = process.cwd();
   const failures = checkButtons(await interfaceFiles(root));
   failures.push(...checkContractDefinition(await definitionFiles(root)));

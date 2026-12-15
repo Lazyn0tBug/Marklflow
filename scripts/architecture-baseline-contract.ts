@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {resolve} from 'node:path';
+import {portable} from './lib/paths';
 const finite = z.number().finite().nonnegative();
 const counters = z.object({
   stages: z.number().int().nonnegative(),
@@ -40,7 +41,7 @@ export const regressionSchema = z.object({
 });
 export function measurementOutput(file: string): string {
   const target = resolve(file),
-    portable = target.replaceAll('\\', '/').toLowerCase();
+    normalized = portable(target).toLowerCase();
   const frozen = [
     'architecture-a0-baseline.json',
     'architecture-a1-comparison.json',
@@ -48,11 +49,7 @@ export function measurementOutput(file: string): string {
   ];
   if (
     frozen.some(
-      (name) =>
-        portable ===
-        resolve('docs/acceptance/' + name)
-          .replaceAll('\\', '/')
-          .toLowerCase(),
+      (name) => normalized === portable(resolve('docs/acceptance/' + name)).toLowerCase(),
     )
   )
     throw new Error('Frozen evidence cannot be overwritten');
