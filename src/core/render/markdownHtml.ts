@@ -1,4 +1,4 @@
-import {createRenderNonce} from '../platform/crypto';
+import {enginePorts} from '../export/enginePorts';
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from 'rehype-raw';
 import rehypeStringify from 'rehype-stringify';
@@ -28,7 +28,7 @@ export function parseMarkdownDocument(
 ): {html: string; diagnostics: ContentDiagnostic[]} {
   const diagnostics: ContentDiagnostic[] = [];
   const offset = options.startLineIndex || 0,
-    nonce = createRenderNonce();
+    nonce = enginePorts().createRenderNonce();
   const originalOffset = (value: number | undefined) =>
     value === undefined ? undefined : value + (markdown.startsWith('\ufeff') ? 1 : 0);
   const math = options.preparedMath ?? ((value: string) => unpreparedMath(value));

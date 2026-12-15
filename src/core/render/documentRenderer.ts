@@ -2,7 +2,7 @@ import {throwIfAborted} from './renderCancellation';
 import {mathExpressions} from '../parse/markdown';
 import {parseMarkdownDocument} from './markdownHtml';
 import {prepareMath} from './mathRender';
-import type {DomScheduling} from '../platform/web/sharedDom';
+import type {DomScheduling} from './domScheduling';
 import {renderDotDiagram} from './diagramRender';
 import {renderMermaidDiagram, mermaidError} from './mermaidRender';
 import {sanitizeDocumentHtml, escapeHtml, rewriteFragments} from './htmlPolicy';

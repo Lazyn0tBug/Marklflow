@@ -1,7 +1,10 @@
-import {SharedDom} from '../../../src/application/tasks/sharedDom';
-import {RoleTaskScheduler} from '../../../src/application/tasks/roleScheduler';
-import {IdentityGate} from '../../../src/application/tasks/identity';
-import {MarkdownWorkerAdapter} from '../../../src/core/platform/web/markdownWorkerAdapter';
+import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+// 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
+installWebEnginePorts();
+import {SharedDom} from '@/src/core/render/domScheduling';
+import {RoleTaskScheduler} from '@/src/application/tasks/roleScheduler';
+import {IdentityGate} from '@/src/application/tasks/identity';
+import {MarkdownWorkerAdapter} from '@/src/core/platform/web/markdownWorkerAdapter';
 import {request, previewRequest} from '../../unit/task-fixtures';
 const output = document.querySelector('[data-state]');
 const clock = {

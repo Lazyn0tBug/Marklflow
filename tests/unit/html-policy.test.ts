@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {parseMarkdownToHtml, extractOutline} from '../../src/core/parser/markdownParser';
+import {parseMarkdownToHtml} from '../../src/core/render/markdownHtml';
+import {extractOutline} from '../../src/core/parse/markdown';
 import {sanitizeDocumentHtml, documentColor} from '../../src/core/render/htmlPolicy';
 describe('H1 boundaries', () => {
   it('keeps fenced content literal and repeated headings distinct', () => {

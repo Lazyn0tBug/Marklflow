@@ -1,5 +1,6 @@
 /** One isolated MathJax document per preparation, scheduled only through SharedDom. */
-import {sharedDom, type DomScheduling} from '../platform/web/sharedDom';
+import type {DomScheduling} from './domScheduling';
+import {enginePorts} from '@/src/core/export/enginePorts';
 import {escapeHtml} from './htmlPolicy';
 import {loadMathJaxAdapter, type MathJaxAdapter} from './mathJaxAdapter';
 export interface MathExpression {
@@ -28,14 +29,14 @@ export async function prepareMath(
   let engine: MathJaxAdapter | undefined;
   try {
     if (expressions.length)
-      await sharedDom.step(priority, 'engine', signal, async ({signal: stepSignal}) => {
+      await enginePorts().scheduler.step(priority, 'engine', signal, async ({signal: stepSignal}) => {
         if (typeof window === 'undefined') throw new Error('MathJax 浏览器宿主不可用');
         engine = await loadMathJaxAdapter(window.MathJax);
         if (stepSignal.aborted) throw new Error('MathJax 初始化已取消');
         engine.resetDocument();
       });
     for (const expression of expressions) {
-      const output = await sharedDom.step(priority, 'engine', signal, async () => {
+      const output = await enginePorts().scheduler.step(priority, 'engine', signal, async () => {
         if (!engine) throw new Error('MathJax 文档未初始化');
         return engine.convert(expression.value, expression.display, mode, retainMathML);
       });
@@ -46,7 +47,7 @@ export async function prepareMath(
   } finally {
     // Release outside the cancelled signal, after all native work has actually settled.
     if (engine)
-      await sharedDom.step(priority, 'engine', new AbortController().signal, ({resources}) => {
+      await enginePorts().scheduler.step(priority, 'engine', new AbortController().signal, ({resources}) => {
         resources.register('math-document', 'host', 0, () => {
           engine?.releaseDocument();
         });

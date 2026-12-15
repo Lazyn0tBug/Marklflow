@@ -1,0 +1,112 @@
+# Markdown 引擎抽取方案
+
+- 日期：2026-12-15
+- 状态：**已定，分轮实施**（R1、R2 已排期；R3、R4 排期见 §6）
+- **定位修订（2026-12-15，同日第二次）**：引擎不是"Markdown 处理模块的抽取"，是**文档编译器**——`parse → resolve（资产组织）→ render → paginate → emit（产物）`。**导出（emit）是引擎的一等公民输出**，不是渲染的消费者。原计划把导出只当归层问题（哪些文件进 `engineRoots`），修订补上设计面：统一入口与事务边界、产物契约、诊断码表、能力×端口矩阵、会话资产集入公开面、格式注册表（§3.1）。
+- 目标：把 Markdown 处理模块（解析、渲染、分页、资产组织、净化）独立为一个**引擎**——只认输入输出与端口，**不知道应用**（无 application 依赖、无平台适配依赖、无宿主全局）。应用侧保留装配（端口安装、绑定、原生接线、文案词表）。
+- 依据：模块边界已有门禁（`scripts/check-module-boundaries.ts` 的 `pureRoots`）；Rust 取舍过[判据](../development/rust-feature-criteria.md)三问（§4）。
+
+---
+
+## 1. 不变量
+
+- **引擎不知道应用**：不 import `application/**`、不 import 平台适配（`platform/tauri`、`platform/web` 的装配物）、不引用宿主全局（`location`、`fetch`、`document`、`DOMParser`……）。宿主能力**经端口进来**（§3）。
+- **统一的是契约，不是机制**：端口后面是 Web 宿主、jsdom 还是原生实现，引擎不感知。
+- **判法不搬**：本次只动"依赖方向"，不动 Markdown 渲染、分页、资产判型、净化的行为语义——每轮退出依据都是全量单测绿。
+- 现有的分层纪律不变：`model / parse / policy` 已在 `pureRoots` 里；`render / export` 的纯化是本方案的终局门（§6 R3）。
+
+## 2. 现状普查（2026-12-15，16 处 import + 全局）
+
+| 类别 | 位置 | 处置 | 轮次 |
+| --- | --- | --- | --- |
+| 哈希 `sha256Hex` | `documentAssets.ts`、`exportContent.ts`、`sourceAttachment.ts`、`markdownHtml.ts`（nonce 同） | 端口表 | R1 |
+| 失败语义 `FileFailure`（→ application/messages 词表） | `documentAssets.ts` | 结构化判型（读 `error.code`，不 import 类）；`FileFailure` 构造留在应用层 | R1 |
+| `location.href` / `location.origin` | `documentAssets.ts`（远端归类的基准） | `selfOrigin()` 端口 | R1 |
+| `fetch` | `documentAssets.ts`（`readRemoteAsset`） | `remoteFetch()` **惰性 getter** 端口（`vi.spyOn(globalThis,'fetch')` 仍可拦截） | R1 |
+| DOM 全局（`document.createElement`、`DOMParser`、`XMLSerializer`） | `documentAssets.ts` | 宿主 DOM 端口（结构化类型，不在引擎里点名全局） | R2 |
+| DOM 绑定模块的宿主全局（`document.*`、`location.href` 作 Paged.js 样式 key） | `htmlPaginator.ts`（R1 普查补录 ✓） | 随 R3 的 DOM 宿主（SharedDom 入引擎）一起收口——它们与 `sharedDom` 同属一个集群 | R3 |
+
+**处置对账（2026-12-15，R3 结构部分收口 ✓）**：哈希/nonce ✓（R1，端口 ✓）；失败语义 ✓（R1，结构化判型 ✓）；`location`/`fetch` ✓（R1，`selfOrigin`/`remoteFetch` ✓）；`documentAssets` 的 DOM 全局 ✓（R2，`dom()` 端口 ✓）；`externalApi` ✓（R2，入 render 层 ✓）；DOM 绑定模块的 `document.*` ✓（R3，**engineTier：DOM 是引擎声明的宿主要求**，`domGlobals` 检查仍只管 model/parse/policy ✓）；`sharedDom` 单例 ✓（R3，类与 `CleanupList` 入 `render/domScheduling`，期限自引契约 JSON，单例装配留平台层，引擎经 `enginePorts().scheduler` 取**同一实例** ✓）；`pagedJsAdapter` 的类型依赖 ✓（R3，引擎侧同形声明，application/contracts 原样 ✓）；npm 白名单 ✓（R3，`engineAllowed` **只对引擎层放行**，纯层 `allowed` 不扩 ✓）；`render ↔ export` 互引 ✓（R3，`engineRoots` 两层一起受管 ✓）。附带：`@/` 仓库根锚点约定落地（§6.1 working-practices ✓），门禁按 `aliasTarget()` 解析（`slice(2)`——剥 `@/` 两字符，剥错一位全部前缀静默失配 ✓）。
+| `externalApi`（35 行动态 API 收窄包装） | `mathJaxAdapter.ts`、`pagedJsAdapter.ts` 引 `platform/externalApi` | **文件搬进引擎**（纯包装，本不属于平台层） | R2 |
+| `sharedDom` 单例（DomScheduling） | `htmlPaginator`、`diagramRender`、`mathRender`、`mermaidRender`、`docxExporter`、`documentRenderer`（type）、`documentPaginator`（type） | `SharedDom` 类本体在 `application/tasks/sharedDom`——**类搬进引擎**、platform/web 只留装配单例 | R3 |
+| 类型依赖 | `pagedJsAdapter.ts` → `application/tasks/contracts`（`ExecutionResources`） | 随 R3 的 SharedDom 搬迁一并处理（类型搬引擎或 contracts 化） | R3 |
+| npm 白名单 | `file-type`、`dompurify`、pagedjs/mathjax 等不在 pureRoots 的 `allowed` 集 | 门禁白名单按引擎依赖清单扩容 | R3 |
+| `render ↔ export` 互相 import | `exportContent` → `documentRenderer`；`documentPaginator` → `documentAssets` | 两层**一起**进 `pureRoots`，不能单边 | R3 |
+
+## 3. 端口表（引擎对宿主的全部要求）
+
+装配一次的端口表（`enginePorts`：安装于宿主启动与测试 setup，**未安装 ⇒ 明确报错**，不静默猜）：
+
+| 端口 | 形状 | 用途 |
+| --- | --- | --- |
+| `sha256Hex(bytes)` | `(bytes: Uint8Array) => Promise<string>` | 资产摘要 |
+| `createRenderNonce()` | `() => string` | 渲染 nonce |
+| `selfOrigin()` | `() => string` | 远端同源判定 |
+| `remoteFetch()` | `() => typeof fetch`（惰性） | 远端资源读取 |
+| `dom()`（R2） | 工厂：模板解析 / XML 解析序列化（**结构化类型**） | 资产走查与 SVG 净化内联 |
+| 调度（R3） | `DomScheduling` 随 SharedDom 类入引擎 | 渲染调度 |
+
+**为什么是装配一次的端口表，不是每个签名加参数**：`collectAssets` 的调用面（测试、四条管线）很宽，逐签名搬参数的翻新成本全部落在与解耦无关的地方；端口表把"宿主是谁"收敛到一处装配点，签名翻新留给 R4 公开面重构。
+
+**装配本身有两条钉住的语义** ✓（层用例 `tests/unit/engine-ports.test.ts` ✓）：装配点存在（应用与测试各一处，静态断言兜"装配被静默删掉" ✓）；未安装明确报错（不静默猜宿主 ✓）。
+
+## 3.1 引擎契约：从"抽取"到"立身"（定位修订 2026-12-15）
+
+抽取解决"代码在哪"；契约解决"引擎是什么"。六件事：
+
+1. **统一入口与事务边界**：`freeze()` 即**事务开始**——产物从冻结输入确定性产出。应用只知道"何时开始"（接受操作那一刻），引擎知道"如何冻结"（拷缓存 + 锚定在途，M6c 已实现）。编排（busy、确认流、回执分类）留在应用。
+2. **产物契约清单**：每种产物一份（输入、不变量 `INV-ART-*`、确定性来源）。引擎有自己的**版本身份**（`renderConfigVersion` 是雏形），行为变更即升版，宿主可 pin。
+3. **诊断码表归引擎**：现在四套（render diagnostics、`OutputIssue`、pending/unavailable 14 码、image capture 码）。分层不变——应用只翻译（`RESOURCE_REASON_TEXTS` 是对的形态）——但**码表的归属与版本化**是引擎契约：宿主不读引擎内部也能渲染错误状态。
+4. **能力 × 宿主端口矩阵**：parse 零端口；render 要 dom + 调度；资产组织要 dom + remoteFetch；Markdown 打包只要 sha256——**打包在无 DOM 宿主可跑**（worker / CLI / 将来 Rust 化）。矩阵是部分嵌入与替换实现路线图的依据（§4）。
+5. **会话资产集进公开面**：`ResourceSet`（`organize` / `freeze`）是引擎的事务接口；`enginePublicModules` 白名单特批已随 R4 门面落地移除（`check-module-boundaries` 的门面断言接管 ✓）。
+6. **格式注册表**：引擎声明"能产什么、各要什么"（mathMode 约束、是否需捕获）；交付要求（纸张、mime、建议名）由产物元数据携带（`presentation.page.size` 是雏形）。
+7. **门面族，不是单个文件**（R4 实施教训 ✓）：逻辑上**一个门面契约**，物理上是 `src/core/engine/` 门面族——`index` 聚合（给有 DOM 的宿主 ✓）+ 域子门面（`scheduling`、`ports`，给受限编译图与装配链 ✓）。两条钉住的纪律：
+   - **受限编译图按需引子门面**：聚合 `index` 的 re-export 会把整个引擎拉进消费方的**类型编译图**（`tsconfig.worker` 无 DOM lib ⇒⇒ 163 个类型错，2026-12-15 实测 ✓）。
+   - **装配链（tests/setup → 平台装配）不走聚合门面**：聚合门面会在 `vi.mock` 注册前把引擎拉进模块注册表 ⇒⇒ 单测对已加载模块的内部绑定失效（8 个测试文件 mock 失灵，同日实测 ✓）。装配按最小面引子门面或直引 ✓。
+
+**负边界不变**：交付（保存/打印/下载）、捕获（canvas）、UI、用户时机（何时冻结、确认什么）永远在宿主。
+
+## 4. 实现语言与运行形态：Rust 与 WASM 判读（按本仓库自己的判据）
+
+"尽可能 Rust 化 / WASM 化"**不采纳为引擎的目标**，理由都来自[判据](../development/rust-feature-criteria.md)本身：
+
+1. **引擎的主体绑定在 DOM 与 JS 库上**：渲染净化（DOMPurify）、数学（MathJax）、图（Mermaid）、分页（Paged.js）都要 JS+DOM 运行时。换掉这些 = 换库 = 行为漂移——那是**引入一类新错误**，判据三问一条都不过。
+2. **没有基准证明瓶颈**：判据 §5 明文"没有基准证明它是瓶颈之前，不换安全性/结构"；渲染已走 worker（不在主线程），典型文档（<100KB）的解析不是实测瓶颈；逐击键走 IPC 进 Rust 再序列化回来，很可能**更慢**。
+3. **Rust 的正确落点在本仓库已经有模式**：原生侧按**特性**过判据引入（AVIF 编码、文件 IO、sha2 留证）——"语义在 TS、机制按平台"。引擎抽取不改这个分工。
+4. **能为"完全 Rust 引擎"带走的只有端口、契约与对拍语料**——中途 Rust 化的零碎一件都带不走。端口是窄面，哪天有基准证明某段（如解析）是瓶颈，在端口后面换实现而不动应用，**那时候再过一次判据三问**。
+
+**WASM 判读**（2026-12-15 补）：WASM 是端口后面的**实现选择之一**，与 TS、原生并列，不是目标——判据同上。
+
+- **比原生多一条真实优势**：Web 与桌面**两个形态都能用**（原生命令只在桌面），且跑在 markdown worker 内、不加 IPC。若将来换核心，WASM 是比原生更现实的承载。
+- **现在无收益的段**：哈希已原生（WebCrypto 即浏览器原生实现 ✓）；DOM 绑定的段（净化 / 分页 / 数学 / 图）从 WASM 回调 JS 的胶水税通常吃掉收益。
+- **唯一像样的将来候选是解析**（纯文本、无 DOM，comrak-WASM 一类）——同样等两样东西再动手：基准证据 + 对拍语料（评估行为差异）；并计入 Web 包体（约 1–2 MiB）与实例化成本，小文档场景可能反而更慢。
+- **现在做的准备就两件**：窄端口（R1 ✓）与对拍语料（R3 ✓）——任何候选实现（TS / WASM / 原生）都靠它们被评估与替换。
+
+## 5. 下一轮里不做的
+
+- 不把 `render`/`export` 提前加进 `pureRoots`（依赖未清完，加进去就是恒红；R3 一次加两层）。
+- 不动 Markdown 渲染行为、不动资产判法语义（每轮全量单测必须绿）。
+- 不做独立包目录（R4 的事，物理搬家）。
+- 不为"准备"而 Rust 化或 WASM 化任何无基准证据的段（§4）——能带走的是端口、契约与对拍语料，不是中途换写的代码。
+
+## 6. 轮次与退出依据
+
+| 轮 | 内容 | 退出依据 | 状态 |
+| --- | --- | --- | --- |
+| **R1 非宿主端口** | §2 表前四行：哈希/nonce、失败语义、`selfOrigin`、`remoteFetch`；测试 setup 一处装配 | lint + 全量单测绿；`src/core/{render,parse,model,policy,export}` 无 `platform/crypto`、`platform/fileFailure` import，无 `location`/`fetch` 全局引用 | **已完成（2026-12-15）** |
+| **R2 DOM 依赖收口** | `dom()` 端口（结构化类型）接管 `documentAssets` 的 DOM 全局；`externalApi` 搬进引擎 | lint + 全量单测绿；`documentAssets` 源码无 `document`/`DOMParser`/`XMLSerializer` 标识符 | **已完成（2026-12-15）** |
+| **R3 纯化与门禁扩容** | `SharedDom` 类与 `ExecutionResources` 类型入引擎；npm 白名单扩容；`render`+`export` 一起进 `pureRoots`；**渲染对拍语料**（文档夹具 + 期望产物，作为引擎公开面的一部分——任何候选实现 TS / WASM / 原生都可 A/B 对拍，§4） | ① `check-module-boundaries` 绿（**新规则**，不是存量绿）；② **审查**：§2 普查表逐行对账（每处有"已处置"的证据，不留"应该没了"）；③ 对拍语料**有测试消费**（不是摆设）；④ `SharedDom` 搬迁直接动分页 ⇒⇒ 分页/渲染的定向 e2e 冒烟（不是只跑存量全量） | **已完成（2026-12-15）**：①②③④ 全 ✓（①②见 §2 对账；③语料 `tests/fixtures/engine-corpus/` + `tests/unit/engine-corpus.test.ts`；④`pagination-shared-dom` + `paginated-preview-parity` 冒烟 4/4 ✓） |
+| **R4 包化与门面** | 独立 workspace member（`engine/`）；**门面 = 契约的物化**（一个入口 = API + 类型 + 诊断码表 + 版本，§3.1），公开面 = 渲染/分页/资产集（organize/freeze）/净化/产物；应用只 import 门面并装配端口 | ① 引擎包**独立**构建与测试跑通（新 CI 档，不是应用里的跑法）；② **审查**：应用侧无引擎内部路径 import 的静态断言（新检查）；③ 公开面导出清单审查（只导 §3.1 设计的那些，不多导）；④ Web 包体 before/after 对照（打包方式变了，存量 e2e 答不了包体问题）；⑤ **无 DOM 宿主能产 Markdown 打包**（能力×端口矩阵的可执行证据，§3.1）；⑥ **任意产物可对拍**：对拍语料从渲染 html 扩到导出产物（html / 打包清单）——也是 §4 候选实现 A/B 的前提 | **部分完成（2026-12-15）**：② ✓（门面断言入 `check:boundaries` ✓，`enginePublicModules` 特批已删 ✓）；③ ✓（44 导出对账消费面，撤 `enginePorts()` 取回函数——类型面与 `ENGINE_VERSION` 是设计内契约 ✓）；⑤ ✓（`tests/unit/engine-bundle-nodom.test.ts`：node 环境 + parse5 版 `DomHost` 第二实现产打包，scheduler/parseXml 抛错占位全程未碰 ✓）；⑥ **单测面 ✓**（语料扩 `.expected-export.html` 两样本 + 宿主边界如实登记：math/diagrams 样本的导出对拍归 e2e 真宿主，待做）；④ **before 基线已记**（dist 10319 KB；Top：mathjax 2072K / index 1972K / elk 1432K——after 待包化后对照）；**①+`@/` 清扫未做**（迁移方案见 §6.1） |
+
+### 6.1 R4 剩余：包化迁移方案（待独立一轮执行）
+
+- **目录映射**：`src/core/{model,parse,policy,render,export,storage}` → `engine/src/`；`src/core/platform` 留应用（宿主适配 ✓）；`src/core/engine/` 门面族随包走（包的公开面）。`docs/contracts/` 被引擎读取的几份契约随包（判据"留给未来的是端口、契约、语料" ✓），应用侧脚本读的那份保持不动或双读——实施时按 `check:contracts` 的调用方清点定归属。
+- **import 策略**：包内一律相对（包自包含 ✓）；应用 → `@marklflow/engine`（workspace 名 ✓）；`@/` 锚点保留给应用自身的 src/tests/scripts ✓。存量 `@/src/core/...` 的 909 静态与 12 动态（census 已入档 ✓）随迁移一次清——**迁移工具走 AST 重写**（今天三次字符层事故在案 ⇒⇒ 门禁 `check:character-operations` 已立 ✓）。
+- **配置清单**：vitest/vite alias、tsconfig×4 的 include 与 `paths`、`tsconfig.worker`（lib 只有 WebWorker——引擎包的 DOM 类型靠包内结构化类型 ✓ 门面族纪律不变 ✓）、探针 12 页与 `measure-architecture-baseline`/`pdf-probe-sample` 的 `new URL('/src/core/...')`（dev-server 路径全变）、`check:boundaries` 的 pureRoots/engineRoots/isEngineFacade 前缀、CI 工作流（新 CI 档：`engine/` 独立构建 + 测试 + 包体对照 ✓）。
+- **分批与回滚点**：每批一个可验证终点（①目录搬移+包声明 → ②应用侧 import 重写 → ③配置与探针 → ④CI 档与包体 after 对照），批间跑 `bun run check:sync` 与定向 e2e（探针页是第三类宿主 ✓）。
+
+## 7. 相关文档
+
+- [Rust 侧技术选型判据](../development/rust-feature-criteria.md)：§4 判读的出处。
+- [本地资源支持设计](local-resource-support-2026-11-09.md)：`ResourceSet` 是引擎 I/O 面的既成事实（组织修订 2026-12-15）。
+- [工程最佳实践](../development/working-practices.md)：每轮"验证走 `package.json` 脚本、先 lint 后测试"。

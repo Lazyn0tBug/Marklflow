@@ -1,6 +1,9 @@
+import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+// 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
+installWebEnginePorts();
 import mermaid from 'mermaid';
-import {renderDocument, assertArtifact} from '../../../src/core/render/documentRenderer';
-import {sharedDom} from '../../../src/core/platform/web/sharedDom';
+import {renderDocument, assertArtifact} from '@/src/core/render/documentRenderer';
+import {sharedDom} from '@/src/core/platform/web/sharedDom';
 const output = document.querySelector('[data-state]'),
   fence = String.fromCharCode(96).repeat(3);
 const flow = (label: string, color: string) =>

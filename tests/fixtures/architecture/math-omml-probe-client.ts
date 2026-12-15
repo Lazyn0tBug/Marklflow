@@ -1,6 +1,9 @@
-import {renderDocument, assertArtifact} from '../../../src/core/render/documentRenderer';
-import {mathExpressions} from '../../../src/core/parse/markdown';
-import {apiObject} from '../../../src/core/platform/externalApi';
+import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+// 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
+installWebEnginePorts();
+import {renderDocument, assertArtifact} from '@/src/core/render/documentRenderer';
+import {mathExpressions} from '@/src/core/parse/markdown';
+import {apiObject} from '@/src/core/render/externalApi';
 
 /** Records the real MathJax 3.2.2 semantic serialization carried by the production artifact. */
 interface CorpusCase {

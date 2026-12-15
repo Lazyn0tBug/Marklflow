@@ -2,7 +2,7 @@
 import type {DocumentRecord} from '../model/document';
 import type {ExportHtmlArtifact} from '../model/exportHtml';
 import {documentSchema} from '../model/documentSchema';
-import {sha256Hex} from '../platform/crypto';
+import {enginePorts} from './enginePorts';
 import {encodeSourcePayload} from '../storage/storage';
 export async function encodeEditableSource(
   input: DocumentRecord,
@@ -12,7 +12,8 @@ export async function encodeEditableSource(
   if (
     source.id !== artifact.source.documentId ||
     source.revision !== artifact.source.revision ||
-    (await sha256Hex(new TextEncoder().encode(source.markdown))) !== artifact.source.mdHash
+    (await enginePorts().sha256Hex(new TextEncoder().encode(source.markdown))) !==
+      artifact.source.mdHash
   )
     throw new Error('编辑附件与HTML来源修订不一致');
   return encodeSourcePayload({

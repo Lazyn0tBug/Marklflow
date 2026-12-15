@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {createHash, webcrypto} from 'node:crypto';
-import {parseMarkdownDocument} from '../../src/core/parser/markdownParser';
+import {parseMarkdownDocument} from '../../src/core/render/markdownHtml';
 import {createRenderNonce} from '../../src/core/platform/crypto';
 import {hashBytes} from '../../src/core/export/documentAssets';
 afterEach(() => vi.unstubAllGlobals());

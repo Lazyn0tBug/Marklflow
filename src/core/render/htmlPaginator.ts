@@ -3,7 +3,8 @@ import {loadPagedAdapter} from './pagedJsAdapter';
 import {variableStyleAttribute} from './documentPresentation';
 import {pageCss} from './pagePresentation';
 import {waitForLayout} from '../export/documentPrint';
-import {sharedDom, type DomScheduling} from '../platform/web/sharedDom';
+import type {DomScheduling} from './domScheduling';
+import {enginePorts} from '@/src/core/export/enginePorts';
 import {throwIfAborted} from './renderCancellation';
 import {paperCssSize, type PaperSize} from '../model/paperSizes';
 export interface PaginatedDocument {
@@ -37,7 +38,7 @@ export function paginatePreparedContent(
 ): Promise<PaginatedDocument> {
   const content = input.html;
   throwIfAborted(signal);
-  return sharedDom.step(
+  return enginePorts().scheduler.step(
     scheduling.priority ?? 'foreground',
     'pagination',
     signal ?? new AbortController().signal,

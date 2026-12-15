@@ -1,9 +1,23 @@
 import {parse} from '@babel/parser';
-import {readFile, readdir} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {resolve, relative, dirname} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import {builtinModules} from 'node:module';
+import {walkFiles, portable, ranDirectly} from './lib/paths';
 const pureRoots = ['src/core/model/', 'src/core/parse/', 'src/core/policy/'];
+// **引擎层** ✓（docs/design/engine-extraction-plan-2026-12-15.md R3 ✓）：render+export 受与纯层同源的
+// import 纯度约束（不知道应用 ✓、npm 白名单 ✓），但 **DOM 全局是引擎声明的宿主要求** ✓
+// ⇒⇒ domGlobals 检查仍只管 pure 层 ✓（引擎不进 pure 集合 ⇒⇒ 豁免自动成立 ✓）；
+// 引擎可引：引擎同层 ✓、pureRoots ✓、docs/contracts ✓、`styles/`（引擎的展示 CSS ✓）。
+const engineRoots = ['src/core/render/', 'src/core/export/'];
+/**
+ * **引擎门面** ✓（R4 门面族 ✓，[引擎抽取方案](../../docs/design/engine-extraction-plan-2026-12-15.md) §3.1 ✓）：
+ * 逻辑上**一个门面契约** ✓，物理上是**门面族**——聚合入口 `engine/index`（给有 DOM 的宿主 ✓）
+ * 与域子门面（如 `engine/scheduling`，给 worker 这类受限编译图 ✓）。
+ * 引擎外只许经门面引引擎 ✓（门面断言 ✓）。
+ */
+function isEngineFacade(target: string): boolean {
+  return target === 'src/core/engine' || target.startsWith('src/core/engine/');
+}
 const htmlFormats = new Set([
   'src/core/export/htmlexporter.ts',
   'src/core/export/pdfexporter.ts',
@@ -58,6 +72,14 @@ const contractRoot = 'docs/contracts/';
 function isContract(target: string) {
   return target.startsWith(contractRoot) && target.endsWith('.json');
 }
+/**
+ * **`@/` 仓库根锚点 → 根相对目标** ✓（import 约定 ✓，§6.1 ✓）。
+ * **剥的是 `@/` 两个字符** ✓：只剥 `@` 会留下前导斜杠 ⇒⇒ 所有前缀比对**静默失配** ✓
+ * （2026-12-15 实际踩过：豁免条款全对、就是比对不上 ✓）⇒⇒ 集中在一个具名函数 ✓。
+ */
+export function aliasTarget(name: string): string | undefined {
+  return name.startsWith('@/') ? name.slice(2).toLowerCase() : undefined;
+}
 const builtins = new Set(builtinModules.map((name) => name.replace(/^node:/, '')));
 const hostGlobals = new Set(['process', 'Buffer', 'NodeJS', 'Bun', 'require']);
 const domGlobals = new Set([
@@ -78,9 +100,22 @@ const allowed = new Set([
   'remark-math',
   'unist-util-visit',
 ]);
-function portable(file: string) {
-  return file.replaceAll('\\', '/');
-}
+// **引擎依赖清单** ✓（引擎抽取 R3 ✓）：**只对引擎层放行** ✓——纯层的 `allowed` 不因引擎扩容
+// ⇒⇒ parse 引 dompurify 仍然红 ✓（architecture-pure 盯着它 ✓）。
+const engineAllowed = new Set([
+  'dompurify',
+  'pagedjs',
+  'mermaid',
+  'rehype-raw',
+  'rehype-stringify',
+  'remark-rehype',
+  'jszip',
+  'file-type',
+  'parse5',
+  'docx',
+]);
+// **引擎公开面 = 门面** ✓（R4 ✓，§3.1 ✓）：`src/core/engine` 一个入口 ⇒⇒ 引擎内部路径由门面断言拦 ✓
+// （`enginePublicModules` 白名单特批已随门面落地移除 ✓）。
 export function checkModuleSource(file: string, source: string, root = process.cwd()): string[] {
   const failures: string[] = [],
     path = portable(relative(root, resolve(root, file))).toLowerCase(),
@@ -111,6 +146,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
       commandPure ||
       layoutPure,
     pure = corePure || applicationPure,
+    // **引擎层** ✓：受 import 纯度约束 ✓，但不是 pure 层 ⇒⇒ domGlobals 不查（R3 ✓）。
+    engineTier = engineRoots.some((p) => path.startsWith(p)),
     platformLayer = path.startsWith(platformLayerRoot);
   const tree = parse(source, {
     sourceType: 'module',
@@ -119,14 +156,16 @@ export function checkModuleSource(file: string, source: string, root = process.c
   });
   const htmlFormat = htmlFormats.has(path);
   function dependency(name: string, typeOnly = false) {
+    // **`@/` 是仓库根锚点** ✓（import 约定 ✓）：解析成根相对目标 ⇒⇒ 与相对导入同一套规则 ✓。
+    const alias = aliasTarget(name);
     // **只有 App 引命令层** ⇒⇒ 别的层引它 ⇒⇒ 层次就倒了 ⇒⇒⇒④（`INV-WB-19`）
     if (
-      name.startsWith('.') &&
+      (name.startsWith('.') || alias !== undefined) &&
       !commandPure &&
       path !== 'src/app.tsx' &&
-      portable(relative(root, resolve(root, dirname(file), name)))
-        .toLowerCase()
-        .startsWith(commandRoot)
+      (alias ?? portable(relative(root, resolve(root, dirname(file), name))).toLowerCase()).startsWith(
+        commandRoot,
+      )
     )
       failures.push('only the shell imports the command layer: ' + name);
     if (
@@ -159,12 +198,38 @@ export function checkModuleSource(file: string, source: string, root = process.c
       !['src/core/platform/tauri/', 'src/platform/tauri/'].some((p) => path.startsWith(p))
     )
       failures.push('native SDK must stay inside a platform adapter: ' + name);
-    if (!pure) return;
-    if (name.startsWith('.')) {
-      const target = portable(relative(root, resolve(root, dirname(file), name))).toLowerCase();
+    if (name.startsWith('.') || alias !== undefined) {
+      const engineTarget =
+        alias ?? portable(relative(root, resolve(root, dirname(file), name))).toLowerCase();
+      // **R4 门面断言** ✓（[引擎抽取方案](../../docs/design/engine-extraction-plan-2026-12-15.md) §3.1 ✓）：
+      // 引擎外的 src 代码只许经 `src/core/engine` 门面引引擎 ✓ ⇒⇒ 应用、组件与平台装配不见引擎内部路径 ✓；
+      // `model / parse / policy / storage` 纯层属于引擎包内（§3.1 ✓），不在此列 ✓。
+      if (
+        !engineTier &&
+        !corePure &&
+        !isEngineFacade(path) &&
+        engineRoots.some((p) => engineTarget.startsWith(p)) &&
+        !isEngineFacade(engineTarget)
+      )
+        failures.push('engine internals are only reachable through the facade src/core/engine: ' + name);
+    }
+    if (!pure && !engineTier) return;
+    if (name.startsWith('.') || alias !== undefined) {
+      const target =
+        alias ?? portable(relative(root, resolve(root, dirname(file), name))).toLowerCase();
       if (
         !isContract(target) &&
+        // **引擎门面是纯层的正向依赖** ✓（R4 ✓）：应用各层可消费门面（聚合或子门面 ✓）——内部路径由上面的门面断言拦 ✓。
+        !isEngineFacade(target) &&
         !pureRoots.some((p) => target.startsWith(p)) &&
+        // **引擎层可引引擎同层、共享存储与自己的展示样式** ✓（R3 ✓）；
+        // `src/styles/` 是引擎的 CSS 事实源 ✓；`src/core/storage/` 是共享的载荷编码（R4 包化时再归位 ✓）。
+        !(
+          engineTier &&
+          (engineRoots.some((p) => target.startsWith(p)) ||
+            target.startsWith('src/styles/') ||
+            target.startsWith('src/core/storage/'))
+        ) &&
         !(
           workspacePure &&
           [workspaceRoot, sessionRoot, taskRoot, cacheRoot].some((p) => target.startsWith(p))
@@ -200,6 +265,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
         failures.push('pure module cannot import ' + name);
     } else if (
       !allowed.has(name) &&
+      !(engineTier && engineAllowed.has(name)) &&
       !(path === 'src/application/exports/exportfile.ts' && name === 'filenamify/browser') &&
       !(path === 'src/application/tasks/previewidentity.ts' && name === 'hash.js') &&
       !(typeOnly && ['mdast', 'hast', 'unist'].includes(name))
@@ -244,7 +310,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
       if (node.type === 'ImportExpression' && 'source' in node) {
         const name = literal(node.source);
         if (name !== undefined) dependency(name);
-        else if (pure || htmlFormat)
+        else if (pure || htmlFormat || engineTier)
           failures.push('pure/HTML format module cannot use computed dynamic import');
       }
       if (
@@ -321,19 +387,17 @@ export function checkModuleSource(file: string, source: string, root = process.c
 
 async function inspect(directory: string): Promise<string[]> {
   const errors: string[] = [];
-  for (const entry of await readdir(directory, {withFileTypes: true})) {
-    const file = directory + '/' + entry.name;
-    if (entry.isDirectory()) errors.push(...(await inspect(file)));
-    else if (/\.(?:[cm]?ts|tsx)$/i.test(file))
-      errors.push(
-        ...checkModuleSource(file, await readFile(file, 'utf8')).map(
-          (message) => file + ': ' + message,
-        ),
-      );
+  for (const found of walkFiles(directory, {ext: ['.ts', '.tsx', '.mts', '.cts']})) {
+    const file = portable(found);
+    errors.push(
+      ...checkModuleSource(file, await readFile(file, 'utf8')).map(
+        (message) => file + ': ' + message,
+      ),
+    );
   }
   return errors;
 }
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] || '')).href) {
+if (ranDirectly(import.meta.url)) {
   const failures = await inspect('src');
   if (failures.length) {
     console.error(failures.join('\n'));

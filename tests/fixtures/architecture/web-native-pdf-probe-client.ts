@@ -1,3 +1,4 @@
+import {ResourceSet} from '@/src/core/engine';
 import {sharedDom} from '../../../src/core/platform/web/sharedDom';
 import {webExportService} from '../../../src/core/platform/web/exportService';
 import {createNewDocument} from '../../../src/core/storage/storage';
@@ -158,6 +159,7 @@ async function run(mathMode: 'mathml' | 'svg') {
       fileName: pdfName + ' ' + mathMode,
       mathMode,
       allowRemoteAssets: false,
+      resources: new ResourceSet(undefined),
     });
     doc.markdown = '# EXW0_LATER_SOURCE';
     doc.revision++; // Change the caller after acceptance, not the accepted snapshot.

@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {parseMarkdownToHtml, parseMarkdownDocument} from '../../src/core/parser/markdownParser';
+import {parseMarkdownToHtml, parseMarkdownDocument} from '../../src/core/render/markdownHtml';
 import {sanitizeDocumentHtml} from '../../src/core/render/htmlPolicy';
 it('preserves static GFM task state without interactive controls', () => {
   const html = parseMarkdownToHtml('- [x] 完成\n- [ ] 待办');

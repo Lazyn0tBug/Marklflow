@@ -6,7 +6,7 @@ import {
 } from '../../application/workspace/sourceImport';
 import {detectLineEnding, type DocumentRecord} from '../model/document';
 import {createNewDocument, extractPayloadFromHtml} from '../storage/storage';
-import {verifyAssets} from '../export/documentAssets';
+import { verifyAssets } from '../engine/index';
 import {sha256Hex} from './crypto';
 
 /**

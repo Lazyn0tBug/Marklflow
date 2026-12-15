@@ -1,7 +1,10 @@
-import {prepareMath} from '../../../src/core/render/mathRender';
-import {renderDocument, assertArtifact} from '../../../src/core/render/documentRenderer';
-import {sharedDom} from '../../../src/core/platform/web/sharedDom';
-import {apiObject, apiMethod, apiPromise} from '../../../src/core/platform/externalApi';
+import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+// 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
+installWebEnginePorts();
+import {prepareMath} from '@/src/core/render/mathRender';
+import {renderDocument, assertArtifact} from '@/src/core/render/documentRenderer';
+import {sharedDom} from '@/src/core/platform/web/sharedDom';
+import {apiObject, apiMethod, apiPromise} from '@/src/core/render/externalApi';
 const output = document.querySelector('[data-state]');
 const text = (html: string) => {
   const root = document.createElement('div');

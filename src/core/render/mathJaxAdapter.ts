@@ -1,5 +1,5 @@
 /** Runtime contract for bundled MathJax 3.2.2. SharedDom owns engine access; each adapter holds one isolated TeX document. */
-import {apiObject, apiMethod, apiPromise, apiSyncResult} from '../platform/externalApi';
+import {apiObject, apiMethod, apiPromise, apiSyncResult} from './externalApi';
 import {MATHML_NAMESPACE} from '../policy/htmlRules';
 
 declare global {
