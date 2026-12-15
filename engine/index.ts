@@ -61,6 +61,14 @@ export {withDeadline, waitForLayout} from './src/export/documentPrint';
 // ---- 产物检查（诊断的引擎侧形状） ----
 export {inspectDocx, groupDocxIssues, type OutputIssue} from './src/export/outputCapabilities';
 
+// ---- 格式注册表（§3.1 第 6 件 ✓）：引擎声明"能产什么、各要什么"（后缀/mime/捕获/数学约束 ✓）----
+export {
+  EXPORT_FORMAT_SPECS,
+  type ExportFormatSpec,
+  type ExportFormat,
+  type MathMode,
+} from './src/model/exportFormats';
+
 // ---- 诊断码表（机器码的归属与版本化 ✓，§3.1 第 3 件 ✓）----
 // **宿主只译码不读引擎内部** ✓；本表增删改 = 行为变更 = `ENGINE_VERSION` 升版 ✓。
 export {

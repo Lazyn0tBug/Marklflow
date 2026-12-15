@@ -1,14 +1,19 @@
 import {describe, expect, it} from 'vitest';
 import contract from '../../docs/contracts/export-artifacts.json';
 import {exportFile} from '../../src/application/exports/exportFile';
-import {EXPORT_FORMATS} from '@marklflow/engine/src/model/exportFormats';
-import {artifactGaps, pendingRequirements} from '../../scripts/check-export-artifacts';
+import {EXPORT_FORMATS, EXPORT_FORMAT_SPECS} from '@marklflow/engine/src/model/exportFormats';
+import {
+  artifactGaps,
+  pendingRequirements,
+  registryGaps,
+} from '../../scripts/check-export-artifacts';
 
 /**
  * **产物契约的三方对账** ✓ ⇒⇒
  *
  * **三方** ⇒⇒ 契约那份 ✓、前端那份（`EXPORT_FORMATS` ✓）、实现给用户的那份（`exportFile` ✓）⇒⇒⇒④
  * ⇒⇒ 第四方是原生侧那份（`check-export-artifacts.ts` 对账 ✓）⇒⇒⇒④
+ * ⇒⇒ 第五方是**引擎格式注册表**（运行期事实 ✓，`registryGaps` 对账 ✓）⇒⇒⇒④
  *
  * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §5（U1 ✓）⇒⇒⇒④
  */
@@ -18,6 +23,16 @@ describe('产物契约', () => {
     const ids = contract.artifacts.map((artifact) => artifact.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual([...EXPORT_FORMATS].sort());
+    expect([...ids].sort()).toEqual([...Object.keys(EXPORT_FORMAT_SPECS)].sort());
+  });
+
+  it('引擎注册表与契约逐字对齐，且捕获声明只落图片族', () => {
+    // **注册表是运行期事实** ✓（exportFile 消费它 ✓）⇒⇒ 与检查期契约漂了就红 ✓（§3.1 第 6 件 ✓）。
+    expect(registryGaps(contract)).toEqual([]);
+    for (const [format, spec] of Object.entries(EXPORT_FORMAT_SPECS)) {
+      expect(spec.mathModes.length, format).toBeGreaterThan(0);
+      expect(spec.needsCapture, format).toBe(format.startsWith('image-'));
+    }
   });
 
   it('后缀与 MIME 以实现给用户的那份为准', () => {

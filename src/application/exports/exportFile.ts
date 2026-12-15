@@ -1,5 +1,5 @@
 import filenamify from 'filenamify/browser';
-import {type ExportFormat} from '@marklflow/engine/src/model/exportFormats';
+import {type ExportFormat, EXPORT_FORMAT_SPECS} from '@marklflow/engine/src/model/exportFormats';
 /**
  * **模型：导出目标与产物** ✓ ⇒⇒
  *
@@ -53,22 +53,10 @@ export interface ExportFile {
   extension: string;
   mime: string;
 }
-const formats: Record<ExportFormat, {extension: string; mime: string}> = {
-  'editable-html': {extension: '.markflow.html', mime: 'text/html'},
-  'reading-html': {extension: '.html', mime: 'text/html'},
-  docx: {
-    extension: '.docx',
-    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  },
-  'print-pdf': {extension: '.pdf', mime: 'application/pdf'},
-  markdown: {extension: '.md', mime: 'text/markdown'},
-  'markdown-bundle': {extension: '.zip', mime: 'application/zip'},
-  'image-png': {extension: '.png', mime: 'image/png'},
-  'image-avif': {extension: '.avif', mime: 'image/avif'},
-  // **两支分页图后缀与 mime 相同** ✓ ⇒⇒ ZIP 外面看不出编码 ✓ ⇒⇒ 里面那批页图才区分 ✓ ⇒⇒
-  'image-pages-png': {extension: '.zip', mime: 'application/zip'},
-  'image-pages-avif': {extension: '.zip', mime: 'application/zip'},
-};
+/**
+ * **后缀与 mime 的运行期事实在引擎注册表** ✓（§3.1 第 6 件 ✓）：应用侧原有一份重复映射已删 ⇒⇒
+ * 与契约 JSON 的三方对账（`check:export-artifacts` ✓）新增引擎注册表这一方 ⇒⇒ 漂移即红 ✓。
+ */
 const fallback = 'MarkFlow-Document';
 const suffix = /\.(?:markflow\.html|html|pdf|docx|md|zip|png|avif)$/i;
 const cleaning = {replacement: '_', maxLength: Number.POSITIVE_INFINITY};
@@ -102,7 +90,7 @@ function fitUtf8(input: string, budget: number): string {
 }
 /** One portable suggestion for downloads, save pickers and the native PDF job title. */
 export function exportFile(input: string, format: ExportFormat): ExportFile {
-  const {extension, mime} = formats[format],
+  const {extension, mime} = EXPORT_FORMAT_SPECS[format],
     budget = 255 - encoder.encode(extension).length;
   // Re-clean a bounded prefix: truncation can expose a device stem or output suffix.
   const baseName = cleanBase(fitUtf8(cleanBase(input), budget));

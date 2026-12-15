@@ -45,6 +45,8 @@ export type SourceFormat = 'markdown' | 'editable-html';
  * ⇒⇒ **Windows 用户看到的是整文件 diff** ⇒⇒ ⇒④
  */
 export type LineEnding = 'lf' | 'crlf';
+/** **数学呈现形态** ✓：MathML（结构原生 ✓）/ SVG（图形 ✓）——格式注册表按产物声明各支接受哪些 ✓。 */
+export type MathMode = 'mathml' | 'svg';
 
 /**
  * **这段文字用的哪一行尾** ✓ ⇒⇒ 有 CRLF 就是 CRLF ✓ ⇒⇒ 没有就是 LF ✓ ⇒⇒⇒④
@@ -101,7 +103,7 @@ export interface DocumentRecord {
   theme: ThemeSpec;
   options: {
     syntaxProfile: 'commonmark-gfm-v1';
-    mathMode: 'mathml' | 'svg';
+    mathMode: MathMode;
     /** 图片导出的编码质量（0–100）✓ ⇒⇒ 越大越清晰、文件越大 ✓ */
     imageQuality: number;
   };

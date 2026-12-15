@@ -23,7 +23,11 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {exportFile} from '../src/application/exports/exportFile';
-import {EXPORT_FORMATS} from '../engine/src/model/exportFormats';
+import {
+  EXPORT_FORMATS,
+  EXPORT_FORMAT_SPECS,
+  type ExportFormat,
+} from '../engine/src/model/exportFormats';
 import {readFormatVocabulary} from './check-message-vocabulary';
 import {repoRoot} from './lib/paths';
 
@@ -159,17 +163,45 @@ export function pendingRequirements(contractFile: ArtifactsContract): string[] {
   return lines;
 }
 
-const problems = artifactGaps(
-  contract,
-  [...EXPORT_FORMATS],
-  readFormatVocabulary(repo).native,
-  (id) => {
-    const file = exportFile('contract', id as never);
-    return {extension: file.extension, mime: file.mime};
-  },
-  (path) => existsSync(join(repo, path)),
-  (path) => readFileSync(join(repo, path), 'utf-8'),
-);
+/**
+ * **引擎注册表 ↔ 契约** ✓（§3.1 第 6 件 ✓）：注册表是**运行期**事实（`exportFile` 消费它 ✓），
+ * 后缀与 mime 与契约逐字对齐 ⇒⇒ 第四方入库、漂移即红 ✓ ⇒⇒⇒④
+ */
+export function registryGaps(contractFile: ArtifactsContract): string[] {
+  const problems: string[] = [];
+  for (const artifact of contractFile.artifacts) {
+    const spec = EXPORT_FORMAT_SPECS[artifact.id as ExportFormat];
+    if (!spec) continue; // 名单缺口由 artifactGaps 报 ✓
+    if (spec.extension !== artifact.extension)
+      problems.push(
+        `产物「${artifact.id}」的后缀：契约写 ${artifact.extension}，注册表给 ${spec.extension}`,
+      );
+    if (spec.mime !== artifact.mime)
+      problems.push(
+        `产物「${artifact.id}」的 MIME：契约写 ${artifact.mime}，注册表给 ${spec.mime}`,
+      );
+  }
+  // **捕获声明与产物族一致** ✓：图片四支要捕获、其余不要 ✓。
+  for (const [format, spec] of Object.entries(EXPORT_FORMAT_SPECS))
+    if (spec.needsCapture !== format.startsWith('image-'))
+      problems.push(`产物「${format}」的捕获声明与产物族不符（图片族应为 true）`);
+  return problems;
+}
+
+const problems = [
+  ...artifactGaps(
+    contract,
+    [...EXPORT_FORMATS],
+    readFormatVocabulary(repo).native,
+    (id) => {
+      const file = exportFile('contract', id as never);
+      return {extension: file.extension, mime: file.mime};
+    },
+    (path) => existsSync(join(repo, path)),
+    (path) => readFileSync(join(repo, path), 'utf-8'),
+  ),
+  ...registryGaps(contract),
+];
 
 if (problems.length > 0) {
   console.error('产物契约对不上：');
