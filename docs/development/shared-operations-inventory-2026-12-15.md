@@ -50,3 +50,8 @@
 
 - `scripts/lib/` 会被 `tsconfig.tools.json` 编译——建目录后确认 include 覆盖。
 - 抽取属机械重构：每轮先 lint 后 test，不混入行为变更；P0-1（base64 统一）例外——它**是**行为收敛，需带对拍（同一字节两种旧编码各自有解码端，统一后两端一起改）。
+
+## 2026-12-16 增补：底座与段级语义（包化执行轮立 ✓）
+
+- **`scripts/lib/paths.ts` 底座换 [pathe](https://www.npmjs.com/package/pathe)** ✓：`resolve`/`join` 恒输出 `/` 分隔 ⇒⇒ "win32 resolve 产物进 posix 运算"这类混形态从构造上不可能（纪律防不住的，库来防 ✓）。评估过 `node:path/posix`（只解决输出、不解决输入——win32 绝对路径整串被当单段，静默错 ✓）与链式路径库（`@mojojs/path` 是构造/导航容器、`@thingts/path` 是类型安全路径族——与"检测"用例形态错位 ⇒⇒ 未采用 ✓）。
+- **新增 `scripts/lib/specs.ts`（段级语义操作）** ✓：门禁里一至多层目录检测的病根是"在字符串上反复做局部前缀判断" ⇒⇒ **一次解析成段结构**（`parseSpec` / `joinSpec` ✓），比对走**游标链**（`specOf(x).after('src').after('core')` 的 `hit` / `rest` / `exactly` ✓，死链恒死不打断 ✓）⇒⇒ 深度即链长 ✓、前缀误配从构造上排除 ✓。`check-module-boundaries` 已全量迁移（`inside` / `at` + 段根清单取代裸 startsWith ✓），对拍单测 `tests/unit/spec-ops.test.ts` ✓。

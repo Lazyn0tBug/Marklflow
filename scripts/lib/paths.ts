@@ -1,10 +1,13 @@
 import {readdirSync} from 'node:fs';
-import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {join, normalize, resolve} from 'pathe';
 
 /**
  * **脚本层的路径语义操作** ✓（[通用操作清单](../../docs/development/shared-operations-inventory-2026-12-15.md) P1 ✓）：
  * 收编 scripts 里各自手搓的同一套底层操作 ⇒⇒ 单一事实源 ✓。
+ *
+ * **底座是 pathe** ✓（2026-12-16 裁定）：`resolve/join` 恒输出 `/` 分隔 ✓ ⇒⇒
+ * "win32 resolve 产物进 posix 运算"这类混形态从构造上不可能 ✓（纪律防不住的，库来防 ✓）。
  *
  * **不归它管** ✓：'@/' 别名解析（tsc/vite 的领域 ✓）；src 侧路径逻辑（引擎/应用各有落点 ✓）。
  */
@@ -14,9 +17,9 @@ export function repoRoot(): string {
   return resolve(import.meta.dirname, '..', '..');
 }
 
-/** **路径可移植化** ✓：Windows 反斜杠归一 ✓——折叠大小写与否由调用方按比较口径自定 ✓。 */
+/** **路径可移植化** ✓：归一到 `/` 分隔（pathe.normalize ✓，含段级归一 ✓）——折叠大小写与否由调用方按比较口径自定 ✓。 */
 export function portable(file: string): string {
-  return file.replaceAll('\\', '/');
+  return normalize(file);
 }
 
 /**
