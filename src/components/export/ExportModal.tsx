@@ -1,10 +1,10 @@
 import {webExportService} from '../../core/platform/web/exportService';
 import {nativeExportService} from '../../core/platform/tauri/exportService';
 import {resolveExportRoot, type ExportRootChoice} from '../../core/platform/exportRoot';
-import {IMAGE_WHOLE_PAGE_LIMIT} from '../../core/export/imageCapture';
+import { IMAGE_WHOLE_PAGE_LIMIT, groupDocxIssues, type OutputIssue, type ResourceSet } from '@/src/core/engine';
 import type {ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
-import {groupDocxIssues, type OutputIssue} from '../../core/export/outputCapabilities';
+
 import {documentTitle} from '../../core/parse/frontMatter';
 import {reportAsync, reportFailure} from '../../core/platform/failures';
 import {openPageCall} from '../../core/platform/callSpan';
@@ -29,6 +29,7 @@ import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
 import {DocumentRecord} from '../../core/model/document';
+
 import {
   diagnostic,
   diagnosticTrace,
@@ -40,6 +41,8 @@ interface ExportModalProps {
   onClose: () => void;
   document: DocumentRecord;
   mathMode: 'mathml' | 'svg';
+  /** **当前文档的会话资产集** ✓（M6c ✓）：预告用会话语义 ✓，接受操作由服务冻结 ✓（§2 ✓）。 */
+  resources: ResourceSet;
   onNotice?: (notice: ExportNotice) => void;
   messageRegionId?: string;
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
@@ -111,6 +114,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
   document: doc,
   mathMode,
+  resources,
   onNotice,
   messageRegionId,
   returnFocusRef,
@@ -328,7 +332,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!isOpen || service.busy || selectedFormat !== 'docx') return;
     let cancelled = false;
     service
-      .previewDocxIssues(doc, {allowRemoteAssets})
+      .previewDocxIssues(doc, {allowRemoteAssets, resources})
       .then((issues) => {
         if (cancelled) return;
         diagnostic('export-dialog', 'docx-preview', issues.length);
@@ -350,7 +354,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setPageCount(undefined);
     service
       // **冻结条件与导出那一次一样** ✓ ⇒⇒ 页数才是同一个页数 ✓ ⇒⇒
-      .countPages?.(doc, {mathMode, allowRemoteAssets})
+      .countPages?.(doc, {mathMode, allowRemoteAssets, resources})
       .then((count) => {
         if (!cancelled) setPageCount(count);
       })
@@ -459,7 +463,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     diagnostic('export-dialog', 'run-started', selectedFormat);
     try {
       const result = await chosen.run(
-        {document: doc, format: selectedFormat, fileName, mathMode, allowRemoteAssets},
+        {document: doc, format: selectedFormat, fileName, mathMode, allowRemoteAssets, resources},
         {
           confirmDocx: (issues) => {
             if (!openRef.current || reviewDismissed.current) {

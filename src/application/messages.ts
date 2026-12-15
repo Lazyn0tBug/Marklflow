@@ -135,6 +135,44 @@ export const SYNC_STATUS_TEXTS: Record<SyncStatus, string> = {
 };
 
 /**
+ * 引用资源维度 ⇒ 文案 ✓（设计《本地资源支持》§9 ✓）。
+ *
+ * **说引用就说引用** ✓ ⇒⇒ 不与草稿 / 同步那两行混着说 ✓。
+ * **计数是派生量** ✓ ⇒⇒ 文案不带数字 ⇒⇒ 组件拼"有 N 处…" ✓。
+ */
+export const RESOURCE_STATUS_TEXTS: {pending: string; pendingHint: string; unavailable: string} = {
+  /** **待处理** ✓ ⇒⇒ 未关联本地文件 ⇒⇒ 关联后按其所在目录读取相对引用 ✓（M6-3 ✓）。 */
+  pending: '处引用待处理',
+  pendingHint: '未关联本地文件：关联后按其所在目录读取相对引用',
+  /** **资源不可用** ✓ ⇒⇒ 不静默裂图 ✓（M6-2 ✓）。 */
+  unavailable: '处引用资源未能解析',
+};
+
+/**
+ * 稳定码 → 用户文案 ✓：**认不出的码给通用的一句** ✓ ⇒⇒ 不猜它意味着什么 ✓
+ * （与 `fileFailureMessage` 同一款式 ✓）。
+ */
+const RESOURCE_REASON_TEXTS: Record<string, string> = {
+  'resource-out-of-bounds': '引用越出了授权目录',
+  'resource-link-rejected': '路径里有链接（符号链接或重解析点）',
+  'resource-read-unavailable': '此平台不启用本地资源读取',
+  'remote-not-allowed': '外部图片未允许联网收集',
+  'resource-type-disallowed': '这个类型的资源不内联',
+  'resource-signature-mismatch': '声明类型与实际字节不一致',
+  'file-too-large': '超过单次读取上限（10MiB）',
+  'resource-too-large': '超过单次读取上限（10MiB）',
+  'resource-budget-exceeded': '超出文档资源总预算（25MiB）',
+  'resource-count-exceeded': '超出资源数量上限（128 项）',
+  'use-external-unsupported': '跨文件的 use 引用暂不支持',
+  'not-a-file': '引用的目标不是文件',
+  'native-target-missing': '文件不在了',
+  'resource-read-failed': '读取失败',
+};
+export function resourceReasonText(code: string): string {
+  return RESOURCE_REASON_TEXTS[code] ?? '资源不可用';
+}
+
+/**
  * 顶栏那个分裂按钮 ⇒ 文案 ✓（§8.2 ✓、§8.5 ✓）。
  *
  * **主区叫「保存」** ✓ ⇒⇒ 用户熟悉这个动作 ✓ ⇒⇒ **提示写清它做什么** ✓ ⇒⇒ **不叫"同步"** ✓

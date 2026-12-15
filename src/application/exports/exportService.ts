@@ -14,6 +14,7 @@ import type {
   ImageEncodeFailure,
 } from '../../core/model/exportErrors';
 import {documentSchema} from '../../core/model/documentSchema';
+import type {AssetOrganizer, ResourceSet} from '@/src/core/engine';
 import {
   exportFile,
   type ExportFile,
@@ -39,6 +40,8 @@ export interface ExportInput {
   fileName: string;
   mathMode: 'mathml' | 'svg';
   allowRemoteAssets: boolean;
+  /** **当前文档的会话资产集** ✓（M6c ✓）：`run` 在**接受操作那一刻**冻结它 ✓（§2 ✓）。 */
+  resources: ResourceSet;
 }
 /** saved: the chosen path holds the bytes. download-started: the browser owns the delivery. recovered-download: the chosen path stayed empty, so the browser took over. activation-expired: the browser refused a destination picker outside a fresh user gesture. */
 export type SaveReceipt =
@@ -62,12 +65,20 @@ export interface ByteSaveTarget {
 export interface ExportPorts {
   prepare(
     doc: DocumentRecord,
-    options: {mathMode: 'mathml' | 'svg'; allowRemoteAssets: boolean},
+    options: {
+      mathMode: 'mathml' | 'svg';
+      allowRemoteAssets: boolean;
+      /** **组织上下文** ✓（M6c ✓）：预告传会话集合 ✓；接受操作后传**冻结形态** ✓（§11 ✓）。 */
+      assets: AssetOrganizer;
+    },
   ): Promise<ExportHtmlArtifact>;
   inspectDocx(artifact: ExportHtmlArtifact): readonly OutputIssue[];
   encodeEditableSource(doc: DocumentRecord, artifact: ExportHtmlArtifact): Promise<string>;
   generatePdfHtml(artifact: ExportHtmlArtifact, options: {title: string}): Promise<string>;
-  generateMarkdownBundle(doc: DocumentRecord, options: {allowRemoteAssets: boolean}): Promise<Blob>;
+  generateMarkdownBundle(
+    doc: DocumentRecord,
+    options: {allowRemoteAssets: boolean; assets: AssetOrganizer},
+  ): Promise<Blob>;
   /**
    * **图片导出** ✓ ⇒⇒ 与 PDF 同源 ⇒⇒ “打印哪些，就截哪些” ✓ ⇒⇒
    *
@@ -208,9 +219,10 @@ export class ExportService {
    */
   async countPages(
     doc: DocumentRecord,
-    options: {mathMode: 'mathml' | 'svg'; allowRemoteAssets: boolean},
+    options: {mathMode: 'mathml' | 'svg'; allowRemoteAssets: boolean; resources: ResourceSet},
   ): Promise<number> {
-    const artifact = await this.ports.prepare(doc, options);
+    // **预告用会话语义的组织** ✓：与预览共享缓存和刷新 ✓，不是接受操作的冻结 ✓（M6c ✓）。
+    const artifact = await this.ports.prepare(doc, {...options, assets: options.resources});
     return this.ports.countPages(artifact);
   }
 
@@ -226,11 +238,13 @@ export class ExportService {
    */
   async previewDocxIssues(
     doc: DocumentRecord,
-    options: {allowRemoteAssets: boolean},
+    options: {allowRemoteAssets: boolean; resources: ResourceSet},
   ): Promise<readonly OutputIssue[]> {
     const artifact = await this.ports.prepare(doc, {
       mathMode: 'svg',
       allowRemoteAssets: options.allowRemoteAssets,
+      // **预告用会话语义的组织** ✓：与 `countPages` 同一道理 ✓，不是接受操作的冻结 ✓。
+      assets: options.resources,
     });
     return this.ports.inspectDocx(artifact);
   }
@@ -241,6 +255,11 @@ export class ExportService {
     try {
       const {format, mathMode, allowRemoteAssets} = input,
         confirmDocx = review?.confirmDocx;
+      /**
+       * **接受操作那一刻冻结** ✓（§2 ✓、M6-10 ✓、M6-13 ✓）：同步段固定资产输入 ⇒⇒ 之后的编辑、
+       * 刷新与换绑不再改变本次导出 ⇒⇒ 也不为导出另行重读磁盘 ✓。
+       */
+      const frozen = input.resources.freeze();
       const doc = documentSchema.parse(input.document),
         file = exportFile(input.fileName, format);
       const label = (doc.meta.title || doc.id) + '，Rev ' + doc.revision;
@@ -283,11 +302,14 @@ export class ExportService {
         return await deliver(new Blob([doc.markdown], {type: 'text/markdown;charset=utf-8'}));
       }
       if (format === 'markdown-bundle') {
-        return await deliver(await this.ports.generateMarkdownBundle(doc, {allowRemoteAssets}));
+        return await deliver(
+          await this.ports.generateMarkdownBundle(doc, {allowRemoteAssets, assets: frozen}),
+        );
       }
       const artifact = await this.ports.prepare(doc, {
         mathMode: format === 'docx' ? 'svg' : mathMode,
         allowRemoteAssets,
+        assets: frozen,
       });
       switch (format) {
         case 'docx': {

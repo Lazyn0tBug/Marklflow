@@ -2,6 +2,7 @@ import {it, expect, vi} from 'vitest';
 import {act, createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ExportModal} from '../../src/components/export/ExportModal';
+import {ResourceSet} from '../../src/core/export/resourceSet';
 import {createNewDocument} from '../../src/core/storage/storage';
 
 /**
@@ -21,7 +22,13 @@ async function openDialog(): Promise<() => Promise<void>> {
   const doc = createNewDocument('Targets');
   await act(async () => {
     root.render(
-      createElement(ExportModal, {isOpen: true, onClose: () => {}, document: doc, mathMode: 'svg'}),
+      createElement(ExportModal, {
+        isOpen: true,
+        onClose: () => {},
+        document: doc,
+        mathMode: 'svg',
+        resources: new ResourceSet(undefined),
+      }),
     );
   });
   return async () => {

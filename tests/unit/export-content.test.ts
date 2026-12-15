@@ -26,7 +26,8 @@ it('freezes source and permissions and collects assets once after static renderi
   expect(result.mathMode).toBe('svg');
   expect(result.html).toBe('<p>frozen</p>');
   expect(renderDocument).toHaveBeenCalledOnce();
-  expect(collectAssets).toHaveBeenCalledExactlyOnceWith('<p>frozen</p>', undefined, false);
+  // **组织归上下文** ✓（M6c ✓）：合并后的存量（[]）与本地端口（无绑定时 undefined）一起进判法 ✓。
+  expect(collectAssets).toHaveBeenCalledExactlyOnceWith('<p>frozen</p>', [], false, undefined);
 });
 it('does not publish prepared content when resource collection fails', async () => {
   vi.mocked(collectAssets).mockRejectedValueOnce(new Error('asset failure'));
@@ -82,6 +83,8 @@ it('versions content separately from rendering configuration and includes frozen
   vi.mocked(collectAssets).mockResolvedValueOnce({
     html: '<img src="' + data + '">',
     assets: [asset],
+    pending: [],
+    unavailable: [],
   });
   const withAsset = await prepareExportContent(doc);
   asset.data = 'changed';

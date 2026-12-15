@@ -1,0 +1,102 @@
+import type {DocumentAsset} from '../model/document';
+import {collectAssets, type LocalResourceReader, type UnavailableAsset} from './documentAssets';
+
+/** **读取端口的形状经门面转口** ✓（R4 ✓）：宿主装配只 import 门面 ✓。 */
+export type {LocalResourceReader};
+
+/** **一次准备得到的"已组织的资源"** ✓：预览与导出消费的就是这份 ✓（§2 组织修订 ✓）。 */
+export interface PreparedResources {
+  /** 引用已内联为 `data:` 的渲染后 HTML ✓。 */
+  html: string;
+  assets: DocumentAsset[];
+  /** **待处理** ✓：未绑定时的相对引用 ✓（M6-3 ✓）。 */
+  pending: string[];
+  /** **资源不可用** ✓：按引用收集的失败 ✓（M6-2 ✓、§6 ✓）。 */
+  unavailable: UnavailableAsset[];
+}
+
+/**
+ * **资产组织上下文** ✓（M6c ✓）：导出与打包**只消费**它 ✓ ⇒⇒ 不感知来源、不自持读取 ✓（§2 组织修订 ✓）。
+ *
+ * **两种实现**：会话集合本身（预告与预览共享缓存和刷新 ✓）与 `freeze()` 的冻结形态（接受操作后 ✓）。
+ */
+export interface AssetOrganizer {
+  organize(
+    html: string,
+    options?: {remote?: boolean; docAssets?: DocumentAsset[]},
+  ): Promise<PreparedResources>;
+}
+
+/**
+ * **会话资产集** ✓（设计《本地资源支持》§2 组织修订 ✓）：上下文 **resources 面**的那一份 ✓。
+ *
+ * **模型**：按 `引用原文` 键控"资产 | 失败原因"✓ ⇒⇒ `prepare` 是**唯一读取入口** ✓
+ * ⇒⇒ 判法全在 `collectAssets` ✓ ⇒⇒ 这里只有"调用、缓存与失效" ✓。
+ * **本地端口归它持有** ✓ ⇒⇒ 渲染管线不穿端口 ✓ ⇒⇒ 流式、A4、导出、打包
+ * **不因资源来源不同而不同** ✓——不存在第二条预览/导出路径 ✓。
+ *
+ * **必须成立** ✓：markdown 编辑**不**淘汰字节 ✓（引用出现 / 消失，命中即复用 ✓）；
+ * 换绑 / 授权失效由**换掉整个集合**实现 ✓（调用方按绑定句柄键控 ✓，M6-11 ✓）。
+ *
+ * **不归它管** ✓：怎么判型、怎么净化、预算怎么算 ✓（documentAssets ✓）；
+ * 导出何时冻结 ✓（M6c ✓）；状态区怎么展示计数 ✓（界面读 `latest` ✓）。
+ */
+export class ResourceSet implements AssetOrganizer {
+  private cached: DocumentAsset[] = [];
+  /** **在途的那次准备** ✓：接受操作时锚定它 ⇒⇒ 刷新不得替换 ✓（§2 ✓）。 */
+  private inFlight: Promise<PreparedResources> | undefined;
+  /** **最近一次准备的结论** ✓：失败项计数是**派生量** ✓ ⇒⇒ 界面直接读它 ✓（§9 ✓），不另存副本 ✓。 */
+  latest: PreparedResources | undefined;
+
+  constructor(private readonly local: LocalResourceReader | undefined) {}
+
+  /**
+   * **唯一的读取入口** ✓：文档自带资产与缓存合并后交给判法 ✓ ⇒⇒ 命中即复用、不重读 ✓。
+   * **单条资源失败不让整份文档失败** ✓ ⇒⇒ 预览照常渲染 ✓，导出侧对失败项明确把关 ✓（M6c ✓）。
+   */
+  prepare(html: string, docAssets: DocumentAsset[] = []): Promise<PreparedResources> {
+    return this.organize(html, {docAssets});
+  }
+
+  /** **会话语义的组织** ✓：落缓存、更新 `latest` ⇒⇒ 预览与**预告**（页数、DOCX 降级项）共用它 ✓。 */
+  async organize(
+    html: string,
+    options: {remote?: boolean; docAssets?: DocumentAsset[]} = {},
+  ): Promise<PreparedResources> {
+    const task = (async () => {
+      const existing = [...(options.docAssets ?? []), ...this.cached];
+      const result = await collectAssets(html, existing, options.remote ?? false, this.local);
+      this.cached = result.assets;
+      this.latest = result;
+      return result;
+    })();
+    this.inFlight = task;
+    try {
+      return await task;
+    } finally {
+      if (this.inFlight === task) this.inFlight = undefined;
+    }
+  }
+
+  /**
+   * **接受操作那一刻的冻结** ✓（§2 ✓、M6-10 ✓、M6-13 ✓）：拷贝**此刻**的缓存并锚定在途准备 ✓
+   * ⇒⇒ 之后的编辑、刷新与换绑**不再改变**这份导出输入 ✓。
+   * 冻结形态的组织**不写回会话缓存** ✓ ⇒⇒ 导出是只读消费者 ✓，不为导出另行重读已读过的字节 ✓。
+   */
+  freeze(): AssetOrganizer {
+    const cached = this.cached,
+      inFlight = this.inFlight,
+      local = this.local;
+    return {
+      async organize(html, options = {}) {
+        // **锚定的那次在途准备** ✓：等它、共用它的读取 ✓；意外失败就退回拷贝的缓存 ✓。
+        const settled = await inFlight?.then(
+          (result) => result,
+          () => undefined,
+        );
+        const existing = [...(options.docAssets ?? []), ...cached, ...(settled?.assets ?? [])];
+        return await collectAssets(html, existing, options.remote ?? false, local);
+      },
+    };
+  }
+}

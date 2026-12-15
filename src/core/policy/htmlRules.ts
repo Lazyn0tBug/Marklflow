@@ -17,7 +17,13 @@ export function safeUrl(value: string, image = false): boolean {
   // oxlint-disable-next-line no-control-regex -- 这一条**就是**查控制字符的 ⇒⇒ 正是它要报的那个 ✓
   if (/[\u0000-\u0020\u007f]/.test(v)) return false;
   if (v.startsWith('#')) return true;
-  if (image && /^data:image\/(png|jpeg|gif|webp|avif);base64,[a-z0-9+/=]+$/i.test(v)) return true;
+  // **image 分支放行内联后的新形式** ✓（设计《本地资源支持》§7.3 ✓）：
+  // SVG 通用读取 ⇒⇒ 内联为 `data:image/svg+xml;base64,…` ⇒⇒ 不放行 ⇒⇒ **读到了但渲染不出来** ✓。
+  if (
+    image &&
+    /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml);base64,[a-z0-9+/=]+$/i.test(v)
+  )
+    return true;
   if (image && /^blob:https?:\/\//i.test(v)) return true;
   if (/^(https?:|mailto:)/i.test(v)) return image ? /^https?:/i.test(v) : true;
   return !/^[a-z][\w+.-]*:|^\/\//i.test(v);

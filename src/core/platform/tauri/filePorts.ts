@@ -6,6 +6,7 @@ import {
   detectNativeTarget,
   isNativeSameDirectory,
   isNativeTargetPresent,
+  readNativeResource,
   readNativeTextByKey,
   releaseNativeFile,
   selectNativeSave,
@@ -72,4 +73,7 @@ export const nativeDiskPorts: NativeDiskPorts = {
   },
   // **同目录由原生侧答** ✓ ⇒⇒ 路径不出原生侧 ✓（§6.2 ✓、M5-10 ✓）。
   sameDirectory: (first, second) => isNativeSameDirectory(first, second),
+  // **引用资源由原生侧按授权目录读** ✓ ⇒⇒ 基准目录从绑定派生 ✓ ⇒⇒ 路径不出原生侧 ✓（§5 ✓）。
+  readResource: (handle, reference, remainingBytes) =>
+    readNativeResource(handle, reference, remainingBytes),
 };

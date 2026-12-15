@@ -1,18 +1,29 @@
 import {fileTypeFromBuffer} from 'file-type';
-import {sha256Hex} from '../platform/crypto';
 import type {DocumentAsset} from '../model/document';
 import {assetSchema} from '../model/documentSchema';
 import {safeUrl} from '../policy/htmlRules';
+import {sanitizeDocumentHtml} from '@/src/core/render/htmlPolicy';
+import {enginePorts} from './enginePorts';
 import {parse, walk} from 'css-tree';
 const MAX = 10 * 1024 * 1024,
   TOTAL = 25 * 1024 * 1024;
 const mimePattern = /^image\/(png|jpeg|gif|webp|avif)$/;
+/** **通用读取允许集的 SVG** ✓（设计《本地资源支持》§7.2 ✓）。 */
+export const SVG_MIME = 'image/svg+xml';
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 export function decodeImage(data: string): {mime: string; bytes: Uint8Array} {
-  const match = /^data:(image\/(?:png|jpeg|gif|webp|avif));base64,([a-z0-9+/=]+)$/i.exec(data);
+  // **判形正则与 documentSchema / htmlRules 三处同步** ✓——由 check-character-operations 对账盯住 ✓。
+  const match = /^data:(image\/(?:png|jpeg|gif|webp|avif|svg\+xml));base64,([a-z0-9+/=]+)$/i.exec(
+    data,
+  );
   if (!match?.[1] || !match[2]) throw new Error('不支持的图片类型或编码');
-  const bytes = Uint8Array.from(atob(match[2]), (c) => c.charCodeAt(0));
+  const bytes = bytesFromBase64(match[2]);
   if (bytes.length > MAX) throw new Error('图片超过10MB');
   return {mime: match[1].toLowerCase(), bytes};
+}
+/** **base64 → 字节** ✓：仓库唯一的解码循环 ✓——取代各处手抄的 `atob + charCodeAt` ✓（清单 P0/P2 ✓）。 */
+export function bytesFromBase64(encoded: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
 }
 // Signature consistency only: browser image decoding remains responsible for layout readiness.
 async function assertImageSignature(
@@ -20,6 +31,8 @@ async function assertImageSignature(
   mime: string,
   source: string,
 ): Promise<void> {
+  // **SVG 不走签名** ✓（§7.2 ✓）：文档型资源的校验是**读后净化** ✓ ⇒⇒ 位图签名对文本无意义 ✓。
+  if (mime === SVG_MIME) return;
   const location = source.startsWith('data:') ? '内嵌图片' : source.slice(0, 160);
   let detected: Awaited<ReturnType<typeof fileTypeFromBuffer>>;
   try {
@@ -31,8 +44,21 @@ async function assertImageSignature(
   if (!detectedMime) throw new Error('图片签名无法识别：' + location);
   if (detectedMime !== mime) throw new Error('图片声明类型与签名不一致：' + location);
 }
+/** **签名一致性只判不抛** ✓ ⇒⇒ 调用方各归各的失败形态 ✓（`verifyAssets` 抛清单损坏 ✓，`collectAssets` 按引用收集 ✓）。 */
+async function signatureMatches(bytes: Uint8Array, mime: string): Promise<boolean> {
+  // **SVG 不走签名** ✓（§7.2 ✓）：文档型资源的校验是读后净化 ✓。
+  if (mime === SVG_MIME) return true;
+  try {
+    const detected = await fileTypeFromBuffer(bytes),
+      detectedMime = detected?.mime === 'image/apng' ? 'image/png' : detected?.mime;
+    return detectedMime === mime;
+  } catch {
+    return false;
+  }
+}
 export async function hashBytes(bytes: Uint8Array): Promise<string> {
-  return sha256Hex(bytes);
+  // **摘要算法经端口进来** ✓：引擎不知道宿主给的是 WebCrypto 还是别的 ✓。
+  return enginePorts().sha256Hex(bytes);
 }
 export async function verifyAssets(assets: DocumentAsset[] = []): Promise<void> {
   if (assets.length > 128) throw new Error('资产数量超过128');
@@ -55,23 +81,201 @@ export async function verifyAssets(assets: DocumentAsset[] = []): Promise<void> 
     sources.add(a.source);
   }
 }
-function encode(bytes: Uint8Array, mime: string): string {
+/** **字节 → base64** ✓（分块，任意大小 ✓）：仓库唯一的编码循环 ✓——取代 `btoa(unescape(encodeURIComponent(...)))` 那类废弃技法 ✓（清单 P0-1 ✓）。 */
+export function base64Bytes(bytes: Uint8Array): string {
   let value = '';
   for (let i = 0; i < bytes.length; i += 8192)
     value += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return 'data:' + mime + ';base64,' + btoa(value);
+  return btoa(value);
+}
+/** **字节 → `data:` URI** ✓：mime + base64 的**唯一拼装点** ✓——取代散在各处的 `'data:' + mime + ';base64,' + …` ✓。 */
+export function dataUri(bytes: Uint8Array, mime: string): string {
+  return 'data:' + mime + ';base64,' + base64Bytes(bytes);
+}
+/**
+ * **SVG 读后净化并内联** ✓（§7.2 ✓、Q3 已定 ✓）。
+ *
+ * **读后净化是硬前提** ✓：磁盘上的 SVG 不经过渲染时净化 ✓ ⇒⇒ 先 `sanitizeDocumentHtml`
+ * 再序列化 ✓；**data URI 不是安全边界** ✓。**不依赖"img 上下文不执行脚本"当安全边界** ✓
+ * ⇒⇒ 那只作纵深防御记录 ✓。
+ *
+ * **序列化必须自带命名空间** ✓：不带 ⇒⇒ `<img>` 解析不出图形 ✓ ⇒⇒
+ * 表现为"读到了、净化过了、还是不显示" ✓。
+ * 答 `undefined` = 这份字节不是可内联的 SVG ✓（不是可显示的根 ✓、不是合法 UTF-8 ✓、
+ * 净化后 XML 解析失败 ✓）⇒⇒ 调用方按"资源不可用"处理 ✓。
+ */
+export function inlineSvgDataUri(bytes: Uint8Array): string | undefined {
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+  } catch {
+    return undefined;
+  }
+  if (!/^\s*(?:<\?xml[^>]*?\?>\s*)?<svg[\s>]/i.test(text)) return undefined;
+  const sanitized = sanitizeDocumentHtml(text);
+  // **XML 解析与序列化经宿主端口** ✓：引擎不点名 `DOMParser` / `XMLSerializer` ✓（R2 ✓）。
+  const dom = enginePorts().dom;
+  const doc = dom.parseXml(sanitized);
+  if (doc.querySelector('parsererror')) return undefined;
+  const root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== 'svg') return undefined;
+  let markup = dom.serializeXml(root);
+  // **显式兜上命名空间** ✓：序列化器通常会给 ✓，但这一条是验收断言 ✓ ⇒⇒ 不靠"通常" ✓。
+  if (!/^<svg[^>]*\sxmlns=/i.test(markup))
+    markup = markup.replace(/^<svg/i, `<svg xmlns="${SVG_NAMESPACE}"`);
+  return dataUri(new TextEncoder().encode(markup), SVG_MIME);
+}
+type ReadOutcome =
+  | {kind: 'asset'; mime: string; data: string; size: number}
+  /** **失败统一带稳定码** ✓ ⇒⇒ 调用方只认 `unavailable` 一种失败形态 ✓（§2 组织修订 ✓）。 */
+  | {kind: 'unavailable'; reason: string};
+/**
+ * **"MIME 声明 vs 实际字节"的通用判法** ✓（§7.2 ✓）：位图用签名 ✓、SVG 用文本 + 净化 ✓、
+ * 其余不读 ✓。本地读取没有声明的 MIME（只有字节 ✓）⇒⇒ 签名与文本形态就是事实 ✓；
+ * 远端读取的 content-type 是**声明** ✓ ⇒⇒ 位图之间声明与字节不符要报 ✓ ⇒⇒ 以字节为准 ✓。
+ */
+async function classifyInlineAsset(bytes: Uint8Array, declaredMime?: string): Promise<ReadOutcome> {
+  if (bytes.length > MAX) return {kind: 'unavailable', reason: 'resource-too-large'};
+  let detected: Awaited<ReturnType<typeof fileTypeFromBuffer>>;
+  try {
+    detected = await fileTypeFromBuffer(bytes);
+  } catch {
+    detected = undefined;
+  }
+  const bitmapMime = detected?.mime === 'image/apng' ? 'image/png' : detected?.mime;
+  if (bitmapMime) {
+    if (!mimePattern.test(bitmapMime)) return {kind: 'unavailable', reason: 'resource-type-disallowed'};
+    if (declaredMime && mimePattern.test(declaredMime) && declaredMime !== bitmapMime)
+      return {kind: 'unavailable', reason: 'resource-signature-mismatch'};
+    return {kind: 'asset', mime: bitmapMime, data: dataUri(bytes, bitmapMime), size: bytes.length};
+  }
+  const svgData = inlineSvgDataUri(bytes);
+  if (svgData) return {kind: 'asset', mime: SVG_MIME, data: svgData, size: bytes.length};
+  return {kind: 'unavailable', reason: 'resource-type-disallowed'};
+}
+/** 本地读取端口：**引用原文逐字传入** ✓（与资产键同源 ✓，§1.1 ✓），**携带剩余预算** ✓（M6-7 ✓）。 */
+export type LocalResourceReader = (source: string, remainingBytes: number) => Promise<Uint8Array>;
+/** **带稳定码的错误就带走** ✓ ⇒⇒ 引擎不认识应用的失败类 ✓、不读文案词表 ✓（引擎抽取方案 §2 ✓）。 */
+function stableErrorCode(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return;
+  const code = (error as {code?: unknown}).code;
+  return typeof code === 'string' ? code : undefined;
+}
+/**
+ * **远端读取** ✓（§6 ✓）：单条资源的失败**按引用归因** ✓ ⇒⇒ 不抛出 ✓ ⇒⇒
+ * 预览不因一条外链整档失败 ✓，需要它的导出明确失败 ✓。
+ * **声明与签名不符** ✓、**截断超限流** ✓ 都在这里归到稳定码 ✓。
+ */
+async function readRemoteAsset(url: URL, allowRemote: boolean): Promise<ReadOutcome> {
+  // **同源判定与远端读取都经端口** ✓：引擎不读 `location` ✓、不碰全局 `fetch` ✓。
+  if (!allowRemote && url.origin !== enginePorts().selfOrigin())
+    return {kind: 'unavailable', reason: 'remote-not-allowed'};
+  const remoteFetch = enginePorts().remoteFetch();
+  let response: Response;
+  try {
+    response = await remoteFetch(url, {
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    return {kind: 'unavailable', reason: 'resource-read-failed'};
+  }
+  if (!response.ok) return {kind: 'unavailable', reason: 'resource-read-failed'};
+  if (Number(response.headers.get('content-length') || 0) > MAX)
+    return {kind: 'unavailable', reason: 'resource-too-large'};
+  if (!response.body) return {kind: 'unavailable', reason: 'resource-read-failed'};
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = response.body.getReader();
+  try {
+    while (true) {
+      const item = await reader.read();
+      if (item.done) break;
+      size += item.value.length;
+      if (size > MAX) {
+        await reader.cancel();
+        return {kind: 'unavailable', reason: 'resource-too-large'};
+      }
+      chunks.push(item.value);
+    }
+  } catch {
+    return {kind: 'unavailable', reason: 'resource-read-failed'};
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  // **声明只是提示** ✓：归一化后交给判法 ✓ ⇒⇒ 以字节为准 ✓（§7.2 ✓）。
+  const mime = (response.headers.get('content-type') || '')
+    .split(';', 1)
+    .join('')
+    .trim()
+    .toLowerCase();
+  const outcome = await classifyInlineAsset(bytes, mime);
+  return outcome;
+}
+/** **一处引用读不到** ✓：`source` 是引用原文 ✓，`reason` 是稳定码 ✓ ⇒⇒ 状态区据此给文案与计数 ✓（M6-2 ✓）。 */
+export interface UnavailableAsset {
+  source: string;
+  reason: string;
 }
 export async function collectAssets(
   html: string,
   existing: DocumentAsset[] = [],
   allowRemote = false,
-): Promise<{html: string; assets: DocumentAsset[]}> {
+  local?: LocalResourceReader,
+): Promise<{
+  html: string;
+  assets: DocumentAsset[];
+  /** **待处理** ✓：未关联本地文件时的相对引用 ✓ ⇒⇒ 不解析 ✓，等绑定或导入 ✓（M6-3 ✓）。 */
+  pending: string[];
+  /** **资源不可用** ✓：读不到 / 类型不收 / 越界 / 超限 ✓ ⇒⇒ 不静默裂图 ✓（M6-2 ✓、M6-8 ✓）。 */
+  unavailable: UnavailableAsset[];
+}> {
   await verifyAssets(existing);
-  const root = document.createElement('template');
-  root.innerHTML = html;
+  // **HTML 走查经宿主端口** ✓：引擎不碰 `document` 全局 ✓（R2 ✓）。
+  const root = enginePorts().dom.parseHtml(html);
   const found = new Map<string, DocumentAsset>();
+  const pending: string[] = [];
+  const unavailable: UnavailableAsset[] = [];
   let total = 0;
-  for (const el of root.content.querySelectorAll('img,svg image')) {
+  const register = async (
+    source: string,
+    data: string,
+    license?: string,
+  ): Promise<
+    | {kind: 'asset'; asset: DocumentAsset}
+    | {kind: 'unavailable'; reason: UnavailableAsset['reason']}
+  > => {
+    const decoded = decodeImage(data);
+    total += decoded.bytes.length;
+    if (total > TOTAL) {
+      total -= decoded.bytes.length;
+      return {kind: 'unavailable', reason: 'resource-budget-exceeded'};
+    }
+    // **签名不符按引用收集** ✓（§2 组织修订 ✓）：预览不因单条失败而整档失败 ✓ ⇒⇒ 需要它的导出在门禁明确失败 ✓；
+    // 文档模型清单的损坏仍由 `verifyAssets` 抛出 ✓（那是持久层的完整性 ✓）。
+    if (!(await signatureMatches(decoded.bytes, decoded.mime)))
+      return {kind: 'unavailable', reason: 'resource-signature-mismatch'};
+    const asset: DocumentAsset = {
+      source,
+      mime: decoded.mime,
+      bytes: decoded.bytes.length,
+      sha256: await hashBytes(decoded.bytes),
+      data,
+      ...(license ? {license} : {}),
+    };
+    found.set(source, asset);
+    return {kind: 'asset', asset};
+  };
+  // **分派只认嵌入角色** ✓（§7.1 ✓）：链接型（a[href]）不在选择器里 ✓ ⇒⇒ 不读、不进资产、不改写 ✓；
+  // 片段（# 开头）沿用既有 rewriteFragments ✓，不在此列 ✓。
+  for (const el of root.querySelectorAll('img,svg image')) {
     const attribute = el.hasAttribute('src')
       ? 'src'
       : el.hasAttribute('href')
@@ -83,72 +287,96 @@ export async function collectAssets(
       el.setAttribute(attribute, found.get(source)!.data);
       continue;
     }
-    if (found.size >= 128 || !safeUrl(source, true)) throw new Error('图片数量/URL不受支持');
+    // **越界引用明确拒绝并记录** ✓（M6-8 ✓）⇒⇒ 不静默裂图 ✓；**项数预算同理** ✓（M6-7 ✓）。
+    if (found.size >= 128) {
+      unavailable.push({source, reason: 'resource-count-exceeded'});
+      continue;
+    }
+    if (!safeUrl(source, true)) {
+      unavailable.push({source, reason: 'resource-out-of-bounds'});
+      continue;
+    }
     const previous = existing.find((a) => a.source === source);
     let data = previous?.data;
     if (!data && source.startsWith('data:')) data = source;
     if (!data) {
-      const url = new URL(source, location.href);
-      if (!['http:', 'https:', 'blob:'].includes(url.protocol))
-        throw new Error('无法读取本地相对图片，请先导入资产：' + source);
-      if (!allowRemote && url.origin !== location.origin)
-        throw new Error('外部图片需允许联网收集：' + source);
-      const response = await fetch(url, {
-        credentials: 'omit',
-        redirect: 'error',
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!response.ok) throw new Error('图片读取失败：' + source);
-      const mime = (response.headers.get('content-type') || '')
-        .split(';', 1)
-        .join('')
-        .trim()
-        .toLowerCase();
-      if (!mimePattern.test(mime)) throw new Error('图片类型不允许：' + source);
-      if (Number(response.headers.get('content-length') || 0) > MAX)
-        throw new Error('图片超过10MB');
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      if (!response.body) throw new Error('图片内容不可读取');
-      const reader = response.body.getReader();
-      try {
-        while (true) {
-          const item = await reader.read();
-          if (item.done) break;
-          size += item.value.length;
-          if (size > MAX) {
-            await reader.cancel();
-            throw new Error('图片超过10MB');
-          }
-          chunks.push(item.value);
+      // **引用原文带不带外链前缀** ✓（§2 ✓）：分派看**原文**，不看解析后的协议 ✓
+      // ⇒⇒ 相对引用不会被 origin 误认成同源外链 ✓。
+      if (!/^(?:https?:|blob:)/i.test(source)) {
+        // **绝对形式** ✓（UNC ✓ 根斜杠 ✓）⇒⇒ 无论有无端口都明确拒绝 ✓（M6-8 ✓）；
+        // 盘符那类已在上面的 safeUrl 拒掉 ✓。
+        if (/^[\\/]/.test(source)) {
+          unavailable.push({source, reason: 'resource-out-of-bounds'});
+          continue;
         }
-      } finally {
-        reader.releaseLock();
+        // **相对引用** ✓：有本地端口 ⇒ 读 ✓；没有 ⇒ 记为待处理 ✓ ⇒⇒ 文档照常打开 ✓（M6-3 ✓）。
+        if (!local) {
+          pending.push(source);
+          continue;
+        }
+        const remaining = Math.min(MAX, Math.max(0, TOTAL - total));
+        let outcome: ReadOutcome = {kind: 'unavailable', reason: 'resource-read-failed'};
+        try {
+          outcome = await classifyInlineAsset(await local(source, remaining));
+        } catch (error) {
+          // **失败语义结构化** ✓：读端口的错误带稳定码就带走 ✓（应用层 `FileFailure` 有 `code` ✓）
+          // ⇒⇒ 引擎不认识应用的那个类 ✓、不知道文案词表 ✓（引擎抽取方案 §2 ✓）。
+          outcome = {
+            kind: 'unavailable',
+            reason: stableErrorCode(error) ?? 'resource-read-failed',
+          };
+        }
+        if (outcome.kind === 'unavailable') {
+          unavailable.push({source, reason: outcome.reason});
+          continue;
+        }
+        const registered = await register(source, outcome.data, previous?.license);
+        if (registered.kind !== 'asset') {
+          unavailable.push({source, reason: registered.reason});
+          continue;
+        }
+        el.setAttribute(attribute, registered.asset.data);
+        continue;
       }
-      const bytes = new Uint8Array(size);
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.length;
+      // **远端也按引用归因** ✓（§6 ✓、§2 组织修订 ✓）：单条失败不抛出 ✓。
+      // 绝对引用自带基准 ✓ ⇒⇒ 不需要宿主的 base URL ✓。
+      const outcome = await readRemoteAsset(new URL(source), allowRemote);
+      if (outcome.kind !== 'asset') {
+        unavailable.push({source, reason: outcome.reason});
+        continue;
       }
-      data = encode(bytes, mime);
+      const registered = await register(source, outcome.data, previous?.license);
+      if (registered.kind !== 'asset') {
+        unavailable.push({source, reason: registered.reason});
+        continue;
+      }
+      el.setAttribute(attribute, registered.asset.data);
+      continue;
     }
-    const decoded = decodeImage(data);
-    total += decoded.bytes.length;
-    if (total > TOTAL) throw new Error('文档图片总计超过25MB');
-    await assertImageSignature(decoded.bytes, decoded.mime, source);
-    const asset: DocumentAsset = {
-      source,
-      mime: decoded.mime,
-      bytes: decoded.bytes.length,
-      sha256: await hashBytes(decoded.bytes),
-      data,
-      ...(previous?.license ? {license: previous.license} : {}),
-    };
-    found.set(source, asset);
-    el.setAttribute(attribute, data);
+    // **data: / 既有资产** ✓：签名不符与超限同样**按引用收集** ✓（§2 组织修订 ✓）——源文本里的引用
+    // 与远端引用同地位 ✓ ⇒⇒ 预览不因单条失败而整档失败 ✓；模型清单的损坏才由 `verifyAssets` 抛 ✓。
+    const registered = await register(source, data!, previous?.license);
+    if (registered.kind !== 'asset') {
+      unavailable.push({source, reason: registered.reason});
+      continue;
+    }
+    el.setAttribute(attribute, registered.asset.data);
   }
-  return {html: root.innerHTML, assets: [...found.values()]};
+  // **`use` 的外部引用** ✓：首版不读 ⇒⇒ 按"资源不可用"提示并记录 ✓（Q4 已定 ✓）；
+  // `#` 片段不在此列 ✓（rewriteFragments 那边的事 ✓）。
+  for (const el of root.querySelectorAll('use')) {
+    const ref = el.getAttribute('href') ?? el.getAttribute('xlink:href');
+    if (ref && !ref.startsWith('#')) unavailable.push({source: ref, reason: 'use-external-unsupported'});
+  }
+  return {html: root.innerHTML, assets: [...found.values()], pending, unavailable};
+}
+/** **导出与打包的门禁** ✓：需要资源的路径对 `pending` / `unavailable` **明确失败** ✓ ⇒⇒ 不产出缺图文件 ✓（§6 ✓、M6-7 ✓）。 */
+export function assertNoUnresolvedResources(
+  collected: {pending?: string[]; unavailable?: UnavailableAsset[]},
+  action: string,
+): void {
+  const count = (collected.pending?.length ?? 0) + (collected.unavailable?.length ?? 0);
+  if (count > 0) throw new Error(`${action}失败：有 ${count} 处引用资源待处理或不可用`);
 }
 export function assertSelfContainedCss(css: string): void {
   const tree = parse(css);
@@ -161,8 +389,7 @@ export function assertSelfContainedCss(css: string): void {
   });
 }
 export function applyDocumentAssets(html: string, assets: DocumentAsset[] = []): string {
-  const root = document.createElement('div');
-  root.innerHTML = html;
+  const root = enginePorts().dom.parseHtml(html);
   for (const el of root.querySelectorAll('img,svg image')) {
     const attribute = el.hasAttribute('src')
       ? 'src'

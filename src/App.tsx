@@ -73,7 +73,12 @@ import {
 import {isDesktopRuntime} from './core/platform/tauri/runtime';
 import {nativeDiskPorts} from './core/platform/tauri/filePorts';
 import {webDiskPorts} from './core/platform/web/filePorts';
-import {editableHtmlSource} from './core/export/editableSource';
+import {WorkspaceResourceSets} from '@/src/core/platform/web/workspaceResourceSets';
+// 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：引擎不知道宿主，
+// 读宿主全局的那一半在平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
+import {installWebEnginePorts} from '@/src/core/platform/web/enginePorts';
+installWebEnginePorts();
+import { editableHtmlSource } from '@/src/core/engine';
 import {exportFile} from './application/exports/exportFile';
 import {INPUT_INTERRUPT_TEXTS, SAVE_AS_TEXTS, GATE_TEXTS} from './application/messages';
 import {ConflictDialog} from './components/workspace/ConflictDialog';
@@ -158,8 +163,13 @@ export default function App() {
   /**
    * 预览运行时：协作对象，从第一帧就在（工作台模型 §14.3）
    * 为什么能放 ref：它是个壳，构造不建 worker，订阅与视图首帧就有，引擎在挂载 effect 里 `start()`、清理时 `stop()`，对象的存在不再跟着 worker 的生命周期走。
+   * 资产集提供者（设计《本地资源支持》§2 组织修订）：集合按绑定句柄键控——换绑即换集，
+   * 旧字节自然淘汰（M6-11 的廉价实现）；未绑定的文档共用一份"无端口"集合 ⇒ 相对引用记为待处理（M6-3）。
    */
-  const runtime = useRef(new WorkbenchPreviewRuntime(sessions)).current;
+  const resourceSets = useRef(new WorkspaceResourceSets(contexts, nativeDiskPorts)).current;
+  const runtime = useRef(
+    new WorkbenchPreviewRuntime(sessions, (documentId) => resourceSets.for(documentId)),
+  ).current;
   /** 界面上那一份预览视图：直接读运行时那一份。 为什么不是自己存一份：那是第二个家（`INV-WB-3`），运行时换了视图，这边跟着换。 */
   const preview: PreviewView = useSyncExternalStore(
     useCallback((listener: () => void) => runtime.subscribe(listener), [runtime]),
@@ -1193,6 +1203,9 @@ export default function App() {
       revision={currentDoc.revision}
       isDirty={isDirty}
       syncStatus={syncStatus}
+      // **引用资源那一行读资产集的最新结论** ✓（设计《本地资源支持》§9 ✓、M6-2 / M6-3 ✓）：
+      // 计数是快照的派生量 ✓ ⇒⇒ 没有未解析的引用时那一行不显示 ✓。
+      resources={resourceSets.for(currentDoc.id).latest}
       onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
       // **那个入口只在桌面壳出现** ✓ ⇒⇒ 浏览器里那个壳没有目录 ✓ ⇒⇒ 不给一个点了没用的按钮 ✓ ⇒⇒⇒④
       onOpenLogs={desktop ? () => void openLogs() : undefined}
@@ -1247,6 +1260,7 @@ export default function App() {
         onClose={() => setExportModalOpen(false)}
         document={currentDoc}
         mathMode={mathMode}
+        resources={resourceSets.for(currentDoc.id)}
         onNotice={pushNotice}
         messageRegionId={messageRegionId}
         returnFocusRef={exportButtonRef}

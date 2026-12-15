@@ -15,6 +15,7 @@ import {
   ImagePageLimitError,
 } from '../../src/core/model/exportErrors';
 import {htmlArtifact} from './export-fixtures';
+import {ResourceSet} from '../../src/core/export/resourceSet';
 import {request} from './task-fixtures';
 function setup() {
   const ports: ExportPorts & {download(blob: Blob, name: string): void} = {
@@ -45,6 +46,7 @@ function input(format: ExportInput['format'] = 'editable-html'): ExportInput {
     fileName: ' original ',
     mathMode: 'mathml',
     allowRemoteAssets: false,
+    resources: new ResourceSet(undefined),
   };
 }
 it('holds busy and captures source/options before one HTML preparation', async () => {
@@ -67,7 +69,9 @@ it('holds busy and captures source/options before one HTML preparation', async (
   expect(await service.run(input())).toEqual({status: 'busy'});
   const call = vi.mocked(ports.prepare).mock.calls[0]!;
   expect(call[0].markdown).toBe('# Test');
-  expect(call[1]).toEqual({mathMode: 'mathml', allowRemoteAssets: false});
+  expect(call[1]).toMatchObject({mathMode: 'mathml', allowRemoteAssets: false});
+  // **端口收到的是冻结形态** ✓（M6c ✓）：不是会话集合本身 ⇒⇒ 接受操作那一刻已固定 ✓。
+  expect(call[1].assets).not.toBe(source.resources);
   complete();
   expect(await running).toMatchObject({status: 'completed', documentId: 'A', revision: 1});
   expect(ports.prepare).toHaveBeenCalledOnce();
@@ -163,10 +167,11 @@ it('saves exact Markdown and resource bundles without preparing rendered HTML', 
   expect(await vi.mocked(ports.download).mock.calls[0]![0].text()).toBe('source\r\n');
   await service.run(input('markdown-bundle'));
   expect(ports.prepare).not.toHaveBeenCalled();
-  expect(ports.generateMarkdownBundle).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({id: 'A'}),
-    {allowRemoteAssets: false},
-  );
+  // **打包同走冻结上下文** ✓（M6c ✓、M6-13 ✓）。
+  const bundleCall = vi.mocked(ports.generateMarkdownBundle).mock.calls[0]!;
+  expect(bundleCall[0]).toMatchObject({id: 'A'});
+  expect(bundleCall[1]).toMatchObject({allowRemoteAssets: false});
+  expect(bundleCall[1].assets).toBeDefined();
 });
 it('INV-ART-PDF-1 routes all content formats from the single HTML contract and reports only browser handoff for PDF', async () => {
   const {ports, service} = setup();
@@ -176,10 +181,9 @@ it('INV-ART-PDF-1 routes all content formats from the single HTML contract and r
     {},
   );
   await service.run(input('docx'));
-  expect(ports.prepare).toHaveBeenLastCalledWith(expect.objectContaining({id: 'A'}), {
-    mathMode: 'svg',
-    allowRemoteAssets: false,
-  });
+  const docxCall = vi.mocked(ports.prepare).mock.calls.at(-1)!;
+  expect(docxCall[0]).toMatchObject({id: 'A'});
+  expect(docxCall[1]).toMatchObject({mathMode: 'svg', allowRemoteAssets: false});
   expect(ports.generateDocx).toHaveBeenCalledWith(
     expect.objectContaining({html: '<h1>CANONICAL HTML</h1>'}),
     {allowSourceFallback: false},

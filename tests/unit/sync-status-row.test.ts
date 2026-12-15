@@ -6,6 +6,7 @@ import {
   SYNC_STATUS_TEXTS,
   SYNC_FAILURE_HINT,
   SYNC_FAILURE_RETRY,
+  RESOURCE_STATUS_TEXTS,
 } from '../../src/application/messages';
 
 /**
@@ -94,4 +95,39 @@ it('INV-SYNC-10 已同步与未同步各说各的', () => {
   render('synced');
   expect(host.textContent).toContain(SYNC_STATUS_TEXTS.synced);
   expect(host.textContent).not.toContain(SYNC_STATUS_TEXTS.failed);
+});
+
+it('M6-2/M6-3 引用资源那一行：计数各说各的，没有未解析就不显示', () => {
+  const base = {
+    charCount: 10,
+    wordCount: 2,
+    lineCount: 1,
+    mathMode: 'mathml' as const,
+    revision: 3,
+    isDirty: false,
+    syncStatus: 'none' as const,
+  };
+  // **没有未解析的引用** ✓ ⇒⇒ 那一行整行不显示 ✓（与同步行同一形 ✓）。
+  act(() => {
+    root.render(createElement(StatusBar, {...base, resources: {pending: [], unavailable: []}}));
+  });
+  expect(host.textContent).not.toContain(RESOURCE_STATUS_TEXTS.pending);
+  expect(host.textContent).not.toContain(RESOURCE_STATUS_TEXTS.unavailable);
+  // **待处理与不可用各说各的** ✓ ⇒⇒ 计数是快照的派生量 ✓（M6-3 ✓）。
+  act(() => {
+    root.render(
+      createElement(StatusBar, {
+        ...base,
+        resources: {
+          pending: ['a.png', 'b.png'],
+          unavailable: [{source: 'linked.png', reason: 'resource-link-rejected'}],
+        },
+      }),
+    );
+  });
+  expect(host.textContent).toContain('有 2 ' + RESOURCE_STATUS_TEXTS.pending);
+  expect(host.textContent).toContain('有 1 ' + RESOURCE_STATUS_TEXTS.unavailable);
+  // **哪一处、为什么** ✓（设计《本地资源支持》§9 ✓）：悬停明细给逐条原因文案 ✓。
+  const row = host.querySelector('[title*="linked.png"]');
+  expect(row?.getAttribute('title')).toContain('路径里有链接');
 });

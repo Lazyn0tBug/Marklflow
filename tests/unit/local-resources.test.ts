@@ -1,0 +1,170 @@
+import {expect, it} from 'vitest';
+import {collectAssets, inlineSvgDataUri} from '../../src/core/export/documentAssets';
+import {ResourceSet} from '../../src/core/export/resourceSet';
+import {FileFailure} from '../../src/core/platform/fileFailure';
+import fixtures from '../fixtures/image-signature/samples.json';
+
+const pngBytes = () =>
+  Uint8Array.from(atob(fixtures.samples.png.base64), (c) => c.charCodeAt(0));
+const svgBytes = (text: string) => new TextEncoder().encode(text);
+const decodeDataUri = (uri: string) => {
+  const payload = /^data:[^,]*,([a-z0-9+/=]+)$/i.exec(uri)?.[1] ?? '';
+  return atob(payload);
+};
+
+it('reads embedded references through the local port and inlines them (M6-2)', async () => {
+  const asked: string[] = [];
+  const result = await collectAssets('<img src="pic.png"><p>x</p>', [], false, async (source) => {
+    asked.push(source);
+    expect(source).toBe('pic.png');
+    return pngBytes();
+  });
+  expect(asked).toEqual(['pic.png']);
+  expect(result.assets[0]?.mime).toBe('image/png');
+  expect(result.assets[0]?.source).toBe('pic.png');
+  expect(result.html).toContain(result.assets[0]!.data);
+  expect(result.pending).toEqual([]);
+  expect(result.unavailable).toEqual([]);
+});
+
+it('link references are not read, not collected, and stay untouched (§7.1, M6-14)', async () => {
+  const asked: string[] = [];
+  const result = await collectAssets(
+    '<a href="notes.md">link</a><img src="pic.png">',
+    [],
+    false,
+    async (source) => {
+      asked.push(source);
+      return pngBytes();
+    },
+  );
+  expect(asked).toEqual(['pic.png']);
+  expect(result.html).toContain('href="notes.md"');
+  expect(result.assets.map((a) => a.source)).toEqual(['pic.png']);
+  expect(result.pending).toEqual([]);
+  expect(result.unavailable).toEqual([]);
+});
+
+it('relative references without a local port are recorded as pending (M6-3)', async () => {
+  const result = await collectAssets('<img src="pic.png"><img src="pic.png">');
+  // **每处引用都记一笔** ✓：状态区按"处"计数 ✓。
+  expect(result.pending).toEqual(['pic.png', 'pic.png']);
+  expect(result.assets).toEqual([]);
+  expect(result.html).toContain('src="pic.png"');
+  expect(result.unavailable).toEqual([]);
+});
+
+it('a failing read becomes one unavailable entry with the native code kept (M6-2)', async () => {
+  const result = await collectAssets('<img src="linked.png">', [], false, async () => {
+    throw new FileFailure('resource-link-rejected');
+  });
+  expect(result.unavailable).toEqual([{source: 'linked.png', reason: 'resource-link-rejected'}]);
+  expect(result.html).toContain('src="linked.png"');
+  expect(result.assets).toEqual([]);
+  // **非端口那类的失败给通用码** ✓：不把实现的报错文案当标识 ✓。
+  const generic = await collectAssets('<img src="x.png">', [], false, async () => {
+    throw new Error('boom');
+  });
+  expect(generic.unavailable).toEqual([{source: 'x.png', reason: 'resource-read-failed'}]);
+});
+
+it('out-of-bounds references are refused and recorded, not silently broken (M6-8)', async () => {
+  const result = await collectAssets(
+    '<img src="C:\\evil.png"><img src="\\\\server\\share\\x.png"><img src="//evil.com/x.png">',
+  );
+  expect(result.unavailable.map((u) => u.reason)).toEqual([
+    'resource-out-of-bounds',
+    'resource-out-of-bounds',
+    'resource-out-of-bounds',
+  ]);
+});
+
+it('sanitizes a read SVG and inlines it with its namespace (§7.2, Q3, M6-6)', async () => {
+  const hostile =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20"><script>alert(1)</script>' +
+    '<circle r="5"/></svg>';
+  const result = await collectAssets('<img src="icon.svg">', [], false, async () =>
+    svgBytes(hostile),
+  );
+  const asset = result.assets[0]!;
+  expect(asset.mime).toBe('image/svg+xml');
+  const markup = decodeDataUri(asset.data);
+  // **读后净化是硬前提** ✓：脚本进不了内联产物 ✓（data URI 不是安全边界 ✓）。
+  expect(markup).not.toContain('script');
+  expect(markup).toContain('<circle');
+  // **序列化自带命名空间** ✓：不带 ⇒⇒ <img> 解析不出图形 ✓。
+  expect(markup).toContain('xmlns="http://www.w3.org/2000/svg"');
+  expect(result.html).toContain(asset.data);
+});
+
+it('inlineSvgDataUri adds the namespace when the source has none (Q3)', () => {
+  const uri = inlineSvgDataUri(svgBytes('<svg width="10"><circle r="4"/></svg>'));
+  expect(uri).toBeDefined();
+  expect(decodeDataUri(uri!)).toMatch(/^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+});
+
+it('a read SVG that survives as nothing renderable is unavailable, not a broken asset', async () => {
+  const result = await collectAssets('<img src="doc.svg">', [], false, async () =>
+    svgBytes('<html><body>not an svg</body></html>'),
+  );
+  expect(result.unavailable).toEqual([{source: 'doc.svg', reason: 'resource-type-disallowed'}]);
+  expect(result.assets).toEqual([]);
+});
+
+it('external use references are recorded as unavailable, fragments are not (Q4)', async () => {
+  const result = await collectAssets(
+    '<svg><use href="other.svg#icon"/><use href="#local-shape"/></svg><img src="pic.png">',
+    [],
+    false,
+    async () => pngBytes(),
+  );
+  expect(result.unavailable).toEqual([
+    {source: 'other.svg#icon', reason: 'use-external-unsupported'},
+  ]);
+  expect(result.html).toContain('href="#local-shape"');
+});
+
+it('the port call carries the remaining budget (M6-7)', async () => {
+  let received = 0;
+  await collectAssets('<img src="pic.png">', [], false, async (_source, remainingBytes) => {
+    received = remainingBytes;
+    return pngBytes();
+  });
+  // **剩余预算取 min(单项 10MiB, 合计 25MiB - 已用)** ✓ ⇒⇒ 首次就是单项上限 ✓。
+  expect(received).toBe(10 * 1024 * 1024);
+});
+
+it('a resource that would exceed the total budget is refused per-reference (M6-7)', async () => {
+  // **签名校验只看头部** ✓（与产线同一事实 ✓）：完整 PNG 头 + 填充就是一份"合法签名的大图" ✓。
+  const sample = pngBytes();
+  const bigPng = new Uint8Array(9 * 1024 * 1024);
+  bigPng.set(sample);
+  const result = await collectAssets(
+    '<img src="a.png"><img src="b.png"><img src="c.png">',
+    [],
+    false,
+    async () => bigPng,
+  );
+  // **前两项吃掉 18MiB** ✓ ⇒⇒ 第三项装不进合计 25MiB ⇒⇒ 只拒这一处 ✓，文档照常收集 ✓。
+  expect(result.assets).toHaveLength(2);
+  expect(result.unavailable).toEqual([{source: 'c.png', reason: 'resource-budget-exceeded'}]);
+});
+
+it('the session set reuses verified bytes across prepares and reads only new references', async () => {
+  const reads: string[] = [];
+  const set = new ResourceSet(async (source) => {
+    reads.push(source);
+    return pngBytes();
+  });
+  const first = await set.prepare('<img src="a.png">');
+  expect(reads).toEqual(['a.png']);
+  // **markdown 编辑不淘汰字节** ✓：命中即复用 ✓，只有新引用才读 ✓（§2 组织修订 ✓）。
+  const second = await set.prepare('<img src="a.png"><img src="b.png">');
+  expect(reads).toEqual(['a.png', 'b.png']);
+  expect(second.assets.map((a) => a.source).sort()).toEqual(['a.png', 'b.png']);
+  expect(second.html).toContain(first.assets[0]!.data);
+  // **换绑 = 换集合** ✓（调用方按绑定键控 ✓）：新集合不带旧字节 ✓（M6-11 ✓）。
+  const fresh = new ResourceSet(async () => pngBytes());
+  expect((await fresh.prepare('<img src="a.png">')).assets).toHaveLength(1);
+  expect(reads).toEqual(['a.png', 'b.png']);
+});

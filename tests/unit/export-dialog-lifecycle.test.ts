@@ -22,6 +22,7 @@ vi.mock('../../src/core/platform/web/imageExport', async (importOriginal) => {
   return {...actual, generateImageWeb: vi.fn(actual.generateImageWeb)};
 });
 import {ExportModal} from '../../src/components/export/ExportModal';
+import {ResourceSet} from '../../src/core/export/resourceSet';
 import {diagnosticTrace} from '../../src/core/platform/web/diagnostics';
 import {webExportService} from '../../src/core/platform/web/exportService';
 import {createNewDocument} from '../../src/core/storage/storage';
@@ -77,6 +78,7 @@ it('does not leave export busy if the dialog unmounts before preparation asks fo
           onClose: () => {},
           document: doc,
           mathMode: 'svg',
+          resources: new ResourceSet(undefined),
         }),
       );
     });
@@ -133,7 +135,13 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
   );
   const render = (isOpen: boolean) =>
     root.render(
-      createElement(ExportModal, {isOpen, onClose: () => {}, document: doc, mathMode: 'svg'}),
+      createElement(ExportModal, {
+        isOpen,
+        onClose: () => {},
+        document: doc,
+        mathMode: 'svg',
+        resources: new ResourceSet(undefined),
+      }),
     );
   const button = (text: string) =>
     [...document.body.querySelectorAll<HTMLButtonElement>('#export-overlay button')].find((node) =>
@@ -231,7 +239,13 @@ async function openOn(doc: ReturnType<typeof createNewDocument>, target: string)
     document.body.querySelector<HTMLInputElement>('#export-overlay #export-docx-consent');
   await act(async () => {
     root.render(
-      createElement(ExportModal, {isOpen: true, onClose: () => {}, document: doc, mathMode: 'svg'}),
+      createElement(ExportModal, {
+        isOpen: true,
+        onClose: () => {},
+        document: doc,
+        mathMode: 'svg',
+        resources: new ResourceSet(undefined),
+      }),
     );
   });
   await act(async () => {

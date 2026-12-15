@@ -3,7 +3,8 @@ import {parseFragment, type DefaultTreeAdapterTypes} from 'parse5';
 import {visit} from 'unist-util-visit';
 import {parseMarkdownSyntax} from '../parse/markdown';
 import type {DocumentRecord, DocumentAsset} from '../model/document';
-import {decodeImage, collectAssets} from './documentAssets';
+import {decodeImage, assertNoUnresolvedResources} from './documentAssets';
+import {ResourceSet, type AssetOrganizer} from './resourceSet';
 import {documentSchema} from '../model/documentSchema';
 import {escapeHtml} from '../policy/htmlRules';
 function pathFor(asset: DocumentAsset): string {
@@ -111,7 +112,11 @@ export async function buildMarkdownBundle(
 /** Collect only source image references. Formula/diagram rendering never gates saving source. */
 export async function generateMarkdownBundle(
   input: DocumentRecord,
-  options: {allowRemoteAssets: boolean},
+  options: {
+    allowRemoteAssets: boolean;
+    /** **组织上下文** ✓（M6c ✓）：接受操作传 `freeze()` 的冻结形态 ✓；缺省用无状态组织 ✓。 */
+    assets?: AssetOrganizer;
+  },
 ): Promise<Blob> {
   const doc = documentSchema.parse(input),
     allowRemote = options.allowRemoteAssets,
@@ -142,10 +147,12 @@ export async function generateMarkdownBundle(
       for (const child of parseFragment(node.value).childNodes) if ('tagName' in child) scan(child);
     }
   });
-  const {assets} = await collectAssets(
+  // **打包只消费已组织的资源** ✓（§2 组织修订 ✓）：组织归上下文，判法仍在 collectAssets ✓。
+  const collected = await (options.assets ?? new ResourceSet(undefined)).organize(
     [...urls].map((url) => '<img src="' + escapeHtml(url) + '">').join(''),
-    doc.assets,
-    allowRemote,
+    {remote: allowRemote, docAssets: doc.assets ?? []},
   );
-  return buildMarkdownBundle(doc, assets);
+  // **打包对未解析的资源明确失败** ✓ ⇒⇒ 不产出缺图包 ✓（§6 ✓、§2 组织修订 ✓）。
+  assertNoUnresolvedResources(collected, 'Markdown打包');
+  return buildMarkdownBundle(doc, collected.assets);
 }

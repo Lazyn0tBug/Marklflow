@@ -11,8 +11,16 @@ import {
   SYNC_STATUS_TEXTS,
   SYNC_FAILURE_HINT,
   SYNC_FAILURE_RETRY,
+  RESOURCE_STATUS_TEXTS,
+  resourceReasonText,
 } from '../../application/messages';
 import type {SyncStatus} from '../../application/workspace/documentFileContext';
+
+/** 引用资源那一行的输入 ✓：与资产集 `latest` 的那一面同形 ✓（设计《本地资源支持》§9 ✓）。 */
+export interface StatusBarResources {
+  pending: string[];
+  unavailable: {source: string; reason: string}[];
+}
 
 interface StatusBarProps {
   charCount: number;
@@ -28,6 +36,12 @@ interface StatusBarProps {
    */
   syncStatus: SyncStatus;
   /**
+   * **引用资源维度** ✓（设计《本地资源支持》§9 ✓、M6-2 / M6-3 ✓）。
+   *
+   * **没有未解析的引用时那一行不显示** ✓ ⇒⇒ 与同步行同一形 ✓ ⇒⇒ 计数是快照的派生量 ✓。
+   */
+  resources?: StatusBarResources | undefined;
+  /**
    * **重试入口** ✓（设计 §8.6 ✓）。
    *
    * **失败是常驻状态** ✓ ⇒⇒ **给重试入口** ✓ ⇒⇒ 用户不必关掉页面重来 ✓。
@@ -41,6 +55,15 @@ interface StatusBarProps {
   onOpenLogs?: (() => void) | undefined;
 }
 
+/** **哪一处、为什么** ✓（§9 提示文案 ✓）：悬停给逐条明细 ✓，最多列八条 ✓。 */
+function resourceDetail(resources: StatusBarResources): string {
+  const lines = [
+    ...resources.pending.map((source) => source + '：' + RESOURCE_STATUS_TEXTS.pendingHint),
+    ...resources.unavailable.map((item) => item.source + '：' + resourceReasonText(item.reason)),
+  ];
+  return lines.length > 8 ? lines.slice(0, 8).join('\n') + '\n…' : lines.join('\n');
+}
+
 export const StatusBar: React.FC<StatusBarProps> = ({
   charCount,
   wordCount,
@@ -49,6 +72,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   revision,
   isDirty,
   syncStatus,
+  resources,
   onRetrySync,
   onOpenLogs,
 }) => {
@@ -86,6 +110,22 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             )}
           </div>
         </div>
+        {resources && (resources.pending.length > 0 || resources.unavailable.length > 0) ? (
+          /* **引用资源那一行** ✓ ⇒⇒ 与同步行同一形：常驻状态 ✓、不是一条通知 ✓（§9 ✓、M6-2 / M6-3 ✓）。 */
+          <div className="flex items-center gap-1.5" title={resourceDetail(resources)}>
+            {resources.pending.length > 0 ? (
+              <span className="text-amber-400">
+                ● 有 {resources.pending.length} {RESOURCE_STATUS_TEXTS.pending}
+              </span>
+            ) : null}
+            {resources.unavailable.length > 0 ? (
+              <span className="text-red-400 flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3" />
+                有 {resources.unavailable.length} {RESOURCE_STATUS_TEXTS.unavailable}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         {syncStatus !== 'none' && (
           <div className="flex items-center gap-1">
             {syncStatus === 'synced' ? (

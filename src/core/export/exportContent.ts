@@ -3,13 +3,19 @@ import {documentSchema} from '../model/documentSchema';
 import {exportHtmlSchema, type ExportHtmlArtifact} from '../model/exportHtml';
 import {renderDocument, assertArtifact} from '../render/documentRenderer';
 import {DOCUMENT_CSS, documentStyle} from '../render/documentPresentation';
-import {sha256Hex} from '../platform/crypto';
-import {collectAssets, assertSelfContainedCss} from './documentAssets';
+import {enginePorts} from './enginePorts';
+import {assertSelfContainedCss, assertNoUnresolvedResources} from './documentAssets';
+import {ResourceSet, type AssetOrganizer} from './resourceSet';
 import {documentTitle, readFrontMatter} from '../parse/frontMatter';
 /** One accepted source snapshot becomes one owned HTML artifact; no source attachments leak out. */
 export async function prepareExportContent(
   input: DocumentRecord,
-  options: {mathMode?: 'mathml' | 'svg'; allowRemoteAssets?: boolean} = {},
+  options: {
+    mathMode?: 'mathml' | 'svg';
+    allowRemoteAssets?: boolean;
+    /** **组织上下文** ✓（M6c ✓）：接受操作传 `freeze()` 的冻结形态 ✓；缺省用无状态组织（无本地、不落缓存 ✓）。 */
+    assets?: AssetOrganizer;
+  } = {},
 ): Promise<ExportHtmlArtifact> {
   const doc = documentSchema.parse(input),
     mode = options.mathMode ?? doc.options.mathMode,
@@ -20,10 +26,17 @@ export async function prepareExportContent(
     retainMathML: true,
   });
   assertArtifact(rendered);
-  const collected = await collectAssets(rendered.html, doc.assets, remote);
+  // **导出只消费已组织的资源** ✓（§2 组织修订 ✓）：不自持读取 ✓ ⇒⇒ 不存在第二条导出路径 ✓。
+  const collected = await (options.assets ?? new ResourceSet(undefined)).organize(rendered.html, {
+    remote,
+    docAssets: doc.assets ?? [],
+  });
+  // **导出对未解析的资源明确失败** ✓ ⇒⇒ 不产出缺图文件 ✓（§6 ✓、§2 组织修订 ✓）。
+  assertNoUnresolvedResources(collected, 'HTML导出');
   const encode = (text: string) => new TextEncoder().encode(text);
   if (encode(collected.html).byteLength + encode(DOCUMENT_CSS).byteLength > 50 * 1024 * 1024)
     throw new Error('HTML导出内容超过50MB限制');
+  const sha256Hex = enginePorts().sha256Hex;
   const mdHash = await sha256Hex(encode(doc.markdown));
   // Advance this renderer contract when engine/policy behavior changes; never hash transient SVG IDs.
   const renderConfigVersion = await sha256Hex(

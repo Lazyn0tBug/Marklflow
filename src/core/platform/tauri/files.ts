@@ -194,6 +194,28 @@ export async function writeNativeSync(
 export async function readNativeTextByKey(key: string): Promise<string> {
   return invoke('read_native_text', {key}, (value) => z.string().parse(value));
 }
+/**
+ * **按相对引用读授权目录里的资源** ✓（设计《本地资源支持》§5 ✓）。
+ *
+ * **基准目录从绑定派生** ✓：`key` 是绑定文档的授权 ✓ ⇒⇒ 目录授权随文件授权生灭 ✓
+ * ⇒⇒ 换绑即换基准 ✓。**引用原文逐字传入** ✓ ⇒⇒ 与资产键的规则同源 ✓（§1.1 ✓）。
+ * **剩余预算由调用方传入** ✓：128 项 / 25MiB 的合计预算在资产管线那一侧 ✓
+ * ⇒⇒ 原生侧按 `min(剩余, 单次上限)` 截断 ✓（M6-7 ✓）。
+ *
+ * **字节走二进制载荷** ✓ ⇒⇒ 不把 10MiB 的图编码成 JSON 数字数组 ✓。
+ * 失败按稳定码抛 `FileFailure` ✓：越界 / 链接拒绝 / 能力缺席 / 超限 / 不是文件 / 目标不在了。
+ */
+export async function readNativeResource(
+  key: string,
+  reference: string,
+  maxBytes?: number,
+): Promise<Uint8Array> {
+  return invoke('read_native_resource', {key, reference, maxBytes}, (value) => {
+    if (value instanceof ArrayBuffer) return new Uint8Array(value);
+    if (value instanceof Uint8Array) return value;
+    throw new Error('read_native_resource 返回了非二进制载荷');
+  });
+}
 export interface NativeSaveTarget extends ByteSaveTarget {
   /** 授权的 key ✓ —— 路径只在原生侧可见 ✓，前端只拿得到它 ✓。 */
   key: string;

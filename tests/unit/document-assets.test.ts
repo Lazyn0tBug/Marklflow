@@ -3,6 +3,8 @@ import {
   collectAssets,
   verifyAssets,
   assertSelfContainedCss,
+  base64Bytes,
+  bytesFromBase64,
 } from '../../src/core/export/documentAssets';
 import {
   createNewDocument,
@@ -21,9 +23,11 @@ it('keeps byte-identical embedded images with hashes', async () => {
 });
 it('does not silently fetch external assets without permission', async () => {
   const fetchSpy = vi.spyOn(globalThis, 'fetch');
-  await expect(collectAssets('<img src="https://example.com/private.png">')).rejects.toThrow(
-    '需允许联网',
-  );
+  // **远端被策略拒绝也是按引用收集** ✓（§6 ✓、§2 组织修订 ✓）：预览不因它整档失败 ✓，
+  // 需要它的导出由门禁明确失败 ✓。
+  const result = await collectAssets('<img src="https://example.com/private.png">');
+  expect(result.unavailable).toEqual([{source: 'https://example.com/private.png', reason: 'remote-not-allowed'}]);
+  expect(result.assets).toEqual([]);
   expect(fetchSpy).not.toHaveBeenCalled();
   fetchSpy.mockRestore();
 });
@@ -56,4 +60,13 @@ it('reads a repeated permitted resource only once and freezes verified bytes', a
   } finally {
     fetchSpy.mockRestore();
   }
+});
+
+it('P0-1 base64Bytes 与废弃的 unescape 技法数学等价（中英混合往返）', () => {
+  const text = '标题 Heading ✓ <svg xmlns="http://www.w3.org/2000/svg"/>';
+  // 旧技法（btoa(unescape(encodeURIComponent(...)))）与 TextEncoder 分块编码必须产出同一 base64 ✓。
+  const legacy = btoa(unescape(encodeURIComponent(text)));
+  expect(base64Bytes(new TextEncoder().encode(text))).toBe(legacy);
+  // 往返 ✓：解码回来逐字节一致 ✓。
+  expect(new TextDecoder().decode(bytesFromBase64(legacy))).toBe(text);
 });

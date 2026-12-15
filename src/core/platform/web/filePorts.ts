@@ -79,6 +79,20 @@ export async function webSameDirectory(_first: string, _second: string): Promise
 }
 
 /**
+ * Web 形态读不了授权目录里的资源 ✓ ⇒⇒ 抛 ✓（设计《本地资源支持》§5 ✓）。
+ *
+ * **浏览器没有目录授权** ✓ ⇒⇒ 基准目录无从谈起 ✓；**端口形状两端一样** ✓ ⇒⇒ 应用层不判平台 ✓。
+ * **它走不到** ✓ ⇒⇒ Web 形态没有绑定 ⇒⇒ 提供者先给出 `undefined` ⇒⇒ 相对引用记为待处理 ✓（M6-3 ✓）。
+ */
+export async function webReadResource(
+  _handle: string,
+  _reference: string,
+  _remainingBytes: number,
+): Promise<Uint8Array> {
+  throw new Error('浏览器没有目录授权，读不了本地资源');
+}
+
+/**
  * **Web 形态给工作区那一层的端口** ✓（设计 §6.5 ✓）。
  *
  * **只有磁盘那一半** ✓ ⇒⇒ 落草稿、问用户、回填那三个**平台给不了** ✓ ⇒⇒ 宿主自己给 ✓。
@@ -104,4 +118,6 @@ export const webDiskPorts: WebDiskPorts = {
   },
   // **浏览器没有目录可比** ✓ ⇒⇒ 答不了就抛 ✓（§6.2 ✓）。
   sameDirectory: webSameDirectory,
+  // **浏览器没有目录授权** ✓ ⇒⇒ 答不了就抛 ✓ ⇒⇒ 走不到这一步 ✓（M6-3 待处理那条路 ✓）。
+  readResource: webReadResource,
 };

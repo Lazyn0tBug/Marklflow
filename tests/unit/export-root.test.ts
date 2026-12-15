@@ -41,6 +41,7 @@ vi.mock('../../src/core/platform/tauri/exportService', () => ({
 vi.mock('../../src/core/platform/exportRoot', () => ({resolveExportRoot: state.resolve}));
 
 import {ExportModal} from '../../src/components/export/ExportModal';
+import {ResourceSet} from '../../src/core/export/resourceSet';
 import {createNewDocument} from '../../src/core/storage/storage';
 
 it('waits for the root to resolve and then uses the one the configuration chose', async () => {
@@ -69,6 +70,7 @@ it('waits for the root to resolve and then uses the one the configuration chose'
           onClose: () => {},
           document: doc,
           mathMode: 'svg',
+          resources: new ResourceSet(undefined),
         }),
       );
     });

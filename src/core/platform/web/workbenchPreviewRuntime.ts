@@ -9,10 +9,12 @@ import {
   validateRenderedPreview,
   type RenderedPreview,
 } from '../../../application/workspace/renderedPreview';
-import {renderDocument, assertArtifact} from '../../render/documentRenderer';
-import {paginateDocument} from '../../render/documentPaginator';
-import {applyDocumentAssets} from '../../export/documentAssets';
+import { renderDocument, assertArtifact, paginateDocument, ResourceSet } from '../../engine/index';
+
+
 import type {PreviewCacheKey} from '../../../application/tasks/previewIdentity';
+/** **按文档给会话资产集** ✓（§2 组织修订 ✓）：绑定在 ⇒⇒ 集合在 ✓；未绑定 ⇒⇒ 集合的读取端口为空 ⇒⇒ 相对引用记为待处理 ✓（M6-3 ✓）。 */
+export type ResourceSetProvider = (documentId: string) => ResourceSet | undefined;
 export interface PreviewView {
   documentId: string;
   kind: PreviewCacheKey['previewKind'];
@@ -73,7 +75,11 @@ export class WorkbenchPreviewRuntime {
   private listeners = new Set<() => void>();
   private taskId: string | undefined;
   view: PreviewView = {documentId: '', kind: 'preview.flow', state: 'pending'};
-  constructor(private readonly sessions: DocumentSessions) {}
+  constructor(
+    private readonly sessions: DocumentSessions,
+    /** **资产集提供者** ✓（设计《本地资源支持》§2 ✓）：预览侧唯一的接入缝 ✓；运行时不自持读取与计数 ✓。 */
+    private readonly resourceSets?: ResourceSetProvider,
+  ) {}
   /** **当前这一代引擎** ⇒⇒ 没在跑时为空 ⇒⇒ 只给诊断与单测看 ⇒⇒ */
   get worker(): MarkdownWorkerRuntime | undefined {
     return this.engine;
@@ -120,18 +126,25 @@ export class WorkbenchPreviewRuntime {
           const parse: unknown = JSON.parse(artifact.content),
             doc = claim.work.submission.document,
             kind = claim.work.submission.cacheKey.previewKind;
+          // **流式与 A4 都经资产集的 prepare** ✓（§2 组织修订 ✓）：运行时只消费产物 ✓，
+          // 读取与缓存归集合 ✓ ⇒⇒ 不存在第二条预览路径 ✓。未绑定 ⇒⇒ 未命中 ⇒⇒ 相对引用记为待处理 ✓（M6-3 ✓）。
+          const resources = this.resourceSets?.(doc.id);
           const result =
             kind === 'preview.a4'
-              ? await paginateDocument(doc, signal, {priority: claim.role})
+              ? await paginateDocument(doc, signal, {priority: claim.role}, resources)
               : await renderDocument(doc.markdown, doc.options.mathMode, signal, {
                   priority: claim.role,
                 });
           if ('diagnostics' in result) assertArtifact(result);
+          const html =
+            kind === 'preview.a4'
+              ? result.html
+              : (await (resources ?? new ResourceSet(undefined)).prepare(result.html, doc.assets))
+                  .html;
           const rendered = renderedPreviewSchema.parse({
             schemaVersion: 1,
             kind,
-            html:
-              kind === 'preview.flow' ? applyDocumentAssets(result.html, doc.assets) : result.html,
+            html,
             css: 'css' in result ? result.css : '',
             total: 'total' in result ? result.total : 0,
             parse,
