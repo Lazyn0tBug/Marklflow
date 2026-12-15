@@ -53,6 +53,12 @@ jobs:
         if: steps.install.outcome == 'success'
         run: bun run typecheck
 
+      # **引擎包独立档** ✓ ⇒ ⇒ 引擎作为 workspace 包离开应用编译图仍成立
+      # （engine 本位类型检查 + exports 入口的消费方解析冒烟 ⇒ ⇒ §6.1 批 B ✓）。
+      - name: Engine package standalone
+        if: steps.install.outcome == 'success'
+        run: bun run check:engine-package
+
       # **格式检查是这一档的一个节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓ ⇒ ⇒
       # 本地那一档（`bun run check`）里有它 ✓ ⇒ ⇒ CI 里也得有 ✓ ⇒ ⇒
       # 否则"本地整道跑"与"CI 整道跑"不是同一档 ✓ ⇒ ⇒ 漏掉的那一项谁都不查 ✓。

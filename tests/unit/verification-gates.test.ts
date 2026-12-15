@@ -62,6 +62,7 @@ it('keeps every step of the everyday tier in the tier the doc names', () => {
   // **日常档的节点清单** ✓ ⇒⇒ 文档里写的那几个一字不差 ✓ ⇒⇒ 文档与脚本不会各说各话 ✓。
   expect(steps(scripts['check'] ?? '')).toEqual([
     'typecheck',
+    'check:engine-package',
     'format:check',
     'lint',
     'test:unit',
@@ -122,7 +123,7 @@ it('runs the same everyday nodes in CI as the everyday tier runs locally', () =>
   // **本地整道跑 ≠ CI 整道跑** ⇒⇒ 两边漏的节点不一样 ⇒⇒ 谁都不查 ⇒⇒
   // 所以这里把两边的节点清单钉在一起 ✓（CI 少一个节点 ⇒⇒ 这条测试红 ⇒⇒ 补上）。
   const runs = workflowRuns();
-  for (const node of ['typecheck', 'format:check', 'lint', 'test:unit']) {
+  for (const node of ['typecheck', 'check:engine-package', 'format:check', 'lint', 'test:unit']) {
     expect(runs.some((command) => command.includes(`bun run ${node}`))).toBe(true);
   }
   // **build 由端到端那一步带** ✓（`test:e2e` = build && playwright test）✓ ⇒⇒

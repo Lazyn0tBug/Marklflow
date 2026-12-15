@@ -11,7 +11,8 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 - 桌面构建（`.github/workflows/tauri-build.yml`）同样只由 tag 触发：先跑同一套门禁（复用 ci.yml），再产出 macOS/Windows/Linux 三个平台的桌面包，按提交 SHA 上传，保存14天。
 - Ubuntu 24.04，Bun 1.4.2，15 分钟超时；同分支/PR 的旧运行由新运行取消。
 - `bun install --frozen-lockfile`，不更新锁文件。
-- **格式检查是这一档的一个节点** ✓ ⇒⇒ 它不是 lint 的子项 ✓ ⇒⇒ CI 与本地日常档跑的是同一串节点（typecheck → format:check → lint → 单元/契约测试 → 构建）✓ ⇒⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ CI 少一个节点 ⇒⇒ 那条测试就红 ✓。
+- **格式检查是这一档的一个节点** ✓ ⇒⇒ 它不是 lint 的子项 ✓ ⇒⇒ CI 与本地日常档跑的是同一串节点（typecheck → check:engine-package → format:check → lint → 单元/契约测试 → 构建）✓ ⇒⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ CI 少一个节点 ⇒⇒ 那条测试就红 ✓。
+- **引擎包独立档是这一档的一个节点** ✓（`check:engine-package` ✓）⇒⇒ 引擎作为 workspace 包**离开应用编译图仍然成立**：engine 本位类型检查（`engine/tsconfig.json`，不在四个应用 project 里 ✓）+ exports 全部入口的消费方解析冒烟与门面裸导入 ✓ ⇒⇒ 包化迁移（§6.1）不是"应用构建图里恰好能跑" ✓。
 - `bun run --bun lint`：类型检查（`tsc --noEmit`）+ 源码/旧位置机制/边界/原生隔离/命令准入/词表/色板/按钮/版本/CSS 知识/版面读数/空箭头/工作流文件十三道本地检查 + Oxlint；**不是 ESLint** ⇒⇒ 换工具要有意识地改这一行与本地脚本 ⇒⇒ 节点清单的**事实来源是 `tests/unit/verification-gates.test.ts`** ⇒⇒ 少一个节点就红 ⇒⇒⇒④
 - `bun run --bun build`：使用 Bun 运行现有 Vite 构建；类型检查失败后仍收集构建结果，但整体不会变绿。
 - 验证 dist/index.html、JavaScript 构建资产及清单/锁文件没有被改写。
