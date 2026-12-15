@@ -2079,6 +2079,7 @@ name = "markflow"
 version = "0.9.9"
 dependencies = [
  "image",
+ "libc",
  "serde",
  "serde_json",
  "sha2",

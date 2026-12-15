@@ -7,6 +7,7 @@
 
 mod access;
 mod io;
+mod resource;
 // **命令模块对 crate 根可见** ✓ ⇒ ⇒ `generate_handler!` 要在**命令自己那一层**
 // **找到宏生成的隐藏符号** ✓ ⇒ ⇒ 那条路径不能藏在门面后面 ✓ ⇒⇒
 // ⇒ ⇒ **这两个模块是 crate 可见的** ✓ ⇒ ⇒ access 与 io 不需要 ✓ ⇒ ⇒ 它们仍是私有的 ✓。
@@ -22,6 +23,9 @@ pub use ipc::{grant_dropped, DroppedFiles};
 
 pub const READ_LIMIT: u64 = 50 * 1024 * 1024;
 pub const WRITE_LIMIT: usize = 100 * 1024 * 1024;
+/// **单次引用资源读取的上限** ✓：与资产管线"单项 10MiB"是同一个数 ✓
+/// （设计《本地资源支持》§5 的预算 ✓）⇒⇒ 契约里也有它 ✓ ⇒⇒ 测试盯住相等 ✓。
+pub const RESOURCE_READ_LIMIT: u64 = 10 * 1024 * 1024;
 
 /// **两端共用的那份契约** ✓（`docs/contracts/file-read.json` ✓）。
 #[cfg(test)]
@@ -54,6 +58,11 @@ mod tests {
             contract["limits"]["nativeWriteBytes"].as_u64(),
             Some(WRITE_LIMIT as u64),
             "the native write limit must match the shared contract"
+        );
+        assert_eq!(
+            contract["limits"]["resourceReadBytes"].as_u64(),
+            Some(RESOURCE_READ_LIMIT),
+            "the resource read limit must match the shared contract"
         );
     }
 }

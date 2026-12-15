@@ -59,6 +59,10 @@ pub enum WebCommand {
     /// 整条载荷都反序列化失败、被拒收丢弃（`record_web_event_for` 的解析那一步）——
     /// 页面侧的事件会连同命令名一起消失。
     PrintNativePdf,
+    /// **按相对引用读授权目录里的资源** ✓（设计《本地资源支持》§5 ✓）。
+    ///
+    /// **它在枚举里** ✓ ⇒⇒ 命令名有一处事实 ✓ ⇒⇒ 日志与页面回传的名字必然一致 ✓。
+    ReadNativeResource,
 }
 
 /// 命令枚举的日志名。
@@ -81,6 +85,7 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::ReleaseNativeFile => "release_native_file",
         WebCommand::OpenLogDirectory => "open_log_directory",
         WebCommand::PrintNativePdf => "print_native_pdf",
+        WebCommand::ReadNativeResource => "read_native_resource",
         WebCommand::PageExport => "page_export",
     }
 }
@@ -94,7 +99,7 @@ mod tests {
         // 页面回传的命令名（serde 的 snake_case ✓）与日志里的命令名（`command_name` ✓）
         // 必须是**同一个字符串** ✓：不然跨侧配对就配不上 ✓，
         // 而配对不上时两侧各说各话 ✓，没人看得出来 ✓。
-        let cases: [(WebCommand, &str); 11] = [
+        let cases: [(WebCommand, &str); 12] = [
             (WebCommand::GetPlatformInfo, "get_platform_info"),
             (WebCommand::SelectNativeOpen, "select_native_open"),
             (WebCommand::SelectNativeSave, "select_native_save"),
@@ -112,6 +117,7 @@ mod tests {
             ),
             (WebCommand::ReleaseNativeFile, "release_native_file"),
             (WebCommand::PrintNativePdf, "print_native_pdf"),
+            (WebCommand::ReadNativeResource, "read_native_resource"),
         ];
         for (command, name) in cases {
             assert_eq!(command_name(command), name, "日志名与页面发的名字不一致");

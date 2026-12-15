@@ -17,10 +17,11 @@ use crate::source_guard;
 use super::access::status_of;
 use super::access::{FileAccess, SelectedFile, TargetStatus};
 use super::io::{commit_bytes, read_content, FILE_TOO_LARGE};
-use super::{READ_LIMIT, WRITE_LIMIT};
+use super::resource;
+use super::{READ_LIMIT, RESOURCE_READ_LIMIT, WRITE_LIMIT};
 
 /// 取调用方身份并按允许范围判定。拒绝时返回共享稳定拒绝码。
-/// 十个受保护入口都在任何文件、对话框或授权撤销的副作用之前调用它。
+/// 所有受保护入口都在任何文件、对话框或授权撤销的副作用之前调用它。
 /// 判定结果留痕：守卫决策是安全事件，任何构建都该可观测。
 fn ensure_allowed(command: &str, identity: &source_guard::Identity) -> Result<(), String> {
     match source_guard::check_source(identity, source_guard::ALLOWED_CALLERS) {
@@ -123,6 +124,7 @@ fn failure_with_limit(code: String, command: WebCommand) -> NativeFailure {
 fn limit_for(command: WebCommand) -> Option<u64> {
     match command {
         WebCommand::ReadNativeText => Some(READ_LIMIT),
+        WebCommand::ReadNativeResource => Some(RESOURCE_READ_LIMIT),
         WebCommand::WriteNativeBytes | WebCommand::WriteNativeSync => Some(WRITE_LIMIT as u64),
         _ => None,
     }
@@ -380,6 +382,55 @@ pub async fn read_native_text(
                         elapsed_ms = elapsed,
                     );
                     Ok(text)
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code,
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
+            }
+        },
+    )
+}
+/// **按相对引用读授权目录里的资源** ✓（设计《本地资源支持》§5 ✓）。
+///
+/// **基准目录从绑定派生** ✓：`key` 是绑定文档的授权 ✓ ⇒⇒ 目录授权随文件授权生灭 ✓
+/// ⇒⇒ 换绑即换基准 ✓（M6-11 ✓）。**引用原文逐字传入** ✓ ⇒⇒ 与资产键的规则同源 ✓。
+/// **剩余预算由调用方传入** ✓：128 项 / 25MiB 的合计在调用方 ✓ ⇒⇒ 这里只按
+/// `min(剩余预算, 本命令上限)` 截断 ✓（M6-7 ✓）。
+///
+/// **字节走二进制载荷** ✓ ⇒⇒ 不把 10MiB 的图编码成 JSON 数字数组 ✓。
+#[tauri::command]
+pub async fn read_native_resource(
+    webview: tauri::Webview,
+    call_id: Option<String>,
+    access: tauri::State<'_, FileAccess>,
+    key: String,
+    reference: String,
+    max_bytes: Option<u64>,
+) -> Result<tauri::ipc::Response, NativeFailure> {
+    in_command_span(
+        WebCommand::ReadNativeResource,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = resource::read(&access, &key, &reference, max_bytes);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(bytes) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        bytes = bytes.len(),
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(tauri::ipc::Response::new(bytes))
                 }
                 Err(code) => {
                     tracing::warn!(
@@ -749,6 +800,15 @@ mod tests {
                     });
                 assert_eq!(result.unwrap_err().code, source_guard::SOURCE_DENIED);
                 assert!(!invoked);
+                // **新命令同一标准** ✓（M6-9 ✓）：守卫拒绝 ⇒⇒ 命令体不执行 ⇒⇒ 记录在同一份捕获里 ✓。
+                let mut resource_invoked = false;
+                let resource =
+                    with_command_identity(WebCommand::ReadNativeResource, &identity, id, |_, _| {
+                        resource_invoked = true;
+                        Ok(())
+                    });
+                assert_eq!(resource.unwrap_err().code, source_guard::SOURCE_DENIED);
+                assert!(!resource_invoked);
             }
         }
     }
@@ -790,6 +850,19 @@ mod tests {
                 )
                 .unwrap();
             }
+            // **新命令的运行期取证在同一份捕获里** ✓（M6-9 ✓）：命令名由枚举统一给出 ✓，
+            // 记录进入同一份日志夹具 ⇒⇒ 与既有命令同一标准 ✓。
+            with_command_identity(
+                WebCommand::ReadNativeResource,
+                &source_guard::MAIN_WINDOW,
+                Some("valid-call_1"),
+                |_, name| {
+                    assert_eq!(name, "read_native_resource", "命令名由枚举统一给出");
+                    tracing::info!(event = "operation_result", result = "ok");
+                    Ok(())
+                },
+            )
+            .unwrap();
         });
         let output = String::from_utf8(captured.lock().unwrap().clone()).unwrap();
         assert!(output.contains("valid-call_1"));
@@ -805,10 +878,12 @@ mod tests {
                     && record["fields"]["result"] == "ok"
             })
             .collect();
-        assert_eq!(results.len(), 3);
+        assert_eq!(results.len(), 4);
         assert_eq!(results[0]["span"]["call_id"], "valid-call_1");
         assert_eq!(results[1]["span"]["call_id"], "");
         assert_eq!(results[2]["span"]["call_id"], "");
+        // **新命令那条** ✓（M6-9 ✓）：同一份夹具、同一个 call_id 规则 ✓。
+        assert_eq!(results[3]["span"]["call_id"], "valid-call_1");
     }
 
     #[test]

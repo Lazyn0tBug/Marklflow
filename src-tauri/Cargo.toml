@@ -25,7 +25,13 @@ pdf-probe = []
 [target.'cfg(windows)'.dependencies]
 
 webview2-com = "=0.39.1"
-windows = "=0.62.2"
+# Win32_Storage_FileSystem / Win32_Foundation：引用资源读取要用
+# GetFinalPathNameByHandleW 从已打开的句柄取最终名字（设计《本地资源支持》§5）。
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+# macOS：F_GETPATH 问 vnode 的最终名字（与 Windows / Linux 同一语义，机制不同）。
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
 
 [lib]
 name = "markflow_lib"

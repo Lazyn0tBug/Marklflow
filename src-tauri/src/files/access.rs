@@ -32,7 +32,10 @@ fn canonical_name(path: &Path) -> PathBuf {
 }
 
 /// **一个路径所在的目录** ✓：规范化它 ✓ ⇒ ⇒ 两边都规范化过 ⇒ ⇒ 比的是同一个目录 ✓。
-fn directory_of(path: &Path) -> PathBuf {
+///
+/// 引用资源读取也拿它做**基准目录** ✓（设计《本地资源支持》§5 ✓）：
+/// 目录授权从文件授权派生 ✓ ⇒⇒ 随文件授权生灭 ✓。
+pub(super) fn directory_of(path: &Path) -> PathBuf {
     match path.parent() {
         Some(parent) => std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf()),
         None => PathBuf::new(),

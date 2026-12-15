@@ -132,6 +132,7 @@ pub fn run() {
             files::ipc::select_native_open,
             files::ipc::select_native_save,
             files::ipc::read_native_text,
+            files::ipc::read_native_resource,
             files::pdf::print_native_pdf,
             image_encode::encode_avif,
             files::ipc::write_native_bytes,
