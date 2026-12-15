@@ -19,6 +19,7 @@
     "tests/types/strict-contracts.ts",
     "scripts/measure-architecture-baseline.ts",
     "scripts/pdf-probe-sample.ts",
+    "scripts/check-engine-package.ts",
     "src/types/**/*.d.ts",
     "tests/fixtures/architecture/worker-probe-client.ts",
     "tests/fixtures/architecture/markdown-worker-probe-client.ts",

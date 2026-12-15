@@ -1,5 +1,6 @@
 import {fileTypeFromBuffer} from 'file-type';
 import type {DocumentAsset} from '../model/document';
+import {isResourceReadReason, type ResourceReadReason} from '../model/diagnosticCodes';
 import {assetSchema} from '../model/documentSchema';
 import {safeUrl} from '../policy/htmlRules';
 import {sanitizeDocumentHtml} from '../render/htmlPolicy';
@@ -127,8 +128,9 @@ export function inlineSvgDataUri(bytes: Uint8Array): string | undefined {
 }
 type ReadOutcome =
   | {kind: 'asset'; mime: string; data: string; size: number}
-  /** **失败统一带稳定码** ✓ ⇒⇒ 调用方只认 `unavailable` 一种失败形态 ✓（§2 组织修订 ✓）。 */
-  | {kind: 'unavailable'; reason: string};
+  /** **失败统一带稳定码** ✓ ⇒⇒ 调用方只认 `unavailable` 一种失败形态 ✓（§2 组织修订 ✓）；
+   * 码钉在引擎码表上 ✓ ⇒⇒ 字面量漂移 = 编译红 ✓（[diagnosticCodes](../model/diagnosticCodes.ts) ✓）。 */
+  | {kind: 'unavailable'; reason: ResourceReadReason};
 /**
  * **"MIME 声明 vs 实际字节"的通用判法** ✓（§7.2 ✓）：位图用签名 ✓、SVG 用文本 + 净化 ✓、
  * 其余不读 ✓。本地读取没有声明的 MIME（只有字节 ✓）⇒⇒ 签名与文本形态就是事实 ✓；
@@ -223,7 +225,7 @@ async function readRemoteAsset(url: URL, allowRemote: boolean): Promise<ReadOutc
 /** **一处引用读不到** ✓：`source` 是引用原文 ✓，`reason` 是稳定码 ✓ ⇒⇒ 状态区据此给文案与计数 ✓（M6-2 ✓）。 */
 export interface UnavailableAsset {
   source: string;
-  reason: string;
+  reason: ResourceReadReason;
 }
 export async function collectAssets(
   html: string,
@@ -322,9 +324,12 @@ export async function collectAssets(
         } catch (error) {
           // **失败语义结构化** ✓：读端口的错误带稳定码就带走 ✓（应用层 `FileFailure` 有 `code` ✓）
           // ⇒⇒ 引擎不认识应用的那个类 ✓、不知道文案词表 ✓（引擎抽取方案 §2 ✓）。
+          // **码过引擎码表的谓词** ✓：资源通道的词汇是引擎 14 码 ✓ ⇒⇒ 表外码显式收口到
+          // `resource-read-failed`（不装作它在词表里 ✓，[diagnosticCodes](../model/diagnosticCodes.ts) ✓）。
+          const code = stableErrorCode(error);
           outcome = {
             kind: 'unavailable',
-            reason: stableErrorCode(error) ?? 'resource-read-failed',
+            reason: isResourceReadReason(code) ? code : 'resource-read-failed',
           };
         }
         if (outcome.kind === 'unavailable') {

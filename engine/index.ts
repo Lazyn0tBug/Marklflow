@@ -61,5 +61,17 @@ export {withDeadline, waitForLayout} from './src/export/documentPrint';
 // ---- 产物检查（诊断的引擎侧形状） ----
 export {inspectDocx, groupDocxIssues, type OutputIssue} from './src/export/outputCapabilities';
 
+// ---- 诊断码表（机器码的归属与版本化 ✓，§3.1 第 3 件 ✓）----
+// **宿主只译码不读引擎内部** ✓；本表增删改 = 行为变更 = `ENGINE_VERSION` 升版 ✓。
+export {
+  ENGINE_DIAGNOSTIC_CODES,
+  RESOURCE_READ_REASONS,
+  type EngineDiagnosticCode,
+  type ResourceReadReason,
+  type ImageCaptureCode,
+  type ImageEncodeCode,
+  type ImageAssemblyCode,
+} from './src/model/diagnosticCodes';
+
 // ---- 宿主 API 探测的统一包装 ----
 export {apiObject, apiMethod, apiPromise} from './src/render/externalApi';

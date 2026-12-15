@@ -18,6 +18,7 @@ import type {SyncFeedbackKind} from './workspace/syncFeedback';
 import type {CloseTabReason} from './workspace/closeTab';
 import {formatBytes} from '@marklflow/engine/src/model/limits';
 import type {ExportFormat} from '@marklflow/engine/src/model/exportFormats';
+import type {ResourceReadReason} from '@marklflow/engine/src/model/diagnosticCodes';
 export {formatBytes};
 
 /**
@@ -151,8 +152,10 @@ export const RESOURCE_STATUS_TEXTS: {pending: string; pendingHint: string; unava
 /**
  * 稳定码 → 用户文案 ✓：**认不出的码给通用的一句** ✓ ⇒⇒ 不猜它意味着什么 ✓
  * （与 `fileFailureMessage` 同一款式 ✓）。
+ * **码表在引擎** ✓（§3.1 第 3 件 ✓）：`Record<ResourceReadReason, string>` 钉完备 ⇒⇒
+ * 引擎加码而这里没翻译 = 编译红 ✓（翻译留在应用 ✓，归属已归位 ✓）。
  */
-const RESOURCE_REASON_TEXTS: Record<string, string> = {
+export const RESOURCE_REASON_TEXTS: Record<ResourceReadReason, string> = {
   'resource-out-of-bounds': '引用越出了授权目录',
   'resource-link-rejected': '路径里有链接（符号链接或重解析点）',
   'resource-read-unavailable': '此平台不启用本地资源读取',
@@ -169,7 +172,8 @@ const RESOURCE_REASON_TEXTS: Record<string, string> = {
   'resource-read-failed': '读取失败',
 };
 export function resourceReasonText(code: string): string {
-  return RESOURCE_REASON_TEXTS[code] ?? '资源不可用';
+  // 入参保持 string ✓：陈旧产物可能带已退役的码 ⇒⇒ 认不出给通用的一句 ✓（不猜 ✓）。
+  return RESOURCE_REASON_TEXTS[code as ResourceReadReason] ?? '资源不可用';
 }
 
 /**

@@ -56,7 +56,7 @@
 
 1. **统一入口与事务边界**：`freeze()` 即**事务开始**——产物从冻结输入确定性产出。应用只知道"何时开始"（接受操作那一刻），引擎知道"如何冻结"（拷缓存 + 锚定在途，M6c 已实现）。编排（busy、确认流、回执分类）留在应用。
 2. **产物契约清单**：每种产物一份（输入、不变量 `INV-ART-*`、确定性来源）。引擎有自己的**版本身份**（`renderConfigVersion` 是雏形），行为变更即升版，宿主可 pin。
-3. **诊断码表归引擎**：现在四套（render diagnostics、`OutputIssue`、pending/unavailable 14 码、image capture 码）。分层不变——应用只翻译（`RESOURCE_REASON_TEXTS` 是对的形态）——但**码表的归属与版本化**是引擎契约：宿主不读引擎内部也能渲染错误状态。
+3. **诊断码表归引擎**：现在四套（render diagnostics、`OutputIssue`、pending/unavailable 14 码、image capture 码）。分层不变——应用只翻译（`RESOURCE_REASON_TEXTS` 是对的形态）——但**码表的归属与版本化**是引擎契约：宿主不读引擎内部也能渲染错误状态。**已完成（2026-12-16 ✓）**：机器码两族归位——资源 14 码 + 图片三族 8 码入 `engine/src/model/diagnosticCodes.ts`（`EngineDiagnosticCode` 总表随 `ENGINE_VERSION` 版本化 ✓、门面导出 ✓、产码点类型钉联合 ✓、读端口错误码过谓词、表外码显式收口到 `resource-read-failed` ✓）；应用 `RESOURCE_REASON_TEXTS` 改 `Record<ResourceReadReason, string>` ⇒⇒ 漏翻译编译红 ✓（翻译仍留应用 ✓）；render 诊断与 `OutputIssue` 的身份是 `nodeId + message`（人话即契约 ✓），作为族登记在码表模块头、不强行编号 ✓。
 4. **能力 × 宿主端口矩阵**（R4 实测修订 ✓）：parse 零端口；render 要 dom + 调度；**渲染的导出档还要 MathJax 接口与 SVG 测宽**（语料实测：math/diagrams 样本 jsdom 供不动 ⇒⇒ 导出对拍归真宿主 e2e ✓）；资产组织要 dom + remoteFetch；**Markdown 打包要 sha256 + 结构化 dom 端口**（html 走访 ✓）——但**无需任何 DOM 全局**（parse5 第二实现已证 ✓，R4 验收 ⑤ ✓；worker / CLI / 将来 Rust 化 ✓）。矩阵是部分嵌入与替换实现路线图的依据（§4）。
 5. **会话资产集进公开面**：`ResourceSet`（`organize` / `freeze`）是引擎的事务接口；`enginePublicModules` 白名单特批已随 R4 门面落地移除（`check-module-boundaries` 的门面断言接管 ✓）。
 6. **格式注册表**：引擎声明"能产什么、各要什么"（mathMode 约束、是否需捕获）；交付要求（纸张、mime、建议名）由产物元数据携带（`presentation.page.size` 是雏形）。
