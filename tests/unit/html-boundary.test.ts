@@ -50,13 +50,15 @@ it('INV-HTML-1 lets only the listed URL shapes through', () => {
     '//evil.test/x',
     'blob:https://x.test/id',
     'data:image/png;base64,AAA',
+    'data:image/svg+xml;base64,AAA',
   ])
     expect(safeUrl(value)).toBe(false);
   // **图片才放行那两种自带字节的** ⇒⇒ 非图片不放 ⇒⇒⇒④
   expect(safeUrl('data:image/png;base64,AAA', true)).toBe(true);
   expect(safeUrl('blob:https://x.test/id', true)).toBe(true);
-  // **SVG 自带脚本** ⇒⇒ 不在放行名单里 ⇒⇒⇒④
-  expect(safeUrl('data:image/svg+xml;base64,AAA', true)).toBe(false);
+  // **内联后的 SVG 过得了净化器** ✓（设计《本地资源支持》§7.3、M6-15 ✓）：
+  // 安全依据是**读后净化**（§7.2 ✓），不是 URI 形态 ⇒⇒ 不放行 ⇒⇒ "读到了但渲染不出来" ✓。
+  expect(safeUrl('data:image/svg+xml;base64,AAA', true)).toBe(true);
   // **图片也不放行 mailto** ⇒⇒⇒④
   expect(safeUrl('mailto:a@b.test', true)).toBe(false);
 });

@@ -12,6 +12,7 @@
   "include": [
     "tests/unit/**/*.ts",
     "tests/e2e/**/*.ts",
+    "tests/setup/**/*.ts",
     "tests/types/strict-contracts.ts",
     "scripts/measure-architecture-baseline.ts",
     "scripts/pdf-probe-sample.ts",

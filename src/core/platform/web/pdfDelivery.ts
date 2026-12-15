@@ -1,4 +1,4 @@
-import {withDeadline, waitForLayout} from '../../export/documentPrint';
+import { withDeadline, waitForLayout } from '../../engine/index';
 import type {PdfDeliveryReceipt} from '../../../application/exports/exportService';
 import type {ExportFile} from '../../../application/exports/exportFile';
 import {paperCssSize, type PaperSize} from '../../model/paperSizes';

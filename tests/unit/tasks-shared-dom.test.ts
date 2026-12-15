@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {it, expect} from 'vitest';
-import {SharedDom} from '../../src/application/tasks/sharedDom';
+import {SharedDom} from '../../src/core/render/domScheduling';
 import {FakeClock} from './task-fixtures';
 const flush = async () => {
   for (let i = 0; i < 40; i++) await Promise.resolve();

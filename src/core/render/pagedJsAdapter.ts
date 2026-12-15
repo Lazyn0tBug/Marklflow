@@ -1,6 +1,6 @@
 /** Validated boundary for bundled Paged.js 0.4.3; pending layout cannot be forcibly cancelled. */
-import type {ExecutionResources} from '../../application/tasks/contracts';
-import {apiObject, apiMethod, apiPromise} from '../platform/externalApi';
+import type {ExecutionResources} from './domScheduling';
+import {apiObject, apiMethod, apiPromise} from './externalApi';
 import {withDeadline} from '../export/documentPrint';
 export interface PagedAdapter {
   beforeParsed(callback: () => void): void;

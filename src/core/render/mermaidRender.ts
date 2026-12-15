@@ -1,5 +1,6 @@
 import mermaid from 'mermaid';
-import {sharedDom, type DomScheduling} from '../platform/web/sharedDom';
+import type {DomScheduling} from './domScheduling';
+import {enginePorts} from '@/src/core/export/enginePorts';
 import {escapeHtml, sanitizeDocumentHtml} from './htmlPolicy';
 let nextId = 0;
 function initMermaid(_isDark = false) {
@@ -17,7 +18,7 @@ export function renderMermaidDiagram(
   _isDark = false,
   options: DomScheduling = {},
 ): Promise<string> {
-  return sharedDom.step(
+  return enginePorts().scheduler.step(
     options.priority ?? 'foreground',
     'engine',
     options.signal ?? new AbortController().signal,

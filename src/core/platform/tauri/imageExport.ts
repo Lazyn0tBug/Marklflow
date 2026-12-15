@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import type {ExportHtmlArtifact} from '../../model/exportHtml';
 import {ImageAssemblyError, ImageEncodeError} from '../../model/exportErrors';
-import {generateImages} from '../../export/imageCapture';
+import { generateImages } from '../../engine/index';
 import {
   imagePageName,
   type ImageCodec,

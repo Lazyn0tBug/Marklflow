@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest';
-import {CleanupList} from '../../src/application/tasks/cleanup';
+import {CleanupList} from '../../src/core/render/domScheduling';
 import {createPagedAdapter, loadPagedAdapter} from '../../src/core/render/pagedJsAdapter';
 function runtime() {
   const chunkerDestroy = vi.fn(),

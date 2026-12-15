@@ -4,15 +4,15 @@ import {
   type PdfDeliveryReceipt,
 } from '../../../application/exports/exportService';
 import type {ExportFile} from '../../../application/exports/exportFile';
-import {inspectDocx} from '../../export/outputCapabilities';
-import {prepareExportContent} from '../../export/exportContent';
-import {encodeEditableSource} from '../../export/sourceAttachment';
-import {generatePdfHtml} from '../../export/pdfExporter';
+import { inspectDocx, prepareExportContent, encodeEditableSource, generatePdfHtml, countPages as countPagesFromCapture, generateMarkdownBundle, generateExportHtml, exportDocumentToDocx } from '../../engine/index';
+
+
+
 import {generateImageNative} from './imageExport';
-import {countPages as countPagesFromCapture} from '../../export/imageCapture';
-import {generateMarkdownBundle} from '../../export/markdownBundle';
-import {generateExportHtml} from '../../export/htmlExporter';
-import {exportDocumentToDocx} from '../../export/docxExporter';
+
+
+
+
 import {selectNativeSave, printNativePdf} from './files';
 import type {PaperSize} from '../../model/paperSizes';
 

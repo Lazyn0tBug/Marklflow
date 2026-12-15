@@ -1,8 +1,8 @@
 import React, {useCallback, useRef} from 'react';
 import type {ThemeSpec} from '../../core/model/document';
-import {documentStyle} from '../../core/render/documentPresentation';
+import { documentStyle, escapeHtml } from '@/src/core/engine';
 import type {PreviewView} from '../../core/platform/web/workbenchPreviewRuntime';
-import {escapeHtml} from '../../core/render/htmlPolicy';
+
 import type {PreviewReadings} from '../../application/layout/readings';
 import type {PreviewFact} from './previewRestoration';
 import {usePreviewPlacement} from './usePreviewPlacement';
