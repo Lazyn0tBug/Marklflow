@@ -86,6 +86,15 @@ it('does not leave export busy if the dialog unmounts before preparation asks fo
     await act(async () => {
       button('立即导出并保存').click();
     });
+    /**
+     * **点击到 `run` 接手之间隔着根解析** ✓ ⇒⇒ `handleExport` 先等 `rootPromise` ✓
+     * ⇒⇒ 那里面是一次**动态 import**（`readRuntimePrefs` ✓）⇒⇒ 整包并行时偶尔还没回来 ✓
+     * ⇒⇒ 于是 `run` 还没被调用 ⇒⇒ `busy` 仍是 false ⇒⇒ 这条前置断言偶发变红 ✓（实测过 ✓）。
+     * **不数微任务** ✓ ⇒⇒ 等 `busy` 真的变真（`settle` 的纪律 ✓）⇒⇒⇒④
+     */
+    await act(async () => {
+      await settle(() => webExportService.busy);
+    });
     expect(webExportService.busy, 'export trace:\n' + diagnosticTrace()).toBe(true);
     await act(async () => {
       root.unmount();
@@ -144,6 +153,11 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
     });
     await act(async () => {
       button('立即导出并保存').click();
+    });
+    // **导出必须真的开始了** ✓ ⇒⇒ 否则这条用例是**空跑通过**（没启动就没有"复活"可言 ✓）
+    // ⇒⇒ 与上一条同一个原因：点击到 `run` 接手之间隔着根解析 ⇒⇒⇒④
+    await act(async () => {
+      await settle(() => webExportService.busy);
     });
     await act(async () => {
       render(false);
