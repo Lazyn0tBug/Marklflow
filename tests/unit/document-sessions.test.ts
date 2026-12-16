@@ -193,7 +193,7 @@ describe('document sessions', () => {
     expect(
       checkModuleSource(
         'src/application/sessions/sample.ts',
-        "import type {DocumentRecord} from '@marklflow/engine/src/model/document'",
+        "import type {DocumentRecord} from '@marklflow/engine/model'",
       ),
     ).toEqual([]);
   });

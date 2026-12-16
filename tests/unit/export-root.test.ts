@@ -21,7 +21,7 @@ const state = vi.hoisted(() => ({
   })),
   resolve: vi.fn(),
 }));
-vi.mock('@marklflow/engine/src/export/exportContent', () => ({
+vi.mock('../../engine/src/export/exportContent', () => ({
   prepareExportContent: state.prepare,
 }));
 vi.mock('@/src/platform/web/exportService', () => ({
@@ -43,8 +43,7 @@ vi.mock('@/src/platform/tauri/exportService', () => ({
 vi.mock('@/src/platform/exportRoot', () => ({resolveExportRoot: state.resolve}));
 
 import {ExportModal} from '../../src/components/export/ExportModal';
-import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {ResourceSet, createNewDocument} from '@marklflow/engine';
 
 it('waits for the root to resolve and then uses the one the configuration chose', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

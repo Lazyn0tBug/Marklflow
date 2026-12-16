@@ -1,10 +1,6 @@
 import {afterEach, expect, it, vi} from 'vitest';
-import {
-  collectAssets,
-  verifyAssets,
-  decodeImage,
-  hashBytes,
-} from '@marklflow/engine/src/export/documentAssets';
+import {collectAssets, verifyAssets, decodeImage, hashBytes} from '@marklflow/engine';
+
 import fixtures from '../fixtures/image-signature/samples.json';
 const data = (mime: string, base64: string) => 'data:' + mime + ';base64,' + base64;
 afterEach(() => vi.restoreAllMocks());

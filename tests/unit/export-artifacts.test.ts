@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import contract from '../../docs/contracts/export-artifacts.json';
 import {exportFile} from '../../src/application/exports/exportFile';
-import {EXPORT_FORMATS, EXPORT_FORMAT_SPECS} from '@marklflow/engine/src/model/exportFormats';
+import {EXPORT_FORMATS, EXPORT_FORMAT_SPECS} from '@marklflow/engine/model';
+
 import {
   artifactGaps,
   pendingRequirements,

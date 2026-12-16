@@ -18,7 +18,7 @@ it('命令层可以引流程层、工作区、会话、容器、落盘器、导�
     '../notices',
     '../messageCategories',
     './ports',
-    '@marklflow/engine/src/model/document',
+    '@marklflow/engine/model',
   ])
     expect(checkModuleSource(commands, `import {x} from '${name}';`), name).toEqual([]);
 });

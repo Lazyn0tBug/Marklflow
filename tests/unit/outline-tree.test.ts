@@ -9,8 +9,8 @@ import {
   effectiveCollapsed,
   outlineRows,
   pruneOverrides,
-} from '@marklflow/engine/src/parse/outlineTree';
-import type {HeadingItem} from '@marklflow/engine/src/parse/markdown';
+} from '@marklflow/engine/parse';
+import type {HeadingItem} from '@marklflow/engine/parse';
 
 /** 稳定键里的分隔符，与实现一致。 */
 const SEP = '\u0000';

@@ -1,7 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {createWriteBackCommands} from '../../src/application/commands/writeBackCommands';
 import type {CommandResults} from '../../src/application/commands/ports';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import {createFlowEntry, type FlowDialogRequest} from '../../src/application/flows/flowEntry';
 import {createFlowRunner} from '../../src/application/flows/flowRunner';
 import {SAVE_AS_TEXTS, SYNC_FEEDBACK_TEXTS} from '../../src/application/messages';

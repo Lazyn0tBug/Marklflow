@@ -3,7 +3,7 @@ import {createCloseCommands} from '../../src/application/commands/closeCommands'
 import type {CommandResults} from '../../src/application/commands/ports';
 import {createFlowEntry, type FlowDialogRequest} from '../../src/application/flows/flowEntry';
 import {createFlowRunner} from '../../src/application/flows/flowRunner';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
 
 /**
  * **冻结源头那一步换成直通** ⇒⇒ 它有自己的单测（schema 校验）⇒⇒ 这里只看命令的先后 ⇒⇒

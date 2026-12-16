@@ -5,7 +5,8 @@ import {
   DocumentFileContexts,
   syncStatus,
 } from '../../src/application/workspace/documentFileContext';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine';
+
 import type {ImportFile} from '../../src/application/workspace/sourceImport';
 
 /**

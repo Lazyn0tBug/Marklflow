@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
-import {countLines, extractOutline} from '@marklflow/engine/src/parse/markdown';
+import {countLines, extractOutline} from '@marklflow/engine/parse';
+
 import {documentStats} from '../../src/presentation/workbench/useDocumentDerived';
 
 /**

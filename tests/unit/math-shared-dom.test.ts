@@ -1,8 +1,12 @@
 import {afterEach, it, expect, vi} from 'vitest';
-import {prepareMath} from '@marklflow/engine/src/render/mathRender';
-import {loadMathJaxAdapter} from '@marklflow/engine/src/render/mathJaxAdapter';
-import {renderDocument, uniqueSvgIds} from '@marklflow/engine/src/render/documentRenderer';
-import {parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
+import {
+  prepareMath,
+  loadMathJaxAdapter,
+  renderDocument,
+  uniqueSvgIds,
+  parseMarkdownDocument,
+} from '@marklflow/engine';
+
 const flush = async () => {
   for (let i = 0; i < 60; i++) await Promise.resolve();
 };

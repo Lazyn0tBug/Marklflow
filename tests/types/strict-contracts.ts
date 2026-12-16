@@ -1,6 +1,6 @@
 /** Compile-only negative contracts: weakening a strict option must make tsc fail. */
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
-import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
+import type {DocumentRecord, ExportHtmlArtifact} from '@marklflow/engine/model';
+import {documentSchema} from '@marklflow/engine/model';
 
 function indexedAccess(values: string[]): void {
   // @ts-expect-error: An unchecked index may be absent, even for a string array.
@@ -27,7 +27,6 @@ void implicitParameter;
 void requiredString;
 void schemaOutput;
 
-import type {ExportHtmlArtifact} from '@marklflow/engine/src/model/exportHtml';
 import type {ExportPorts} from '../../src/application/exports/exportService';
 function htmlOnlyFormats(doc: DocumentRecord, html: ExportHtmlArtifact, ports: ExportPorts): void {
   // @ts-expect-error: A source record is not a content format input.

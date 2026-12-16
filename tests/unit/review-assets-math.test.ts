@@ -1,10 +1,6 @@
 import {afterEach, expect, it, vi} from 'vitest';
-import {
-  collectAssets,
-  applyDocumentAssets,
-  verifyAssets,
-} from '@marklflow/engine/src/export/documentAssets';
-import {prepareMath} from '@marklflow/engine/src/render/mathRender';
+import {collectAssets, applyDocumentAssets, verifyAssets, prepareMath} from '@marklflow/engine';
+
 const data =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';
 afterEach(() => {

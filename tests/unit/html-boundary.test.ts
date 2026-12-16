@@ -1,11 +1,6 @@
 import {expect, it} from 'vitest';
-import {
-  safeUrl,
-  cleanStyle,
-  documentColor,
-  rewriteFragments,
-} from '@marklflow/engine/src/policy/htmlRules';
-import {sanitizeDocumentHtml} from '@marklflow/engine/src/render/htmlPolicy';
+import {safeUrl, cleanStyle, documentColor, rewriteFragments} from '@marklflow/engine/policy';
+import {sanitizeDocumentHtml} from '@marklflow/engine';
 
 /**
  * **外来 HTML 的边界规则** ✓ ⇒⇒

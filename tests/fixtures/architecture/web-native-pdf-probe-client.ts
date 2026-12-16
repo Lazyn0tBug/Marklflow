@@ -1,7 +1,8 @@
 import {ResourceSet} from '@marklflow/engine';
 import {sharedDom} from '@/src/platform/web/sharedDom';
 import {webExportService} from '@/src/platform/web/exportService';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine';
+
 import {sha256Hex} from '@/src/platform/crypto';
 import {pdfName, pdfSource, rowMarkers, paragraphMarkers} from './web-native-pdf-source';
 const output = document.querySelector<HTMLPreElement>('[data-state]')!;

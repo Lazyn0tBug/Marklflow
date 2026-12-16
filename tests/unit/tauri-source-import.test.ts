@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {createNativeSourceImport} from '@/src/platform/tauri/sourceImport';
 import type {NativeSelection} from '@/src/platform/tauri/files';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine';
 
 /**
  * 桌面端那一半 ✓：**读与释放都走授权** ✓ ⇒⇒ 路径不出原生侧 ✓。

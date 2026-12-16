@@ -7,7 +7,7 @@ import {
   readFormatVocabulary,
 } from '../../scripts/check-message-vocabulary';
 import {MESSAGE_CATEGORIES} from '../../src/application/messages';
-import {EXPORT_FORMATS} from '@marklflow/engine/src/model/exportFormats';
+import {EXPORT_FORMATS} from '@marklflow/engine/model';
 
 /**
  * 词表对齐的回归闸：两侧那一份封闭词表必须真的是同一份 ✓。

@@ -5,17 +5,17 @@ const state = vi.hoisted(() => ({
   prepare: vi.fn(),
   generateDocx: vi.fn(async () => new Blob(['docx'])),
 }));
-vi.mock('@marklflow/engine/src/export/exportContent', () => ({
+vi.mock('../../engine/src/export/exportContent', () => ({
   prepareExportContent: state.prepare,
 }));
 // **DOCX 的字节不归这条用例管** ⇒⇒ 真去生成要 DOM 与压缩器 ⇒⇒ jsdom 里不成 ⇒⇒ 打桩 ✓ ⇒⇒
-vi.mock('@marklflow/engine/src/export/docxExporter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@marklflow/engine/src/export/docxExporter')>();
+vi.mock('../../engine/src/export/docxExporter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@marklflow/engine')>();
   return {...actual, exportDocumentToDocx: state.generateDocx};
 });
 // **截图那一段打桩** ⇒⇒ 用例只管"失败有没有自己的码" ⇒⇒ 不去真截一次图 ⇒⇒⇒④
-vi.mock('@marklflow/engine/src/export/imageCapture', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@marklflow/engine/src/export/imageCapture')>();
+vi.mock('../../engine/src/export/imageCapture', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@marklflow/engine')>();
   return {...actual, generateImages: vi.fn(actual.generateImages)};
 });
 // **web 根的图片导出也打桩** ⇒⇒ 用例只管失败落到哪一层 ⇒⇒⇒④
@@ -24,13 +24,14 @@ vi.mock('@/src/platform/web/imageExport', async (importOriginal) => {
   return {...actual, generateImageWeb: vi.fn(actual.generateImageWeb)};
 });
 import {ExportModal} from '../../src/components/export/ExportModal';
-import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
+import {ResourceSet, createNewDocument, generateImages} from '@marklflow/engine';
+import {ImageCaptureError, ImageEncodeError} from '@marklflow/engine/model';
+
 import {diagnosticTrace} from '@/src/platform/web/diagnostics';
 import {webExportService} from '@/src/platform/web/exportService';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+
 import {noticeStore} from '../../src/application/notices';
-import {ImageCaptureError, ImageEncodeError} from '@marklflow/engine/src/model/exportErrors';
-import {generateImages} from '@marklflow/engine/src/export/imageCapture';
+
 import {generateImageWeb} from '@/src/platform/web/imageExport';
 import {htmlArtifact} from './export-fixtures';
 

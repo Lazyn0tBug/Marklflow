@@ -8,7 +8,8 @@ import {
 import type {CommandResults} from '../../src/application/commands/ports';
 import {createFlowEntry, type FlowDialogRequest} from '../../src/application/flows/flowEntry';
 import {createFlowRunner} from '../../src/application/flows/flowRunner';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import type {ImportFile, ImportResult} from '../../src/application/workspace/sourceImport';
 
 /**

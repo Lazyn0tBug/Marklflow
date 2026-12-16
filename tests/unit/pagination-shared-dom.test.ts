@@ -1,4 +1,5 @@
-import {paginatePreparedContent} from '@marklflow/engine/src/render/htmlPaginator';
+import {paginatePreparedContent, paginateDocument, createNewDocument} from '@marklflow/engine';
+
 import {htmlArtifact} from './export-fixtures';
 import corpus from '../fixtures/export-source/corpus.json';
 import {afterEach, beforeEach, it, expect, vi} from 'vitest';
@@ -39,12 +40,11 @@ vi.mock('pagedjs', () => ({
     }
   },
 }));
-vi.mock('@marklflow/engine/src/export/documentPrint', async () => {
-  const actual = await vi.importActual<object>('@marklflow/engine/src/export/documentPrint');
+vi.mock('../../engine/src/export/documentPrint', async () => {
+  const actual = await vi.importActual<object>('../../engine/src/export/documentPrint');
   return {...actual, waitForLayout: async () => {}};
 });
-import {paginateDocument} from '@marklflow/engine/src/render/documentPaginator';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+
 import {sharedDom} from '@/src/platform/web/sharedDom';
 const flush = async () => {
   for (let i = 0; i < 90; i++) await Promise.resolve();

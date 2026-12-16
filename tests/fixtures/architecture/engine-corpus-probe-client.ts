@@ -1,11 +1,15 @@
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
-import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
-import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
-import {bytesFromBase64} from '@marklflow/engine/src/export/documentAssets';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
-import {apiObject, apiPromise} from '@marklflow/engine/src/render/externalApi';
+import {
+  prepareExportContent,
+  ResourceSet,
+  bytesFromBase64,
+  createNewDocument,
+  apiObject,
+  apiPromise,
+} from '@marklflow/engine';
+
 import mathMd from '../engine-corpus/math.md?raw';
 import diagramsMd from '../engine-corpus/code-and-diagrams.md?raw';
 import authorHtmlMd from '../engine-corpus/author-html.md?raw';

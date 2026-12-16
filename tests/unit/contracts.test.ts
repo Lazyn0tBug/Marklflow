@@ -1,10 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import capabilities from '../../docs/contracts/html-capabilities.json';
-import {
-  createNewDocument,
-  encodeSourcePayload,
-  extractPayloadFromHtml,
-} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument, encodeSourcePayload, extractPayloadFromHtml} from '@marklflow/engine';
+
 describe('HTML contract baseline', () => {
   it('declares separate target formats and does not claim verified support', () => {
     const ids = capabilities.features.map((f) => f.id);

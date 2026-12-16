@@ -1,10 +1,12 @@
 import {it, expect} from 'vitest';
 import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
-import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
-import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {
+  parseMarkdownDocument,
+  prepareExportContent,
+  ResourceSet,
+  createNewDocument,
+} from '@marklflow/engine';
 
 /**
  * **引擎对拍语料** ✓（[引擎抽取方案](../../docs/design/engine-extraction-plan-2026-12-15.md) §4、R3 ✓；R4 扩到导出产物 ✓）。

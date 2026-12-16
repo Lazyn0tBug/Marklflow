@@ -2,13 +2,17 @@ import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
 import JSZip from 'jszip';
-import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
-import {generateExportHtml} from '@marklflow/engine/src/export/htmlExporter';
-import {generatePdfHtml} from '@marklflow/engine/src/export/pdfExporter';
-import {exportHtmlSchema} from '@marklflow/engine/src/model/exportHtml';
-import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
-import {apiObject, apiPromise} from '@marklflow/engine/src/render/externalApi';
+import {
+  exportDocumentToDocx,
+  generateExportHtml,
+  generatePdfHtml,
+  prepareExportContent,
+  createNewDocument,
+  apiObject,
+  apiPromise,
+} from '@marklflow/engine';
+import {exportHtmlSchema} from '@marklflow/engine/model';
+
 import {sharedDom} from '@/src/platform/web/sharedDom';
 import corpus from '../export-source/corpus.json';
 const output = document.querySelector('[data-state]');

@@ -1,9 +1,8 @@
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
-import {renderDocument, assertArtifact} from '@marklflow/engine/src/render/documentRenderer';
-import {mathExpressions} from '@marklflow/engine/src/parse/markdown';
-import {apiObject} from '@marklflow/engine/src/render/externalApi';
+import {renderDocument, assertArtifact, apiObject} from '@marklflow/engine';
+import {mathExpressions} from '@marklflow/engine/parse';
 
 /** Records the real MathJax 3.2.2 semantic serialization carried by the production artifact. */
 interface CorpusCase {

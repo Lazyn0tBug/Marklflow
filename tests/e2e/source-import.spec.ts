@@ -1,5 +1,6 @@
 import {test, expect, type Page} from './fixtures';
-import {DEFAULT_THEME, type DocumentRecord} from '@marklflow/engine/src/model/document';
+import {DEFAULT_THEME, type DocumentRecord} from '@marklflow/engine/model';
+
 const fixture = (id = 'p1-html'): DocumentRecord => ({
   schemaVersion: 1,
   id,

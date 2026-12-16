@@ -1,7 +1,8 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {WebDocumentRepository} from '@/src/platform/web/documentRepository';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
-import {inspectStoredCollection} from '@marklflow/engine/src/model/documentRepository';
+import {createNewDocument} from '@marklflow/engine';
+import {inspectStoredCollection} from '@marklflow/engine/model';
+
 beforeEach(() => {
   vi.stubGlobal('indexedDB', undefined);
   localStorage.clear();

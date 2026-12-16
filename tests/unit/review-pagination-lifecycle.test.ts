@@ -25,12 +25,12 @@ vi.mock('pagedjs', () => ({
     }
   },
 }));
-vi.mock('@marklflow/engine/src/export/documentPrint', async () => {
-  const actual = await vi.importActual<object>('@marklflow/engine/src/export/documentPrint');
+vi.mock('../../engine/src/export/documentPrint', async () => {
+  const actual = await vi.importActual<object>('../../engine/src/export/documentPrint');
   return {...actual, waitForLayout: async () => {}};
 });
-import {paginateDocument} from '@marklflow/engine/src/render/documentPaginator';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {paginateDocument, createNewDocument} from '@marklflow/engine';
+
 function job(index: number) {
   const value = state.jobs[index];
   if (!value) throw new Error('Expected pagination job ' + index);

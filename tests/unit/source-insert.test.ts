@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {insertAtSelection} from '@marklflow/engine/src/model/sourceInsert';
+import {insertAtSelection} from '@marklflow/engine/model';
 
 /**
  * **往源文里插一段** ✓ ⇒⇒

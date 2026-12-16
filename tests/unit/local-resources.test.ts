@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
-import {collectAssets, inlineSvgDataUri} from '@marklflow/engine/src/export/documentAssets';
-import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
+import {collectAssets, inlineSvgDataUri, ResourceSet} from '@marklflow/engine';
+
 import {FileFailure} from '@/src/platform/fileFailure';
 import fixtures from '../fixtures/image-signature/samples.json';
 

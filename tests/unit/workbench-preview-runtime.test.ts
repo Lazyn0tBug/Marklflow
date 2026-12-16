@@ -43,7 +43,7 @@ vi.mock('@/src/platform/web/markdownWorkerAdapter', () => ({
     }
   },
 }));
-vi.mock('@marklflow/engine/src/render/documentRenderer', () => ({
+vi.mock('../../engine/src/render/documentRenderer', () => ({
   renderDocument: vi.fn(async (source: string) => {
     state.renders.push(source);
     if (state.hold?.source === source) {
@@ -57,7 +57,7 @@ vi.mock('@marklflow/engine/src/render/documentRenderer', () => ({
   }),
   assertArtifact: () => {},
 }));
-vi.mock('@marklflow/engine/src/render/documentPaginator', () => ({
+vi.mock('../../engine/src/render/documentPaginator', () => ({
   paginateDocument: vi.fn(async (doc: DocumentRecord) => ({
     html: '<div class="pagedjs_pages">' + doc.markdown + '</div>',
     css: '.pagedjs_page{}',
@@ -69,7 +69,8 @@ import type {
   ExecutionIdentity,
   ExecutionResources,
 } from '../../src/application/tasks/contracts';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
 import {

@@ -9,10 +9,12 @@ import {
 } from '../../src/application/workspace/sourceImport';
 import {saveSource} from '../../src/application/workspace/sourceSave';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine';
+import {IMPORT_BYTE_LIMIT} from '@marklflow/engine/model';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import {readSourceFile} from '@/src/platform/web/sourceImport';
-import {IMPORT_BYTE_LIMIT} from '@marklflow/engine/src/model/limits';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+
 const file = (name: string, size = 1) => ({name, size});
 function setup() {
   const docs: DocumentRecord[] = [],

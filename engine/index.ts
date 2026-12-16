@@ -27,7 +27,7 @@ export {
 
 // ---- 渲染与分页 ----
 export {renderDocument, assertArtifact, uniqueSvgIds} from './src/render/documentRenderer';
-export {paginateDocument} from './src/render/documentPaginator';
+export {paginateDocument, type PaginatedDocument} from './src/render/documentPaginator';
 export {documentStyle, DOCUMENT_CSS} from './src/render/documentPresentation';
 export {pageCss} from './src/render/pagePresentation';
 export {escapeHtml, sanitizeDocumentHtml, documentColor} from './src/render/htmlPolicy';
@@ -60,13 +60,21 @@ export {
   collectAssets,
   inlineSvgDataUri,
   decodeImage,
+  assertSelfContainedCss,
+  applyDocumentAssets,
+  base64Bytes,
   bytesFromBase64,
+  dataUriFromBase64,
   hashBytes,
 } from './src/export/documentAssets';
 
 // ---- 产物（emit）：字节生产一族 ----
 export {prepareExportContent} from './src/export/exportContent';
-export {generateMarkdownBundle} from './src/export/markdownBundle';
+export {
+  generateMarkdownBundle,
+  bundleMarkdown,
+  buildMarkdownBundle,
+} from './src/export/markdownBundle';
 export {encodeEditableSource} from './src/export/sourceAttachment';
 export {editableHtmlSource} from './src/export/editableSource';
 export {generatePdfHtml} from './src/export/pdfExporter';
@@ -81,10 +89,16 @@ export {
   createNewDocument,
   createInitialDocument,
   extractPayloadFromHtml,
+  encodeSourcePayload,
 } from './src/storage/storage';
 
 // ---- 产物检查（诊断的引擎侧形状） ----
-export {inspectDocx, groupDocxIssues, type OutputIssue} from './src/export/outputCapabilities';
+export {
+  inspectDocx,
+  groupDocxIssues,
+  DOCX_FORMULA_IMAGE_MESSAGE,
+  type OutputIssue,
+} from './src/export/outputCapabilities';
 
 // ---- 格式注册表（§3.1 第 6 件 ✓）：引擎声明"能产什么、各要什么"（后缀/mime/捕获/数学约束 ✓）----
 export {

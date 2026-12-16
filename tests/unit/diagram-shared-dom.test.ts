@@ -4,9 +4,8 @@ const native = vi.hoisted(() => ({
   render: vi.fn<(id: string, code: string, host: Element) => Promise<{svg: string}>>(),
 }));
 vi.mock('mermaid', () => ({default: native}));
-import {renderMermaidDiagram} from '@marklflow/engine/src/render/mermaidRender';
-import {renderDotDiagram} from '@marklflow/engine/src/render/diagramRender';
-import {renderDocument} from '@marklflow/engine/src/render/documentRenderer';
+import {renderMermaidDiagram, renderDotDiagram, renderDocument} from '@marklflow/engine';
+
 import {sharedDom} from '@/src/platform/web/sharedDom';
 const flush = async () => {
   for (let i = 0; i < 50; i++) await Promise.resolve();

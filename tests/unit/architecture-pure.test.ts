@@ -1,12 +1,8 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
-import {
-  analyzeMarkdown,
-  extractOutline,
-  mathExpressions,
-} from '@marklflow/engine/src/parse/markdown';
-import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
-import {inspectStoredCollection} from '@marklflow/engine/src/model/documentRepository';
+import {analyzeMarkdown, extractOutline, mathExpressions} from '@marklflow/engine/parse';
+import {documentSchema, inspectStoredCollection} from '@marklflow/engine/model';
+
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
 it('imports model/parser without a DOM and preserves serializable source ranges', () => {
   expect(typeof globalThis.window).toBe('undefined');

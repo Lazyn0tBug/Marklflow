@@ -1,10 +1,10 @@
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
-import {generateImages} from '@marklflow/engine/src/export/imageCapture';
+import {generateImages, prepareExportContent, createNewDocument} from '@marklflow/engine';
+
 import {generateImageWeb} from '@/src/platform/web/imageExport';
-import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+
 import corpus from '../export-source/image-corpus.json';
 
 /**

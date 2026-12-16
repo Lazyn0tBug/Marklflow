@@ -1,5 +1,6 @@
 import {it, expect} from 'vitest';
-import {generateExportHtml} from '@marklflow/engine/src/export/htmlExporter';
+import {generateExportHtml} from '@marklflow/engine';
+
 import {htmlArtifact} from './export-fixtures';
 import corpus from '../fixtures/export-source/corpus.json';
 it('reads only canonical HTML while treating editable source as an opaque attachment', async () => {

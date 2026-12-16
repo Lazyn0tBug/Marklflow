@@ -1,7 +1,5 @@
 import {expect, it, vi} from 'vitest';
-import {loadMathJaxAdapter} from '@marklflow/engine/src/render/mathJaxAdapter';
-import {prepareMath} from '@marklflow/engine/src/render/mathRender';
-import {createPagedAdapter} from '@marklflow/engine/src/render/pagedJsAdapter';
+import {loadMathJaxAdapter, prepareMath, createPagedAdapter} from '@marklflow/engine';
 
 function mathRuntime() {
   return {

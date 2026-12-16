@@ -1,8 +1,9 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {createHash, webcrypto} from 'node:crypto';
-import {parseMarkdownDocument} from '@marklflow/engine/src/render/markdownHtml';
+import {parseMarkdownDocument, hashBytes} from '@marklflow/engine';
+
 import {createRenderNonce} from '@/src/platform/crypto';
-import {hashBytes} from '@marklflow/engine/src/export/documentAssets';
+
 afterEach(() => vi.unstubAllGlobals());
 it('renders headings and rejects forged metadata when randomUUID is absent', () => {
   vi.stubGlobal('crypto', {getRandomValues: webcrypto.getRandomValues.bind(webcrypto)});

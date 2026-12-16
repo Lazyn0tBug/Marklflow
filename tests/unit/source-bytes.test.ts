@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {SourceBytes, type SourceBytesPorts} from '../../src/application/workspace/sourceBytes';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import {createNewDocument} from '@marklflow/engine';
+import type {DocumentRecord} from '@marklflow/engine/model';
 
 /**
  * 待写字节从哪来 ✓（设计 §6.1 ✓、§15 的 Q3 ✓）。

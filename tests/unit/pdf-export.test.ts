@@ -1,13 +1,13 @@
 import {it, expect, vi} from 'vitest';
-vi.mock('@marklflow/engine/src/render/htmlPaginator', () => ({
+vi.mock('../../engine/src/render/htmlPaginator', () => ({
   paginatePreparedContent: vi.fn(async () => ({
     html: '<div class="pagedjs_page">FINAL</div>',
     css: '.mf-doc{color:#000}',
     total: 1,
   })),
 }));
-import {generatePdfHtml} from '@marklflow/engine/src/export/pdfExporter';
-import {paginatePreparedContent} from '@marklflow/engine/src/render/htmlPaginator';
+import {generatePdfHtml, paginatePreparedContent} from '@marklflow/engine';
+
 import {htmlArtifact} from './export-fixtures';
 it('INV-PAPER-2 builds the delivery HTML on the paper the document chose', async () => {
   vi.clearAllMocks();

@@ -1,9 +1,13 @@
 import {diagnosticArtifact} from './export-fixtures';
 import {expect, it} from 'vitest';
-import {printCss, withDeadline} from '@marklflow/engine/src/export/documentPrint';
-import {inspectDocx} from '@marklflow/engine/src/export/outputCapabilities';
-import {exportDocumentToDocx} from '@marklflow/engine/src/export/docxExporter';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {
+  printCss,
+  withDeadline,
+  inspectDocx,
+  exportDocumentToDocx,
+  createNewDocument,
+} from '@marklflow/engine';
+
 it('uses validated paper margins without clipping content', () => {
   const doc = createNewDocument('纸张');
   doc.theme.margins = {top: 12, bottom: 18, left: 20, right: 16};

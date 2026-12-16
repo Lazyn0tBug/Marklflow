@@ -1,5 +1,6 @@
-import {analyzeMarkdown} from '@marklflow/engine/src/parse/markdown';
-import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
+import {analyzeMarkdown} from '@marklflow/engine/parse';
+import {documentSchema} from '@marklflow/engine/model';
+
 const result = analyzeMarkdown('# pure');
 void result;
 void documentSchema;

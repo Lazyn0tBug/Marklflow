@@ -1,15 +1,19 @@
-import {prepareExportContent} from '@marklflow/engine/src/export/exportContent';
+import {
+  prepareExportContent,
+  renderDocument,
+  generateExportHtml,
+  createNewDocument,
+} from '@marklflow/engine';
+
 import {expect, it, vi} from 'vitest';
-vi.mock('@marklflow/engine/src/render/mermaidRender', () => ({
+vi.mock('../../engine/src/render/mermaidRender', () => ({
   renderMermaidDiagram: vi.fn(
     async () =>
       '<svg viewBox="0 0 10 10"><defs><path id="glyph" d="M0 0L1 1"/></defs><use href="#glyph"/></svg>',
   ),
   mermaidError: () => '<pre>error</pre>',
 }));
-import {renderDocument} from '@marklflow/engine/src/render/documentRenderer';
-import {generateExportHtml} from '@marklflow/engine/src/export/htmlExporter';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+
 it('completes diagrams and gives SVG references a unique scope', async () => {
   const a = await renderDocument('\x60\x60\x60mermaid\ngraph LR\nA-->B\n\x60\x60\x60', 'mathml');
   const b = await renderDocument('\x60\x60\x60mermaid\ngraph LR\nA-->B\n\x60\x60\x60', 'mathml');
@@ -37,7 +41,7 @@ it('freezes source before an async export yields', async () => {
 });
 
 it('scopes every SVG separately within the same document', async () => {
-  const {uniqueSvgIds} = await import('@marklflow/engine/src/render/documentRenderer');
+  const {uniqueSvgIds} = await import('@marklflow/engine');
   const root = document.createElement('div');
   root.innerHTML = Array(2)
     .fill('<svg><defs><path id="same" d="M0 0"/></defs><use href="#same"/></svg>')

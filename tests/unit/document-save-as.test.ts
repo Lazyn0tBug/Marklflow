@@ -6,7 +6,7 @@ import {
   syncStatus,
   type FileReference,
 } from '../../src/application/workspace/documentFileContext';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine';
 
 /**
  * 另存为 ✓（设计 §6.2 ✓、§4.3 的 `save-as` 转移 ✓）。

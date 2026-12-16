@@ -1,7 +1,8 @@
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
-import {SharedDom} from '@marklflow/engine/src/render/domScheduling';
+import {SharedDom} from '@marklflow/engine';
+
 import {RoleTaskScheduler} from '@/src/application/tasks/roleScheduler';
 import {IdentityGate} from '@/src/application/tasks/identity';
 import {MarkdownWorkerAdapter} from '@/src/platform/web/markdownWorkerAdapter';

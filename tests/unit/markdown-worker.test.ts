@@ -1,9 +1,7 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
-import {
-  summarizeMarkdown,
-  validateMarkdownSummary,
-} from '@marklflow/engine/src/parse/markdownSummary';
+import {summarizeMarkdown, validateMarkdownSummary} from '@marklflow/engine/parse';
+
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';
 import {validateMarkdownWorkerArtifact} from '../../src/application/workspace/markdownPreviewValidation';
 import {previewRequest, request} from './task-fixtures';

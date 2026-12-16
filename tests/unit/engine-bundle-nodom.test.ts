@@ -2,10 +2,13 @@
 import {it, expect} from 'vitest';
 import {createHash} from 'node:crypto';
 import {parseFragment, serialize, type DefaultTreeAdapterMap} from 'parse5';
-import {installEnginePorts} from '@marklflow/engine/src/export/enginePorts';
-import {ResourceSet} from '@marklflow/engine/src/export/resourceSet';
-import {generateMarkdownBundle} from '@marklflow/engine/src/export/markdownBundle';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {
+  installEnginePorts,
+  ResourceSet,
+  generateMarkdownBundle,
+  createNewDocument,
+} from '@marklflow/engine';
+
 import JSZip from 'jszip';
 import fixtures from '../fixtures/image-signature/samples.json';
 

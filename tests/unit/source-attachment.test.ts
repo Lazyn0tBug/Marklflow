@@ -1,8 +1,9 @@
 import {it, expect} from 'vitest';
-import {encodeEditableSource} from '@marklflow/engine/src/export/sourceAttachment';
-import {createNewDocument, extractPayloadFromHtml} from '@marklflow/engine/src/storage/storage';
+import {encodeEditableSource, createNewDocument, extractPayloadFromHtml} from '@marklflow/engine';
+import {exportHtmlSchema} from '@marklflow/engine/model';
+
 import {sha256Hex} from '@/src/platform/crypto';
-import {exportHtmlSchema} from '@marklflow/engine/src/model/exportHtml';
+
 import {htmlArtifact} from './export-fixtures';
 it('preserves the accepted editable source and rejects a mismatched source attachment', async () => {
   const doc = createNewDocument('Source');

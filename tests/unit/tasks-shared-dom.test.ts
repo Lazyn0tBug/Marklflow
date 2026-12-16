@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {it, expect} from 'vitest';
-import {SharedDom} from '@marklflow/engine/src/render/domScheduling';
+import {SharedDom} from '@marklflow/engine';
+
 import {FakeClock} from './task-fixtures';
 const flush = async () => {
   for (let i = 0; i < 40; i++) await Promise.resolve();

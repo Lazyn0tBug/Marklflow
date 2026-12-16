@@ -1,6 +1,7 @@
 import {expect, it} from 'vitest';
 import {assertEncodedAvif, isAvifHeader} from '@/src/platform/web/imageExport';
-import {AvifUnsupportedError, ImageEncodeError} from '@marklflow/engine/src/model/exportErrors';
+import {AvifUnsupportedError, ImageEncodeError} from '@marklflow/engine/model';
+
 import samples from '../fixtures/image-signature/samples.json';
 
 /**

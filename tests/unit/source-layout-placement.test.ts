@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
-import {measureAt, placementTop, sourceLayout} from '@marklflow/engine/src/model/sourceLayout';
+import {measureAt, placementTop, sourceLayout} from '@marklflow/engine/model';
 
 /**
  * **按事实读写编辑器的位置** ✓ ⇒⇒ 纯函数 ⇒⇒⇒④（总体设计 §4.3.3、`INV-SYNC-13`、`INV-SYNC-14`）

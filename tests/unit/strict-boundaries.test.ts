@@ -1,8 +1,6 @@
 import {expect, it} from 'vitest';
-import {documentSchema, assetSchema} from '@marklflow/engine/src/model/documentSchema';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
-import {decodeImage} from '@marklflow/engine/src/export/documentAssets';
-import {parseDotToGraph, renderDotToSVG} from '@marklflow/engine/src/render/graphvizRender';
+import {documentSchema, assetSchema} from '@marklflow/engine/model';
+import {createNewDocument, decodeImage, parseDotToGraph, renderDotToSVG} from '@marklflow/engine';
 
 it('normalizes explicit undefined optional fields without inventing data', () => {
   const input = {...createNewDocument('optional'), assets: undefined};

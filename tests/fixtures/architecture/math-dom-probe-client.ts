@@ -1,10 +1,17 @@
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
 installWebEnginePorts();
-import {prepareMath} from '@marklflow/engine/src/render/mathRender';
-import {renderDocument, assertArtifact} from '@marklflow/engine/src/render/documentRenderer';
+import {
+  prepareMath,
+  renderDocument,
+  assertArtifact,
+  apiObject,
+  apiMethod,
+  apiPromise,
+} from '@marklflow/engine';
+
 import {sharedDom} from '@/src/platform/web/sharedDom';
-import {apiObject, apiMethod, apiPromise} from '@marklflow/engine/src/render/externalApi';
+
 const output = document.querySelector('[data-state]');
 const text = (html: string) => {
   const root = document.createElement('div');

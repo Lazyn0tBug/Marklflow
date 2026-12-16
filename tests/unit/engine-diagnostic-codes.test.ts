@@ -1,8 +1,6 @@
 import {it, expect} from 'vitest';
-import {
-  ENGINE_DIAGNOSTIC_CODES,
-  RESOURCE_READ_REASONS,
-} from '@marklflow/engine/src/model/diagnosticCodes';
+import {ENGINE_DIAGNOSTIC_CODES, RESOURCE_READ_REASONS} from '@marklflow/engine/model';
+
 import {RESOURCE_REASON_TEXTS} from '../../src/application/messages';
 
 /**

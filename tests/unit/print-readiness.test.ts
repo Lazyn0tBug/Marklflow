@@ -1,5 +1,6 @@
 import {it, expect, vi, afterEach} from 'vitest';
-import {withDeadline, waitForLayout} from '@marklflow/engine/src/export/documentPrint';
+import {withDeadline, waitForLayout} from '@marklflow/engine';
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();

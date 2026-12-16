@@ -82,7 +82,7 @@ it('keeps export application code independent of preview governance, UI, DOM and
   expect(
     checkModuleSource(
       'src/application/exports/sample.ts',
-      "import type {DocumentRecord} from '@marklflow/engine/src/model/document'; export function copy(input:DocumentRecord){return structuredClone(input)}",
+      "import type {DocumentRecord} from '@marklflow/engine/model'; export function copy(input:DocumentRecord){return structuredClone(input)}",
     ),
   ).toEqual([]);
   expect(

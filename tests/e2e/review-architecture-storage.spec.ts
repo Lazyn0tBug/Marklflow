@@ -1,6 +1,7 @@
 import {test, expect, type Page} from './fixtures';
 import {readFile} from 'node:fs/promises';
-import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
+import {DEFAULT_THEME} from '@marklflow/engine/model';
+
 async function host(page: Page) {
   await page.route('**/__review_storage__', (route) =>
     route.fulfill({contentType: 'text/html', body: '<!doctype html><title>Storage review</title>'}),

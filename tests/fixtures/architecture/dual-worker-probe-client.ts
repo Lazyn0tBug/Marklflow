@@ -3,7 +3,8 @@ import {DocumentSessions} from '../../../src/application/sessions/documentSessio
 import {MemoryPreviewCache} from '../../../src/application/previewCache/memoryPreviewCache';
 import {createPreviewSubmission} from '../../../src/application/tasks/previewIdentity';
 import {estimatedBytes} from '../../../src/application/tasks/budget';
-import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
+import {DEFAULT_THEME} from '@marklflow/engine/model';
+
 const output = document.querySelector('[data-dual-state]'),
   sessions = new DocumentSessions(),
   cache = new MemoryPreviewCache();

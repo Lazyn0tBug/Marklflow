@@ -1,8 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {nativeDiskPorts} from '@/src/platform/tauri/filePorts';
 import {webDiskPorts} from '@/src/platform/web/filePorts';
-import {sourceFormatOf} from '@marklflow/engine/src/policy/sourceFormat';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {sourceFormatOf} from '@marklflow/engine/policy';
+import {createNewDocument} from '@marklflow/engine';
 
 /**
  * 平台层给工作区那一层的端口 ✓（设计 §6.5 ✓）。

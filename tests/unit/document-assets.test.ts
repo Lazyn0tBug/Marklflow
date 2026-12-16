@@ -6,12 +6,11 @@ import {
   base64Bytes,
   bytesFromBase64,
   dataUriFromBase64,
-} from '@marklflow/engine/src/export/documentAssets';
-import {
   createNewDocument,
   encodeSourcePayload,
   extractPayloadFromHtml,
-} from '@marklflow/engine/src/storage/storage';
+} from '@marklflow/engine';
+
 import fixtures from '../fixtures/image-signature/samples.json';
 const data =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';

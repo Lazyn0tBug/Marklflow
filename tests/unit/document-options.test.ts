@@ -4,7 +4,7 @@ import {
   withMathMode,
   withPaperSize,
 } from '../../src/application/workspace/documentOptions';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+import {createNewDocument} from '@marklflow/engine';
 
 /**
  * **文档那几个选项的操作** ✓ ⇒⇒ 纯的 ⇒⇒⇒④

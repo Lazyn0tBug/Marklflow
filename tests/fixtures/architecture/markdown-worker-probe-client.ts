@@ -8,7 +8,8 @@ import {
   executorMessageSchema,
   type ExecutionIdentity,
 } from '../../../src/application/tasks/contracts';
-import {DEFAULT_THEME} from '@marklflow/engine/src/model/document';
+import {DEFAULT_THEME} from '@marklflow/engine/model';
+
 const source =
   '\ufeff# 标题 🧪 &copy;\r\n\r\n段落 $x^2$\r\n\r\n| A | B |\r\n| - | - |\r\n| 1 | 2 |\r\n\r\n```ts\r\nconst n=1;\r\n```';
 const output = document.querySelector('[data-parse-state]');
