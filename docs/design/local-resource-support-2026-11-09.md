@@ -190,6 +190,7 @@ ResourceSet（按 引用原文 键控 资产 | 失败原因；绑定作用域生
 - **判法不分裂**：原生交**事实**（字节、摘要、嗅探到的类型），判定（MIME 白名单、签名与声明一致性、预算）仍归引擎 `collectAssets` 一处。
 - **跨宿主不破**：本地读取只在桌面宿主存在（web 无目录授权 ✓）；远端与内嵌路径仍走 web 计算——两侧 sha/base64 等价性进契约测试（同一字节两侧 A/B ✓），对拍语料是载体。
 - **实施排期**：独立一轮（动 Rust 命令契约与 `documentAssets` 消费链），R4 包化之后。
+- **实施记录**（2026-12-16，architecture-refactor）：① 契约扩形落 `engine/src/model/localResource.ts`（`classifyLocalProduct` 采纳判定 + `register` facts 免解码免重哈希）；② 原生同遍产出落 `resource.rs` 的 `read_product`（sha256 / base64 / 魔数嗅探 / 尺寸），IPC 载荷改 JSON 事实，编码家随迁 `engine/src/model/encoding.ts`（`dataUriFromBase64`：现成 base64 直拼，免重编码）；③ 两侧等价进 `tests/unit/document-assets.test.ts`（同一字节 A/B ⇒ 逐字段同一资产，png + svg 语料）。
 
 ---
 

@@ -5,12 +5,14 @@ import {
   assertSelfContainedCss,
   base64Bytes,
   bytesFromBase64,
+  dataUriFromBase64,
 } from '@marklflow/engine/src/export/documentAssets';
 import {
   createNewDocument,
   encodeSourcePayload,
   extractPayloadFromHtml,
 } from '@marklflow/engine/src/storage/storage';
+import fixtures from '../fixtures/image-signature/samples.json';
 const data =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';
 it('keeps byte-identical embedded images with hashes', async () => {
@@ -71,4 +73,30 @@ it('P0-1 base64Bytes 与废弃的 unescape 技法数学等价（中英混合往�
   expect(base64Bytes(new TextEncoder().encode(text))).toBe(legacy);
   // 往返 ✓：解码回来逐字节一致 ✓。
   expect(new TextDecoder().decode(bytesFromBase64(legacy))).toBe(text);
+});
+
+it('§8.1 两侧等价：同一字节，web 自算与原生携带事实产出同一资产', async () => {
+  const png = Uint8Array.from(atob(fixtures.samples.png.base64), (c) => c.charCodeAt(0));
+  const svg = new TextEncoder().encode(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20"><circle r="5"/></svg>',
+  );
+  // **A：web 侧只有字节** ⇒⇒ sha 与 dataUri 全由引擎自算（远端 / 内嵌同一条路 ✓）。
+  const webPng = await collectAssets('<img src="a.png">', [], false, async () => ({bytes: png}));
+  const webSvg = await collectAssets('<img src="a.svg">', [], false, async () => ({bytes: svg}));
+  const shaOf = (assets: typeof webPng.assets) => assets[0]!.sha256;
+  // **B：桌面侧同遍产出的事实**——位图带嗅探与拼好的 dataUri（与 files.ts 适配器同形 ✓）；
+  // SVG 恒缺席（原生魔数嗅探不认文本 ⇒⇒ 适配器不造 dataUri ⇒⇒ 引擎净化重建 ✓）。
+  const nativePng = await collectAssets('<img src="a.png">', [], false, async () => ({
+    bytes: png,
+    sha256: shaOf(webPng.assets),
+    dataUri: dataUriFromBase64(base64Bytes(png), 'image/png'),
+    detectedMime: 'image/png',
+  }));
+  const nativeSvg = await collectAssets('<img src="a.svg">', [], false, async () => ({
+    bytes: svg,
+    sha256: shaOf(webSvg.assets),
+  }));
+  // **逐字段等价** ✓（§8.1 ✓）：携带事实只是省计算 ⇒⇒ 不是改变产物 ⇒⇒ 两宿主同一资产 ✓。
+  expect(nativePng.assets, '§8.1 png 两侧等价').toEqual(webPng.assets);
+  expect(nativeSvg.assets, '§8.1 svg 两侧等价').toEqual(webSvg.assets);
 });
