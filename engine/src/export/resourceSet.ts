@@ -1,6 +1,7 @@
 import type {DocumentAsset} from '../model/document';
 import {
   collectAssets,
+  verifyAssets,
   type LocalResourceProduct,
   type LocalResourceReader,
   type UnavailableAsset,
@@ -60,6 +61,8 @@ function mergeAssets(...groups: DocumentAsset[][]): DocumentAsset[] {
 
 export class ResourceSet implements AssetOrganizer {
   private cached: DocumentAsset[] = [];
+  /** **已验证过的文档清单** ✓（2026-12-16 收口 ✓）：按**引用**记忆 ⇒⇒ 同一份数组只验一次。 */
+  private verified = new WeakSet<DocumentAsset[]>();
   /** **在途的那次准备** ✓：接受操作时锚定它 ⇒⇒ 刷新不得替换 ✓（§2 ✓）。 */
   private inFlight: Promise<PreparedResources> | undefined;
   /** **最近一次准备的结论** ✓：失败项计数是**派生量** ✓ ⇒⇒ 界面直接读它 ✓（§9 ✓），不另存副本 ✓。 */
@@ -81,12 +84,28 @@ export class ResourceSet implements AssetOrganizer {
     return this.organize(html, {docAssets, remote});
   }
 
+  /**
+   * **边界验证** ✓（2026-12-16 收口 ✓）：文档清单（**持久层的事实** ✓）进会话验一次——
+   * sha256 是唯一抓"等长内容损坏"的（位翻转 / 旧构建毒资产 / 被改的捆绑 ✓）⇒⇒ 必须在数据
+   * 跨过信任边界时验 ✓。按**引用**记忆 ⇒⇒ 同一份数组（编辑不改清单引用 ✓）不重复解码与
+   * 哈希；**记忆只在验成后落** ⇒⇒ 毒清单每次进会话都被拒，一次不放过 ✓。
+   * 会话缓存**不在此列**：它是本会话 `register` 自建、自洽 ⇒⇒ 反复自证防的是"自己的代码
+   * 写坏内存"，那不是运行时校验的事 ✓。
+   */
+  verifyBoundary(docAssets: DocumentAsset[]): Promise<void> {
+    if (!docAssets.length || this.verified.has(docAssets)) return Promise.resolve();
+    return verifyAssets(docAssets).then(() => {
+      this.verified.add(docAssets);
+    });
+  }
+
   /** **会话语义的组织** ✓：落缓存、更新 `latest` ⇒⇒ 预览与**预告**（页数、DOCX 降级项）共用它 ✓。 */
   async organize(
     html: string,
     options: {remote?: boolean; docAssets?: DocumentAsset[]} = {},
   ): Promise<PreparedResources> {
     const task = (async () => {
+      await this.verifyBoundary(options.docAssets ?? []);
       const existing = mergeAssets(options.docAssets ?? [], this.cached);
       const result = await collectAssets(html, existing, options.remote ?? false, this.local);
       this.cached = result.assets;
@@ -109,7 +128,8 @@ export class ResourceSet implements AssetOrganizer {
   freeze(): AssetOrganizer {
     const cached = this.cached,
       inFlight = this.inFlight,
-      local = this.local;
+      local = this.local,
+      verifyBoundary = (docAssets: DocumentAsset[]) => this.verifyBoundary(docAssets);
     return {
       async organize(html, options = {}) {
         // **锚定的那次在途准备** ✓：等它、共用它的读取 ✓；意外失败就退回拷贝的缓存 ✓。
@@ -117,6 +137,8 @@ export class ResourceSet implements AssetOrganizer {
           (result) => result,
           () => undefined,
         );
+        // **冻结也是边界** ✓：导出输入的清单照验（共用同一份记忆 ✓）。
+        await verifyBoundary(options.docAssets ?? []);
         const existing = mergeAssets(options.docAssets ?? [], cached, settled?.assets ?? []);
         return await collectAssets(html, existing, options.remote ?? false, local);
       },

@@ -1,4 +1,4 @@
-import {installEnginePorts} from '@marklflow/engine/ports';
+import {installEnginePorts, type EnginePorts} from '@marklflow/engine/ports';
 import DOMPurify from 'dompurify';
 import {sha256Hex, createRenderNonce} from '@/src/platform/crypto';
 import {reportFailure as reportToChannel, type FailureInput} from '@/src/platform/failures';
@@ -11,9 +11,12 @@ import {sharedDom} from './sharedDom';
  * `document` / `DOMParser` / `XMLSerializer` ✓）的那一半住在这里 ✓
  * ⇒⇒ 引擎侧（`export/enginePorts`）零全局 ✓。
  * 应用启动（`App.tsx`）与测试装配（`tests/setup/engine-ports.ts`）各调一次 ✓。
+ *
+ * **造表与装配分开** ✓（2026-12-16 ✓）：单测要包一层计数端口（验"哈希次数不回升" ✓）
+ * ⇒⇒ 取**同一套表**再装 ⇒⇒ 测试不发明第二个宿主 ✓。
  */
-export function installWebEnginePorts(): void {
-  installEnginePorts({
+export function webEnginePorts(): EnginePorts {
+  return {
     sha256Hex,
     createRenderNonce,
     selfOrigin: () => location.origin,
@@ -73,5 +76,10 @@ export function installWebEnginePorts(): void {
     reportFailure: (input) => {
       void reportToChannel(input as FailureInput);
     },
-  });
+  };
+}
+
+/** **装配** ✓：与原来完全同一动作 ✓（[enginePorts](../../../engine/src/export/enginePorts.ts) 幂等 ✓）。 */
+export function installWebEnginePorts(): void {
+  installEnginePorts(webEnginePorts());
 }

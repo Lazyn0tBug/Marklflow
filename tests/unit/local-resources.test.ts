@@ -1,7 +1,14 @@
 import {expect, it} from 'vitest';
-import {collectAssets, hashBytes, inlineSvgDataUri, ResourceSet} from '@marklflow/engine';
+import {
+  collectAssets,
+  hashBytes,
+  inlineSvgDataUri,
+  installEnginePorts,
+  ResourceSet,
+} from '@marklflow/engine';
 
 import {FileFailure} from '@/src/platform/fileFailure';
+import {webEnginePorts} from '@/src/platform/web/enginePorts';
 import fixtures from '../fixtures/image-signature/samples.json';
 
 const pngBytes = () => Uint8Array.from(atob(fixtures.samples.png.base64), (c) => c.charCodeAt(0));
@@ -168,6 +175,50 @@ it('a read prolog SVG is born consistent with its sanitized data across organize
   const second = await set.prepare('<img src="icon.svg">');
   expect(second.assets).toHaveLength(1);
   expect(second.unavailable).toEqual([]);
+});
+
+it('doc-carried assets hash once at the boundary; reuse and re-organize never re-hash', async () => {
+  // 2026-12-16 收口 ✓：清单进会话验一次（按引用记忆 ✓）⇒⇒ 复用原样、不再解码重算 ⇒⇒
+  // 编辑与分页不为同一张图反复付哈希成本 ✓。毒清单每次进会话仍拒（记忆只在验成后落 ✓）。
+  const bytes = pngBytes();
+  const asset = {
+    source: 'pic.png',
+    mime: 'image/png',
+    bytes: bytes.byteLength,
+    sha256: await hashBytes(bytes),
+    data: 'data:image/png;base64,' + fixtures.samples.png.base64,
+  };
+  const base = webEnginePorts();
+  let hashed = 0;
+  installEnginePorts({
+    ...base,
+    sha256Hex: async (input) => {
+      hashed += 1;
+      return base.sha256Hex(input);
+    },
+  });
+  try {
+    const set = new ResourceSet(undefined);
+    // **清单是同一份引用**（会话文档记录的数组 ✓，编辑不换引用 ✓）⇒⇒ 记忆生效的前提。
+    const docAssets = [asset];
+    // 第一次：边界验清单（哈希 1 次）⇒⇒ 引用命中清单 ⇒⇒ 原样复用（0 次）。
+    await set.prepare('<img src="pic.png">', docAssets);
+    expect(hashed).toBe(1);
+    // 第二次（编辑后再渲染 / 点分页）：同一引用的记忆 ⇒⇒ 不再哈希 ✓。
+    await set.prepare('<img src="pic.png">', docAssets);
+    expect(hashed).toBe(1);
+  } finally {
+    installEnginePorts(base);
+  }
+  // 毒清单（摘要造假 ⇒⇒ 等长内容损坏那一类）⇒⇒ 每次进会话都在边界被拒 ✓。
+  const poisoned = [{...asset, sha256: '0'.repeat(64)}];
+  const poisonedSet = new ResourceSet(undefined);
+  await expect(poisonedSet.prepare('<img src="pic.png">', poisoned)).rejects.toThrow(
+    '资产摘要与数据不符',
+  );
+  await expect(poisonedSet.prepare('<img src="pic.png">', poisoned)).rejects.toThrow(
+    '资产摘要与数据不符',
+  );
 });
 
 it('a percent-encoded reference reads by its decoded name and keeps the original as the asset key', async () => {

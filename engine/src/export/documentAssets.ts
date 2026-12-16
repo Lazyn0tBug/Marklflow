@@ -306,7 +306,9 @@ export async function collectAssets(
   /** **资源不可用** ✓：读不到 / 类型不收 / 越界 / 超限 ✓ ⇒⇒ 不静默裂图 ✓（M6-2 ✓、M6-8 ✓）。 */
   unavailable: UnavailableAsset[];
 }> {
-  await verifyAssets(existing);
+  // **清单验证归边界** ✓（2026-12-16 收口 ✓）：`collectAssets` 收到什么就复用什么 ⇒⇒
+  // 持久层清单（文档自带 ✓）由资产集在它进入会话时验一次（[resourceSet](./resourceSet.ts) ✓）
+  // ⇒⇒ 这里不再对 existing 整体重算解码与摘要 ⇒⇒ 编辑与分页不为同一批图反复付哈希成本 ✓。
   // **HTML 走查经宿主端口** ✓：引擎不碰 `document` 全局 ✓（R2 ✓）。
   const root = enginePorts().dom.parseHtml(html);
   const found = new Map<string, DocumentAsset>();
@@ -375,8 +377,16 @@ export async function collectAssets(
       continue;
     }
     const previous = existing.find((a) => a.source === source);
-    let data = previous?.data;
-    if (!data && source.startsWith('data:')) data = source;
+    // **既有资产原样复用** ✓（2026-12-16 收口 ✓）：清单在边界验过、缓存是本会话自建 ⇒⇒
+    // 不再解码重算一遍（曾经每次 organize 对每张引用过的图全文解码 + sha256 ✓）⇒⇒
+    // 预算记账同此（`counted` 已含既有来源 ✓）。
+    if (previous) {
+      found.set(source, previous);
+      el.setAttribute(attribute, previous.data);
+      continue;
+    }
+    let data: string | undefined;
+    if (source.startsWith('data:')) data = source;
     if (!data) {
       // **引用原文带不带外链前缀** ✓（§2 ✓）：分派看**原文**，不看解析后的协议 ✓
       // ⇒⇒ 相对引用不会被 origin 误认成同源外链 ✓。
@@ -429,7 +439,7 @@ export async function collectAssets(
         const registered = await register(
           source,
           outcome.data,
-          previous?.license,
+          undefined,
           product && outcome.mime !== SVG_MIME
             ? {
                 bytes: product.bytes,
@@ -452,7 +462,7 @@ export async function collectAssets(
         unavailable.push({source, reason: outcome.reason});
         continue;
       }
-      const registered = await register(source, outcome.data, previous?.license);
+      const registered = await register(source, outcome.data);
       if (registered.kind !== 'asset') {
         unavailable.push({source, reason: registered.reason});
         continue;
@@ -460,9 +470,9 @@ export async function collectAssets(
       el.setAttribute(attribute, registered.asset.data);
       continue;
     }
-    // **data: / 既有资产** ✓：签名不符与超限同样**按引用收集** ✓（§2 组织修订 ✓）——源文本里的引用
-    // 与远端引用同地位 ✓ ⇒⇒ 预览不因单条失败而整档失败 ✓；模型清单的损坏才由 `verifyAssets` 抛 ✓。
-    const registered = await register(source, data!, previous?.license);
+    // **data: 引用** ✓：签名不符与超限同样**按引用收集** ✓（§2 组织修订 ✓）——源文本里的引用
+    // 与远端引用同地位 ✓ ⇒⇒ 预览不因单条失败而整档失败 ✓；模型清单的损坏在边界由 `verifyAssets` 抛 ✓。
+    const registered = await register(source, data!);
     if (registered.kind !== 'asset') {
       unavailable.push({source, reason: registered.reason});
       continue;
