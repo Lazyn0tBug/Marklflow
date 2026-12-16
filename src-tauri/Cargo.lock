@@ -2078,6 +2078,7 @@ dependencies = [
 name = "markflow"
 version = "0.9.9"
 dependencies = [
+ "base64 0.22.1",
  "image",
  "libc",
  "serde",

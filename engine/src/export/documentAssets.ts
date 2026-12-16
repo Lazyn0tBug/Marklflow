@@ -22,10 +22,9 @@ export function decodeImage(data: string): {mime: string; bytes: Uint8Array} {
   if (bytes.length > MAX) throw new Error('图片超过10MB');
   return {mime: match[1].toLowerCase(), bytes};
 }
-/** **base64 → 字节** ✓：仓库唯一的解码循环 ✓——取代各处手抄的 `atob + charCodeAt` ✓（清单 P0/P2 ✓）。 */
-export function bytesFromBase64(encoded: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
-}
+/** **编码助手的家在 model 层** ✓（§8.1 ✓）：桌面适配器也要用 ⇒⇒ 家在两侧合法可达处 ✓；这里转口保持既有调用面 ✓。 */
+export {base64Bytes, bytesFromBase64, dataUri, dataUriFromBase64} from '../model/encoding';
+import {bytesFromBase64, dataUri} from '../model/encoding';
 // Signature consistency only: browser image decoding remains responsible for layout readiness.
 async function assertImageSignature(
   bytes: Uint8Array,
@@ -81,17 +80,6 @@ export async function verifyAssets(assets: DocumentAsset[] = []): Promise<void> 
     await assertImageSignature(decoded.bytes, decoded.mime, a.source);
     sources.add(a.source);
   }
-}
-/** **字节 → base64** ✓（分块，任意大小 ✓）：仓库唯一的编码循环 ✓——取代 `btoa(unescape(encodeURIComponent(...)))` 那类废弃技法 ✓（清单 P0-1 ✓）。 */
-export function base64Bytes(bytes: Uint8Array): string {
-  let value = '';
-  for (let i = 0; i < bytes.length; i += 8192)
-    value += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(value);
-}
-/** **字节 → `data:` URI** ✓：mime + base64 的**唯一拼装点** ✓——取代散在各处的 `'data:' + mime + ';base64,' + …` ✓。 */
-export function dataUri(bytes: Uint8Array, mime: string): string {
-  return 'data:' + mime + ';base64,' + base64Bytes(bytes);
 }
 /**
  * **SVG 读后净化并内联** ✓（§7.2 ✓、Q3 已定 ✓）。

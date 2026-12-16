@@ -20,7 +20,8 @@ import {portable, ranDirectly, walkFiles} from './lib/paths';
 /** **实现点白名单** ✓（按 portable 路径，小写 ✓）：语义操作的本体住这些文件 ✓。
  * 本文件也在名单里 ✓：名单本体含模式串与对账段（自指豁免 ✓）。 */
 const IMPLEMENTERS = new Set([
-  'engine/src/export/documentassets.ts', // bytesFromBase64 / base64Bytes / dataUri 的唯一实现 ✓
+  'engine/src/export/documentassets.ts', // classifyLocalProduct 的 data: 前缀比较（§8.1 采纳判定 ✓）
+  'engine/src/model/encoding.ts', // bytesFromBase64 / base64Bytes / dataUri 的唯一实现（§8.1 搬家 ✓）
   'engine/src/storage/storage.ts', // 恢复载荷的编解码对（存量格式，永不动 ✓）
   'scripts/lib/paths.ts', // portable 的唯一实现 ✓
   'scripts/lib/hash.ts',
@@ -38,7 +39,7 @@ interface Rule {
 const RULES: readonly Rule[] = [
   {
     names: ['atob(', 'btoa('],
-    why: 'base64 编解码只走 documentAssets 的 bytesFromBase64 / base64Bytes（storage 的恢复载荷对是存量豁免）',
+    why: 'base64 编解码只走 model/encoding 的 bytesFromBase64 / base64Bytes（storage 的恢复载荷对是存量豁免）',
   },
   {names: ['unescape('], why: '废弃 API，全禁（曾是 UTF-8→base64 的散抄技法）', scripts: true},
   {
@@ -48,7 +49,7 @@ const RULES: readonly Rule[] = [
   },
   {
     names: ["'data:' +", '`data:${'],
-    why: 'data: URI 拼装只走 documentAssets 的 dataUri()',
+    why: 'data: URI 拼装只走 model/encoding 的 dataUri() / dataUriFromBase64()',
   },
 ];
 

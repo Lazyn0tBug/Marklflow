@@ -17,6 +17,8 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
+use base64::Engine as _;
+
 use super::access::{directory_of, FileAccess};
 use super::io::{io_error, FILE_TOO_LARGE};
 use super::RESOURCE_READ_LIMIT;
@@ -249,6 +251,57 @@ pub(super) fn read(
     Ok(bytes)
 }
 
+/// **读取的第一次加工产物** ✓（设计《本地资源支持》§8.1 ✓）：`file.take` 本就逐字节读过 ⇒⇒
+/// 摘要 / base64 / 头部嗅探在**同一遍数据**上顺手产出 ✓ ⇒⇒ 零额外磁盘遍历 ✓。
+/// **事实，不是判定** ✓：MIME 白名单与签名一致性仍在引擎 `collectAssets` 一处 ⇒⇒
+/// 认不出就交 `None` ✓（SVG 是文本 ⇒⇒ 恒 `None` ✓——净化是引擎的事 ✓）。
+#[derive(Debug)]
+pub(super) struct ResourceProduct {
+    pub sha256: String,
+    pub base64: String,
+    pub detected_mime: Option<&'static str>,
+    pub byte_length: u64,
+}
+
+/// 头部魔数嗅探（与引擎白名单同表 ✓：png / jpeg / gif / webp / avif）。
+fn sniff_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+        return Some("image/png");
+    }
+    if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        return Some("image/jpeg");
+    }
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        return Some("image/gif");
+    }
+    if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        return Some("image/webp");
+    }
+    if bytes.len() >= 12
+        && &bytes[4..8] == b"ftyp"
+        && (&bytes[8..12] == b"avif" || &bytes[8..12] == b"avis")
+    {
+        return Some("image/avif");
+    }
+    None
+}
+
+/// **读取并同遍加工** ✓：主体是 [`read`] ✓ ⇒⇒ 预算截断 / 越界 / 链接拒绝的语义原样继承 ✓。
+pub(super) fn read_product(
+    access: &FileAccess,
+    key: &str,
+    reference: &str,
+    max_bytes: Option<u64>,
+) -> Result<ResourceProduct, String> {
+    let bytes = read(access, key, reference, max_bytes)?;
+    Ok(ResourceProduct {
+        sha256: crate::hash::sha256_hex(&bytes),
+        base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+        detected_mime: sniff_mime(&bytes),
+        byte_length: bytes.len() as u64,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,5 +464,70 @@ mod tests {
             baseline,
             Path::new("/tmp/base/sub/deep/img.png")
         ));
+    }
+
+    #[test]
+    fn read_product_carries_the_same_pass_facts() {
+        let dir = tempfile::tempdir().unwrap();
+        let (access, key) = granted_document_with(dir.path());
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=",
+            )
+            .unwrap();
+        assert_eq!(png.len(), 68);
+        std::fs::write(dir.path().join("pic.png"), &png).unwrap();
+        let product = read_product(&access, &key, "pic.png", None).unwrap();
+        // **真锚点** ✓：与 web 侧 fixtures 同一张 1×1 PNG ⇒⇒ 摘要与编码逐字核对 ✓（§8.1 两侧等价 ✓）。
+        assert_eq!(
+            product.sha256,
+            "41a034392227cde143c89b41cd46ab10765faa37c001efa71614a43aacbdfb4f"
+        );
+        assert_eq!(
+            product.base64,
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII="
+        );
+        assert_eq!(product.detected_mime, Some("image/png"));
+        assert_eq!(product.byte_length, 68);
+        // **文本不猜** ✓：嗅探恒 None ✓（净化与判定在引擎 ✓，§8.1 事实与判定分工 ✓）。
+        let note = read_product(&access, &key, "note.md", None).unwrap();
+        assert_eq!(note.detected_mime, None);
+    }
+
+    #[test]
+    fn sniff_mime_covers_the_engine_whitelist_and_stays_silent_otherwise() {
+        assert_eq!(
+            sniff_mime(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]),
+            Some("image/png")
+        );
+        assert_eq!(sniff_mime(&[0xff, 0xd8, 0xff, 0xe0]), Some("image/jpeg"));
+        assert_eq!(sniff_mime(b"GIF89a"), Some("image/gif"));
+        assert_eq!(
+            sniff_mime(b"RIFF\x00\x00\x00\x00WEBPVP8 "),
+            Some("image/webp")
+        );
+        assert_eq!(sniff_mime(b"\x00\x00\x00\x0cftypavif"), Some("image/avif"));
+        assert_eq!(sniff_mime(b"\x00\x00\x00\x0cftypavis"), Some("image/avif"));
+        // **认不出就交 None** ✓（文本 / 截断的头 / 别的 ftyp 品牌都不猜 ✓——判定不在此处 ✓）。
+        assert_eq!(sniff_mime(b"<svg"), None);
+        assert_eq!(sniff_mime(b"RIFF"), None);
+        assert_eq!(sniff_mime(b"\x00\x00\x00\x0cftypmp42"), None);
+        assert_eq!(sniff_mime(b""), None);
+    }
+
+    #[test]
+    fn read_product_inherits_the_budget_refusal() {
+        let dir = tempfile::tempdir().unwrap();
+        let (access, key) = granted_document_with(dir.path());
+        std::fs::write(
+            dir.path().join("pic.png"),
+            [0x89u8, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a],
+        )
+        .unwrap();
+        // **超限仍是拒** ✓：加工不放松读取的预算语义 ✓（M6-7 ✓）。
+        assert_eq!(
+            read_product(&access, &key, "pic.png", Some(4)).unwrap_err(),
+            FILE_TOO_LARGE
+        );
     }
 }

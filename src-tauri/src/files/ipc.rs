@@ -397,14 +397,26 @@ pub async fn read_native_text(
         },
     )
 }
-/// **按相对引用读授权目录里的资源** ✓（设计《本地资源支持》§5 ✓）。
+/// **按相对引用读授权目录里的资源** ✓（设计《本地资源支持》§5 ✓、§8.1 ✓）。
 ///
 /// **基准目录从绑定派生** ✓：`key` 是绑定文档的授权 ✓ ⇒⇒ 目录授权随文件授权生灭 ✓
 /// ⇒⇒ 换绑即换基准 ✓（M6-11 ✓）。**引用原文逐字传入** ✓ ⇒⇒ 与资产键的规则同源 ✓。
 /// **剩余预算由调用方传入** ✓：128 项 / 25MiB 的合计在调用方 ✓ ⇒⇒ 这里只按
 /// `min(剩余预算, 本命令上限)` 截断 ✓（M6-7 ✓）。
 ///
-/// **字节走二进制载荷** ✓ ⇒⇒ 不把 10MiB 的图编码成 JSON 数字数组 ✓。
+/// **载荷是一份 JSON 事实** ✓（§8.1 ✓）：sha256 / base64 / 头部嗅探 / 尺寸在 `file.take`
+/// 的同一遍数据上顺手产出 ✓ ⇒⇒ 消除 web 端"二进制 → Uint8Array → base64 大字符串"的
+/// 三段转换 ✓；**base64 只走这一份字符串** ✓（不双载 dataUri ✓、不是 JSON 数字数组 ✓）。
+/// 字段与 `src/platform/tauri/files.ts` 的事实 schema 一一对应 ✓。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadNativeResourceResponse {
+    sha256: String,
+    base64: String,
+    detected_mime: Option<&'static str>,
+    byte_length: u64,
+}
+
 #[tauri::command]
 pub async fn read_native_resource(
     webview: tauri::Webview,
@@ -413,24 +425,29 @@ pub async fn read_native_resource(
     key: String,
     reference: String,
     max_bytes: Option<u64>,
-) -> Result<tauri::ipc::Response, NativeFailure> {
+) -> Result<ReadNativeResourceResponse, NativeFailure> {
     in_command_span(
         WebCommand::ReadNativeResource,
         &webview,
         call_id.as_deref(),
         |started, cmd| {
-            let outcome = resource::read(&access, &key, &reference, max_bytes);
+            let outcome = resource::read_product(&access, &key, &reference, max_bytes);
             let elapsed = started.elapsed().as_millis();
             match outcome {
-                Ok(bytes) => {
+                Ok(product) => {
                     tracing::info!(
                         event = "operation_result",
                         result = "ok",
                         command = cmd,
-                        bytes = bytes.len(),
+                        bytes = product.byte_length,
                         elapsed_ms = elapsed,
                     );
-                    Ok(tauri::ipc::Response::new(bytes))
+                    Ok(ReadNativeResourceResponse {
+                        sha256: product.sha256,
+                        base64: product.base64,
+                        detected_mime: product.detected_mime,
+                        byte_length: product.byte_length,
+                    })
                 }
                 Err(code) => {
                     tracing::warn!(

@@ -9,6 +9,7 @@ import {
 } from '../../application/workspace/targetStatus';
 import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '@marklflow/engine/src/model/limits';
 import type {LocalResourceProduct} from '@marklflow/engine/src/model/localResource';
+import {bytesFromBase64, dataUriFromBase64} from '@marklflow/engine/src/model/encoding';
 import type {PaperSize} from '@marklflow/engine/src/model/paperSizes';
 /**
  * **选择载荷的形状** ✓ ⇒⇒ 原生给页面的那份 ✓ ⇒⇒ 字段两边要一致 ✓ ⇒⇒⇒④
@@ -203,22 +204,39 @@ export async function readNativeTextByKey(key: string): Promise<string> {
  * **剩余预算由调用方传入** ✓：128 项 / 25MiB 的合计预算在资产管线那一侧 ✓
  * ⇒⇒ 原生侧按 `min(剩余, 单次上限)` 截断 ✓（M6-7 ✓）。
  *
- * **字节走二进制载荷** ✓ ⇒⇒ 不把 10MiB 的图编码成 JSON 数字数组 ✓。
+ * **载荷是一份 JSON 事实** ✓（§8.1 ✓）：sha256 / base64 / 头部嗅探 / 尺寸在 `file.take`
+ * 的同一遍数据上顺手产出 ✓ ⇒⇒ 消除 web 端"二进制 → Uint8Array → base64 大字符串"的
+ * 三段转换 ✓；**base64 只走这一份字符串** ✓（不双载 dataUri ✓、不是 JSON 数字数组 ✓）。
  * 失败按稳定码抛 `FileFailure` ✓：越界 / 链接拒绝 / 能力缺席 / 超限 / 不是文件 / 目标不在了。
  */
+/** 原生事实载荷的形状 ✓（§8.1 ✓）：与 `read_native_resource` 的响应结构一一对应 ✓。 */
+const nativeResourceFactsSchema = z
+  .object({
+    sha256: z.string().length(64),
+    base64: z.string().min(1),
+    detectedMime: z.string().min(1).nullable().optional(),
+    byteLength: z.number().int().nonnegative().safe(),
+  })
+  .strict();
+
 export async function readNativeResource(
   key: string,
   reference: string,
   maxBytes?: number,
 ): Promise<LocalResourceProduct> {
-  // **过渡形态** ✓（§8.1 步骤 ①）：命令仍回二进制字节 ⇒⇒ 这里包成产物、事实留空 ⇒⇒
-  // 引擎回退自算（sha / base64 重编码 ✓）。步骤 ② 原生侧同一遍产出事实后，这里改消费事实 ✓。
-  const bytes = await invoke('read_native_resource', {key, reference, maxBytes}, (value) => {
-    if (value instanceof ArrayBuffer) return new Uint8Array(value);
-    if (value instanceof Uint8Array) return value;
-    throw new Error('read_native_resource 返回了非二进制载荷');
-  });
-  return {bytes};
+  const facts = await invoke('read_native_resource', {key, reference, maxBytes}, (value) =>
+    nativeResourceFactsSchema.parse(value),
+  );
+  const bytes = bytesFromBase64(facts.base64);
+  // **事实自洽** ✓：声明的长度与解码出的字节对不上 ⇒⇒ 这份载荷不可信 ⇒⇒ 抛。
+  if (bytes.byteLength !== facts.byteLength) throw new Error('资源载荷长度与事实不符');
+  const detectedMime = facts.detectedMime ?? undefined;
+  return {
+    bytes,
+    sha256: facts.sha256,
+    // **拼装走引擎语义函数** ✓（唯一拼装点 ✓）；嗅探缺席就不造 ⇒⇒ 引擎按字节判定后自建 ✓。
+    ...(detectedMime ? {dataUri: dataUriFromBase64(facts.base64, detectedMime), detectedMime} : {}),
+  };
 }
 export interface NativeSaveTarget extends ByteSaveTarget {
   /** 授权的 key ✓ —— 路径只在原生侧可见 ✓，前端只拿得到它 ✓。 */
