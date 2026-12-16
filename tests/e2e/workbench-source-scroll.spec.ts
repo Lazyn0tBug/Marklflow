@@ -94,7 +94,9 @@ async function previewAt(page: Page, line: number) {
     await new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
     );
-    el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    // 目标放到**裁剪顶**（边框盒顶 + clientTop）：与应用的锚定目标同一点 ✓（固定上沿之下，2026-12-16）
+    el.scrollTop +=
+      target.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop;
   }, line);
 }
 async function editorLine(page: Page, ratio = 0) {
@@ -130,7 +132,9 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
         .locator('[data-view=html] p[data-line="' + line + '"]')
         .evaluate((el) =>
           Math.abs(
-            el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+            el.getBoundingClientRect().top -
+              (el.closest('.mf-view')!.getBoundingClientRect().top +
+                el.closest('.mf-view')!.clientTop),
           ),
         ),
     )
@@ -149,7 +153,9 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
         .locator('.mf-code')
         .evaluate(
           (el) =>
-            el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+            el.getBoundingClientRect().top -
+            (el.closest('.mf-view')!.getBoundingClientRect().top +
+              el.closest('.mf-view')!.clientTop),
         ),
     )
     .toBeLessThan(3);
@@ -739,7 +745,9 @@ test('the preview comes back aligned when it is shown again', async ({page}) => 
         .locator('[data-view=html] p[data-line="' + line + '"]')
         .evaluate((el) =>
           Math.abs(
-            el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+            el.getBoundingClientRect().top -
+              (el.closest('.mf-view')!.getBoundingClientRect().top +
+                el.closest('.mf-view')!.clientTop),
           ),
         ),
     )
@@ -952,7 +960,9 @@ test('restores semantic locations through A4 mode and cached Tab switches', asyn
         .first()
         .evaluate((el) =>
           Math.abs(
-            el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+            el.getBoundingClientRect().top -
+              (el.closest('.mf-view')!.getBoundingClientRect().top +
+                el.closest('.mf-view')!.clientTop),
           ),
         ),
     )
@@ -999,7 +1009,9 @@ test('keeps sync when restoring hidden panes, width dialogs and all seven A4 pan
         .locator('[data-view=html] p[data-line="' + lineOf('Paragraph 4_5') + '"]')
         .evaluate((el) =>
           Math.abs(
-            el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+            el.getBoundingClientRect().top -
+              (el.closest('.mf-view')!.getBoundingClientRect().top +
+                el.closest('.mf-view')!.clientTop),
           ),
         ),
     )
@@ -1106,7 +1118,9 @@ test('applies an outline jump selected while the replacement artifact is pending
         .first()
         .evaluate((el) =>
           Math.abs(
-            el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+            el.getBoundingClientRect().top -
+              (el.closest('.mf-view')!.getBoundingClientRect().top +
+                el.closest('.mf-view')!.clientTop),
           ),
         ),
     )
@@ -1398,19 +1412,21 @@ async function previewOffset(page: Page, line: number) {
     .locator('[data-view=html] p[data-line="' + line + '"]')
     .evaluate((el) =>
       Math.abs(
-        el.getBoundingClientRect().top - el.closest('.mf-view')!.getBoundingClientRect().top,
+        el.getBoundingClientRect().top -
+          (el.closest('.mf-view')!.getBoundingClientRect().top + el.closest('.mf-view')!.clientTop),
       ),
     );
 }
 
 /**
- * **容器内边距跳一档（6px）时预览仍然对齐** ✓ ⇒⇒⇒④
+ * **容器的块向留白跳一档（6px）时预览仍然对齐** ✓ ⇒⇒⇒④
  *
- * **为什么** ⇒⇒ `.mf-view` 的 `--mf-view-padding` 按 `mf-pane` 容器查询取 12 / 18 / 24px ⇒⇒
- * ⇒⇒ 内边距在**容器**上 ⇒⇒ 内容的高度一个像素不变 ⇒⇒ 只看内容的观察器不报 ⇒⇒⇒④
+ * **为什么** ⇒⇒ `.mf-view` 的块向留白是固定透明边框（间距契约 §0 增补二，2026-12-16）⇒⇒
+ * ⇒⇒ 位移源从"内边距跳档"（档位已只管水平）换成块向边框变化 ⇒⇒ 检验目的不变：容器上的
+ * 位移不被内容观察器看见 ⇒⇒ 只能靠"量位置"来管 ⇒⇒⇒④
  *
- * **证据** ⇒⇒ 这一档会让偏移变成 6.3281 并**永久保持**；锚定默认与 `none` 读数完全相同 ⇒⇒
- * ⇒⇒ 所以它只能靠"量位置"来管 ⇒⇒⇒④
+ * **证据** ⇒⇒ 旧机制（padding 跳档）曾让偏移变成 6.3281 并**永久保持**；锚定默认与
+ * `none` 读数完全相同 ⇒⇒ 所以它只能靠"量位置"来管 ⇒⇒⇒④
  */
 test('the preview stays aligned when the view padding steps', async ({page}) => {
   const line = lineOf('Paragraph 4_5');
@@ -1418,9 +1434,9 @@ test('the preview stays aligned when the view padding steps', async ({page}) => 
   await page.evaluate(() => {
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
     if (!view) throw new Error('Missing reading view');
-    const current = parseFloat(getComputedStyle(view).paddingTop) || 0;
+    const current = parseFloat(getComputedStyle(view).borderTopWidth) || 0;
     const style = document.createElement('style');
-    style.textContent = '.mf-view { --mf-view-padding: ' + (current + 6) + 'px !important; }';
+    style.textContent = '.mf-view { border-block-width: ' + (current + 6) + 'px !important; }';
     document.head.append(style);
   });
   await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);
@@ -1471,10 +1487,10 @@ test('the preview stays aligned when a sibling and the padding change together',
     const spacer = document.createElement('div');
     spacer.style.height = '16px';
     shell.parentElement!.insertBefore(spacer, shell);
-    // **内边距也跳一档** ⇒⇒ 锚定要同时补两处 ⇒⇒ 只补得上一半 ⇒⇒⇒④
-    const current = parseFloat(getComputedStyle(view).paddingTop) || 0;
+    // **块向留白也跳一档** ⇒⇒ 锚定要同时补两处 ⇒⇒ 只补得上一半 ⇒⇒⇒④
+    const current = parseFloat(getComputedStyle(view).borderTopWidth) || 0;
     const style = document.createElement('style');
-    style.textContent = '.mf-view { --mf-view-padding: ' + (current + 6) + 'px !important; }';
+    style.textContent = '.mf-view { border-block-width: ' + (current + 6) + 'px !important; }';
     document.head.append(style);
   });
   await expect.poll(() => previewOffset(page, line)).toBeLessThan(3);

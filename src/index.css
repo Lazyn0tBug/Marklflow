@@ -163,7 +163,13 @@
 
 .mf-view {
   --mf-view-padding: 0.75rem;
-  padding: var(--mf-view-padding);
+  /*
+   * 档位只管水平（阅读列两侧留白 ✓）。块向留白改成透明边框（间距契约 §0，2026-12-16）：
+   * 边框不在滚动区里 ⇒⇒ 滚动不掉 ⇒⇒ 预览内容永远贴不上工具栏；固定 0.75rem 不分档 ⇒⇒
+   * 两栏宽度不同时顶隙仍恒等（此前 padding 随面板宽跳 12/18/24 档 ⇒⇒ 两栏恒差 6/12px）。
+   */
+  padding: 0 var(--mf-view-padding);
+  border-block: 0.75rem solid transparent;
 }
 
 /* Preview-only paper minimum; exported document styles keep their own geometry. */

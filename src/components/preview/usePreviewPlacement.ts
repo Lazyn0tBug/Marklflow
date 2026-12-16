@@ -142,7 +142,8 @@ export function usePreviewPlacement(options: PreviewPlacementOptions): {wake: ()
       const top =
         last && line >= last.end
           ? el.scrollHeight - el.clientHeight
-          : previewPlacementTop(blocks, line);
+          : /** 锚定块顶落在固定上沿（透明边框）**之下** ✓：块顶的坐标含容器上沿内衬 ⇒⇒ 不减会被边框裁掉 12px（与编辑器首行错位，2026-12-16） */
+            previewPlacementTop(blocks, line) - el.clientTop;
       placePixel(el, top);
       /**
        * **记下放下的位置** ⇒⇒ 之后核对它有没有被动过 ⇒⇒⇒④
@@ -162,8 +163,8 @@ export function usePreviewPlacement(options: PreviewPlacementOptions): {wake: ()
    * **核对一次** ✓ ⇒⇒⇒④
    *
    * **为什么** ⇒⇒ 有些位移不让内容的高度变 ⇒⇒ 只看内容的观察器不报 ⇒⇒
-   * ⇒⇒ 容器内边距跳一档（`--mf-view-padding` 12 / 18 / 24px，每档 6px）时内容整体挪 6px ⇒⇒
-   * ⇒⇒ 偏移会永久保持（探针：6.3281，且锚定默认与 `none` 读数相同）⇒⇒ 这里按"谁动了什么"补上 ⇒⇒⇒④
+   * ⇒⇒ 容器上的块向留白变化（2026-12-16 起是固定透明边框，旧机制是 `--mf-view-padding` 跳档）
+   * ⇒⇒ 会把内容整体挪 ⇒⇒ 偏移会永久保持（探针：6.3281，且锚定默认与 `none` 读数相同）⇒⇒ 这里按"谁动了什么"补上 ⇒⇒⇒④
    *
    * **读者动了视口就收手** ⇒⇒ 那是读者的输入 ⇒⇒ 不跟他抢 ⇒⇒⇒④
    *
@@ -234,9 +235,9 @@ export function usePreviewPlacement(options: PreviewPlacementOptions): {wake: ()
   /**
    * **容器自己变了 ⇒⇒ 立刻核对** ✓ ⇒⇒⇒④
    *
-   * **为什么必须看容器** ⇒⇒ 内边距在容器上（`.mf-view` 的 `--mf-view-padding` 按 `mf-pane`
-   * ⇒⇒ 容器查询取 12 / 18 / 24px，每档 6px）⇒⇒ 内容的高度一个像素都不变 ⇒⇒
-   * ⇒⇒ 只看内容的观察器永远不报 ⇒⇒ 偏移会永久保持 ⇒⇒⇒④
+   * **为什么必须看容器** ⇒⇒ 块向留白在容器上（2026-12-16 起是固定透明边框；旧机制是
+   * `.mf-view` 的 `--mf-view-padding` 按 `mf-pane` 容器查询跳档，每档 6px）⇒⇒
+   * ⇒⇒ 内容的高度一个像素都不变 ⇒⇒ 只看内容的观察器永远不报 ⇒⇒ 偏移会永久保持 ⇒⇒⇒④
    *
    * **为什么默认的 content-box 就够** ⇒⇒ 容器是 `h-full`（定高）⇒⇒ 内边距变化只改 content-box ⇒⇒
    * ⇒⇒ 探针读数：padding 24→30 时 clientHeight 793 不变、scrollHeight +12 ⇒⇒ border-box 没动 ⇒⇒
@@ -245,14 +246,31 @@ export function usePreviewPlacement(options: PreviewPlacementOptions): {wake: ()
   useLayoutEffect(() => {
     const el = element();
     if (!el) return;
+    /**
+     * **上一次见过的固定上沿宽** ✓ ⇒⇒ 裁剪顶的基准（`clientTop`）⇒⇒⇒④
+     *
+     * **为什么单独盯它** ⇒⇒ 块向留白是透明边框（间距契约 §0 增补二，2026-12-16）⇒⇒ 它变了 ⇒⇒
+     * ⇒⇒ 裁剪顶整体挪动，浏览器锚定会把内容按原样钉住（探针：边框 +6 ⇒⇒ scrollTop 自 +6、
+     * 内容不动 ⇒⇒ 核对器按"补偿已补满"判 hold）⇒⇒ 锚定块顶就停在裁剪顶之上被裁掉 ⇒⇒
+     * ⇒⇒ **基准挪了 ⇒⇒ 按事实重放一次**，不走核对的差值路径 ⇒⇒⇒④
+     */
+    let stripWidth = el.clientTop;
     const onResize = () => {
       replaces.current = MAX_REPLACES;
+      if (el.clientTop !== stripWidth) {
+        stripWidth = el.clientTop;
+        const line = factRef.current?.()?.line;
+        if (line !== undefined) {
+          placeAt(line);
+          return;
+        }
+      }
       armRef.current();
     };
     const observer = new ResizeObserver(onResize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [element, verifyNow]);
+  }, [element, verifyNow, placeAt]);
   /**
    * **预览读数挂到把手上** ⇒⇒ 端口形状出自测量层（`PreviewReadings`）⇒⇒⇒④（L3）
    *
@@ -264,7 +282,11 @@ export function usePreviewPlacement(options: PreviewPlacementOptions): {wake: ()
       blockAtTop: () => {
         const el = element();
         if (!el) return null;
-        const block = previewBlockAtTop(previewSourceBlocks(el, totalLines), el.scrollTop);
+        /** 视口顶在块坐标里的位置 = scrollTop + 固定上沿 ✓：与 placeAt 的 -clientTop 同一套坐标 ⇒⇒ 回报的块与落位的块仍是同一块（`previewBlocks` §往返 ✓） */
+        const block = previewBlockAtTop(
+          previewSourceBlocks(el, totalLines),
+          el.scrollTop + el.clientTop,
+        );
         return block ? {start: block.line, end: block.end} : null;
       },
       align: (line: number) => {

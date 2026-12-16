@@ -89,6 +89,28 @@ test('the view clearance steps with the pane width in both views', async ({page}
   );
 });
 
+test('the vertical clearance is a fixed strip both panes share at any width', async ({page}) => {
+  await ready(page);
+  const root = await rootFontSize(page);
+  for (const width of [1150, 2400]) {
+    await page.setViewportSize({width, height: 900});
+    await page.waitForTimeout(300);
+    for (const view of ['editor', 'html']) {
+      const strip = await page.locator('[data-view=' + view + '] .mf-view').evaluate((el) => ({
+        border: parseFloat(getComputedStyle(el).borderTopWidth),
+        padding: parseFloat(getComputedStyle(el).paddingTop),
+        clip: el.clientTop,
+      }));
+      // The block inset is rem-fixed (it never steps with the pane width, unlike the horizontal
+      // clearance) and lives outside the scrollable area (clientTop = where clipping starts), so
+      // the two panes' top clearances stay equal at every width and scrolling cannot remove it.
+      expect(strip.border).toBeCloseTo(0.75 * root, 1);
+      expect(strip.clip).toBeCloseTo(0.75 * root, 1);
+      expect(strip.padding).toBe(0);
+    }
+  }
+});
+
 test('the code margin is one character wide and the line number column follows the digits', async ({
   page,
 }) => {
