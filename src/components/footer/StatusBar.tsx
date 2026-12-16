@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import {Database, CheckCircle, Clock, Cpu, AlertTriangle, FileText} from 'lucide-react';
+import {Database, CheckCircle, Clock, Cpu, AlertTriangle, FileText, FolderOpen} from 'lucide-react';
 import {
   DRAFT_STATUS_TEXTS,
   SYNC_STATUS_TEXTS,
@@ -53,6 +53,13 @@ interface StatusBarProps {
    * **日志在应用当前目录下** ✓ ⇒⇒ 小工具的定位 ✓ ⇒⇒ 入口把那个目录打开 ✓ ⇒⇒⇒④
    */
   onOpenLogs?: (() => void) | undefined;
+  /**
+   * **关联本地目录的入口** ✓（设计《本地资源支持》增补"Web 端目录授权" ✓，2026-12-16）。
+   *
+   * **只在 Web + 有 FSA 时给** ✓（App 判 ✓）⇒⇒ 有待处理引用才可见 ✓ ⇒⇒ 点一次授权
+   * ⇒⇒ 相对引用按桌面同一语义解析 ✓ ⇒⇒ 不给点了没用的按钮 ✓ ⇒⇒⇒④。
+   */
+  onGrantDirectory?: (() => void) | undefined;
 }
 
 /** **哪一处、为什么** ✓（§9 提示文案 ✓）：悬停给逐条明细 ✓，最多列八条 ✓。 */
@@ -75,6 +82,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   resources,
   onRetrySync,
   onOpenLogs,
+  onGrantDirectory,
 }) => {
   const estimatedReadingMinutes = Math.max(Math.ceil(charCount / 400), 1);
 
@@ -123,6 +131,18 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 <AlertTriangle className="w-3 h-3" />有 {resources.unavailable.length}{' '}
                 {RESOURCE_STATUS_TEXTS.unavailable}
               </span>
+            ) : null}
+            {resources.pending.length > 0 && onGrantDirectory ? (
+              // **补授权入口** ✓：待处理时才出现 ✓ ⇒⇒ 一次手势换一条解析来源 ✓ ⇒⇒⇒④
+              <button
+                type="button"
+                onClick={onGrantDirectory}
+                className="mf-button flex items-center gap-1 text-neutral-400 hover:text-neutral-200"
+                title="授权文档所在目录，读取相对引用的本地图片（浏览器目录授权，Chrome/Edge 支持）"
+              >
+                <FolderOpen className="w-3 h-3 text-primary-ink" />
+                <span>关联本地目录</span>
+              </button>
             ) : null}
           </div>
         ) : null}

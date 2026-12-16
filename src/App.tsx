@@ -83,6 +83,7 @@ import {isDesktopRuntime} from '@/src/platform/tauri/runtime';
 import {nativeDiskPorts} from '@/src/platform/tauri/filePorts';
 import {webDiskPorts} from '@/src/platform/web/filePorts';
 import {WorkspaceResourceSets} from '@/src/platform/web/workspaceResourceSets';
+import {createDirectoryGrants} from '@/src/platform/web/directoryGrants';
 // 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：引擎不知道宿主，
 // 读宿主全局的那一半在平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
@@ -173,8 +174,12 @@ export default function App() {
    * 为什么能放 ref：它是个壳，构造不建 worker，订阅与视图首帧就有，引擎在挂载 effect 里 `start()`、清理时 `stop()`，对象的存在不再跟着 worker 的生命周期走。
    * 资产集提供者（设计《本地资源支持》§2 组织修订）：集合按绑定句柄键控——换绑即换集，
    * 旧字节自然淘汰（M6-11 的廉价实现）；未绑定的文档共用一份"无端口"集合 ⇒ 相对引用记为待处理（M6-3）。
+   * 目录授权是第二条来源（增补"Web 端目录授权" ✓，2026-12-16）：待处理时补一次授权 ⇒⇒ 相对引用照桌面解析 ✓。
    */
-  const resourceSets = useRef(new WorkspaceResourceSets(contexts, nativeDiskPorts)).current;
+  const directoryGrants = useRef(createDirectoryGrants()).current;
+  const resourceSets = useRef(
+    new WorkspaceResourceSets(contexts, nativeDiskPorts, directoryGrants),
+  ).current;
   const runtime = useRef(
     new WorkbenchPreviewRuntime(sessions, (documentId) => resourceSets.for(documentId)),
   ).current;
@@ -820,6 +825,14 @@ export default function App() {
       ),
     );
   }, []);
+  /**
+   * Web 端目录授权的启动恢复 ✓（增补"Web 端目录授权" ✓，2026-12-16）：历史授权里权限仍在的
+   * 直接激活 ⇒⇒ 免一次手势 ✓；权限回落的留存不激活 ⇒⇒ 状态栏入口再现 ✓。
+   */
+  useEffect(() => {
+    if (desktop) return;
+    reportAsync('app-internal-failed', directoryGrants.restore());
+  }, [desktop, directoryGrants]);
   useEffect(() => {
     if (!desktop) return;
     const opener = importServices.nativeOpener;
@@ -1202,6 +1215,17 @@ export default function App() {
     });
   };
 
+  /**
+   * **关联本地目录** ✓（增补"Web 端目录授权" ✓，2026-12-16）：授权成功 ⇒⇒ 资产集换键换集
+   * ⇒⇒ forget 删渲染配置版本 ⇒⇒ cacheKey 变 ⇒⇒ 不命中缓存 ⇒⇒ finalize 现取新集合重解析 ✓。
+   */
+  const grantDirectory = async () => {
+    const docId = currentDoc.id;
+    if (!(await directoryGrants.pick(docId))) return;
+    runtime.forget(docId);
+    runtime.activate(docId, previewMode === 'a4' ? 'preview.a4' : 'preview.flow');
+  };
+
   const statusBar = (
     <StatusBar
       charCount={derived.stats.characters}
@@ -1217,6 +1241,10 @@ export default function App() {
       onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
       // **那个入口只在桌面壳出现** ✓ ⇒⇒ 浏览器里那个壳没有目录 ✓ ⇒⇒ 不给一个点了没用的按钮 ✓ ⇒⇒⇒④
       onOpenLogs={desktop ? () => void openLogs() : undefined}
+      // **补授权入口只在 Web + 有 FSA 时给** ✓ ⇒⇒ 桌面走文件绑定 ✓、Safari/Firefox 无目录授权原语 ✓ ⇒⇒⇒④
+      onGrantDirectory={
+        !desktop && directoryGrants.available ? () => void grantDirectory() : undefined
+      }
     />
   );
 
