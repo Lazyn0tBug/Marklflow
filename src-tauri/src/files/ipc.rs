@@ -455,11 +455,15 @@ pub async fn read_native_resource(
                     })
                 }
                 Err(code) => {
+                    // **定位串进日志** ✓（2026-12-16 ✓）：失败带上是哪条引用 ⇒⇒ 这一条自含
+                    // "哪个文件、什么码" ⇒⇒ 不必再靠 call_id 关联前端那条才能定位 ✓；
+                    // **有界** ✓（与页面侧 `source` 同一判法 ✓、`chars().take` ✓）。
                     tracing::warn!(
                         event = "operation_result",
                         result = "error",
                         command = cmd,
                         reason_code = code,
+                        reference = %reference.chars().take(150).collect::<String>(),
                         elapsed_ms = elapsed,
                     );
                     Err(code)
