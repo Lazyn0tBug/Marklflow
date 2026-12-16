@@ -146,6 +146,46 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
           detail: item.message,
         });
   };
+  /**
+   * **忙拒收的那批要说一声** ✓（2026-12-16 审计遗留 ✓）：导入器在跑 ⇒⇒ 那批文件被它自己放掉
+   * （凭据已弃 ✓）⇒⇒ 不说就是无声丢文件 ⇒⇒ 结果列表给一句 + 日志一条（纪律 ✓）。
+   */
+  const reportBusyBatch = (label: string, files: readonly {readonly name: string}[]) => {
+    results.importResults([
+      {name: label, status: 'failed', message: '导入正在进行中，这批文件未被打开，请稍后再试'},
+    ]);
+    void results.failure({
+      category: 'import-rejected',
+      source: ('busy:' + files.map((file) => file.name).join(',')).slice(0, 200),
+      detail: '导入器忙，拒收 ' + files.length + ' 个文件',
+    });
+  };
+  /**
+   * **导入结果的统一中继** ✓：completed ⇒⇒ 列表 + 逐项失败日志，答回那批项；busy ⇒⇒ 忙拒收那句。
+   * 三个调用面（导入、打开的预检分支与流内）走同一处 ⇒⇒ 忙的说法只有一份事实 ✓。
+   */
+  const relayImportOutcome = (
+    label: string,
+    result: ImportResult,
+    files: readonly {readonly name: string}[],
+  ): readonly {status: string; documentId?: string}[] => {
+    if (result.status === 'completed') {
+      results.importResults(result.items);
+      reportFailedItems(result.items);
+      return result.items;
+    }
+    reportBusyBatch(label, files);
+    return [];
+  };
+  /** 已在的那几份切过去（focused / changed / missing ✓）。 */
+  const focusFromItems = (items: readonly {status: string; documentId?: string}[]) => {
+    for (const item of items)
+      if (
+        (item.status === 'focused' || item.status === 'changed' || item.status === 'missing') &&
+        item.documentId
+      )
+        selectDocument(item.documentId);
+  };
 
   const importFiles: OpenCommands['importFiles'] = async (files) => {
     const service = imports.web;
@@ -156,10 +196,7 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
         results.importResults([]);
         try {
           const result = await service.run(files);
-          if (result.status === 'completed') {
-            results.importResults(result.items);
-            reportFailedItems(result.items);
-          }
+          relayImportOutcome('导入', result, files);
         } catch (error) {
           results.importResults([{name: '导入', status: 'failed', message: String(error)}]);
           void results.failure({category: 'import-rejected', detail: String(error), cause: error});
@@ -176,9 +213,10 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
       for (const file of files) void deps.releaseNativeFile(file.key).catch(() => {});
       return;
     }
-    // 导入器自己在跑：它自己答"忙"，不再进盒子。
+    // 导入器自己在跑：它自己答"忙"，不再进盒子。答完照常中继——
+    // 检查与执行之间它若恰好收工，这一批就真的导入了，不能当忙丢掉。
     if (service.busy) {
-      await service.run(files);
+      focusFromItems(relayImportOutcome('打开', await service.run(files), files));
       return;
     }
     await runFlow(
@@ -187,17 +225,7 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
         results.importResults([]);
         try {
           const result = await service.run(files);
-          if (result.status !== 'completed') return;
-          results.importResults(result.items);
-          reportFailedItems(result.items);
-          for (const item of result.items)
-            if (
-              (item.status === 'focused' ||
-                item.status === 'changed' ||
-                item.status === 'missing') &&
-              item.documentId
-            )
-              selectDocument(item.documentId);
+          focusFromItems(relayImportOutcome('打开', result, files));
         } catch (error) {
           results.importResults([{name: '打开', status: 'failed', message: String(error)}]);
           void results.failure({category: 'import-rejected', detail: String(error), cause: error});

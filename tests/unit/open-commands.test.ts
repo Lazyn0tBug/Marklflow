@@ -231,6 +231,44 @@ describe('导入与打开（本机）', () => {
       expect.objectContaining({category: 'import-rejected', source: 'z.md:读取被拒'}),
     ]);
   });
+  // 2026-12-16 审计遗留 ✓：忙拒收不再是无声丢文件 ⇒⇒ 列表一句 + 日志一条（三个面同一份说法 ✓）。
+  it('导入器忙（流内）⇒⇒ 忙拒收有结果句、有日志', async () => {
+    const t = setup();
+    vi.mocked(t.web.run).mockResolvedValueOnce({status: 'busy'});
+    await t.commands.importFiles([{name: 'a.md', size: 1}]);
+    expect(t.importBatches.at(-1)).toEqual([
+      {name: '导入', status: 'failed', message: '导入正在进行中，这批文件未被打开，请稍后再试'},
+    ]);
+    expect(t.failures).toEqual([
+      expect.objectContaining({category: 'import-rejected', source: 'busy:a.md'}),
+    ]);
+  });
+  it('打开（本机）预检就忙 ⇒⇒ 同样有结果句、有日志', async () => {
+    const t = setup();
+    (t.native as {busy: boolean}).busy = true;
+    vi.mocked(t.native.run).mockResolvedValueOnce({status: 'busy'});
+    await t.commands.openNative([
+      {name: 'n1.md', size: 1, key: 'k1'},
+      {name: 'n2.md', size: 1, key: 'k2'},
+    ]);
+    expect(t.importBatches.at(-1)).toEqual([
+      {name: '打开', status: 'failed', message: '导入正在进行中，这批文件未被打开，请稍后再试'},
+    ]);
+    expect(t.failures).toEqual([
+      expect.objectContaining({category: 'import-rejected', source: 'busy:n1.md,n2.md'}),
+    ]);
+  });
+  it('预检忙但执行时恰好收工 ⇒⇒ 这批照常导入、切过去，不当忙丢掉', async () => {
+    const t = setup({library: [doc('B')]});
+    (t.native as {busy: boolean}).busy = true;
+    vi.mocked(t.native.run).mockResolvedValueOnce({
+      status: 'completed',
+      items: [{name: 'b.md', status: 'focused', message: '已聚焦', documentId: 'B'}],
+    });
+    await t.commands.openNative([{name: 'b.md', size: 1, key: 'k'}]);
+    expect(t.order).toEqual(['capture', 'open:B']);
+    expect(t.failures).toEqual([]);
+  });
   it('打开（本机）⇒⇒ 已聚焦、变了、不见了的那几份切过去', async () => {
     const t = setup({library: [doc('B')]});
     await t.commands.openNative([{name: 'b.md', size: 1, key: 'k'}]);
