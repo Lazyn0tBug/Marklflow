@@ -117,6 +117,41 @@ export function PagedPreview({
     restoreTop,
     contentKey: view.state,
   });
+  /**
+   * **显示级适宽** ✓（2026-12-16 实单 ✓）：页盒是**物理毫米**（§7.2 ✓）⇒⇒ 面板窄于纸宽时
+   * 页右缘初始就在视口外（实测 1600 宽视口下页右缘仍越界 138px ✓）⇒⇒ 缩放把整页收进视口。
+   *
+   * **只动显示、不动布局** ✓：分页照旧按物理尺寸发生（§7.2 禁的是"缩小整页实现手机阅读"
+   * 那种**布局**适配 ✓）⇒⇒ 换纸（B5/A3 ✓）、内容重排都按原尺寸 ⇒⇒ 这里只是视口变换 ✓。
+   * **量的是盒子的布局宽**（`offsetWidth` ✓，实测在 zoom 下不变 ✓）⇒⇒ 反复重算不漂 ✓；
+   * 视觉坐标（`getBoundingClientRect` ✓）随缩放 ⇒⇒ 位置同步天然按视觉对 ✓。
+   */
+  const [fit, setFit] = useState(1);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const refit = useCallback(() => {
+    const sheet = contentRef.current?.querySelector<HTMLElement>('.pagedjs_page');
+    const availableHost = statusRef.current;
+    if (!sheet || !availableHost) return;
+    // **可用宽量盒子、不解析计算样式** ✓（测量层 L2 ✓，`check:css-knowledge` 门禁 ✓）：
+    // 流内块级兄弟（状态行 ✓）的 `clientWidth` 就是容器的内容宽 ⇒⇒ 它在缩放包装之外 ⇒⇒ 不受 fit 影响 ✓。
+    const available = availableHost.clientWidth;
+    const paper = sheet.offsetWidth;
+    if (!(available > 0) || !(paper > 0)) return;
+    setFit((prior) => {
+      const next = Math.min(1, available / paper);
+      return Math.abs(prior - next) < 0.001 ? prior : next;
+    });
+  }, []);
+  useLayoutEffect(() => {
+    refit();
+  }, [refit, pages?.html, view.referenceId]);
+  useLayoutEffect(() => {
+    const container = element();
+    if (!container) return;
+    const sizes = new ResizeObserver(refit);
+    sizes.observe(container);
+    return () => sizes.disconnect();
+  }, [refit, element]);
   return (
     <div
       ref={containerRef ?? internal}
@@ -143,7 +178,7 @@ export function PagedPreview({
         onScroll?.();
       }}
     >
-      <p role="status" className="no-print text-xs text-neutral-300">
+      <p ref={statusRef} role="status" className="no-print text-xs text-neutral-300">
         {view.state === 'pending'
           ? '排版更新中'
           : view.state === 'error'
@@ -162,6 +197,7 @@ export function PagedPreview({
             ref={contentRef}
             data-page-count={pages.total}
             data-preview-reference={view.referenceId}
+            style={{zoom: fit}}
             dangerouslySetInnerHTML={{__html: pages.html}}
           />
         </>

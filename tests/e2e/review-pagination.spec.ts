@@ -109,6 +109,44 @@ test('an unresolved image reference degrades in the paged preview instead of fai
   await expect(page.getByText('排版失败')).toHaveCount(0);
 });
 
+// 2026-12-16 实单：页盒是物理毫米，面板窄于纸宽时页右缘初始就在视口外 ⇒⇒
+// 显示级适宽把整页收进视口；分页布局仍按物理尺寸发生（§7.2 ✓）。
+test('the paginated page fits the preview width without horizontal overflow', async ({page}) => {
+  await page.setViewportSize({width: 1100, height: 900});
+  await page.goto('/');
+  await expect(page.locator('textarea')).toBeVisible();
+  await page.locator('textarea').fill('# 适宽\n\n' + '适宽探针段落。'.repeat(150));
+  await page.getByRole('button', {name: '分页', exact: true}).click();
+  await expect(page.locator('[data-pagination-state]')).toHaveAttribute(
+    'data-pagination-state',
+    'ready',
+    {timeout: 60000},
+  );
+  const geo = await page.evaluate(() => {
+    const container = document.querySelector('.mf-pagination')!;
+    const sheet = container.querySelector<HTMLElement>('.pagedjs_page')!;
+    return {
+      scrollW: container.scrollWidth,
+      clientW: container.clientWidth,
+      sheetVisualW: sheet.getBoundingClientRect().width,
+      sheetLayoutW: sheet.offsetWidth,
+    };
+  });
+  // 页盒仍是物理宽（≈794px，分页布局不动 ✓）⇒⇒ 视觉宽收进视口、无横向溢出 ✓。
+  expect(geo.sheetLayoutW).toBeGreaterThan(700);
+  expect(geo.sheetVisualW).toBeLessThanOrEqual(geo.clientW);
+  expect(geo.scrollW).toBeLessThanOrEqual(geo.clientW + 1);
+  // 宽视口下不放大：fit 恒 ≤ 1（物理阅读尺寸不 upscale ✓）。
+  await page.setViewportSize({width: 1920, height: 1000});
+  await page.waitForTimeout(300);
+  const wide = await page.evaluate(() => {
+    const container = document.querySelector('.mf-pagination')!;
+    const sheet = container.querySelector<HTMLElement>('.pagedjs_page')!;
+    return {visualW: sheet.getBoundingClientRect().width, layoutW: sheet.offsetWidth};
+  });
+  expect(wide.visualW).toBeLessThanOrEqual(wide.layoutW + 1);
+});
+
 // Exercise the existing download path; picker capability is covered separately.
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() =>
