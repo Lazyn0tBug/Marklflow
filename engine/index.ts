@@ -26,10 +26,19 @@ export {
 } from './src/export/enginePorts';
 
 // ---- 渲染与分页 ----
-export {renderDocument, assertArtifact} from './src/render/documentRenderer';
+export {renderDocument, assertArtifact, uniqueSvgIds} from './src/render/documentRenderer';
 export {paginateDocument} from './src/render/documentPaginator';
-export {documentStyle} from './src/render/documentPresentation';
-export {escapeHtml} from './src/render/htmlPolicy';
+export {documentStyle, DOCUMENT_CSS} from './src/render/documentPresentation';
+export {pageCss} from './src/render/pagePresentation';
+export {escapeHtml, sanitizeDocumentHtml, documentColor} from './src/render/htmlPolicy';
+export {parseMarkdownDocument, parseMarkdownToHtml} from './src/render/markdownHtml';
+export {prepareMath} from './src/render/mathRender';
+export {loadMathJaxAdapter} from './src/render/mathJaxAdapter';
+export {parseDotToGraph, renderDotToSVG} from './src/render/graphvizRender';
+export {renderDotDiagram} from './src/render/diagramRender';
+export {renderMermaidDiagram} from './src/render/mermaidRender';
+export {paginatePreparedContent, paginationStageStyle} from './src/render/htmlPaginator';
+export {createPagedAdapter, loadPagedAdapter} from './src/render/pagedJsAdapter';
 export {SharedDom, CleanupList} from './src/render/domScheduling';
 export type {
   DomScheduling,
@@ -46,7 +55,14 @@ export {
   type LocalResourceReader,
   type LocalResourceProduct,
 } from './src/export/resourceSet';
-export {verifyAssets} from './src/export/documentAssets';
+export {
+  verifyAssets,
+  collectAssets,
+  inlineSvgDataUri,
+  decodeImage,
+  bytesFromBase64,
+  hashBytes,
+} from './src/export/documentAssets';
 
 // ---- 产物（emit）：字节生产一族 ----
 export {prepareExportContent} from './src/export/exportContent';
@@ -56,8 +72,16 @@ export {editableHtmlSource} from './src/export/editableSource';
 export {generatePdfHtml} from './src/export/pdfExporter';
 export {generateExportHtml} from './src/export/htmlExporter';
 export {exportDocumentToDocx} from './src/export/docxExporter';
+export {planDocxFormula, docxFormulaSource} from './src/export/mathmlToOoml';
 export {generateImages, countPages, IMAGE_WHOLE_PAGE_LIMIT} from './src/export/imageCapture';
-export {withDeadline, waitForLayout} from './src/export/documentPrint';
+export {withDeadline, waitForLayout, printCss} from './src/export/documentPrint';
+
+// ---- 文档构造与恢复载荷编码（storage 的引擎纯编码半 ✓；宿主的持久化另走平台层 ✓） ----
+export {
+  createNewDocument,
+  createInitialDocument,
+  extractPayloadFromHtml,
+} from './src/storage/storage';
 
 // ---- 产物检查（诊断的引擎侧形状） ----
 export {inspectDocx, groupDocxIssues, type OutputIssue} from './src/export/outputCapabilities';

@@ -11,6 +11,7 @@
     "./ports": "./ports.ts",
     "./model": "./model.ts",
     "./parse": "./parse.ts",
+    "./policy": "./policy.ts",
     "./src/*": "./src/*"
   },
   "dependencies": {
