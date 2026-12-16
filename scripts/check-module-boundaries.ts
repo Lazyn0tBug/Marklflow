@@ -135,8 +135,39 @@ const domGlobals = new Set([
   'document',
   'HTMLElement',
   'DOMParser',
+  'XMLSerializer',
+  'Image',
+  'getComputedStyle',
   'localStorage',
   'indexedDB',
+]);
+// **引擎的 DOM 域** ✓（2026-12-16 分域显性化 ✓）：R3 的"engineTier 允许 DOM 全局"从政策注释
+// 升为**名单**——DOM 全局只许出现在这些**声明的 DOM 绑定文件**里 ✓；新文件要用 DOM ⇒⇒ 显式登记
+// （登记即决策 ✓）。域外的一切引擎代码 = 非 DOM 半 ✓（解析类操作走 `dom.parseHtml` 端口 ✓，R2 ✓）。
+const ENGINE_DOM_BOUND = new Set([
+  // 截图 / 栅格化：canvas 与 iframe 是操作对象本身 ✓。
+  'engine/src/export/imagecapture.ts',
+  'engine/src/export/docxexporter.ts',
+  // 测量挂载 / 打印舞台 / Paged.js 宿主操作 ✓。
+  'engine/src/export/htmlexporter.ts',
+  'engine/src/render/htmlpaginator.ts',
+  // 适配器持有真实 DOM 实例（MathJax / mermaid 的宿主交互 ✓）。
+  'engine/src/render/mathjaxadapter.ts',
+  'engine/src/render/mermaidrender.ts',
+  // MathJax 宿主引导 ✓（取 `window.MathJax`——宿主安装的那份 ✓）。
+  'engine/src/render/mathrender.ts',
+  // Paged.js 宿主适配器 ✓（`HTMLElement` 类型面即其领域 ✓）。
+  'engine/src/render/pagedjsadapter.ts',
+  // 打印/布局等待 ✓（真 `document` 与 `Image` 解码是等待对象本身 ✓）。
+  'engine/src/export/documentprint.ts',
+  // 渲染容器与提示节点 ✓。
+  'engine/src/render/documentrenderer.ts',
+  // **检查域**（解析形态但消费活 DOM API：matches/closest/namespaceURI/childNodes ✓——
+  // 无无头消费方，导出检查恒在 DOM 宿主 ✓；端口化会重建 DOM 镜像 ⇒⇒ 不做 ✓）。
+  'engine/src/export/outputcapabilities.ts',
+  'engine/src/export/mathmltoooml.ts',
+  // 过渡成员 ✓（inspectAuthorHtml 的模板解析改走端口后移出 ⇒⇒ 解耦轮步骤②）。
+  'engine/src/render/htmlpolicy.ts',
 ]);
 const allowed = new Set([
   'zod',
@@ -398,7 +429,12 @@ export function checkModuleSource(file: string, source: string, root = process.c
           'name' in prop
             ? String(prop.name)
             : undefined);
-        if (name && (hostGlobals.has(name) || (pure && domGlobals.has(name))))
+        if (
+          name &&
+          (hostGlobals.has(name) ||
+            (pure && domGlobals.has(name)) ||
+            (engineTier && domGlobals.has(name) && !ENGINE_DOM_BOUND.has(path)))
+        )
           failures.push('forbidden environment member: ' + name);
         if (pure && 'computed' in node && node.computed && literal(prop) === undefined)
           failures.push('pure module cannot read computed environment members');
@@ -416,10 +452,16 @@ export function checkModuleSource(file: string, source: string, root = process.c
         node.type === 'Identifier' &&
         'name' in node &&
         (hostGlobals.has(String(node.name)) ||
-          (applicationPure && domGlobals.has(String(node.name)))) &&
+          (applicationPure && domGlobals.has(String(node.name))) ||
+          (engineTier && domGlobals.has(String(node.name)) && !ENGINE_DOM_BOUND.has(path))) &&
         !dataKey
       )
-        failures.push('browser/core cannot use host global ' + String(node.name));
+        failures.push(
+          ENGINE_DOM_BOUND.has(path)
+            ? 'browser/core cannot use host global ' + String(node.name)
+            : 'DOM globals stay inside the declared DOM domain (register or use the dom port): ' +
+                String(node.name),
+        );
       // **平台层之外**都不直连 console / log_event ⇒⇒ 一律走消息端口 ✓（设计 §3.4 ✓）。
       // 按 AST 判定 ⇒ 注释与字符串里的同名字样不算 ✓。
       if (
