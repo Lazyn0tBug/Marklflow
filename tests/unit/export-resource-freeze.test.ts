@@ -22,7 +22,7 @@ it('M6-10 冻结的组织用接受时刻的字节，换绑后的新集合才读�
   const reads: number[] = [];
   const reader = async () => {
     reads.push(version);
-    return Uint8Array.from([...pngBytes(), version]);
+    return {bytes: Uint8Array.from([...pngBytes(), version])};
   };
   const before = new ResourceSet(reader);
   const first = await before.prepare(imgHtml('pic.png'));
@@ -39,23 +39,23 @@ it('M6-10 冻结的组织用接受时刻的字节，换绑后的新集合才读�
 });
 
 it('§2 在途的那次准备被锚定：冻结组织等它、共用其读取，不再碰磁盘', async () => {
-  let release: (bytes: Uint8Array) => void = () => {};
+  let release: (product: {bytes: Uint8Array}) => void = () => {};
   let readerStarted: () => void = () => {};
   const started = new Promise<void>((resolve) => (readerStarted = resolve));
   let version = 1;
   const reader = async () => {
     if (version === 1) {
       readerStarted();
-      return new Promise<Uint8Array>((resolve) => (release = resolve));
+      return new Promise<{bytes: Uint8Array}>((resolve) => (release = resolve));
     }
-    return Uint8Array.from([...pngBytes(), version]);
+    return {bytes: Uint8Array.from([...pngBytes(), version])};
   };
   const set = new ResourceSet(reader);
   const preparing = set.prepare(imgHtml('pic.png'));
   // **握手** ✓：等读取真的挂起 ⇒⇒ 此刻"准备仍在进行"成立 ⇒⇒ 接受操作落在这里 ✓（§2 ✓）。
   await started;
   const frozen = set.freeze();
-  release(Uint8Array.from([...pngBytes(), 1]));
+  release({bytes: Uint8Array.from([...pngBytes(), 1])});
   const prepared = await preparing;
   version = 2;
   const organized = await frozen.organize(imgHtml('pic.png'));
@@ -63,7 +63,7 @@ it('§2 在途的那次准备被锚定：冻结组织等它、共用其读取，
 });
 
 it('冻结的组织不写回会话缓存：导出是只读消费者', async () => {
-  const set = new ResourceSet(async () => pngBytes());
+  const set = new ResourceSet(async () => ({bytes: pngBytes()}));
   await set.prepare(imgHtml('pic.png'));
   const latest = set.latest;
   const frozen = set.freeze();
@@ -76,7 +76,9 @@ it('冻结的组织不写回会话缓存：导出是只读消费者', async () =
 });
 
 it('HTML 导出消费组织上下文的产物，不另起第二条组织路径（§2 组织修订）', async () => {
-  const organized = await collectAssets(imgHtml('pic.png'), [], false, async () => pngBytes());
+  const organized = await collectAssets(imgHtml('pic.png'), [], false, async () => ({
+    bytes: pngBytes(),
+  }));
   let asked = 0;
   const context: AssetOrganizer = {
     organize: async (html) => {
@@ -94,7 +96,9 @@ it('HTML 导出消费组织上下文的产物，不另起第二条组织路径�
 });
 
 it('M6-13 Markdown 打包消费同一份冻结输入，引用改写用组织出的资产', async () => {
-  const organized = await collectAssets(imgHtml('pic.png'), [], false, async () => pngBytes());
+  const organized = await collectAssets(imgHtml('pic.png'), [], false, async () => ({
+    bytes: pngBytes(),
+  }));
   let asked = 0;
   const frozen: AssetOrganizer = {
     organize: async () => {

@@ -127,7 +127,14 @@ export function inlineSvgDataUri(bytes: Uint8Array): string | undefined {
   return dataUri(new TextEncoder().encode(markup), SVG_MIME);
 }
 type ReadOutcome =
-  | {kind: 'asset'; mime: string; data: string; size: number}
+  | {
+      kind: 'asset';
+      mime: string;
+      data: string;
+      size: number;
+      /** **读取侧顺手产出的摘要** ✓（§8.1 ✓）：有事实就带着，`register` 免一遍哈希 ✓。 */
+      sha256?: string;
+    }
   /** **失败统一带稳定码** ✓ ⇒⇒ 调用方只认 `unavailable` 一种失败形态 ✓（§2 组织修订 ✓）；
    * 码钉在引擎码表上 ✓ ⇒⇒ 字面量漂移 = 编译红 ✓（[diagnosticCodes](../model/diagnosticCodes.ts) ✓）。 */
   | {kind: 'unavailable'; reason: ResourceReadReason};
@@ -144,10 +151,8 @@ async function classifyInlineAsset(bytes: Uint8Array, declaredMime?: string): Pr
   } catch {
     detected = undefined;
   }
-  const bitmapMime = detected?.mime === 'image/apng' ? 'image/png' : detected?.mime;
+  const bitmapMime = whitelistedBitmapMime(detected?.mime);
   if (bitmapMime) {
-    if (!mimePattern.test(bitmapMime))
-      return {kind: 'unavailable', reason: 'resource-type-disallowed'};
     if (declaredMime && mimePattern.test(declaredMime) && declaredMime !== bitmapMime)
       return {kind: 'unavailable', reason: 'resource-signature-mismatch'};
     return {kind: 'asset', mime: bitmapMime, data: dataUri(bytes, bitmapMime), size: bytes.length};
@@ -156,8 +161,59 @@ async function classifyInlineAsset(bytes: Uint8Array, declaredMime?: string): Pr
   if (svgData) return {kind: 'asset', mime: SVG_MIME, data: svgData, size: bytes.length};
   return {kind: 'unavailable', reason: 'resource-type-disallowed'};
 }
+
+/** **位图签名的白名单判定** ✓：apng 归 png ✓；不在清单返回 `undefined`（本地与内嵌同一判法 ✓）。 */
+function whitelistedBitmapMime(detected: string | undefined): string | undefined {
+  const mime = detected === 'image/apng' ? 'image/png' : detected;
+  return mime && mimePattern.test(mime) ? mime : undefined;
+}
+
+/**
+ * **本地读取产物的判法** ✓（[本地资源支持](../../../docs/design/local-resource-support-2026-11-09.md) §8.1 ✓）。
+ *
+ * **判定与 `classifyInlineAsset` 同源** ✓：超限 ✓、从字节判型（签名 ✓ 白名单 ✓ SVG 文本形态 ✓）——
+ * **事实在判定通过后采纳**：位图的 `dataUri` 前缀 mime 与判定一致才直接用（省 web 端一遍 base64
+ * 重编码 ✓），不一致以判定为准重建 ✓；**SVG 必经引擎净化** ⇒⇒ 事实不可采纳、恒重建 ✓；
+ * `sha256` 有事实即携带（`register` 免一遍哈希 ✓）。
+ */
+async function classifyLocalProduct(product: LocalResourceProduct): Promise<ReadOutcome> {
+  if (product.bytes.length > MAX) return {kind: 'unavailable', reason: 'resource-too-large'};
+  let detected: Awaited<ReturnType<typeof fileTypeFromBuffer>>;
+  try {
+    detected = await fileTypeFromBuffer(product.bytes);
+  } catch {
+    detected = undefined;
+  }
+  const bitmapMime = whitelistedBitmapMime(detected?.mime);
+  const fact = product.sha256 ? {sha256: product.sha256} : {};
+  if (bitmapMime)
+    return {
+      kind: 'asset',
+      mime: bitmapMime,
+      data:
+        product.dataUri && product.dataUri.startsWith('data:' + bitmapMime)
+          ? product.dataUri
+          : dataUri(product.bytes, bitmapMime),
+      size: product.bytes.length,
+      ...fact,
+    };
+  const svgData = inlineSvgDataUri(product.bytes);
+  if (svgData)
+    return {kind: 'asset', mime: SVG_MIME, data: svgData, size: product.bytes.length, ...fact};
+  return {kind: 'unavailable', reason: 'resource-type-disallowed'};
+}
+/**
+ * **本地读取的第一次加工产物** ✓（[本地资源支持](../../../docs/design/local-resource-support-2026-11-09.md) §8.1 ✓）：
+ * 形状定义住在 [model/localResource](../model/localResource.ts)（无 DOM 编译图可引 ✓），
+ * 这里经转口保持既有导入路径兼容 ✓。
+ */
+export type {LocalResourceProduct} from '../model/localResource';
+import type {LocalResourceProduct} from '../model/localResource';
 /** 本地读取端口：**引用原文逐字传入** ✓（与资产键同源 ✓，§1.1 ✓），**携带剩余预算** ✓（M6-7 ✓）。 */
-export type LocalResourceReader = (source: string, remainingBytes: number) => Promise<Uint8Array>;
+export type LocalResourceReader = (
+  source: string,
+  remainingBytes: number,
+) => Promise<LocalResourceProduct>;
 /** **带稳定码的错误就带走** ✓ ⇒⇒ 引擎不认识应用的失败类 ✓、不读文案词表 ✓（引擎抽取方案 §2 ✓）。 */
 function stableErrorCode(error: unknown): string | undefined {
   if (!(error instanceof Error)) return;
@@ -251,11 +307,13 @@ export async function collectAssets(
     source: string,
     data: string,
     license?: string,
+    /** **已判定的字节事实** ✓（§8.1 本地路径 ✓）：免一遍 dataUri 解码回字节；判定照跑 ✓。 */
+    facts?: {bytes: Uint8Array; mime: string; sha256?: string},
   ): Promise<
     | {kind: 'asset'; asset: DocumentAsset}
     | {kind: 'unavailable'; reason: UnavailableAsset['reason']}
   > => {
-    const decoded = decodeImage(data);
+    const decoded = facts ? {bytes: facts.bytes, mime: facts.mime} : decodeImage(data);
     total += decoded.bytes.length;
     if (total > TOTAL) {
       total -= decoded.bytes.length;
@@ -269,7 +327,7 @@ export async function collectAssets(
       source,
       mime: decoded.mime,
       bytes: decoded.bytes.length,
-      sha256: await hashBytes(decoded.bytes),
+      sha256: facts?.sha256 ?? (await hashBytes(decoded.bytes)),
       data,
       ...(license ? {license} : {}),
     };
@@ -319,8 +377,10 @@ export async function collectAssets(
         }
         const remaining = Math.min(MAX, Math.max(0, TOTAL - total));
         let outcome: ReadOutcome = {kind: 'unavailable', reason: 'resource-read-failed'};
+        let product: LocalResourceProduct | undefined;
         try {
-          outcome = await classifyInlineAsset(await local(source, remaining));
+          product = await local(source, remaining);
+          outcome = await classifyLocalProduct(product);
         } catch (error) {
           // **失败语义结构化** ✓：读端口的错误带稳定码就带走 ✓（应用层 `FileFailure` 有 `code` ✓）
           // ⇒⇒ 引擎不认识应用的那个类 ✓、不知道文案词表 ✓（引擎抽取方案 §2 ✓）。
@@ -336,7 +396,19 @@ export async function collectAssets(
           unavailable.push({source, reason: outcome.reason});
           continue;
         }
-        const registered = await register(source, outcome.data, previous?.license);
+        // **判定过后的字节与摘要事实一起带进 register** ✓（§8.1 ✓）：免 dataUri 解码回字节与哈希重算 ✓。
+        const registered = await register(
+          source,
+          outcome.data,
+          previous?.license,
+          product
+            ? {
+                bytes: product.bytes,
+                mime: outcome.mime,
+                ...(outcome.sha256 ? {sha256: outcome.sha256} : {}),
+              }
+            : undefined,
+        );
         if (registered.kind !== 'asset') {
           unavailable.push({source, reason: registered.reason});
           continue;

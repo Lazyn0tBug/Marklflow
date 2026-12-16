@@ -1,8 +1,13 @@
 import type {DocumentAsset} from '../model/document';
-import {collectAssets, type LocalResourceReader, type UnavailableAsset} from './documentAssets';
+import {
+  collectAssets,
+  type LocalResourceProduct,
+  type LocalResourceReader,
+  type UnavailableAsset,
+} from './documentAssets';
 
 /** **读取端口的形状经门面转口** ✓（R4 ✓）：宿主装配只 import 门面 ✓。 */
-export type {LocalResourceReader};
+export type {LocalResourceReader, LocalResourceProduct};
 
 /** **一次准备得到的"已组织的资源"** ✓：预览与导出消费的就是这份 ✓（§2 组织修订 ✓）。 */
 export interface PreparedResources {

@@ -2,6 +2,7 @@ import type {FileReference} from '../../application/workspace/documentFileContex
 import type {DiskPorts} from '../../application/workspace/diskPorts';
 import type {TargetStatus} from '../../application/workspace/targetStatus';
 import type {SourceFormat} from '@marklflow/engine/src/model/document';
+import type {LocalResourceProduct} from '@marklflow/engine/src/model/localResource';
 
 /**
  * Web 形态**没有可写的文件** ✓（设计 §6.4 ✓、§6.5 ✓）。
@@ -88,7 +89,7 @@ export async function webReadResource(
   _handle: string,
   _reference: string,
   _remainingBytes: number,
-): Promise<Uint8Array> {
+): Promise<LocalResourceProduct> {
   throw new Error('浏览器没有目录授权，读不了本地资源');
 }
 

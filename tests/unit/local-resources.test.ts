@@ -16,7 +16,7 @@ it('reads embedded references through the local port and inlines them (M6-2)', a
   const result = await collectAssets('<img src="pic.png"><p>x</p>', [], false, async (source) => {
     asked.push(source);
     expect(source).toBe('pic.png');
-    return pngBytes();
+    return {bytes: pngBytes()};
   });
   expect(asked).toEqual(['pic.png']);
   expect(result.assets[0]?.mime).toBe('image/png');
@@ -34,7 +34,7 @@ it('link references are not read, not collected, and stay untouched (§7.1, M6-1
     false,
     async (source) => {
       asked.push(source);
-      return pngBytes();
+      return {bytes: pngBytes()};
     },
   );
   expect(asked).toEqual(['pic.png']);
@@ -82,9 +82,9 @@ it('sanitizes a read SVG and inlines it with its namespace (§7.2, Q3, M6-6)', a
   const hostile =
     '<svg xmlns="http://www.w3.org/2000/svg" width="20"><script>alert(1)</script>' +
     '<circle r="5"/></svg>';
-  const result = await collectAssets('<img src="icon.svg">', [], false, async () =>
-    svgBytes(hostile),
-  );
+  const result = await collectAssets('<img src="icon.svg">', [], false, async () => ({
+    bytes: svgBytes(hostile),
+  }));
   const asset = result.assets[0]!;
   expect(asset.mime).toBe('image/svg+xml');
   const markup = decodeDataUri(asset.data);
@@ -103,9 +103,9 @@ it('inlineSvgDataUri adds the namespace when the source has none (Q3)', () => {
 });
 
 it('a read SVG that survives as nothing renderable is unavailable, not a broken asset', async () => {
-  const result = await collectAssets('<img src="doc.svg">', [], false, async () =>
-    svgBytes('<html><body>not an svg</body></html>'),
-  );
+  const result = await collectAssets('<img src="doc.svg">', [], false, async () => ({
+    bytes: svgBytes('<html><body>not an svg</body></html>'),
+  }));
   expect(result.unavailable).toEqual([{source: 'doc.svg', reason: 'resource-type-disallowed'}]);
   expect(result.assets).toEqual([]);
 });
@@ -115,7 +115,7 @@ it('external use references are recorded as unavailable, fragments are not (Q4)'
     '<svg><use href="other.svg#icon"/><use href="#local-shape"/></svg><img src="pic.png">',
     [],
     false,
-    async () => pngBytes(),
+    async () => ({bytes: pngBytes()}),
   );
   expect(result.unavailable).toEqual([
     {source: 'other.svg#icon', reason: 'use-external-unsupported'},
@@ -127,7 +127,7 @@ it('the port call carries the remaining budget (M6-7)', async () => {
   let received = 0;
   await collectAssets('<img src="pic.png">', [], false, async (_source, remainingBytes) => {
     received = remainingBytes;
-    return pngBytes();
+    return {bytes: pngBytes()};
   });
   // **剩余预算取 min(单项 10MiB, 合计 25MiB - 已用)** ✓ ⇒⇒ 首次就是单项上限 ✓。
   expect(received).toBe(10 * 1024 * 1024);
@@ -142,7 +142,7 @@ it('a resource that would exceed the total budget is refused per-reference (M6-7
     '<img src="a.png"><img src="b.png"><img src="c.png">',
     [],
     false,
-    async () => bigPng,
+    async () => ({bytes: bigPng}),
   );
   // **前两项吃掉 18MiB** ✓ ⇒⇒ 第三项装不进合计 25MiB ⇒⇒ 只拒这一处 ✓，文档照常收集 ✓。
   expect(result.assets).toHaveLength(2);
@@ -153,7 +153,7 @@ it('the session set reuses verified bytes across prepares and reads only new ref
   const reads: string[] = [];
   const set = new ResourceSet(async (source) => {
     reads.push(source);
-    return pngBytes();
+    return {bytes: pngBytes()};
   });
   const first = await set.prepare('<img src="a.png">');
   expect(reads).toEqual(['a.png']);
@@ -163,7 +163,7 @@ it('the session set reuses verified bytes across prepares and reads only new ref
   expect(second.assets.map((a) => a.source).sort()).toEqual(['a.png', 'b.png']);
   expect(second.html).toContain(first.assets[0]!.data);
   // **换绑 = 换集合** ✓（调用方按绑定键控 ✓）：新集合不带旧字节 ✓（M6-11 ✓）。
-  const fresh = new ResourceSet(async () => pngBytes());
+  const fresh = new ResourceSet(async () => ({bytes: pngBytes()}));
   expect((await fresh.prepare('<img src="a.png">')).assets).toHaveLength(1);
   expect(reads).toEqual(['a.png', 'b.png']);
 });

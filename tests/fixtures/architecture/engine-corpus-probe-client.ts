@@ -38,7 +38,7 @@ void (async () => {
     const corpusPng = bytesFromBase64(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=',
     );
-    const localReader = async () => corpusPng;
+    const localReader = async () => ({bytes: corpusPng});
     const results: Record<string, string> = {};
     for (const [name, markdown] of SAMPLES) {
       const doc = createNewDocument(name);

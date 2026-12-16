@@ -8,6 +8,7 @@ import {
   type TargetStatus,
 } from '../../application/workspace/targetStatus';
 import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '@marklflow/engine/src/model/limits';
+import type {LocalResourceProduct} from '@marklflow/engine/src/model/localResource';
 import type {PaperSize} from '@marklflow/engine/src/model/paperSizes';
 /**
  * **选择载荷的形状** ✓ ⇒⇒ 原生给页面的那份 ✓ ⇒⇒ 字段两边要一致 ✓ ⇒⇒⇒④
@@ -209,12 +210,15 @@ export async function readNativeResource(
   key: string,
   reference: string,
   maxBytes?: number,
-): Promise<Uint8Array> {
-  return invoke('read_native_resource', {key, reference, maxBytes}, (value) => {
+): Promise<LocalResourceProduct> {
+  // **过渡形态** ✓（§8.1 步骤 ①）：命令仍回二进制字节 ⇒⇒ 这里包成产物、事实留空 ⇒⇒
+  // 引擎回退自算（sha / base64 重编码 ✓）。步骤 ② 原生侧同一遍产出事实后，这里改消费事实 ✓。
+  const bytes = await invoke('read_native_resource', {key, reference, maxBytes}, (value) => {
     if (value instanceof ArrayBuffer) return new Uint8Array(value);
     if (value instanceof Uint8Array) return value;
     throw new Error('read_native_resource 返回了非二进制载荷');
   });
+  return {bytes};
 }
 export interface NativeSaveTarget extends ByteSaveTarget {
   /** 授权的 key ✓ —— 路径只在原生侧可见 ✓，前端只拿得到它 ✓。 */

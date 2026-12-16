@@ -44,6 +44,7 @@ export {
   type AssetOrganizer,
   type PreparedResources,
   type LocalResourceReader,
+  type LocalResourceProduct,
 } from './src/export/resourceSet';
 export {verifyAssets} from './src/export/documentAssets';
 

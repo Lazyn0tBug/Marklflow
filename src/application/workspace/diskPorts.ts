@@ -1,5 +1,8 @@
 import type {SaveTargetDiskPorts} from './documentSaveTo';
 import type {SyncDiskPorts} from './documentSyncer';
+// **类型的家在 model 层** ✓：无 DOM 编译图（worker ✓）可引——export 域经 htmlPolicy 带着
+// 宿主 DOM 类型（163 错那一课 ✓）；聚合门面同理不引（R4 纪律 ✓）。
+import type {LocalResourceProduct} from '@marklflow/engine/src/model/localResource';
 
 /**
  * **平台给的那一半** ✓（设计 §6.5 ✓）。
@@ -26,5 +29,9 @@ export interface DiskPorts {
    * **剩余预算随调用走** ✓（M6-7 ✓）。**答不了就抛** ✓ ⇒⇒ 调用方按"资源不可用"归类 ✓，
    * 不静默裂图 ✓（M6-2 ✓）。
    */
-  readResource(handle: string, reference: string, remainingBytes: number): Promise<Uint8Array>;
+  readResource(
+    handle: string,
+    reference: string,
+    remainingBytes: number,
+  ): Promise<LocalResourceProduct>;
 }
