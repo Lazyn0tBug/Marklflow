@@ -389,7 +389,7 @@ export const Editor: React.FC<EditorProps> = ({
       {/* Editor Centered Container respecting maxWidth; the view clearance comes from mf-view. */}
       <div className="mf-view flex-1 flex justify-center overflow-hidden bg-neutral-950">
         <div
-          className="w-full h-full flex overflow-hidden relative font-mono text-sm border-x border-neutral-900/50 bg-neutral-950"
+          className="w-full h-full flex overflow-hidden relative font-mono text-(length:--mf-code-size) border-x border-neutral-900/50 bg-neutral-950"
           style={{
             maxWidth: maxWidth === 'full' ? '100%' : `${maxWidth}px`,
           }}

@@ -40,6 +40,13 @@
     --mf-split-handle: 0.5rem;
 
     /*
+     * 代码区字号（text-sm 同值）✓ ⇒⇒ 代码边距 m = 1ch 就在这一档字号下解析 ✓
+     * ⇒⇒ 预览顶部通道的垫片（.mf-reading-document::before）用同一 token ⇒⇒
+     * 两侧通道出自同一字体同一字号 ⇒⇒ 逐像素相等 ✓（间距契约 §0，2026-12-16）。
+     */
+    --mf-code-size: 0.875rem;
+
+    /*
      * 图标相对文字的光学对齐偏移。
      *
      * 图标的墨迹中心 = 图标元素的中心（图形在图标框里居中，与图标尺寸无关）；
@@ -179,14 +186,24 @@
 }
 
 /*
- * 流式预览的顶部通道改为镜像代码边距 m（间距契约 §0"文档内容边距"的预览侧例外，2026-12-16）：
+ * 流式预览的顶部通道镜像代码边距 m（间距契约 §0"文档内容边距"的预览侧例外，2026-12-16）：
  * 内容边距是纸的属性、导出继承 ✓ ⇒⇒ 只在 preview-only 的这里覆写顶部 ✓。
- * 顶部 = 1ch ⇒⇒ 文档首块与编辑器首行文字同高（编辑器 textarea 有 1ch 内缩 ✓）⇒⇒
- * 两边的 1ch 都在滚动容器内 ⇒⇒ 滚动后同时离开 ⇒⇒ 各滚动状态下仍同尺 ✓。
+ * 通道的 1ch 在**代码字体**里解析（2026-12-16 定稿）⇒⇒ ch 按元素自己的字体解析 ⇒⇒
+ * 直接写在 .mf-doc 上会按文档字体（16px→8.8px）解析、与编辑器 textarea 的
+ * 1ch（mono 14px→7.7px）差 1.1px ⇒⇒ 垫进 ::before 伪元素（等宽字体 + 代码字号）
+ * ⇒⇒ 两侧通道出自同一字体同一 token ⇒⇒ 逐像素相等。
+ * 两边的通道都在滚动容器内 ⇒⇒ 滚动后同时离开 ⇒⇒ 各滚动状态下仍同尺 ✓。
  * 首子元素的 margin 同步归零 ✓：否则标题的 1.4em 上边距会经折叠把这条通道顶歪。
  */
 .mf-doc.mf-reading-document {
-  padding-block-start: 1ch;
+  padding-block-start: 0;
+}
+.mf-doc.mf-reading-document::before {
+  content: '';
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--mf-code-size);
+  height: 1ch;
 }
 .mf-doc.mf-reading-document > :first-child {
   margin-block-start: 0;
