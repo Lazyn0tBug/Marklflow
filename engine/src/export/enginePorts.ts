@@ -17,6 +17,8 @@ export interface DomElement {
   hasAttribute(name: string): boolean;
   getAttribute(name: string): string | null;
   setAttribute(name: string, value: string): void;
+  /** **元素文本** ✓（源载荷提取要它 ✓）：结构化面的一员，不是宿主全局 ✓。 */
+  readonly textContent: string | null;
 }
 export interface DomElementList {
   [Symbol.iterator](): IterableIterator<DomElement>;

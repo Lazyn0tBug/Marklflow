@@ -76,9 +76,9 @@ export function encodeSourcePayload(doc: DocumentRecord): string {
 export function extractPayloadFromHtml(htmlContent: string): DocumentRecord | null {
   try {
     if (htmlContent.length > 50 * 1024 * 1024) return null;
-    const template = document.createElement('template');
-    template.innerHTML = htmlContent;
-    const payloads = template.content.querySelectorAll('script[id="markflow-source-payload"]');
+    // **HTML 解析经宿主端口** ✓（R2 同款 ✓）：引擎不点名 `document` ✓——模板语义在装配方 ✓。
+    const root = enginePorts().dom.parseHtml(htmlContent);
+    const payloads = [...root.querySelectorAll('script[id="markflow-source-payload"]')];
     const payload = payloads[0];
     if (payloads.length !== 1 || !payload) return null;
     if (payload.hasAttribute('type') && payload.getAttribute('type') !== 'application/json')

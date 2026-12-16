@@ -43,6 +43,12 @@ function wrapElement(node: DefaultTreeAdapterMap['element']) {
       if (attr) attr.value = value;
       else node.attrs.push({name, value});
     },
+    get textContent(): string | null {
+      // parse5 的文本在子节点上 ✓：拼接即元素文本 ✓（源载荷提取走这条 ✓）。
+      let text = '';
+      for (const child of node.childNodes) if ('value' in child) text += child.value;
+      return text;
+    },
   };
 }
 
