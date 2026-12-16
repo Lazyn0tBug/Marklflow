@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {collectAssets, inlineSvgDataUri, ResourceSet} from '@marklflow/engine';
+import {collectAssets, hashBytes, inlineSvgDataUri, ResourceSet} from '@marklflow/engine';
 
 import {FileFailure} from '@/src/platform/fileFailure';
 import fixtures from '../fixtures/image-signature/samples.json';
@@ -133,6 +133,25 @@ it('external use references are recorded as unavailable, fragments are not (Q4)'
     {source: 'other.svg#icon', reason: 'use-external-unsupported'},
   ]);
   expect(result.html).toContain('href="#local-shape"');
+});
+
+it('a doc-carried asset and its session copy never corrupt the next organize', async () => {
+  // 2026-12-16 实单：文档自带资产被第一次 organize 复用并拷进会话缓存 ⇒⇒ 第二次 organize
+  // （编辑后再渲染 / 点分页）的并集同名两条 ⇒⇒ 曾被 verifyAssets 判"资产清单损坏或超过限制"。
+  const bytes = pngBytes();
+  const asset = {
+    source: 'pic.png',
+    mime: 'image/png',
+    bytes: bytes.byteLength,
+    sha256: await hashBytes(bytes),
+    data: 'data:image/png;base64,' + fixtures.samples.png.base64,
+  };
+  const set = new ResourceSet(undefined);
+  await set.prepare('<img src="pic.png">', [asset]);
+  const second = await set.prepare('<img src="pic.png">', [asset]);
+  expect(second.assets).toHaveLength(1);
+  expect(second.unavailable).toEqual([]);
+  expect(second.html).toContain('data:image/png');
 });
 
 it('a percent-encoded reference reads by its decoded name and keeps the original as the asset key', async () => {

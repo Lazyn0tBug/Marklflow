@@ -124,6 +124,17 @@ pub(super) mod page_calls {
     /// ⇒⇒ **⇒⇒ 返回值是数据不是守卫** ✓ ⇒⇒ ⇒⇒
     static TABLE: Mutex<Option<Spans>> = Mutex::new(None);
 
+    /// **测试串行锁** ✓（2026-12-16 ✓）：表是全局的、有容量淘汰 ⇒⇒ cargo 并行线程下
+    /// 别的用例（含 [web](../web.rs) 那些发 call 事件的 ✓）插入会把刚放进来的条目挤掉
+    /// ⇒⇒ "迟到的失败落回同一个 span"这类断言偶发红 ✓ ⇒⇒ 动这张表的用例都持它 ⇒⇒ ⇒⇒
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    /// **取测试串行锁** ✓：守卫与 `TABLE` 是两把锁 ⇒⇒ 持它调表的方法不会自锁 ✓。
+    #[cfg(test)]
+    pub(in crate::logging) fn test_lock() -> std::sync::MutexGuard<'static, ()> {
+        TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     fn with_table<T>(work: impl FnOnce(&mut Spans) -> T) -> T {
         let mut guard = TABLE
             .lock()
@@ -301,6 +312,7 @@ mod tests {
 
     #[test]
     fn a_page_call_keeps_one_span_for_all_of_its_events() {
+        let _guard = page_calls::test_lock();
         // 契约：页面侧**每次调用一个 span** ✓ —— 同一次调用的 started 与 finished
         // 落在同一个 span 里 ✓。此前是每事件一个 ✓，于是"同一事件被重复输出"
         // 这条抓不到 ✓（交付宿主上漏过一次 ✓）。
@@ -320,6 +332,7 @@ mod tests {
 
     #[test]
     fn a_finished_call_stays_findable_so_a_late_failure_joins_its_span() {
+        let _guard = page_calls::test_lock();
         // **已结束的调用仍留在表里** ✓ ⇒⇒ 迟到的失败按同一个键找回来 ⇒⇒ 落回同一个 span ✓ ⇒⇒ ⇒⇒
         // 用自己的键断言 ✓：表是全局的 ✓，别的用例可能同时往里放 ✓。
         let key = "call-done-for-this-test";
@@ -350,6 +363,7 @@ mod tests {
 
     #[test]
     fn finished_calls_do_not_evict_the_call_still_running() {
+        let _guard = page_calls::test_lock();
         // **两张表分开** ✓ ⇒⇒ **已结束的先被淘汰** ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ **⇒⇒ 进行中的不会被挤掉** ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ **⇒⇒ 否则那个调用的失败会另起 span** ⇒⇒ `INV-LOG-1` 就破了 ✓ ⇒⇒ ⇒⇒
@@ -382,6 +396,7 @@ mod tests {
 
     #[test]
     fn only_data_leaves_the_span_table_module() {
+        let _guard = page_calls::test_lock();
         // **守卫不外泄** ✓ ⇒⇒ 对外的函数返回的都是数据 ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ **⇒⇒ 守卫的类型不出现在任何对外签名里** ⇒⇒ ⇒⇒
         // ⇒⇒ **⇒⇒ 模块外拿不到守卫** ⇒⇒ ⇒⇒
@@ -398,6 +413,7 @@ mod tests {
 
     #[test]
     fn page_spans_do_not_cross_identity_boundaries() {
+        let _guard = page_calls::test_lock();
         // **身份边界只有原生身份与 call_id** ✓ ⇒⇒ 命令名**不是身份** ✓ ⇒⇒
         // ⇒⇒ 同一个 call_id 换个命令名 ⇒⇒ 仍是同一次调用 ✓ ⇒⇒ ⇒⇒
         tracing::subscriber::with_default(tracing_subscriber::registry(), || {

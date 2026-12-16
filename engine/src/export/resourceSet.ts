@@ -46,6 +46,18 @@ export interface AssetOrganizer {
  * **不归它管** ✓：怎么判型、怎么净化、预算怎么算 ✓（documentAssets ✓）；
  * 导出何时冻结 ✓（M6c ✓）；状态区怎么展示计数 ✓（界面读 `latest` ✓）。
  */
+/**
+ * **并集按 `source` 去重** ✓（2026-12-16 实单 ✓）：文档自带资产与它被复用后落进的会话缓存
+ * 会同名共存 ⇒⇒ 不去重时第二次 organize 被 `verifyAssets` 判"资产清单损坏或超过限制"
+ * ⇒⇒ 表现为"加载成功后点分页整场失败" ✓。**先到先得** ⇒⇒ 文档那份（持久层的事实 ✓）优先 ✓。
+ */
+function mergeAssets(...groups: DocumentAsset[][]): DocumentAsset[] {
+  const merged = new Map<string, DocumentAsset>();
+  for (const group of groups)
+    for (const asset of group) if (!merged.has(asset.source)) merged.set(asset.source, asset);
+  return [...merged.values()];
+}
+
 export class ResourceSet implements AssetOrganizer {
   private cached: DocumentAsset[] = [];
   /** **在途的那次准备** ✓：接受操作时锚定它 ⇒⇒ 刷新不得替换 ✓（§2 ✓）。 */
@@ -75,7 +87,7 @@ export class ResourceSet implements AssetOrganizer {
     options: {remote?: boolean; docAssets?: DocumentAsset[]} = {},
   ): Promise<PreparedResources> {
     const task = (async () => {
-      const existing = [...(options.docAssets ?? []), ...this.cached];
+      const existing = mergeAssets(options.docAssets ?? [], this.cached);
       const result = await collectAssets(html, existing, options.remote ?? false, this.local);
       this.cached = result.assets;
       this.latest = result;
@@ -105,7 +117,7 @@ export class ResourceSet implements AssetOrganizer {
           (result) => result,
           () => undefined,
         );
-        const existing = [...(options.docAssets ?? []), ...cached, ...(settled?.assets ?? [])];
+        const existing = mergeAssets(options.docAssets ?? [], cached, settled?.assets ?? []);
         return await collectAssets(html, existing, options.remote ?? false, local);
       },
     };

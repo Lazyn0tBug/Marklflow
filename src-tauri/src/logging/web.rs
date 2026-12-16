@@ -183,6 +183,8 @@ web_error_categories! {
     StorageUnreadable => "storage-unreadable",
     StorageWriteFailed => "storage-write-failed",
     PreviewUnavailable => "preview-unavailable",
+    // 引擎在跑、产物没出来（渲染/分页失败 ✓）：与"引擎起不来"分得开 ✓（2026-12-16 ✓）。
+    PreviewFailed => "preview-failed",
     ImportRejected => "import-rejected",
     InputTooLarge => "input-too-large",
     // 捕获类（前端捕获未捕获错误时给出 ✓）。
@@ -474,6 +476,7 @@ mod tests {
 
     #[test]
     fn unassociated_page_events_serialize_the_run_root_without_a_parent() {
+        let _guard = super::super::spans::page_calls::test_lock();
         let (emitter, receiver, _health) = test_emitter(8);
         tracing::subscriber::with_default(tracing_subscriber::registry(), || {
             for payload in [
@@ -524,6 +527,7 @@ mod tests {
 
     #[test]
     fn page_side_export_call_and_its_failure_share_one_span() {
+        let _guard = super::super::spans::page_calls::test_lock();
         // **页面侧的导出调用** ⇒⇒ 它在日志里是一个 span ⇒⇒ 失败落在**同一个 span** 里 ⇒⇒
         // ⇒⇒ 日志于是能看出"这次导出里出的事" ⇒⇒（基座 §5.2 ✓）⇒⇒ ⇒⇒
         let (emitter, receiver, _health) = test_emitter(8);
@@ -581,6 +585,7 @@ mod tests {
 
     #[test]
     fn a_failure_that_arrives_after_the_finish_joins_the_same_span() {
+        let _guard = super::super::spans::page_calls::test_lock();
         // **到达顺序无关** ✓ ⇒⇒ 完成先到、失败后到 ⇒⇒ 仍是**同一个 span** ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ 原实现把完成的调用从表里拿掉 ⇒⇒ 迟到的失败另起一个 span ⇒⇒ 失败与调用分家 ✓ ⇒⇒ ⇒⇒
         let (emitter, receiver, _health) = test_emitter(8);
@@ -629,6 +634,7 @@ mod tests {
 
     #[test]
     fn a_blocked_result_is_not_an_error() {
+        let _guard = super::super::spans::page_calls::test_lock();
         // **被挡住不是出错** ✓ ⇒⇒ 用户改条件就能再试 ✓ ⇒⇒ ⇒⇒
         let (emitter, receiver, _health) = test_emitter(4);
         tracing::subscriber::with_default(tracing_subscriber::registry(), || {
@@ -659,6 +665,7 @@ mod tests {
 
     #[test]
     fn the_call_facts_reach_the_record() {
+        let _guard = super::super::spans::page_calls::test_lock();
         // **这次调用做了什么** ✓ ⇒⇒ 产物名 ✓ ⇒⇒ 落在记录里 ✓ ⇒⇒ ⇒⇒
         // ⇒⇒ 日志于是能答"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
         let (emitter, receiver, _health) = test_emitter(4);
@@ -885,6 +892,7 @@ mod tests {
 
     #[test]
     fn the_product_print_command_is_admitted_with_its_own_name() {
+        let _guard = super::super::spans::page_calls::test_lock();
         // 产品形态的打印（D7）✓：页面回传的命令名必须在允许清单里 ✓。
         // 不在清单里的命令值让**整条载荷**反序列化失败 ✓——
         // 页面侧的事件会连同命令名一起消失 ✓（那条 `rejected` 就是这么来的 ✓）。

@@ -95,6 +95,7 @@ export const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
   'storage-corrupted': '部分记录已损坏，原始数据已保留',
   'storage-unreadable': '存储读不出来，原始数据未改写',
   'preview-unavailable': '这一份预览没能生成',
+  'preview-failed': '预览生成失败，请查看日志里的判由',
   'import-rejected': '这个文件没能导入',
   'input-too-large': ({limitChars}) =>
     limitChars === undefined
@@ -452,6 +453,8 @@ export interface WebEvent {
   command?: string;
   /** **结果** ✓（原生侧那份枚举的拼写 ✓）⇒⇒ 未知的一律被拒 ✓。 */
   result?: string;
+  /** **失败类别** ✓（两侧共享的封闭词表 ✓，[messageCategories](./messageCategories.ts) ✓）。 */
+  errorCategory?: string;
   /** **这次导出的产物** ✓ ⇒⇒ 固定枚举（那份封闭清单 ✓）⇒⇒ */
   exportFormat?: ExportFormat;
   /**

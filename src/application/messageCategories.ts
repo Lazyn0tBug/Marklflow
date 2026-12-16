@@ -63,6 +63,8 @@ export const MESSAGE_CATEGORIES = [
   'storage-unreadable',
   'storage-write-failed',
   'preview-unavailable',
+  // 引擎在跑、产物没出来（渲染/分页失败 ✓）：与"引擎起不来"分得开 ✓（2026-12-16 ✓）。
+  'preview-failed',
   'import-rejected',
   'input-too-large',
   // 捕获类（未捕获的错误从哪来 ✓）
