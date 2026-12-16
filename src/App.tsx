@@ -84,6 +84,7 @@ import {nativeDiskPorts} from '@/src/platform/tauri/filePorts';
 import {webDiskPorts} from '@/src/platform/web/filePorts';
 import {WorkspaceResourceSets} from '@/src/platform/web/workspaceResourceSets';
 import {createDirectoryGrants} from '@/src/platform/web/directoryGrants';
+import {adoptDroppedDirectory} from '@/src/platform/web/directoryDrop';
 // 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：引擎不知道宿主，
 // 读宿主全局的那一半在平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
 import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
@@ -833,6 +834,36 @@ export default function App() {
     if (desktop) return;
     reportAsync('app-internal-failed', directoryGrants.restore());
   }, [desktop, directoryGrants]);
+  /**
+   * **授权后的换集重跑** ✓（增补"Web 端目录授权" ✓，2026-12-16）：授权成功 ⇒⇒ 资产集换键换集
+   * ⇒⇒ forget 删渲染配置版本 ⇒⇒ cacheKey 变 ⇒⇒ 不命中缓存 ⇒⇒ finalize 现取新集合重解析 ✓。
+   * 按钮与拖拽两个入口共用这一段 ✓。
+   */
+  const applyGrant = (docId: string) => {
+    runtime.forget(docId);
+    runtime.activate(docId, previewMode === 'a4' ? 'preview.a4' : 'preview.flow');
+  };
+  const grantDirectory = async () => {
+    if (!currentDoc) return;
+    const docId = currentDoc.id;
+    if (await directoryGrants.pick(docId)) applyGrant(docId);
+  };
+  /**
+   * **文件夹拖进预览 = 授权** ✓（增补 2026-12-16）：比点按钮顺手 ✓ ⇒⇒ 只在 Web 生效
+   * （桌面走文件绑定 ✓）；`getAsFileSystemHandle` 缺席时条目被跳过 ✓；没文档就没得授 ✓。
+   */
+  const dropDirectory: React.DragEventHandler = (event) => {
+    if (desktop || !currentDoc) return;
+    event.preventDefault();
+    const docId = currentDoc.id;
+    void reportAsync(
+      'app-internal-failed',
+      (async () => {
+        if (await adoptDroppedDirectory(event.nativeEvent, directoryGrants, docId))
+          applyGrant(docId);
+      })(),
+    );
+  };
   useEffect(() => {
     if (!desktop) return;
     const opener = importServices.nativeOpener;
@@ -1139,7 +1170,12 @@ export default function App() {
         }
         preview={
           layout.previewShown ? (
-            <>
+            /* **拖放授权的落点** ✓：`contents` 不生成盒 ⇒⇒ 布局零变化 ✓，拖放事件经它冒泡 ✓。 */
+            <div
+              className="contents"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={dropDirectory}
+            >
               {/* HTML 工具栏：左置工具、右置状态，与编辑器工具栏平齐。 */}
               <HtmlToolbar
                 previewMode={previewMode}
@@ -1178,7 +1214,7 @@ export default function App() {
                   totalLines={totalLines}
                 />
               )}
-            </>
+            </div>
           ) : null
         }
       />
@@ -1213,17 +1249,6 @@ export default function App() {
       category: 'native-internal-failed',
       diagnosticId,
     });
-  };
-
-  /**
-   * **关联本地目录** ✓（增补"Web 端目录授权" ✓，2026-12-16）：授权成功 ⇒⇒ 资产集换键换集
-   * ⇒⇒ forget 删渲染配置版本 ⇒⇒ cacheKey 变 ⇒⇒ 不命中缓存 ⇒⇒ finalize 现取新集合重解析 ✓。
-   */
-  const grantDirectory = async () => {
-    const docId = currentDoc.id;
-    if (!(await directoryGrants.pick(docId))) return;
-    runtime.forget(docId);
-    runtime.activate(docId, previewMode === 'a4' ? 'preview.a4' : 'preview.flow');
   };
 
   const statusBar = (

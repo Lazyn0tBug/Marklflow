@@ -21,7 +21,13 @@ export async function paginateDocument(
   const rendered = await renderDocument(doc.markdown, doc.options.mathMode, signal, scheduling);
   assertArtifact(rendered);
   // **无集合 ⇒ 无绑定的那份** ✓：相对引用记为待处理 ✓（M6-3 ✓）——与有集合时同一语义 ✓。
-  const {html} = await (resources ?? new ResourceSet(undefined)).prepare(rendered.html, doc.assets);
+  // **预览自动抓外链** ✓（2026-12-16 增补 ✓）：`remote: true` ⇒⇒ http 引用进资产（与流式同策 ✓）；
+  // 导出仍按 `allowRemoteAssets` 选项冻结 ✓。
+  const {html} = await (resources ?? new ResourceSet(undefined)).prepare(
+    rendered.html,
+    doc.assets,
+    true,
+  );
   throwIfAborted(signal);
   // **预览分页的图片就绪口径 = 降级** ✓：资产管线对未解析引用故意保留原 src（§2/§6：单条失败不整档失败 ✓）
   // ⇒⇒ 分页预览与流式同尺（裂图照排 ✓），不因一条坏引用整场判负 ✓；导出直入 htmlPaginator，仍按 `required` 门禁 ✓。

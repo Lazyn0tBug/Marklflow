@@ -163,8 +163,13 @@ export class WorkbenchPreviewRuntime {
           const html =
             kind === 'preview.a4'
               ? result.html
-              : (await (resources ?? new ResourceSet(undefined)).prepare(result.html, doc.assets))
-                  .html;
+              : // **预览自动抓外链** ✓（2026-12-16 增补 ✓）：http 引用进资产（A4 那边 `prepare(…, true)` 同策 ✓）。
+                (
+                  await (resources ?? new ResourceSet(undefined)).organize(result.html, {
+                    docAssets: doc.assets ?? [],
+                    remote: true,
+                  })
+                ).html;
           // **资源结论进日志** ✓（设计《本地资源支持》§9 ✓）：`latest` 两种形态都更新过
           // ⇒⇒ 每条失败引用记一条（`引用:判由` ✓）；签名变了才记 ⇒⇒ 编辑不打刷屏 ✓；
           // 从有到无记一条 `ok` ⇒⇒ "补授权后好了"在日志里也看得见 ✓。

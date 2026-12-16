@@ -58,9 +58,15 @@ export class ResourceSet implements AssetOrganizer {
   /**
    * **唯一的读取入口** ✓：文档自带资产与缓存合并后交给判法 ✓ ⇒⇒ 命中即复用、不重读 ✓。
    * **单条资源失败不让整份文档失败** ✓ ⇒⇒ 预览照常渲染 ✓，导出侧对失败项明确把关 ✓（M6c ✓）。
+   * **`remote` 只给预览用**（2026-12-16 ✓）：预览自动抓外链进资产 ⇒⇒ 导出仍按自己的
+   * `allowRemoteAssets` 选项冻结 ✓——两边语义不同源 ✓。
    */
-  prepare(html: string, docAssets: DocumentAsset[] = []): Promise<PreparedResources> {
-    return this.organize(html, {docAssets});
+  prepare(
+    html: string,
+    docAssets: DocumentAsset[] = [],
+    remote = false,
+  ): Promise<PreparedResources> {
+    return this.organize(html, {docAssets, remote});
   }
 
   /** **会话语义的组织** ✓：落缓存、更新 `latest` ⇒⇒ 预览与**预告**（页数、DOCX 降级项）共用它 ✓。 */

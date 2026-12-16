@@ -86,3 +86,30 @@ test('without the picker primitive the entry stays hidden and the reference stay
   await expect(page.getByRole('button', {name: '关联本地目录'})).toHaveCount(0);
   await expect(page.locator('[data-view="html"] img')).toHaveAttribute('src', 'pic.png');
 });
+
+// **预览自动抓外链** ✓（增补 2026-12-16）：http 引用零手势进资产 ✓——与目录授权互不依赖 ✓；
+// 路由拦截代发字节并带上 CORS 头（引擎远端读取要能读响应体 ✓）。
+test('a remote reference is fetched into assets without any grant', async ({page}) => {
+  await page.addInitScript(installFakePicker, {enable: false});
+  await page.route('**/remote.png', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      headers: {'access-control-allow-origin': '*'},
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('textarea')).toBeVisible();
+  await page
+    .locator('textarea')
+    .fill('# 外链\n\n![r](https://assets.example/remote.png)\n\n正文。');
+  await expect(page.locator('[data-view="html"] img')).toHaveAttribute('src', /^data:image\/png/, {
+    timeout: 30000,
+  });
+  await expect(page.getByText('待处理')).toHaveCount(0);
+  await expect(page.getByText('未能解析')).toHaveCount(0);
+});

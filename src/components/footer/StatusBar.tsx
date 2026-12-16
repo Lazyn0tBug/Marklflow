@@ -138,7 +138,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 type="button"
                 onClick={onGrantDirectory}
                 className="mf-button flex items-center gap-1 text-neutral-400 hover:text-neutral-200"
-                title="授权文档所在目录，读取相对引用的本地图片（浏览器目录授权，Chrome/Edge 支持）"
+                title="授权文档所在目录，读取相对引用的本地图片：点击选目录，或把文件夹直接拖进预览（Chrome/Edge 支持）"
               >
                 <FolderOpen className="w-3 h-3 text-primary-ink" />
                 <span>关联本地目录</span>

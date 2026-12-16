@@ -1,6 +1,7 @@
 import {it, expect} from 'vitest';
 import {DirectoryGrants} from '@/src/platform/web/directoryGrants';
 import {WorkspaceResourceSets} from '@/src/platform/web/workspaceResourceSets';
+import {adoptDroppedDirectory} from '@/src/platform/web/directoryDrop';
 import {DocumentFileContexts} from '@/src/application/workspace/documentFileContext';
 import {FileFailure} from '@/src/platform/fileFailure';
 
@@ -107,4 +108,35 @@ it('lights the resource set as the second binding source', async () => {
   expect(after.unavailable).toEqual([]);
   expect(after.html).toContain('data:image/png');
   expect(after.assets).toHaveLength(1);
+});
+
+/** 假拖放条目 ✓：目录条目给真句柄 ✓，文件条目/无原语条目各测各 ✓。 */
+const dropItem = (handle?: {kind: string}) => ({
+  kind: handle?.kind ?? 'string',
+  ...(handle ? {getAsFileSystemHandle: async () => handle} : {}),
+});
+const dropOf = (...items: ReturnType<typeof dropItem>[]) => ({
+  prevented: false,
+  preventDefault() {
+    this.prevented = true;
+  },
+  dataTransfer: {items},
+});
+
+it('a dropped folder adopts the grant without the picker', async () => {
+  const grants = new DirectoryGrants(async () => {
+    throw new Error('不该走选择器');
+  }, true);
+  const drop = dropOf(dropItem({kind: 'file'}), dropItem({kind: 'directory'}));
+  expect(await adoptDroppedDirectory(drop, grants, 'doc1')).toBe(true);
+  expect(drop.prevented).toBe(true);
+  expect(grants.activeBinding('doc1')).toBe('webdir:doc1');
+});
+
+it('a drop without directory entries adopts nothing but still prevents the default', async () => {
+  const grants = new DirectoryGrants(async () => undefined, true);
+  expect(
+    await adoptDroppedDirectory(dropOf(dropItem(), dropItem({kind: 'file'})), grants, 'doc1'),
+  ).toBe(false);
+  expect(grants.activeBinding('doc1')).toBeUndefined();
 });

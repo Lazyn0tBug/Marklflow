@@ -19,7 +19,7 @@ import {FileFailure} from '../fileFailure';
  * FSA 句柄的**结构化形状** ✓：不依赖 dom lib 版本 ⇒⇒ tsconfig 升级不破编译 ✓。
  * 子目录引用按段走（`assets/x.png` ⇒⇒ 逐级 `getDirectoryHandle` ✓）。
  */
-interface GrantedDirectoryHandle {
+export interface GrantedDirectoryHandle {
   queryPermission(descriptor: {mode: 'read'}): Promise<PermissionState>;
   requestPermission(descriptor: {mode: 'read'}): Promise<PermissionState>;
   getFileHandle(name: string): Promise<{getFile(): Promise<File>}>;
@@ -137,6 +137,16 @@ export class DirectoryGrants implements DirectoryGrantSource {
     if (!picked) return false;
     this.active.set(documentId, picked);
     await persist(documentId, picked);
+    return true;
+  }
+
+  /**
+   * **拖拽授权的入口** ✓（增补 2026-12-16 ✓）：文件夹拖进预览 ⇒⇒ `getAsFileSystemHandle`
+   * 给真句柄、权限随拖放手势已给 ✓ ⇒⇒ 激活 + 持久化 ⇒⇒ 与 `pick()` 同一套后续 ✓。
+   */
+  async adopt(documentId: string, handle: GrantedDirectoryHandle): Promise<boolean> {
+    this.active.set(documentId, handle);
+    await persist(documentId, handle);
     return true;
   }
 
