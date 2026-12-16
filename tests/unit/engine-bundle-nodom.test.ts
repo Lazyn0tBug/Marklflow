@@ -49,6 +49,16 @@ function wrapElement(node: DefaultTreeAdapterMap['element']) {
       for (const child of node.childNodes) if ('value' in child) text += child.value;
       return text;
     },
+    get localName(): string {
+      // parse5 的元素名即本地名（命名空间另存 ✓、前缀在属性上 ✓）。
+      return node.tagName;
+    },
+    attributes() {
+      return node.attrs.map((attr) => ({
+        name: (attr.prefix ? attr.prefix + ':' : '') + attr.name,
+        value: attr.value,
+      }));
+    },
   };
 }
 
@@ -90,6 +100,8 @@ installEnginePorts({
           collectImages(fragment, found);
           return found.map(wrapElement);
         },
+        // **占位即证明** ✓：打包路径不查首命中 ⇒⇒ 一旦触碰，测试自己红 ✓。
+        querySelector: () => unreachable('querySelector'),
         get innerHTML() {
           return serialize(fragment);
         },
@@ -97,6 +109,8 @@ installEnginePorts({
     },
     parseXml: () => unreachable('parseXml'),
     serializeXml: () => unreachable('serializeXml'),
+    // **占位即证明** ✓：打包路径不净化 ⇒⇒ 一旦触碰，测试自己红 ✓。
+    createPurifier: () => unreachable('createPurifier'),
   },
   scheduler: {step: () => unreachable('scheduler.step')},
 });

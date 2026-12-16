@@ -1,4 +1,5 @@
 import {installEnginePorts} from '@marklflow/engine/ports';
+import DOMPurify from 'dompurify';
 import {sha256Hex, createRenderNonce} from '@/src/platform/crypto';
 import {reportFailure as reportToChannel, type FailureInput} from '@/src/platform/failures';
 import {sharedDom} from './sharedDom';
@@ -19,12 +20,40 @@ export function installWebEnginePorts(): void {
     // **惰性取** ✓：调用时才读 `globalThis.fetch` ⇒⇒ 测试替换它仍然拦得住 ✓。
     remoteFetch: () => fetch,
     dom: {
+      // **净化器实例绑定宿主 window** ✓（2026-12-16 分域 ✓）：策略（钩子/允许集 ✓）在引擎配 ✓。
+      createPurifier() {
+        return DOMPurify(window);
+      },
       // **模板语义** ✓：与引擎原来的用法同源 ✓（template 不加载图片 ✓、片段原样 ✓）。
+      // **元素经包装出端口** ✓：结构化面（属性三法 + 文本 + 元素名 + 属性清单数组 ✓）——
+      // 引擎只见结构 ✓，不拿活 DOM ✓（2026-12-16 分域 ✓）。
       parseHtml(html) {
         const root = document.createElement('template');
         root.innerHTML = html;
+        const wrap = (element: Element) => ({
+          hasAttribute: element.hasAttribute.bind(element),
+          getAttribute: element.getAttribute.bind(element),
+          setAttribute: element.setAttribute.bind(element),
+          get textContent() {
+            return element.textContent;
+          },
+          get localName() {
+            return element.localName;
+          },
+          attributes() {
+            return Array.from(element.attributes, (attribute) => ({
+              name: attribute.name,
+              value: attribute.value,
+            }));
+          },
+        });
         return {
-          querySelectorAll: (selector) => root.content.querySelectorAll(selector),
+          querySelectorAll: (selector: string) =>
+            [...root.content.querySelectorAll(selector)].map(wrap),
+          querySelector: (selector: string) => {
+            const element = root.content.querySelector(selector);
+            return element ? wrap(element) : null;
+          },
           get innerHTML() {
             return root.innerHTML;
           },

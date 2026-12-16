@@ -166,8 +166,6 @@ const ENGINE_DOM_BOUND = new Set([
   // 无无头消费方，导出检查恒在 DOM 宿主 ✓；端口化会重建 DOM 镜像 ⇒⇒ 不做 ✓）。
   'engine/src/export/outputcapabilities.ts',
   'engine/src/export/mathmltoooml.ts',
-  // 过渡成员 ✓（inspectAuthorHtml 的模板解析改走端口后移出 ⇒⇒ 解耦轮步骤②）。
-  'engine/src/render/htmlpolicy.ts',
 ]);
 const allowed = new Set([
   'zod',
@@ -182,7 +180,6 @@ const allowed = new Set([
 // **引擎依赖清单** ✓（引擎抽取 R3 ✓）：**只对引擎层放行** ✓——纯层的 `allowed` 不因引擎扩容
 // ⇒⇒ parse 引 dompurify 仍然红 ✓（architecture-pure 盯着它 ✓）。
 const engineAllowed = new Set([
-  'dompurify',
   'pagedjs',
   'mermaid',
   'rehype-raw',

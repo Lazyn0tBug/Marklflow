@@ -1,6 +1,6 @@
-import DOMPurify from 'dompurify';
 import {parse, walk, generate} from 'css-tree';
 import {safeUrl, cleanStyle, AUTHOR_MATHML_SELECTOR} from '../policy/htmlRules';
+import {enginePorts, type PurifierHost} from '../export/enginePorts';
 export {
   escapeHtml,
   safeUrl,
@@ -10,11 +10,11 @@ export {
 } from '../policy/htmlRules';
 export {themeSchema} from '../model/themeSchema';
 // Compatibility exports remain browser-side; pure modules import policy/model directly.
-let documentPurify: ReturnType<typeof DOMPurify> | undefined;
-function getDocumentPurify(): ReturnType<typeof DOMPurify> {
+let documentPurify: PurifierHost | undefined;
+function getDocumentPurify(): PurifierHost {
   if (documentPurify) return documentPurify;
-  if (typeof window === 'undefined') throw new Error('HTML净化需要浏览器DOM宿主');
-  const instance = DOMPurify(window);
+  // **实例经宿主端口** ✓（2026-12-16 分域 ✓）：window 绑定在宿主 ⇒⇒ 引擎只配策略 ✓。
+  const instance = enginePorts().dom.createPurifier();
   instance.addHook('uponSanitizeAttribute', (_node, data) => {
     const name = data.attrName.toLowerCase();
     if (name === 'class') {
@@ -107,10 +107,10 @@ export interface ContentDiagnostic {
 }
 /** Inspect only author HTML; generated plugin markup uses the same sanitizer without author diagnostics. */
 export function inspectAuthorHtml(value: string, line: number): ContentDiagnostic[] {
-  const root = document.createElement('template');
-  root.innerHTML = value;
+  // **HTML 解析经宿主端口** ✓（2026-12-16 分域 ✓）：解析类操作属非 DOM 半 ✓——引擎不点名 `document` ✓。
+  const root = enginePorts().dom.parseHtml(value);
   const diagnostics: ContentDiagnostic[] = [];
-  if (root.content.querySelector(AUTHOR_MATHML_SELECTOR))
+  if (root.querySelector(AUTHOR_MATHML_SELECTOR))
     diagnostics.push({
       nodeId: 'line-' + line,
       message: '原始MathML需目标格式显式适配，无法保留的片段已记录',
@@ -119,7 +119,7 @@ export function inspectAuthorHtml(value: string, line: number): ContentDiagnosti
     });
   const add = (message: string, severity: 'error' | 'warning' = 'warning') =>
     diagnostics.push({nodeId: 'line-' + line, message, severity});
-  for (const el of root.content.querySelectorAll('*')) {
+  for (const el of root.querySelectorAll('*')) {
     const tag = el.localName;
     if (
       [
@@ -146,7 +146,7 @@ export function inspectAuthorHtml(value: string, line: number): ContentDiagnosti
     )
       add('当前静态模式不支持 ' + tag + '，请提供静态语义替代', 'error');
     if (tag === 'script') add('已移除作者 script；静态文档不执行脚本');
-    for (const attr of Array.from(el.attributes)) {
+    for (const attr of el.attributes()) {
       if (
         attr.name === 'class' &&
         attr.value.split(/\s+/).some((v) => v && !/^(mf-|markflow-|language-)/.test(v))

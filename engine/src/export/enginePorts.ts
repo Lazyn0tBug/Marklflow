@@ -19,6 +19,10 @@ export interface DomElement {
   setAttribute(name: string, value: string): void;
   /** **元素文本** ✓（源载荷提取要它 ✓）：结构化面的一员，不是宿主全局 ✓。 */
   readonly textContent: string | null;
+  /** **元素名** ✓（检查器按标签审计要它 ✓）。 */
+  readonly localName: string;
+  /** **属性清单** ✓（名值对数组 ✓）：审计任意作者属性要它 ✓（DOM 的 NamedNodeMap 不可迭代 ⇒⇒ 结构化直接给数组 ✓）。 */
+  attributes(): readonly {name: string; value: string}[];
 }
 export interface DomElementList {
   [Symbol.iterator](): IterableIterator<DomElement>;
@@ -26,6 +30,8 @@ export interface DomElementList {
 /** **HTML 容器** ✓：innerHTML 进 ✓、元素走查与序列化出的 HTML 出 ✓。 */
 export interface DomContainer {
   querySelectorAll(selector: string): DomElementList;
+  /** **首个命中** ✓：存在性检查用 ✓。 */
+  querySelector(selector: string): DomElement | null;
   readonly innerHTML: string;
 }
 /** **XML 文档（SVG 内联用）** ✓：解析失败自己认（查 `parsererror` ✓）。 */
@@ -33,11 +39,25 @@ export interface XmlDocument {
   readonly documentElement: {nodeName: string} | null;
   querySelector(selector: string): {nodeName: string} | null;
 }
-/** **宿主 DOM 面** ✓（R2 ✓）：机制在宿主 ✓（浏览器模板 / jsdom / 将来别的实现 ✓）⇒⇒ 引擎不碰 `document` / `DOMParser` / `XMLSerializer` 全局 ✓。 */
+/** **净化器实例** ✓（2026-12-16 分域 ✓）：实例由宿主造（绑定宿主 window ✓）；
+ * **策略在引擎** ✓（钩子与允许集由引擎配置 ✓）——引擎不点名 `window` / `DOMPurify` ✓。 */
+export interface PurifierHost {
+  sanitize(input: string, config?: Record<string, unknown>): string;
+  addHook(
+    event: 'uponSanitizeAttribute',
+    hook: (
+      node: {nodeName: string},
+      data: {attrName: string; attrValue: string; keepAttr: boolean},
+    ) => void,
+  ): unknown;
+}
+/** **宿主 DOM 面** ✓（R2 ✓）：机制在宿主 ✓（浏览器模板 / jsdom / 将来别的实现 ✓）⇒⇒ 引擎不碰 `document` / `DOMParser` / `XMLSerializer` / `window` 全局 ✓。 */
 export interface DomHost {
   parseHtml(html: string): DomContainer;
   parseXml(markup: string): XmlDocument;
   serializeXml(node: unknown): string;
+  /** 净化器实例 ✓（宿主 window 绑定 ✓）；策略在引擎 ✓。 */
+  createPurifier(): PurifierHost;
 }
 
 export interface EnginePorts {
