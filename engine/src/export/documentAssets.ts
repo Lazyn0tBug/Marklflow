@@ -100,7 +100,14 @@ export function inlineSvgDataUri(bytes: Uint8Array): string | undefined {
   } catch {
     return undefined;
   }
-  if (!/^\s*(?:<\?xml[^>]*?\?>\s*)?<svg[\s>]/i.test(text)) return undefined;
+  // **序言有界** ✓（2026-12-16）：真实导出的 SVG 常带 `<!DOCTYPE>`（Illustrator 形 ✓）或前置注释
+  // （Figma 形 ✓）⇒⇒ 只认 `<svg` 之前是空白 / XML 声明 / 注释 / DOCTYPE 的形态 ✓ ⇒⇒
+  // 且只在前 4KB 里找根 ⇒⇒ 超长伪装序言截住在词法层 ✓。
+  const head = text.slice(0, 4096);
+  const svgAt = head.search(/<svg[\s>]/i);
+  if (svgAt < 0) return undefined;
+  if (!/^(?:\s|<\?xml[^>]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>)*$/i.test(head.slice(0, svgAt)))
+    return undefined;
   const sanitized = sanitizeDocumentHtml(text);
   // **XML 解析与序列化经宿主端口** ✓：引擎不点名 `DOMParser` / `XMLSerializer` ✓（R2 ✓）。
   const dom = enginePorts().dom;

@@ -102,6 +102,18 @@ it('inlineSvgDataUri adds the namespace when the source has none (Q3)', () => {
   expect(decodeDataUri(uri!)).toMatch(/^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
 });
 
+// 真实导出形的序言（2026-12-16）：Illustrator 的 <!DOCTYPE> 与 Figma 的前置注释 ⇒⇒
+// 序言有界放行 ✓；根前的其他内容仍是"不是可内联的 SVG" ✓。
+it('inlineSvgDataUri accepts exported prologs: xml declaration, doctype, leading comments', () => {
+  const shapes = [
+    '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>',
+    '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n<svg xmlns="http://www.w3.org/2000/svg"/>',
+    '<!-- created with a design tool -->\n<svg xmlns="http://www.w3.org/2000/svg"/>',
+  ];
+  for (const shape of shapes) expect(inlineSvgDataUri(svgBytes(shape))).toBeDefined();
+  expect(inlineSvgDataUri(svgBytes('<p>before root</p><svg/>'))).toBeUndefined();
+});
+
 it('a read SVG that survives as nothing renderable is unavailable, not a broken asset', async () => {
   const result = await collectAssets('<img src="doc.svg">', [], false, async () => ({
     bytes: svgBytes('<html><body>not an svg</body></html>'),

@@ -13,19 +13,29 @@ import {test, expect} from './fixtures';
 const installFakePicker = ({enable}: {enable: boolean}) => {
   const b64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const file = new File([bytes], 'pic.png');
+  const png = new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'pic.png');
+  // 子目录 + 真实导出形序言（Illustrator 的 DOCTYPE）⇒⇒ 复刻 a.md / a/1.svg 那一单 ✓。
+  const svgText =
+    '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+  const svg = new File([new TextEncoder().encode(svgText)], '1.svg');
   const notFound = () => {
     const error = new Error('not found');
     error.name = 'NotFoundError';
     throw error;
   };
+  const subdir = {
+    queryPermission: async () => 'granted',
+    requestPermission: async () => 'granted',
+    getFileHandle: async (name: string) =>
+      name === '1.svg' ? {getFile: async () => svg} : notFound(),
+    getDirectoryHandle: async () => notFound(),
+  };
   const handle = {
     queryPermission: async () => 'granted',
     requestPermission: async () => 'granted',
     getFileHandle: async (name: string) =>
-      name === 'pic.png' ? {getFile: async () => file} : notFound(),
-    getDirectoryHandle: async () => notFound(),
+      name === 'pic.png' ? {getFile: async () => png} : notFound(),
+    getDirectoryHandle: async (name: string) => (name === 'a' ? subdir : notFound()),
   };
   Object.defineProperty(window, 'showDirectoryPicker', {
     value: enable ? async () => handle : undefined,
@@ -43,17 +53,24 @@ test('a pending reference resolves after one directory grant', async ({page}) =>
   await page.addInitScript(installFakePicker, {enable: true});
   await page.goto('/');
   await expect(page.locator('textarea')).toBeVisible();
-  await page.locator('textarea').fill('# 引图\n\n![pic](pic.png)\n\n正文。');
+  await page.locator('textarea').fill('# 引图\n\n![pic](pic.png)\n\n![icon](a/1.svg)\n\n正文。');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   // 入口只在有待处理引用时出现 ✓
   await expect(page.getByText('待处理')).toBeVisible();
   const grant = page.getByRole('button', {name: '关联本地目录'});
   await expect(grant).toBeVisible();
   await grant.click();
-  // 授权 ⇒⇒ 换键换集 ⇒⇒ 预览重跑 ⇒⇒ 引用解析成 data: 资产 ✓
-  await expect(page.locator('[data-view="html"] img')).toHaveAttribute('src', /^data:image\/png/, {
-    timeout: 30000,
-  });
+  // 授权 ⇒⇒ 换键换集 ⇒⇒ 预览重跑 ⇒⇒ 引用解析成 data: 资产 ✓（位图与子目录 SVG 同链 ✓）
+  await expect(page.locator('[data-view="html"] img').first()).toHaveAttribute(
+    'src',
+    /^data:image\/png/,
+    {timeout: 30000},
+  );
+  await expect(page.locator('[data-view="html"] img').nth(1)).toHaveAttribute(
+    'src',
+    /^data:image\/svg\+xml/,
+    {timeout: 30000},
+  );
   await expect(page.getByText('待处理')).toHaveCount(0);
 });
 
