@@ -278,6 +278,20 @@ export interface UnavailableAsset {
   source: string;
   reason: ResourceReadReason;
 }
+
+/**
+ * **读取用解码形，资产键用原文** ✓（2026-12-16 实单 ✓）：从地址栏/工具拷来的引用常是
+ * 百分号编码形（`%E8%A1%8C…png`）⇒⇒ 磁盘上的名字是解码形 ⇒⇒ 读取前解开 ✓；
+ * 解不开（文件名里真有 `%`）或不含 `%` 就原样用 ✓。
+ */
+function readableReference(source: string): string {
+  if (!source.includes('%')) return source;
+  try {
+    return decodeURIComponent(source);
+  } catch {
+    return source;
+  }
+}
 export async function collectAssets(
   html: string,
   existing: DocumentAsset[] = [],
@@ -374,7 +388,7 @@ export async function collectAssets(
         let outcome: ReadOutcome = {kind: 'unavailable', reason: 'resource-read-failed'};
         let product: LocalResourceProduct | undefined;
         try {
-          product = await local(source, remaining);
+          product = await local(readableReference(source), remaining);
           outcome = await classifyLocalProduct(product);
         } catch (error) {
           // **失败语义结构化** ✓：读端口的错误带稳定码就带走 ✓（应用层 `FileFailure` 有 `code` ✓）

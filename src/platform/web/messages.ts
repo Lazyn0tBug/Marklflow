@@ -53,6 +53,8 @@ export function createWebMessagePort(relay: DevLogRelay = relayToDevServer): Mes
         event.result ?? '',
         // **这次导出的产物** ✓ ⇒⇒ 与日志那边同一套字段 ✓ ⇒⇒
         event.exportFormat ?? '',
+        // **定位串** ✓ ⇒⇒ 资源事件靠它答"哪条引用、什么判由" ✓。
+        event.source ?? '',
       );
       relay(eventPayload(event));
     },

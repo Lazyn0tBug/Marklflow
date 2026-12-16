@@ -23,6 +23,8 @@ export function eventPayload(event: WebEvent): LogPayload {
     ...(event.result === undefined ? {} : {result: event.result}),
     // **这次导出的产物** ✓ ⇒⇒ 固定枚举 ✓ ⇒⇒⇒④
     ...(event.exportFormat === undefined ? {} : {export_format: event.exportFormat}),
+    // **定位串有界** ✓ ⇒⇒ 与失败报告那份同一判法（200 ✓）⇒⇒ 资源事件靠它答"哪条引用、什么判由" ✓。
+    ...(event.source === undefined ? {} : {source: event.source.slice(0, 200)}),
   };
 }
 

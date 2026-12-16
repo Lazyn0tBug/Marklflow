@@ -135,6 +135,32 @@ it('external use references are recorded as unavailable, fragments are not (Q4)'
   expect(result.html).toContain('href="#local-shape"');
 });
 
+it('a percent-encoded reference reads by its decoded name and keeps the original as the asset key', async () => {
+  // 从地址栏/工具拷来的引用是 URL 编码形（2026-12-16 实单）⇒⇒ 磁盘名是解码形 ⇒⇒
+  // 读取端口收解码名 ✓；资产键与改写用原文 ⇒⇒ 文档里那条引用不变 ✓。
+  const asked: string[] = [];
+  const encoded = '%E5%9B%BE1_%E4%B8%9A%E5%8A%A1.png';
+  const result = await collectAssets(`<img src="${encoded}">`, [], false, async (source) => {
+    asked.push(source);
+    expect(source).toBe('图1_业务.png');
+    return {bytes: pngBytes()};
+  });
+  expect(asked).toEqual(['图1_业务.png']);
+  expect(result.assets[0]?.source).toBe(encoded);
+  expect(result.pending).toEqual([]);
+  expect(result.unavailable).toEqual([]);
+});
+
+it('a reference whose percent signs are literal is read as-is', async () => {
+  // 字面 `%`（解不开）⇒⇒ 原样交给读取端口 ⇒⇒ 不替用户猜 ✓。
+  const asked: string[] = [];
+  await collectAssets('<img src="50%_off.png">', [], false, async (source) => {
+    asked.push(source);
+    return {bytes: pngBytes()};
+  });
+  expect(asked).toEqual(['50%_off.png']);
+});
+
 it('the port call carries the remaining budget (M6-7)', async () => {
   let received = 0;
   await collectAssets('<img src="pic.png">', [], false, async (_source, remainingBytes) => {

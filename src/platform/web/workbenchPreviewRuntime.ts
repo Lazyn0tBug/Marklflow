@@ -11,6 +11,7 @@ import {
   type RenderedPreview,
 } from '../../application/workspace/renderedPreview';
 import {renderDocument, assertArtifact, paginateDocument, ResourceSet} from '@marklflow/engine';
+import {reportEvent} from './capture';
 
 import type {PreviewCacheKey} from '../../application/tasks/previewIdentity';
 /** **按文档给会话资产集** ✓（§2 组织修订 ✓）：绑定在 ⇒⇒ 集合在 ✓；未绑定 ⇒⇒ 集合的读取端口为空 ⇒⇒ 相对引用记为待处理 ✓（M6-3 ✓）。 */
@@ -74,6 +75,8 @@ export class WorkbenchPreviewRuntime {
   private configs = new Map<string, RenderConfigVersion>();
   private listeners = new Set<() => void>();
   private taskId: string | undefined;
+  /** **资源结论的上一次签名** ✓ ⇒⇒ 变了才记日志 ⇒⇒ 打字不打刷屏 ✓。 */
+  private resourceSignatures = new Map<string, string>();
   view: PreviewView = {documentId: '', kind: 'preview.flow', state: 'pending'};
   constructor(
     private readonly sessions: DocumentSessions,
@@ -83,6 +86,27 @@ export class WorkbenchPreviewRuntime {
   /** **当前这一代引擎** ⇒⇒ 没在跑时为空 ⇒⇒ 只给诊断与单测看 ⇒⇒ */
   get worker(): MarkdownWorkerRuntime | undefined {
     return this.engine;
+  }
+  /**
+   * **资源结论签名与逐条上报** ✓（调用点在 prepareDom ✓）：每条失败引用一条
+   * `引用:判由` 定位串 ✓；判由是引擎 14 稳定码或 `pending` ✓；从有到无记一条 `ok` ✓。
+   * **引用截到 150** ✓ ⇒⇒ 连上判由也不越定位串的 200 上限 ⇒⇒ 判由不被长引用挤掉 ✓（2026-12-16 实单：编码形长引用把后缀切没了 ✓）。
+   */
+  private reportResourceStatus(documentId: string, latest: ResourceSet['latest']): void {
+    if (!latest) return;
+    const locator = (source: string, tail: string) => source.slice(0, 150) + ':' + tail;
+    const pending = [...latest.pending].sort();
+    const unavailable = latest.unavailable.map((item) => locator(item.source, item.reason)).sort();
+    const signature = pending.join('|') + '#' + unavailable.join('|');
+    if (signature === this.resourceSignatures.get(documentId)) return;
+    this.resourceSignatures.set(documentId, signature);
+    if (!pending.length && !unavailable.length) {
+      void reportEvent({kind: 'resource_status', result: 'ok'});
+      return;
+    }
+    for (const source of pending)
+      void reportEvent({kind: 'resource_status', source: locator(source, 'pending')});
+    for (const entry of unavailable) void reportEvent({kind: 'resource_status', source: entry});
   }
   get running(): boolean {
     return this.engine !== undefined;
@@ -141,6 +165,10 @@ export class WorkbenchPreviewRuntime {
               ? result.html
               : (await (resources ?? new ResourceSet(undefined)).prepare(result.html, doc.assets))
                   .html;
+          // **资源结论进日志** ✓（设计《本地资源支持》§9 ✓）：`latest` 两种形态都更新过
+          // ⇒⇒ 每条失败引用记一条（`引用:判由` ✓）；签名变了才记 ⇒⇒ 编辑不打刷屏 ✓；
+          // 从有到无记一条 `ok` ⇒⇒ "补授权后好了"在日志里也看得见 ✓。
+          this.reportResourceStatus(doc.id, resources?.latest);
           const rendered = renderedPreviewSchema.parse({
             schemaVersion: 1,
             kind,

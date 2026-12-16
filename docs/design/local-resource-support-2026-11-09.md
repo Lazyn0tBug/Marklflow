@@ -301,3 +301,4 @@ ResourceSet（按 引用原文 键控 资产 | 失败原因；绑定作用域生
 - **越界**：引擎 `safeUrl` 先挡（绝对路径、盘符、UNC、根斜杠）；读取器对 `..` 再挡一道并按稳定码抛 `FileFailure`（`resource-out-of-bounds` / `not-a-file` / `resource-too-large` 带 limitBytes / `resource-read-failed` / 未授权 `resource-read-unavailable`）。FSA 的目录句柄天然越不出授权目录（无路径拼接）。
 - **重跑**：授权成功 ⇒ `runtime.forget(docId)` 删渲染配置版本 ⇒ cacheKey 变 ⇒ 预览不命中缓存 ⇒ finalize 现取新资产集重解析；`webDiskPorts.readResource` 保持原样抛（目录授权不走 diskPorts）。
 - **桌面端不在此路**：桌面未保存的新文档仍是 M6-3 待处理（正路是保存为本机文件建立绑定）。
+- **读取用解码形，资产键用原文**（2026-12-16 实单）：从地址栏/工具拷来的引用常是百分号编码形（`%E8%A1%8C….png`），磁盘名是解码形 ⇒⇒ 读取端口收**解码名**；资产键与改写用**原文**（文档里那条引用不变）；解不开（文件名里真有 `%`）就原样用。判由进日志（`resource_status` 事件，定位串 `引用:判由`，引用截 150 保判由不被挤掉）。

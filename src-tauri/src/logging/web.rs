@@ -52,7 +52,7 @@ impl RateLimiter {
     }
 }
 
-/// web 侧可回传的事件枚举。业务事件只能是这四个，不能变成原生事件名。
+/// web 侧可回传的事件枚举。业务事件只能是这五个，不能变成原生事件名。
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum WebEventKind {
@@ -60,6 +60,8 @@ pub enum WebEventKind {
     CallStarted,
     CallFinished,
     PageError,
+    /// 引用资源解析结论（本地资源支持 §9）：定位串在 `source`（`引用:判由`）。
+    ResourceStatus,
 }
 
 /// **导出产物词表（封闭，页面侧与原生侧共用一份）** ✓ ⇒⇒
@@ -433,6 +435,7 @@ pub(super) fn event_kind_name(event: WebEventKind) -> &'static str {
         WebEventKind::CallStarted => "call_started",
         WebEventKind::CallFinished => "call_finished",
         WebEventKind::PageError => "page_error",
+        WebEventKind::ResourceStatus => "resource_status",
     }
 }
 
@@ -706,6 +709,39 @@ mod tests {
         );
         assert_eq!(health.snapshot().web_rejected, 1);
         assert_eq!(health.snapshot().queue_dropped, 2);
+    }
+
+    #[test]
+    fn resource_status_events_land_with_the_locator_in_source() {
+        // 引用资源的解析结论：定位串（引用:判由）落在 source，事件名落在 page_event。
+        let (emitter, receiver, _health) = test_emitter(4);
+        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"resource_status","source":"a/1.svg:resource-type-disallowed"}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let failed: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(failed["page_event"], "resource_status");
+            assert_eq!(failed["source"], "a/1.svg:resource-type-disallowed");
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"resource_status","result":"ok"}"#.to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let resolved: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(resolved["page_event"], "resource_status");
+            assert_eq!(resolved["result"], "ok");
+        });
     }
 
     #[test]
