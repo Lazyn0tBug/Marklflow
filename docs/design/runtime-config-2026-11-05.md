@@ -58,6 +58,7 @@ report_timeout_seconds = 600
 | `probe.product_print`              | 布尔   | `false`                                          | 探针页是否做一次产品形态的打印 ✓（会弹原生保存对话框 ✓）                                                                           |
 | `probe.page_ready_timeout_seconds` | 整数   | `60`                                             | 页面就绪的护栏 ✓（**护栏不是需求** ✓）                                                                                             |
 | `probe.report_timeout_seconds`     | 整数   | `600`                                            | 读报告的总数上限 ✓（探针请了人来选目标 ✓，得容得下人的时间 ✓）                                                                     |
+| `resources.native_facts`           | 布尔   | `true`                                           | 本地资源读取的第一次加工缺省走原生同遍事实 ✓；`false` ⇒ 只交字节 ⇒ 引擎按 web 计算路自算（两侧等价 ✓）                             |
 
 **探针那一节是开发期夹具的形状** ✓，不进产品路径 ✓。
 

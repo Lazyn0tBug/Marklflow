@@ -144,6 +144,20 @@ impl ExportConfig {
     }
 }
 
+/// 资源配置：读取的第一次加工在哪一侧（[本地资源支持](../../docs/design/local-resource-support-2026-11-09.md) §8.1 ✓）。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct ResourceConfig {
+    /// 原生同遍产出的事实是否随载荷携带 ✓：`false` ⇒ 只交字节 ⇒⇒ 引擎按 web 计算路自算（两侧等价 ✓）。
+    pub native_facts: bool,
+}
+
+impl Default for ResourceConfig {
+    fn default() -> Self {
+        Self { native_facts: true }
+    }
+}
+
 /// 整份配置。
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -154,6 +168,8 @@ pub struct Config {
     pub probe: ProbeConfig,
     /// 导出配置。
     pub export: ExportConfig,
+    /// 资源配置。
+    pub resources: ResourceConfig,
 }
 
 impl Config {
@@ -384,6 +400,16 @@ mod tests {
         // 写错的值按默认走 ✓ —— 那是"配置写错了" ✓，不是"平台没有原生根" ✓。
         let typo = parse("[export]\nroot = \"nativ\"").expect("应解析成功");
         assert_eq!(typo.export.effective_root(), EXPORT_ROOT_WEB);
+    }
+
+    #[test]
+    fn resource_facts_default_to_native_and_can_be_turned_off() {
+        // **缺省走原生** ✓：不带 [resources] 节 ⇒ 事实随载荷携带 ✓（§8.1 ✓）。
+        assert!(parse("").expect("应解析成功").resources.native_facts);
+        let off = parse("[resources]\nnative_facts = false").expect("应解析成功");
+        assert!(!off.resources.native_facts);
+        // 布尔只认真假 ✓：给字符串是配置错误 ⇒ 解析红（与 stdout 同形 ✓）。
+        assert!(parse("[resources]\nnative_facts = \"false\"").is_err());
     }
 
     #[test]

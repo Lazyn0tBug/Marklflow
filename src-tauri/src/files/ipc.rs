@@ -408,10 +408,14 @@ pub async fn read_native_text(
 /// 的同一遍数据上顺手产出 ✓ ⇒⇒ 消除 web 端"二进制 → Uint8Array → base64 大字符串"的
 /// 三段转换 ✓；**base64 只走这一份字符串** ✓（不双载 dataUri ✓、不是 JSON 数字数组 ✓）。
 /// 字段与 `src/platform/tauri/files.ts` 的事实 schema 一一对应 ✓。
+///
+/// **事实可关** ✓（[运行期配置](../../../conf/markflow.toml) ✓、[runtime-config](../../../docs/design/runtime-config-2026-11-05.md) §4 ✓）：
+/// `[resources] native_facts = false` ⇒ 只交字节与尺寸 ⇒⇒ 引擎按 web 计算路自算
+/// （§8.1 两侧等价 ✓）。**开关只控制携带** ✓：读取与事实的计算不分叉 ✓。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadNativeResourceResponse {
-    sha256: String,
+    sha256: Option<String>,
     base64: String,
     detected_mime: Option<&'static str>,
     byte_length: u64,
@@ -442,10 +446,11 @@ pub async fn read_native_resource(
                         bytes = product.byte_length,
                         elapsed_ms = elapsed,
                     );
+                    let native_facts = crate::config::config().resources.native_facts;
                     Ok(ReadNativeResourceResponse {
-                        sha256: product.sha256,
+                        sha256: native_facts.then_some(product.sha256),
                         base64: product.base64,
-                        detected_mime: product.detected_mime,
+                        detected_mime: native_facts.then_some(product.detected_mime).flatten(),
                         byte_length: product.byte_length,
                     })
                 }

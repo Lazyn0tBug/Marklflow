@@ -27,6 +27,12 @@ retention_days = 14
 # 选了 native 而平台没有这个能力时**不回落** ✓ —— 前端要明说 ✓。
 root = "native"
 
+[resources]
+# 本地资源读取的第一次加工在哪一侧（本地资源支持 §8.1 ✓）：
+# true = 原生同遍产出事实并随载荷携带（缺省 ✓）；false = 原生只交字节，
+# sha256 / dataUri 由引擎按 web 计算路自算（两侧等价由契约测试钉住 ✓）。
+native_facts = true
+
 [probe]
 # 受控样本的归档原件。必须加载归档原件，不能走 dev server ✓。
 sample = "docs/acceptance/pdf-probe/frozen-sample.html"

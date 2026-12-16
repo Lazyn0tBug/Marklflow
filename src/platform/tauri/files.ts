@@ -207,12 +207,14 @@ export async function readNativeTextByKey(key: string): Promise<string> {
  * **载荷是一份 JSON 事实** ✓（§8.1 ✓）：sha256 / base64 / 头部嗅探 / 尺寸在 `file.take`
  * 的同一遍数据上顺手产出 ✓ ⇒⇒ 消除 web 端"二进制 → Uint8Array → base64 大字符串"的
  * 三段转换 ✓；**base64 只走这一份字符串** ✓（不双载 dataUri ✓、不是 JSON 数字数组 ✓）。
+ * **事实可关** ✓：`conf/markflow.toml` 的 `[resources] native_facts = false` 让原生只交
+ * 字节与尺寸 ⇒⇒ 引擎走 web 计算路（缺省 true ✓）。
  * 失败按稳定码抛 `FileFailure` ✓：越界 / 链接拒绝 / 能力缺席 / 超限 / 不是文件 / 目标不在了。
  */
 /** 原生事实载荷的形状 ✓（§8.1 ✓）：与 `read_native_resource` 的响应结构一一对应 ✓。 */
 const nativeResourceFactsSchema = z
   .object({
-    sha256: z.string().length(64),
+    sha256: z.string().length(64).nullable().optional(),
     base64: z.string().min(1),
     detectedMime: z.string().min(1).nullable().optional(),
     byteLength: z.number().int().nonnegative().safe(),
@@ -231,9 +233,11 @@ export async function readNativeResource(
   // **事实自洽** ✓：声明的长度与解码出的字节对不上 ⇒⇒ 这份载荷不可信 ⇒⇒ 抛。
   if (bytes.byteLength !== facts.byteLength) throw new Error('资源载荷长度与事实不符');
   const detectedMime = facts.detectedMime ?? undefined;
+  const sha256 = facts.sha256 ?? undefined;
   return {
     bytes,
-    sha256: facts.sha256,
+    // **事实缺席即 web 计算路** ✓：原生配置关掉携带时只剩字节 ⇒⇒ sha 与 dataUri 由引擎自算（§8.1 ✓）。
+    ...(sha256 ? {sha256} : {}),
     // **拼装走引擎语义函数** ✓（唯一拼装点 ✓）；嗅探缺席就不造 ⇒⇒ 引擎按字节判定后自建 ✓。
     ...(detectedMime ? {dataUri: dataUriFromBase64(facts.base64, detectedMime), detectedMime} : {}),
   };
