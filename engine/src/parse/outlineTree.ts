@@ -19,6 +19,16 @@ interface OutlineRow {
 /** 稳定键里的分隔符。标题文本不含 NUL（导入时已拒），所以它不会与文本混淆。 */
 const SEP = '\u0000';
 
+/** **同名标题的消歧键** ✓：`SEP` 前是原文 ✓、后是序号 ✓——组装与拆解只有这一对 ✓。 */
+function outlineKeyOf(text: string, duplicateIndex: number): string {
+  return text + SEP + duplicateIndex;
+}
+
+/** 消歧键里的**原文半边** ✓（与 [`outlineKeyOf`] 成对 ✓）。 */
+function outlineTextOf(key: string): string {
+  return key.split(SEP)[0] ?? key;
+}
+
 /** 在文档中出现至少一次的标题文本。用于判断同名组。 */
 export function duplicateHeadingTexts(items: readonly HeadingItem[]): ReadonlySet<string> {
   const counts = new Map<string, number>();
@@ -43,7 +53,7 @@ export function buildOutlineTree(items: readonly HeadingItem[]): OutlineNode[] {
     const node: OutlineNode = {
       item,
       children: [],
-      key: duplicates.has(item.text) ? item.text + SEP + index : item.text,
+      key: duplicates.has(item.text) ? outlineKeyOf(item.text, index) : item.text,
     };
     while (stack.length && stack[stack.length - 1]!.item.level >= item.level) stack.pop();
     const parent = stack[stack.length - 1];
@@ -187,7 +197,7 @@ export function pruneOverrides(
   let changed = false;
   const next = new Map<string, boolean>();
   for (const [key, value] of overrides) {
-    const text = key.split(SEP)[0] ?? key;
+    const text = outlineTextOf(key);
     if (ambiguous.has(text)) {
       changed = true;
       continue;

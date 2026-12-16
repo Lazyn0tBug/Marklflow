@@ -34,3 +34,9 @@ export function dataUriFromBase64(base64: string, mime: string): string {
 export function dataUri(bytes: Uint8Array, mime: string): string {
   return dataUriFromBase64(base64Bytes(bytes), mime);
 }
+
+/** **`data:` URI 的载荷段** ✓（首个逗号之后 ✓）：与 [`dataUri`] 族同家——载荷提取不再散抄 `split(',')` ✓。 */
+export function dataUriPayload(uri: string): string {
+  const at = uri.indexOf(',');
+  return at < 0 ? '' : uri.slice(at + 1);
+}

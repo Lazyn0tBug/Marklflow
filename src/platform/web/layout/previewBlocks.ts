@@ -113,6 +113,7 @@ function previewGroups(
       line > totalLines
     )
       continue;
+    // **块的分组键** ✓：元素名 + 行区间（`TD:3:5` 形态 ✓）——只作 Map 键，无拆解侧 ✓。
     const key = element.tagName + ':' + line + ':' + end,
       old = groups.get(key);
     // Paged.js repeats table headers; repeated headers do not advance the source document.

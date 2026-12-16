@@ -20,6 +20,11 @@ const DOCS = 'documents',
   PREFIX = 'markflow-recovery:',
   LOCAL = 'markflow_docs',
   BACKUP = 'markflow_recovery_v1';
+
+/** **恢复槽位的标签** ✓：报告里指认"哪一个槽的哪一条坏了" ✓——命名空间拼装只有这一处 ✓。 */
+function recoverySlotLabel(slot: string, index?: number): string {
+  return index === undefined ? 'localStorage:' + slot : 'localStorage:' + slot + ':' + index;
+}
 export class WebDocumentRepository implements DocumentRepository {
   private connection: Promise<IDBDatabase> | undefined;
   private selection: Promise<IDBDatabase | undefined> | undefined;
@@ -209,11 +214,13 @@ export class WebDocumentRepository implements DocumentRepository {
       parsed = JSON.parse(raw);
     } catch (error) {
       if (strict) throw error;
-      return [this.invalidIndex('localStorage:' + BACKUP, raw, '恢复索引JSON损坏，原字符串未修改')];
+      return [
+        this.invalidIndex(recoverySlotLabel(BACKUP), raw, '恢复索引JSON损坏，原字符串未修改'),
+      ];
     }
     if (!Array.isArray(parsed)) {
       if (strict) throw new Error('恢复备份索引损坏，原文档未改写');
-      return [this.invalidIndex('localStorage:' + BACKUP, raw, '恢复索引结构不受支持')];
+      return [this.invalidIndex(recoverySlotLabel(BACKUP), raw, '恢复索引结构不受支持')];
     }
     const entries: RecoveryEntry[] = [];
     parsed.forEach((value: unknown, index) => {
@@ -222,11 +229,7 @@ export class WebDocumentRepository implements DocumentRepository {
       else {
         if (strict) throw new Error('恢复备份条目损坏，未覆盖索引');
         entries.push(
-          this.invalidIndex(
-            'localStorage:' + BACKUP + ':' + index,
-            value,
-            '恢复条目无效，保留原值',
-          ),
+          this.invalidIndex(recoverySlotLabel(BACKUP, index), value, '恢复条目无效，保留原值'),
         );
       }
     });

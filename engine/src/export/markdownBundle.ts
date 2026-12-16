@@ -8,6 +8,10 @@ import {ResourceSet, type AssetOrganizer} from './resourceSet';
 import {documentSchema} from '../model/documentSchema';
 import {ENGINE_VERSION} from '../model/engineVersion';
 import {escapeHtml} from '../policy/htmlRules';
+/** **带前缀的属性名** ✓（`xlink:href` 形态 ✓）：parse5 的 prefix/name 两半拼回一个名字 ✓——唯一拼装点 ✓。 */
+function qNameOf(prefix: string | undefined, name: string): string {
+  return (prefix ? prefix + ':' : '') + name;
+}
 function pathFor(asset: DocumentAsset): string {
   return 'assets/' + asset.sha256 + '.' + asset.mime.split('/')[1];
 }
@@ -47,16 +51,10 @@ export function bundleMarkdown(markdown: string, assets: readonly DocumentAsset[
       const rewrite = (element: DefaultTreeAdapterTypes.Element) => {
         if (element.tagName === 'img' || element.tagName === 'image') {
           const attribute = ['src', 'href', 'xlink:href']
-            .map((name) =>
-              element.attrs.find(
-                (attr) => (attr.prefix ? attr.prefix + ':' : '') + attr.name === name,
-              ),
-            )
+            .map((name) => element.attrs.find((attr) => qNameOf(attr.prefix, attr.name) === name))
             .find((attr) => attr !== undefined);
           const path = attribute ? lookup(attribute.value) : undefined;
-          const name = attribute
-            ? (attribute.prefix ? attribute.prefix + ':' : '') + attribute.name
-            : undefined;
+          const name = attribute ? qNameOf(attribute.prefix, attribute.name) : undefined;
           const location = name ? element.sourceCodeLocation?.attrs?.[name] : undefined;
           if (path && location) {
             const raw = node.value.slice(location.startOffset, location.endOffset),
@@ -142,9 +140,7 @@ export async function generateMarkdownBundle(
       const scan = (element: DefaultTreeAdapterTypes.Element) => {
         if (element.tagName === 'img' || element.tagName === 'image') {
           const attr = element.attrs.find((item) =>
-            ['src', 'href', 'xlink:href'].includes(
-              (item.prefix ? item.prefix + ':' : '') + item.name,
-            ),
+            ['src', 'href', 'xlink:href'].includes(qNameOf(item.prefix, item.name)),
           );
           if (attr) urls.add(attr.value);
         }

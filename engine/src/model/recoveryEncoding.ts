@@ -21,15 +21,11 @@ function encode(
   if (prior !== undefined) return identity ? ['reference', prior] : {$reference: prior};
   active.set(value, path);
   seen.set(value, path);
+  // **RFC 6901 段** ✓：`~`→`~0`、`/`→`~1` ⇒⇒ 键里的分隔符进不了路径 ✓——转义与拼装只有这一处 ✓。
+  const childPath = (base: string, key: string) =>
+    base + '/' + key.replaceAll('~', '~0').replaceAll('/', '~1');
   const child = (item: unknown, key: string) =>
-    encode(
-      item,
-      path + '/' + key.replaceAll('~', '~0').replaceAll('/', '~1'),
-      active,
-      seen,
-      identity,
-      onOpaque,
-    );
+    encode(item, childPath(path, key), active, seen, identity, onOpaque);
   let result: unknown;
   if (value instanceof Date) {
     const text = Number.isFinite(value.getTime()) ? value.toISOString() : 'Invalid Date';

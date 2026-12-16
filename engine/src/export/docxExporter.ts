@@ -1,5 +1,6 @@
 import {enginePorts} from './enginePorts';
 import {SVG_MIME, bytesFromBase64, dataUri} from './documentAssets';
+import {dataUriPayload} from '../model/encoding';
 import {
   Document as WordDocument,
   Packer,
@@ -59,7 +60,7 @@ async function rasterImage(source: string, width: number, height: number): Promi
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     blank = !hasInk(ctx, canvas.width, canvas.height);
     if (blank) continue;
-    const base64 = canvas.toDataURL('image/png').split(',')[1];
+    const base64 = dataUriPayload(canvas.toDataURL('image/png'));
     if (!base64) throw new Error('DOCX 图片编码失败');
     encoded = base64;
   }

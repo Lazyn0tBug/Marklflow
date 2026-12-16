@@ -55,3 +55,20 @@
 
 - **`scripts/lib/paths.ts` 底座换 [pathe](https://www.npmjs.com/package/pathe)** ✓：`resolve`/`join` 恒输出 `/` 分隔 ⇒⇒ "win32 resolve 产物进 posix 运算"这类混形态从构造上不可能（纪律防不住的，库来防 ✓）。评估过 `node:path/posix`（只解决输出、不解决输入——win32 绝对路径整串被当单段，静默错 ✓）与链式路径库（`@mojojs/path` 是构造/导航容器、`@thingts/path` 是类型安全路径族——与"检测"用例形态错位 ⇒⇒ 未采用 ✓）。
 - **新增 `scripts/lib/specs.ts`（段级语义操作）** ✓：门禁里一至多层目录检测的病根是"在字符串上反复做局部前缀判断" ⇒⇒ **一次解析成段结构**（`parseSpec` / `joinSpec` ✓），比对走**游标链**（`specOf(x).after('src').after('core')` 的 `hit` / `rest` / `exactly` ✓，死链恒死不打断 ✓）⇒⇒ 深度即链长 ✓、前缀误配从构造上排除 ✓。`check-module-boundaries` 已全量迁移（`inside` / `at` + 段根清单取代裸 startsWith ✓），对拍单测 `tests/unit/spec-ops.test.ts` ✓。
+
+## 2026-12-16 增补二：简单无语义拼接收编 + 引号测量（用户定 ✓）
+
+**尺子**：有名包裹 = 已语义化（`pathFor` 内部的 `'assets/' + …` 不算散抄）；文案拼接（`: ' + message`、日志标签）有语义不动；**往返对**（组装/拆解两侧都裸写）最优先收编。
+
+| 家族                       | 位点                             | 收编                                                          |
+| -------------------------- | -------------------------------- | ------------------------------------------------------------- |
+| 同名标题消歧键（往返对 ✓） | outlineTree 组装/拆解相距 150 行 | `outlineKeyOf` / `outlineTextOf`                              |
+| RFC 6901 段转义拼接        | recoveryEncoding 路径构造        | `childPath`（转义+拼装一处 ✓）                                |
+| `data:` URI 载荷提取       | docxExporter 的 `split(',')[1]`  | `model/encoding` 增 `dataUriPayload`（与 `dataUri` 族同家 ✓） |
+| parse5 QName 三胞胎        | markdownBundle 同一表达式 ×3     | `qNameOf`（唯一拼装点 ✓）                                     |
+| 恢复槽位标签 ×3            | documentRepository 报告指认      | `recoverySlotLabel(slot, index?)`                             |
+| 块分组键                   | previewBlocks                    | 注释标明形态（单点，无拆解侧）                                |
+
+**引号测量结论（基线 ✓）**：生产代码手工包引号 ≈ 0（属性引号拼装 0、反斜杠转义 0）；语义引号已是既有姿势（`JSON.stringify` ×21、`escapeHtml` 家族、encoding 家族）；scripts/ 全部 `execFileSync(command, args)` argv 形态——**不过 shell ⇒ 无引号可拼**。引号之痛只在仓外临场探针脚本（教训入 agent 记忆，不入仓）。
+
+**不加新门禁条目的理由**：本轮家族皆单文件内聚（往返对两侧同文件，漂移面已最小）；现有三条名单（base64 裸调 / 分隔符归一 / `data:` 拼装）+ 三处判形对账已覆盖高频病根，为低位点加规则会误伤文案类合法拼接。
