@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {configDefaults, defineConfig} from 'vitest/config';
+import type {Reporter} from 'vitest/node';
 
 /**
  * **真实 IO 的文件清单** ✓：这些用例碰真实文件系统（临时目录 ✓、仓库内金样读写 ✓）。
@@ -19,12 +20,29 @@ const ioSerialFiles = [
   'tests/unit/windows-cross-check.test.ts',
 ];
 
+/**
+ * **通道日志** ✓：谁进了通道、持了多久 ✓ ⇒⇒ 出事时队序与持有时长有据可查。
+ * 报告器只在**根级**生效（项目级不认 ✓）⇒⇒ 根级挂、按通道清单过滤 ✓；
+ * 时长取 `diagnostic().duration`（本版本 `onTestModuleEnd` 只收一个参数 ✓）。
+ */
+const inIoChannel = (moduleId: string) => ioSerialFiles.some((f) => moduleId.endsWith(f));
+const ioChannelLog: Reporter = {
+  onTestModuleStart(module) {
+    if (inIoChannel(module.moduleId)) console.info(`[unit-io] enter ${module.moduleId}`);
+  },
+  onTestModuleEnd(module) {
+    if (inIoChannel(module.moduleId))
+      console.info(`[unit-io] exit ${module.moduleId} ${module.diagnostic().duration}ms`);
+  },
+};
+
 export default defineConfig({
   resolve: {
     // **`@/` 仓库根锚点** ✓（import 约定 ✓）：与 vite.config.ts 同一映射 ✓。
     alias: {'@': path.resolve(import.meta.dirname, '.')},
   },
   test: {
+    reporters: ['default', ioChannelLog],
     projects: [
       {
         test: {
