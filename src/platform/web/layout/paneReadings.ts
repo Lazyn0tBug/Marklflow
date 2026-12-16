@@ -10,7 +10,8 @@
  * **读数不存** ⇒⇒ 每次调用现量 ⇒⇒ 何时重量由调用方的观察器决定 ⇒⇒⇒④（`INV-WB-9`）
  */
 import type {PaneReadings} from '../../../application/layout/readings';
-import type {PaneGeometry} from '@marklflow/engine/src/model/paneSplit';
+import type {PaneGeometry} from '@marklflow/engine/model';
+
 import {lengthProbe} from './lengthProbe';
 
 const PANE_MIN = 'var(--mf-pane-min)';

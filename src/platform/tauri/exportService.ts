@@ -18,7 +18,7 @@ import {
 import {generateImageNative} from './imageExport';
 
 import {selectNativeSave, printNativePdf} from './files';
-import type {PaperSize} from '@marklflow/engine/src/model/paperSizes';
+import type {PaperSize} from '@marklflow/engine/model';
 
 /**
  * 原生根的 PDF 交付：目标由人在原生保存对话框里选 ✓，打印走静默路径 ✓。

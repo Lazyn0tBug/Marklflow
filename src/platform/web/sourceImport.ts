@@ -1,8 +1,10 @@
 import {createSourceImport} from '../sourceImport';
 import {FileFailure} from '../fileFailure';
-import {IMPORT_BYTE_LIMIT} from '@marklflow/engine/src/model/limits';
+import {IMPORT_BYTE_LIMIT} from '@marklflow/engine/model';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import type {OpenResult} from '../../application/workspace/sourceImport';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+
 /** Browser picker files are transient; native paths and permissions belong to a future Tauri adapter. */
 export async function readSourceFile(file: File): Promise<string> {
   // **Web 侧自己守上限** ✓ ⇒⇒ 与原生侧刻意一致 ✓（设计 §5.1 ✓）⇒⇒ 说得出是多少 ✓。

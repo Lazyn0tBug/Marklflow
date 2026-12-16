@@ -1,4 +1,5 @@
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import type {WorkbenchOperation} from './state';
 
 /**

@@ -6,7 +6,7 @@
  *
  * **读数不存** ⇒⇒ 每次调用现量 ⇒⇒⇒④（`INV-WB-9`）
  */
-import {snapToPixel} from '@marklflow/engine/src/model/sourceLayout';
+import {snapToPixel} from '@marklflow/engine/model';
 
 /**
  * **预览侧的一块** ⇒⇒ 段落、标题、代码块这些 ⇒⇒ 每一块有起始行、结束行与顶底像素 ⇒⇒

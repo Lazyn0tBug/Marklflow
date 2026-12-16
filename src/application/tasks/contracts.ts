@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {taskBudget} from './budget';
-import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
+import {documentSchema} from '@marklflow/engine/model';
+
 import {previewCacheKeySchema, markdownSha256} from './previewIdentity';
 const id = z.string().min(1).max(256),
   version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);

@@ -4,8 +4,9 @@ import {
   type ImportFile,
   type OpenResult,
 } from '../application/workspace/sourceImport';
-import {detectLineEnding, type DocumentRecord} from '@marklflow/engine/src/model/document';
-import {createNewDocument, extractPayloadFromHtml} from '@marklflow/engine/src/storage/storage';
+import {detectLineEnding, type DocumentRecord} from '@marklflow/engine/model';
+import {createNewDocument, extractPayloadFromHtml} from '@marklflow/engine';
+
 import {verifyAssets} from '@marklflow/engine';
 import {sha256Hex} from './crypto';
 

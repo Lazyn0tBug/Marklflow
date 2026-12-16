@@ -1,5 +1,4 @@
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
-import type {PaperSize} from '@marklflow/engine/src/model/paperSizes';
+import type {DocumentRecord, PaperSize} from '@marklflow/engine/model';
 
 /**
  * **文档那几个选项的操作** ✓ ⇒⇒ **纯的** ⇒⇒⇒④

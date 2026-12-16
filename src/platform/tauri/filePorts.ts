@@ -1,7 +1,8 @@
 import type {FileReference} from '../../application/workspace/documentFileContext';
 import type {DiskPorts} from '../../application/workspace/diskPorts';
-import {sourceFormatOf} from '@marklflow/engine/src/policy/sourceFormat';
-import {extractPayloadFromHtml} from '@marklflow/engine/src/storage/storage';
+import {sourceFormatOf} from '@marklflow/engine/policy';
+import {extractPayloadFromHtml} from '@marklflow/engine';
+
 import {
   detectNativeTarget,
   isNativeSameDirectory,

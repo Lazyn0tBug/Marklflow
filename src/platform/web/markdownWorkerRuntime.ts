@@ -8,7 +8,8 @@ import type {MemoryPreviewCache} from '../../application/previewCache/memoryPrev
 import type {TaskClock} from '../../application/tasks/contracts';
 import type {WorkerRole} from '../../application/tasks/roleQueue';
 import type {PreviewCacheKey} from '../../application/tasks/previewIdentity';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 const roles = ['foreground', 'background'] as const;
 export interface RuntimeOptions {
   prepareDom?: RoleSchedulerHooks['prepareDom'];

@@ -1,7 +1,8 @@
 import {withDeadline, waitForLayout} from '@marklflow/engine';
 import type {PdfDeliveryReceipt} from '../../application/exports/exportService';
 import type {ExportFile} from '../../application/exports/exportFile';
-import {paperCssSize, type PaperSize} from '@marklflow/engine/src/model/paperSizes';
+import {paperCssSize, type PaperSize} from '@marklflow/engine/model';
+
 /** Web-only native PDF handoff. Input is complete frozen HTML, never source or PDF bytes. */
 /** The system spooler keeps reading after the print dialog closes; destroying the frame too early truncates the output. */
 export const FRAME_RELEASE_DELAY = 1500;

@@ -1,4 +1,5 @@
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import type {DraftPersister} from '../drafts/draftPersister';
 import type {FlowDialogRequest, FlowEntry} from '../flows/flowEntry';
 import type {FlowOutcome} from '../flows/flowRunner';

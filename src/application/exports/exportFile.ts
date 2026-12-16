@@ -1,5 +1,6 @@
 import filenamify from 'filenamify/browser';
-import {type ExportFormat, EXPORT_FORMAT_SPECS} from '@marklflow/engine/src/model/exportFormats';
+import {type ExportFormat, EXPORT_FORMAT_SPECS} from '@marklflow/engine/model';
+
 /**
  * **模型：导出目标与产物** ✓ ⇒⇒
  *

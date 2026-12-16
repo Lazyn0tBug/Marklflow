@@ -9,7 +9,8 @@
  *
  * **不归它管** ⇒⇒ 显隐的判断 ⇒⇒ 那是应用层的纯规则（`application/workbench/layout.ts`）⇒⇒⇒④
  */
-import type {PaneGeometry} from '@marklflow/engine/src/model/paneSplit';
+import type {PaneGeometry} from '@marklflow/engine/model';
+
 import {createPaneReadings} from './paneReadings';
 import type {PaneReadings} from '../../../application/layout/readings';
 

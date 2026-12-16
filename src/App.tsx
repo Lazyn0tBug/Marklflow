@@ -39,7 +39,12 @@ import {
   DocumentRecord,
   IMAGE_QUALITY_DEFAULT,
   deriveDocumentTitle,
-} from '@marklflow/engine/src/model/document';
+  DOCUMENT_MARKDOWN_MAX,
+  insertAtSelection,
+} from '@marklflow/engine/model';
+import {createNewDocument} from '@marklflow/engine';
+import type {PaperSize} from '@marklflow/engine/model';
+
 import {
   loadDocuments,
   saveDocument,
@@ -47,14 +52,14 @@ import {
   getStorageRecoveries,
   recoveryJson,
 } from '@/src/platform/web/documentStore';
-import {createNewDocument} from '@marklflow/engine/src/storage/storage';
+
 import {
   readSoftWrapPreference,
   writeSoftWrapPreference,
 } from '@/src/platform/web/editorPreferences';
 import {hereSource, markAppReady} from '@/src/platform/web/capture';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
-import type {PaperSize} from '@marklflow/engine/src/model/paperSizes';
+
 import {observePaneLayout} from '@/src/platform/web/layout/paneObservation';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {DocumentSessions} from './application/sessions/documentSessions';
@@ -110,8 +115,7 @@ import {
   type PreviewView,
 } from '@/src/platform/web/workbenchPreviewRuntime';
 import {markdownSha256} from './application/tasks/previewIdentity';
-import {DOCUMENT_MARKDOWN_MAX} from '@marklflow/engine/src/model/documentSchema';
-import {insertAtSelection} from '@marklflow/engine/src/model/sourceInsert';
+
 import type {PreviewReadings} from './application/layout/readings';
 import {type ViewSyncPorts} from './application/sync/viewSync';
 import {useDocumentDerived} from './presentation/workbench/useDocumentDerived';

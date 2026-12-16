@@ -23,13 +23,14 @@ import type {SyncStatus} from '../../application/workspace/documentFileContext';
 import type {SaveControlView} from '../../application/workspace/saveControl';
 import type {LayoutView} from '../../application/workbench/layout';
 import {Button} from '../controls/Button';
-import {qualityChanged} from '@marklflow/engine/src/model/qualityDraft';
-import {SaveSplitButton} from './SaveSplitButton';
 import {
+  qualityChanged,
   PAPER_SIZE_NAMES,
   PAPER_SIZES,
   type PaperSize,
-} from '@marklflow/engine/src/model/paperSizes';
+} from '@marklflow/engine/model';
+
+import {SaveSplitButton} from './SaveSplitButton';
 
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
 

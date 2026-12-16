@@ -1,5 +1,5 @@
-import {documentSchema} from '@marklflow/engine/src/model/documentSchema';
 import {
+  documentSchema,
   inspectStoredCollection,
   replaceStoredRecords,
   storedRecordId,
@@ -8,9 +8,11 @@ import {
   type DocumentRepository,
   type RecoveryEntry,
   type DocumentLoadResult,
-} from '@marklflow/engine/src/model/documentRepository';
-import {recoveryJson, recoveryIdentity} from '@marklflow/engine/src/model/recoveryEncoding';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+  recoveryJson,
+  recoveryIdentity,
+} from '@marklflow/engine/model';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import {sha256Hex, createRenderNonce} from '../crypto';
 export {recoveryJson};
 const DOCS = 'documents',

@@ -9,8 +9,8 @@ import {DialogShell} from '../controls/Dialog';
 import {version as APP_VERSION} from '../../../package.json';
 import {CheckCircle2, ShieldCheck, Flag, Sparkles, X, RefreshCw} from 'lucide-react';
 import {renderDocument, assertArtifact} from '@marklflow/engine';
-import {DocumentRecord} from '@marklflow/engine/src/model/document';
-import {extractOutline} from '@marklflow/engine/src/parse/markdown';
+import {DocumentRecord} from '@marklflow/engine/model';
+import {extractOutline} from '@marklflow/engine/parse';
 
 interface RoadmapModalProps {
   isOpen: boolean;

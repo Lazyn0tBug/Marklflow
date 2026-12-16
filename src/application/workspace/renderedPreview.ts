@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {markdownSummarySchema} from '@marklflow/engine/src/parse/markdownSummary';
+import {markdownSummarySchema} from '@marklflow/engine/parse';
+
 import {validateMarkdownWorkerArtifact} from './markdownPreviewValidation';
 import type {PreviewArtifactValidator} from './previewActivation';
 export const renderedPreviewSchema = z

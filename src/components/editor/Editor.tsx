@@ -15,9 +15,9 @@ import {
   SOURCE_ROWS,
   type MeasuredSource,
 } from './sourceMeasure';
-import {measureAt, placementTop} from '@marklflow/engine/src/model/sourceLayout';
-import {generateMarkdownTable} from '@marklflow/engine/src/parse/markdown';
-import {insertAtSelection} from '@marklflow/engine/src/model/sourceInsert';
+import {measureAt, placementTop, insertAtSelection} from '@marklflow/engine/model';
+import {generateMarkdownTable} from '@marklflow/engine/parse';
+
 import {editorShortcut} from '../../application/workspace/editorShortcuts';
 
 /**

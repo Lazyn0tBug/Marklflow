@@ -4,7 +4,8 @@ import {
   type ExecutorMessage,
   type TaskArtifact,
 } from './contracts';
-import {summarizeMarkdown} from '@marklflow/engine/src/parse/markdownSummary';
+import {summarizeMarkdown} from '@marklflow/engine/parse';
+
 import {taskBudget, estimatedBytes} from './budget';
 /** Unknown command boundary shared by the real worker and protocol unit tests. */
 export function runMarkdownWorkerTask(

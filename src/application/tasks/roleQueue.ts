@@ -3,7 +3,8 @@ import {
   type PreviewSubmission,
   type PreviewCacheKey,
 } from './previewIdentity';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import type {TaskRequest} from './contracts';
 import {IdentityGate} from './identity';
 import {backgroundPendingCapacity} from './dualWorkerPolicy';

@@ -1,4 +1,5 @@
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import {initialLayoutState, togglePane, type LayoutState, type Pane} from './layout';
 import {initialPreferences, type PreferenceState} from './preferences';
 

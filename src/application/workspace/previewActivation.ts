@@ -11,7 +11,8 @@ import type {RoleClaim} from '../tasks/roleQueue';
 import {MemoryPreviewCache} from '../previewCache/memoryPreviewCache';
 import type {PreviewReference} from '../previewCache/contracts';
 import type {RoleAdmission, WorkerRole} from '../tasks/roleQueue';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 type PreviewKind = PreviewCacheKey['previewKind'];
 type Admission = RoleAdmission | {status: 'unsupported'};
 export type PreviewArtifactValidator = (

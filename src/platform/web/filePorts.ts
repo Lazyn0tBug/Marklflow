@@ -1,8 +1,7 @@
 import type {FileReference} from '../../application/workspace/documentFileContext';
 import type {DiskPorts} from '../../application/workspace/diskPorts';
 import type {TargetStatus} from '../../application/workspace/targetStatus';
-import type {SourceFormat} from '@marklflow/engine/src/model/document';
-import type {LocalResourceProduct} from '@marklflow/engine/src/model/localResource';
+import type {SourceFormat, LocalResourceProduct} from '@marklflow/engine/model';
 
 /**
  * Web 形态**没有可写的文件** ✓（设计 §6.4 ✓、§6.5 ✓）。

@@ -1,4 +1,5 @@
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import type {MessageCategory} from '../messages';
 import type {NoticeTone} from '../notices';
 import type {ImportItemResult} from '../workspace/sourceImport';

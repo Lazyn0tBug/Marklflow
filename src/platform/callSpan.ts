@@ -1,6 +1,6 @@
 import {createRenderNonce} from './crypto';
 import {resolveMessagePort} from './messages';
-import type {ExportFormat} from '@marklflow/engine/src/model/exportFormats';
+import type {ExportFormat} from '@marklflow/engine/model';
 
 /**
  * **页面侧的一次调用 ⇒⇒ 开一个 span** ✓ ⇒⇒

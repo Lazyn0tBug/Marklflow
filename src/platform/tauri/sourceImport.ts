@@ -1,8 +1,9 @@
 import {createSourceImport} from '../sourceImport';
 import type {BoundSelection, OpenResult} from '../../application/workspace/sourceImport';
 import type {FileReference} from '../../application/workspace/documentFileContext';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
-import {sourceFormatOf} from '@marklflow/engine/src/policy/sourceFormat';
+import type {DocumentRecord} from '@marklflow/engine/model';
+import {sourceFormatOf} from '@marklflow/engine/policy';
+
 import {readNativeText, releaseNativeFile, type NativeSelection} from './files';
 
 /**

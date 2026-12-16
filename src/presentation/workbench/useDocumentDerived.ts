@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {countLines, extractOutline, type HeadingItem} from '@marklflow/engine/src/parse/markdown';
+import {countLines, extractOutline, type HeadingItem} from '@marklflow/engine/parse';
 
 /**
  * 当前文档的派生信息：大纲、行数与状态栏的三个数一处算、一处存。

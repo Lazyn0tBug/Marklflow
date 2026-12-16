@@ -10,7 +10,9 @@ import {
 import type {ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
 
-import {documentTitle} from '@marklflow/engine/src/parse/frontMatter';
+import {documentTitle} from '@marklflow/engine/parse';
+import {DocumentRecord} from '@marklflow/engine/model';
+
 import {reportAsync, reportFailure} from '@/src/platform/failures';
 import {openPageCall} from '@/src/platform/callSpan';
 /**
@@ -33,7 +35,6 @@ import {Input} from '../controls/Input';
 import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
-import {DocumentRecord} from '@marklflow/engine/src/model/document';
 
 import {diagnostic, diagnosticTrace, resetDiagnosticTrace} from '@/src/platform/web/diagnostics';
 

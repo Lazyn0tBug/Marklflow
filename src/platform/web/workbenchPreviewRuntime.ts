@@ -2,7 +2,8 @@ import {MarkdownWorkerRuntime} from './markdownWorkerRuntime';
 import {RenderConfigVersion} from '../../application/tasks/previewIdentity';
 import {MemoryPreviewCache} from '../../application/previewCache/memoryPreviewCache';
 import type {DocumentSessions} from '../../application/sessions/documentSessions';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord} from '@marklflow/engine/model';
+
 import {validateMarkdownWorkerArtifact} from '../../application/workspace/markdownPreviewValidation';
 import {
   renderedPreviewSchema,

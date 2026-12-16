@@ -18,8 +18,9 @@ import {
   FileCode,
   Search,
 } from 'lucide-react';
-import {DocumentRecord} from '@marklflow/engine/src/model/document';
-import {extractOutline} from '@marklflow/engine/src/parse/markdown';
+import {DocumentRecord} from '@marklflow/engine/model';
+import {extractOutline} from '@marklflow/engine/parse';
+
 import {
   outlineReducer,
   outlineView,

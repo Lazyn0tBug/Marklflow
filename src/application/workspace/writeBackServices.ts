@@ -1,4 +1,5 @@
-import type {DocumentRecord, SourceFormat} from '@marklflow/engine/src/model/document';
+import type {DocumentRecord, SourceFormat} from '@marklflow/engine/model';
+
 import type {DiskPorts} from './diskPorts';
 import type {DocumentFileContexts} from './documentFileContext';
 import {DocumentSaveAs} from './documentSaveAs';

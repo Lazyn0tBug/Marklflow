@@ -8,8 +8,8 @@
  * **不归它管** ✓：载荷编解码（引擎 ✓）、恢复记录的结构（`recoveryEncoding` ✓）。
  */
 import {webDocumentRepository, recoveryJson} from './documentRepository';
-import {createInitialDocument} from '@marklflow/engine/src/storage/storage';
-import type {DocumentRecord} from '@marklflow/engine/src/model/document';
+import {createInitialDocument} from '@marklflow/engine';
+import type {DocumentRecord} from '@marklflow/engine/model';
 
 export {recoveryJson};
 
