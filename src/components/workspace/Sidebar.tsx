@@ -276,7 +276,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
        *
        * 整条动作条一起上移 ✓ ⇒⇒ 新建与打开仍然并排 ✓ ⇒⇒ 不多出一行 ✓。
        */}
-      <div className="flex items-center gap-1.5 px-2 py-1.5 border-b border-neutral-800 bg-neutral-950/60">
+      <div className="flex items-center gap-1.5 px-2 py-1 min-h-[2.375rem] border-b border-neutral-800 bg-neutral-950/60">
         <button
           disabled={importBusy}
           onClick={onCreateDoc}
