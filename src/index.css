@@ -179,12 +179,14 @@
 }
 
 /*
- * 流式预览的顶部通道取消（间距契约 §0"文档内容边距"的预览侧例外，2026-12-16）：
+ * 流式预览的顶部通道改为镜像代码边距 m（间距契约 §0"文档内容边距"的预览侧例外，2026-12-16）：
  * 内容边距是纸的属性、导出继承 ✓ ⇒⇒ 只在 preview-only 的这里覆写顶部 ✓。
- * 首子元素的 margin 同步归零 ✓：padding 归零后标题的 1.4em 上边距会经折叠顶回来。
+ * 顶部 = 1ch ⇒⇒ 文档首块与编辑器首行文字同高（编辑器 textarea 有 1ch 内缩 ✓）⇒⇒
+ * 两边的 1ch 都在滚动容器内 ⇒⇒ 滚动后同时离开 ⇒⇒ 各滚动状态下仍同尺 ✓。
+ * 首子元素的 margin 同步归零 ✓：否则标题的 1.4em 上边距会经折叠把这条通道顶歪。
  */
 .mf-doc.mf-reading-document {
-  padding-block-start: 0;
+  padding-block-start: 1ch;
 }
 .mf-doc.mf-reading-document > :first-child {
   margin-block-start: 0;
