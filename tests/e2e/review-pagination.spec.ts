@@ -87,6 +87,28 @@ test('keeps long table/code text and container layout in A4 pages', async ({
   });
 });
 
+// 未解析的图片引用在分页预览里降级照排（与流式同尺），不整场判负：
+// 资产管线对 pending/unavailable 引用故意保留原 src（本地资源支持 §2/§6：单条失败不整档失败），
+// 分页就绪等待按 `degraded` 口径跳过坏图；导出链仍走 `required` 门禁（不产出缺图文件）。
+test('an unresolved image reference degrades in the paged preview instead of failing it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('textarea')).toBeVisible();
+  await page
+    .locator('textarea')
+    .fill('# 裂图分页\n\n![missing](missing-ref.png)\n\n末段文字仍要排上。');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await page.getByRole('button', {name: '分页', exact: true}).click();
+  await expect(page.locator('[data-pagination-state]')).toHaveAttribute(
+    'data-pagination-state',
+    'ready',
+    {timeout: 60000},
+  );
+  await expect(page.locator('.pagedjs_pages')).toContainText('末段文字仍要排上。');
+  await expect(page.getByText('排版失败')).toHaveCount(0);
+});
+
 // Exercise the existing download path; picker capability is covered separately.
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() =>

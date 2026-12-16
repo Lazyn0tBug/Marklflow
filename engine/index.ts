@@ -82,7 +82,12 @@ export {generateExportHtml} from './src/export/htmlExporter';
 export {exportDocumentToDocx} from './src/export/docxExporter';
 export {planDocxFormula, docxFormulaSource} from './src/export/mathmlToOoml';
 export {generateImages, countPages, IMAGE_WHOLE_PAGE_LIMIT} from './src/export/imageCapture';
-export {withDeadline, waitForLayout, printCss} from './src/export/documentPrint';
+export {
+  withDeadline,
+  waitForLayout,
+  printCss,
+  type LayoutReadiness,
+} from './src/export/documentPrint';
 
 // ---- 文档构造与恢复载荷编码（storage 的引擎纯编码半 ✓；宿主的持久化另走平台层 ✓） ----
 export {

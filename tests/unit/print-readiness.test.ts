@@ -64,3 +64,37 @@ it('aborts a pending font wait before scheduling layout frames', async () => {
   await expect(pending).rejects.toThrow('fonts cancelled');
   expect(request).not.toHaveBeenCalled();
 });
+
+// 图片就绪的两种口径（documentPrint 的 LayoutReadiness ✓）：
+// required（导出门禁：不产出缺图文件）✓ / degraded（分页预览：与流式同尺，裂图照排 ✓）。
+const articleWithImage = (decode?: () => Promise<void>) => {
+  const article = document.createElement('article');
+  const image = article.appendChild(document.createElement('img'));
+  image.setAttribute('src', 'missing-ref.png');
+  if (decode) Object.defineProperty(image, 'decode', {value: decode});
+  return article;
+};
+it('a rejecting decode fails the wait under the export readiness', async () => {
+  const article = articleWithImage(() =>
+    Promise.reject(new Error('The source image cannot be decoded.')),
+  );
+  await expect(waitForLayout(article, document)).rejects.toThrow(
+    'The source image cannot be decoded.',
+  );
+});
+it('a rejecting decode still lays out under the degraded readiness', async () => {
+  const article = articleWithImage(() =>
+    Promise.reject(new Error('The source image cannot be decoded.')),
+  );
+  await expect(waitForLayout(article, document, undefined, {images: 'degraded'})).resolves.toBe(
+    undefined,
+  );
+});
+it('an image with no size fails the export readiness and passes the degraded one', async () => {
+  const article = articleWithImage();
+  // jsdom 的 img 无 decode、无尺寸 ⇒⇒ 恰好就是"未就绪"形态 ✓。
+  await expect(waitForLayout(article, document)).rejects.toThrow('图片未就绪：missing-ref.png');
+  await expect(waitForLayout(article, document, undefined, {images: 'degraded'})).resolves.toBe(
+    undefined,
+  );
+});

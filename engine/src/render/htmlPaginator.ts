@@ -2,7 +2,7 @@ import type {ExportHtmlArtifact} from '../model/exportHtml';
 import {loadPagedAdapter} from './pagedJsAdapter';
 import {variableStyleAttribute} from './documentPresentation';
 import {pageCss} from './pagePresentation';
-import {waitForLayout} from '../export/documentPrint';
+import {waitForLayout, type LayoutReadiness} from '../export/documentPrint';
 import type {DomScheduling} from './domScheduling';
 import {enginePorts} from '../export/enginePorts';
 import {throwIfAborted} from './renderCancellation';
@@ -35,6 +35,8 @@ export function paginatePreparedContent(
   input: HtmlLayoutInput,
   signal?: AbortSignal,
   scheduling: Omit<DomScheduling, 'signal'> = {},
+  /** 图片就绪口径 ✓：导出直入时缺省 `required`（不产出缺图文件 ✓）；分页预览从 `paginateDocument` 传入 `degraded` ✓。 */
+  readiness?: LayoutReadiness,
 ): Promise<PaginatedDocument> {
   const content = input.html;
   throwIfAborted(signal);
@@ -77,7 +79,7 @@ export function paginatePreparedContent(
         pageCss(input.presentation.page.margins, input.presentation.page.size, {
           printHidesUI: false,
         }) + '\n.mf-doc{padding:0}';
-      await waitForLayout(source);
+      await waitForLayout(source, document, stepSignal, readiness);
       throwIfAborted(stepSignal);
       const paged = await loadPagedAdapter(undefined, resources);
       throwIfAborted(stepSignal);

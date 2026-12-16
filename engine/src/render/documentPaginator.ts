@@ -4,6 +4,7 @@ import {renderDocument, assertArtifact, throwIfAborted} from './documentRenderer
 import {ResourceSet} from '../export/resourceSet';
 import {DOCUMENT_CSS, documentStyle} from './documentPresentation';
 import {paginatePreparedContent, type PaginatedDocument} from './htmlPaginator';
+import type {LayoutReadiness} from '../export/documentPrint';
 import type {DomScheduling} from './domScheduling';
 export type {PaginatedDocument} from './htmlPaginator';
 /** Preview alone owns source parsing; export layout enters htmlPaginator directly. */
@@ -22,6 +23,9 @@ export async function paginateDocument(
   // **无集合 ⇒ 无绑定的那份** ✓：相对引用记为待处理 ✓（M6-3 ✓）——与有集合时同一语义 ✓。
   const {html} = await (resources ?? new ResourceSet(undefined)).prepare(rendered.html, doc.assets);
   throwIfAborted(signal);
+  // **预览分页的图片就绪口径 = 降级** ✓：资产管线对未解析引用故意保留原 src（§2/§6：单条失败不整档失败 ✓）
+  // ⇒⇒ 分页预览与流式同尺（裂图照排 ✓），不因一条坏引用整场判负 ✓；导出直入 htmlPaginator，仍按 `required` 门禁 ✓。
+  const readiness: LayoutReadiness = {images: 'degraded'};
   return paginatePreparedContent(
     {
       html,
@@ -33,5 +37,6 @@ export async function paginateDocument(
     },
     signal,
     priority ? {priority} : {},
+    readiness,
   );
 }
