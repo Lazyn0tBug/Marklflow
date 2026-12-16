@@ -77,8 +77,8 @@ export class WorkbenchPreviewRuntime {
   private taskId: string | undefined;
   /** **资源结论的上一次签名** ✓ ⇒⇒ 变了才记日志 ⇒⇒ 打字不打刷屏 ✓。 */
   private resourceSignatures = new Map<string, string>();
-  /** **预览失败的上一次定位串** ✓ ⇒⇒ 同一句不重记 ✓。 */
-  private lastFailure = '';
+  /** **预览失败的上一次定位串（按文档×档键控 ✓）** ⇒⇒ 同一句不重记 ✓；成功即清 ⇒⇒ 再失败必再记 ✓（2026-12-16 复审 ✓）。 */
+  private failureSignatures = new Map<string, string>();
   view: PreviewView = {documentId: '', kind: 'preview.flow', state: 'pending'};
   constructor(
     private readonly sessions: DocumentSessions,
@@ -113,11 +113,17 @@ export class WorkbenchPreviewRuntime {
   /**
    * **预览失败进日志** ✓（2026-12-16 实单 ✓）：`page_error` + `preview-failed` 类别 ✓ ⇒⇒
    * 引擎错误串是应用自己的静态词表 ⇒⇒ 作定位串（截 150 ✓）⇒⇒ 下次看日志不用复述 toast ✓。
+   * 按**文档×档**键控去重 ⇒⇒ 跨文档同句各记各的 ✓；成功清键 ⇒⇒ 同一句再犯必再记 ✓。
    */
-  private reportPreviewFailure(reason: string): void {
+  private reportPreviewFailure(
+    documentId: string,
+    kind: PreviewView['kind'],
+    reason: string,
+  ): void {
+    const key = documentId + '#' + kind;
     const locator = reason.slice(0, 150);
-    if (locator === this.lastFailure) return;
-    this.lastFailure = locator;
+    if (locator === this.failureSignatures.get(key)) return;
+    this.failureSignatures.set(key, locator);
     void reportEvent({kind: 'page_error', errorCategory: 'preview-failed', source: locator});
   }
   get running(): boolean {
@@ -217,6 +223,8 @@ export class WorkbenchPreviewRuntime {
       if (this.view.referenceId === reference.id && this.view.state === 'ready') return;
       const cached = this.cache.resolve(reference);
       if (!cached) return;
+      // **成功即清失败键** ✓ ⇒⇒ 同一句失败"再犯"必再记（2026-12-16 复审 ✓）。
+      this.failureSignatures.delete(`${this.view.documentId}#${this.view.kind}`);
       this.view = {
         documentId: this.view.documentId,
         kind: this.view.kind,
@@ -229,13 +237,14 @@ export class WorkbenchPreviewRuntime {
       const status = this.taskId ? engine.coordinator.scheduler.status(this.taskId) : undefined;
       if (status?.state !== 'failed') return;
       const reason = status.reason ?? '预览生成失败';
+      const failed = {documentId: this.view.documentId, kind: this.view.kind};
       this.view = {
-        documentId: this.view.documentId,
-        kind: this.view.kind,
+        documentId: failed.documentId,
+        kind: failed.kind,
         state: 'error',
         error: reason,
       };
-      this.reportPreviewFailure(reason);
+      this.reportPreviewFailure(failed.documentId, failed.kind, reason);
     }
     for (const listener of this.listeners) listener();
   }
@@ -278,7 +287,7 @@ export class WorkbenchPreviewRuntime {
           state: 'error',
           error: reason,
         };
-        this.reportPreviewFailure(reason);
+        this.reportPreviewFailure(documentId, kind, reason);
       }
     } catch (error) {
       /**
@@ -293,7 +302,7 @@ export class WorkbenchPreviewRuntime {
         state: 'error',
         error: '预览激活失败：' + String(error),
       };
-      this.reportPreviewFailure('预览激活失败：' + String(error));
+      this.reportPreviewFailure(documentId, kind, '预览激活失败：' + String(error));
       // **不接着结算** ⇒⇒ 结算会把这一条换成"就绪" ⇒⇒ 那就把刚报的那句抹掉了 ⇒⇒⇒④
       for (const listener of this.listeners) listener();
       return;

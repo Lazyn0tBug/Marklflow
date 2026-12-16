@@ -116,6 +116,8 @@ try {
         }
         const doc = storage.createNewDocument('baseline');
         doc.markdown = markdown;
+        // 注意（2026-12-16 复审 ✓）：paginateDocument 的预览口径带 remote:true ⇒⇒
+        // workload fixture 不得含 http 引用（现在没有 ✓）⇒⇒ 否则计时混入真实网络抓取。
         const t = performance.now(),
           pages = await paginator.paginateDocument(doc);
         const paginateMs = performance.now() - t;

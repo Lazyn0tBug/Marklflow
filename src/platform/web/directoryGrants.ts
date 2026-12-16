@@ -50,7 +50,11 @@ function openGrants(): Promise<IDBDatabase> {
           request.result.createObjectStore(STORE, {keyPath: 'docId'});
       };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onerror = () => {
+        // **失败不缓存** ✓（2026-12-16 复审 ✓）：缓住被拒的连接 ⇒⇒ 整会话静默降级 ⇒⇒ 清掉下次重试 ✓。
+        connection = undefined;
+        reject(request.error);
+      };
     });
   return connection;
 }
@@ -170,9 +174,10 @@ export class DirectoryGrants implements DirectoryGrantSource {
       for (const step of segments.slice(0, -1))
         directory = await directory.getDirectoryHandle(step);
       const file = await (await directory.getFileHandle(name)).getFile();
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      if (bytes.byteLength > remainingBytes)
+      // **超限在读取前判** ✓（2026-12-16 复审 ✓）：`File.size` 现成 ⇒⇒ 不整读进内存才拒绝 ✓。
+      if (file.size > remainingBytes)
         throw new FileFailure('resource-too-large', {limitBytes: remainingBytes});
+      const bytes = new Uint8Array(await file.arrayBuffer());
       return {bytes};
     } catch (error) {
       // 上面抛出的 FileFailure 原样透传 ✓；其余按事实归码 ✓。

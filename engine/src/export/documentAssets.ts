@@ -388,7 +388,15 @@ export async function collectAssets(
         let outcome: ReadOutcome = {kind: 'unavailable', reason: 'resource-read-failed'};
         let product: LocalResourceProduct | undefined;
         try {
-          product = await local(readableReference(source), remaining);
+          const decodedName = readableReference(source);
+          try {
+            product = await local(decodedName, remaining);
+          } catch (error) {
+            // **解码形读不到且原文确有编码 ⇒⇒ 回退原文再读一次** ✓（2026-12-16 复审 ✓）：
+            // 文件名真含 `%XX` 字面形态（`a%20b.png` 真叫这个名字 ✓）不至于回归不可用 ✓。
+            if (decodedName === source) throw error;
+            product = await local(source, remaining);
+          }
           outcome = await classifyLocalProduct(product);
         } catch (error) {
           // **失败语义结构化** ✓：读端口的错误带稳定码就带走 ✓（应用层 `FileFailure` 有 `code` ✓）

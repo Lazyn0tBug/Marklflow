@@ -180,6 +180,19 @@ it('a reference whose percent signs are literal is read as-is', async () => {
   expect(asked).toEqual(['50%_off.png']);
 });
 
+it('a literal name that happens to decode falls back to the original on a miss', async () => {
+  // 文件名真含 %XX 字面形态（2026-12-16 复审 ✓）：解码形读不到 ⇒⇒ 回退原文再读一次 ⇒⇒ 不回归不可用 ✓。
+  const asked: string[] = [];
+  const result = await collectAssets('<img src="a%20b.png">', [], false, async (source) => {
+    asked.push(source);
+    if (source === 'a b.png') throw new Error('decoded name misses');
+    return {bytes: pngBytes()};
+  });
+  expect(asked).toEqual(['a b.png', 'a%20b.png']);
+  expect(result.assets[0]?.source).toBe('a%20b.png');
+  expect(result.unavailable).toEqual([]);
+});
+
 it('the port call carries the remaining budget (M6-7)', async () => {
   let received = 0;
   await collectAssets('<img src="pic.png">', [], false, async (_source, remainingBytes) => {
