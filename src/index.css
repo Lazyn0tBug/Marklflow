@@ -172,6 +172,18 @@
   min-block-size: var(--mf-paper-min-height, 297mm);
 }
 
+/*
+ * 流式预览的顶部通道取消（间距契约 §0"文档内容边距"的预览侧例外，2026-12-16）：
+ * 内容边距是纸的属性、导出继承 ✓ ⇒⇒ 只在 preview-only 的这里覆写顶部 ✓。
+ * 首子元素的 margin 同步归零 ✓：padding 归零后标题的 1.4em 上边距会经折叠顶回来。
+ */
+.mf-doc.mf-reading-document {
+  padding-block-start: 0;
+}
+.mf-doc.mf-reading-document > :first-child {
+  margin-block-start: 0;
+}
+
 .mf-source-inset {
   padding: 1ch;
 }
