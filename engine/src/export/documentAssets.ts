@@ -421,12 +421,16 @@ export async function collectAssets(
           unavailable.push({source, reason: outcome.reason});
           continue;
         }
-        // **判定过后的字节与摘要事实一起带进 register** ✓（§8.1 ✓）：免 dataUri 解码回字节与哈希重算 ✓。
+        // **事实捷径只对位图成立** ✓（2026-12-16 实单 ✓）：位图的 `data` 就是从 `product.bytes`
+        // 编出来的 ⇒⇒ bytes / sha256 直接采纳、免重算 ✓（§8.1 ✓）；**SVG 的 `data` 是净化
+        // 重序列化的另一份字节**（序言被剥、命名空间被补 ⇒⇒ 与原文件不等长 ✓）⇒⇒ 沿用原始
+        // bytes / sha256 会天生"大小与数据不符" ⇒⇒ 第二次 organize 被 `verifyAssets` 整场
+        // 炸掉（"流式成功、点分页失败"即此 ✓）⇒⇒ SVG 恒不带 facts、按 data 重算 ✓。
         const registered = await register(
           source,
           outcome.data,
           previous?.license,
-          product
+          product && outcome.mime !== SVG_MIME
             ? {
                 bytes: product.bytes,
                 mime: outcome.mime,

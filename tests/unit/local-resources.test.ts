@@ -154,6 +154,22 @@ it('a doc-carried asset and its session copy never corrupt the next organize', a
   expect(second.html).toContain('data:image/png');
 });
 
+it('a read prolog SVG is born consistent with its sanitized data across organizes', async () => {
+  // 2026-12-16 实单（"流式成功、点分页失败"第三根因 ✓）：带序言的真实导出 SVG ⇒⇒
+  // 净化重序列化与原文件不等长 ⇒⇒ facts 沿用原始 bytes/sha 时资产天生"大小与数据不符"
+  // ⇒⇒ 第二次 organize 的 verifyAssets 整场炸。修后：SVG 不带 facts、按 data 重算 ✓。
+  const exported =
+    '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n<svg xmlns="http://www.w3.org/2000/svg" width="20"><circle r="5"/></svg>';
+  const set = new ResourceSet(async () => ({bytes: svgBytes(exported)}));
+  const first = await set.prepare('<img src="icon.svg">');
+  expect(first.assets).toHaveLength(1);
+  expect(first.unavailable).toEqual([]);
+  // **第二次 organize（点分页那一回）不再整场抛"大小与数据不符"** ✓。
+  const second = await set.prepare('<img src="icon.svg">');
+  expect(second.assets).toHaveLength(1);
+  expect(second.unavailable).toEqual([]);
+});
+
 it('a percent-encoded reference reads by its decoded name and keeps the original as the asset key', async () => {
   // 从地址栏/工具拷来的引用是 URL 编码形（2026-12-16 实单）⇒⇒ 磁盘名是解码形 ⇒⇒
   // 读取端口收解码名 ✓；资产键与改写用原文 ⇒⇒ 文档里那条引用不变 ✓。
