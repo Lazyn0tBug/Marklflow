@@ -11,8 +11,9 @@ import {walkFiles, portable, ranDirectly} from './lib/paths';
  * 路径一律**小写**后比对（与既有约定一致 ✓）⇒⇒ 段常量全小写 ✓。
  */
 
-/** **引擎包命名的头** ✓（§6.1 包化 ✓）：宿主经包名引引擎 ✓。**面收口后置** ✓：`./src/*` deep import
- * 在门面收口轮之前合法 ✓（§6.1 ✓）——门面断言拦的是"绕开包名直捣内部"的相对形态 ✓。 */
+/** **引擎包命名的头** ✓（§6.1 包化 ✓）：宿主经包名引引擎 ✓。**面收口完成** ✓（2026-12-16 ✓）：
+ * 包命名空间只达门面（聚合 + 五个子门面 ✓）⇒⇒ 直捣 `engine/src` 的 deep import 一律红 ✓；
+ * 门面断言拦的是"绕开包名直捣内部"的相对形态 ✓。 */
 const ENGINE_PKG_HEAD = '@marklflow/engine/';
 
 // ---- 段根清单（小写 ✓） ----
@@ -257,9 +258,15 @@ export function checkModuleSource(file: string, source: string, root = process.c
       failures.push('browser/core cannot import ' + name);
     if (name.startsWith('@tauri-apps/') && !inside(path, PLATFORM_TAURI_ROOT))
       failures.push('native SDK must stay inside a platform adapter: ' + name);
+    // **面收口断言（2026-12-16 ✓）**：包命名空间直捣 `engine/src` 一律红 ✓——宿主只见门面 ✓；
+    // 测试的 `vi.mock` 相对路径不是 import 声明 ⇒⇒ 不在管辖内 ✓。
+    if (engineNs !== undefined && engineNs.startsWith('engine/src') && !isEngineFacade(path))
+      failures.push(
+        'engine internals are only reachable through the @marklflow/engine facades: ' + name,
+      );
     if (target !== undefined && engineNs === undefined) {
       // **R4 门面断言（包化后 §6.1 ✓）**：引擎的 render/export 内部只经 `@marklflow/engine` 包命名空间可达 ✓
-      // （相对 / `@/` 形态直捣 `engine/**` 一律红 ✓）；`./src/*` deep import 在门面收口轮之前合法（面收口后置 ✓）。
+      // （相对 / `@/` 形态直捣 `engine/**` 一律红 ✓）。
       if (
         !engineTier &&
         !corePure &&

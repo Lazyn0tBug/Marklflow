@@ -7,7 +7,11 @@
     "paths": {
       "@/*": ["./*"],
       "@marklflow/engine": ["./engine/index.ts"],
-      "@marklflow/engine/*": ["./engine/*"],
+      "@marklflow/engine/scheduling": ["./engine/scheduling.ts"],
+      "@marklflow/engine/ports": ["./engine/ports.ts"],
+      "@marklflow/engine/model": ["./engine/model.ts"],
+      "@marklflow/engine/parse": ["./engine/parse.ts"],
+      "@marklflow/engine/policy": ["./engine/policy.ts"],
       "/src/*": ["./src/*"],
       "/engine/*": ["./engine/*"]
     }

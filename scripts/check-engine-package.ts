@@ -18,7 +18,7 @@ const ENTRIES = [
   '@marklflow/engine/ports',
   '@marklflow/engine/model',
   '@marklflow/engine/parse',
-  '@marklflow/engine/src/model/document',
+  '@marklflow/engine/policy',
 ] as const;
 
 async function main(): Promise<string[]> {
@@ -38,6 +38,13 @@ async function main(): Promise<string[]> {
   const model = await import('@marklflow/engine/model');
   if (typeof model.deriveDocumentTitle !== 'function')
     failures.push('子门面缺 deriveDocumentTitle');
+  // **面收口封口断言** ✓（2026-12-16 ✓）：deep 子路径不再可解析 ⇒⇒ 物理收口成立 ✓。
+  try {
+    import.meta.resolve('@marklflow/engine/src/model/document');
+    failures.push('deep import 仍可解析：exports 未收口');
+  } catch {
+    /* 不可解析才是对的 ✓ */
+  }
   return failures;
 }
 

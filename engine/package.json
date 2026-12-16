@@ -11,8 +11,7 @@
     "./ports": "./ports.ts",
     "./model": "./model.ts",
     "./parse": "./parse.ts",
-    "./policy": "./policy.ts",
-    "./src/*": "./src/*"
+    "./policy": "./policy.ts"
   },
   "dependencies": {
     "css-tree": "3.2.1",
