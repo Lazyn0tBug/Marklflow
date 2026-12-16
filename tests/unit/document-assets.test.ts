@@ -20,7 +20,25 @@ it('keeps byte-identical embedded images with hashes', async () => {
   await verifyAssets(result.assets);
   const asset = result.assets[0];
   if (!asset) throw new Error('Expected embedded asset');
-  await expect(verifyAssets([{...asset, sha256: '0'.repeat(64)}])).rejects.toThrow('资产清单损坏');
+  await expect(verifyAssets([{...asset, sha256: '0'.repeat(64)}])).rejects.toThrow(
+    '资产摘要与数据不符',
+  );
+});
+// 2026-12-16 用户令：日志要明确 ✓ ⇒⇒ 五合一文案拆开 ⇒⇒ 每个判定各说各的 ⇒⇒ 失败串直接指出条件 ✓。
+it('verifyAssets names the exact broken condition and asset', async () => {
+  const result = await collectAssets('<img src="' + data + '">');
+  const asset = result.assets[0];
+  if (!asset) throw new Error('Expected embedded asset');
+  await expect(verifyAssets([asset, {...asset}])).rejects.toThrow('资产来源重复：');
+  await expect(verifyAssets([{...asset, mime: 'image/webp'}])).rejects.toThrow(
+    '资产类型与数据不符：',
+  );
+  await expect(verifyAssets([{...asset, bytes: asset.bytes + 1}])).rejects.toThrow(
+    '资产大小与数据不符：',
+  );
+  await expect(verifyAssets([{...asset, sha256: '0'.repeat(64)}])).rejects.toThrow(
+    '资产摘要与数据不符：',
+  );
 });
 it('does not silently fetch external assets without permission', async () => {
   const fetchSpy = vi.spyOn(globalThis, 'fetch');

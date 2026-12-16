@@ -219,6 +219,26 @@ it('a resource that would exceed the total budget is refused per-reference (M6-7
   expect(result.unavailable).toEqual([{source: 'c.png', reason: 'resource-budget-exceeded'}]);
 });
 
+it('the budget counts what the set already holds, so a later organize never detonates the set', async () => {
+  // 2026-12-16 实单（"加载成功后点分页失败"第二种根因 ✓）：预算曾从零起算 ⇒⇒
+  // 每次 organize 各自读进 9MiB 都"合规" ⇒⇒ 缓存累计 27MiB ⇒⇒ 下一次 organize 的
+  // verifyAssets 整场炸掉。基线含 existing 后：第三条在**读的当下**就被单条拒绝 ✓。
+  const sample = pngBytes();
+  const bigPng = new Uint8Array(9 * 1024 * 1024);
+  bigPng.set(sample);
+  const set = new ResourceSet(async () => ({bytes: bigPng}));
+  await set.prepare('<img src="a.png">');
+  await set.prepare('<img src="a.png"><img src="b.png">');
+  // 第三次（缓存已 18MiB）：c 再读 9MiB ⇒⇒ 27 > 25 ⇒⇒ 单条拒、不炸场 ✓。
+  const third = await set.prepare('<img src="a.png"><img src="b.png"><img src="c.png">');
+  expect(third.assets.map((a) => a.source)).toEqual(['a.png', 'b.png']);
+  expect(third.unavailable).toEqual([{source: 'c.png', reason: 'resource-budget-exceeded'}]);
+  // 第四次（点分页那一回）：同一份集合再组织 ⇒⇒ 不再整场抛"资产总量超过限制" ✓。
+  const fourth = await set.prepare('<img src="a.png"><img src="b.png"><img src="c.png">');
+  expect(fourth.assets).toHaveLength(2);
+  expect(fourth.unavailable).toEqual([{source: 'c.png', reason: 'resource-budget-exceeded'}]);
+});
+
 it('the session set reuses verified bytes across prepares and reads only new references', async () => {
   const reads: string[] = [];
   const set = new ResourceSet(async (source) => {

@@ -90,7 +90,7 @@ test('validates a mixed batch, supports empty Markdown and keeps original drafts
   await expect(page.locator('textarea')).toHaveValue('');
   await expect(page.getByRole('alert')).toContainText('仅支持');
   await expect(page.getByRole('alert')).toContainText('UTF-8');
-  await expect(page.getByRole('alert')).toContainText('资产清单损坏');
+  await expect(page.getByRole('alert')).toContainText('资产摘要与数据不符');
   await page.getByRole('tab', {name: /^ORIGINAL/}).click();
   await expect(page.locator('textarea')).toHaveValue('# ORIGINAL\n\nKeep this source.');
 });

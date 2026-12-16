@@ -69,14 +69,15 @@ export async function verifyAssets(assets: DocumentAsset[] = []): Promise<void> 
     if (!a.source || !safeUrl(a.source, true)) throw new Error('资产来源不允许');
     const decoded = decodeImage(a.data);
     total += decoded.bytes.length;
-    if (
-      sources.has(a.source) ||
-      total > TOTAL ||
-      decoded.mime !== a.mime ||
-      decoded.bytes.length !== a.bytes ||
-      (await hashBytes(decoded.bytes)) !== a.sha256
-    )
-      throw new Error('资产清单损坏或超过限制');
+    // **一个判定一句话** ✓（2026-12-16 用户令：日志要明确 ✓）：五合一的文案查不出是哪一条
+    // ⇒⇒ 各给各的话 ⇒⇒ 失败串进 `preview-failed` 的定位串 ⇒⇒ 日志直接指出条件与资产 ✓。
+    if (sources.has(a.source)) throw new Error('资产来源重复：' + a.source.slice(0, 120));
+    if (total > TOTAL) throw new Error(`资产总量超过限制：${total} 字节 > ${TOTAL}`);
+    if (decoded.mime !== a.mime) throw new Error('资产类型与数据不符：' + a.source.slice(0, 120));
+    if (decoded.bytes.length !== a.bytes)
+      throw new Error('资产大小与数据不符：' + a.source.slice(0, 120));
+    if ((await hashBytes(decoded.bytes)) !== a.sha256)
+      throw new Error('资产摘要与数据不符：' + a.source.slice(0, 120));
     await assertImageSignature(decoded.bytes, decoded.mime, a.source);
     sources.add(a.source);
   }
@@ -311,7 +312,11 @@ export async function collectAssets(
   const found = new Map<string, DocumentAsset>();
   const pending: string[] = [];
   const unavailable: UnavailableAsset[] = [];
-  let total = 0;
+  // **预算基线 = 既有资产之和** ✓（2026-12-16 实单 ✓）：新读的只数新读的 ⇒⇒ 缓存与文档清单的并集
+  // 不会被"每次调用从零起算"悄悄灌过 25MiB ⇒⇒ 否则下一次 organize 的 `verifyAssets` 整场炸掉
+  // （"加载成功后点分页失败"即此 ✓）。**复用不重复计费** ⇒⇒ `counted` 记已计入的来源 ✓。
+  const counted = new Set(existing.map((a) => a.source));
+  let total = existing.reduce((sum, a) => sum + a.bytes, 0);
   const register = async (
     source: string,
     data: string,
@@ -323,10 +328,13 @@ export async function collectAssets(
     | {kind: 'unavailable'; reason: UnavailableAsset['reason']}
   > => {
     const decoded = facts ? {bytes: facts.bytes, mime: facts.mime} : decodeImage(data);
-    total += decoded.bytes.length;
-    if (total > TOTAL) {
-      total -= decoded.bytes.length;
-      return {kind: 'unavailable', reason: 'resource-budget-exceeded'};
+    if (!counted.has(source)) {
+      total += decoded.bytes.length;
+      if (total > TOTAL) {
+        total -= decoded.bytes.length;
+        return {kind: 'unavailable', reason: 'resource-budget-exceeded'};
+      }
+      counted.add(source);
     }
     // **签名不符按引用收集** ✓（§2 组织修订 ✓）：预览不因单条失败而整档失败 ✓ ⇒⇒ 需要它的导出在门禁明确失败 ✓；
     // 文档模型清单的损坏仍由 `verifyAssets` 抛出 ✓（那是持久层的完整性 ✓）。
