@@ -182,6 +182,8 @@ web_error_categories! {
     StorageCorrupted => "storage-corrupted",
     StorageUnreadable => "storage-unreadable",
     StorageWriteFailed => "storage-write-failed",
+    // 启动降级警告（横幅已展示 ⇒⇒ 不进通知面 ⇒⇒ 日志补记 ✓，2026-12-16 ✓）。
+    StorageDegraded => "storage-degraded",
     PreviewUnavailable => "preview-unavailable",
     // 引擎在跑、产物没出来（渲染/分页失败 ✓）：与"引擎起不来"分得开 ✓（2026-12-16 ✓）。
     PreviewFailed => "preview-failed",

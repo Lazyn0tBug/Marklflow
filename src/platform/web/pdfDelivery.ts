@@ -55,7 +55,9 @@ let activeFrame: HTMLIFrameElement | null = null;
 function removeFrame(frame: HTMLIFrameElement): void {
   try {
     frame.remove();
-  } catch {}
+  } catch {
+    /* 清理尽力而为：宿主已在卸页时拆走节点等情形 ⇒⇒ 没有可诊断的事实 ⇒⇒ 不记日志 ✓。 */
+  }
   if (activeFrame === frame) activeFrame = null;
 }
 /** Release the print host after the spooler had time to flush, never before. */

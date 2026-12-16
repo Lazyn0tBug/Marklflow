@@ -26,6 +26,11 @@ export interface CommandResults {
     message?: string;
     detail?: string;
     cause?: unknown;
+    /**
+     * **定位串** ✓（2026-12-16 审计 ✓）：逐项失败那类 ⇒⇒ "哪一项、什么判由"进日志
+     * ⇒⇒ 日志里指出是哪一个 ⇒⇒（与失败出口 `FailureInput.source` 同语义 ✓）。
+     */
+    source?: string;
   }): void | Promise<void>;
 }
 

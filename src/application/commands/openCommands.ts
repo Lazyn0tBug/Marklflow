@@ -133,6 +133,20 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
     );
   };
 
+  /**
+   * **逐项失败进日志** ✓（2026-12-16 审计 ✓）：结果列表只在界面上 ⇒⇒ 每个失败项补一条
+   * `import-rejected` ⇒⇒ "用户看到了、日志里没有"不成立 ✓。列表自己展示 ⇒⇒ 该类别不进通知面 ⇒⇒ 不双报 ✓。
+   */
+  const reportFailedItems = (items: readonly {name: string; status: string; message: string}[]) => {
+    for (const item of items)
+      if (item.status === 'failed')
+        void results.failure({
+          category: 'import-rejected',
+          source: (item.name + ':' + item.message).slice(0, 200),
+          detail: item.message,
+        });
+  };
+
   const importFiles: OpenCommands['importFiles'] = async (files) => {
     const service = imports.web;
     if (!service) return;
@@ -142,7 +156,10 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
         results.importResults([]);
         try {
           const result = await service.run(files);
-          if (result.status === 'completed') results.importResults(result.items);
+          if (result.status === 'completed') {
+            results.importResults(result.items);
+            reportFailedItems(result.items);
+          }
         } catch (error) {
           results.importResults([{name: '导入', status: 'failed', message: String(error)}]);
           void results.failure({category: 'import-rejected', detail: String(error), cause: error});
@@ -172,6 +189,7 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
           const result = await service.run(files);
           if (result.status !== 'completed') return;
           results.importResults(result.items);
+          reportFailedItems(result.items);
           for (const item of result.items)
             if (
               (item.status === 'focused' ||

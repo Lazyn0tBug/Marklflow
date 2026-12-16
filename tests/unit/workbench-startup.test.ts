@@ -41,6 +41,7 @@ function harness(options: {
       ),
     open: (record) => calls.push(['open', record.id]),
     report: (failure) => calls.push(['report', failure.category, failure.detail]),
+    warn: (warning) => calls.push(['warn', warning]),
   };
   return {calls, ports};
 }
@@ -60,7 +61,22 @@ describe('startWorkbench', () => {
     expect(t.calls).toEqual([
       ['loaded', ['a', 'b']],
       ['open', 'a'],
+      ['warn', 'w'],
       settled('ready', {warnings: ['w'], recoveryCount: 2}),
+    ]);
+  });
+
+  // 2026-12-16 审计 ✓：降级警告只在横幅上 ⇒⇒ 每条补一次上报 ⇒⇒ 日志里有对应条目 ✓。
+  it('每条降级警告各补一次上报，先于结算', async () => {
+    const t = harness({
+      load: async () => ({documents: [], warnings: ['旧版草稿位置不可读取：x', '保留原后端']}),
+    });
+    await startWorkbench(t.ports).settled;
+    expect(t.calls).toEqual([
+      ['loaded', []],
+      ['warn', '旧版草稿位置不可读取：x'],
+      ['warn', '保留原后端'],
+      settled('ready', {warnings: ['旧版草稿位置不可读取：x', '保留原后端']}),
     ]);
   });
 

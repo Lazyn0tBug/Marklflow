@@ -62,6 +62,9 @@ export const MESSAGE_CATEGORIES = [
   'storage-corrupted',
   'storage-unreadable',
   'storage-write-failed',
+  // 启动降级警告（旧位置不可读、保留原后端等 ✓，2026-12-16 ✓）：横幅已展示 ⇒⇒ 不进通知面 ⇒⇒ 日志补一条 ⇒⇒
+  // "用户看到了、日志里没有"不成立 ✓。
+  'storage-degraded',
   'preview-unavailable',
   // 引擎在跑、产物没出来（渲染/分页失败 ✓）：与"引擎起不来"分得开 ✓（2026-12-16 ✓）。
   'preview-failed',

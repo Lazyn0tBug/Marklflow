@@ -102,6 +102,8 @@ export const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
       ? '文档超过源文大小上限，本次输入未应用'
       : `文档超过 ${limitChars} 个字符的源文上限，本次输入未应用`,
   'storage-write-failed': '这次改动没能存下来，原数据未动',
+  // 不进通知面（横幅已有那句 ✓）：文案只为词表完整（`hasText` 那道门 ✓）。
+  'storage-degraded': '存储以降级方式运行，详见启动横幅',
   render: '这一部分没能显示',
   unhandled: '有个操作没能完成',
   rejection: '有个操作没能完成',

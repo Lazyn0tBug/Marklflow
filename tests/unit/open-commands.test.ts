@@ -200,6 +200,37 @@ describe('导入与打开（本机）', () => {
     ]);
     expect(t.failures).toEqual([expect.objectContaining({category: 'import-rejected'})]);
   });
+  // 2026-12-16 审计 ✓：失败项只在结果列表上 ⇒⇒ 每项补一条日志 ⇒⇒ 成功项与 focused 不报 ✓。
+  it('逐项失败 ⇒⇒ 每个失败项各报一条，成功项不报', async () => {
+    const t = setup();
+    vi.mocked(t.web.run).mockResolvedValueOnce({
+      status: 'completed',
+      items: [
+        {name: 'ok.md', status: 'opened', message: '已打开'},
+        {name: 'x.md', status: 'failed', message: '不是有效的 UTF-8 文本'},
+        {name: 'y.md', status: 'failed', message: '超过大小上限'},
+      ],
+    });
+    await t.commands.importFiles([{name: 'a.md', size: 1}]);
+    expect(t.failures).toEqual([
+      expect.objectContaining({
+        category: 'import-rejected',
+        source: 'x.md:不是有效的 UTF-8 文本',
+      }),
+      expect.objectContaining({category: 'import-rejected', source: 'y.md:超过大小上限'}),
+    ]);
+  });
+  it('打开（本机）的失败项同样进日志', async () => {
+    const t = setup();
+    vi.mocked(t.native.run).mockResolvedValueOnce({
+      status: 'completed',
+      items: [{name: 'z.md', status: 'failed', message: '读取被拒'}],
+    });
+    await t.commands.openNative([{name: 'z.md', size: 1, key: 'k'}]);
+    expect(t.failures).toEqual([
+      expect.objectContaining({category: 'import-rejected', source: 'z.md:读取被拒'}),
+    ]);
+  });
   it('打开（本机）⇒⇒ 已聚焦、变了、不见了的那几份切过去', async () => {
     const t = setup({library: [doc('B')]});
     await t.commands.openNative([{name: 'b.md', size: 1, key: 'k'}]);

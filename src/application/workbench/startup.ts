@@ -29,6 +29,11 @@ export interface StartupPorts {
     readonly detail: string;
     readonly cause: unknown;
   }): void;
+  /**
+   * **启动降级警告进日志** ✓（2026-12-16 审计 ✓）：横幅只在界面上 ⇒⇒ 这里每条补一次上报
+   * ⇒⇒ 警告在日志里也有对应条目 ✓。与 `report` 同款：**已拿到的**警告在卸载后仍照发（`INV-WB-21` ✓）。
+   */
+  warn(warning: string): void;
 }
 
 export interface StartupRun {
@@ -65,6 +70,9 @@ export function startWorkbench(ports: StartupPorts): StartupRun {
         error = error ?? String(cause);
         ports.report({category: 'storage-unreadable', detail: String(cause), cause});
       }
+      // 警告每条补一次上报（接口注释 ✓）：横幅之外日志里也有 ⇒⇒ 放在 dispatch 之前 ⇒⇒
+      // 日志顺序与用户看到的先后一致（先降级事实、后"起成了"）。
+      for (const warning of warnings) ports.warn(warning);
       if (!active) return;
       ports.dispatch({
         type: 'startup.settled',

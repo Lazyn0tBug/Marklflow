@@ -14,6 +14,15 @@
 
 <!-- ctxguard:end -->
 
+## 错误与告警的纪律
+
+**所有错误与告警的处理，必须有对应的日志条目**（2026-12-16 审计后立的规矩）：
+
+1. **每个失败/警告发起点都要落到日志**：走 `reportFailure` / `reportEvent`（带类别 + 定位串）；用户面（横幅、结果列表、toast）展示过**不等于**记过日志——"用户看到了、日志里没有"就是缺口。
+2. **新类别两侧同步**：加 `MessageCategory` 就要加 Rust `WebErrorCategory`（`src-tauri/src/logging/web.rs`）与 `MESSAGE_TEXTS` 文案，同一 PR 内改齐。
+3. **静默 catch 只允许两种**：清理类（无可诊断事实，如 DOM 卸除）或日志通道自身（再报就是递归）——且必须带为什么的注释；其余 catch 要么上报、要么上抛、要么转结构化失败结果。
+4. **改动的功能同时补日志与测试用例**：断言"失败发生 ⇒ 上报被调"（参考 `tests/unit/workbench-startup.test.ts` 的 warn 端口、`tests/unit/open-commands.test.ts` 的逐项失败）。
+
 ## 等长流程的纪律
 
 派出去之后（多代理、子代理、CI 运行、任何要等的东西）：

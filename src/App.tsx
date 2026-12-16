@@ -452,6 +452,9 @@ export default function App() {
       dispatch: (operation) => workbench.dispatch(operation),
       open: (record) => sessions.open(record),
       report: (failure) => void reportFailure(failure),
+      // 启动降级警告：横幅之外日志补一条（端口注释 ✓）⇒⇒ 不进通知面 ⇒⇒ 不双报。
+      warn: (warning) =>
+        void reportFailure({category: 'storage-degraded', source: warning.slice(0, 200)}),
     });
     return () => {
       run.cancel();
