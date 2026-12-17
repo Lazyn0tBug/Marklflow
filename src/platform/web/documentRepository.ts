@@ -257,8 +257,13 @@ export class WebDocumentRepository implements DocumentRepository {
     }
   }
   async load(): Promise<DocumentLoadResult> {
+    // **开库不等写入队列** ✓ ⇒⇒ 这一句要在第一个 `await` 之前 ⇒⇒ 提早读时 `indexedDB.open` 就在模块求值那一刻发出
+    // （《启动与加载》§4）⇒⇒ 读集合仍排在已有写入之后 ✓ ⇒⇒ 读到的照旧是写完的那份 ✓。
+    const opening = this.database();
+    // 等写入时开库若先失败 ⇒⇒ 别被当成未处理的拒绝 ⇒⇒ 下一行 `await opening` 照样拿到它 ✓。
+    opening.catch(() => undefined);
     await this.writes;
-    const db = await this.database(),
+    const db = await opening,
       warnings = [...this.backendWarnings];
     // 启动打点 ✓（《启动与加载》§2）⇒⇒ 只有第一次 `load()` 算数 ⇒⇒ 之后的调用钟自己忽略 ✓。
     startupClock.mark('db_open');

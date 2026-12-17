@@ -8,13 +8,15 @@
  * **不归它管** ✓：载荷编解码（引擎 ✓）、恢复记录的结构（`recoveryEncoding` ✓）。
  */
 import {webDocumentRepository, recoveryJson} from './documentRepository';
+import {takeStartupRead} from './startupRead';
 import {createInitialDocument} from '@marklflow/engine';
 import type {DocumentRecord} from '@marklflow/engine/model';
 
 export {recoveryJson};
 
 export async function loadDocuments() {
-  const loaded = await webDocumentRepository.load();
+  // 启动那一次拿主入口提早开始的那次读 ✓（《启动与加载》§4）⇒⇒ 之后照常读 ✓。
+  const loaded = await (takeStartupRead() ?? webDocumentRepository.load());
   if (loaded.canInitialize) {
     const doc = createInitialDocument();
     await saveDocument(doc);
