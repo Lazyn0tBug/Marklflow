@@ -87,6 +87,35 @@ test('without the picker primitive the entry stays hidden and the reference stay
   await expect(page.locator('[data-view="html"] img')).toHaveAttribute('src', 'pic.png');
 });
 
+/**
+ * **状态栏左侧那几项在一行上** ✓（工作台界面设计 §4 增补，2026-12-17 ✓）
+ *
+ * **为什么要有这条** ⇒⇒ 那一栏只有 36px 高 ⇒⇒ 竖着放三行 ⇒⇒ 第三行被裁 ⇒⇒
+ * ⇒⇒ 被裁的常是「引用待处理」与「同步失败」这两个**常驻状态** ⇒⇒⇒④
+ *
+ * **怎么验** ⇒⇒ **量那一行** ⇒⇒ 每一项的顶边相同 ⇒⇒ 就是同一行 ⇒⇒
+ * ⇒⇒ 竖排时顶边各不相同 ⇒⇒ 这条会红 ⇒⇒⇒④
+ */
+test('the status bar keeps every left-hand state on one row', async ({page}) => {
+  await page.addInitScript(installFakePicker, {enable: false});
+  await page.goto('/');
+  await expect(page.locator('textarea')).toBeVisible();
+  // **四处理而待处理** ⇒⇒ 与实机看到的那个场景一样 ⇒⇒（状态挤在一行上才有意义 ✓）
+  await page
+    .locator('textarea')
+    .fill('# 引图\n\n![a](a.png)\n\n![b](b.png)\n\n![c](c.png)\n\n![d](d.png)\n\n正文。');
+  await expect(page.getByText('待处理')).toBeVisible();
+  const tops = await page.evaluate(() => {
+    const bar = document.querySelector('footer');
+    const left = bar?.firstElementChild;
+    if (!left) return [];
+    return Array.from(left.children).map((child) => Math.round(child.getBoundingClientRect().top));
+  });
+  expect(tops.length).toBeGreaterThan(1);
+  // **同一行 ⇒⇒ 顶边全同** ⇒⇒ 竖排时这一条就红 ⇒⇒⇒④
+  expect(new Set(tops).size).toBe(1);
+});
+
 // **预览自动抓外链** ✓（增补 2026-12-16）：http 引用零手势进资产 ✓——与目录授权互不依赖 ✓；
 // 路由拦截代发字节并带上 CORS 头（引擎远端读取要能读响应体 ✓）。
 test('a remote reference is fetched into assets without any grant', async ({page}) => {
