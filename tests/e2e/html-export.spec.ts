@@ -1,6 +1,7 @@
 import {test, expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import corpus from '../fixtures/export-source/html-corpus.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 
 /**
  * **HTML 产物的流程用例** ✓ ⇒⇒
@@ -32,7 +33,7 @@ async function exportHtml(page: import('./fixtures').Page, withPayload: boolean)
 
 test('exports an editable HTML document that carries the source back', async ({page}, info) => {
   await page.goto('/');
-  await page.locator('textarea').fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   const download = await exportHtml(page, true);
   const path = info.outputPath('editable.markflow.html');
@@ -54,7 +55,7 @@ test('exports an editable HTML document that carries the source back', async ({p
 
 test('exports a reading HTML document without the source payload', async ({page}, info) => {
   await page.goto('/');
-  await page.locator('textarea').fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   const download = await exportHtml(page, false);
   const path = info.outputPath('reading.html');

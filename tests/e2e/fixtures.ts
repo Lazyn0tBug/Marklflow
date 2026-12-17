@@ -1,4 +1,5 @@
 import {test as base, expect, type Page, type TestInfo} from '@playwright/test';
+import {EDITOR_LABEL, installEditorProbe} from './editor';
 
 /** 这一轮用例额外拿到的东西：页面抛出的未捕获错误。 */
 export interface MessageFixtures {
@@ -50,6 +51,8 @@ export const test = base.extend<MessageFixtures>({
     await use(errors);
   },
   page: async ({page, pageErrors, consoleErrors}, use) => {
+    // 页内脚本经 `window.__markflowEditor` 读写编辑器 ⇒⇒ 用例不直接碰 textarea（见 editor.ts）✓
+    await page.addInitScript(installEditorProbe, EDITOR_LABEL);
     page.on('pageerror', (error) => pageErrors.push(String(error?.stack ?? error)));
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text());

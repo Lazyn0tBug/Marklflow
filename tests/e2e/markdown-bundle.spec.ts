@@ -3,13 +3,14 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import JSZip from 'jszip';
 import corpus from '../fixtures/export-source/markdown-corpus.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 test('INV-ART-MDB-1/INV-ART-MDB-2 exports a resource ZIP through the common modal with portable source and verified bytes', async ({
   page,
 }, info) => {
   const data =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';
   await page.goto('/');
-  await page.locator('textarea').fill('# BUNDLE_SOURCE\n\n![image](' + data + ')');
+  await sourceEditor(page).fill('# BUNDLE_SOURCE\n\n![image](' + data + ')');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^Markdown 源/}).check();

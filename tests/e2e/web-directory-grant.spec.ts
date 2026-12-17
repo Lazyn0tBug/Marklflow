@@ -1,4 +1,5 @@
 import {test, expect} from './fixtures';
+import {sourceEditor} from './editor';
 
 /**
  * Web 端目录授权（设计《本地资源支持》增补，2026-12-16）：待处理的相对引用在状态栏给入口，
@@ -52,8 +53,8 @@ test.beforeEach(async ({page}) => {
 test('a pending reference resolves after one directory grant', async ({page}) => {
   await page.addInitScript(installFakePicker, {enable: true});
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
-  await page.locator('textarea').fill('# 引图\n\n![pic](pic.png)\n\n![icon](a/1.svg)\n\n正文。');
+  await sourceEditor(page).expectVisible();
+  await sourceEditor(page).fill('# 引图\n\n![pic](pic.png)\n\n![icon](a/1.svg)\n\n正文。');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   // 入口只在有待处理引用时出现 ✓
   await expect(page.getByText('待处理')).toBeVisible();
@@ -79,8 +80,8 @@ test('without the picker primitive the entry stays hidden and the reference stay
 }) => {
   await page.addInitScript(installFakePicker, {enable: false});
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
-  await page.locator('textarea').fill('# 引图\n\n![pic](pic.png)\n\n正文。');
+  await sourceEditor(page).expectVisible();
+  await sourceEditor(page).fill('# 引图\n\n![pic](pic.png)\n\n正文。');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await expect(page.getByText('待处理')).toBeVisible();
   await expect(page.getByRole('button', {name: '关联本地目录'})).toHaveCount(0);
@@ -99,11 +100,11 @@ test('without the picker primitive the entry stays hidden and the reference stay
 test('the status bar keeps every left-hand state on one row', async ({page}) => {
   await page.addInitScript(installFakePicker, {enable: false});
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   // **四处理而待处理** ⇒⇒ 与实机看到的那个场景一样 ⇒⇒（状态挤在一行上才有意义 ✓）
-  await page
-    .locator('textarea')
-    .fill('# 引图\n\n![a](a.png)\n\n![b](b.png)\n\n![c](c.png)\n\n![d](d.png)\n\n正文。');
+  await sourceEditor(page).fill(
+    '# 引图\n\n![a](a.png)\n\n![b](b.png)\n\n![c](c.png)\n\n![d](d.png)\n\n正文。',
+  );
   await expect(page.getByText('待处理')).toBeVisible();
   const tops = await page.evaluate(() => {
     const bar = document.querySelector('footer');
@@ -132,10 +133,8 @@ test('a remote reference is fetched into assets without any grant', async ({page
     }),
   );
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
-  await page
-    .locator('textarea')
-    .fill('# 外链\n\n![r](https://assets.example/remote.png)\n\n正文。');
+  await sourceEditor(page).expectVisible();
+  await sourceEditor(page).fill('# 外链\n\n![r](https://assets.example/remote.png)\n\n正文。');
   await expect(page.locator('[data-view="html"] img')).toHaveAttribute('src', /^data:image\/png/, {
     timeout: 30000,
   });

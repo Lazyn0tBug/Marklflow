@@ -1,4 +1,5 @@
 import {test, expect, type Page} from './fixtures';
+import {sourceEditor} from './editor';
 
 test.use({viewport: {width: 1440, height: 960}});
 
@@ -36,15 +37,13 @@ async function ready(page: Page) {
 async function boot(page: Page) {
   await page.goto('/');
   await ready(page);
-  await page
-    .locator('textarea')
-    .fill(
-      '# Split check\n\n' +
-        Array.from(
-          {length: 70},
-          (_, i) => 'Paragraph ' + i + ' with source text and selection preservation.',
-        ).join('\n\n'),
-    );
+  await sourceEditor(page).fill(
+    '# Split check\n\n' +
+      Array.from(
+        {length: 70},
+        (_, i) => 'Paragraph ' + i + ' with source text and selection preservation.',
+      ).join('\n\n'),
+  );
   await ready(page);
 }
 async function twoFrames(page: Page) {
@@ -89,15 +88,15 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   page,
 }, info) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
+  const editor = sourceEditor(page),
     handle = separator(page);
   await expect(handle).toHaveAttribute('aria-valuenow', '50');
-  await editor.evaluate((el: HTMLTextAreaElement) => {
+  await editor.input.evaluate((el: HTMLTextAreaElement) => {
     el.focus();
     el.setSelectionRange(4, 15);
     el.scrollTop = 280;
   });
-  const before = await editor.evaluate((el: HTMLTextAreaElement) => ({
+  const before = await editor.input.evaluate((el: HTMLTextAreaElement) => ({
     value: el.value,
     selection: [el.selectionStart, el.selectionEnd],
     top: el.scrollTop,
@@ -113,7 +112,7 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   await expect(handle).toHaveAttribute('aria-valuemin', /\d+/);
   await expect(handle).toHaveAttribute('aria-valuemax', /\d+/);
   expect(
-    await editor.evaluate((el: HTMLTextAreaElement) => ({
+    await editor.input.evaluate((el: HTMLTextAreaElement) => ({
       value: el.value,
       selection: [el.selectionStart, el.selectionEnd],
       focused: document.activeElement === el,
@@ -240,7 +239,7 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
 
 test('scales the pane limits and the narrow threshold with the root font size', async ({page}) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   const before = await paneGeometry(page);
   await expect(page.locator('#workbench-document')).toHaveCSS('min-width', `${before.threshold}px`);
 
@@ -276,7 +275,7 @@ test('scales the pane limits and the narrow threshold with the root font size', 
  */
 test('the narrow threshold follows a token written as calc() or em', async ({page}) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   await page.addStyleTag({content: ':root{--mf-pane-min:calc(20rem + 4px)}'});
   await page.waitForTimeout(300);
   const calculated = await paneGeometry(page);
@@ -303,7 +302,7 @@ test('the narrow threshold follows a token written as calc() or em', async ({pag
 
 test('in narrow mode the displayed view follows the side the user last touched', async ({page}) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   // 宽窗下点预览 ⇒⇒ 焦点落在预览那一侧 ✓。
   await page.locator('[data-view=html]').click({position: {x: 240, y: 200}});
   await page.waitForTimeout(200);
@@ -316,7 +315,7 @@ test('in narrow mode the displayed view follows the side the user last touched',
   // 反过来：焦点在编辑器 ⇒⇒ 窄屏显示编辑器 ✓。
   await page.setViewportSize({width: 1440, height: 900});
   await page.waitForTimeout(300);
-  await page.locator('textarea').focus();
+  await sourceEditor(page).focus();
   await page.waitForTimeout(200);
   await page.setViewportSize({width: 600, height: 900});
   await page.waitForTimeout(400);
@@ -328,7 +327,7 @@ test('shows one content view on a narrow screen and restores both when the windo
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   // **窄屏** ✓ ⇒⇒ 连两个面板的最小宽度都放不下时，左栏收起、主区一次只显示一个视图 ✓（设计 §6 ✓）。
   await page.setViewportSize({width: 684, height: 900});
   await expect(page.locator('[data-view=outline]')).toBeHidden();
@@ -401,7 +400,7 @@ test('does not alter source, revision-bound preview identity or A4 artifact when
     'ready',
     {timeout: 60000},
   );
-  const source = await page.locator('textarea').inputValue(),
+  const source = await sourceEditor(page).text(),
     reference = await page
       .locator('[data-preview-reference]')
       .getAttribute('data-preview-reference');
@@ -415,7 +414,7 @@ test('does not alter source, revision-bound preview identity or A4 artifact when
     hash: document
       .querySelector('[data-preview-reference]')
       ?.getAttribute('data-preview-reference'),
-    source: document.querySelector('textarea')?.value,
+    source: window.__markflowEditor.read(),
   }));
   const handle = separator(page),
     box = await handle.boundingBox();
@@ -424,7 +423,7 @@ test('does not alter source, revision-bound preview identity or A4 artifact when
   await page.mouse.move(box!.x + 120, box!.y + 100, {steps: 4});
   await page.mouse.up();
   await expect(handle).not.toHaveAttribute('aria-valuenow', '50');
-  expect(await page.locator('textarea').inputValue()).toBe(source);
+  expect(await sourceEditor(page).text()).toBe(source);
   expect(
     await page.locator('[data-preview-reference]').getAttribute('data-preview-reference'),
   ).toBe(reference);

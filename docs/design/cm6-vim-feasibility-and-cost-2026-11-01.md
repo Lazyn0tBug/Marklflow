@@ -43,6 +43,9 @@
 ⇒⇒ 每步一个补丁 ⇒⇒ 检查全绿再下一步 ⇒⇒⇒④
 
 0. 端到端的编辑器测试对象 ⇒⇒ 用例不再直接碰 textarea（仍是 textarea）⇒⇒⇒④
+   ⇒⇒ **已做（2026-12-18）** ⇒⇒ `tests/e2e/editor.ts` 的 `sourceEditor` ⇒⇒ 按无障碍名「Markdown 编辑器」定位（textarea 与 CM6 的 `.cm-content` 都是 `role=textbox`）⇒⇒ 页内脚本经 `window.__markflowEditor` 读写（fixtures 的初始化脚本装上）⇒⇒⇒④
+   ⇒⇒ 门禁 `scripts/check-e2e-editor.ts` 接进 `lint` ⇒⇒ 用例代码里出现 `textarea`、`HTMLTextAreaElement`、手写的无障碍名就红 ⇒⇒⇒④
+   ⇒⇒ 例外三个（源码滚动、Tab 记位置、分栏保选区）⇒⇒ 量的就是 textarea 与替身的几何 ⇒⇒ 第 3 步随测量层一起重写 ⇒⇒ 换完例外表应为空 ⇒⇒⇒④
 1. 编辑命令端口 ⇒⇒ App 直接碰 textarea 的几处（取／设选区、在选区插入）收进端口（仍是 textarea）⇒⇒⇒④
 2. 试做 ⇒⇒ CM6 在 WebView2 下的中文 IME、大文档与长行、包体、`startup_timing` ⇒⇒ 回答 §7 的事实 ⇒⇒⇒④
 3. 替换编辑器（D5 的范围）⇒⇒⇒④

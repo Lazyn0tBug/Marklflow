@@ -1,5 +1,6 @@
 import {writeFile} from 'node:fs/promises';
 import {test, expect} from './fixtures';
+import {sourceEditor} from './editor';
 declare global {
   interface Window {
     releasePdfPreview?: () => void;
@@ -44,7 +45,7 @@ for (const mode of ['flow', 'a4', 'hidden'] as const)
     });
     await page.goto('/');
     await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-    await page.locator('textarea').fill(source);
+    await sourceEditor(page).fill(source);
     await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
     if (mode === 'a4') {
       await page.getByRole('button', {name: '分页', exact: true}).click();
@@ -135,7 +136,7 @@ test('exports frozen source while its workbench preview is still pending', async
       } else Reflect.apply(post, this, [message, options]);
     };
   });
-  await page.locator('textarea').fill('# PENDING_PDF_SOURCE\n\nPDF_PENDING_FINAL');
+  await sourceEditor(page).fill('# PENDING_PDF_SOURCE\n\nPDF_PENDING_FINAL');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /PDF 文档/}).check();
@@ -161,7 +162,7 @@ test('closing the export dialog after choosing PDF reports nothing', async ({pag
   // **选 PDF 然后直接关掉导出框** ⇒⇒ 什么都没导出 ⇒⇒ 什么也不该报 ⇒⇒⇒④
   // ⇒⇒⇒④ 这条钉住"关闭不是导出" ⇒⇒⇒④
   await page.goto('/');
-  await page.locator('textarea').fill('# CLOSE_ONLY\n\n正文。\n');
+  await sourceEditor(page).fill('# CLOSE_ONLY\n\n正文。\n');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^PDF 文档/}).check();

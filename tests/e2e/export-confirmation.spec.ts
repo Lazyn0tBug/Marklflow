@@ -2,10 +2,11 @@ import {test, expect, type Page} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import JSZip from 'jszip';
 import corpus from '../fixtures/export-source/corpus.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 async function review(page: Page) {
   await page.goto('/');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  await page.locator('textarea').fill('# ACCEPTED_REVIEW\n\nFormula $\\sum_{i=1}^{n} x_i$.');
+  await sourceEditor(page).fill('# ACCEPTED_REVIEW\n\nFormula $\\sum_{i=1}^{n} x_i$.');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
@@ -22,14 +23,9 @@ test('keeps the accepted HTML through export even when the source changes', asyn
   // **点击那一刻的快照就是导出的那一份** ⇒⇒ 点完再改源文 ⇒⇒ 产物不跟着变 ⇒⇒⇒④
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   await page.evaluate(() => {
-    const editor = document.querySelector('textarea')!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      editor,
-      '# LATER_REVIEW',
-    );
-    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    window.__markflowEditor.write('# LATER_REVIEW');
   });
-  await expect(page.locator('textarea')).toHaveValue('# LATER_REVIEW');
+  await sourceEditor(page).expectText('# LATER_REVIEW');
   const path = info.outputPath('accepted.docx');
   await (await download).saveAs(path);
   const zip = await JSZip.loadAsync(await readFile(path)),
@@ -66,7 +62,7 @@ test('source bundles remain available when formula and diagram rendering cannot 
     '# SOURCE_SAVE\n\n$\\notDefinedHere$\n\n```mermaid\nINVALID DIAGRAM\n```\n\n![p](' +
     corpus.asset.data +
     ')';
-  await page.locator('textarea').fill(source);
+  await sourceEditor(page).fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'error');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^Markdown 源/}).check();

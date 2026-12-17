@@ -1,4 +1,5 @@
 import {test, expect, type Page} from './fixtures';
+import {sourceEditor} from './editor';
 
 /**
  * 量一小块图里两段墨迹的竖直中心：按列分成两段，各自取上下沿的中点。
@@ -47,8 +48,8 @@ test('the marker sits on the same ink centre as the title', async ({page}) => {
   await page.goto('/');
   // 应用初始化完就会有一份草稿（存储为空时自建默认文档）⇒ 等编辑器出现即可。
   // 不要用 count() 判断"有没有文档"：初始化期间编辑器还没渲染，count 会是 0。
-  const editor = page.locator('textarea');
-  await expect(editor).toBeVisible();
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
   await editor.fill('# 第一部分 总体规定\n\n正文\n\n## 第二章 总则\n\n正文');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: /^大纲 \(/}).click();

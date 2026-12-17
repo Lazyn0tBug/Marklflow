@@ -2,6 +2,7 @@ import {test, expect, type Page} from './fixtures';
 import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
 import corpus from '../fixtures/export-source/docx-corpus.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 
 /**
  * **一份富文档跑遍所有导出目标** ✓ ⇒⇒
@@ -38,7 +39,7 @@ async function exportTarget(
   options: {payload?: boolean; bundle?: boolean; imageScope?: 'whole' | 'pages'} = {},
 ) {
   await page.goto('/');
-  await page.locator('textarea').fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: target}).check();
@@ -110,7 +111,7 @@ test('the Word export keeps the rich document and degrades the formula into an i
   page,
 }, info) => {
   await page.goto('/');
-  await page.locator('textarea').fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
@@ -165,7 +166,7 @@ test('the AVIF export either yields real AVIF bytes or says plainly that it cann
   page,
 }, info) => {
   await page.goto('/');
-  await page.locator('textarea').fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: '导出图', exact: true}).check();

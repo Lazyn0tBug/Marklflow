@@ -1,6 +1,7 @@
 import {test, expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {sourceEditor} from './editor';
 test('previews and exports on a real insecure HTTP origin without randomUUID or subtle', async ({
   page,
 }, info) => {
@@ -19,9 +20,9 @@ test('previews and exports on a real insecure HTTP origin without randomUUID or 
       subtle: typeof crypto.subtle,
     })),
   ).toEqual({secure: false, uuid: 'undefined', subtle: 'undefined'});
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   const markdown = '# HTTP兼容\n\n公式 $x^2$\n\n![图片](' + pixel + ')';
-  await page.locator('textarea').fill(markdown);
+  await sourceEditor(page).fill(markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const event = page.waitForEvent('download');
@@ -45,6 +46,6 @@ test('previews and exports on a real insecure HTTP origin without randomUUID or 
   );
   await page.getByRole('button', {name: '关闭', exact: true}).click();
   await page.locator('input[type=file]').setInputFiles(file);
-  await expect(page.locator('textarea')).toHaveValue(markdown);
+  await sourceEditor(page).expectText(markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
 });

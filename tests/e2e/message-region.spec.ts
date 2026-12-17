@@ -1,4 +1,5 @@
 import {test, expect, type Page} from './fixtures';
+import {sourceEditor} from './editor';
 
 /**
  * 消息区在**应用页面**上的要求 ✓（设计 §9 ✓）。
@@ -19,9 +20,9 @@ test('the region stays inside a narrow window and does not push the workbench', 
   await page.setViewportSize({width: 360, height: 740});
   await page.goto('/');
   // 窄屏下预览不显示（一次只显示一个视图 ✓）⇒⇒ 这里等编辑器就绪 ✓（设计 §6 ✓）。
-  await page.locator('textarea').waitFor({timeout: 30000});
-  const editor = page.locator('textarea');
-  const before = await editor.boundingBox();
+  await sourceEditor(page).waitFor({timeout: 30000});
+  const editor = sourceEditor(page);
+  const before = await editor.input.boundingBox();
   await page.evaluate(() => {
     setTimeout(() => {
       throw new Error('窄窗检查');
@@ -35,14 +36,14 @@ test('the region stays inside a narrow window and does not push the workbench', 
   expect(box!.x + box!.width).toBeLessThanOrEqual(360);
   expect(box!.y + box!.height).toBeLessThanOrEqual(740);
   // 消息是浮层 ⇒⇒ 不推挤工作台 ✓。
-  const after = await editor.boundingBox();
+  const after = await editor.input.boundingBox();
   expect(after!.y).toBe(before!.y);
 });
 
 test('a message does not take the editing focus', async ({page}) => {
   await page.goto('/');
   await page.waitForSelector('[data-render-state="ready"]', {timeout: 30000});
-  const editor = page.locator('textarea');
+  const editor = sourceEditor(page);
   await editor.click();
   await page.evaluate(() => {
     setTimeout(() => {
@@ -51,7 +52,7 @@ test('a message does not take the editing focus', async ({page}) => {
   });
   await expect(notice(page).first()).toBeVisible();
   // 消息到达时不抢编辑焦点 ✓。
-  await expect(editor).toBeFocused();
+  await expect(editor.input).toBeFocused();
 });
 
 test('closing a message moves the focus to a control that remains', async ({page}) => {
@@ -265,7 +266,7 @@ test('export focus stays in the dialog and message island without dismissing eit
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
   const filename = dialog.getByLabel('导出文件名称');
   await expect(filename).toBeFocused();
-  await page.locator('textarea').evaluate((element) => element.focus());
+  await sourceEditor(page).focus();
   await expect(filename).toBeFocused();
   // 弹窗与消息岛共成一个焦点环 ✓ ⇒⇒ 消息岛在前、弹窗在后 ✓ ⇒⇒ 从弹窗的
   // **第一个**可聚焦元素 Shift+Tab 就绕回消息岛的最后一个 ✓

@@ -1,5 +1,6 @@
 import {test, expect, type Page} from './fixtures';
 import {DEFAULT_THEME, type DocumentRecord} from '@marklflow/engine/model';
+import {sourceEditor} from './editor';
 
 const fixture = (id = 'p1-html'): DocumentRecord => ({
   schemaVersion: 1,
@@ -34,7 +35,7 @@ async function ready(page: Page) {
 async function boot(page: Page) {
   await page.goto('/');
   await ready(page);
-  await page.locator('textarea').fill('# ORIGINAL\n\nKeep this source.');
+  await sourceEditor(page).fill('# ORIGINAL\n\nKeep this source.');
   await page.keyboard.press('ControlOrMeta+s');
   await ready(page);
 }
@@ -87,12 +88,12 @@ test('validates a mixed batch, supports empty Markdown and keeps original drafts
     ]);
   await results(page);
   await expect(page.getByRole('tab')).toHaveCount(3);
-  await expect(page.locator('textarea')).toHaveValue('');
+  await sourceEditor(page).expectText('');
   await expect(page.getByRole('alert')).toContainText('仅支持');
   await expect(page.getByRole('alert')).toContainText('UTF-8');
   await expect(page.getByRole('alert')).toContainText('资产摘要与数据不符');
   await page.getByRole('tab', {name: /^ORIGINAL/}).click();
-  await expect(page.locator('textarea')).toHaveValue('# ORIGINAL\n\nKeep this source.');
+  await sourceEditor(page).expectText('# ORIGINAL\n\nKeep this source.');
 });
 
 test('shows import busy while reading, allows Tab editing and captures the current session on completion', async ({
@@ -105,7 +106,7 @@ test('shows import busy while reading, allows Tab editing and captures the curre
     'true',
   );
   await ready(page);
-  await page.locator('textarea').fill('# SECOND\n\nSecond draft.');
+  await sourceEditor(page).fill('# SECOND\n\nSecond draft.');
   await ready(page);
   await page.getByRole('tab', {name: /^ORIGINAL/}).click();
   await page.evaluate(() => {
@@ -124,13 +125,13 @@ test('shows import busy while reading, allows Tab editing and captures the curre
   await expect(page.getByRole('button', {name: '新建文档', exact: true})).toBeDisabled();
   await page.screenshot({path: info.outputPath('import-busy.png')});
   await page.getByRole('tab', {name: /^SECOND/}).click();
-  await page.locator('textarea').fill('# SECOND\n\nEdited while file is reading.');
+  await sourceEditor(page).fill('# SECOND\n\nEdited while file is reading.');
   await results(page);
-  await expect(page.locator('textarea')).toHaveValue('# DELAYED');
+  await sourceEditor(page).expectText('# DELAYED');
   await page.getByRole('tab', {name: /^SECOND/}).click();
-  await expect(page.locator('textarea')).toHaveValue('# SECOND\n\nEdited while file is reading.');
-  await page.locator('textarea').press('Control+z');
-  await expect(page.locator('textarea')).toHaveValue('# SECOND\n\nSecond draft.');
+  await sourceEditor(page).expectText('# SECOND\n\nEdited while file is reading.');
+  await sourceEditor(page).press('Control+z');
+  await sourceEditor(page).expectText('# SECOND\n\nSecond draft.');
 });
 
 test('repeated Markdown selection focuses its existing Tab without overwriting edited source', async ({
@@ -141,14 +142,14 @@ test('repeated Markdown selection focuses its existing Tab without overwriting e
     file = text('same.md', '# SAME\n\nOriginal file.');
   await input.setInputFiles(file);
   await results(page);
-  await page.locator('textarea').fill('# LOCAL\n\nLocal edit.');
+  await sourceEditor(page).fill('# LOCAL\n\nLocal edit.');
   await page.keyboard.press('ControlOrMeta+s');
   await page.getByRole('tab', {name: /^ORIGINAL/}).click();
   await input.setInputFiles(file);
   await results(page);
   await expect(page.getByRole('tab')).toHaveCount(2);
   await expect(page.getByRole('tab', {name: /^LOCAL/})).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('textarea')).toHaveValue('# LOCAL\n\nLocal edit.');
+  await sourceEditor(page).expectText('# LOCAL\n\nLocal edit.');
   await expect(page.getByRole('status')).toContainText('未覆盖');
 });
 
@@ -159,7 +160,7 @@ test('preserves editable HTML identity and reopens the workspace version after i
   const doc = fixture();
   await page.locator('input[type=file]').setInputFiles(html(doc));
   await results(page);
-  await page.locator('textarea').fill('# HTML_LOCAL\n\nNew workspace revision.');
+  await sourceEditor(page).fill('# HTML_LOCAL\n\nNew workspace revision.');
   await page.keyboard.press('ControlOrMeta+s');
   await expect
     .poll(async () => JSON.stringify(await readStored(page, doc.id)))
@@ -169,7 +170,7 @@ test('preserves editable HTML identity and reopens the workspace version after i
   await page.locator('input[type=file]').setInputFiles(html(doc));
   await results(page);
   await expect(page.getByRole('tab')).toHaveCount(2);
-  await expect(page.locator('textarea')).toHaveValue('# HTML_LOCAL\n\nNew workspace revision.');
+  await sourceEditor(page).expectText('# HTML_LOCAL\n\nNew workspace revision.');
   expect(JSON.stringify(await readStored(page, doc.id))).toContain('New workspace revision.');
 });
 
@@ -194,11 +195,11 @@ test('a rejected import write keeps existing source and permits a manual retry',
   await results(page);
   await expect(page.getByRole('alert')).toContainText('controlled import write failure');
   await expect(page.getByRole('tab')).toHaveCount(1);
-  await expect(page.locator('textarea')).toHaveValue('# ORIGINAL\n\nKeep this source.');
+  await sourceEditor(page).expectText('# ORIGINAL\n\nKeep this source.');
   await page.locator('input[type=file]').setInputFiles(file);
   await results(page);
   await expect(page.getByRole('tab')).toHaveCount(2);
-  await expect(page.locator('textarea')).toHaveValue('# RETRY');
+  await sourceEditor(page).expectText('# RETRY');
 });
 
 test('imports and deduplicates Markdown on ordinary insecure HTTP', async ({page}) => {
@@ -216,6 +217,6 @@ test('imports and deduplicates Markdown on ordinary insecure HTTP', async ({page
   await input.setInputFiles(file);
   await results(page);
   await expect(page.getByRole('tab')).toHaveCount(2);
-  await expect(page.locator('textarea')).toHaveValue('# HTTP_SOURCE');
+  await sourceEditor(page).expectText('# HTTP_SOURCE');
   expect(await page.evaluate(() => isSecureContext)).toBe(false);
 });

@@ -1,11 +1,10 @@
 import {test, expect} from './fixtures';
 import {pathToFileURL} from 'node:url';
+import {sourceEditor} from './editor';
 test('the paper size follows the document and changes the pagination', async ({page}) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
-  await page
-    .locator('textarea')
-    .fill('# 纸张\n\n' + '段落内容，要撑满好几页才看得出差别。'.repeat(200));
+  await sourceEditor(page).expectVisible();
+  await sourceEditor(page).fill('# 纸张\n\n' + '段落内容，要撑满好几页才看得出差别。'.repeat(200));
   await page.getByRole('button', {name: '分页', exact: true}).click();
   await expect(page.locator('[data-page-count]')).toBeVisible();
   const a4 = Number(await page.locator('[data-page-count]').getAttribute('data-page-count'));
@@ -25,7 +24,7 @@ test('keeps long table/code text and container layout in A4 pages', async ({
   context,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   const fence = String.fromCharCode(96).repeat(3);
   const md = [
     '# 分页边界',
@@ -45,7 +44,7 @@ test('keeps long table/code text and container layout in A4 pages', async ({
     '## 末尾',
     'FINAL_REVIEW_END',
   ].join('\n');
-  await page.locator('textarea').fill(md);
+  await sourceEditor(page).fill(md);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '分页', exact: true}).click();
   await expect(page.locator('[data-pagination-state]')).toHaveAttribute(
@@ -94,10 +93,8 @@ test('an unresolved image reference degrades in the paged preview instead of fai
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
-  await page
-    .locator('textarea')
-    .fill('# 裂图分页\n\n![missing](missing-ref.png)\n\n末段文字仍要排上。');
+  await sourceEditor(page).expectVisible();
+  await sourceEditor(page).fill('# 裂图分页\n\n![missing](missing-ref.png)\n\n末段文字仍要排上。');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '分页', exact: true}).click();
   await expect(page.locator('[data-pagination-state]')).toHaveAttribute(
@@ -114,8 +111,8 @@ test('an unresolved image reference degrades in the paged preview instead of fai
 test('the paginated page fits the preview width without horizontal overflow', async ({page}) => {
   await page.setViewportSize({width: 1100, height: 900});
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
-  await page.locator('textarea').fill('# 适宽\n\n' + '适宽探针段落。'.repeat(150));
+  await sourceEditor(page).expectVisible();
+  await sourceEditor(page).fill('# 适宽\n\n' + '适宽探针段落。'.repeat(150));
   await page.getByRole('button', {name: '分页', exact: true}).click();
   await expect(page.locator('[data-pagination-state]')).toHaveAttribute(
     'data-pagination-state',

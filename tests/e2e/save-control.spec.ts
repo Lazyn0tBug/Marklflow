@@ -1,4 +1,5 @@
 import {test, expect, type Page} from './fixtures';
+import {sourceEditor} from './editor';
 
 /**
  * 顶栏那个分裂按钮 ✓（设计 §8.2 ✓、M5-7 ✓）。
@@ -38,8 +39,8 @@ test('Web 端那个分裂按钮在，但整组灰掉', async ({page}) => {
 
 test('Ctrl/Cmd+S 立即落盘，不等去抖', async ({page}) => {
   await page.goto('/');
-  const editor = page.locator('textarea');
-  await expect(editor).toBeVisible();
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
   await editor.fill('# 快捷键落盘');
   await page.keyboard.press('ControlOrMeta+s');
   // **去抖是 700ms** ✓ ⇒⇒ **400ms 内就落盘 ⇒⇒ 只能是快捷键干的** ✓（M5-7 ✓）。

@@ -1,9 +1,10 @@
 import {test, expect, recordDialogs, type Page} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import JSZip from 'jszip';
+import {sourceEditor} from './editor';
 async function open(page: Page, source: string) {
   await page.goto('/');
-  await page.locator('textarea').first().fill(source);
+  await sourceEditor(page).fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
 }
@@ -18,14 +19,9 @@ test('uses the accepted source when the editor changes immediately after export 
     );
     if (!button) throw new Error('Missing export button');
     button.click();
-    const editor = document.querySelector('textarea');
-    if (!editor) throw new Error('Missing editor');
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-    if (!setter) throw new Error('Missing native setter');
-    setter.call(editor, '# EDITED_AFTER_ACCEPT');
-    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    window.__markflowEditor.write('# EDITED_AFTER_ACCEPT');
   });
-  await expect(page.locator('textarea').first()).toHaveValue('# EDITED_AFTER_ACCEPT');
+  await sourceEditor(page).expectText('# EDITED_AFTER_ACCEPT');
   const path = info.outputPath('frozen-source.html');
   await (await downloaded).saveAs(path);
   const html = await readFile(path, 'utf8');
@@ -89,12 +85,7 @@ test('keeps accepted DOCX source when the document changes during generation', a
       (node) => node.textContent?.trim() === '立即导出并保存',
     );
     button!.click();
-    const editor = document.querySelector('textarea')!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      editor,
-      '# LATE_DOCX_SOURCE',
-    );
-    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    window.__markflowEditor.write('# LATE_DOCX_SOURCE');
   });
   const path = info.outputPath('frozen.docx');
   await (await download).saveAs(path);
@@ -120,7 +111,7 @@ test('rejects a falsely declared asset without delivery and releases busy for so
   const source = '# SIGNATURE_REJECT\n\n![image](data:image/jpeg;base64,' + png + ')';
   await page.goto('/');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  await page.locator('textarea').fill(source);
+  await sourceEditor(page).fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   let downloads = 0;
   page.on('download', () => {
@@ -133,7 +124,7 @@ test('rejects a falsely declared asset without delivery and releases busy for so
   await expect(page.getByText(/（export-failed · e-\d+）/)).toBeVisible();
   expect(dialogs).toEqual([]);
   expect(downloads).toBe(0);
-  await expect(page.locator('textarea')).toHaveValue(source);
+  await sourceEditor(page).expectText(source);
   await expect(action).toBeEnabled();
   await expect(page.locator('a[download]')).toHaveCount(0);
   // 通知在模态之上 ⇒⇒ 盖住导出按钮 ⇒⇒ 重试前先关掉它 ✓（同上一条 ✓）。

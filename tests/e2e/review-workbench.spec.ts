@@ -1,11 +1,12 @@
 import {test, expect} from './fixtures';
+import {sourceEditor} from './editor';
 test.use({viewport: {width: 1280, height: 900}});
 
 test('flow HTML keeps an A4 minimum for short content and grows for long content', async ({
   page,
 }) => {
   await page.goto('/');
-  const editor = page.locator('textarea');
+  const editor = sourceEditor(page);
   await editor.fill('# 短文验收\n\n只有一小段内容。');
   const paper = page.locator('.mf-reading-document[data-render-state="ready"]');
   await expect(paper).toContainText('短文验收');
@@ -28,7 +29,7 @@ test('keeps all seven pane combinations under user control and prevents hiding t
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   const controls = [
     page.getByRole('button', {name: '大纲', exact: true}),
     page.getByRole('button', {name: '编辑器', exact: true}),
@@ -60,7 +61,7 @@ test('opens hidden width settings as a real dialog and closes with Escape', asyn
   page,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('textarea')).toBeVisible();
+  await sourceEditor(page).expectVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', {name: '设置', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: '工作台设置'});
@@ -77,24 +78,24 @@ test('INV-SESSION-1 saves undo and redo revisions and restores the selected docu
   page,
 }) => {
   await page.goto('/');
-  const editor = page.locator('textarea');
-  await expect(editor).toBeVisible();
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
   await editor.fill('# 最初');
   await page.keyboard.press('ControlOrMeta+s');
   await editor.fill('# 更新');
   await editor.press('Control+z');
-  await expect(editor).toHaveValue('# 最初');
+  await editor.expectText('# 最初');
   await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
   await page.reload();
-  await expect(page.locator('textarea')).toHaveValue('# 最初');
+  await sourceEditor(page).expectText('# 最初');
   await page.getByRole('button', {name: 'MathML', exact: true}).click();
   await page.getByRole('button', {name: '新建文档', exact: true}).click();
   await expect(page.getByRole('button', {name: 'MathML', exact: true})).toBeVisible();
 });
 test('synchronizes outline, editor and HTML using stable source headings', async ({page}) => {
   await page.goto('/');
-  const editor = page.locator('textarea');
-  await expect(editor).toBeVisible();
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
   const md = Array.from(
     {length: 12},
     (_, i) =>
@@ -107,7 +108,7 @@ test('synchronizes outline, editor and HTML using stable source headings', async
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: /^大纲 \(/}).click();
   await page.locator('button[title^="章节5 (第"]').click();
-  await expect.poll(() => editor.evaluate((n) => n.scrollTop)).toBeGreaterThan(4000);
+  await expect.poll(() => editor.input.evaluate((n) => n.scrollTop)).toBeGreaterThan(4000);
   // 阅读面是 .mf-view：面板顶部有一条控件条，"面板的第一个 div"不再唯一 ✓（设计 §2 ✓）。
   const preview = page.locator('[data-view=html] > .mf-view');
   await expect.poll(() => preview.evaluate((n) => n.scrollTop)).toBeGreaterThan(500);
@@ -115,6 +116,6 @@ test('synchronizes outline, editor and HTML using stable source headings', async
   await expect.poll(() => preview.evaluate((n) => n.scrollTop)).toBe(0);
   await preview.hover();
   await page.mouse.wheel(0, 100000);
-  await expect.poll(() => editor.evaluate((n) => n.scrollTop)).toBeGreaterThan(5000);
+  await expect.poll(() => editor.input.evaluate((n) => n.scrollTop)).toBeGreaterThan(5000);
   await expect(page.locator('[aria-current=location]')).toHaveCount(1);
 });

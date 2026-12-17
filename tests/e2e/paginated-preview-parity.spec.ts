@@ -1,6 +1,7 @@
 import {test, expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import corpus from '../fixtures/export-source/image-corpus.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 
 /**
  * **预览与导出图是同一份分页** ✓ ⇒⇒
@@ -26,7 +27,7 @@ test('INV-PAGE-5 the previewed page and the exported image are the same sheet of
   page,
 }, info) => {
   await page.goto('/');
-  await page.locator('textarea').fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
 
   // **预览那一侧** ⇒⇒ A4 视图里那些页的盒子 ⇒⇒⇒④

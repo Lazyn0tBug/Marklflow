@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import {test, expect, recordDialogs, type Page} from './fixtures';
 import {readFile, copyFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
+import {sourceEditor} from './editor';
 const pixel =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';
 const fence = String.fromCharCode(96).repeat(3);
@@ -28,8 +29,8 @@ const fixture = [
 ].join('\n');
 async function source(page: Page, text: string) {
   await page.goto('/');
-  const editor = page.locator('textarea').first();
-  await expect(editor).toBeVisible();
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
   await editor.fill(text);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
     timeout: 30000,
@@ -108,7 +109,7 @@ test('opens HTML offline and restores editable source and assets', async ({
   await context.setOffline(false);
   await page.getByRole('button', {name: '关闭', exact: true}).click();
   await page.locator('input[type=file]').setInputFiles(file);
-  await expect(page.locator('textarea').first()).toHaveValue(sourceFixture);
+  await sourceEditor(page).expectText(sourceFixture);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
 });
 test('paginates long content without losing final text or source mappings', async ({

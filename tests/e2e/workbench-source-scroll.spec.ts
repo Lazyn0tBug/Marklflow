@@ -2,6 +2,7 @@ import {test, expect, type Page} from './fixtures';
 import type {Locator} from '@playwright/test';
 import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {sourceEditor, type SourceEditor} from './editor';
 test.use({viewport: {width: 1440, height: 960}});
 const source = Array.from({length: 8}, (_, section) =>
   [
@@ -37,7 +38,7 @@ async function ready(page: Page) {
 async function boot(page: Page) {
   await page.goto('/');
   await ready(page);
-  await page.locator('textarea').fill(source);
+  await sourceEditor(page).fill(source);
   await ready(page);
   await page.getByRole('button', {name: /^大纲 \(/}).click();
 }
@@ -56,10 +57,10 @@ async function settledRowTop(row: Locator): Promise<number> {
   });
 }
 async function editorAt(page: Page, line: number) {
-  const editor = page.locator('textarea'),
+  const editor = sourceEditor(page),
     row = page.locator('[data-view=editor] [data-line-numbers] > div').nth(line - 1);
-  await editor.dispatchEvent('pointerdown');
-  await editor.evaluate(
+  await editor.input.dispatchEvent('pointerdown');
+  await editor.input.evaluate(
     (el: HTMLTextAreaElement, rowTop) => {
       el.scrollTop = Math.max(0, el.scrollTop + rowTop - el.getBoundingClientRect().top);
     },
@@ -100,7 +101,7 @@ async function previewAt(page: Page, line: number) {
   }, line);
 }
 async function editorLine(page: Page, ratio = 0) {
-  return page.locator('textarea').evaluate((el: HTMLTextAreaElement, r: number) => {
+  return sourceEditor(page).input.evaluate((el: HTMLTextAreaElement, r: number) => {
     const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
       rows = [...gutter.children] as HTMLElement[],
       style = getComputedStyle(el);
@@ -168,9 +169,9 @@ test('synchronizes mapped paragraphs and long code, and highlights the editor ce
     throw error;
   }
   await page.getByRole('button', {name: '双向同步滚动：已开启', exact: true}).click();
-  const before = await page.locator('textarea').evaluate((el) => el.scrollTop);
+  const before = await sourceEditor(page).input.evaluate((el) => el.scrollTop);
   await previewAt(page, lineOf('Paragraph 5_3'));
-  await expect.poll(() => page.locator('textarea').evaluate((el) => el.scrollTop)).toBe(before);
+  await expect.poll(() => sourceEditor(page).input.evaluate((el) => el.scrollTop)).toBe(before);
 });
 
 test("the outline follows the preview's scroll", async ({page}) => {
@@ -419,7 +420,7 @@ test('INV-PREVIEW-2 does not sync the position while the content is not synced, 
       } else Reflect.apply(post, this, args);
     };
   });
-  await page.locator('textarea').fill(source + '\nPENDING_END');
+  await sourceEditor(page).fill(source + '\nPENDING_END');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
   // **预览还在显示上一份内容** ✓ ⇒⇒ 两边不是同一份内容 ⇒⇒⇒④
   const before = await editorLine(page);
@@ -456,7 +457,7 @@ test('INV-PREVIEW-7 keeps the last viewable frame while the preview re-renders',
       } else Reflect.apply(post, this, args);
     };
   });
-  await page.locator('textarea').fill(source + '\nPENDING_END');
+  await sourceEditor(page).fill(source + '\nPENDING_END');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
   // **画面还在** ✓ ⇒⇒ 不留白 ✓ ⇒⇒（设计：预览重渲染优化 §2 V1 ✓）⇒⇒⇒④
   const chars = await page
@@ -471,10 +472,10 @@ test('keeps an explicit wheel scroll made before a wrapped geometry refresh', as
     {length: 100},
     (_, i) => 'line ' + i + ' ' + '中文🙂 unbroken'.repeat(32),
   ).join('\n');
-  await page.locator('textarea').fill(value);
+  await sourceEditor(page).fill(value);
   await ready(page);
-  const editor = page.locator('textarea'),
-    target = await editor.evaluate((el: HTMLTextAreaElement) => {
+  const editor = sourceEditor(page),
+    target = await editor.input.evaluate((el: HTMLTextAreaElement) => {
       el.scrollTop = 0;
       el.dispatchEvent(new Event('scroll'));
       const frame = el.parentElement!;
@@ -490,7 +491,7 @@ test('keeps an explicit wheel scroll made before a wrapped geometry refresh', as
   expect(target).toBeGreaterThan(100);
   await expect
     .poll(() =>
-      editor.evaluate(
+      editor.input.evaluate(
         (el: HTMLTextAreaElement, expected: number) => Math.abs(el.scrollTop - expected),
         target,
       ),
@@ -502,7 +503,7 @@ test('measures soft-wrapped logical rows against native textarea layout without 
   page,
 }) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  const editor = sourceEditor(page);
   const value = [
     '中文🙂'.repeat(35) + ' https://' + 'segment'.repeat(30),
     "const tabbed = '\t\t" + 'x'.repeat(150) + "'",
@@ -511,17 +512,17 @@ test('measures soft-wrapped logical rows against native textarea layout without 
     '',
   ].join('\n');
   await editor.fill(value);
-  await expect(editor).toHaveAttribute('wrap', 'soft');
-  expect(await editor.inputValue()).toBe(value);
+  await expect(editor.input).toHaveAttribute('wrap', 'soft');
+  expect(await editor.text()).toBe(value);
   await expect
     .poll(async () =>
-      editor.evaluate(
+      editor.input.evaluate(
         (el) =>
           el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!.children.length,
       ),
     )
     .toBe(5);
-  const heights = await editor.evaluate((el: HTMLTextAreaElement) => {
+  const heights = await editor.input.evaluate((el: HTMLTextAreaElement) => {
     const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
       rows = [...gutter.children] as HTMLElement[],
       style = getComputedStyle(el),
@@ -566,17 +567,17 @@ test('measures soft-wrapped logical rows against native textarea layout without 
   expect(heights.actual[2]).toBeCloseTo(24, 0);
   expect(heights.actual[4]).toBeCloseTo(24, 0);
   expect(Math.abs(heights.total)).toBeLessThanOrEqual(1);
-  expect(await editor.inputValue()).toBe(value);
+  expect(await editor.text()).toBe(value);
 });
 
 test('records the large-document layer measurement without imposing a timing threshold', async ({
   page,
 }, info) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
+  const editor = sourceEditor(page),
     large = await readFile(resolve(process.cwd(), 'tests/fixtures/architecture/large.md'), 'utf8'),
     logicalLines = large.split('\n').length;
-  await editor.evaluate((_el: HTMLTextAreaElement) => {
+  await editor.input.evaluate((_el: HTMLTextAreaElement) => {
     const original = HTMLElement.prototype.getBoundingClientRect,
       state = {rows: 0, start: 0, end: 0};
     Object.defineProperty(window, '__e1MirrorMeasure', {configurable: true, value: state});
@@ -592,7 +593,7 @@ test('records the large-document layer measurement without imposing a timing thr
   });
   await editor.fill(large);
   await ready(page);
-  expect(await editor.inputValue()).toBe(large);
+  expect(await editor.text()).toBe(large);
   const metrics = await page.evaluate(() => ({
     ...(window as unknown as {__e1MirrorMeasure: {rows: number; start: number; end: number}})
       .__e1MirrorMeasure,
@@ -626,10 +627,10 @@ test('persists the wrap preference and preserves source selection and undo acros
   page,
 }) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
-  expect(await editor.getAttribute('wrap')).toBe('soft');
-  await editor.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(12, 27));
-  const selected = await editor.evaluate((el: HTMLTextAreaElement) => [
+  const editor = sourceEditor(page);
+  expect(await editor.input.getAttribute('wrap')).toBe('soft');
+  await editor.input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(12, 27));
+  const selected = await editor.input.evaluate((el: HTMLTextAreaElement) => [
     el.selectionStart,
     el.selectionEnd,
   ]);
@@ -637,19 +638,19 @@ test('persists the wrap preference and preserves source selection and undo acros
   const toggle = page.getByRole('checkbox', {name: '自动换行'});
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
-  await expect(editor).toHaveAttribute('wrap', 'off');
-  expect(await editor.inputValue()).toBe(source);
+  await expect(editor.input).toHaveAttribute('wrap', 'off');
+  expect(await editor.text()).toBe(source);
   expect(
-    await editor.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]),
+    await editor.input.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]),
   ).toEqual(selected);
   await page.reload();
   await ready(page);
   await expect(page.getByRole('textbox', {name: 'Markdown 编辑器'})).toHaveAttribute('wrap', 'off');
-  const restored = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
+  const restored = sourceEditor(page),
     unbroken = 'unbroken'.repeat(120);
   await restored.fill(unbroken);
-  expect(await restored.inputValue()).toBe(unbroken);
-  const horizontal = await restored.evaluate((el: HTMLTextAreaElement) => {
+  expect(await restored.text()).toBe(unbroken);
+  const horizontal = await restored.input.evaluate((el: HTMLTextAreaElement) => {
     el.scrollLeft = el.scrollWidth;
     return {left: el.scrollLeft, width: el.scrollWidth, client: el.clientWidth};
   });
@@ -657,25 +658,25 @@ test('persists the wrap preference and preserves source selection and undo acros
   expect(horizontal.left).toBeGreaterThan(0);
   await page.getByRole('button', {name: '设置', exact: true}).click();
   await page.getByRole('checkbox', {name: '自动换行'}).check();
-  await expect(restored).toHaveAttribute('wrap', 'soft');
+  await expect(restored.input).toHaveAttribute('wrap', 'soft');
   await page.keyboard.press('Escape');
   await restored.fill(source);
-  await restored.evaluate((el: HTMLTextAreaElement) => {
+  await restored.input.evaluate((el: HTMLTextAreaElement) => {
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   });
   await restored.press('X');
-  await expect(restored).toHaveValue(source + 'X');
+  await restored.expectText(source + 'X');
   await restored.press('Control+z');
-  await expect(restored).toHaveValue(source);
+  await restored.expectText(source);
 });
 
 test('defers wrapped row measurement during IME composition and measures the committed value afterward', async ({
   page,
 }) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
-  const result = await editor.evaluate((el: HTMLTextAreaElement) => {
+  const editor = sourceEditor(page);
+  const result = await editor.input.evaluate((el: HTMLTextAreaElement) => {
     const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
       first = gutter.children[0] as HTMLElement,
       initial = first.getBoundingClientRect().height,
@@ -690,21 +691,21 @@ test('defers wrapped row measurement during IME composition and measures the com
     el.setSelectionRange(5, 5);
     return {initial, selection: [el.selectionStart, el.selectionEnd], value: el.value};
   });
-  const composing = editor.locator('..').locator('[data-line-numbers] > div').first();
-  await expect(editor).toHaveValue(result.value);
+  const composing = editor.input.locator('..').locator('[data-line-numbers] > div').first();
+  await editor.expectText(result.value);
   await expect(composing).toHaveCSS('height', result.initial + 'px');
-  const selection = await editor.evaluate((el: HTMLTextAreaElement) => [
+  const selection = await editor.input.evaluate((el: HTMLTextAreaElement) => [
     el.selectionStart,
     el.selectionEnd,
   ]);
   expect(selection).toEqual(result.selection);
-  await editor.dispatchEvent('compositionend', {data: '🙂'});
+  await editor.input.dispatchEvent('compositionend', {data: '🙂'});
   await expect
     .poll(() => composing.evaluate((el) => parseFloat(getComputedStyle(el).height)))
     .toBeGreaterThan(result.initial);
-  expect(await editor.inputValue()).toBe(result.value);
+  expect(await editor.text()).toBe(result.value);
   expect(
-    await editor.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]),
+    await editor.input.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]),
   ).toEqual(result.selection);
 });
 
@@ -788,7 +789,7 @@ test('the preview keeps its own place while the sync is off', async ({page}) => 
    *
    * **同步关着 ⇒⇒ 预览保留自己的滚动位置** ⇒⇒ 不回旧存档 ⇒⇒⇒④
    */
-  await page.locator('textarea').fill(source + '\n改动');
+  await sourceEditor(page).fill(source + '\n改动');
   await ready(page);
   await expect
     .poll(async () => await view.evaluate((el: HTMLElement) => el.scrollTop))
@@ -807,7 +808,7 @@ test('the outline does not point at the first heading while the reader is above 
    *
    * **中心也在文首** ⇒⇒ 它之前没有标题 ⇒⇒ 没有章节 ⇒⇒⇒④（设计 §4.3.8 ✓）
    */
-  await page.locator('textarea').fill('引言段落。\n'.repeat(200) + source);
+  await sourceEditor(page).fill('引言段落。\n'.repeat(200) + source);
   await ready(page);
   /**
    * **回到文首** ⇒⇒ 读者的中心也在文首 ⇒⇒⇒④
@@ -870,9 +871,9 @@ test('a pane dragged to a new width does not look like the reader moved', async 
 
 test('a pane whose width changes does not look like the reader moved', async ({page}) => {
   await boot(page);
-  const editor = page.locator('textarea');
+  const editor = sourceEditor(page);
   await editorAt(page, lineOf('Paragraph 4_5'));
-  const before = await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
+  const before = await editor.input.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
   /*
    * **预览那一栏变窄** ⇒⇒ 内容重排 ⇒⇒ 浏览器挪动滚动位置 ⇒⇒⇒④
    * ⇒⇒ 那是版面造成的 ⇒⇒ 不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒⇒④
@@ -884,19 +885,19 @@ test('a pane whose width changes does not look like the reader moved', async ({p
   });
   await page.waitForTimeout(400);
   await expect
-    .poll(async () => editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop))
+    .poll(async () => editor.input.evaluate((el: HTMLTextAreaElement) => el.scrollTop))
     .toBe(before);
 });
 
 test('ignores a scroll made while the editor is composing, and says so', async ({page}) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
-  const before = await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
+  const editor = sourceEditor(page);
+  const before = await editor.input.evaluate((el: HTMLTextAreaElement) => el.scrollTop);
   /*
    * **合成期间滚动 ⇒⇒ 位置同步不放行** ✓ ⇒⇒ 输入的那一下更重要 ✓ ⇒⇒⇒④
    * ⇒⇒ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒⇒④
    */
-  await editor.evaluate((el: HTMLTextAreaElement) => {
+  await editor.input.evaluate((el: HTMLTextAreaElement) => {
     el.focus();
     el.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true, data: ''}));
   });
@@ -907,7 +908,7 @@ test('ignores a scroll made while the editor is composing, and says so', async (
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
   await expect
-    .poll(async () => editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop))
+    .poll(async () => editor.input.evaluate((el: HTMLTextAreaElement) => el.scrollTop))
     .toBe(before);
 });
 
@@ -1034,7 +1035,7 @@ test('keeps sync when restoring hidden panes, width dialogs and all seven A4 pan
   expect(
     await page.locator('[data-preview-reference]').getAttribute('data-preview-reference'),
   ).toBe(reference);
-  await expect(page.locator('textarea').locator('..')).toHaveCSS('max-width', '800px');
+  await expect(sourceEditor(page).input.locator('..')).toHaveCSS('max-width', '800px');
   await page.getByRole('button', {name: '设置', exact: true}).click();
   await page.getByLabel('编辑器与 HTML 内容最大宽度').selectOption('full');
   await page.keyboard.press('Escape');
@@ -1106,7 +1107,7 @@ test('applies an outline jump selected while the replacement artifact is pending
       } else Reflect.apply(post, this, args);
     };
   });
-  await page.locator('textarea').fill(source + '\nPENDING_END');
+  await sourceEditor(page).fill(source + '\nPENDING_END');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
   await page.locator('button[title^="Section 4 (第"]').click();
   await ready(page);
@@ -1125,9 +1126,9 @@ test('applies an outline jump selected while the replacement artifact is pending
         ),
     )
     .toBeLessThan(3);
-  await page
-    .locator('textarea')
-    .fill(Array.from({length: 80}, (_, i) => 'No heading paragraph ' + i + ' 内容\n').join('\n'));
+  await sourceEditor(page).fill(
+    Array.from({length: 80}, (_, i) => 'No heading paragraph ' + i + ' 内容\n').join('\n'),
+  );
   await ready(page);
   await expect(page.locator('[aria-current=location]')).toHaveCount(0);
   await editorAt(page, 70);
@@ -1171,7 +1172,7 @@ async function previewTopBlockEnd(page: Page) {
 
 /** **编辑器视口中心落在第几行** ✓ ⇒⇒ 与大纲判章节的参照点同一个 ⇒⇒⇒④ */
 async function editorCentreLine(page: Page) {
-  return page.locator('textarea').evaluate((el: HTMLTextAreaElement) => {
+  return sourceEditor(page).input.evaluate((el: HTMLTextAreaElement) => {
     const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
       rows = [...gutter.children] as HTMLElement[];
     const centre = el.getBoundingClientRect().top + el.clientHeight / 2;
@@ -1185,9 +1186,9 @@ async function editorCentreLine(page: Page) {
 
 /** **把某一行放到编辑器视口的中心** ✓ ⇒⇒ 行号列量行盒的位置 ⇒⇒⇒④ */
 async function centreAt(page: Page, line: number) {
-  const editor = page.locator('textarea');
-  await editor.dispatchEvent('pointerdown');
-  await editor.evaluate((el: HTMLTextAreaElement, index) => {
+  const editor = sourceEditor(page);
+  await editor.input.dispatchEvent('pointerdown');
+  await editor.input.evaluate((el: HTMLTextAreaElement, index) => {
     const rows = [...el.parentElement!.querySelectorAll<HTMLElement>('[data-line-numbers] > div')];
     const row = rows[index - 1];
     if (!row) throw new Error('Missing gutter row ' + index);
@@ -1256,7 +1257,7 @@ test('U4(b) a scroll the program wrote does not move the other pane', async ({pa
 
 test('U4(c) scrolling the preview while a key is held interrupts the reader', async ({page}) => {
   await boot(page);
-  const editor = page.locator('textarea'),
+  const editor = sourceEditor(page),
     view = page.locator('[data-view=html] > .mf-view');
   await editor.click();
   // **按着一个非修饰键** ⇒⇒ 键盘那一路在进行 ⇒⇒⇒④
@@ -1274,13 +1275,13 @@ test('U4(d) clicking the outline while an IME composition is active interrupts t
   page,
 }) => {
   await boot(page);
-  const editor = page.locator('textarea');
+  const editor = sourceEditor(page);
   await editor.click();
-  await editor.dispatchEvent('compositionstart');
+  await editor.input.dispatchEvent('compositionstart');
   await page.getByRole('button', {name: 'Section 5', exact: true}).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
-  await editor.dispatchEvent('compositionend');
+  await editor.input.dispatchEvent('compositionend');
 });
 
 test('U4(e) the outline chapter follows the editor centre when the viewport height changes', async ({
@@ -1345,7 +1346,7 @@ test('U4(g) a key pressed in the middle of a wheel in the preview interrupts the
 }) => {
   await boot(page);
   // **聚焦编辑器但不按下指针** ⇒⇒ 不产生指针路 ⇒⇒ 后面那一下才只是键盘路 ⇒⇒⇒④
-  await page.locator('textarea').focus();
+  await sourceEditor(page).focus();
   const view = page.locator('[data-view=html] > .mf-view');
   const box = await view.boundingBox();
   expect(box).not.toBeNull();
@@ -1365,7 +1366,7 @@ test('U0(a) a second key pressed after the first has auto-repeated interrupts th
   page,
 }) => {
   await boot(page);
-  await page.locator('textarea').focus();
+  await sourceEditor(page).focus();
   await page.keyboard.down('KeyB');
   // **B 自动重复** ⇒⇒ 它被按住了超过系统的重复延迟 ⇒⇒⇒④
   await page.keyboard.down('KeyB');
@@ -1380,7 +1381,7 @@ test('U0(b) rolling over from one key to the next while typing does not interrup
   page,
 }) => {
   await boot(page);
-  await page.locator('textarea').focus();
+  await sourceEditor(page).focus();
   // **滚键** ⇒⇒ B 还没抬、D 已按下 ⇒⇒ 都没有自动重复 ⇒⇒⇒④
   await page.keyboard.down('KeyB');
   await page.keyboard.down('KeyD');
@@ -1502,8 +1503,8 @@ test('the preview stays aligned when a sibling and the padding change together',
  * ⇒⇒ 神谕：把 textarea 的全部计算样式抄给一个屏外 textarea，逐行量它的 scrollHeight ⇒⇒ 这是测试侧的对照，不是产品做法 ⇒⇒⇒④
  * ⇒⇒ 判别力：产品侧若回到"抄一份属性清单"的镜像 ⇒⇒ 清单外的 `font-size-adjust` 一变就对不上 ⇒⇒ 第一条红 ⇒⇒⇒④
  */
-async function gutterAgainstNativeRows(editor: Locator) {
-  return editor.evaluate((el: HTMLTextAreaElement) => {
+async function gutterAgainstNativeRows(editor: SourceEditor) {
+  return editor.input.evaluate((el: HTMLTextAreaElement) => {
     const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
       rows = [...gutter.children] as HTMLElement[],
       style = getComputedStyle(el),
@@ -1554,7 +1555,7 @@ test('M1 the gutter follows the native rows after the source typography changes'
   page,
 }) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  const editor = sourceEditor(page);
   await editor.fill(wrapSample);
   await expect
     .poll(async () => (await gutterAgainstNativeRows(editor)).worst)
@@ -1573,7 +1574,7 @@ test('M1 the gutter follows the native rows after the source typography changes'
 
 test('M1 the gutter follows the native rows when the pane gets narrow', async ({page}) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  const editor = sourceEditor(page);
   await editor.fill(wrapSample);
   await expect
     .poll(async () => (await gutterAgainstNativeRows(editor)).worst)
@@ -1593,7 +1594,7 @@ test('M1 the gutter follows the native rows when a tenth line widens the line nu
   page,
 }) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  const editor = sourceEditor(page);
   // **九行到十行** ⇒⇒ 行号多一位 ⇒⇒ 行号列宽一个 ch（常落在小数像素上）⇒⇒ 正文变窄 ⇒⇒ 折行跟着变 ⇒⇒⇒④
   const nine = Array.from({length: 9}, (_, i) =>
     i === 0 ? 'w'.repeat(400) : 'line ' + (i + 1),
@@ -1604,7 +1605,7 @@ test('M1 the gutter follows the native rows when a tenth line widens the line nu
     .toBeLessThanOrEqual(1);
   await editor.press('Control+End');
   await editor.press('Enter');
-  await editor.pressSequentially('line 10');
+  await editor.input.pressSequentially('line 10');
   await expect
     .poll(async () => {
       const result = await gutterAgainstNativeRows(editor);

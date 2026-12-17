@@ -1,11 +1,12 @@
 import {test, expect} from './fixtures';
+import {sourceEditor} from './editor';
 
 test('recovers from an interrupted A4 preview without retaining an abandoned host', async ({
   page,
 }) => {
   await page.goto('/');
-  const editor = page.locator('textarea').first();
-  await expect(editor).toBeVisible();
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
   const markdown =
     '# 分页生命周期\n\n' +
     Array.from(

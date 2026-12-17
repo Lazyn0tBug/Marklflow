@@ -2,13 +2,14 @@ import {test, expect} from './fixtures';
 import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
 import corpus from '../fixtures/export-source/docx-corpus.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 test('preserves mixed text, list starts, bookmarks, page breaks and A4 in DOCX', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('textarea').first()).toBeVisible();
+  await sourceEditor(page).expectVisible();
   // **样本是共用的那一份** ⇒⇒ 与生成层的层用例同一份 ⇒⇒⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒⇒④
-  await page.locator('textarea').first().fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();

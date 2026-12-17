@@ -1,6 +1,7 @@
 import {test, expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import {DEFAULT_THEME} from '@marklflow/engine/model';
+import {sourceEditor} from './editor';
 
 test('INV-STORE-1/INV-STORE-6 keeps legacy IDB version and metadata while exposing untouched invalid records keeps legacy IDB version and metadata while exposing untouched invalid records', async ({
   page,
@@ -44,7 +45,7 @@ test('INV-STORE-1/INV-STORE-6 keeps legacy IDB version and metadata while exposi
     });
   }, good);
   await page.goto('/');
-  await expect(page.locator('textarea')).toHaveValue('# GOOD_RECORD');
+  await sourceEditor(page).expectText('# GOOD_RECORD');
   await expect(page.getByRole('alert')).toContainText('原始数据已保留');
   const event = page.waitForEvent('download');
   await page.getByRole('button', {name: '下载恢复备份'}).click();
@@ -100,5 +101,5 @@ test('INV-STORE-1/INV-STORE-5 corrupt fallback storage offers recovery without s
   await expect(page.getByRole('alert')).toContainText('原始数据未覆盖');
   await expect(page.getByRole('button', {name: '下载恢复备份'})).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('markflow_docs'))).toBe('[{broken 🧪');
-  await expect(page.locator('textarea')).toHaveCount(0);
+  await sourceEditor(page).expectAbsent();
 });

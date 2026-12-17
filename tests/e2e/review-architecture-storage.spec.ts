@@ -1,6 +1,7 @@
 import {test, expect, type Page} from './fixtures';
 import {readFile} from 'node:fs/promises';
 import {DEFAULT_THEME} from '@marklflow/engine/model';
+import {sourceEditor} from './editor';
 
 async function host(page: Page) {
   await page.route('**/__review_storage__', (route) =>
@@ -26,12 +27,12 @@ test('keeps existing fallback data visible when an empty IDB becomes available',
     goodDocument(),
   );
   await page.goto('/');
-  await expect(page.locator('textarea')).toHaveValue('# FALLBACK_KEEP');
+  await sourceEditor(page).expectText('# FALLBACK_KEEP');
   await expect(page.getByRole('alert')).toContainText('保留原后端');
-  await page.locator('textarea').fill('# FALLBACK_UPDATED');
+  await sourceEditor(page).fill('# FALLBACK_UPDATED');
   await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
   await page.reload();
-  await expect(page.locator('textarea')).toHaveValue('# FALLBACK_UPDATED');
+  await sourceEditor(page).expectText('# FALLBACK_UPDATED');
 });
 test('salvages a malformed IDB recovery entry without hiding other documents', async ({
   page,
@@ -62,7 +63,7 @@ test('salvages a malformed IDB recovery entry without hiding other documents', a
     });
   }, goodDocument());
   await page.goto('/');
-  await expect(page.locator('textarea')).toHaveValue('# FALLBACK_KEEP');
+  await sourceEditor(page).expectText('# FALLBACK_KEEP');
   await expect(page.getByRole('button', {name: '下载恢复备份'})).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '下载恢复备份'}).click();
@@ -134,7 +135,7 @@ test('keeps a session backup downloadable when IDB quarantine writes and index r
     });
   });
   await page.goto('/');
-  await expect(page.locator('textarea')).toHaveValue('# FALLBACK_KEEP');
+  await sourceEditor(page).expectText('# FALLBACK_KEEP');
   await expect(page.getByRole('alert')).toContainText('仅在本会话');
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '下载恢复备份'}).click();

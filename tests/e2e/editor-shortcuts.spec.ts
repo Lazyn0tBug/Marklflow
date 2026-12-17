@@ -1,4 +1,5 @@
 import {test, expect, type Page} from './fixtures';
+import {sourceEditor} from './editor';
 
 /**
  * 编辑器那几个快捷键 ✓。
@@ -19,19 +20,19 @@ const redoButton = (page: Page) => page.getByRole('button', {name: '重做', exa
 /** 打开工作台并写一段 ✓ ⇒⇒ 那一段进了应用自己的历史 ✓ ⇒⇒⇒④ */
 async function writeSomething(page: Page): Promise<void> {
   await page.goto('/');
-  await page.locator('textarea').fill('# 快捷键\n\n正文');
+  await sourceEditor(page).fill('# 快捷键\n\n正文');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
 }
 
 test('INV-EDIT-1 Ctrl+Z 撤的是应用自己那份历史', async ({page}) => {
   await writeSomething(page);
-  const editor = page.locator('textarea');
+  const editor = sourceEditor(page);
   await expect(undoButton(page)).toBeEnabled();
   // **还没有重做过** ⇒⇒ 那一步是空的 ⇒⇒ ⇒④
   await expect(redoButton(page)).toBeDisabled();
 
   await editor.press('Control+z');
-  await expect(editor).not.toHaveValue(/快捷键/);
+  await editor.expectNotText(/快捷键/);
   // **应用自己的撤销栈空了** ⇒⇒ 那个按钮灰了 ⇒⇒ ⇒④
   await expect(undoButton(page)).toBeDisabled();
   // **重做栈里有东西了** ⇒⇒ ⇒④
@@ -40,13 +41,13 @@ test('INV-EDIT-1 Ctrl+Z 撤的是应用自己那份历史', async ({page}) => {
 
 test('INV-EDIT-2 Ctrl+Shift+Z 重做的是应用自己那份历史', async ({page}) => {
   await writeSomething(page);
-  const editor = page.locator('textarea');
+  const editor = sourceEditor(page);
   await editor.press('Control+z');
-  await expect(editor).not.toHaveValue(/快捷键/);
+  await editor.expectNotText(/快捷键/);
   await expect(redoButton(page)).toBeEnabled();
 
   await editor.press('Control+Shift+z');
-  await expect(editor).toHaveValue(/快捷键/);
+  await editor.expectText(/快捷键/);
   // **重做栈空了** ⇒⇒ 那个按钮灰了 ⇒⇒ **是应用做的那次重做** ⇒⇒
   // 浏览器那份撤销栈动不了这个按钮 ⇒⇒ ⇒④
   await expect(redoButton(page)).toBeDisabled();
@@ -54,13 +55,13 @@ test('INV-EDIT-2 Ctrl+Shift+Z 重做的是应用自己那份历史', async ({pag
 
 test('INV-EDIT-3 Ctrl+Y 也是重做，那个键在 Windows 上是习惯', async ({page}) => {
   await writeSomething(page);
-  const editor = page.locator('textarea');
+  const editor = sourceEditor(page);
   await editor.press('Control+z');
-  await expect(editor).not.toHaveValue(/快捷键/);
+  await editor.expectNotText(/快捷键/);
   await expect(redoButton(page)).toBeEnabled();
 
   await editor.press('Control+y');
-  await expect(editor).toHaveValue(/快捷键/);
+  await editor.expectText(/快捷键/);
   // **同样是应用做的那次重做** ⇒⇒ ⇒④
   await expect(redoButton(page)).toBeDisabled();
 });

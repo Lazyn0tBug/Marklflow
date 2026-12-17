@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
 import fixture from '../fixtures/docx-math/o0-cases.json' with {type: 'json'};
 import omml from '../fixtures/docx-math/omml-cases.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 for (const width of [1280, 390])
   test(
     'DOCX groups formulas, retains details and requests consent once, when Word is chosen, at ' +
@@ -10,13 +11,13 @@ for (const width of [1280, 390])
     async ({page}, info) => {
       await page.setViewportSize({width, height: 900});
       await page.goto('/');
-      await expect(page.locator('textarea')).toBeVisible();
+      await sourceEditor(page).expectVisible();
       // 窄屏下预览不显示（一次只显示一个视图 ✓），预览在场时才算它 ✓（设计 §6 ✓）。
       const previewState = page.locator('[data-render-state]');
       if (await previewState.count())
         await expect(previewState).toHaveAttribute('data-render-state', 'ready');
-      await page.locator('textarea').fill(omml.cases[0]!.markdown);
-      await expect(page.locator('textarea')).toBeVisible();
+      await sourceEditor(page).fill(omml.cases[0]!.markdown);
+      await sourceEditor(page).expectVisible();
       if (await previewState.count())
         await expect(previewState).toHaveAttribute('data-render-state', 'ready');
       await page.getByRole('button', {name: '导出', exact: true}).click();
@@ -70,7 +71,7 @@ for (const width of [1280, 390])
 test('DOCX blockers stay visible and cannot be bypassed by confirmation', async ({page}) => {
   await page.goto('/');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  await page.locator('textarea').fill(fixture.cases[1]!.markdown);
+  await sourceEditor(page).fill(fixture.cases[1]!.markdown);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
   const report = page.getByRole('region', {name: 'DOCX 兼容性提示'});
@@ -87,7 +88,7 @@ test('DOCX blockers stay visible and cannot be bypassed by confirmation', async 
 test('invalid LaTeX fails before compatibility confirmation or delivery', async ({page}) => {
   await page.goto('/');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  await page.locator('textarea').fill(fixture.cases[2]!.markdown);
+  await sourceEditor(page).fill(fixture.cases[2]!.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'error');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();

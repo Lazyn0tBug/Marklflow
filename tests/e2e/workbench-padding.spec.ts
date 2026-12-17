@@ -1,4 +1,5 @@
 import {test, expect, type Page} from './fixtures';
+import {EDITOR_SELECTOR, sourceEditor} from './editor';
 import {readFile} from 'node:fs/promises';
 
 /**
@@ -116,10 +117,11 @@ test('the code margin is one character wide and the line number column follows t
 }) => {
   await ready(page);
   const root = await rootFontSize(page);
-  expect(await paddingOf(page, 'textarea')).toBeCloseTo(await textWidth(page, 'textarea'), 1);
-  const digits = await page
-    .locator('textarea')
-    .evaluate((el) => String((el as HTMLTextAreaElement).value.split('\n').length).length);
+  expect(await paddingOf(page, EDITOR_SELECTOR)).toBeCloseTo(
+    await textWidth(page, EDITOR_SELECTOR),
+    1,
+  );
+  const digits = String(await sourceEditor(page).lineCount()).length;
   const column = await page
     .locator('[data-line-numbers]')
     .evaluate((el) => el.getBoundingClientRect().width);
@@ -133,7 +135,7 @@ test('the spacing scales with the root font size instead of fixed pixels', async
   await ready(page);
   const before = {
     clearance: await paddingOf(page, '[data-view=html] .mf-view'),
-    code: await paddingOf(page, 'textarea'),
+    code: await paddingOf(page, EDITOR_SELECTOR),
   };
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '20px';
@@ -146,12 +148,13 @@ test('the spacing scales with the root font size instead of fixed pixels', async
   expect(clearance).toBeCloseTo(clearanceFor(await paneWidth(page, 'html'), root), 1);
   expect(clearance).not.toBeCloseTo(before.clearance, 1);
   // The code margin is character-based: it follows the code font, which is itself rem-sized.
-  expect(await paddingOf(page, 'textarea')).toBeCloseTo(await textWidth(page, 'textarea'), 1);
-  expect(await paddingOf(page, 'textarea')).not.toBeCloseTo(before.code, 1);
+  expect(await paddingOf(page, EDITOR_SELECTOR)).toBeCloseTo(
+    await textWidth(page, EDITOR_SELECTOR),
+    1,
+  );
+  expect(await paddingOf(page, EDITOR_SELECTOR)).not.toBeCloseTo(before.code, 1);
   // The line number column is digits plus a rem allowance.
-  const digits = await page
-    .locator('textarea')
-    .evaluate((el) => String((el as HTMLTextAreaElement).value.split('\n').length).length);
+  const digits = String(await sourceEditor(page).lineCount()).length;
   const column = await page
     .locator('[data-line-numbers]')
     .evaluate((el) => el.getBoundingClientRect().width);

@@ -1,0 +1,145 @@
+import {expect, type Locator, type Page} from '@playwright/test';
+
+/**
+ * 端到端的**编辑器测试对象** ✓（CM6 迁移第 0 步，见《CM6 可行性》§0.4）。
+ *
+ * ⇒⇒ 用例只经这里碰编辑器 ⇒⇒ 不写 `locator('textarea')`、不写 `HTMLTextAreaElement` ⇒⇒ 换编辑器时只改这一个文件 ⇒⇒⇒④
+ * ⇒⇒ 定位靠**无障碍名** ⇒⇒ textarea 与 CM6 的 `.cm-content` 都是 `role=textbox` ⇒⇒ 名字同为「Markdown 编辑器」⇒⇒⇒④
+ * ⇒⇒ 页内脚本（`page.evaluate` 里）经 `window.__markflowEditor` 读写 ⇒⇒ 由 fixtures 的初始化脚本装上 ⇒⇒⇒④
+ *
+ * **例外**：几处量几何、滚动、选区像素的用例（源码滚动、边距、Tab 记位置、分栏保选区）
+ * ⇒⇒ 它们量的就是 textarea 与替身本身 ⇒⇒ 经 `input` 拿到元素后仍按 textarea 读 ⇒⇒
+ * 换编辑器时随测量层一起重写 ⇒⇒ 名单见 `tests/unit/e2e-editor-object.test.ts` ⇒⇒⇒④
+ */
+export const EDITOR_LABEL = 'Markdown 编辑器';
+
+/** 编辑面的 CSS 选择器 ⇒⇒ 只给按选择器量样式的辅助函数用（如边距用例）⇒⇒ 别处一律用 `sourceEditor` ✓ */
+export const EDITOR_SELECTOR = `[aria-label="${EDITOR_LABEL}"]`;
+
+/** 页内脚本用的编辑器读写口 ✓（只读写文字，不碰几何）。 */
+export interface EditorProbe {
+  /** 编辑器里此刻的全文。 */
+  read(): string;
+  /** 像用户一次编辑那样把全文换成 `text` ⇒⇒ 走编辑器自己的变更通路 ✓。 */
+  write(text: string): void;
+  /** 编辑面的外框（同步脚本里量位置用）。 */
+  box(): DOMRect;
+}
+
+declare global {
+  interface Window {
+    __markflowEditor: EditorProbe;
+  }
+}
+
+/**
+ * 装到每个页面上的初始化脚本 ✓ ⇒⇒ 必须自包含（会被序列化进页面）⇒⇒⇒④
+ * ⇒⇒ 今天按 textarea 实现 ⇒⇒ 换 CM6 时改成经 `EditorView` 读写 ⇒⇒⇒④
+ */
+export function installEditorProbe(label: string): void {
+  const surface = (): HTMLTextAreaElement => {
+    const element = document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`);
+    if (!element) throw new Error('Missing editor: ' + label);
+    return element;
+  };
+  window.__markflowEditor = {
+    read: () => surface().value,
+    write: (text) => {
+      const element = surface();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        element,
+        text,
+      );
+      element.dispatchEvent(new Event('input', {bubbles: true}));
+    },
+    box: () => surface().getBoundingClientRect(),
+  };
+}
+
+/** 编辑器测试对象 ✓：一页（或一个区域）里的那一个源码编辑器。 */
+export class SourceEditor {
+  /** 编辑面 ⇒⇒ 键盘、焦点、可见性都对它 ✓。 */
+  readonly input: Locator;
+
+  constructor(scope: Page | Locator) {
+    this.input = scope.getByRole('textbox', {name: EDITOR_LABEL, exact: true});
+  }
+
+  /** 等编辑器出现（启动用）。 */
+  async waitFor(options?: {timeout?: number}): Promise<void> {
+    await this.input.waitFor({state: 'visible', ...options});
+  }
+
+  async expectVisible(options?: {timeout?: number}): Promise<void> {
+    await expect(this.input).toBeVisible(options);
+  }
+
+  /** 断言编辑器不在页上（例如存储打不开时）。 */
+  async expectAbsent(): Promise<void> {
+    await expect(this.input).toHaveCount(0);
+  }
+
+  /** 把全文换成 `text` ✓（一次替换，不是逐键）。 */
+  async fill(text: string): Promise<void> {
+    await this.input.fill(text);
+  }
+
+  /** 编辑器里此刻的全文。 */
+  async text(): Promise<string> {
+    return this.input.inputValue();
+  }
+
+  /** 断言全文（会重试到超时）。 */
+  async expectText(text: string | RegExp, options?: {timeout?: number}): Promise<void> {
+    await expect(this.input).toHaveValue(text, options);
+  }
+
+  /** 断言全文**不是**某个值（会重试到超时）。 */
+  async expectNotText(text: string | RegExp): Promise<void> {
+    await expect(this.input).not.toHaveValue(text);
+  }
+
+  async focus(): Promise<void> {
+    await this.input.focus();
+  }
+
+  async click(options?: Parameters<Locator['click']>[0]): Promise<void> {
+    await this.input.click(options);
+  }
+
+  /** 按一个键或组合键（如 `Control+z`）。 */
+  async press(key: string): Promise<void> {
+    await this.input.press(key);
+  }
+
+  /** 逐字键入 ⇒⇒ 走真实的键盘事件 ✓。 */
+  async type(text: string): Promise<void> {
+    await this.input.pressSequentially(text);
+  }
+
+  /** 选中 `[start, end)`（按字符偏移）。 */
+  async select(start: number, end: number = start): Promise<void> {
+    await this.input.evaluate(
+      (element, [from, to]) => (element as HTMLTextAreaElement).setSelectionRange(from!, to!),
+      [start, end],
+    );
+  }
+
+  /** 此刻的选区 `[start, end]`（按字符偏移）。 */
+  async selection(): Promise<[number, number]> {
+    return this.input.evaluate((element) => {
+      const area = element as HTMLTextAreaElement;
+      return [area.selectionStart, area.selectionEnd] as [number, number];
+    });
+  }
+
+  /** 全文有几行（按 `\n` 数）。 */
+  async lineCount(): Promise<number> {
+    return (await this.text()).split('\n').length;
+  }
+}
+
+/** 取一页（或一个区域）里的源码编辑器。 */
+export function sourceEditor(scope: Page | Locator): SourceEditor {
+  return new SourceEditor(scope);
+}

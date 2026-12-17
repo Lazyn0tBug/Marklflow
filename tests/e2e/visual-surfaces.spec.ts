@@ -2,6 +2,7 @@ import {test, expect, type Page, type TestInfo} from './fixtures';
 import {mkdirSync, readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {sourceEditor} from './editor';
 
 /**
  * **视觉验收** ✓ ⇒⇒ 按 `docs/contracts/visual-surfaces.json` 那张清单逐项渲染 ✓ ⇒⇒
@@ -41,7 +42,7 @@ async function renderExportDialog(page: Page, state: string): Promise<void> {
   if (state !== 'default' && state !== 'target:image-pages' && state !== 'too-long')
     throw new Error(`不认识的状态：${state} ⇒⇒ 清单里写了实现里没有 ⇒⇒`);
   await page.goto('/');
-  await page.locator('textarea').fill(state === 'too-long' ? longSource : shortSource);
+  await sourceEditor(page).fill(state === 'too-long' ? longSource : shortSource);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
   await expect(dialog).toBeVisible();

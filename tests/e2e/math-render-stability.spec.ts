@@ -1,4 +1,5 @@
 import {test, expect} from './fixtures';
+import {sourceEditor} from './editor';
 
 /**
  * The mapping layer injects generated markup as raw HTML. Without a source position on that raw node the
@@ -17,8 +18,8 @@ const corpus = [
 
 test('first render of complex formulas keeps the document renderable', async ({page}) => {
   await page.goto('/');
-  const editor = page.locator('textarea').first();
-  await expect(editor).toBeVisible();
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
   await editor.fill(corpus);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
     timeout: 30000,

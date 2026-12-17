@@ -1,4 +1,5 @@
 import {test, expect} from './fixtures';
+import {sourceEditor} from './editor';
 
 /**
  * **预览引擎起不来** ✓ ⇒⇒ 界面说清它起不来 ⇒⇒⇒④
@@ -35,5 +36,5 @@ test('预览引擎起不来：状态区与预览窗格各说一句话', async ({
   // **预览窗格那一句** ⇒⇒ 说的是"引擎未就绪" ⇒⇒⇒④
   await expect(page.locator('.mf-diagnostic')).toContainText('预览引擎未就绪');
   // **文档仍然能编辑** ⇒⇒ 预览起不来不该把编辑器也带走 ⇒⇒⇒④
-  await expect(page.getByRole('textbox', {name: 'Markdown 编辑器'})).toBeVisible();
+  await sourceEditor(page).expectVisible();
 });

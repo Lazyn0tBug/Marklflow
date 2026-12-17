@@ -1,5 +1,6 @@
 import {test, expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
+import {sourceEditor} from './editor';
 test('production parsing, math, diagrams, pagination and HTML export use only packaged runtime resources', async ({
   page,
   context,
@@ -37,7 +38,7 @@ test('production parsing, math, diagrams, pagination and HTML export use only pa
     '',
     'PACKAGED_RUNTIME_END',
   ].join('\n');
-  await page.locator('textarea').fill(source);
+  await sourceEditor(page).fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await expect(page.locator('.mf-doc math')).toHaveCount(1);
   await expect(page.locator('.mf-doc svg')).toHaveCount(2);

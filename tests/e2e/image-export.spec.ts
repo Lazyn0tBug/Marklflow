@@ -2,6 +2,7 @@ import {test, expect, type Page} from './fixtures';
 import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
 import corpus from '../fixtures/export-source/image-corpus.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 
 /**
  * **图片导出** ✓ ⇒⇒ 两张卡各走**字节类**那条交付路 ✓ ⇒⇒
@@ -124,7 +125,7 @@ test('INV-ART-PNG-1 exports the whole document as one PNG through the common wor
   page,
 }, info) => {
   await page.goto('/');
-  await page.locator('textarea').fill('# IMAGE_SOURCE\n\n' + '中文正文。\n\n'.repeat(60));
+  await sourceEditor(page).fill('# IMAGE_SOURCE\n\n' + '中文正文。\n\n'.repeat(60));
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   const download = await exportWith(page, '导出图', 'whole');
   const path = info.outputPath('whole.png');
@@ -148,7 +149,7 @@ test('INV-ART-ZIP-1/INV-ART-ZIP-2 exports one PNG per page in a ZIP with page-or
   page,
 }, info) => {
   await page.goto('/');
-  await page.locator('textarea').fill('# IMAGE_PAGES\n\n' + '中文正文。\n\n'.repeat(400));
+  await sourceEditor(page).fill('# IMAGE_PAGES\n\n' + '中文正文。\n\n'.repeat(400));
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   const download = await exportWith(page, '导出图', 'pages');
   const path = info.outputPath('pages.zip');
@@ -171,7 +172,7 @@ test('INV-QUALITY-2/INV-QUALITY-3/INV-QUALITY-4 commits the quality once per dra
   page,
 }) => {
   await page.goto('/');
-  await page.locator('textarea').fill('# QUALITY\n\n正文');
+  await sourceEditor(page).fill('# QUALITY\n\n正文');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '设置', exact: true}).click();
   const slider = page.getByLabel('图片导出质量');
@@ -194,7 +195,7 @@ test('INV-QUALITY-3 the keyboard path commits once per press, so one undo takes 
   page,
 }) => {
   await page.goto('/');
-  await page.locator('textarea').fill('# QUALITY\n\n正文');
+  await sourceEditor(page).fill('# QUALITY\n\n正文');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '设置', exact: true}).click();
   const slider = page.getByLabel('图片导出质量');
@@ -218,9 +219,9 @@ test('disables the whole-image scope option and names the limit when the documen
   page,
 }) => {
   await page.goto('/');
-  await page
-    .locator('textarea')
-    .fill('# LONG_DOCUMENT\n\n' + '这一段足够长，长到一页放不下，于是会有很多页。\n\n'.repeat(400));
+  await sourceEditor(page).fill(
+    '# LONG_DOCUMENT\n\n' + '这一段足够长，长到一页放不下，于是会有很多页。\n\n'.repeat(400),
+  );
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   // **导出图那张卡恒可选** ✓（2026-12-17 合并 ✓）⇒⇒ 超限灰的是"整篇一张"那个**范围选项** ✓。
@@ -251,13 +252,11 @@ test('exports a document whose pages carry void elements', async ({page}, info) 
   // ⇒⇒⇒④ 少了这个用例 ⇒⇒ 文档里一有图就炸 ⇒⇒ 而纯段落的文档一直好着 ⇒⇒⇒④
   // ⇒⇒⇒④ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒⇒④
   await page.goto('/');
-  await page
-    .locator('textarea')
-    .fill(
-      '# VOID_ELEMENTS\n\n第一行  \n第二行\n\n---\n\n![图](data:image/png;base64,' +
-        RED_PNG +
-        ')\n\n正文。\n',
-    );
+  await sourceEditor(page).fill(
+    '# VOID_ELEMENTS\n\n第一行  \n第二行\n\n---\n\n![图](data:image/png;base64,' +
+      RED_PNG +
+      ')\n\n正文。\n',
+  );
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   const download = await exportWith(page, '导出图', 'whole');
   const path = info.outputPath('void-elements.png');
@@ -279,7 +278,7 @@ test('exporting AVIF either yields real AVIF bytes or says plainly that it canno
   // **样本是共用的那一份** ⇒⇒ 与层用例同一份 ⇒⇒⇒④（D6 ✓ ⇒⇒ `INV-TEST-3` ✓）⇒⇒⇒④
   // **契约是二选一** ⇒⇒ 浏览器能不能编 AVIF 是环境事实 ⇒⇒⇒④（D4 ✓）⇒⇒⇒④
   await page.goto('/');
-  await page.locator('textarea').fill(corpus.markdown);
+  await sourceEditor(page).fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: '导出图', exact: true}).check();
@@ -325,7 +324,7 @@ test('exporting AVIF either yields real AVIF bytes or says plainly that it canno
 test('shows the selected target description and options, and only those', async ({page}) => {
   // **一次只显示一套** ✓ ⇒⇒ 选哪个 ⇒⇒ 下面就是哪个的说明与选项 ✓ ⇒⇒
   await page.goto('/');
-  await page.locator('textarea').fill('# DETAIL\n\n正文');
+  await sourceEditor(page).fill('# DETAIL\n\n正文');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});

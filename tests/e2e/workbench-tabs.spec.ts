@@ -1,4 +1,5 @@
 import {test, expect, recordDialogs, type Page} from './fixtures';
+import {sourceEditor} from './editor';
 interface Probe {
   starts: {id: string; docId: string; kind: string; source: string}[];
   results: string[];
@@ -85,7 +86,7 @@ async function boot(page: Page, name = 'Alpha') {
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
     timeout: 30000,
   });
-  await page.getByRole('textbox', {name: 'Markdown 编辑器'}).fill(source(name));
+  await sourceEditor(page).fill(source(name));
   await ready(page, name);
 }
 async function create(page: Page, name: string) {
@@ -94,8 +95,8 @@ async function create(page: Page, name: string) {
   await page.getByTitle('创建新空白 Markdown 文档').click();
   await expect(tabs).toHaveCount(count + 1);
   await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
-  await expect(editor).toHaveValue('# 新建 Markdown 文档\n\n在此开始撰写您的 Markdown 内容...\n');
+  const editor = sourceEditor(page);
+  await editor.expectText('# 新建 Markdown 文档\n\n在此开始撰写您的 Markdown 内容...\n');
   await editor.fill(source(name));
   await ready(page, name);
 }
@@ -115,18 +116,18 @@ function editorTopLine(el: HTMLTextAreaElement): number {
   return 1;
 }
 async function editorLine(page: Page): Promise<number> {
-  return page.getByRole('textbox', {name: 'Markdown 编辑器'}).evaluate(editorTopLine);
+  return sourceEditor(page).input.evaluate(editorTopLine);
 }
 
 test('keeps bottom tabs, independent history/selection/scroll and restores cache without generation', async ({
   page,
 }, info) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  const editor = sourceEditor(page);
   await editor.press('Control+End');
   await editor.press('End');
   await editor.press('Enter');
-  await editor.pressSequentially('ADRAFT_ALPHA');
+  await editor.input.pressSequentially('ADRAFT_ALPHA');
   await ready(page, 'Alpha');
   /*
    * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
@@ -134,14 +135,14 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
    * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒⇒④
    * ⇒⇒ 这一条与下面那条（`:366`）是同一件事 ⇒⇒ 少一次输入 ⇒⇒ 事实停在旧位置 ⇒⇒⇒④
    */
-  await editor.dispatchEvent('pointerdown');
-  await editor.evaluate((el: HTMLTextAreaElement) => {
+  await editor.input.dispatchEvent('pointerdown');
+  await editor.input.evaluate((el: HTMLTextAreaElement) => {
     el.setSelectionRange(12, 22);
     el.scrollTop = 400;
     el.scrollLeft = 9;
     el.dispatchEvent(new Event('scroll'));
   });
-  const saved = await editor.evaluate((el: HTMLTextAreaElement) => ({
+  const saved = await editor.input.evaluate((el: HTMLTextAreaElement) => ({
     start: el.selectionStart,
     end: el.selectionEnd,
     top: el.scrollTop,
@@ -159,7 +160,7 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
   ).toBe(reference);
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(before);
   expect(
-    await editor.evaluate((el: HTMLTextAreaElement) => ({
+    await editor.input.evaluate((el: HTMLTextAreaElement) => ({
       start: el.selectionStart,
       end: el.selectionEnd,
       top: el.scrollTop,
@@ -167,17 +168,17 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
     })),
   ).toEqual(saved);
   await editor.press('Control+z');
-  await expect(editor).not.toHaveValue(/ADRAFT_ALPHA/);
+  await editor.expectNotText(/ADRAFT_ALPHA/);
   await editor.press('Control+Shift+z');
-  await expect(editor).toHaveValue(/ADRAFT_ALPHA/);
+  await editor.expectText(/ADRAFT_ALPHA/);
   await tab(page, 'Beta').click();
-  await expect(editor).not.toHaveValue(/ADRAFT_ALPHA/);
+  await editor.expectNotText(/ADRAFT_ALPHA/);
   await create(page, 'Gamma');
   await expect(page.getByRole('tab')).toHaveCount(3);
   await tab(page, 'Beta').click();
   await ready(page, 'Beta');
   const bounds = await page.evaluate(() => ({
-    editor: document.querySelector('textarea')!.getBoundingClientRect().bottom,
+    editor: window.__markflowEditor.box().bottom,
     tabs: document.querySelector('[data-document-tabs]')!.getBoundingClientRect().top,
   }));
   expect(bounds.tabs).toBeGreaterThanOrEqual(bounds.editor - 1);
@@ -208,18 +209,18 @@ test('switches back to the reader’s place in the same commit, not one frame la
   page,
 }) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'});
+  const editor = sourceEditor(page);
   /*
    * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
    */
-  await editor.dispatchEvent('pointerdown');
-  await editor.evaluate((el: HTMLTextAreaElement) => {
+  await editor.input.dispatchEvent('pointerdown');
+  await editor.input.evaluate((el: HTMLTextAreaElement) => {
     el.scrollTop = 400;
     el.dispatchEvent(new Event('scroll'));
   });
   await create(page, 'Beta');
   await tab(page, 'Alpha').click();
-  expect(await editor.evaluate((el: HTMLTextAreaElement) => el.scrollTop)).toBe(400);
+  expect(await editor.input.evaluate((el: HTMLTextAreaElement) => el.scrollTop)).toBe(400);
 });
 
 test('discards unfinished foreground computation, caches background completion and preserves active display', async ({
@@ -235,7 +236,7 @@ test('discards unfinished foreground computation, caches background completion a
   await page.evaluate(() => {
     window.__u6e.hold = '# HOLD_A';
   });
-  await page.locator('textarea').fill(source('HOLD_A'));
+  await sourceEditor(page).fill(source('HOLD_A'));
   await expect.poll(() => page.evaluate(() => window.__u6e.held)).toBe(1);
   await tab(page, 'Beta').click();
   await ready(page, 'Beta');
@@ -336,7 +337,7 @@ test('INV-CLOSE-2/INV-CLOSE-3 closing a tab asks only about the write, and a tab
   expect(dialogs).toHaveLength(0);
   // **改了但没有要写回的文件** ✓ ⇒⇒ **不提示** ✓ ⇒⇒ **那一句只问写回文件** ✓（§16 ✓）。
   // ⇒⇒ **草稿那边自己报它自己** ✓ ⇒⇒ **关掉不丢** ✓。
-  await page.locator('textarea').fill(source('UNSAVED'));
+  await sourceEditor(page).fill(source('UNSAVED'));
   await page.getByRole('button', {name: '关闭 UNSAVED', exact: true}).click();
   expect(dialogs).toHaveLength(0);
   await expect(tab(page, 'UNSAVED')).toHaveCount(0);
@@ -353,7 +354,7 @@ test('INV-CLOSE-1/INV-CLOSE-5/INV-DRAFT-6 a failed draft save while closing is r
     };
   }); // **不再弹窗** ✓ ⇒⇒ 原文只进控制台 ✓ ⇒⇒ 用户看到的是一条可关闭的通知 ✓。
   const dialogs = recordDialogs(page);
-  await page.locator('textarea').fill(source('UNSAVED'));
+  await sourceEditor(page).fill(source('UNSAVED'));
   await page.getByRole('button', {name: '关闭 UNSAVED', exact: true}).click();
   // **这一条是草稿没存住** ✓ ⇒⇒ 类别是 `storage-write-failed` ✓ ⇒⇒ 不是"保存失败" ✓
   // ⇒⇒ **"保存"现在指写回文件** ✓（设计 §6.4 ✓）⇒⇒ 写回失败才是那一条 ✓。
@@ -365,7 +366,7 @@ test('INV-CLOSE-1/INV-CLOSE-5/INV-DRAFT-6 a failed draft save while closing is r
   await expect(tab(page, 'UNSAVED')).toHaveCount(0);
   await page.getByText('UNSAVED', {exact: true}).click();
   await ready(page, 'UNSAVED');
-  await expect(page.locator('textarea')).toHaveValue(source('UNSAVED'));
+  await sourceEditor(page).expectText(source('UNSAVED'));
 });
 
 test('production tabs and their compute pipeline run on ordinary HTTP', async ({page}) => {
@@ -379,7 +380,7 @@ test('production tabs and their compute pipeline run on ordinary HTTP', async ({
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
     timeout: 30000,
   });
-  await page.locator('textarea').fill(source('HTTP_ALPHA'));
+  await sourceEditor(page).fill(source('HTTP_ALPHA'));
   await ready(page, 'HTTP_ALPHA');
   await create(page, 'HTTP_BETA');
   const count = await page.evaluate(() => window.__u6e.starts.length);
@@ -393,22 +394,22 @@ test("restores the reader's place across a Tab switch after the geometry changed
   page,
 }) => {
   await boot(page);
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
+  const editor = sourceEditor(page),
     line = 37;
   /*
    * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
    *
    * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒⇒④
    */
-  await editor.dispatchEvent('pointerdown');
-  await editor.evaluate((el: HTMLTextAreaElement, line) => {
+  await editor.input.dispatchEvent('pointerdown');
+  await editor.input.evaluate((el: HTMLTextAreaElement, line) => {
     const style = getComputedStyle(el);
     el.scrollTop = (line - 1) * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + 8;
     el.dispatchEvent(new Event('scroll'));
   }, line);
   const before = {
-    value: await editor.inputValue(),
-    line: await editor.evaluate(editorTopLine),
+    value: await editor.text(),
+    line: await editor.input.evaluate(editorTopLine),
   };
   await create(page, 'Beta');
   const starts = await page.evaluate(() => window.__u6e.starts.length);
@@ -424,7 +425,7 @@ test("restores the reader's place across a Tab switch after the geometry changed
    * ⇒⇒ 行内的偏移夹到新行高以内 ⇒⇒ 行不变 ⇒⇒⇒④（`INV-SYNC-13` ✓）
    */
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before.line, 0);
-  expect(await editor.inputValue()).toBe(before.value);
+  expect(await editor.text()).toBe(before.value);
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(starts);
 });
 
@@ -432,7 +433,7 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
   page,
 }) => {
   await boot(page, 'Wrap');
-  const editor = page.getByRole('textbox', {name: 'Markdown 编辑器'}),
+  const editor = sourceEditor(page),
     value =
       source('Wrap').replace('## End', 'unbroken🙂中文'.repeat(1800) + '\n## End') +
       '\n' +
@@ -443,7 +444,7 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
   await page.getByRole('button', {name: /^大纲 \(/}).click();
   await page.locator('button[title^="End (第"]').click();
   const logicalLine = async () =>
-    editor.evaluate((el: HTMLTextAreaElement) => {
+    editor.input.evaluate((el: HTMLTextAreaElement) => {
       const rows = [
           ...el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!.children,
         ] as HTMLElement[],
@@ -463,21 +464,21 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
     starts = await page.evaluate(() => window.__u6e.starts.length);
   await page.getByRole('button', {name: '设置', exact: true}).click();
   await page.getByRole('checkbox', {name: '自动换行'}).uncheck();
-  await expect(editor).toHaveAttribute('wrap', 'off');
+  await expect(editor.input).toHaveAttribute('wrap', 'off');
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
-  expect(await editor.inputValue()).toBe(value);
+  expect(await editor.text()).toBe(value);
   expect(
     await page.locator('[data-preview-reference]').getAttribute('data-preview-reference'),
   ).toBe(reference);
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(starts);
   await page.getByRole('checkbox', {name: '自动换行'}).check();
-  await expect(editor).toHaveAttribute('wrap', 'soft');
+  await expect(editor.input).toHaveAttribute('wrap', 'soft');
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
   await page.keyboard.press('Escape');
   // 宽度 900：**仍在并排契约之内** ✓ ⇒⇒ 预览保持可见 ✓（窄屏另由 workbench-split 覆盖 ✓）。
   await page.setViewportSize({width: 900, height: 900});
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
-  expect(await editor.inputValue()).toBe(value);
+  expect(await editor.text()).toBe(value);
   expect(
     await page.locator('[data-preview-reference]').getAttribute('data-preview-reference'),
   ).toBe(reference);

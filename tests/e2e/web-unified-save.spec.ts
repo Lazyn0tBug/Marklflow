@@ -2,6 +2,7 @@ import {test, expect, recordDialogs, type Page} from './fixtures';
 import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
 import invalidMath from '../fixtures/docx-math/o0-cases.json' with {type: 'json'};
+import {sourceEditor} from './editor';
 interface SaveProbe {
   calls: number;
   active: boolean;
@@ -111,7 +112,7 @@ async function open(
   option?: {label: string; checked: boolean},
 ) {
   await page.goto(url);
-  await page.locator('textarea').fill(source);
+  await sourceEditor(page).fill(source);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: format, exact: false}).check();
@@ -193,12 +194,7 @@ test('freezes source before an asynchronous picker and releases busy only after 
   await expect.poll(() => page.evaluate(() => window.saveProbe.calls)).toBe(1);
   await expect(action(page)).toBeDisabled();
   await page.evaluate(() => {
-    const editor = document.querySelector('textarea')!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      editor,
-      '# LATER_SELECTION_SOURCE',
-    );
-    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    window.__markflowEditor.write('# LATER_SELECTION_SOURCE');
     window.saveProbe.release?.();
   });
   await expect(page.getByText(/已保存文件/)).toBeVisible();
@@ -365,7 +361,7 @@ test('generation failure never asks for a location and permits an explicit sourc
   page.on('download', () => downloads++);
   await page.goto('/');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  await page.locator('textarea').fill(invalidMath.cases[2]!.markdown);
+  await sourceEditor(page).fill(invalidMath.cases[2]!.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'error');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /Word 原生文档/}).check();
@@ -451,7 +447,7 @@ for (const [format, extension, option] of [
       } else if (extension === '.md') expect(state.text).toBe(f2Source);
       else expect(state.text).toContain('F2_FILENAME_BODY');
       await page.getByRole('button', {name: '关闭', exact: true}).click();
-      await expect(page.locator('textarea')).toHaveValue(f2Source);
+      await sourceEditor(page).expectText(f2Source);
     },
   );
 test('F2 uses the same grapheme-budgeted PDF title while keeping native handoff separate', async ({
@@ -502,7 +498,7 @@ test('F2 uses the same grapheme-budgeted PDF title while keeping native handoff 
   );
   await expect(frame).toHaveCount(0);
   await page.getByRole('button', {name: '关闭', exact: true}).click();
-  await expect(page.locator('textarea')).toHaveValue(f2Source);
+  await sourceEditor(page).expectText(f2Source);
 });
 test('F2 downloads the full UTF-8-budgeted ASCII name on ordinary HTTP without changing source', async ({
   page,
