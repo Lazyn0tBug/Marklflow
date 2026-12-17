@@ -77,6 +77,12 @@ export interface EnginePorts {
    */
   scheduler: Pick<import('../render/domScheduling').SharedDom, 'step'>;
   /**
+   * **确保公式引擎已就位** ✓：宿主去把那个运行时取来 ✓ ⇒⇒ **引擎不认路径** ✓ ⇒⇒
+   * ⇒⇒ **惰性取** ✓ ⇒⇒ 没有公式的文档不必付那份代价 ✓ ⇒⇒
+   * ⇒⇒ 取的动作归宿主 ✓ ⇒⇒ 引擎只问一句"好了没" ✓ ⇒⇒⇒④
+   */
+  ensureMathJax(): Promise<void>;
+  /**
    * **失败上报** ✓：引擎不认应用的消息面 ✓ ⇒⇒ 结构化载荷经端口出 ✓
    * ⇒⇒ 装配方接到宿主的 failures 通道 ✓（类别字符串由装配方收窄 ✓）。
    */

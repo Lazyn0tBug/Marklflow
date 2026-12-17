@@ -15,36 +15,12 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script>
-      window.MathJax = {
-        options: {
-          renderActions: {
-            assistiveMml: [],
-          },
-        },
-        tex: {
-          inlineMath: [
-            ['$', '$'],
-            ['\\(', '\\)'],
-          ],
-          displayMath: [
-            ['$$', '$$'],
-            ['\\[', '\\]'],
-          ],
-          packages: {
-            '[+]': ['ams', 'newcommand', 'configmacros', 'mathtools'],
-            '[-]': ['autoload', 'require', 'noundefined'],
-          },
-        },
-        svg: {
-          fontCache: 'local',
-        },
-        startup: {
-          typeset: false,
-        },
-      };
-    </script>
-    <script src="/vendor/mathjax/tex-mml-svg.js"></script>
+    <!--
+      **公式引擎运行时不再在这里** ✓ ⇒⇒ 那 2 MB 由宿主惰性取 ✓ ⇒⇒
+      ⇒⇒ 没有公式的文档不必付那份代价 ✓ ⇒⇒ 应用先起 ✓ ⇒⇒
+      ⇒⇒ 配置也搬进了宿主那一侧 ✓ ⇒⇒ 于是"运行时在不在"说得清 ✓ ⇒⇒
+      ⇒⇒ 页面里不再占着 `window.MathJax` ✓ ⇒⇒（`src/platform/web/mathJaxRuntime.ts` ✓ ⇒⇒《自绘窗口外框》外的《启动与加载》§3 ✓）
+    -->
   </head>
   <body class="bg-neutral-900 text-neutral-100 antialiased overflow-hidden select-none">
     <div id="root"></div>

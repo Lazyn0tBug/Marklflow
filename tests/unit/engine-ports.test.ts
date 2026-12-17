@@ -16,7 +16,10 @@ it('宿主与测试的装配点都在（装配存在性）', () => {
   const app = readFileSync(resolve(root, 'src/App.tsx'), 'utf8');
   const setup = readFileSync(resolve(root, 'tests/setup/engine-ports.ts'), 'utf8');
   expect(app).toContain('installWebEnginePorts');
-  expect(setup).toContain('installWebEnginePorts');
+  // **测试宿主装的是同一套端口** ✓ ⇒⇒ 断言落在"装了"这件事上 ✓ ⇒⇒
+  // ⇒⇒ （那一套里"公式引擎运行时"那条由测试宿主自己落 no-op ✓ ⇒⇒ 见 tests/setup/engine-ports.ts ✓）
+  expect(setup).toContain('installEnginePorts');
+  expect(setup).toContain('webEnginePorts');
 });
 
 it('未安装 ⇒ 明确报错，不静默猜宿主', async () => {

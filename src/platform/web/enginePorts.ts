@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify';
 import {sha256Hex, createRenderNonce} from '@/src/platform/crypto';
 import {reportFailure as reportToChannel, type FailureInput} from '@/src/platform/failures';
 import {sharedDom} from './sharedDom';
+import {loadMathJaxRuntime} from './mathJaxRuntime';
 
 /**
  * **Web 宿主那一套引擎端口** ✓（[引擎抽取方案](../../../docs/design/engine-extraction-plan-2026-12-15.md) §3 ✓）。
@@ -71,6 +72,9 @@ export function webEnginePorts(): EnginePorts {
     },
     // **同一个实例** ✓：装配的就是 sharedDom 单例 ⇒⇒ 引擎侧与测试侧仍是同一个 DOM 属主 ✓。
     scheduler: sharedDom,
+    // **公式引擎运行时归宿主取** ✓ ⇒⇒ 引擎不认路径 ✓ ⇒⇒ 取的动作在这一侧 ✓ ⇒⇒
+    // ⇒⇒ **惰性** ✓ ⇒⇒ 没有公式的文档不必付那份代价 ✓ ⇒⇒⇒④
+    ensureMathJax: () => loadMathJaxRuntime(),
     // **失败上报出端口** ✓（§6.1 拆分后新增 ✓）：引擎不认应用消息面 ⇒⇒
     // 结构化载荷经端口出 ✓、类别字符串由装配方收窄到词表 ✓（fire-and-forget ✓）。
     reportFailure: (input) => {

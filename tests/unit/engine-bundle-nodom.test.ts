@@ -88,6 +88,9 @@ installEnginePorts({
   selfOrigin: () => 'node://no-origin',
   // **node 宿主没有消息通道** ✓：端口契约要求在 ⇒⇒ 落 no-op（本测试不打导入被拒路径 ✓）。
   reportFailure: () => {},
+  // **node 宿主没有公式引擎运行时** ✓：本测试不排公式 ⇒⇒ 落 no-op ✓
+  // ⇒⇒ 但**端口在** ⇒⇒ 少一条就是装配缺失 ⇒⇒（能力×端口矩阵要能看见它 ✓ ⇒⇒⇒④）
+  ensureMathJax: async () => {},
   remoteFetch: () => {
     throw new Error('无 DOM 宿主不读远端');
   },

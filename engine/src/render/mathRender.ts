@@ -35,6 +35,9 @@ export async function prepareMath(
         signal,
         async ({signal: stepSignal}) => {
           if (typeof window === 'undefined') throw new Error('MathJax 浏览器宿主不可用');
+          // **先把运行时取来** ✓ ⇒⇒ 宿主惰性取 ⇒⇒ 没有公式的文档不必付那份代价 ✓ ⇒⇒
+          // ⇒⇒ 取的动作归宿主 ✓ ⇒⇒ 这里只问一句"好了没" ✓ ⇒⇒⇒④
+          await enginePorts().ensureMathJax();
           engine = await loadMathJaxAdapter(window.MathJax);
           if (stepSignal.aborted) throw new Error('MathJax 初始化已取消');
           engine.resetDocument();
