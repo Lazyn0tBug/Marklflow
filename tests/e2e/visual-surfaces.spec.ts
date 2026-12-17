@@ -67,13 +67,22 @@ async function renderExportDialog(page: Page, state: string): Promise<void> {
 /** **一个清单项 ⇒⇒ 一张图** ✓ ⇒⇒ 状态对了 ⇒⇒ 图渲出来 ⇒⇒ */
 async function renderSurface(page: Page, entry: SurfaceEntry, info: TestInfo): Promise<void> {
   await page.setViewportSize({width: entry.width, height: 1000});
+  const path = join('test-results', 'visual', `${entry.id}.png`);
+  mkdirSync(dirname(path), {recursive: true});
+  // **顶栏** ✓ ⇒⇒ 桌面自绘外框那一版只在桌面壳里 ⇒⇒ 网页端这一版就是"没漏进去"的证据 ✓ ⇒⇒
+  if (entry.surface === 'top-bar') {
+    await page.goto('/');
+    const bar = page.locator('[data-top-bar="true"]');
+    await expect(bar).toBeVisible();
+    await bar.screenshot({path});
+    await info.attach(entry.id, {path, contentType: 'image/png'});
+    return;
+  }
   if (entry.surface !== 'export-dialog')
     throw new Error(`不认识的面：${entry.surface} ⇒⇒ 清单里写了实现里没有 ⇒⇒`);
   await renderExportDialog(page, entry.state);
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
   await expect(dialog).toBeVisible();
-  const path = join('test-results', 'visual', `${entry.id}.png`);
-  mkdirSync(dirname(path), {recursive: true});
   await dialog.screenshot({path});
   // **附在测试输出上** ✓ ⇒⇒ CI 连同证据一起存档 ✓ ⇒⇒ 本地也能直接翻 ✓ ⇒⇒
   await info.attach(entry.id, {path, contentType: 'image/png'});

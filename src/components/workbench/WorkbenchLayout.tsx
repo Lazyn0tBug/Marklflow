@@ -29,6 +29,12 @@ export interface WorkbenchLayoutProps {
   readonly status: ReactNode;
   /** 对话框、弹窗、消息区，按原来的先后放。 */
   readonly overlays: ReactNode;
+  /**
+   * **四周画不画那条浅灰边框** ✓ ⇒⇒ 无边框的窗口"浮着" ⇒⇒ 加一条边就稳了 ✓ ⇒⇒
+   * ⇒⇒ 只有**应用自己画外框**时才有 ⇒⇒ 系统画外框的那边不重复画 ✓ ⇒⇒
+   * ⇒⇒ 画法是**浮在上层的一圈** ⇒⇒ 不占布局 ⇒⇒ 版面读数一个字不变 ✓ ⇒⇒
+   */
+  readonly frame: boolean;
 }
 
 export function WorkbenchLayout(props: WorkbenchLayoutProps) {
@@ -36,10 +42,24 @@ export function WorkbenchLayout(props: WorkbenchLayoutProps) {
   // `color-scheme` 让原生控件与消息模块的明暗跟着应用的开关走（设计 §5）。
   return (
     <div
-      className={`isolate h-screen w-screen flex flex-col overflow-hidden ${dark ? 'dark bg-neutral-950' : 'bg-neutral-100'}`}
+      className={`isolate h-screen w-screen flex flex-col overflow-hidden relative ${dark ? 'dark bg-neutral-950' : 'bg-neutral-100'}`}
       inert={props.inert || undefined}
       style={{colorScheme: dark ? 'dark' : 'light'}}
     >
+      {/*
+        **那条浅灰边框** ✓ ⇒⇒ 浮在上层的一圈 ⇒⇒ 不吃布局 ⇒⇒ 版面读数不变 ✓ ⇒⇒
+        ⇒⇒ `pointer-events-none` ⇒⇒ 它不挡任何点击 ✓ ⇒⇒ 顶栏右端那三个按钮照常可点 ✓ ⇒⇒
+        ⇒⇒ **带圆角** ✓ ⇒⇒ 窗体看着才是个"窗体" ✓ ⇒⇒ 与 Win11 那个圆角对得上 ✓ ⇒⇒
+        ⇒⇒ **两像素** ✓ ⇒⇒ 一像素那条在深色顶栏上几乎看不见 ⇒⇒ 圆角看不出来 ⇒⇒ 加粗才读得出 ✓ ⇒⇒
+        ⇒⇒ **顶边与底边要一样读得出** ✓ ⇒⇒ 顶边压在深色顶栏上 ⇒⇒ 对比更低 ⇒⇒ 颜色要够亮 ✓ ⇒⇒
+        ⇒⇒ **`no-print`** ✓ ⇒⇒ 应用自己按 Ctrl+P 时 ⇒⇒ 纸上不该有一圈窗框 ⇒⇒⇒④
+        */}
+      {props.frame ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-50 rounded-lg border-2 border-neutral-400/70 dark:border-neutral-300/50 no-print"
+        />
+      ) : null}
       {props.notices}
       {props.top}
       <div

@@ -44,6 +44,13 @@
       "width": 390,
       "state": "too-long",
       "note": "导出对话框：窄屏下文档超过五页"
+    },
+    {
+      "id": "top-bar-1280-default",
+      "surface": "top-bar",
+      "width": 1280,
+      "state": "default",
+      "note": "顶栏：网页端那一版 ⇒⇒ 没有窗口按钮、没有拖拽 ⇒⇒ 桌面自绘外框没有漏进网页端 ✓"
     }
   ]
 }

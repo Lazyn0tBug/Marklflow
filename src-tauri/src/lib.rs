@@ -1,6 +1,7 @@
 // **中性命令契约** ✓：命令枚举与稳定名称 ✓ ⇒ ⇒ 不依赖 files / logging ✓ ⇒⇒
 // ⇒ ⇒ 业务不再经由 logging 取得命令分类 ✓ ⇒⇒ 日志那边怎么拆都不影响这边 ✓。
 mod app_root;
+mod chrome;
 mod commands;
 mod config;
 mod files;
@@ -57,6 +58,14 @@ pub struct PlatformInfo {
     version: &'static str,
     window_label: String,
     webview_label: String,
+    /// **窗口外框的模式** ✓：这一台机器的外框是自绘 ✓、覆盖 ✓、还是原生 ✓ ⇒ ⇒
+    /// ⇒ ⇒ 页面按它决定画不画窗口按钮 ✓ ⇒ ⇒ 页面不复制平台规则 ✓ ⇒ ⇒
+    /// ⇒ ⇒ 答案只有一处 ⇒⇒ 就是 [`crate::chrome::mode`] ✓ ⇒ ⇒
+    window_chrome: &'static str,
+    /// **窗口用哪套样式** ✓：应用自己的角色色 ✓、还是 Windows 惯例 ✓ ⇒ ⇒
+    /// ⇒ ⇒ 这是**配置说了算** ✓ ⇒ ⇒ 页面只照着画 ✓ ⇒ ⇒
+    /// ⇒ ⇒ 答案只有一处 ⇒⇒ 就是 [`crate::config::WindowConfig::effective_style`] ✓ ⇒ ⇒
+    window_style: &'static str,
 }
 
 /// 平台信息兼作调用方身份回报：窗口与 webview 的 label 配对由原生注入取出。
@@ -70,6 +79,8 @@ fn get_platform_info(webview: tauri::Webview) -> PlatformInfo {
         version: env!("CARGO_PKG_VERSION"),
         window_label: identity.window_label.into_owned(),
         webview_label: identity.webview_label.into_owned(),
+        window_chrome: chrome::mode().name(),
+        window_style: config::config().window.effective_style(),
     }
 }
 
@@ -144,7 +155,7 @@ pub fn run() {
         ]);
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。
-    let builder = builder.setup(|_app| {
+    let builder = builder.setup(|app| {
         // **应用根是运行期的根** ✓：配置从这儿读 ✓，日志落在这儿 ✓，
         // 配置里的相对路径也按这儿解析 ✓ —— 一个根 ✓，不留第二个答案 ✓。
         // **发布构建 ⇒⇒ 应用自己所在的目录** ✓ ⇒⇒ Windows 上从开始菜单启动时
@@ -154,9 +165,17 @@ pub fn run() {
         config::set_config(loaded);
         let config = config::config();
         logging::init(&config.log, source, feature_name());
+        // **窗口外框** ✓：去掉系统画的标题栏 ⇒⇒ 顶栏自己就是标题栏 ⇒⇒
+        // ⇒⇒ 外框与应用一个颜色 ⇒⇒（`INV-CHROME-1` ✓ ⇒⇒ 《自绘窗口外框》§3 ✓）
+        // ⇒⇒ **失败不阻断启动** ✓ ⇒⇒ 窗口保留原生外框 ⇒⇒ 应用照常能干活 ✓ ⇒⇒
+        if let Some(window) = app.get_webview_window("main") {
+            if let Err(error) = chrome::apply(&window) {
+                tracing::warn!(target: "chrome", ?error, "窗口外框没能改成应用自己的样子");
+            }
+        }
         // 探针要用应用句柄 ✓；默认构建里没有探针 ✓，句柄也就没人要 ✓。
         #[cfg(feature = "pdf-probe")]
-        probe::run(_app.handle(), config, &root)?;
+        probe::run(app.handle(), config, &root)?;
         Ok(())
     });
     // 拖放进来的文件：与选择器同一套授权与身份 ✓（§5.4）。

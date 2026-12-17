@@ -31,6 +31,9 @@ import {
 } from '@marklflow/engine/model';
 
 import {SaveSplitButton} from './SaveSplitButton';
+import {WindowControls} from './WindowControls';
+import {useWindowChromeActions} from './useWindowChrome';
+import type {ChromeLayout} from '@/src/platform/tauri/windowChrome';
 
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
 
@@ -89,6 +92,12 @@ export interface TopBarProps {
   filePath?: string | undefined;
   /** 同步维度 ✓：标题旁的未同步标记 ✓（设计 §8.3 ✓）。 */
   syncStatus: SyncStatus;
+  /**
+   * **窗口外框的形状** ✓ ⇒⇒ 顶栏据此答三件事 ✓：是不是拖拽区 ✓、画不画窗口按钮 ✓、
+   * 左侧给不给系统红绿灯留位 ✓ ⇒⇒ 那三个答案是平台层算好的纯值 ✓ ⇒⇒
+   * ⇒⇒ 这里不自己探测平台 ✓ ⇒⇒（`chromeLayout` ✓ ⇒⇒ 《自绘窗口外框》§4 ✓）
+   */
+  chrome: ChromeLayout;
 }
 
 const WIDTH_OPTIONS: {label: string; value: number | 'full'; desc: string}[] = [
@@ -126,6 +135,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   fileName,
   filePath,
   syncStatus,
+  chrome,
 }) => {
   const [widthMenuOpen, setWidthMenuOpen] = useState(false);
   const settingsRef = useRef<HTMLDialogElement>(null);
@@ -155,8 +165,40 @@ export const TopBar: React.FC<TopBarProps> = ({
     else if (!widthMenuOpen && dialog?.open) dialog.close();
   }, [widthMenuOpen]);
 
+  /**
+   * **窗口那几件事** ✓ ⇒⇒ 拖拽与三个按钮共用一份 ✓ ⇒⇒（`useWindowChromeActions` ✓）
+   */
+  const windowActions = useWindowChromeActions(chrome.drag || chrome.buttons);
+
+  /**
+   * **按住顶栏 ⇒⇒ 拖窗口** ✓ ⇒⇒ 没有系统标题栏时，拖窗口就得靠顶栏 ✓ ⇒⇒
+   *
+   * **命中交互元素就放手** ✓ ⇒⇒ 顶栏里有一堆按钮 ⇒⇒ 拖拽不能把它们吃掉 ✓ ⇒⇒
+   * ⇒⇒ 按钮、链接、输入框上按下 ⇒⇒ 那是点它 ⇒⇒ 不是拖窗口 ✓ ⇒⇒
+   *
+   * **双击 ⇒⇒ 最大化 / 还原** ✓ ⇒⇒ 系统标题栏本来就这样 ⇒⇒ 肌肉记忆还在 ✓ ⇒⇒
+   */
+  const onHeaderMouseDown = (event: React.MouseEvent<HTMLElement>) => {
+    if (!chrome.drag || event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea, [role="button"]')) return;
+    if (!windowActions) return;
+    if (event.detail === 2) {
+      void windowActions.toggleMaximize();
+      return;
+    }
+    void windowActions.startDragging();
+  };
+
   return (
-    <header className="min-h-13 h-auto bg-neutral-900 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 md:px-4 text-neutral-100 select-none shrink-0 no-print z-40">
+    <header
+      onMouseDown={onHeaderMouseDown}
+      data-top-bar="true"
+      className={`min-h-13 h-auto bg-neutral-900 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${
+        // **覆盖式下红绿灯压在顶栏左上角** ✓ ⇒⇒ 左侧给它让出位置 ✓ ⇒⇒
+        chrome.reserveStart ? 'pl-20' : 'pl-3 md:pl-4'
+      } pr-3 md:pr-4 text-neutral-100 select-none shrink-0 no-print z-40`}
+    >
       {/* 左：侧栏侧边触发 + 品牌 & 当前文档 ✓ ⇒⇒ 按钮右置时这里放得下文档名 ✓。 */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <a href="/" className="flex items-center gap-2 group">
@@ -415,6 +457,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>导出</span>
         </button>
       </div>
+
+      {/* **窗口那三个按钮** ✓ ⇒⇒ 自绘外框时由页面给 ⇒⇒ 原生外框时不画 ⇒⇒。 */}
+      {chrome.buttons ? <WindowControls actions={windowActions} style={chrome.style} /> : null}
     </header>
   );
 };

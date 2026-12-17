@@ -158,6 +158,43 @@ impl Default for ResourceConfig {
     }
 }
 
+/// 外框样式：应用自己的 ✓（角色色 ＋ 浅灰边框 ✓）。
+pub const WINDOW_STYLE_APP: &str = "app";
+/// 外框样式：Windows 惯例 ✓（透明底 ✓、关闭键悬停变红 ✓、不画应用边框 ✓）。
+pub const WINDOW_STYLE_WINDOWS: &str = "windows";
+
+/// 窗口配置：外框长什么样 ✓。
+///
+/// **这一段只说"哪种样式"** ✓ ⇒⇒ 怎么画由页面那一侧决定 ✓ ⇒⇒
+/// ⇒⇒ 原生这侧不解释样式 ✓ —— 解释是一处职责 ✓（同 [`ExportConfig::effective_root`] 的口径 ✓）。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct WindowConfig {
+    /// 外框样式：`app` 或 `windows`；别的按 `app` 走 ✓。
+    pub style: String,
+}
+
+impl Default for WindowConfig {
+    fn default() -> Self {
+        Self {
+            style: WINDOW_STYLE_APP.to_owned(),
+        }
+    }
+}
+
+impl WindowConfig {
+    /// 有效的样式：**只认两个固定取值** ✓，别的按 `app` 走 ✓（默认 ✓）。
+    ///
+    /// **写错了不是回落** ✓ —— 回落是"平台没有这个能力却悄悄换一套" ✓；
+    /// 这里是把**写错的配置值**拉回默认 ✓（同 [`ExportConfig::effective_root`] ✓）。
+    pub fn effective_style(&self) -> &'static str {
+        match self.style.trim() {
+            WINDOW_STYLE_WINDOWS => WINDOW_STYLE_WINDOWS,
+            _ => WINDOW_STYLE_APP,
+        }
+    }
+}
+
 /// 整份配置。
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -170,6 +207,8 @@ pub struct Config {
     pub export: ExportConfig,
     /// 资源配置。
     pub resources: ResourceConfig,
+    /// 窗口配置。
+    pub window: WindowConfig,
 }
 
 impl Config {
@@ -400,6 +439,20 @@ mod tests {
         // 写错的值按默认走 ✓ —— 那是"配置写错了" ✓，不是"平台没有原生根" ✓。
         let typo = parse("[export]\nroot = \"nativ\"").expect("应解析成功");
         assert_eq!(typo.export.effective_root(), EXPORT_ROOT_WEB);
+    }
+
+    #[test]
+    fn the_window_style_is_the_app_one_unless_the_file_says_windows() {
+        // **缺省走应用自己的** ✓：角色色 ＋ 浅灰边框 ✓。
+        assert_eq!(
+            parse("").expect("应解析成功").window.effective_style(),
+            WINDOW_STYLE_APP
+        );
+        let windows = parse("[window]\nstyle = \"windows\"").expect("应解析成功");
+        assert_eq!(windows.window.effective_style(), WINDOW_STYLE_WINDOWS);
+        // 写错的值按默认走 ✓ —— 那是"配置写错了" ✓，不是"没有第三种样式" ✓。
+        let typo = parse("[window]\nstyle = \"windos\"").expect("应解析成功");
+        assert_eq!(typo.window.effective_style(), WINDOW_STYLE_APP);
     }
 
     #[test]

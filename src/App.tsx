@@ -58,6 +58,7 @@ import {
   writeSoftWrapPreference,
 } from '@/src/platform/web/editorPreferences';
 import {hereSource, markAppReady} from '@/src/platform/web/capture';
+import {useWindowChromeLayout} from './components/header/useWindowChrome';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 
 import {observePaneLayout} from '@/src/platform/web/layout/paneObservation';
@@ -308,6 +309,12 @@ export default function App() {
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
   /** 消息视觉页：点一个用例，消息出现在真实的右下区域里。 */
   const [messageGalleryOpen, setMessageGalleryOpen] = useState<boolean>(false);
+  /**
+   * **窗口外框的形状与样子** ✓ ⇒⇒ 原生侧那处判断 ＋ 配置说了算的那一套 ✓ ⇒⇒
+   * ⇒⇒ 顶栏据此画拖拽区与窗口按钮 ✓ ⇒⇒ 外壳据此画不画那条浅灰边框 ✓ ⇒⇒
+   * ⇒⇒ 这里只读不算 ✓ ⇒⇒ 算的那处在平台层 ✓ ⇒⇒（《自绘窗口外框》§4 ✓）
+   */
+  const windowChrome = useWindowChromeLayout();
   const demoMessages = useDemoMessages();
 
   /** 通知面的一条：不带类别的那种，那是成功或提示，失败走 `reportFailure`（那里带类别与诊断 id），不混。 */
@@ -1118,6 +1125,7 @@ export default function App() {
       fileName={currentContext?.file.displayName}
       filePath={currentContext?.file.displayPath}
       syncStatus={syncStatus}
+      chrome={windowChrome}
     />
   );
 
@@ -1363,6 +1371,7 @@ export default function App() {
     <WorkbenchLayout
       dark={isDark}
       inert={exportModalOpen}
+      frame={windowChrome.border}
       notices={
         <>
           {waitingNotice}

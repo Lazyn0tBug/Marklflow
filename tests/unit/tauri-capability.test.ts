@@ -5,7 +5,9 @@ import {join} from 'node:path';
 /**
  * 桌面包的能力清单 ✓。
  *
- * **它只放行事件监听那两条** ✓ ⇒⇒ 拖放监听器注册得上 ✓ ⇒⇒
+ * **它放行事件监听那两条** ✓ ⇒⇒ 拖放监听器注册得上 ✓ ⇒⇒
+ * **加上窗口控制那几条** ✓ ⇒⇒ 自绘标题栏要拖窗口、要最小化/最大化/关闭 ⇒⇒
+ * （`INV-CHROME-4` ✓ ⇒⇒ 《自绘窗口外框》§5 ✓）⇒⇒
  * 而**文件系统、对话框、远端都不放行** ✓ ⇒⇒ 页面自己碰不到那些 ✓ ⇒⇒
  * 桌面侧的对话框与文件读写**由原生侧做** ✓ ⇒⇒ 页面拿不到路径 ✓。
  *
@@ -26,10 +28,15 @@ const capability = (): Capability =>
   JSON.parse(readFileSync(join(repo, 'src-tauri/capabilities/default.json'), 'utf8')) as Capability;
 
 describe('桌面包的能力清单', () => {
-  it('放行的只有事件监听那两条', () => {
+  it('放行的是事件监听那两条加上窗口控制那几条', () => {
     expect(capability().permissions.sort()).toEqual([
       'core:event:allow-listen',
       'core:event:allow-unlisten',
+      'core:window:allow-close',
+      'core:window:allow-is-maximized',
+      'core:window:allow-minimize',
+      'core:window:allow-start-dragging',
+      'core:window:allow-toggle-maximize',
     ]);
   });
 

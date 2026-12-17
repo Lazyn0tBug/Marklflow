@@ -35,6 +35,9 @@ call_timeout_ms = 200
 [export]
 root = "web" # web（浏览器打印对话框）或 native（Windows 静默路径）
 
+[window]
+style = "app" # app（应用自己的角色色）或 windows（Windows 惯例）⇒⇒ 那条浅灰边框两种都有
+
 [probe]
 sample = "docs/acceptance/pdf-probe/frozen-sample.html"
 pdf_output = "docs/acceptance/pdf-probe/probe-pdf-output.pdf"
@@ -47,18 +50,19 @@ report_timeout_seconds = 600
 
 ## 4. 字段
 
-| 字段                               | 类型   | 默认                                             | 作用                                                                                                                               |
-| ---------------------------------- | ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `log.level`                        | 字符串 | 空或未知 → debug 与 release 均为 info            | 全局日志级别 ✓                                                                                                                     |
-| `log.stdout`                       | 布尔   | `false`                                          | 控制 Tauri 文件日志的 stdout 镜像，debug 与 release 均缺省关闭，文件不可用时同样遵循此值                                           |
-| `log.format`                       | 字符串 | `text`                                           | 记录形态 ✓：`json` 是机器验收用的形态 ✓                                                                                            |
-| `probe.sample`                     | 字符串 | `docs/acceptance/pdf-probe/frozen-sample.html`   | 受控样本的归档原件 ✓（相对路径按当前目录解析 ✓）                                                                                   |
-| `probe.pdf_output`                 | 字符串 | `docs/acceptance/pdf-probe/probe-pdf-output.pdf` | 静默 PDF 的输出目标 ✓                                                                                                              |
-| `export.root`                      | 字符串 | `web`                                            | 导出的根 ✓：`web`（浏览器打印对话框 ✓）或 `native`（Windows 的静默路径 ✓）。**平台没有静默 PDF 而选了它 ⇒ 不回落 ✓**，导出明说 ✓ ✓ |
-| `probe.product_print`              | 布尔   | `false`                                          | 探针页是否做一次产品形态的打印 ✓（会弹原生保存对话框 ✓）                                                                           |
-| `probe.page_ready_timeout_seconds` | 整数   | `60`                                             | 页面就绪的护栏 ✓（**护栏不是需求** ✓）                                                                                             |
-| `probe.report_timeout_seconds`     | 整数   | `600`                                            | 读报告的总数上限 ✓（探针请了人来选目标 ✓，得容得下人的时间 ✓）                                                                     |
-| `resources.native_facts`           | 布尔   | `true`                                           | 本地资源读取的第一次加工缺省走原生同遍事实 ✓；`false` ⇒ 只交字节 ⇒ 引擎按 web 计算路自算（两侧等价 ✓）                             |
+| 字段                               | 类型   | 默认                                             | 作用                                                                                                                                                                                                                 |
+| ---------------------------------- | ------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log.level`                        | 字符串 | 空或未知 → debug 与 release 均为 info            | 全局日志级别 ✓                                                                                                                                                                                                       |
+| `log.stdout`                       | 布尔   | `false`                                          | 控制 Tauri 文件日志的 stdout 镜像，debug 与 release 均缺省关闭，文件不可用时同样遵循此值                                                                                                                             |
+| `log.format`                       | 字符串 | `text`                                           | 记录形态 ✓：`json` 是机器验收用的形态 ✓                                                                                                                                                                              |
+| `probe.sample`                     | 字符串 | `docs/acceptance/pdf-probe/frozen-sample.html`   | 受控样本的归档原件 ✓（相对路径按当前目录解析 ✓）                                                                                                                                                                     |
+| `probe.pdf_output`                 | 字符串 | `docs/acceptance/pdf-probe/probe-pdf-output.pdf` | 静默 PDF 的输出目标 ✓                                                                                                                                                                                                |
+| `export.root`                      | 字符串 | `web`                                            | 导出的根 ✓：`web`（浏览器打印对话框 ✓）或 `native`（Windows 的静默路径 ✓）。**平台没有静默 PDF 而选了它 ⇒ 不回落 ✓**，导出明说 ✓ ✓                                                                                   |
+| `window.style`                     | 字符串 | `app`                                            | 桌面窗口外框用哪套**配色** ✓：`app`（应用自己的角色色 ✓）或 `windows`（Windows 惯例 ✓：透明底、关闭键悬停变红 ✓）。**那条浅灰边框两种都有** ✓ —— 它是窗体的一部分 ✓。写错的值按 `app` 走 ✓（《自绘窗口外框》§4.2 ✓） |
+| `probe.product_print`              | 布尔   | `false`                                          | 探针页是否做一次产品形态的打印 ✓（会弹原生保存对话框 ✓）                                                                                                                                                             |
+| `probe.page_ready_timeout_seconds` | 整数   | `60`                                             | 页面就绪的护栏 ✓（**护栏不是需求** ✓）                                                                                                                                                                               |
+| `probe.report_timeout_seconds`     | 整数   | `600`                                            | 读报告的总数上限 ✓（探针请了人来选目标 ✓，得容得下人的时间 ✓）                                                                                                                                                       |
+| `resources.native_facts`           | 布尔   | `true`                                           | 本地资源读取的第一次加工缺省走原生同遍事实 ✓；`false` ⇒ 只交字节 ⇒ 引擎按 web 计算路自算（两侧等价 ✓）                                                                                                               |
 
 **探针那一节是开发期夹具的形状** ✓，不进产品路径 ✓。
 
