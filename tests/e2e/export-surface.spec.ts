@@ -35,13 +35,16 @@ test.beforeEach(async ({page}) => {
 async function exportTarget(
   page: Page,
   target: string | RegExp,
-  options: {payload?: boolean; bundle?: boolean} = {},
+  options: {payload?: boolean; bundle?: boolean; imageScope?: 'whole' | 'pages'} = {},
 ) {
   await page.goto('/');
   await page.locator('textarea').fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: target}).check();
+  // **图目标合并后**（2026-12-17 ✓）⇒⇒ 范围是目标下的第二级选项 ✓。
+  if (options.imageScope)
+    await page.locator(`input[name="export-image-scope"][value="${options.imageScope}"]`).check();
   if (options.payload === false) {
     const payload = page.getByLabel('带源载荷', {exact: false});
     if (await payload.isChecked()) await payload.setChecked(false);
@@ -127,7 +130,7 @@ test('the Word export keeps the rich document and degrades the formula into an i
 });
 
 test('the whole-image export keeps the rich document on one sheet', async ({page}, info) => {
-  const download = await exportTarget(page, '导出图（整篇一张）');
+  const download = await exportTarget(page, '导出图', {imageScope: 'whole'});
   const file = info.outputPath('rich.png');
   await download.saveAs(file);
   const bytes = await readFile(file);
@@ -140,7 +143,7 @@ test('the whole-image export keeps the rich document on one sheet', async ({page
 });
 
 test('the paged-image export packs the rich document in page order', async ({page}, info) => {
-  const download = await exportTarget(page, '导出分页图（每页一张）');
+  const download = await exportTarget(page, '导出图', {imageScope: 'pages'});
   const file = info.outputPath('rich-pages.zip');
   await download.saveAs(file);
   const bytes = await readFile(file);
@@ -165,7 +168,8 @@ test('the AVIF export either yields real AVIF bytes or says plainly that it cann
   await page.locator('textarea').fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('radio', {name: '导出图（整篇一张）'}).check();
+  await page.getByRole('radio', {name: '导出图', exact: true}).check();
+  await page.locator('input[name="export-image-scope"][value="whole"]').check();
   await page.getByRole('radio', {name: /AVIF/}).check();
   // **两条路竞速** ⇒⇒ 编出来了 ⇒⇒ 有下载 ✓；编不出 ⇒⇒ 有那句提示 ✓ ⇒⇒⇒④
   // ⇒⇒⇒④ ⇒⇒ 不用等满下载超时 ⇒⇒ 用例不白等 ✓ ⇒⇒⇒④

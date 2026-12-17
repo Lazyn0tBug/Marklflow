@@ -5,7 +5,7 @@ import {ToggleGroup, ToggleGroupItem} from '../controls/toggle-group';
 import type {ExportTarget} from '../../application/exports/exportFile';
 
 /**
- * **导出目标的那一排** ✓ ⇒⇒ **横着** ✓ ⇒⇒ 六个目标 ⇒⇒ 一行放不下 ⇒⇒ **它是一条能滚的轨** ✓ ⇒⇒
+ * **导出目标的那一排** ✓ ⇒⇒ **横着** ✓ ⇒⇒ 目标多 ⇒⇒ 一行放不下 ⇒⇒ **它是一条能滚的轨** ✓ ⇒⇒
  *
  * **模型**：目标卡（图标 ✓ + 短名 ✓ + 选中点 ✓）⇒⇒ 一条轨（横向滚动 ✓ + 滚动吸附 ✓）⇒⇒ 两端的箭头 ✓ ⇒⇒
  * **关系**：轨上选中的那张 ⇒⇒ **下面那张详情卡**讲的就是它 ✓ ⇒⇒
@@ -13,9 +13,15 @@ import type {ExportTarget} from '../../application/exports/exportFile';
  * **边界**：**不决定选谁** ✓ ⇒⇒ 它把选择**报上去** ✓ ⇒⇒ 选中谁由上层说了算 ✓ ⇒⇒
  */
 
+/**
+ * **轨上的卡键** ✓（2026-12-17 合并 ✓）：导出图与导出分页图并成一张卡 ⇒⇒ 卡键比目标多一个
+ * `'image'` ⇒⇒ 上层把卡键翻成真正的目标（整篇一张 / 每页一张在详情卡里选 ✓）。
+ */
+export type TargetCardId = ExportTarget | 'image';
+
 /** 轨上的一个目标 ✓ ⇒⇒ 短名在卡上 ✓ ⇒⇒ 全名在下面那张卡里 ✓ ⇒⇒ */
 export interface ExportTargetChoice {
-  id: ExportTarget;
+  id: TargetCardId;
   /** 卡上的短名 ✓ ⇒⇒ **卡上只有它** ✓ ⇒⇒ */
   short: string;
   /** 全名 ✓ ⇒⇒ 它是这张卡的无障碍名 ✓ ⇒⇒ */
@@ -39,8 +45,8 @@ function railCards(rail: HTMLElement): HTMLElement[] {
 
 export function ExportTargetStrip(props: {
   choices: readonly ExportTargetChoice[];
-  value: ExportTarget;
-  onChange: (value: ExportTarget) => void;
+  value: TargetCardId;
+  onChange: (value: TargetCardId) => void;
 }): React.ReactElement {
   const railRef = useRef<HTMLDivElement>(null);
   /** **一次滚过一张卡** ✓ ⇒⇒ 方向键与箭头说的是同一件事 ✓ ⇒⇒ */
@@ -124,7 +130,7 @@ export function ExportTargetStrip(props: {
           value={props.value}
           onValueChange={(next) => {
             // **点已选中的那张** ⇒⇒ 那是"取消选择" ⇒⇒ **单选组不许没有选中项** ⇒⇒
-            if (next) props.onChange(next as ExportTarget);
+            if (next) props.onChange(next as TargetCardId);
           }}
           aria-label="导出目标格式"
         >

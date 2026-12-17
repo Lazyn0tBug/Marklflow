@@ -22,14 +22,14 @@ import {openPageCall} from '@/src/platform/callSpan';
  * **模型：导出对话框** ✓ ⇒⇒
  *
  * **实体**：目标（那一组单选 ✓）⇒⇒ 说明（选中那个的 ✓）⇒⇒ 选项（选中那个自己的 ✓）⇒⇒ 产物 ✓ ⇒⇒
- * **关系**：目标 + 选项 ⇒⇒ **一处**映射出产物 ✓ ⇒⇒ 六个目标 ⇒⇒ 十支产物 ✓ ⇒⇒
- * **不变量**：**一次只显示一套说明与选项** ✓；**每个目标各记各的**选项状态 ✓；两个图片目标**各记各的**格式 ✓（`INV-IMG-8` ✓）⇒⇒
+ * **关系**：目标 + 选项 ⇒⇒ **一处**映射出产物 ✓ ⇒⇒ 五张卡 ⇒⇒ 十支产物 ✓（导出图一张卡两个范围 ✓，2026-12-17 合并 ✓）⇒⇒
+ * **不变量**：**一次只显示一套说明与选项** ✓；**每个目标各记各的**选项状态 ✓；导出图**一份格式选择管两个范围** ✓（`INV-IMG-8` 2026-12-17 修订 ✓）⇒⇒
  * **边界**：不生成字节 ✓ ⇒⇒ 不保存 ✓ ⇒⇒
  * **出处**：设计 §4.5.4 ✓ ⇒⇒
  */
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {X, Download, FileCode, FileText, FileType, Globe, Image, Images} from 'lucide-react';
+import {X, Download, FileCode, FileText, FileType, Globe, Image} from 'lucide-react';
 import {Button} from '../controls/Button';
 import {Input} from '../controls/Input';
 import {DialogShell} from '../controls/Dialog';
@@ -92,6 +92,50 @@ function ImageCodecChoice(props: {
 }
 
 /**
+ * **导出图的范围** ✓（2026-12-17 合并 ✓）：整篇一张 / 每页一张是**同一产物族的变体** ⇒⇒
+ * 与图片格式（PNG / AVIF ✓）同级的**第二级选项** ⇒⇒ 不再是轨上两张卡 ✓。
+ *
+ * **超限灰的是选项、不是整张卡** ✓：整篇一张限 5 页（`INV-IMG-2` ✓）⇒⇒ 理由写在选项旁 ⇒⇒
+ * 可用的替代（每页一张 ✓）就在隔壁一眼可见 ⇒⇒ 不再有"整卡变灰像坏了"的读法（2026-12-17 实单 ✓）。
+ */
+function ImageScopeChoice(props: {
+  scope: ImageScope;
+  wholeDisabled: boolean;
+  /** **整篇一张选不了的理由** ✓ ⇒⇒ 上层算好的那一句（含本文页数 ✓）。 */
+  wholeReason?: string | undefined;
+  disabled?: boolean;
+  onChange: (value: ImageScope) => void;
+}) {
+  const options: readonly {value: ImageScope; label: string}[] = [
+    {value: 'whole', label: '整篇一张'},
+    {value: 'pages', label: '每页一张（ZIP）'},
+  ];
+  return (
+    <div className="space-y-1">
+      <div role="radiogroup" aria-label="导出图 的范围" className="flex items-center gap-3">
+        <span className="text-[0.6875rem] text-neutral-500 shrink-0">范围</span>
+        {options.map((option) => (
+          <label key={option.value} className="flex items-center gap-1.5 text-xs text-neutral-400">
+            <input
+              type="radio"
+              name="export-image-scope"
+              value={option.value}
+              checked={props.scope === option.value}
+              disabled={props.disabled || (option.value === 'whole' && props.wholeDisabled)}
+              onChange={() => props.onChange(option.value)}
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+      {props.wholeDisabled && props.wholeReason ? (
+        <p className="text-[0.625rem] text-amber-300/90">{props.wholeReason}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * **一组降级项的指纹** ⇒⇒ 预告的那一组与导出时那一组是不是同一组 ⇒⇒ 靠它判 ⇒⇒⇒④
  * ⇒⇒ 同一组 ⇒⇒ 选格式时给的同意就还作数 ⇒⇒ 不再问第二次 ⇒⇒⇒④
  * ⇒⇒ 不是同一组（文档在这之间变了）⇒⇒ 照旧问 ⇒⇒ 同意不跨到另一组上 ⇒⇒⇒④
@@ -109,6 +153,7 @@ import {
   resolveFormat,
   type ExportTarget,
   type ImageCodec,
+  type ImageScope,
 } from '../../application/exports/exportFile';
 
 export const ExportModal: React.FC<ExportModalProps> = ({
@@ -142,7 +187,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     onClose();
   };
   // **目标是一组** ✓ ⇒⇒ 组内的差别由**该组自己的开关**决定 ✓ ⇒⇒
-  // 六个目标收成**一组单选** ✓ ⇒⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
+  // 五张卡收成**一组单选** ✓ ⇒⇒ 导出页不会随新产物一路变长 ✓ ⇒⇒
   const [target, setTarget] = useState<ExportTarget>('html');
   // **HTML 组的开关** ✓：带源载荷 ⇒⇒ 可再编辑、可恢复原始 Markdown ✓ ⇒⇒
   // 默认**带上** ✓ ⇒⇒ 与合并前的默认（可编辑 HTML ✓）一致 ✓ ⇒⇒ 行为不变 ✓ ⇒⇒
@@ -150,14 +195,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // **Markdown 组的开关** ✓：连资源一起打包 ⇒⇒ .zip ✓ ⇒⇒
   const [includeAssets, setIncludeAssets] = useState(false);
   // **图片的编码格式** ✓ ⇒⇒ 二选一 ⇒⇒ PNG / AVIF ✓ ⇒⇒
-  // **两个目标各记各的** ⇒⇒ 互不影响 ⇒⇒ 默认都是 PNG ⇒⇒（`INV-IMG-8` ✓）⇒⇒
-  const [imageCodecWhole, setImageCodecWhole] = useState<ImageCodec>('png');
-  const [imageCodecPages, setImageCodecPages] = useState<ImageCodec>('png');
-  // **这份文档有几页** ✓ ⇒⇒ 超五页时**提前禁用**那个目标 ✓ ⇒⇒
+  // **一份选择管整个图目标** ✓（2026-12-17 合并修订 `INV-IMG-8` ✓）：整篇一张与每页一张
+  // 并成一张卡后，格式不再各记各的 ⇒⇒ 选了 PNG 就两种范围都是 PNG ✓（符合直觉 ✓）。
+  const [imageCodec, setImageCodec] = useState<ImageCodec>('png');
+  // **导出图的范围** ✓（2026-12-17 合并 ✓）：整篇一张 / 每页一张 ⇒⇒ 目标下的第二级选项 ✓。
+  // 默认**每页一张** ⇒⇒ 恒可用（整篇一张限 5 页 ✓）⇒⇒ 不做"页数变了自动切"的动态戏法 ✓。
+  const [imageScope, setImageScope] = useState<ImageScope>('pages');
+  // **这份文档有几页** ✓ ⇒⇒ 超五页时**提前禁用**“整篇一张”那个范围选项 ✓（2026-12-17 合并后 ⇒⇒ 不再禁整卡 ✓）⇒⇒
   const [pageCount, setPageCount] = useState<number | undefined>(undefined);
   const wholeTooLong = pageCount !== undefined && pageCount > IMAGE_WHOLE_PAGE_LIMIT;
   /**
-   * **整篇一张为什么用不了** ⇒⇒ 一句话 ⇒⇒ 两处用：那张被禁用的卡的描述 ✓ ⇒⇒ 分页图的详情卡 ✓ ⇒⇒⇒④
+   * **整篇一张为什么用不了** ⇒⇒ 一句话 ⇒⇒ 用在范围选项旁（2026-12-17 合并后唯一一处 ✓）⇒⇒⇒④
    * ⇒⇒ **不再挂在轨外面** ⇒⇒ 那里与选中的是哪个目标无关 ⇒⇒ 选 PDF/Word 时也挂着 ⇒⇒⇒④
    * ⇒⇒ 设计 §4.5.4「一次只显示所选那一个的说明与选项」⇒⇒⇒④
    * ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒⇒④
@@ -167,11 +215,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     : undefined;
   // **具体产物由目标与开关推出** ✓ ⇒⇒ 映射只有一处 ✓（exportFile.resolveFormat ✓）⇒⇒
   // **格式取当前那个目标的** ⇒⇒ 各目标各的 ⇒⇒
+  /**
+   * **轨上的卡键与图范围** ✓（2026-12-17 合并 ✓）：图两目标并成一张卡 ⇒⇒ `target` 仍是真正的
+   * 目标（`image-whole` / `image-pages` ✓，格式链不动 ✓）⇒⇒ 卡键由它派生、范围由选项状态派生 ⇒⇒
+   * **整篇一张超限时**：灰的是选项（理由在旁 ✓）⇒⇒ 生效范围落到每页一张 ⇒⇒ 选中目标跟着落 ✓。
+   */
+  const card = target === 'image-whole' || target === 'image-pages' ? 'image' : target;
+  const scope: ImageScope = imageScope === 'whole' && wholeTooLong ? 'pages' : imageScope;
+  // **文档长过了限、而整篇一张还选着** ⇒⇒ 落到每页一张：选项已灰 ⇒⇒ 选中项不能停在灰的上面 ✓。
+  useEffect(() => {
+    if (wholeTooLong && imageScope === 'whole') {
+      setImageScope('pages');
+      setTarget('image-pages');
+    }
+  }, [wholeTooLong, imageScope]);
   const selectedFormat = resolveFormat({
     target,
     includeSourcePayload,
     includeAssets,
-    imageCodec: target === 'image-pages' ? imageCodecPages : imageCodecWhole,
+    imageCodec,
   });
   const [allowRemoteAssets, setAllowRemoteAssets] = useState(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -191,28 +253,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       },
       {id: 'docx', short: 'Word 文档', full: 'Word 原生文档 (.docx)', icon: FileType},
       {id: 'markdown', short: 'Markdown 源', full: 'Markdown 源', icon: FileCode},
-      {
-        id: 'image-whole',
-        short: '导出图',
-        full: '导出图（整篇一张）',
-        icon: Image,
-        disabled: wholeTooLong,
-        ...(wholeLimitNote ? {disabledReason: wholeLimitNote} : {}),
-      },
-      {
-        id: 'image-pages',
-        short: '导出分页图',
-        full: '导出分页图（每页一张）',
-        icon: Images,
-      },
+      // **导出图一张卡** ✓（2026-12-17 合并 ✓）：整篇一张 / 每页一张是它的两个范围选项 ✓；
+      // 超限时灰的是"整篇一张"那个选项（理由在选项旁 ✓），不再是整张卡 ⇒⇒ 卡恒可选 ✓。
+      {id: 'image', short: '导出图', full: '导出图', icon: Image},
     ],
-    [doc.theme.paperSize, wholeTooLong, wholeLimitNote],
+    [doc.theme.paperSize],
   );
-  /** **眼下选中的那个** ✓ ⇒⇒ 下面那张详情卡讲的是它 ✓ ⇒⇒ */
+  /** **眼下选中的那张卡** ✓ ⇒⇒ 下面那张详情卡讲的是它 ✓ ⇒⇒（图目标按卡键找 ✓）。 */
   const selectedChoice = useMemo(
-    () => targetChoices.find((choice) => choice.id === target) ?? targetChoices[0]!,
-    [targetChoices, target],
+    () => targetChoices.find((choice) => choice.id === card) ?? targetChoices[0]!,
+    [targetChoices, card],
   );
+  /** **详情卡的全名** ✓ ⇒⇒ 图目标的全名带上范围（那张卡自己的展开说的是眼下选的范围 ✓）。 */
+  const selectedFull =
+    card === 'image'
+      ? scope === 'whole'
+        ? '导出图（整篇一张）'
+        : '导出图（每页一张）'
+      : selectedChoice.full;
   /**
    * **每个目标的说明** ✓ ⇒⇒ **按目标查** ⇒⇒ 不是一条链子 ✓ ⇒⇒
    * ⇒⇒ 加一个目标 ⇒⇒ 这里加一条 ✓ ⇒⇒
@@ -241,6 +299,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   /**
    * **每个目标自己的选项** ✓ ⇒⇒ **按目标查** ✓ ⇒⇒ 没有选项的目标**没有这一项** ✓ ⇒⇒
    */
+  /**
+   * **导出图的选项** ✓（2026-12-17 合并 ✓）：范围（整篇一张 / 每页一张 ✓）与图片格式
+   * (PNG / AVIF ✓）两个二级选项 ⇒⇒ 两个图目标共用这一块（详情卡按目标索引到同一份 ✓）。
+   */
+  const imageOptions = (
+    <div className="space-y-2">
+      <ImageScopeChoice
+        scope={scope}
+        wholeDisabled={wholeTooLong}
+        wholeReason={wholeLimitNote}
+        disabled={isExporting}
+        onChange={(value) => {
+          setImageScope(value);
+          setTarget(value === 'whole' ? 'image-whole' : 'image-pages');
+        }}
+      />
+      <ImageCodecChoice
+        codec={imageCodec}
+        name="export-image-codec"
+        groupLabel="导出图 的图片格式"
+        disabled={isExporting}
+        onChange={setImageCodec}
+      />
+    </div>
+  );
   const targetOptions: Record<ExportTarget, React.ReactNode> = {
     html: (
       <label className="flex items-center gap-2 text-xs text-neutral-400">
@@ -266,24 +349,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         <span>连图片与资源一起打包（.zip）</span>
       </label>
     ),
-    'image-whole': (
-      <ImageCodecChoice
-        codec={imageCodecWhole}
-        name="export-image-codec-whole"
-        groupLabel="导出图 的图片格式"
-        disabled={isExporting || wholeTooLong}
-        onChange={setImageCodecWhole}
-      />
-    ),
-    'image-pages': (
-      <ImageCodecChoice
-        codec={imageCodecPages}
-        name="export-image-codec-pages"
-        groupLabel="导出分页图 的图片格式"
-        disabled={isExporting}
-        onChange={setImageCodecPages}
-      />
-    ),
+    'image-whole': imageOptions,
+    'image-pages': imageOptions,
   };
   const [fileName, setFileName] = useState<string>(
     () => documentTitle(doc.markdown, doc.meta.title) || 'MarkFlow-Document',
@@ -619,8 +686,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               ...choice,
               disabled: isExporting || choice.disabled === true,
             }))}
-            value={target}
-            onChange={setTarget}
+            value={card}
+            onChange={(next) => {
+              // **图卡键翻成真正的目标** ✓：范围照当前选项（默认每页一张 ✓）⇒⇒ 其余卡键即目标 ✓。
+              setTarget(
+                next === 'image' ? (scope === 'whole' ? 'image-whole' : 'image-pages') : next,
+              );
+            }}
           />
           {/* **说明与选项** ✓ ⇒⇒ 那是**刚选中的那一个的展开** ✓ ⇒⇒
                 ⇒⇒ **全名、说明、选项都在这张卡里** ✓ ⇒⇒ 轨上只有短名 ✓ ⇒⇒
@@ -631,7 +703,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           >
             <CardHeader>
               <CardTitle className="text-[0.9375rem] font-semibold text-neutral-100">
-                {selectedChoice.full}
+                {selectedFull}
               </CardTitle>
               <CardDescription className="text-[0.8125rem] leading-relaxed text-neutral-400">
                 {targetDescription[target]}
@@ -698,9 +770,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               )}
               {/* **整篇一张用不了的理由** ⇒⇒ 只在分页图这里说 ⇒⇒ 那是它让人改用的目标 ⇒⇒⇒④
                     ⇒⇒ 被禁用的那张卡自己也带着这句（无障碍描述）⇒⇒⇒④ */}
-              {target === 'image-pages' && wholeLimitNote ? (
-                <p className="text-[0.625rem] text-amber-300/90">{wholeLimitNote}</p>
-              ) : null}
+              {/* **整篇一张用不了的理由** ✓（2026-12-17 合并后 ⇒⇒）：由范围选项自带
+                    （`ImageScopeChoice` 里那行 ✓）⇒⇒ 不再单摆一块 ⇒⇒ 理由跟着选项走 ✓。 */}
             </CardContent>
           </Card>
         </div>

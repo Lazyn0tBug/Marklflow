@@ -225,7 +225,12 @@ function formulaHost(id: string, tex: string, line: string): string {
 }
 const oneFormula = formulaHost('math-0', '\\sum_{i=1}^{n} i', '1');
 const twoFormulas = oneFormula + formulaHost('math-1', '\\prod_{i=1}^{n} i', '2');
-async function openOn(doc: ReturnType<typeof createNewDocument>, target: string) {
+async function openOn(
+  doc: ReturnType<typeof createNewDocument>,
+  target: string,
+  /** **导出图的范围** ✓（2026-12-17 合并 ✓）：选了图卡后第二步选整篇一张 / 每页一张。 */
+  imageScope?: 'whole' | 'pages',
+) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const host = document.createElement('div');
   document.body.append(host);
@@ -254,6 +259,15 @@ async function openOn(doc: ReturnType<typeof createNewDocument>, target: string)
   await act(async () => {
     radio(target).click();
   });
+  if (imageScope) {
+    await act(async () => {
+      document.body
+        .querySelector<HTMLInputElement>(
+          `#export-overlay input[name="export-image-scope"][value="${imageScope}"]`,
+        )!
+        .click();
+    });
+  }
   const close = async () => {
     await act(async () => root.unmount());
     host.remove();
@@ -332,7 +346,7 @@ it('reports an image encode failure with its own machine code', async () => {
   const stop = noticeStore.subscribe(() => {
     for (const notice of noticeStore.list()) seen.push(notice.category);
   });
-  const view = await openOn(doc, '导出图（整篇一张）');
+  const view = await openOn(doc, '导出图', 'whole');
   try {
     await act(async () => {
       view.button('立即导出并保存')!.click();
@@ -362,7 +376,7 @@ it('reports an image capture failure with its own machine code', async () => {
   const stop = noticeStore.subscribe(() => {
     for (const notice of noticeStore.list()) seen.push(notice.category);
   });
-  const view = await openOn(doc, '导出图（整篇一张）');
+  const view = await openOn(doc, '导出图', 'whole');
   try {
     await act(async () => {
       view.button('立即导出并保存')!.click();

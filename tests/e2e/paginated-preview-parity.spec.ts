@@ -36,8 +36,11 @@ test('INV-PAGE-5 the previewed page and the exported image are the same sheet of
     'ready',
     {timeout: 60000},
   );
-  const previewed = await page.locator('.pagedjs_page').first().boundingBox();
-  expect(previewed, '预览里没有页').not.toBeNull();
+  // **量布局不量视觉** ✓：显示级适宽（§7.2）把页缩进视口 ⇒⇒ boundingBox 量到的是缩后的 ⇒⇒ 纸还是 offsetWidth/Height 那张 ✓。
+  const previewed = await page
+    .locator('.pagedjs_page')
+    .first()
+    .evaluate((el: HTMLElement) => ({width: el.offsetWidth, height: el.offsetHeight}));
   // **契约 `INV-PAGE-2`** ⇒⇒ 每一页的纸张尺寸 == 文档设定的那张纸 ⇒⇒⇒④
   expect(previewed!.width).toBeGreaterThan(700);
   expect(previewed!.width).toBeLessThan(900);
@@ -46,7 +49,8 @@ test('INV-PAGE-5 the previewed page and the exported image are the same sheet of
 
   // **导出图那一侧** ⇒⇒ 截出来的那张 PNG 的宽高 ⇒⇒⇒④
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('radio', {name: '导出图（整篇一张）'}).check();
+  await page.getByRole('radio', {name: '导出图', exact: true}).check();
+  await page.locator('input[name="export-image-scope"][value="whole"]').check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const file = info.outputPath('parity.png');

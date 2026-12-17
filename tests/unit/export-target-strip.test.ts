@@ -5,7 +5,7 @@ import {ExportModal} from '../../src/components/export/ExportModal';
 import {ResourceSet, createNewDocument} from '@marklflow/engine';
 
 /**
- * **导出目标的那一排** ✓ ⇒⇒ **它是横着的** ✓ ⇒⇒ 六个目标 ⇒⇒ 一次只选中一个 ✓ ⇒⇒
+ * **导出目标的那一排** ✓ ⇒⇒ **它是横着的** ✓ ⇒⇒ 五个目标（2026-12-17 图片两卡合并 ✓）⇒⇒ 一次只选中一个 ✓ ⇒⇒
  *
  * **这里盯住的是契约** ✓ ⇒⇒ 角色（radiogroup / radio ✓）⇒⇒ 选中态（aria-checked ✓）
  * ⇒⇒ 无障碍名（**全名** ✓ ⇒⇒ 端到端那批用例就是按它找控件的 ✓）
@@ -51,13 +51,13 @@ function targetCards(): HTMLElement[] {
   return [...targetGroup().querySelectorAll<HTMLElement>('[role="radio"]')];
 }
 
-it('导出目标是**一组单选** ✓ ⇒⇒ 六个目标 ⇒⇒ 只有一个被选中 ⇒⇒', async () => {
+it('导出目标是**一组单选** ✓ ⇒⇒ 五个目标 ⇒⇒ 只有一个被选中 ⇒⇒', async () => {
   const close = await openDialog();
   try {
     const group = targetGroup();
     expect(group.getAttribute('aria-label')).toBe('导出目标格式');
     const cards = targetCards();
-    expect(cards.length).toBe(6);
+    expect(cards.length).toBe(5);
     expect(cards.filter((card) => card.getAttribute('aria-checked') === 'true').length).toBe(1);
     // **点另一张 ⇒⇒ 选中的就换过去** ✓ ⇒⇒ 旧的取消 ✓ ⇒⇒ 新的选中 ✓ ⇒⇒
     const word = cards.find((card) => card.getAttribute('aria-label')?.includes('Word 原生文档'))!;

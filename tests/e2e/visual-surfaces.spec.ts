@@ -28,9 +28,9 @@ const contract = JSON.parse(
   ),
 ) as {surfaces: SurfaceEntry[]};
 
-/** 短文档 ⇒⇒ 一两页 ✓ ⇒⇒ 导出图那个目标**可选** ✓ ⇒⇒ */
+/** 短文档 ⇒⇒ 一两页 ✓ ⇒⇒ "整篇一张"那个范围选项**可选** ✓ ⇒⇒ */
 const shortSource = '# 卡片布局\n\n正文一段。\n\n'.repeat(3);
-/** 长文档 ⇒⇒ 超过五页 ✓ ⇒⇒ 导出图那个目标**被禁** ✓ ⇒⇒ */
+/** 长文档 ⇒⇒ 超过五页 ⇒⇒ "整篇一张"那个范围选项**被禁**（理由在选项旁 ✓）⇒⇒ */
 const longSource = '# LONG\n\n' + '这一段足够长，长到一页放不下，于是会有很多页。\n\n'.repeat(400);
 
 /**
@@ -45,12 +45,22 @@ async function renderExportDialog(page: Page, state: string): Promise<void> {
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
   await expect(dialog).toBeVisible();
-  const wholeImage = page.getByRole('radio', {name: '导出图（整篇一张）'});
-  // **那个目标该不该被禁** ⇒⇒ 是这一档的**判据** ⇒⇒ 不用等固定时长 ✓ ⇒⇒
-  if (state === 'too-long') await expect(wholeImage).toBeDisabled({timeout: 90000});
-  else await expect(wholeImage).toBeEnabled({timeout: 90000});
-  if (state === 'target:image-pages')
-    await page.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
+  // **2026-12-17 合并** ✓ ⇒⇒ 图目标一张卡（恒可选 ✓）⇒⇒ 范围选项在详情卡里 ⇒⇒ 选中卡才看得见 ✓。
+  if (state === 'target:image-pages' || state === 'too-long')
+    await dialog.getByRole('radio', {name: '导出图', exact: true}).check();
+  if (state !== 'default') {
+    const whole = page.locator('input[name="export-image-scope"][value="whole"]');
+    const pages = page.locator('input[name="export-image-scope"][value="pages"]');
+    // **"整篇一张"那个选项该不该被禁** ⇒⇒ 是这一档的**判据** ⇒⇒ 不用等固定时长 ✓ ⇒⇒
+    if (state === 'too-long') {
+      await expect(whole).toBeDisabled({timeout: 90000});
+      // **默认落在恒可用的每页一张** ✓ ⇒⇒ 替代在灰选项隔壁 ✓。
+      await expect(pages).toBeChecked();
+    } else {
+      await expect(whole).toBeEnabled({timeout: 90000});
+      await expect(pages).toBeChecked();
+    }
+  }
   await expect(dialog).toBeVisible();
 }
 

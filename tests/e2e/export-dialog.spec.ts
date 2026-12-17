@@ -60,12 +60,14 @@ for (const width of [1280, 390])
           return Math.abs(cardBox!.x + cardBox!.width / 2 - (railBox!.x + railBox!.width / 2));
         })
         .toBeLessThanOrEqual(3);
-      // **末尾那张居中不了** ⇒⇒ **它得显示完全** ✓ ⇒⇒
-      await dialog.getByRole('radio', {name: /^导出分页图/}).check();
+      // **末尾那张居中不了** ⇒⇒ **它得显示完全** ✓ ⇒⇒（合并后末尾是导出图那张卡 ✓）
+      await dialog.getByRole('radio', {name: '导出图', exact: true}).check();
       await expect
         .poll(async () => {
           const railBox = await rail.boundingBox();
-          const cardBox = await dialog.getByRole('radio', {name: /^导出分页图/}).boundingBox();
+          const cardBox = await dialog
+            .getByRole('radio', {name: '导出图', exact: true})
+            .boundingBox();
           return (
             cardBox!.x >= railBox!.x - 1 &&
             cardBox!.x + cardBox!.width <= railBox!.x + railBox!.width + 1

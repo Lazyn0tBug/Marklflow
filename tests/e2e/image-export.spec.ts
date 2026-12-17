@@ -10,10 +10,12 @@ import corpus from '../fixtures/export-source/image-corpus.json' with {type: 'js
  * ⇒⇒ 而不是一个"生成成功"的提示 ✓ ⇒⇒
  */
 
-/** 打开导出对话框 ⇒⇒ 选中那个目标 ⇒⇒ 导出 ⇒⇒ 交回那次下载 ✓。 */
-async function exportWith(page: Page, target: string) {
+/** 打开导出对话框 ⇒⇒ 选中那个目标（图目标再选范围 ✓，2026-12-17 合并 ✓）⇒⇒ 导出 ⇒⇒ 交回那次下载 ✓。 */
+async function exportWith(page: Page, target: string, imageScope?: 'whole' | 'pages') {
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: target}).check();
+  if (imageScope)
+    await page.locator(`input[name="export-image-scope"][value="${imageScope}"]`).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   return download;
@@ -124,7 +126,7 @@ test('INV-ART-PNG-1 exports the whole document as one PNG through the common wor
   await page.goto('/');
   await page.locator('textarea').fill('# IMAGE_SOURCE\n\n' + '中文正文。\n\n'.repeat(60));
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  const download = await exportWith(page, '导出图（整篇一张）');
+  const download = await exportWith(page, '导出图', 'whole');
   const path = info.outputPath('whole.png');
   await (await download).saveAs(path);
   const bytes = await readFile(path);
@@ -148,7 +150,7 @@ test('INV-ART-ZIP-1/INV-ART-ZIP-2 exports one PNG per page in a ZIP with page-or
   await page.goto('/');
   await page.locator('textarea').fill('# IMAGE_PAGES\n\n' + '中文正文。\n\n'.repeat(400));
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  const download = await exportWith(page, '导出分页图（每页一张）');
+  const download = await exportWith(page, '导出图', 'pages');
   const path = info.outputPath('pages.zip');
   await (await download).saveAs(path);
   const bytes = await readFile(path);
@@ -212,7 +214,7 @@ test('INV-QUALITY-3 the keyboard path commits once per press, so one undo takes 
   await expect(slider).toHaveValue('80');
 });
 
-test('disables the whole-image target and names the limit when the document is too long', async ({
+test('disables the whole-image scope option and names the limit when the document is too long', async ({
   page,
 }) => {
   await page.goto('/');
@@ -221,21 +223,26 @@ test('disables the whole-image target and names the limit when the document is t
     .fill('# LONG_DOCUMENT\n\n' + '这一段足够长，长到一页放不下，于是会有很多页。\n\n'.repeat(400));
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  const target = page.getByRole('radio', {name: '导出图（整篇一张）'});
-  // **超五页即禁用** ✓ ⇒⇒ 界面**先说清楚** ⇒⇒ 而不是等导出时才失败 ✓ ⇒⇒
-  await expect(target).toBeDisabled({timeout: 60000});
-  // **理由挂在那张卡自己身上** ⇒⇒ 不挂在轨外面 ⇒⇒⇒④
-  await expect(target).toHaveAccessibleDescription(/整篇一张限 5 页/);
-  // **一次只显示所选那一个的说明** ⇒⇒ 选 PDF/Word/Markdown 时那句不在眼前 ⇒⇒（设计 §4.5.4）⇒⇒⇒④
-  // ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §3 ⇒⇒⇒④
+  // **导出图那张卡恒可选** ✓（2026-12-17 合并 ✓）⇒⇒ 超限灰的是"整篇一张"那个**范围选项** ✓。
+  await page.getByRole('radio', {name: '导出图', exact: true}).check();
+  const whole = page.locator('input[name="export-image-scope"][value="whole"]');
+  const pages = page.locator('input[name="export-image-scope"][value="pages"]');
+  // **超五页即禁** ✓ ⇒⇒ 界面**先说清楚** ⇒⇒ 而不是等导出时才失败 ✓ ⇒⇒
+  await expect(whole).toBeDisabled({timeout: 60000});
+  // **默认落在恒可用的每页一张** ✓ ⇒⇒ 可用的替代就在灰选项隔壁一眼可见 ✓。
+  await expect(pages).toBeChecked();
+  // **理由写在选项旁**（详情卡里 ✓）⇒⇒ 带本文页数 ⇒⇒ 不挂在轨外面 ⇒⇒⇒④
   const note = page.locator('[data-export-target-detail]').getByText(/整篇一张限 5 页/);
+  await expect(note).toBeVisible();
+  // **一次只显示所选那一个的说明** ⇒⇒ 选 PDF/Word/Markdown 时那句不在眼前 ⇒⇒（设计 §4.5.4）⇒⇒⇒④
   for (const other of [/^PDF 文档/, /Word 原生文档/, /^Markdown 源/]) {
     await page.getByRole('radio', {name: other}).check();
     await expect(note).toBeHidden();
   }
-  // **分页图是它让人改用的那个目标** ⇒⇒ 那里看得见理由 ⇒⇒⇒④
-  await page.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
+  // **选回导出图 ⇒⇒ 理由又可见** ✓ ⇒⇒ 卡不带禁用 ⇒⇒ 任何时候都能进来看选项与理由 ✓。
+  await page.getByRole('radio', {name: '导出图', exact: true}).check();
   await expect(note).toBeVisible();
+  await expect(pages).toBeChecked();
 });
 
 test('exports a document whose pages carry void elements', async ({page}, info) => {
@@ -252,7 +259,7 @@ test('exports a document whose pages carry void elements', async ({page}, info) 
         ')\n\n正文。\n',
     );
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
-  const download = await exportWith(page, '导出图（整篇一张）');
+  const download = await exportWith(page, '导出图', 'whole');
   const path = info.outputPath('void-elements.png');
   await (await download).saveAs(path);
   const bytes = await readFile(path);
@@ -275,7 +282,8 @@ test('exporting AVIF either yields real AVIF bytes or says plainly that it canno
   await page.locator('textarea').fill(corpus.markdown);
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: '导出', exact: true}).click();
-  await page.getByRole('radio', {name: '导出图（整篇一张）'}).check();
+  await page.getByRole('radio', {name: '导出图', exact: true}).check();
+  await page.locator('input[name="export-image-scope"][value="whole"]').check();
   await page.getByRole('radio', {name: /AVIF/}).check();
   // **两条路竞速** ⇒⇒ 编出来了 ⇒⇒ 有下载 ✓；编不出 ⇒⇒ 有那句提示 ✓ ⇒⇒⇒④
   // ⇒⇒⇒④ 不用等满下载超时 ⇒⇒ 用例不白等 ✓ ⇒⇒⇒④
@@ -328,8 +336,9 @@ test('shows the selected target description and options, and only those', async 
   await dialog.getByRole('radio', {name: /^Markdown 源/}).check();
   await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toBeVisible();
   await expect(dialog.getByLabel('带源载荷', {exact: false})).toHaveCount(0);
-  // 换到分页图目标 ⇒⇒ 换成**它**的格式单选 ⇒⇒
-  await dialog.getByRole('radio', {name: /^导出分页图（每页一张）/}).check();
-  await expect(dialog.getByRole('radiogroup', {name: '导出分页图 的图片格式'})).toBeVisible();
+  // 换到导出图目标 ⇒⇒ 换成**它**的范围与格式单选（两个二级选项 ✓，2026-12-17 合并 ✓）⇒⇒
+  await dialog.getByRole('radio', {name: '导出图', exact: true}).check();
+  await expect(dialog.getByRole('radiogroup', {name: '导出图 的范围'})).toBeVisible();
+  await expect(dialog.getByRole('radiogroup', {name: '导出图 的图片格式'})).toBeVisible();
   await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toHaveCount(0);
 });
