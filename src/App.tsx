@@ -60,6 +60,7 @@ import {
 import {hereSource, markAppReady, reportEvent} from '@/src/platform/web/capture';
 import {startupClock} from '@/src/platform/web/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
+import {readSplitPreference} from '@/src/platform/web/splitPreferences';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 
 import {observePaneLayout} from '@/src/platform/web/layout/paneObservation';
@@ -1082,6 +1083,8 @@ export default function App() {
         sidebar={sidebar}
         loading={startup.status === 'loading'}
         onCreate={() => void commands.createDocument()}
+        chrome={windowChrome}
+        splitRatio={readSplitPreference()}
       />
     );
 

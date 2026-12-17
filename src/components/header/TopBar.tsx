@@ -31,8 +31,7 @@ import {
 } from '@marklflow/engine/model';
 
 import {SaveSplitButton} from './SaveSplitButton';
-import {WindowControls} from './WindowControls';
-import {useWindowChromeActions} from './useWindowChrome';
+import {FrameBar, FrameBrand} from './FrameBar';
 import type {ChromeLayout} from '@/src/platform/tauri/windowChrome';
 
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
@@ -165,50 +164,12 @@ export const TopBar: React.FC<TopBarProps> = ({
     else if (!widthMenuOpen && dialog?.open) dialog.close();
   }, [widthMenuOpen]);
 
-  /**
-   * **窗口那几件事** ✓ ⇒⇒ 拖拽与三个按钮共用一份 ✓ ⇒⇒（`useWindowChromeActions` ✓）
-   */
-  const windowActions = useWindowChromeActions(chrome.drag || chrome.buttons);
-
-  /**
-   * **按住顶栏 ⇒⇒ 拖窗口** ✓ ⇒⇒ 没有系统标题栏时，拖窗口就得靠顶栏 ✓ ⇒⇒
-   *
-   * **命中交互元素就放手** ✓ ⇒⇒ 顶栏里有一堆按钮 ⇒⇒ 拖拽不能把它们吃掉 ✓ ⇒⇒
-   * ⇒⇒ 按钮、链接、输入框上按下 ⇒⇒ 那是点它 ⇒⇒ 不是拖窗口 ✓ ⇒⇒
-   *
-   * **双击 ⇒⇒ 最大化 / 还原** ✓ ⇒⇒ 系统标题栏本来就这样 ⇒⇒ 肌肉记忆还在 ✓ ⇒⇒
-   */
-  const onHeaderMouseDown = (event: React.MouseEvent<HTMLElement>) => {
-    if (!chrome.drag || event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('button, a, input, select, textarea, [role="button"]')) return;
-    if (!windowActions) return;
-    if (event.detail === 2) {
-      void windowActions.toggleMaximize();
-      return;
-    }
-    void windowActions.startDragging();
-  };
-
   return (
-    <header
-      onMouseDown={onHeaderMouseDown}
-      data-top-bar="true"
-      className={`min-h-13 h-auto bg-neutral-900 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${
-        // **覆盖式下红绿灯压在顶栏左上角** ✓ ⇒⇒ 左侧给它让出位置 ✓ ⇒⇒
-        chrome.reserveStart ? 'pl-20' : 'pl-3 md:pl-4'
-      } pr-3 md:pr-4 text-neutral-100 select-none shrink-0 no-print z-40`}
-    >
+    // **外框条** ✓ ⇒⇒ 拖动、双击、三个窗口按钮在它那儿 ⇒⇒ 顶栏只放自己的内容（《启动与加载》§5 ✓）。
+    <FrameBar chrome={chrome}>
       {/* 左：侧栏侧边触发 + 品牌 & 当前文档 ✓ ⇒⇒ 按钮右置时这里放得下文档名 ✓。 */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-        <a href="/" className="flex items-center gap-2 group">
-          <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-sm shadow-md shadow-primary-surface/40">
-            墨
-          </div>
-          <span className="text-sm font-bold tracking-tight text-neutral-100 whitespace-nowrap hidden sm:inline">
-            MarkFlow <span className="text-primary-ink font-normal">墨流</span>
-          </span>
-        </a>
+        <FrameBrand />
 
         <div className="hidden md:flex items-center gap-1.5 pl-3 border-l border-neutral-800 text-xs text-neutral-400 min-w-0 truncate">
           {fileName ? (
@@ -457,9 +418,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>导出</span>
         </button>
       </div>
-
-      {/* **窗口那三个按钮** ✓ ⇒⇒ 自绘外框时由页面给 ⇒⇒ 原生外框时不画 ⇒⇒。 */}
-      {chrome.buttons ? <WindowControls actions={windowActions} style={chrome.style} /> : null}
-    </header>
+    </FrameBar>
   );
 };
