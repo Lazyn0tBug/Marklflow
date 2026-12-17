@@ -21,6 +21,18 @@
       ⇒⇒ 配置也搬进了宿主那一侧 ✓ ⇒⇒ 于是"运行时在不在"说得清 ✓ ⇒⇒
       ⇒⇒ 页面里不再占着 `window.MathJax` ✓ ⇒⇒（`src/platform/web/mathJaxRuntime.ts` ✓ ⇒⇒《自绘窗口外框》外的《启动与加载》§3 ✓）
     -->
+    <!--
+      **首帧底色** ✓ ⇒⇒ 样式表与脚本到之前 ⇒⇒ 页面默认是白底 ⇒⇒ 启动时先白一下再变深（《启动与加载》§6 ✓）⇒⇒
+      ⇒⇒ 默认深色且不落盘 ⇒⇒ 每次启动都是深色 ⇒⇒ 这里直接给深色 ⇒⇒
+      ⇒⇒ **只设 `html`、走同一个变量** ⇒⇒ 这条不在层里 ⇒⇒ 优先于样式表里那条 ⇒⇒ 写死颜色会把浅色模式的底也盖住 ⇒⇒
+      ⇒⇒ 用 `var(--mf-app-bg, …)` ⇒⇒ 变量还没有时取深色 ⇒⇒ 切到浅色时照样跟着变量走 ✓ ⇒⇒
+      ⇒⇒ 值与 `src/index.css` 的 `--mf-app-bg`、桌面主窗口的 `backgroundColor` 同一个（`tests/unit/startup-background.test.ts` ✓ 钉住）
+    -->
+    <style>
+      html {
+        background: var(--mf-app-bg, #0a0a0a);
+      }
+    </style>
   </head>
   <body class="bg-neutral-900 text-neutral-100 antialiased overflow-hidden select-none">
     <div id="root"></div>

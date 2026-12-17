@@ -71,9 +71,15 @@ event=web_event … page_event=startup_timing ms_script=… ms_modules=… ms_fi
 
 ⇒⇒ 用例 `tests/unit/workbench-empty.test.ts` ✓（两屏都有外框条与窗口按钮、骨架按比例、拖动与双击、原生外框不画按钮）⇒⇒⇒④
 
-## 6. 深色底（计划）
+## 6. 深色底
 
-⇒⇒ 默认深色且不落盘 ⇒⇒ 页面加载前的白底一闪是多余的 ⇒⇒ `index.html` 内联底色 ⇒⇒ 主窗口 `backgroundColor` 同色 ⇒⇒⇒④
+⇒⇒ 默认深色且不落盘（`preferences.ts` 的 `dark: true`）⇒⇒ 每次启动都是深色 ⇒⇒ 启动时先白一下再变深是多余的 ⇒⇒ 白底来自两处 ⇒⇒⇒④
+
+- **WebView 还没画页面时** ⇒⇒ 窗口与 WebView 的默认底色是白的 ⇒⇒ `src-tauri/tauri.conf.json` 主窗口加 `"backgroundColor": "#0a0a0a"` ⇒⇒⇒④
+- **页面到了、样式表还没到时** ⇒⇒ `index.html` 里内联一条 `html { background: var(--mf-app-bg, #0a0a0a) }` ⇒⇒ 开发服务器那一轮样式由脚本注入 ⇒⇒ 这一段更长 ⇒⇒⇒④
+- **只设 `html`、走同一个变量** ⇒⇒ 内联那条不在层里 ⇒⇒ 优先于 `src/index.css` 里 `@layer base` 的那条 ⇒⇒ 写死颜色会把浅色模式的底也盖住 ⇒⇒ 用变量 ⇒⇒ 变量还没有时取深色 ⇒⇒ 切到浅色时照样跟着 `--mf-app-bg` 走 ⇒⇒ 不碰 `body` ⇒⇒ 它的底色由类名给 ⇒⇒ 圆角处露出的颜色不变 ⇒⇒⇒④
+- **CSP 允许** ⇒⇒ `style-src 'self' 'unsafe-inline'` ⇒⇒ 正式与开发两份都有 ⇒⇒⇒④
+- **三处同一个值** ⇒⇒ 主窗口、首帧、`--mf-app-bg` ⇒⇒ `tests/unit/startup-background.test.ts` 钉住它们相等 ⇒⇒⇒④
 
 ## 7. 不做的与以后再看的
 

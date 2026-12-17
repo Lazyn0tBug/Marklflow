@@ -15,6 +15,7 @@ const ioSerialFiles = [
   'tests/unit/dev-log.test.ts',
   'tests/unit/engine-corpus.test.ts',
   'tests/unit/rust-sources.test.ts',
+  'tests/unit/startup-background.test.ts',
   'tests/unit/toolchain-gates.test.ts',
   'tests/unit/version-gate.test.ts',
   'tests/unit/windows-cross-check.test.ts',
