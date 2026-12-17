@@ -127,12 +127,18 @@ pub(super) mod page_calls {
     /// **测试串行锁** ✓（2026-12-16 ✓）：表是全局的、有容量淘汰 ⇒⇒ cargo 并行线程下
     /// 别的用例（含 [web](../web.rs) 那些发 call 事件的 ✓）插入会把刚放进来的条目挤掉
     /// ⇒⇒ "迟到的失败落回同一个 span"这类断言偶发红 ✓ ⇒⇒ 动这张表的用例都持它 ⇒⇒ ⇒⇒
+    ///
+    /// ⇒⇒ **只存在于测试构建** ✓ ⇒⇒ 非测试构建里唯一的读者 `test_lock` 被 `#[cfg(test)]`
+    /// ⇒⇒ 一并去掉 ⇒⇒ 留着就会报 `dead_code` ✓ ⇒⇒ ⇒⇒
+    #[cfg(test)]
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     /// **取测试串行锁** ✓：守卫与 `TABLE` 是两把锁 ⇒⇒ 持它调表的方法不会自锁 ✓。
     #[cfg(test)]
     pub(in crate::logging) fn test_lock() -> std::sync::MutexGuard<'static, ()> {
-        TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn with_table<T>(work: impl FnOnce(&mut Spans) -> T) -> T {
