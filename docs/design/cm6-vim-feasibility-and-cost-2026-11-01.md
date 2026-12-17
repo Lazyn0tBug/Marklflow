@@ -47,6 +47,9 @@
    ⇒⇒ 门禁 `scripts/check-e2e-editor.ts` 接进 `lint` ⇒⇒ 用例代码里出现 `textarea`、`HTMLTextAreaElement`、手写的无障碍名就红 ⇒⇒⇒④
    ⇒⇒ 例外三个（源码滚动、Tab 记位置、分栏保选区）⇒⇒ 量的就是 textarea 与替身的几何 ⇒⇒ 第 3 步随测量层一起重写 ⇒⇒ 换完例外表应为空 ⇒⇒⇒④
 1. 编辑命令端口 ⇒⇒ App 直接碰 textarea 的几处（取／设选区、在选区插入）收进端口（仍是 textarea）⇒⇒⇒④
+   ⇒⇒ **已做（2026-12-18）** ⇒⇒ 端口 `EditorCommands`（`src/application/workspace/editorCommands.ts`）⇒⇒ `selection()`、`restoreSelection()`、`caretAt()` ⇒⇒ 编辑器的把手 = 读数端口 ＋ 编辑命令 ⇒⇒⇒④
+   ⇒⇒ App 不再持有 textarea 的 ref ⇒⇒ `Editor` 的 `textareaRef` 属性删除 ⇒⇒ `editorTextareaRef` 从 App 的 ref 名单（`check-layout-readings.ts`）里去掉 ⇒⇒ 再加回来就红 ⇒⇒⇒④
+   ⇒⇒ 换 CM6 时 App 不动 ⇒⇒ 只换 `Editor.tsx` 里这三个方法的实现 ⇒⇒⇒④
 2. 试做 ⇒⇒ CM6 在 WebView2 下的中文 IME、大文档与长行、包体、`startup_timing` ⇒⇒ 回答 §7 的事实 ⇒⇒⇒④
 3. 替换编辑器（D5 的范围）⇒⇒⇒④
 4. 行内样式（D3）⇒⇒⇒④

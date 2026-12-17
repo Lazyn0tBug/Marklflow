@@ -19,6 +19,7 @@ import {measureAt, placementTop, insertAtSelection} from '@marklflow/engine/mode
 import {generateMarkdownTable} from '@marklflow/engine/parse';
 
 import {editorShortcut} from '../../application/workspace/editorShortcuts';
+import type {EditorCommands} from '../../application/workspace/editorCommands';
 
 /**
  * **编辑器对外的把手** ✓ ⇒⇒ 应用要挪编辑器时用它 ✓ ⇒⇒⇒④
@@ -26,9 +27,10 @@ import {editorShortcut} from '../../application/workspace/editorShortcuts';
  * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒⇒④
  * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒⇒④
  *
- * **形状出自测量层** ⇒⇒ 编辑器读数的端口（`application/layout/readings.ts`）⇒⇒ 这里是它的实现 ⇒⇒⇒④
+ * **形状出自两个端口** ⇒⇒ 编辑器读数（`application/layout/readings.ts`）＋ 编辑命令（`application/workspace/editorCommands.ts`）⇒⇒
+ * 这里是它们的实现 ⇒⇒ 应用不拿 textarea ⇒⇒⇒④
  */
-export type EditorHandle = EditorReadings;
+export type EditorHandle = EditorReadings & EditorCommands;
 
 interface EditorProps {
   sessionId?: string;
@@ -39,7 +41,6 @@ interface EditorProps {
   onRedo?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
-  textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   handleRef?: React.RefObject<EditorHandle | null>;
   /**
    * **视口动了** ✓ ⇒⇒ 只说"我变了"，不带位置 ⇒⇒⇒④
@@ -74,7 +75,6 @@ export const Editor: React.FC<EditorProps> = ({
   onChange,
   onUndo,
   onRedo,
-  textareaRef: externalTextareaRef,
   handleRef,
   onScroll,
   onComposition,
@@ -82,8 +82,7 @@ export const Editor: React.FC<EditorProps> = ({
   onGeometryChange,
   maxWidth = 1024,
 }) => {
-  const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const activeTextareaRef = externalTextareaRef || internalTextareaRef;
+  const activeTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   /**
    * **替身** ⇒⇒ 与 textarea 共用样式类、由浏览器排版的那一层 ⇒⇒ 几何从它量 ⇒⇒⇒④（`sourceMeasure.ts`）
@@ -298,6 +297,20 @@ export const Editor: React.FC<EditorProps> = ({
       placeScrollLeft(left: number) {
         const textarea = activeTextareaRef.current;
         if (textarea) textarea.scrollLeft = left;
+      },
+      /** **编辑命令** ⇒⇒ 选区与光标 ⇒⇒ App 经它们碰编辑器，不拿 textarea ⇒⇒⇒④（`editorCommands.ts`） */
+      selection() {
+        const textarea = activeTextareaRef.current;
+        return textarea ? {start: textarea.selectionStart, end: textarea.selectionEnd} : null;
+      },
+      restoreSelection({start, end}) {
+        activeTextareaRef.current?.setSelectionRange(start, end);
+      },
+      caretAt(offset: number) {
+        const textarea = activeTextareaRef.current;
+        if (!textarea) return;
+        textarea.focus();
+        textarea.setSelectionRange(offset, offset);
       },
     }),
     [activeTextareaRef],

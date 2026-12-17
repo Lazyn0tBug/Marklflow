@@ -325,7 +325,6 @@ export default function App() {
   }, []);
 
   const syncScroll = workbenchState.preferences.syncScroll;
-  const editorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   /** 编辑器对外的把手：滚动位置归编辑器所有。 */
   const editorHandleRef = useRef<EditorHandle | null>(null);
   /** 预览对外的把手：滚动位置归预览所有。 */
@@ -587,15 +586,15 @@ export default function App() {
     const id = sessions.activeDocumentId;
     if (!id || !sessions.documentIds.includes(id)) return;
     const old = sessions.read(id).position,
-      editor = editorTextareaRef.current;
+      selection = editorHandleRef.current?.selection();
     /**
      * 会话只留选择与横向滚动：纵向位置由事实管。
      * 预览自己的位置不在这儿写：它的写入点只有"同步关着时的滚动"，在这儿写，同步开着时也会写，写进去的是编辑器带过来的位置，读者自己的位置就被覆盖了。
      */
     sessions.setPosition(id, {
       ...old,
-      selectionStart: editor?.selectionStart ?? old.selectionStart,
-      selectionEnd: editor?.selectionEnd ?? old.selectionEnd,
+      selectionStart: selection?.start ?? old.selectionStart,
+      selectionEnd: selection?.end ?? old.selectionEnd,
       editorScrollLeft: editorHandleRef.current?.scrollLeft() ?? old.editorScrollLeft,
     });
   }, [sessions]);
@@ -629,12 +628,13 @@ export default function App() {
   useLayoutEffect(() => {
     if (!currentDoc) return;
     const position = sessions.read(currentDoc.id).position,
-      editor = editorTextareaRef.current;
+      editor = editorHandleRef.current;
     /** 纵向位置不在这里恢复：事实管它（`INV-SYNC-1`） 编辑器重新出现时：事实按自己的行与像素放它（`INV-SYNC-13`） */
     if (editor) {
-      editor.setSelectionRange(position.selectionStart, position.selectionEnd);
+      // 选区经编辑命令放回、不抢焦点：App 不拿 textarea（CM6 迁移第 1 步）
+      editor.restoreSelection({start: position.selectionStart, end: position.selectionEnd});
       // 横向滚动经编辑器读数放回：App 不碰 textarea 的滚动（测量层 L4，`INV-WB-10`）
-      editorHandleRef.current?.placeScrollLeft(position.editorScrollLeft);
+      editor.placeScrollLeft(position.editorScrollLeft);
     }
   }, [
     currentDocId,
@@ -778,11 +778,10 @@ export default function App() {
 
   const handleInsertText = useCallback(
     (before: string, after: string = '', defaultText: string = '') => {
-      const textarea = editorTextareaRef.current;
-      if (!textarea || !currentDoc) return;
+      const selection = editorHandleRef.current?.selection();
+      if (!selection || !currentDoc) return;
 
-      const start = textarea.selectionStart;
-      const end = textarea.selectionEnd;
+      const {start, end} = selection;
       // **插入的规则只有一处** ✓ ⇒⇒ 与快捷键共用它 ✓ ⇒⇒⇒④
       const insertion = insertAtSelection(
         currentDoc.markdown,
@@ -795,10 +794,8 @@ export default function App() {
 
       handleMarkdownChange(insertion.text);
 
-      setTimeout(() => {
-        textarea.focus();
-        textarea.setSelectionRange(insertion.cursor, insertion.cursor);
-      }, 0);
+      // 等这次修订渲染进编辑器再放光标：放早了会被新值覆盖
+      setTimeout(() => editorHandleRef.current?.caretAt(insertion.cursor), 0);
     },
     [currentDoc, handleMarkdownChange],
   );
@@ -1188,7 +1185,6 @@ export default function App() {
                 onRedo={handleRedo}
                 canUndo={currentSession?.canUndo ?? false}
                 canRedo={currentSession?.canRedo ?? false}
-                textareaRef={editorTextareaRef}
                 handleRef={editorHandleRef}
                 onScroll={handleEditorScroll}
                 onComposition={positionEvents.onCompositionChange}

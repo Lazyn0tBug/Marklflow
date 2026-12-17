@@ -167,7 +167,6 @@ export const appRefNames: readonly string[] = [
   'writeBack',
   // **视图把手** ⇒⇒ DOM 节点与预览读数 ⇒⇒⇒④
   'editorHandleRef',
-  'editorTextareaRef',
   'exportButtonRef',
   'messageRegionRef',
   'previewContainerRef',
