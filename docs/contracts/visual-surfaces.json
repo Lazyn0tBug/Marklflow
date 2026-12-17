@@ -15,14 +15,14 @@
       "surface": "export-dialog",
       "width": 1280,
       "state": "target:image-pages",
-      "note": "导出对话框：换到导出分页图 ⇒⇒ 说明与选项跟着换 ✓"
+      "note": "导出对话框：换到导出图并选每页一张 ⇒⇒ 说明与选项跟着换 ✓"
     },
     {
       "id": "export-dialog-1280-too-long",
       "surface": "export-dialog",
       "width": 1280,
       "state": "too-long",
-      "note": "导出对话框：文档超过五页 ⇒⇒ 导出图被禁用 ⇒⇒ 理由挂在那张卡自己身上（无障碍描述）、分页图的详情里看得见 ⇒⇒ 选别的目标时不挂 ✓"
+      "note": "导出对话框：文档超过五页 ⇒⇒ 「整篇一张」选项被禁用 ⇒⇒ 理由挂在选项上、图片卡的详情里看得见 ⇒⇒ 选别的目标时不挂 ✓"
     },
     {
       "id": "export-dialog-390-default",
@@ -36,7 +36,7 @@
       "surface": "export-dialog",
       "width": 390,
       "state": "target:image-pages",
-      "note": "导出对话框：窄屏换到导出分页图"
+      "note": "导出对话框：窄屏换到导出图并选每页一张"
     },
     {
       "id": "export-dialog-390-too-long",
