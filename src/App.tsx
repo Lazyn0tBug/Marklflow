@@ -855,8 +855,15 @@ export default function App() {
    * **文件夹拖进预览 = 授权** ✓（增补 2026-12-16）：比点按钮顺手 ✓ ⇒⇒ 只在 Web 生效
    * （桌面走文件绑定 ✓）；`getAsFileSystemHandle` 缺席时条目被跳过 ✓；没文档就没得授 ✓。
    */
+  /** 预览列内才拦 ✓（2026-12-17 改委托）：挂在分页容器上 ⇒⇒ 靠 `[data-view=html]` 判落点 ⇒⇒ 别处保持浏览器默认 ✓。 */
+  const insidePreviewDrop = (event: React.DragEvent): boolean =>
+    event.target instanceof Element && event.target.closest('[data-view=html]') != null;
+  const dragOverPreview: React.DragEventHandler = (event) => {
+    // 拦下 dragover 才允许后续 drop ✓。
+    if (!desktop && currentDoc && insidePreviewDrop(event)) event.preventDefault();
+  };
   const dropDirectory: React.DragEventHandler = (event) => {
-    if (desktop || !currentDoc) return;
+    if (desktop || !currentDoc || !insidePreviewDrop(event)) return;
     event.preventDefault();
     const docId = currentDoc.id;
     void reportAsync(
@@ -1118,6 +1125,9 @@ export default function App() {
   const panes = (
     <div
       className="flex-1 flex flex-col overflow-hidden min-h-0"
+      /* **拖放授权的落点** ✓：委托到这一层 ⇒⇒ 预览列内不垫包装层 ⇒⇒ `[data-view=html] > .mf-view` 的 e2e 定位契约不破 ✓。 */
+      onDragOver={dragOverPreview}
+      onDrop={dropDirectory}
       style={{
         display:
           layout.sidebarTakesAll || (!layout.editorShown && !layout.previewShown)
@@ -1173,12 +1183,7 @@ export default function App() {
         }
         preview={
           layout.previewShown ? (
-            /* **拖放授权的落点** ✓：`contents` 不生成盒 ⇒⇒ 布局零变化 ✓，拖放事件经它冒泡 ✓。 */
-            <div
-              className="contents"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={dropDirectory}
-            >
+            <>
               {/* HTML 工具栏：左置工具、右置状态，与编辑器工具栏平齐。 */}
               <HtmlToolbar
                 previewMode={previewMode}
@@ -1217,7 +1222,7 @@ export default function App() {
                   totalLines={totalLines}
                 />
               )}
-            </div>
+            </>
           ) : null
         }
       />
