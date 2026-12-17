@@ -108,7 +108,10 @@ void (async () => {
     let assetReport;
     try {
       const doc = createNewDocument('Frozen');
-      doc.markdown = '![one](/baseline.png) ![two](/baseline.png)';
+      // 根斜杠形已被 M6-8 拒（不在文档目录内 ✓）⇒⇒ 运行期拼同源绝对 URL ⇒⇒ 走远端读取、
+      // 同源豁免放行（§6 ✓）⇒⇒ 上面的 fetch 桩照旧接住 ⇒⇒ reads 计数前提不变 ✓。
+      const baselineUrl = location.origin + '/baseline.png';
+      doc.markdown = `![one](${baselineUrl}) ![two](${baselineUrl})`;
       const pending = prepareExportContent(doc);
       doc.markdown = 'MUTATED';
       doc.meta.title = 'MUTATED';

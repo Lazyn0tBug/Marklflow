@@ -194,12 +194,12 @@ test('paged pages carry the page margin instead of the reading margin', async ({
     await sheet.locator('.mf-doc').evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft)),
   ).toBe(0);
   // The theme's 20mm left margin is the only inset inside the page.
-  const inset = await sheet.evaluate((el) =>
-    Math.round(
-      (el.querySelector('.mf-doc') as HTMLElement).getBoundingClientRect().left -
-        el.getBoundingClientRect().left,
-    ),
-  );
+  // 量布局不量视觉 ✓：适宽缩放同乘在两个 left 上 ⇒⇒ 除回缩放比（视觉/布局）才是毫米意义上的边距（§7.2）✓。
+  const inset = await sheet.evaluate((el: HTMLElement) => {
+    const doc = el.querySelector('.mf-doc') as HTMLElement;
+    const scale = el.getBoundingClientRect().width / el.offsetWidth;
+    return Math.round((doc.getBoundingClientRect().left - el.getBoundingClientRect().left) / scale);
+  });
   expect(inset).toBe(76);
 });
 

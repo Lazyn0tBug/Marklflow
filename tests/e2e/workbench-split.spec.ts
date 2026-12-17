@@ -405,10 +405,11 @@ test('does not alter source, revision-bound preview identity or A4 artifact when
     reference = await page
       .locator('[data-preview-reference]')
       .getAttribute('data-preview-reference');
+  // 量布局不量视觉 ✓：适宽缩放只动视觉 ⇒⇒ 纸张的毫米尺寸在 offsetWidth/Height 里恒定（§7.2）✓。
   const pageState = await page.locator('[data-page-count]').evaluate((el: HTMLElement) => ({
     count: el.dataset.pageCount,
-    width: el.querySelector<HTMLElement>('.pagedjs_page')?.getBoundingClientRect().width,
-    height: el.querySelector<HTMLElement>('.pagedjs_page')?.getBoundingClientRect().height,
+    width: el.querySelector<HTMLElement>('.pagedjs_page')?.offsetWidth,
+    height: el.querySelector<HTMLElement>('.pagedjs_page')?.offsetHeight,
   }));
   const revisions = await page.evaluate(() => ({
     hash: document
@@ -431,8 +432,8 @@ test('does not alter source, revision-bound preview identity or A4 artifact when
   expect(
     await page.locator('[data-page-count]').evaluate((el: HTMLElement) => ({
       count: el.dataset.pageCount,
-      width: el.querySelector<HTMLElement>('.pagedjs_page')?.getBoundingClientRect().width,
-      height: el.querySelector<HTMLElement>('.pagedjs_page')?.getBoundingClientRect().height,
+      width: el.querySelector<HTMLElement>('.pagedjs_page')?.offsetWidth,
+      height: el.querySelector<HTMLElement>('.pagedjs_page')?.offsetHeight,
     })),
   ).toEqual(pageState);
   await page.getByRole('button', {name: '设置', exact: true}).click();

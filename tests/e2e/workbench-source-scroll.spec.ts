@@ -1643,11 +1643,11 @@ test('the paged preview reports the page whose content exceeds its box', async (
   await page.evaluate(() => {
     const content = document.querySelector<HTMLElement>('.pagedjs_page_content');
     if (!content) throw new Error('No page content');
-    const box = content.getBoundingClientRect();
+    // 量布局不量视觉 ✓：适宽缩放下 top 是布局 px ⇒⇒ 用视觉高会差一个缩放比 ⇒⇒ 造出来的就不再是溢出（§7.2）✓。
     const tall = document.createElement('div');
     tall.style.cssText =
       'position:absolute;top:' +
-      (box.height - 20) +
+      (content.offsetHeight - 20) +
       'px;left:0;width:10px;height:200px;background:red';
     content.append(tall);
   });
