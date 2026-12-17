@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {reportFailure} from '@/src/platform/failures';
 import {
   chromeLayout,
+  readInjectedWindowChrome,
   readWindowChrome,
   windowChromeActions,
   type ChromeLayout,
@@ -14,12 +15,19 @@ import {
  *
  * **只读一次** ✓ ⇒⇒ 顶栏与外壳共用同一份 ✓ ⇒⇒ 两处各读一遍不会各得一个答案 ✓ ⇒⇒
  *
+ * **第一帧就对** ✓ ⇒⇒ 原生侧挂好的那一份同步读 ⇒⇒ 初值就是它 ⇒⇒ 不再先按原生画、再跳成自绘 ✓ ⇒⇒
+ * ⇒⇒ 没有那一份（浏览器、旧外壳）⇒⇒ 才走异步那次读 ⇒⇒（《启动与加载》§7 ✓）
+ *
  * **为什么放在这一层** ✓ ⇒⇒ App 的 useState 只存界面局部的那几个 ✓ ⇒⇒
  * ⇒⇒ 这个形状是窗口自己的事 ⇒⇒ 不占 App 的状态名单 ✓ ⇒⇒（工作台模型 §14.3 ✓）
  */
 export function useWindowChromeLayout(): ChromeLayout {
-  const [layout, setLayout] = useState<ChromeLayout>(() => chromeLayout('native', 'app'));
+  const [layout, setLayout] = useState<ChromeLayout>(() => {
+    const injected = readInjectedWindowChrome();
+    return chromeLayout(injected?.mode ?? 'native', injected?.style ?? 'app');
+  });
   useEffect(() => {
+    if (readInjectedWindowChrome() !== undefined) return;
     let disposed = false;
     void readWindowChrome().then((chrome) => {
       if (!disposed) setLayout(chromeLayout(chrome.mode, chrome.style));

@@ -165,14 +165,18 @@ pub fn run() {
         config::set_config(loaded);
         let config = config::config();
         logging::init(&config.log, source, feature_name());
-        // **窗口外框** ✓：去掉系统画的标题栏 ⇒⇒ 顶栏自己就是标题栏 ⇒⇒
-        // ⇒⇒ 外框与应用一个颜色 ⇒⇒（`INV-CHROME-1` ✓ ⇒⇒ 《自绘窗口外框》§3 ✓）
-        // ⇒⇒ **失败不阻断启动** ✓ ⇒⇒ 窗口保留原生外框 ⇒⇒ 应用照常能干活 ✓ ⇒⇒
-        if let Some(window) = app.get_webview_window("main") {
-            if let Err(error) = chrome::apply(&window) {
-                tracing::warn!(target: "chrome", ?error, "窗口外框没能改成应用自己的样子");
-            }
-        }
+        // **主窗口** ✓：按这一台机器该有的外框建 ⇒⇒ 出生时就是那个样子 ⇒⇒
+        // ⇒⇒ 不再先带着系统标题栏显示、再把它去掉 ⇒⇒（`INV-CHROME-1` ✓ ⇒⇒ 《自绘窗口外框》§3 ✓）
+        // ⇒⇒ 外框设置失败不阻断启动 ⇒⇒ 那一层自己退回系统外框 ✓ ⇒⇒
+        let template = app
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|window| window.label == chrome::MAIN_WINDOW_LABEL)
+            .cloned()
+            .ok_or("tauri.conf.json 里没有主窗口")?;
+        chrome::build_main_window(app, &template, config.window.effective_style())?;
         // 探针要用应用句柄 ✓；默认构建里没有探针 ✓，句柄也就没人要 ✓。
         #[cfg(feature = "pdf-probe")]
         probe::run(app.handle(), config, &root)?;
@@ -185,7 +189,7 @@ pub fn run() {
             return;
         };
         // 只认主窗口：探针的输出宿主不是落文档的地方 ✓。
-        if window.label() != "main" {
+        if window.label() != chrome::MAIN_WINDOW_LABEL {
             return;
         }
         let access = window.state::<files::FileAccess>();

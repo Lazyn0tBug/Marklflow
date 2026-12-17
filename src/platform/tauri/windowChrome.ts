@@ -60,6 +60,28 @@ export function chromeLayout(mode: WindowChromeMode, style: WindowStyle): Chrome
   }
 }
 
+/** 原生侧在页面脚本之前挂上的那一份 ✓ ⇒⇒ 名字与 `chrome.rs` 的 `PAGE_GLOBAL` 同一个 ✓ ⇒⇒ */
+const INJECTED_GLOBAL = '__MARKFLOW_WINDOW_CHROME__';
+const injectedChromeSchema = z.object({mode: windowChromeModeSchema, style: windowStyleSchema});
+
+/**
+ * **第一帧就能读到的外框答案** ✓ ⇒⇒ 同步 ✓ ⇒⇒ 不用等一次原生调用 ✓ ⇒⇒
+ *
+ * **它从哪来** ✓ ⇒⇒ 原生侧建主窗口时用初始化脚本挂上 ⇒⇒ 早于页面任何脚本 ⇒⇒（《自绘窗口外框》§3.2 ✓）
+ * ⇒⇒ 页面第一次渲染就按它画 ⇒⇒ 窗口按钮不再晚一拍跳出来 ✓ ⇒⇒
+ *
+ * **没有或不像样 ⇒⇒ 答"不知道"** ✓ ⇒⇒ 浏览器里本来就没有 ⇒⇒ 调用方退回异步那次读 ⇒⇒
+ * ⇒⇒ 那次读失败会报 ⇒⇒ 这里不重复报 ✓ ⇒⇒
+ */
+export function readInjectedWindowChrome():
+  | {mode: WindowChromeMode; style: WindowStyle}
+  | undefined {
+  const value: unknown = Reflect.get(globalThis, INJECTED_GLOBAL);
+  if (value === undefined) return undefined;
+  const parsed = injectedChromeSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /**
  * **这一台机器的外框是哪种、长什么样** ✓ ⇒⇒ 浏览器里没有外框这件事 ⇒⇒ 原生 ＋ 应用样式 ✓ ⇒⇒
  *

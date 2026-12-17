@@ -60,28 +60,77 @@ pub fn mode() -> ChromeMode {
     }
 }
 
-/// **把外框改成这一台机器该有的样子** ✓ ⇒ ⇒ 页面侧不需要知道任何平台细节 ✓ ⇒ ⇒
-/// （`INV-CHROME-1` ✓ ⇒ ⇒ 《自绘窗口外框》§3.2 ✓）
+/// **主窗口的 label** ✓ ⇒⇒ 与 `tauri.conf.json`、能力清单、来源守卫同一个名字 ✓ ⇒⇒
+pub const MAIN_WINDOW_LABEL: &str = "main";
+
+/// **页面在第一帧就能读到的那一份外框答案** ✓ ⇒⇒ 挂在 `window` 上的全局名 ✓ ⇒⇒
+/// ⇒⇒ 页面那侧同名读它（`src/platform/tauri/windowChrome.ts` ✓）⇒⇒
+pub const PAGE_GLOBAL: &str = "__MARKFLOW_WINDOW_CHROME__";
+
+/// **按这一台机器该有的外框建主窗口** ✓ ⇒⇒ 窗口**出生时**就是那个样子 ✓ ⇒⇒
+/// （`INV-CHROME-1` ✓ ⇒⇒ 《自绘窗口外框》§3.2 ✓）
 ///
-/// **失败不阻断启动** ✓ ⇒ ⇒ 外框不对也照常能干活 ⇒ ⇒ 失败由调用方记日志 ✓ ⇒ ⇒
-pub fn apply(window: &tauri::WebviewWindow) -> Result<(), tauri::Error> {
-    match mode() {
-        ChromeMode::Custom => {
-            // **去掉系统画的边框与标题栏** ✓ ⇒ ⇒ 顶栏自己就是标题栏 ✓ ⇒ ⇒
-            window.set_decorations(false)?;
-            // **无边框窗口在 Win11 会留一条 1px 白边** ✓ ⇒ ⇒ 那是原生阴影的副产品 ✓ ⇒ ⇒
-            // ⇒ ⇒ 留着它就是"外框又不一致了" ⇒⇒ 关掉 ⇒⇒ 窗口边缘与应用一个颜色 ✓ ⇒ ⇒
-            window.set_shadow(false)?;
+/// **为什么不再"先建后改"** ✓ ⇒⇒ 原先由配置建出带系统标题栏的窗口 ⇒⇒ 到 `setup` 里才去掉 ⇒⇒
+/// ⇒⇒ 中间那段（读配置、起日志）窗口已经显示着 ⇒⇒ 启动时先看到系统标题栏、再看到它消失 ⇒⇒
+/// ⇒⇒ 现在配置里的主窗口只是**模板**（`create: false`）⇒⇒ 这里照它建 ⇒⇒ 外框在建之前就定了 ✓ ⇒⇒
+///
+/// **外框答案在页面脚本之前就到** ✓ ⇒⇒ 用初始化脚本挂一份只读的 `{mode, style}` ⇒⇒
+/// ⇒⇒ 页面第一次渲染就按它画 ⇒⇒ 窗口按钮不再晚一拍跳出来 ✓ ⇒⇒
+/// ⇒⇒ 只挂主文档 ⇒⇒ 预览的 iframe 里没有它 ✓ ⇒⇒
+///
+/// **失败不阻断启动** ✓ ⇒⇒ 带外框设置的那次建不出来 ⇒⇒ 记日志 ⇒⇒ 照配置原样再建一次 ⇒⇒
+/// ⇒⇒ 窗口保留系统外框 ⇒⇒ 告诉页面是 `native` ⇒⇒ 应用照常能干活 ✓ ⇒⇒
+/// ⇒⇒ 原样那次也建不出来 ⇒⇒ 应用本来就起不来 ⇒⇒ 交给调用方 ✓ ⇒⇒
+pub fn build_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(
+    manager: &M,
+    template: &tauri::utils::config::WindowConfig,
+    style: &str,
+) -> Result<tauri::WebviewWindow<R>, tauri::Error> {
+    let chosen = mode();
+    let shaped = shape(
+        tauri::WebviewWindowBuilder::from_config(manager, template)?,
+        chosen,
+    )
+    .initialization_script(page_script(chosen, style));
+    match shaped.build() {
+        Ok(window) => Ok(window),
+        Err(error) => {
+            tracing::warn!(target: "chrome", ?error, "窗口外框没能改成应用自己的样子");
+            tauri::WebviewWindowBuilder::from_config(manager, template)?
+                .initialization_script(page_script(ChromeMode::Native, style))
+                .build()
         }
-        ChromeMode::Overlay => {
-            // **标题栏压在内容上** ✓ ⇒ ⇒ 红绿灯还在原处 ⇒⇒ 顶栏左侧给它留位 ✓ ⇒ ⇒
-            window.set_title_bar_style(tauri::TitleBarStyle::Overlay)?;
-            // **标题文字会画在内容上** ✓ ⇒ ⇒ 那行字不要 ⇒⇒ 应用自己的顶栏已经说了自己是谁 ✓ ⇒ ⇒
-            window.set_title("")?;
-        }
-        ChromeMode::Native => {}
     }
-    Ok(())
+}
+
+/// **外框设置挂到建窗口的那一步上** ✓ ⇒⇒ 三种模式各一个样子 ✓ ⇒⇒
+fn shape<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
+    builder: tauri::WebviewWindowBuilder<'a, R, M>,
+    chosen: ChromeMode,
+) -> tauri::WebviewWindowBuilder<'a, R, M> {
+    match chosen {
+        // **去掉系统画的边框与标题栏** ✓ ⇒⇒ 顶栏自己就是标题栏 ✓ ⇒⇒
+        // ⇒⇒ **无边框窗口在 Win11 会留一条 1px 白边** ✓ ⇒⇒ 那是原生阴影的副产品 ✓ ⇒⇒
+        // ⇒⇒ 留着它就是"外框又不一致了" ⇒⇒ 关掉 ⇒⇒ 窗口边缘与应用一个颜色 ✓ ⇒⇒
+        ChromeMode::Custom => builder.decorations(false).shadow(false),
+        // **标题栏压在内容上** ✓ ⇒⇒ 红绿灯还在原处 ⇒⇒ 顶栏左侧给它留位 ✓ ⇒⇒
+        // ⇒⇒ 标题文字会画在内容上 ⇒⇒ 那行字不要 ⇒⇒ 应用自己的顶栏已经说了自己是谁 ✓ ⇒⇒
+        #[cfg(target_os = "macos")]
+        ChromeMode::Overlay => builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .title(""),
+        // **原生** ✓ ⇒⇒ 配置里怎么写就怎么建 ✓ ⇒⇒（非 macOS 上 `Overlay` 不会被选中 ✓）
+        _ => builder,
+    }
+}
+
+/// **交给页面的那一行脚本** ✓ ⇒⇒ 只读、不可改写 ✓ ⇒⇒ 值经 JSON 序列化 ⇒⇒ 不拼字符串 ✓ ⇒⇒
+fn page_script(chosen: ChromeMode, style: &str) -> String {
+    let value = serde_json::json!({ "mode": chosen.name(), "style": style });
+    format!(
+        "Object.defineProperty(window, {name}, {{ value: Object.freeze({value}) }});",
+        name = serde_json::Value::from(PAGE_GLOBAL),
+    )
 }
 
 #[cfg(test)]
@@ -106,5 +155,30 @@ mod tests {
         assert_eq!(ChromeMode::Custom.name(), "custom");
         assert_eq!(ChromeMode::Overlay.name(), "overlay");
         assert_eq!(ChromeMode::Native.name(), "native");
+    }
+
+    /// **页面读到的就是那两个词** ✓ ⇒⇒ 名字与值都走 JSON ⇒⇒ 只读 ✓ ⇒⇒
+    #[test]
+    fn page_script_hands_the_page_a_frozen_answer() {
+        assert_eq!(
+            page_script(ChromeMode::Custom, "windows"),
+            "Object.defineProperty(window, \"__MARKFLOW_WINDOW_CHROME__\", \
+             { value: Object.freeze({\"mode\":\"custom\",\"style\":\"windows\"}) });"
+        );
+    }
+
+    /// **配置里的主窗口只是模板** ✓ ⇒⇒ Tauri 自己建了它 ⇒⇒ 这里再建就是同名的第二个 ⇒⇒ 起不来 ⇒⇒
+    /// ⇒⇒ 钉住 `create: false` 与那个 label ⇒⇒ 有人把它改回去 ⇒⇒ 这里先红 ✓ ⇒⇒
+    #[test]
+    fn the_configured_main_window_is_only_a_template() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
+            .expect("tauri.conf.json 应能解析");
+        let windows = config["app"]["windows"].as_array().expect("应有窗口列表");
+        let main: Vec<_> = windows
+            .iter()
+            .filter(|window| window["label"] == MAIN_WINDOW_LABEL)
+            .collect();
+        assert_eq!(main.len(), 1, "主窗口应恰好一个");
+        assert_eq!(main[0]["create"], serde_json::Value::Bool(false));
     }
 }
