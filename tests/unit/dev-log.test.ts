@@ -57,6 +57,25 @@ it('定位串里的空格换成下划线，那一条始终是一行', () => {
   expect(line.split('\n')).toHaveLength(1);
 });
 
+it('启动打点那一条：每段一个 ms_ 字段，再加文档数与体量', () => {
+  const payload = eventPayload({
+    kind: 'startup_timing',
+    timings: {script: 12, modules: 310, first_commit: 402, db_open: 640, main_ui: 930},
+    documents: 7,
+    bytes: 524288,
+  });
+  const line = formatDevLogLine(payload, new Date('2026-12-18T01:00:00.000Z'));
+  expect(line).toContain('page_event=startup_timing');
+  expect(line).toContain('ms_script=12');
+  expect(line).toContain('ms_db_open=640');
+  expect(line).toContain('ms_main_ui=930');
+  expect(line).toContain('documents=7');
+  expect(line).toContain('bytes=524288');
+  // 没记到的段不出现 ✓ ⇒⇒ 不写成 0 冒充"瞬间完成"。
+  expect(line).not.toContain('ms_read');
+  expect(line.split('\n')).toHaveLength(1);
+});
+
 it('拒绝不是对象、不是 JSON 与太大的载荷', () => {
   expect(parseDevLogPayload('not json')).toBeUndefined();
   expect(parseDevLogPayload('[]')).toBeUndefined();

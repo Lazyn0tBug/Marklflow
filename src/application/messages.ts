@@ -436,7 +436,7 @@ export interface MessagePort {
 }
 
 /**
- * **页面侧能回传的业务事件** ✓：**五种** ✓ ⇒⇒ 与原生侧那份枚举同名 ✓ ⇒⇒
+ * **页面侧能回传的业务事件** ✓：**六种** ✓ ⇒⇒ 与原生侧那份枚举同名 ✓ ⇒⇒
  * 两边对得上 ✓ ⇒⇒ 未知的一律被原生侧拒收 ✓。
  */
 export type WebEventKind =
@@ -444,7 +444,25 @@ export type WebEventKind =
   | 'call_started'
   | 'call_finished'
   | 'page_error'
-  | 'resource_status';
+  | 'resource_status'
+  | 'startup_timing';
+
+/**
+ * **启动各段的时刻** ✓（毫秒，从页面导航开始算 ✓）⇒⇒ 键与原生侧那份结构同名 ✓ ⇒⇒
+ * 多一个键原生侧整条拒收 ✓ ⇒⇒ 没走到的段就不带 ✓（《启动与加载》§2 ✓）。
+ */
+export interface StartupTimings {
+  script?: number;
+  modules?: number;
+  first_commit?: number;
+  db_open?: number;
+  read?: number;
+  checked?: number;
+  main_ui?: number;
+}
+
+/** 启动各段的名字 ✓：与 `StartupTimings` 的键是同一份 ✓。 */
+export type StartupPhase = keyof StartupTimings;
 
 /** 一条业务事件的字段 ✓：**有界的几样** ✓ ⇒⇒ 没有自由正文 ✓。 */
 export interface WebEvent {
@@ -464,4 +482,10 @@ export interface WebEvent {
    * （`引用:判由` ✓）⇒⇒ 与失败报告的 source 同一判法 ⇒⇒ 日志能答"下一次同样的事是哪儿" ✓。
    */
   source?: string;
+  /** **启动各段的时刻** ✓：只有 `startup_timing` 带 ✓（别的事件带了原生侧拒收 ✓）。 */
+  timings?: StartupTimings;
+  /** **库里有几份文档** ✓：只有 `startup_timing` 带 ✓ ⇒⇒ 一个数 ⇒⇒ 不含内容 ✓。 */
+  documents?: number;
+  /** **字节数** ✓：启动事件里是库的体量（正文字符数 ＋ 资产字节数 ✓）。 */
+  bytes?: number;
 }

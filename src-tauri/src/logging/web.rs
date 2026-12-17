@@ -52,7 +52,7 @@ impl RateLimiter {
     }
 }
 
-/// web 侧可回传的事件枚举。业务事件只能是这五个，不能变成原生事件名。
+/// web 侧可回传的事件枚举。业务事件只能是这六个，不能变成原生事件名。
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum WebEventKind {
@@ -62,6 +62,55 @@ pub enum WebEventKind {
     PageError,
     /// 引用资源解析结论（本地资源支持 §9）：定位串在 `source`（`引用:判由`）。
     ResourceStatus,
+    /// 启动各段的时刻（《启动与加载》§2）：时刻在 `timings`，文档数在 `documents`，
+    /// 库的体量在 `bytes`。每次启动只发一次。
+    StartupTiming,
+}
+
+/// **启动各段的时刻** ✓：毫秒，从页面导航开始算（`performance.timeOrigin` ✓）。
+///
+/// **键是封闭的** ✓ ⇒⇒ `deny_unknown_fields` ⇒⇒ 页面多塞一个键整条拒收 ⇒⇒
+/// ⇒⇒ 这里不是一个能夹带自由文本的口子 ✓。**每段都可缺** ✓ ⇒⇒ 某段没走到（比如读失败）
+/// ⇒⇒ 那一键就没有 ⇒⇒ 缺的是哪一段日志里一眼看得出 ✓。
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StartupTimings {
+    /// 第一个应用模块开始执行。
+    #[serde(default)]
+    pub script: Option<u32>,
+    /// 全部模块执行完、React 开始渲染之前。
+    #[serde(default)]
+    pub modules: Option<u32>,
+    /// 第一次提交（"正在初始化"那一屏，或骨架）。
+    #[serde(default)]
+    pub first_commit: Option<u32>,
+    /// 文档库打开（IndexedDB 连上并选定后端）。
+    #[serde(default)]
+    pub db_open: Option<u32>,
+    /// 全部文档读出。
+    #[serde(default)]
+    pub read: Option<u32>,
+    /// 全部文档校验完。
+    #[serde(default)]
+    pub checked: Option<u32>,
+    /// 主界面第一次带着文档提交（库为空时 = 启动结算那一刻）。
+    #[serde(default)]
+    pub main_ui: Option<u32>,
+}
+
+impl StartupTimings {
+    /// 记录里的字段名与值：`ms_<段名>` ⇒⇒ 人读形态里排在一起 ✓。
+    fn fields(&self) -> [(&'static str, Option<u32>); 7] {
+        [
+            ("ms_script", self.script),
+            ("ms_modules", self.modules),
+            ("ms_first_commit", self.first_commit),
+            ("ms_db_open", self.db_open),
+            ("ms_read", self.read),
+            ("ms_checked", self.checked),
+            ("ms_main_ui", self.main_ui),
+        ]
+    }
 }
 
 /// **导出产物词表（封闭，页面侧与原生侧共用一份）** ✓ ⇒⇒
@@ -228,6 +277,12 @@ pub struct WebEventPayload {
     /// **有界** ✓ ⇒ ⇒ 日志里那一条不会变长 ✓。
     #[serde(default)]
     pub build: Option<String>,
+    /// **启动各段的时刻** ✓：只有 `startup_timing` 带它 ⇒⇒ 别的事件带了就拒收 ✓。
+    #[serde(default)]
+    pub timings: Option<StartupTimings>,
+    /// **库里有几份文档** ✓：只有 `startup_timing` 带它 ⇒⇒ 一个数 ⇒⇒ 不含内容 ✓。
+    #[serde(default)]
+    pub documents: Option<u32>,
 }
 
 /// web 侧请求的处理结果：accepted（已校验并入队）、dropped（超限丢弃）、rejected（不合规拒收）。
@@ -340,6 +395,13 @@ fn record_web_event_for(
         health.web_rejected.fetch_add(1, Ordering::Relaxed);
         return WEB_REJECTED;
     }
+    // **启动时刻只跟启动事件走** ✓ ⇒⇒ 别的事件夹带时刻或文档数 ⇒⇒ 整条拒收 ⇒⇒
+    // ⇒⇒ 启动事件却没带时刻 ⇒⇒ 也拒收 ⇒⇒ 那一条记下来也答不了"慢在哪儿" ✓。
+    let is_startup = event.event == WebEventKind::StartupTiming;
+    if is_startup != event.timings.is_some() || (!is_startup && event.documents.is_some()) {
+        health.web_rejected.fetch_add(1, Ordering::Relaxed);
+        return WEB_REJECTED;
+    }
     // 只放业务字段：origin 与身份由发送口统一加（页面不能覆盖）。
     let mut fields: BTreeMap<String, String> = BTreeMap::new();
     fields.insert(
@@ -368,6 +430,16 @@ fn record_web_event_for(
     }
     if let Some(bytes) = event.bytes {
         fields.insert("bytes".to_owned(), bytes.to_string());
+    }
+    if let Some(timings) = event.timings {
+        for (name, value) in timings.fields() {
+            if let Some(value) = value {
+                fields.insert(name.to_owned(), value.to_string());
+            }
+        }
+    }
+    if let Some(documents) = event.documents {
+        fields.insert("documents".to_owned(), documents.to_string());
     }
     // **这次导出的产物** ✓ ⇒⇒ 与调用标识一起落进记录 ✓ ⇒⇒ ⇒⇒
     // ⇒⇒ 日志于是能答出"这次导出做了什么" ✓ ⇒⇒ 不只是"哪次调用" ✓ ⇒⇒ ⇒⇒
@@ -440,6 +512,7 @@ pub(super) fn event_kind_name(event: WebEventKind) -> &'static str {
         WebEventKind::CallFinished => "call_finished",
         WebEventKind::PageError => "page_error",
         WebEventKind::ResourceStatus => "resource_status",
+        WebEventKind::StartupTiming => "startup_timing",
     }
 }
 
@@ -751,6 +824,67 @@ mod tests {
             assert_eq!(resolved["page_event"], "resource_status");
             assert_eq!(resolved["result"], "ok");
         });
+    }
+
+    #[test]
+    fn startup_timings_land_as_one_field_per_phase() {
+        // 启动各段的时刻：每段一个 ms_ 字段 ✓ ⇒⇒ 没走到的段就没有那个字段 ✓。
+        let (emitter, receiver, _health) = test_emitter(4);
+        tracing::subscriber::with_default(tracing_subscriber::registry(), || {
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"startup_timing","timings":{"script":12,"modules":180,"first_commit":210,"db_open":640,"read":820,"checked":905,"main_ui":930},"documents":7,"bytes":524288}"#
+                        .to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let record: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(record["page_event"], "startup_timing");
+            assert_eq!(record["ms_script"], "12");
+            assert_eq!(record["ms_db_open"], "640");
+            assert_eq!(record["ms_main_ui"], "930");
+            assert_eq!(record["documents"], "7");
+            assert_eq!(record["bytes"], "524288");
+            assert_eq!(
+                record_web_event_for(
+                    &web_identity("main", "main"),
+                    r#"{"event":"startup_timing","timings":{"script":12}}"#.to_owned(),
+                    &emitter
+                ),
+                WEB_ACCEPTED
+            );
+            let partial: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert_eq!(partial["ms_script"], "12");
+            assert!(partial.get("ms_read").is_none());
+        });
+    }
+
+    #[test]
+    fn startup_timings_only_travel_with_the_startup_event() {
+        let (emitter, _receiver, health) = test_emitter(4);
+        let identity = web_identity("main", "main");
+        // 别的事件夹带时刻或文档数 ⇒⇒ 拒收 ✓。
+        for payload in [
+            r#"{"event":"page_ready","timings":{"script":1}}"#,
+            r#"{"event":"page_ready","documents":3}"#,
+            // 启动事件没带时刻 ⇒⇒ 拒收 ✓。
+            r#"{"event":"startup_timing","documents":3}"#,
+            // 时刻里多一个键 ⇒⇒ 拒收 ✓（键是封闭的）。
+            r#"{"event":"startup_timing","timings":{"script":1,"note":2}}"#,
+            // 时刻不是非负整数 ⇒⇒ 拒收 ✓。
+            r#"{"event":"startup_timing","timings":{"script":-1}}"#,
+        ] {
+            assert_eq!(
+                record_web_event_for(&identity, payload.to_owned(), &emitter),
+                WEB_REJECTED,
+                "{payload}"
+            );
+        }
+        assert_eq!(health.snapshot().web_rejected, 5);
     }
 
     #[test]

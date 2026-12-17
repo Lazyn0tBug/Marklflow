@@ -57,7 +57,8 @@ import {
   readSoftWrapPreference,
   writeSoftWrapPreference,
 } from '@/src/platform/web/editorPreferences';
-import {hereSource, markAppReady} from '@/src/platform/web/capture';
+import {hereSource, markAppReady, reportEvent} from '@/src/platform/web/capture';
+import {startupClock} from '@/src/platform/web/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 
@@ -441,6 +442,8 @@ export default function App() {
   const gate = useInputGate();
   // 启动：生命周期（引擎起停、落盘器释放）在这里，流程在 `startWorkbench`（工作台模型 §15.9）。
   useEffect(() => {
+    // 第一次提交 ✓ ⇒⇒ 这时屏幕上是"正在初始化" ⇒⇒ 打点 `first_commit`（《启动与加载》§2）。
+    startupClock.mark('first_commit');
     // 工作台起来了：崩在这一次提交之前的，类别是"起不来"。
     markAppReady();
     try {
@@ -528,6 +531,14 @@ export default function App() {
   const isDirty = currentSession?.dirty ?? false;
   /** 这个文档与磁盘的关系：界面读它派生出来的那一个状态（§8.6），界面不自己判断，各处不各判一遍。 */
   const currentContext = currentDoc ? contexts.read(currentDoc.id) : undefined;
+  /**
+   * **启动结束的那一刻** ✓ ⇒⇒ 有文档可显示 ⇒⇒ 或者加载结束了（空库、出错都算）⇒⇒ 打 `main_ui` 并报一次 ✓。
+   * 量的是**提交** ⇒⇒ 不是像素上屏 ⇒⇒ 两者差一帧左右 ✓；之后再变不再报（钟自己只报一次）✓。
+   */
+  const startupDone = currentDoc !== undefined || startup.status !== 'loading';
+  useEffect(() => {
+    if (startupDone) startupClock.report((event) => void reportEvent(event));
+  }, [startupDone]);
   const syncStatus = syncStatusOf(currentContext, currentDoc?.revision ?? 0);
   /**
    * 顶栏那个控件的形状：可用性是派生出来的，界面不自己判（§8.6）。

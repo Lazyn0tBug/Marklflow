@@ -18,6 +18,17 @@ export {DEV_LOG_PATH};
 /** **一条载荷** ✓ ⇒⇒ 与页面侧发的那份同形 ✓ ⇒⇒⇒④ */
 export type DevLogPayload = Record<string, unknown>;
 
+/** **启动各段** ✓ ⇒⇒ 与原生侧 `StartupTimings` 那七个键同名 ✓ ⇒⇒⇒④ */
+const STARTUP_PHASES = [
+  'script',
+  'modules',
+  'first_commit',
+  'db_open',
+  'read',
+  'checked',
+  'main_ui',
+] as const;
+
 /** **日志目录** ✓ ⇒⇒ 与原生那份同一个目录 ✓ ⇒⇒ 应用带在哪儿就在哪儿 ✓ ⇒⇒⇒④ */
 export const DEV_LOG_DIR = 'log';
 
@@ -53,6 +64,19 @@ export function formatDevLogLine(payload: DevLogPayload, now = new Date()): stri
   put('error_category', payload.error_category);
   put('export_format', payload.export_format);
   put('result', payload.result);
+  put('bytes', payload.bytes);
+  put('documents', payload.documents);
+  /**
+   * **启动各段的时刻** ✓ ⇒⇒ 一段一个 `ms_` 字段 ⇒⇒ 与原生那份同名 ✓ ⇒⇒⇒④
+   * ⇒⇒ 只认那七个键 ✓ ⇒⇒ 别的键不进这一行（原生那边整条拒收 ✓ ⇒⇒ 这边至少不放大它）⇒⇒⇒④
+   */
+  if (payload.timings !== null && typeof payload.timings === 'object') {
+    const timings = payload.timings as Record<string, unknown>;
+    for (const phase of STARTUP_PHASES) {
+      const value = timings[phase];
+      if (typeof value === 'number' && Number.isFinite(value)) put('ms_' + phase, value);
+    }
+  }
   /**
    * **定位串里的空格换成下划线** ✓ ⇒⇒ 人读形态里那一条始终是一行 ✓ ⇒⇒ 与原生侧同一规矩 ✓ ⇒⇒⇒④
    */

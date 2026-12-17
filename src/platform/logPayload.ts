@@ -27,6 +27,10 @@ export function eventPayload(event: WebEvent): LogPayload {
     ...(event.exportFormat === undefined ? {} : {export_format: event.exportFormat}),
     // **定位串有界** ✓ ⇒⇒ 与失败报告那份同一判法（200 ✓）⇒⇒ 资源事件靠它答"哪条引用、什么判由" ✓。
     ...(event.source === undefined ? {} : {source: event.source.slice(0, 200)}),
+    // **启动各段的时刻** ✓ ⇒⇒ 键原样带过去 ✓（与原生侧那份结构同名 ✓）。
+    ...(event.timings === undefined ? {} : {timings: event.timings}),
+    ...(event.documents === undefined ? {} : {documents: event.documents}),
+    ...(event.bytes === undefined ? {} : {bytes: event.bytes}),
   };
 }
 

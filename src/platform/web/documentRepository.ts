@@ -14,6 +14,7 @@ import {
 import type {DocumentRecord} from '@marklflow/engine/model';
 
 import {sha256Hex, createRenderNonce} from '../crypto';
+import {startupClock} from './startupTiming';
 export {recoveryJson};
 const DOCS = 'documents',
   RECOVERY = 'metadata',
@@ -259,13 +260,18 @@ export class WebDocumentRepository implements DocumentRepository {
     await this.writes;
     const db = await this.database(),
       warnings = [...this.backendWarnings];
+    // 启动打点 ✓（《启动与加载》§2）⇒⇒ 只有第一次 `load()` 算数 ⇒⇒ 之后的调用钟自己忽略 ✓。
+    startupClock.mark('db_open');
     const raw: unknown = db
       ? await this.transaction<unknown>(db, DOCS, 'readonly', (store, accept) => {
           const request = store.getAll();
           request.onsuccess = () => accept(request.result);
         })
       : await this.localCollection();
+    startupClock.mark('read');
     const inspected = inspectStoredCollection(raw);
+    startupClock.mark('checked');
+    startupClock.noteLibrary(inspected.documents);
     for (const issue of inspected.invalid)
       try {
         await this.capture(

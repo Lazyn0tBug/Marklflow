@@ -1,3 +1,5 @@
+// **第一个导入** ✓ ⇒⇒ 启动打点的钟 ⇒⇒ 它一执行就记 `script` ⇒⇒ 必须排在所有模块前面（《启动与加载》§2）✓。
+import {startupClock} from '@/src/platform/web/startupTiming';
 import './styles/document.css';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
@@ -7,6 +9,8 @@ import {installWindowCapture, reactSource, reportCapture} from '@/src/platform/w
 
 /** 浏览器的两个捕获点 ✓（脚本错误 ✓ 与未处理的拒绝 ✓）。 */
 installWindowCapture();
+// 走到这里 ⇒⇒ 所有静态导入的模块都执行完了 ✓ ⇒⇒ `script`→`modules` 就是模块求值那一段 ✓。
+startupClock.mark('modules');
 
 createRoot(document.getElementById('root')!, {
   // 被边界接住的错误 ⇒ **由边界报** ✓（它知道"起不来"还是"这一部分" ✓）
