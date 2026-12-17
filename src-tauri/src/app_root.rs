@@ -6,13 +6,18 @@
 //! ⇒⇒ 那是安装目录（常常不可写 ✓）或者 `System32` ✓ ⇒⇒ 配置找不到 ✓ 日志落不下去 ✓
 //! ⇒⇒ **"打开日志目录"打开的是一个不存在的路径** ✓ ⇒⇒ 全程只记一句 `config_source=missing` ✓ ⇒⇒⇒④
 //!
-//! ## 开发构建 ⇒⇒ 当前目录 ✓
+//! ## 开发构建 ⇒⇒ **有 `conf/` 的那一层祖先** ✓
+//!
+//! **为什么往上找** ✓ ⇒⇒ `tauri dev` 把应用的当前目录设成 **Tauri 目录** ✓（`src-tauri/` ✓）
+//! ⇒⇒ 那里没有 `conf/` ⇒⇒ **配置与日志就落错了地方** ✓ ⇒⇒
+//! ⇒⇒ 仓库根那一层才有 `conf/` ✓ ⇒⇒ 于是往上一层找它 ✓ ⇒⇒
+//! ⇒⇒ 判据是**"哪一层有 `conf/`"** ✓ ⇒⇒ 一个答案 ✓ ⇒⇒ 不留第二个 ✓ ⇒⇒⇒④
 //!
 //! **为什么开发期不一样** ✓ ⇒⇒ 开发服务器写的那份与原生那份**要在同一个目录** ✓
 //! ⇒⇒ 日志基座 §4.0 那句"与原生那份同一个目录"仍然成立 ✓ ⇒⇒ 读法一致 ✓ ⇒⇒⇒④
-//! ⇒⇒ 开发期当前目录恒为仓库根 ✓ ⇒⇒ 于是配置仍在 `<仓库>\conf\markflow.toml` ✓ ⇒⇒⇒④
+//! ⇒⇒ 开发期根恒为仓库根 ✓ ⇒⇒ 于是配置仍在 `<仓库>\conf\markflow.toml` ✓ ⇒⇒⇒④
 //!
-//! **判据是构建形状** ✓ ⇒⇒ 开发构建 ⇒⇒ 当前目录 ✓ ⇒⇒ 发布构建 ⇒⇒ 应用目录 ✓ ⇒⇒⇒④
+//! **判据是构建形状** ✓ ⇒⇒ 开发构建 ⇒⇒ 往上找有 `conf/` 的那层 ✓ ⇒⇒ 发布构建 ⇒⇒ 应用目录 ✓ ⇒⇒⇒④
 //! ⇒⇒ **不是"哪个能写用哪个"** ✓ ⇒⇒ 那条路在发布目标上仍然是猜的 ✓ ⇒⇒⇒④
 
 use std::path::PathBuf;
@@ -25,9 +30,18 @@ pub fn release_root() -> Option<PathBuf> {
     Some(exe.parent()?.to_path_buf())
 }
 
-/// **开发构建的根** ✓ ⇒⇒ 当前目录 ✓ ⇒⇒⇒④
+/// **开发构建的根** ✓ ⇒⇒ 往上找**有 `conf/` 的那一层** ✓ ⇒⇒⇒④
+///
+/// **找不到就留在当前目录** ✓ ⇒⇒ 那时配置缺失 ⇒⇒ 走默认值 ✓ ⇒⇒
+/// ⇒⇒ **配置坏掉不该让应用起不来** ✓ ⇒⇒（同运行期配置 §5 ✓ ⇒⇒）
 pub fn development_root() -> Option<PathBuf> {
-    std::env::current_dir().ok()
+    let cwd = std::env::current_dir().ok()?;
+    for dir in cwd.ancestors() {
+        if dir.join(crate::config::CONFIG_DIR_NAME).is_dir() {
+            return Some(dir.to_path_buf());
+        }
+    }
+    Some(cwd)
 }
 
 /// **应用根** ✓ ⇒⇒ 按构建形状选一个 ✓ ⇒⇒⇒④
@@ -63,11 +77,17 @@ mod tests {
         assert_eq!(root, exe.parent().expect("它有个目录").to_path_buf());
     }
 
-    /// **开发构建的根是当前目录** ✓ ⇒⇒ 仓库根 ✓ ⇒⇒⇒④
+    /// **开发构建的根是那一层有 `conf/` 的目录** ✓ ⇒⇒ 仓库根 ✓ ⇒⇒⇒④
     #[test]
-    fn the_development_root_is_the_current_directory() {
+    fn the_development_root_is_the_one_that_has_the_config_directory() {
         let root = development_root().expect("取得到当前目录");
-        assert_eq!(root, std::env::current_dir().expect("取得到当前目录"));
+        // **判据是"哪一层有 conf/"** ✓ ⇒⇒ 找到的根**必然有**那一节 ✓ ⇒⇒
+        // ⇒⇒ `tauri dev` 把当前目录设成 `src-tauri/` ⇒⇒ 往上一层就是仓库根 ✓ ⇒⇒⇒④
+        assert!(
+            root.join(crate::config::CONFIG_DIR_NAME).is_dir(),
+            "开发期的根应当是那一层有 conf/ 的目录，实际是 {}",
+            root.display()
+        );
     }
 
     /// **根的来源要说得清是哪一个** ✓ ⇒⇒ 日志里那一句不能含糊 ✓ ⇒⇒⇒④
