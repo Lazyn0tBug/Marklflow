@@ -1,4 +1,5 @@
 import {ChevronRight} from 'lucide-react';
+import {useEffect} from 'react';
 import type {ReactNode, Ref} from 'react';
 
 /**
@@ -39,10 +40,17 @@ export interface WorkbenchLayoutProps {
 
 export function WorkbenchLayout(props: WorkbenchLayoutProps) {
   const {dark, sidebarColumn} = props;
+  /**
+   * **页面底色跟着明暗** ✓ ⇒⇒ 外框裁掉圆角后 ⇒⇒ 角上露出的与面同色 ✓ ⇒⇒
+   * ⇒⇒ 角读成圆角 ✓ ⇒⇒（值只写在 CSS 一处 ✓ ⇒⇒ 这里只切档 ✓ ⇒⇒⇒④）
+   */
+  useEffect(() => {
+    document.documentElement.style.setProperty('--mf-app-bg', dark ? '#0a0a0a' : '#f5f5f5');
+  }, [dark]);
   // `color-scheme` 让原生控件与消息模块的明暗跟着应用的开关走（设计 §5）。
   return (
     <div
-      className={`isolate h-screen w-screen flex flex-col overflow-hidden relative ${dark ? 'dark bg-neutral-950' : 'bg-neutral-100'}`}
+      className={`isolate h-screen w-screen flex flex-col overflow-hidden relative rounded-lg ${dark ? 'dark bg-neutral-950' : 'bg-neutral-100'}`}
       inert={props.inert || undefined}
       style={{colorScheme: dark ? 'dark' : 'light'}}
     >
