@@ -51,7 +51,9 @@
 - 关键代码怎么描述：同上 §10 ⇒⇒ 模块头一段**模型**（有什么、什么关系、什么必须成立、什么不归它管）+ 决策点一句**为什么** + 检查给证据 ⇒⇒ 每条事实标**来源编号** ⇒⇒ 本仓库的事实来源是设计文档的**不变量清单**（§8.6 的 `INV-IMG-n` ✓）⇒⇒ 代码里按编号引用 ⇒⇒ 复审时按编号逐条对 ⇒⇒
 - CI 与门禁：[CI 说明](docs/ci.md)、[CI 脚本的分段模型](docs/development/ci-script-model.md)、[故障档案](docs/ci-incidents.md)。
 - 改 CI、工作流或门禁前先读分段模型；出红时按规范 §2 划区间，别直接改。
-- 验证只走 `package.json` 的脚本（`bun run check:sync` / `bun run test:e2e:scroll` / `bun run lint` / `bun run test:unit`）⇒⇒ 直接 `npx`/`bunx`/`oxlint` 调工具会被 `.claude/hooks/repo_scripts.py` 拦下 ⇒⇒ 因为脚本自带前提（构建、lint 链）⇒⇒ 绕开就测了上一次的产物。
+- 验证只走 `package.json` 的脚本 ⇒⇒ 直接 `npx`/`bunx`/`oxlint` 调工具会被 `.claude/hooks/repo_scripts.py` 拦下 ⇒⇒ 因为脚本自带前提（构建、lint 链）⇒⇒ 绕开就测了上一次的产物。
+- **推送前跑全面门**：`bun run check:full` ⇒⇒ 那是六条 lane（静态与契约 ✓、单元 ✓、构建 ✓、端到端 ✓、原生 ✓、Windows 专属那半边 ✓）⇒⇒ **与 CI 跑的是同一套**（CI 的门步骤调的就是这些 lane ✓）⇒⇒ 本地绿了 CI 才可能绿 ✓。**编辑期用快车道** `bun run check:sync` ⇒⇒ 它是全面门的子集 ✓ ⇒⇒ 别把它的绿当"验过了"（见 [故障档案](docs/ci-incidents.md) 的 CI-27 ✓）。
+- **门只有 lane 这一处定义** ⇒⇒ 工作流里不许手抄门命令 ⇒⇒ `bun run check:gate-parity` 差一处就红 ✓。
 
 # context-mode — MANDATORY routing rules
 

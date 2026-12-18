@@ -7,14 +7,15 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 ## 触发与检查
 
 - 推送 main / html / typescript-strict / architecture-refactor 四个分支、所有目标分支的 Pull Request、手动 workflow_dispatch（完整的触发清单见[分段模型](development/ci-script-model.md) §3 段 0 ✓）。
-- **只有 tag 会发布构建产物**：typecheck、lint、单元/契约测试、端到端测试在任何推送上都跑；生产构建（`vite build`）与产物上传只由 tag 触发。端到端测试在非 tag 时自己构建以供测试（`bun run test:e2e` 内含构建），但不发布任何产物。tag 命名沿用仓库现状（`0.9.1`、`0.9.8-pre2`，无 `v` 前缀）。
+- **只有 tag 会发布构建产物**：typecheck、lint、单元/契约测试、端到端测试在任何推送上都跑；生产构建（`bun run lane:build`）与产物上传只由 tag 触发。端到端测试在非 tag 时自己构建以供测试（`bun run test:e2e` 内含构建），但不发布任何产物。tag 命名沿用仓库现状（`0.9.1`、`0.9.8-pre2`，无 `v` 前缀）。
 - 桌面构建（`.github/workflows/tauri-build.yml`）同样只由 tag 触发：先跑同一套门禁（复用 ci.yml），再产出 macOS/Windows/Linux 三个平台的桌面包，按提交 SHA 上传，保存14天。
 - Ubuntu 24.04，Bun 1.4.2，15 分钟超时；同分支/PR 的旧运行由新运行取消。
 - `bun install --frozen-lockfile`，不更新锁文件。
-- **格式检查是这一档的一个节点** ✓ ⇒⇒ 它不是 lint 的子项 ✓ ⇒⇒ CI 与本地日常档跑的是同一串节点（typecheck → check:engine-package → format:check → lint → 单元/契约测试 → 构建）✓ ⇒⇒ 这串清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ CI 少一个节点 ⇒⇒ 那条测试就红 ✓。
-- **引擎包独立档是这一档的一个节点** ✓（`check:engine-package` ✓）⇒⇒ 引擎作为 workspace 包**离开应用编译图仍然成立**：engine 本位类型检查（`engine/tsconfig.json`，不在四个应用 project 里 ✓）+ exports 全部入口的消费方解析冒烟与门面裸导入 ✓ ⇒⇒ 包化迁移（§6.1）不是"应用构建图里恰好能跑" ✓。
-- `bun run --bun lint`：类型检查（`tsc --noEmit`）+ 源码/旧位置机制/边界/原生隔离/命令准入/词表/色板/按钮/版本/CSS 知识/版面读数/空箭头/工作流文件十三道本地检查 + Oxlint；**不是 ESLint** ⇒⇒ 换工具要有意识地改这一行与本地脚本 ⇒⇒ 节点清单的**事实来源是 `tests/unit/verification-gates.test.ts`** ⇒⇒ 少一个节点就红 ⇒⇒⇒④
-- `bun run --bun build`：使用 Bun 运行现有 Vite 构建；类型检查失败后仍收集构建结果，但整体不会变绿。
+- **门拆成 lane，清单只有一份** ✓ ⇒⇒ 一条 lane = 一组门 ✓ ⇒⇒ **CI 的门步骤调的就是这些 lane** ✓ ⇒⇒ 工作流里没有手抄的门命令 ✓ ⇒⇒ 清单见下面"门清单只有一份"一节 ✓ ⇒⇒ 少一处 ⇒⇒ `bun run check:gate-parity` 就红 ✓。
+- **格式检查是静态那一组里的一个节点** ✓ ⇒⇒ 它不是 lint 的子项 ✓ ⇒⇒ "跑了 lint"不等于"格式过了" ✓ ⇒⇒ 节点的清单由 `tests/unit/verification-gates.test.ts` 钉住 ✓。
+- **引擎包独立档是静态那一组里的一个节点** ✓（`check:engine-package` ✓）⇒⇒ 引擎作为 workspace 包**离开应用编译图仍然成立**：engine 本位类型检查（`engine/tsconfig.json`，不在四个应用 project 里 ✓）+ exports 全部入口的消费方解析冒烟与门面裸导入 ✓ ⇒⇒ 包化迁移（§6.1）不是"应用构建图里恰好能跑" ✓。
+- `bun run lane:static`：类型检查（`tsc --noEmit`）+ 引擎包独立档 + 格式检查 + 二十二道本地检查（源码/旧位置机制/边界/原生隔离/命令准入/词表/色板/按钮/版本/CSS 知识/版面读数/空箭头/工作流文件/**门禁对账** ✓）+ Oxlint；**不是 ESLint** ⇒⇒ 换工具要有意识地改这一行与本地脚本 ⇒⇒ 节点清单的**事实来源是 `tests/unit/verification-gates.test.ts`** ⇒⇒ 少一个节点就红 ⇒⇒⇒④
+- `bun run lane:build`：使用 Bun 运行现有 Vite 构建；类型检查失败后仍收集构建结果，但整体不会变绿。
 - 验证 dist/index.html、JavaScript 构建资产及清单/锁文件没有被改写。
 - 全部成功才上传带提交 SHA 的 dist 产物，保存14天。
 
@@ -22,8 +23,7 @@ GitHub Actions 工作流：`.github/workflows/ci.yml`。
 
 ```sh
 bun install --frozen-lockfile
-bun run --bun lint
-bun run --bun build
+bun run check:full   # 全面门：六条 lane，与 CI 跑的是同一套
 ```
 
 ## 权限和范围
@@ -32,13 +32,13 @@ Action 固定到官方仓库提交；默认只读权限，checkout 不持久化�
 
 **五条 job，五条都要设成必需检查** ✓（全在 `CI` 那条工作流里 ✓）⇒⇒ 哪一条不是必需的，它就随时可以被跳过 ✓ ⇒⇒ 一条会被跳过的门比没有门更糟 ✓（它给的是虚假的安全感 ✓）：
 
-| job                   | 工作流 | 跑什么                                                                                  | 为什么单独一条                   |
-| --------------------- | ------ | --------------------------------------------------------------------------------------- | -------------------------------- |
-| `Typecheck and build` | `CI`   | typecheck → format:check → lint → 单元/契约测试 → （tag 时）生产构建与产物上传 → 端到端 | 前端与浏览器侧的门               |
-| `Windows check`       | `CI`   | typecheck → format:check → lint → 单元/契约测试（Windows）                              | 那一整条链原先只在 ubuntu 上跑过 |
-| `Rust build`          | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（Linux）                                       | 原生侧在非 Windows 上也要有人编  |
-| `Rust build macOS`    | `CI`   | 格式 → 两种 feature 形状的 clippy 与测试（macOS）                                       | macOS 那一列原先只在开发机上验   |
-| `Windows build`       | `CI`   | Windows 专属那一段的交叉检查 → 默认构建的 clippy                                        | 平台专属代码只有这条 job 编得到  |
+| job                   | 工作流 | 跑什么（**lane** ✓ ⇒⇒ 清单只有一份 ✓）                                       | 为什么单独一条                   |
+| --------------------- | ------ | ---------------------------------------------------------------------------- | -------------------------------- |
+| `Typecheck and build` | `CI`   | `lane:static` → `lane:unit` → （tag 时）`lane:build` 与产物上传 → `lane:e2e` | 前端与浏览器侧的门               |
+| `Windows check`       | `CI`   | `lane:static` → `lane:unit` → `lane:e2e`（Windows）                          | 那一整条链原先只在 ubuntu 上跑过 |
+| `Rust build`          | `CI`   | `lane:native`（Linux）                                                       | 原生侧在非 Windows 上也要有人编  |
+| `Rust build macOS`    | `CI`   | `lane:native`（macOS）                                                       | macOS 那一列原先只在开发机上验   |
+| `Windows build`       | `CI`   | `lane:native` → `lane:windows`                                               | 平台专属代码只有这条 job 编得到  |
 
 ⇒⇒ 五个 context 与 [ruleset](../.github/ruleset.json) 里那五个一一对应 ✓ ⇒⇒ 一致性由 `tests/unit/verification-gates.test.ts` 钉住 ✓ ⇒⇒ 少一条就红 ✓ ⇒⇒
 
@@ -92,7 +92,7 @@ Action 固定到官方仓库提交；默认只读权限，checkout 不持久化�
 
 端到端套件跑的是 `dist/` 里的生产构建，不是源码。构建比源码旧时，套件会测到上一版代码却按当前版汇报，因此闸门在构建过期时直接拒绝启动：
 
-- `bun run test:e2e` = `bun run --bun build && playwright test`，先构建再跑测试；
+- `bun run test:e2e` = `bun run build && playwright test`，先构建再跑测试（**构建走 bun 运行时** ✓ ⇒⇒ 本地与 CI 同一档 ✓）；
 - `playwright.config.ts` 的 `globalSetup` 指向 `scripts/check-fresh-build.ts`，直接跑 `playwright test` 同样会被拦下；
 - `bun run check:build-fresh` 可单独校验；比较 `dist/` 与 `src/`、`index.html`、`vite.config.ts`、`bun.lock` 的最新修改时间。
 
@@ -118,16 +118,44 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
 
 原生侧的 crate 是 `src-tauri/`，它的门在**三条** job 上：
 
-- **`Rust build`（Linux）**：格式（`cargo fmt --check`）→ 默认构建的 clippy → `--all-features` 的 clippy → 默认构建的测试 → `--all-features` 的测试。
+- **`Rust build`（Linux）**：`bun run lane:native` → 工具链核对 → 格式 → 两种 feature 形状的 clippy 与测试。
   **两种 feature 形状都要过** ✓ ⇒⇒ `pdf-probe` 默认关闭 ⇒⇒ 默认构建编不到它 ⇒⇒ 没人编的 feature 会静悄悄腐烂 ✓。
   这条 job 存在的理由：原生侧原先只有 Windows 那一条 job 碰过 ⇒⇒ Linux 上从来没有编过这个 crate（见[故障档案](ci-incidents.md) CI-8）。
-- **`Rust build macOS`（macOS）**：格式 → 两种 feature 形状的 clippy 与测试 ⇒⇒ **macOS 那一列原先只在开发机上验** ⇒⇒ 这一条补上它 ✓（见[分段模型](development/ci-script-model.md) §3 段 2 的矩阵覆盖清单 ✓）。
-- **`Windows check`（Windows）**：typecheck → format:check → lint → 单元/契约测试 ✓ ⇒⇒ **那一整条链原先只在 ubuntu 上跑过** ✓ ⇒⇒ 只在 macOS/Linux 上能过的门在发布目标上没人知道 ✓ ⇒⇒ 这一条补上它 ✓（见[操作系统兼容审计](reviews/os-compatibility-audit-2026-12-14.md) ✓）
-- **`Windows build`（Windows）**：工具链核对（`bun run check:toolchain`）→ Windows 专属那一段的交叉检查（`bun run check:windows`）→ 默认构建的 `cargo clippy` → 格式 → **默认构建的测试** ✓ ⇒⇒ 此前只 lint 不测 ⇒⇒ 原生那些测试在任何 runner 上都没执行过 ✓
+- **`Rust build macOS`（macOS）**：同一条 lane ⇒⇒ **macOS 那一列原先只在开发机上验** ⇒⇒ 这一条补上它 ✓（见[分段模型](development/ci-script-model.md) §3 段 2 的矩阵覆盖清单 ✓）。
+- **`Windows check`（Windows）**：`bun run lane:static` → `bun run lane:unit` → `bun run lane:e2e` ✓ ⇒⇒ **那一整条链原先只在 ubuntu 上跑过** ✓ ⇒⇒ 只在 macOS/Linux 上能过的门在发布目标上没人知道 ✓ ⇒⇒ 这一条补上它 ✓（见[操作系统兼容审计](reviews/os-compatibility-audit-2026-12-14.md) ✓）
+- **`Windows build`（Windows）**：`bun run lane:native`（工具链核对 ✓ 格式 ✓ 两种 feature 形状的 clippy 与测试 ✓）→ `bun run lane:windows`（Windows 专属那一段的交叉检查 ✓）✓ ⇒⇒ 此前只 lint 不测 ⇒⇒ 原生那些测试在任何 runner 上都没执行过 ✓
 
 **工具链钉在 1.94.0** ✓：三条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒⇒ 本地那道门是 `bun run check:toolchain` ✓。
 
-本地对应命令：`bun run check:rust`（工具链核对 → 格式 → 两种 feature 形状的测试与 lint）。约 15 秒。
+本地对应命令：`bun run check:rust`（= `lane:native` + `lane:windows`）。约 15 秒。
+
+## 门清单只有一份（lane 与对账门）
+
+**门拆成 lane** ✓ ⇒⇒ 一条 lane = 一组门 ✓ ⇒⇒ **同一组门在每个平台上跑的是同一道** ✓。
+
+| lane           | 是什么                                                | 在哪些平台被 CI 调到     |
+| -------------- | ----------------------------------------------------- | ------------------------ |
+| `lane:static`  | typecheck ✓ 引擎包独立档 ✓ format:check ✓ lint        | ubuntu ✓ windows         |
+| `lane:unit`    | 单元与契约测试                                        | ubuntu ✓ windows         |
+| `lane:build`   | 生产构建（**发布产物**只有 ubuntu 那条路上有 ✓）      | ubuntu                   |
+| `lane:e2e`     | 生产构建 + 全量端到端                                 | ubuntu ✓ windows         |
+| `lane:native`  | 工具链核对 ✓ 格式 ✓ 两种 feature 形状的 clippy 与测试 | ubuntu ✓ macos ✓ windows |
+| `lane:windows` | Windows 专属那半边的交叉编译检查                      | windows                  |
+
+- **全面门** ✓ ⇒⇒ `bun run check:full` ⇒⇒ 依次跑那六条 lane ✓ ⇒⇒ **它就是 CI 跑的那一套** ✓ ⇒⇒ 本地绿了 CI 才可能绿 ✓。
+- **快车道** ✓ ⇒⇒ `bun run check:sync` ⇒⇒ 静态 ✓ 单元 ✓ 构建 ✓ ⇒⇒ **它是全面门的子集** ✓ ⇒⇒ 编辑期用 ✓ ⇒⇒ **别把它的绿当"验过了"** ✓（见[故障档案](ci-incidents.md) CI-27 ✓）。
+- **日常档** ✓ ⇒⇒ `bun run check` ⇒⇒ 静态 ✓ 单元 ✓ 构建 ✓。
+
+**CI 的门步骤调的就是这些 lane** ✓ ⇒⇒ 工作流里**没有手抄的门命令** ✓ ⇒⇒ 清单只有一份 ✓。
+
+**对账门** ✓ ⇒⇒ `bun run check:gate-parity` ⇒⇒ 它在 `lint` 链里 ⇒⇒ 提交前就会跑到 ✓ ⇒⇒ 四条规则：
+
+1. **每条 lane 在它该跑的那些平台上被 CI 调到** ✓ ⇒⇒ 某平台少一道 ⇒⇒ 红 ✓。
+2. **CI 里每个门步骤都是某条 lane** ✓ ⇒⇒ 手抄的 `cargo test` ✓、`playwright test` ✓ 也会红 ✓。
+3. **聚合器恰好是那些 lane** ✓ ⇒⇒ 漏一条 ⇒⇒ 全面门就不全面 ⇒⇒ 红 ✓。
+4. **快车道是全面门的子集** ✓ ⇒⇒ "子集冒充整档"被挡住 ✓。
+
+它自己也有用例（`tests/unit/gate-parity.test.ts` ✓）：喂它三份假清单（CI 少调一条 ✓、CI 手抄一道 ✓、聚合器漏一条 ✓）⇒⇒ 三种漂移都必须红 ✓ ⇒⇒ **否则它就是个恒绿的门** ✓。
 
 ## 工作流自身的检查（CI 上一道 + 本地一道）
 
