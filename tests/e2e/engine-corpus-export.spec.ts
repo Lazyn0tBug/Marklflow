@@ -1,6 +1,7 @@
 import {test, expect} from './fixtures';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {measuredDiagramWidth, normalizeCorpusHtml} from '../fixtures/engine-corpus/normalize';
 
 /**
  * **引擎语料的导出对拍——真宿主面** ✓（[引擎抽取方案](../../docs/design/engine-extraction-plan-2026-12-15.md) R4 验收 ⑥ ✓）。
@@ -26,12 +27,21 @@ test('engine corpus export: heavy samples produce golden artifacts in the real b
     () => (window as unknown as {__mfCorpus?: Record<string, string>}).__mfCorpus,
   ))!;
   for (const name of SAMPLES) {
+    const produced = results[name] ?? '';
+    // **测宽是能力** ✓ ⇒⇒ 有图的样本必须量得出宽度 ✓ ⇒⇒ 而"量到多少"不是契约 ✓
+    // ⇒⇒ 那个读数随宿主字体变 ✓ ⇒⇒ 归一化把它换成固定记号 ✓（见 `normalize.ts` ✓）。
+    if (produced.includes('data-mf-diagram="mermaid"')) {
+      const width = measuredDiagramWidth(produced);
+      expect(width, '图必须量得出宽度').not.toBeNull();
+      expect(width ?? 0, '量出来的宽度必须是正的').toBeGreaterThan(0);
+    }
     const goldenPath = resolve(corpusDir, name.replace(/\.md$/, '.expected-export.html'));
+    const normalized = normalizeCorpusHtml(produced);
     if (process.env.CORPUS_UPDATE === '1') {
-      writeFileSync(goldenPath, results[name] ?? '');
+      writeFileSync(goldenPath, normalized);
       continue;
     }
     expect(existsSync(goldenPath), '缺期望产物：CORPUS_UPDATE=1 生成后入库').toBe(true);
-    expect(results[name], name).toBe(readFileSync(goldenPath, 'utf-8'));
+    expect(normalized, name).toBe(readFileSync(goldenPath, 'utf-8'));
   }
 });

@@ -7,26 +7,26 @@ import {
   ResourceSet,
   createNewDocument,
 } from '@marklflow/engine';
+import {normalizeCorpusHtml} from '../fixtures/engine-corpus/normalize';
 
 /**
  * **引擎对拍语料** ✓（[引擎抽取方案](../../docs/design/engine-extraction-plan-2026-12-15.md) §4、R3 ✓；R4 扩到导出产物 ✓）。
  *
  * **钉的是引擎公开面的产物** ✓：任何候选实现（TS / WASM / 原生 ✓）跑同一批语料、对同一批期望产物
- * ⇒⇒ 行为差异是**数据**，不是猜测 ✓。**nonce 归一化** ✓：随机值不属于契约 ⇒⇒ 换成固定记号再比对 ✓。
+ * ⇒⇒ 行为差异是**数据**，不是猜测 ✓。**归一化与端到端面共用一份** ✓（`tests/fixtures/engine-corpus/normalize.ts` ✓）
+ * ⇒⇒ nonce 这类随机值、宿主字体决定的几何量，都不属于契约 ⇒⇒ 换成固定记号再比对 ✓。
  * **两条产物路径** ✓：渲染（`parseMarkdownDocument` ✓）与**导出**（`prepareExportContent` 走完整
  * 渲染管线 + 资产组织 ⇒⇒ §3.1 产物契约的对拍面 ✓，R4 验收 ⑥ ✓）各有各的期望产物 ✓。
  * **生成期望产物** ✓：`CORPUS_UPDATE=1 bun run test:unit engine-corpus` ⇒⇒ 人工过目后入库 ✓。
  */
 const corpusDir = resolve(process.cwd(), 'tests/fixtures/engine-corpus');
 const cases = readdirSync(corpusDir).filter((name) => name.endsWith('.md'));
-const normalize = (html: string) =>
-  html.replaceAll(/data-mf-origin="[^"]*"/g, 'data-mf-origin="«nonce»"');
 
 for (const name of cases) {
   it('engine corpus: ' + name, () => {
     const markdown = readFileSync(resolve(corpusDir, name), 'utf8');
     const {html} = parseMarkdownDocument(markdown, {mathMode: 'mathml'});
-    const normalized = normalize(html);
+    const normalized = normalizeCorpusHtml(html);
     const goldenPath = resolve(corpusDir, name.replace(/\.md$/, '.expected.html'));
     if (process.env.CORPUS_UPDATE === '1') {
       writeFileSync(goldenPath, normalized);
@@ -56,7 +56,7 @@ for (const name of EXPORT_CASES) {
       mathMode: 'mathml',
       assets: new ResourceSet(undefined),
     });
-    const normalized = normalize(artifact.html);
+    const normalized = normalizeCorpusHtml(artifact.html);
     const goldenPath = resolve(corpusDir, name.replace(/\.md$/, '.expected-export.html'));
     if (process.env.CORPUS_UPDATE === '1') {
       writeFileSync(goldenPath, normalized);
