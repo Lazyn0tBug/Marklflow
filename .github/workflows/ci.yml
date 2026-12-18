@@ -49,36 +49,28 @@ jobs:
         id: install
         run: bun install --frozen-lockfile
 
-      - name: Typecheck
-        if: steps.install.outcome == 'success'
-        run: bun run typecheck
-
+      # **静态与契约那一组门** ✓ ⇒ ⇒ 本地那一档与 CI 跑的是**同一条 lane** ✓
+      # ⇒ ⇒ 清单只有一份 ✓（`scripts/check-gate-parity.ts` ✓）⇒ ⇒ 差一处就红 ✓。
+      #
+      # **格式检查在这一组里，但它仍是独立的节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓
+      # ⇒ ⇒ "跑了 lint"不等于"格式过了" ✓ ⇒ ⇒ 少一个节点那一组就不完整 ✓
+      # ⇒ ⇒ 节点与顺序由 lane 的定义钉住 ✓（`tests/unit/verification-gates.test.ts` ✓）。
+      #
       # **引擎包独立档** ✓ ⇒ ⇒ 引擎作为 workspace 包离开应用编译图仍成立
       # （engine 本位类型检查 + exports 入口的消费方解析冒烟 ⇒ ⇒ §6.1 批 B ✓）。
-      - name: Engine package standalone
+      - name: Static and contract gates
         if: steps.install.outcome == 'success'
-        run: bun run check:engine-package
-
-      # **格式检查是这一档的一个节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓ ⇒ ⇒
-      # 本地那一档（`bun run check`）里有它 ✓ ⇒ ⇒ CI 里也得有 ✓ ⇒ ⇒
-      # 否则"本地整道跑"与"CI 整道跑"不是同一档 ✓ ⇒ ⇒ 漏掉的那一项谁都不查 ✓。
-      - name: Format check
-        if: steps.install.outcome == 'success'
-        run: bun run format:check
-
-      - name: Lint
-        if: steps.install.outcome == 'success'
-        run: bun run lint
+        run: bun run lane:static
 
       - name: Unit and contract tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run test:unit
+        run: bun run lane:unit
 
       # Only a tag publishes a build; report build errors even when typechecking failed.
       - name: Build production assets
         id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && startsWith(github.ref, 'refs/tags/') }}
-        run: bun run --bun build
+        run: bun run lane:build
 
       - name: Verify build output
         id: verify
@@ -96,7 +88,7 @@ jobs:
 
       - name: Production HTML end-to-end tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run test:e2e
+        run: bun run lane:e2e
 
       - name: Upload browser evidence
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -151,17 +143,13 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
 
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Format check
-        run: bun run format:check
-
-      - name: Lint
-        run: bun run lint
+      # **静态与契约那一组门** ✓ ⇒ ⇒ 与 Linux 那条跑的是**同一条 lane** ✓
+      # ⇒ ⇒ 清单只有一份 ✓ ⇒ ⇒ 发布目标上少一道门 ⇒ ⇒ 对账那道门会红 ✓。
+      - name: Static and contract gates
+        run: bun run lane:static
 
       - name: Unit and contract tests
-        run: bun run test:unit
+        run: bun run lane:unit
 
       # **端到端也在发布目标上跑** ✓ ⇒⇒ 浏览器那一侧的行为在那边也要有人证 ✓ ⇒⇒⇒④
       #
@@ -170,7 +158,7 @@ jobs:
         run: bun run --bun playwright install chromium
 
       - name: Production HTML end-to-end tests
-        run: bun run test:e2e
+        run: bun run lane:e2e
 
   # 原生侧（Rust）在 Linux 上的那一道门 ✓。
   #
@@ -218,25 +206,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
 
-      - name: Rust formatting
-        working-directory: src-tauri
-        run: cargo fmt --check
+      # **原生侧那一组门** ✓ ⇒ ⇒ 本地那一档与 CI 跑的是**同一条 lane** ✓
+      # ⇒ ⇒ 工具链核对 ✓、格式 ✓、两种 feature 形状的 clippy 与测试 ✓，
+      # 节点的顺序与内容都在 lane 的定义里 ✓ ⇒ ⇒ 清单只有一份 ✓。
+      #
+      # **要 bun 才能调它** ✓ ⇒ ⇒ 那两个脚本只依赖 node 内建模块 ✓ ⇒ ⇒ **不用装前端依赖** ✓。
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true
 
-      - name: Rust lint (default features)
-        working-directory: src-tauri
-        run: cargo clippy --locked --all-targets -- -D warnings
-
-      - name: Rust lint (all features)
-        working-directory: src-tauri
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
-
-      - name: Rust tests (default features)
-        working-directory: src-tauri
-        run: cargo test --locked
-
-      - name: Rust tests (all features)
-        working-directory: src-tauri
-        run: cargo test --locked --all-features
+      - name: Native gates
+        run: bun run lane:native
 
   # macOS 上的一条原生门 ✓。
   #
@@ -273,25 +255,19 @@ jobs:
           toolchain: '1.94.0'
           components: clippy, rustfmt
 
-      - name: Rust formatting
-        working-directory: src-tauri
-        run: cargo fmt --check
+      # **原生侧那一组门** ✓ ⇒ ⇒ 本地那一档与 CI 跑的是**同一条 lane** ✓
+      # ⇒ ⇒ 工具链核对 ✓、格式 ✓、两种 feature 形状的 clippy 与测试 ✓，
+      # 节点的顺序与内容都在 lane 的定义里 ✓ ⇒ ⇒ 清单只有一份 ✓。
+      #
+      # **要 bun 才能调它** ✓ ⇒ ⇒ 那两个脚本只依赖 node 内建模块 ✓ ⇒ ⇒ **不用装前端依赖** ✓。
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true
 
-      - name: Rust lint (default features)
-        working-directory: src-tauri
-        run: cargo clippy --locked --all-targets -- -D warnings
-
-      - name: Rust lint (all features)
-        working-directory: src-tauri
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
-
-      - name: Rust tests (default features)
-        working-directory: src-tauri
-        run: cargo test --locked
-
-      - name: Rust tests (all features)
-        working-directory: src-tauri
-        run: cargo test --locked --all-features
+      - name: Native gates
+        run: bun run lane:native
 
   # Windows 上的两件事：**应用自己** ✓ 与**Windows 专属那一段的交叉检查** ✓。
   #
@@ -344,40 +320,19 @@ jobs:
           # 否则它只在 Linux 与 macOS 上被查过 ✓。
           components: clippy, rustfmt
 
-      # **工具链那道门在发布目标上也要有人跑** ✓：它查的是"本地与 CI 是同一个工具链" ✓
-      # ⇒⇒ 而它此前**在 CI 上一次都没跑过** ✓ ⇒⇒ 它在 Windows 上把 PATH 用 `:` 切这件事
-      # ⇒⇒ 就没有任何人发现 ✓ ⇒⇒ 那道门在发布目标上根本跑不起来 ✓ ⇒⇒⇒④
-      - name: Check the Rust toolchain
-        run: bun run check:toolchain
+      # **原生侧那一组门** ✓ ⇒ ⇒ 与 Linux、macOS 那两条跑的是**同一条 lane** ✓
+      # ⇒ ⇒ 工具链核对 ✓、格式 ✓、两种 feature 形状的 clippy 与测试 ✓
+      # ⇒ ⇒ 此前这条 job 只 lint 默认构建、只测默认形状 ✓ ⇒ ⇒ 现在两种形状都在发布目标上有人证 ✓。
+      #
+      # **工具链核对不设 `RUST_TOOLCHAIN`** ✓ ⇒⇒ 设了它就是拿它跟自己比 ✓ ⇒⇒ 恒绿 ✓
+      # ⇒⇒ 那道门就什么都不证明 ✓ ⇒⇒ 覆盖它的只有**真的那个工具链** ✓。
+      - name: Native gates
+        run: bun run lane:native
 
+      # **Windows 专属那半边** ✓ ⇒⇒ 交叉编译的是 Windows 那段代码 ✓ ⇒⇒
+      # **它是那半边唯一的编译证据** ✓ ⇒⇒ 只能在发布目标上跑 ✓ ⇒⇒
+      # 本机（macOS）上它要么跳过、要么要额外装目标树 ✓ ⇒⇒ 那不是"漏了" ✓。
       - name: Cross check the Windows print chain
-        # **走 package.json 里的脚本** ✓ ⇒⇒ 与本地那一档是同一道门 ✓ ⇒⇒
-        # 直接调脚本文件就绕开了脚本表 ✓ ⇒⇒ 绕开就测了上一次的产物 ✓。
-        run: bun run check:windows
+        run: bun run lane:windows
         env:
           RUST_TOOLCHAIN: '1.94.0'
-
-      # **默认构建也要被 lint** ✓。
-      #
-      # 之前只有带 `pdf-probe` 特性的那一份被检查过 ✓ → 默认构建里的两条告警
-      # （未被使用的应用句柄 ✓、只有探针用得到的路径解析 ✓）谁都没看见 ✓，
-      # 直到交付宿主上跑默认构建才露出来 ✓。
-      #
-      # 这一步编的是应用自己 ✓（不是夹具 ✓）→ 依赖要现编 ✓，
-      # 所以时间预算比交叉检查宽 ✓。
-      - name: Lint the default build
-        working-directory: src-tauri
-        run: cargo clippy --locked --all-targets -- -D warnings
-
-      # **格式那道门在发布目标上也要有人跑** ✓ ⇒⇒ 否则它只在 Linux 与 macOS 上被查过 ✓。
-      - name: Rust formatting
-        working-directory: src-tauri
-        run: cargo fmt --check
-
-      # **测试要在发布目标上真的跑一遍** ✓。
-      #
-      # 此前 Windows 那条 job 只 lint 不测 ✓ ⇒⇒ 原生的那些测试**在任何 runner 上都没执行过** ✓
-      # ⇒⇒ 路径与文件系统的语义差别（大小写 ✓ 替换 ✓ 锁 ✓）在那边没人证过 ✓ ⇒⇒⇒④
-      - name: Rust tests on the release target
-        working-directory: src-tauri
-        run: cargo test --locked

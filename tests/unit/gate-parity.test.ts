@@ -1,0 +1,58 @@
+// @vitest-environment node
+import {expect, it} from 'vitest';
+import {readFile} from 'node:fs/promises';
+import {auditGateParity} from '../../scripts/check-gate-parity';
+
+/**
+ * **门禁对账那一条** ✓ ⇒⇒ **它自己也要被证** ✓。
+ *
+ * **为什么要给它写用例** ✓：[故障档案](../../../docs/ci-incidents.md) 的 **CI-16**
+ * 栽的就是"本地跑的是子集" ✓ ⇒⇒ 而这一条门**就是防那个的** ✓
+ * ⇒⇒ **它自己要是恒绿的，它就什么都不防** ✓ ⇒⇒ 它该红的时候必须红 ✓
+ * ⇒⇒ 那要有用例钉住 ✓ ⇒⇒ **负向用例比正向的更要紧** ✓。
+ *
+ * **正例** ✓：仓库当前状态是齐的 ✓。
+ * **负例** ✓：三种漂移各来一次 ✓ ⇒⇒ CI 少调一条 lane ✓、CI 手抄一道门 ✓、聚合器漏一条 lane ✓。
+ */
+const scripts = JSON.parse(await readFile('package.json', 'utf8')).scripts as Record<
+  string,
+  string
+>;
+const workflow = await readFile('.github/workflows/ci.yml', 'utf8');
+
+it('the local gates and the CI gates are the same list right now', () => {
+  expect(auditGateParity({scripts, workflow})).toEqual([]);
+});
+
+it('a CI job that stops running a lane is caught', () => {
+  // **CI 少调一条 lane** ✓ ⇒⇒ 那个平台上那道门就没人跑了 ✓ ⇒⇒ 必红 ✓。
+  const drifted = workflow.replaceAll('run: bun run lane:e2e', 'run: bun run test:e2e');
+  expect(drifted).not.toBe(workflow);
+  const problems = auditGateParity({scripts, workflow: drifted});
+  expect(problems.join('\n')).toContain('lane:e2e 没有在');
+});
+
+it('a gate command written by hand into the workflow is caught', () => {
+  // **手抄一道门** ✓ ⇒⇒ 清单就有两份了 ✓ ⇒⇒ 必红 ✓。
+  const drifted = workflow.replaceAll(
+    'run: bun run lane:native',
+    'run: cargo clippy --locked --all-targets -- -D warnings',
+  );
+  expect(drifted).not.toBe(workflow);
+  const problems = auditGateParity({scripts, workflow: drifted});
+  expect(problems.join('\n')).toContain('手抄了门命令');
+});
+
+it('an aggregator that drops a lane is caught', () => {
+  // **全面门漏一条 lane** ✓ ⇒⇒ 全面门就不全面了 ✓ ⇒⇒ 必红 ✓。
+  const drifted = {...scripts, 'check:full': 'bun run lane:static && bun run lane:unit'};
+  const problems = auditGateParity({scripts: drifted, workflow});
+  expect(problems.join('\n')).toContain('check:full 的节点与 lane 清单不一致');
+});
+
+it('a fast lane that reaches outside the comprehensive set is caught', () => {
+  // **快车道里出现全面门之外的东西** ✓ ⇒⇒ "子集冒充整档"又回来了 ✓ ⇒⇒ 必红 ✓。
+  const drifted = {...scripts, 'check:sync': 'bun run lane:static && bun run test:e2e:probe'};
+  const problems = auditGateParity({scripts: drifted, workflow});
+  expect(problems.join('\n')).toContain('check:sync 里有全面门之外的东西');
+});
