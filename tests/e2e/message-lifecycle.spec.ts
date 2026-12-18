@@ -174,13 +174,29 @@ test('leaving cards are inert and closing does not steal editor focus', async ({
   await expect(editor).toBeFocused();
 });
 
+/** **探针状态** ✓ ⇒⇒ 失败时消息里带着它 ⇒⇒ 下一次红不用再猜 ✓ ⇒⇒⇒④ */
+type ProbeState = {
+  batch?: {id: number; failed: boolean; leaving: boolean} | null;
+  navigation?: string;
+  sinceLoad?: number;
+  errors?: number;
+  results?: number;
+};
+
 test('import batches keep failures, expire successes, and cannot clear replacements', async ({
   page,
+  pageErrors,
 }) => {
   /** **探针（临时）** ⇒⇒ 把夹具那边的话带出来 ⇒⇒⇒④ */
   page.on('console', (message) => {
     if (message.text().includes('[probe]')) console.log('[page] ' + message.text());
   });
+  /** **读那一刻的探针状态** ✓ ⇒⇒⇒④ */
+  const readProbe = () =>
+    page.evaluate<ProbeState | undefined>(() =>
+      (window as unknown as {__probeState?: () => ProbeState}).__probeState?.(),
+    );
+
   await page.getByRole('button', {name: '导入失败', exact: true}).click();
   await page.getByRole('button', {name: '关闭导入结果', exact: true}).click();
   await page.getByRole('button', {name: '导入成功', exact: true}).click();
@@ -188,13 +204,31 @@ test('import batches keep failures, expire successes, and cannot clear replaceme
   await expect(page.locator('.mf-message-result')).toContainText('2.md');
   await expect(page.locator('.mf-message-result')).toHaveCount(0, {timeout: 12000});
   await page.getByRole('button', {name: '导入失败', exact: true}).click();
+
+  /**
+   * **那一次点击必须落地** ✓ ⇒⇒ 落地了 ⇒⇒ 那一批在 ✓ ⇒⇒ 没落地 ⇒⇒ 是"事件没进 React"那一族 ✓
+   * ⇒⇒ **在这里就断掉** ✓ ⇒⇒ 不用再等十秒后从"元素不见了"倒推 ✓ ⇒⇒⇒④
+   */
+  const afterClick = await readProbe();
+  expect(
+    afterClick?.batch,
+    '导入失败那一次点击没有落地：' + JSON.stringify(afterClick),
+  ).not.toBeNull();
+
   await page.getByRole('button', {name: '保存失败', exact: true}).click();
   await page.waitForTimeout(10400);
   /** **探针（临时）** ⇒⇒ 最后那条断言之前，把那一刻的状态打出来 ⇒⇒⇒④ */
-  const probeState = await page.evaluate(() =>
-    (window as unknown as {__probeState?: () => unknown}).__probeState?.(),
-  );
+  const probeState = await readProbe();
   console.log('[probe] before the last assertion: ' + JSON.stringify(probeState));
+  /**
+   * **这一页不能被重载过** ✓ ⇒⇒ "reload" ⇒⇒ 页面被整页重载过 ⇒⇒ 状态归零是它干的 ✓
+   * ⇒⇒ 那是 CI-21 里"那次点击的效果没落地"的一种 ✓ ⇒⇒ **先说清它，再谈别的** ✓ ⇒⇒⇒④
+   */
+  expect(probeState?.navigation, '页面被整页重载过：' + JSON.stringify(probeState)).toBe(
+    'navigate',
+  );
   await expect(page.locator('.mf-message-result')).toBeVisible();
   await expect(page.getByRole('status', {name: '通知'})).toBeVisible();
+  /** **页面级错误** ✓ ⇒⇒ 同文件其余用例都查它 ✓ ⇒⇒ 这一条原来漏了 ✓ ⇒⇒⇒④ */
+  expect(pageErrors).toEqual([]);
 });

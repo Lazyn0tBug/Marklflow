@@ -8,6 +8,29 @@ import {NOTICE_AUTO_HIDE_MS, noticeStore} from '../../../src/application/notices
 import '../../../src/presentation/messages/messages.css';
 
 type Mode = 'normal' | 'zero' | 'no-change';
+
+/**
+ * **这一页是"首次导航"还是"被重载过"** ✓ ⇒⇒ `performance` 自己记着 ✓ ⇒⇒ 不用自己数 ✓。
+ *
+ * **为什么探针要带它** ✓：这条用例间歇红 ⇒⇒ 红的时刻页面状态是**夹具的初始状态** ⇒⇒
+ * ⇒⇒ **那次点击的效果没有落地** ⇒⇒ 而"页面被整页重载过"是其中一种（其余见 CI-21 ✓）⇒⇒
+ * ⇒⇒ **这一栏就是那个判据** ✓ ⇒⇒ 下一次红 ⇒⇒ 日志自己说是不是它 ✓ ⇒⇒⇒④
+ */
+const navigationType =
+  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)
+    ?.type ?? 'unknown';
+
+/**
+ * **页面级错误的计数** ✓ ⇒⇒ React 抛错 ⇒⇒ 开发模式下根树被卸载重挂 ⇒⇒ 状态归零 ✓
+ * ⇒⇒ 那是另一种（"事件没进 React"那一族 ✓）⇒⇒ **这一栏是那个判据** ✓ ⇒⇒⇒④
+ */
+let pageErrors = 0;
+window.addEventListener('error', () => {
+  pageErrors += 1;
+});
+window.addEventListener('unhandledrejection', () => {
+  pageErrors += 1;
+});
 function Item({
   id,
   mode,
@@ -76,6 +99,12 @@ function Sample() {
       region: Boolean(document.querySelector('.mf-message')),
       exits: JSON.stringify(exits),
       hides,
+      /** **这一页是首次导航还是被重载过** ✓ ⇒⇒ "reload" ⇒⇒ 页面被整页重载过 ✓ ⇒⇒⇒④ */
+      navigation: navigationType,
+      /** **距这一页加载过了多久** ✓ ⇒⇒ 比用例自己走的时间小很多 ⇒⇒ 中途重载过 ✓ ⇒⇒⇒④ */
+      sinceLoad: Math.round(performance.now()),
+      /** **页面级错误** ✓ ⇒⇒ 非零 ⇒⇒ React 抛过错 ⇒⇒ 根树被重挂过 ✓ ⇒⇒⇒④ */
+      errors: pageErrors,
     });
   }, [batch, exits, hides]);
 
