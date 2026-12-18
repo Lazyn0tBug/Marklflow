@@ -21,12 +21,23 @@ const ENTRIES = [
   '@marklflow/engine/policy',
 ] as const;
 
+/**
+ * **解析结果落在 engine 目录里吗** ✓ ⇒⇒ 按**路径分段**判 ✓ ⇒⇒ 两边的分隔符都认 ✓。
+ *
+ * **为什么不能比字面量** ✓：`path.normalize` 在 Windows 上把分隔符换成 `\` ✓
+ * ⇒⇒ 比 `/engine/` 那个字面量 ⇒⇒ 在发布目标上永远不成立 ✓ ⇒⇒ 那道门到了那边必红 ✓
+ * ⇒⇒ 而它在 ubuntu 上一直是绿的 ⇒⇒ **没人知道** ✓（见[故障档案](../docs/ci-incidents.md) CI-27 ✓）。
+ */
+export function resolvesInsideEngine(resolved: string): boolean {
+  return /(^|[/\\])engine([/\\]|$)/.test(resolved);
+}
+
 async function main(): Promise<string[]> {
   const failures: string[] = [];
   for (const name of ENTRIES) {
     // **解析得到** ✓：消费方拿到的就是 node 解析的结果 ⇒⇒ exports 映射错 = 这里红 ✓。
     const resolved = portable(fileURLToPath(import.meta.resolve(name)));
-    if (!resolved.includes('/engine/')) failures.push(`${name} 解析出包外：${resolved}`);
+    if (!resolvesInsideEngine(resolved)) failures.push(`${name} 解析出包外：${resolved}`);
   }
   // **聚合门面裸导入** ✓：引擎模块顶层零宿主全局（R4 纪律 ✓）⇒⇒ 无 DOM 运行时也该导入成功 ✓。
   const facade = await import('@marklflow/engine');
