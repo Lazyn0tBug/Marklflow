@@ -316,15 +316,11 @@ mod tests {
 
     #[test]
     fn absolute_and_escaping_references_are_refused_before_any_read() {
+        // **平台无关的那几条** ✓ ⇒⇒ 每个平台都拒 ✓ ⇒⇒ 语义只有一个：**越出基准的拒** ✓。
         for reference in [
-            "C:\\windows\\notepad.exe",
-            "C:notepad.exe",
-            "\\\\server\\share\\secret.txt",
             "/etc/passwd",
             "../outside.png",
             "sub/../../outside.png",
-            // **分隔符替换不构成逃逸** ✓：Windows 上两种分隔符都按分量边界解析 ✓。
-            "sub\\..\\..\\outside.png",
             "",
             "a\0b",
         ] {
@@ -334,6 +330,39 @@ mod tests {
                 "这条引用应当在词法层就被拒：{reference}"
             );
         }
+        // **Windows 语义的那几条** ✓ ⇒⇒ 盘符、盘符相对、UNC 都是**前缀** ✓
+        // ⇒⇒ 只有 Windows 上它们才是绝对引用 ✓ ⇒⇒ 那几条期望只钉在 Windows 上 ✓。
+        #[cfg(windows)]
+        for reference in [
+            "C:\\windows\\notepad.exe",
+            "C:notepad.exe",
+            "\\\\server\\share\\secret.txt",
+            // **分隔符替换不构成逃逸** ✓：Windows 上两种分隔符都按分量边界解析 ✓。
+            "sub\\..\\..\\outside.png",
+        ] {
+            assert_eq!(
+                resolve_parts(reference).unwrap_err(),
+                RESOURCE_OUT_OF_BOUNDS,
+                "这条引用应当在词法层就被拒：{reference}"
+            );
+        }
+    }
+
+    /// **反斜杠在 Unix 上是普通字符** ✓ ⇒⇒ `C:\windows\notepad.exe` 是一个**文件名** ✓
+    /// ⇒⇒ 它不越出基准 ✓ ⇒⇒ 因此不构成逃逸 ✓ ⇒⇒ 不拒 ✓。
+    ///
+    /// **为什么这条要钉住** ✓：上一版把 Windows 的期望写成了**平台无关**的 ✓
+    /// ⇒⇒ 在 Unix 上它必然红 ✓ ⇒⇒ 而"实现错了"这个结论是**猜的** ✓
+    /// ⇒⇒ 实际是**期望错了** ✓ ⇒⇒ 语义只有一个：**越出基准的拒** ✓
+    /// ⇒⇒ "带反斜杠的名字在两边各自是什么"由各自的机制说 ✓（§5 ✓）
+    /// ⇒⇒ **机制按平台不同，语义只有一条** ✓。
+    #[cfg(unix)]
+    #[test]
+    fn a_backslash_is_an_ordinary_character_on_unix() {
+        assert_eq!(
+            resolve_parts("C:\\windows\\notepad.exe").unwrap(),
+            vec![OsString::from("C:\\windows\\notepad.exe")]
+        );
     }
 
     #[test]
