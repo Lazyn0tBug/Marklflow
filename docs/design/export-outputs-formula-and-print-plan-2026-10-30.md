@@ -262,7 +262,7 @@ D1c/d的PDF失败不自动使D1a/b的来源与权限证据失效；仅在相关�
 **待验证类**（已排期，非新问题；§8.1 与迁移路线承载）：
 
 - D1a—D1d 已实施并通过 ✓（2026-11-04 交付宿主复跑八条断言全过；原迁移快照"全部未实施"系 2026-11-02 语境，已按阶段记录更正）⇒⇒ 能力现状与残留待复核见[探针能力结论](pdf-probe-capability-2026-12-19.md) §3/§5 ⇒⇒
-- 隐藏 WebView 就绪、PrintToPdf 落盘、终止/迟到清理、实际目标保护 ⇒⇒ 已由 D1b/D1d 运行断言覆盖 ✓（证据总账见[阶段记录](../reviews/pdf-probe-stage-record-2026-11-02.md)）⇒⇒
+- 隐藏 WebView 就绪、PrintToPdf 落盘、终止/迟到清理、实际目标保护 ⇒⇒ 已由 D1b/D1d 运行断言覆盖 ✓（证据总账见[阶段记录](../acceptance/pdf-probe-stage-record-2026-11-02.md)）⇒⇒
 - 字体嵌入、跨机复现、完整样本/阅读器：归 D7
 - ByteSaveTarget.release 缺口、回读 unknown、监听器/定时器：归 D2/D3 核对修复；D5 公式语义缺口待定向审查
 - 系统 PDF / Word-WPS 与发布缺项仍需补齐

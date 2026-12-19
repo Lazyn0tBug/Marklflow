@@ -122,7 +122,7 @@ R0–R4审查后，本地样例为37项单元/契约及19项Chromium测试，覆
   **两种 feature 形状都要过** ✓ ⇒⇒ `pdf-probe` 默认关闭 ⇒⇒ 默认构建编不到它 ⇒⇒ 没人编的 feature 会静悄悄腐烂 ✓。
   这条 job 存在的理由：原生侧原先只有 Windows 那一条 job 碰过 ⇒⇒ Linux 上从来没有编过这个 crate（见[故障档案](ci-incidents.md) CI-8）。
 - **`Rust build macOS`（macOS）**：同一条 lane ⇒⇒ **macOS 那一列原先只在开发机上验** ⇒⇒ 这一条补上它 ✓（见[分段模型](development/ci-script-model.md) §3 段 2 的矩阵覆盖清单 ✓）。
-- **`Windows check`（Windows）**：`bun run lane:static` → `bun run lane:unit` → `bun run lane:e2e` ✓ ⇒⇒ **那一整条链原先只在 ubuntu 上跑过** ✓ ⇒⇒ 只在 macOS/Linux 上能过的门在发布目标上没人知道 ✓ ⇒⇒ 这一条补上它 ✓（见[操作系统兼容审计](reviews/os-compatibility-audit-2026-12-14.md) ✓）
+- **`Windows check`（Windows）**：`bun run lane:static` → `bun run lane:unit` → `bun run lane:e2e` ✓ ⇒⇒ **那一整条链原先只在 ubuntu 上跑过** ✓ ⇒⇒ 只在 macOS/Linux 上能过的门在发布目标上没人知道 ✓ ⇒⇒ 这一条补上它 ✓（见[未决与待验清单](acceptance/open-items-2026-12-20.md)（原审计随清理移出主树） ✓）
 - **`Windows build`（Windows）**：`bun run lane:native`（工具链核对 ✓ 格式 ✓ 两种 feature 形状的 clippy 与测试 ✓）→ `bun run lane:windows`（Windows 专属那一段的交叉检查 ✓）✓ ⇒⇒ 此前只 lint 不测 ⇒⇒ 原生那些测试在任何 runner 上都没执行过 ✓
 
 **工具链钉在 1.94.0** ✓：三条 job 都用 `dtolnay/rust-toolchain` 显式装同一个版本 ✓，与仓库根的 `rust-toolchain.toml` 一致 ⇒⇒ 改一处就要改另一处（由 `tests/unit/verification-gates.test.ts` 钉住）✓。lint 集合跟着编译器走 ⇒⇒ 本地与 CI 不是同一个版本时，两边查的不是同一件事 ⇒⇒ 本地那道门是 `bun run check:toolchain` ✓。

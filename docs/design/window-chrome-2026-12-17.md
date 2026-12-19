@@ -1,6 +1,6 @@
 # 自绘窗口外框：系统标题栏与应用顶栏不再并存（2026-12-17）
 
-配套：[设计原则](design-principles.md) §1.1/§1.5、[操作系统兼容审计](../reviews/os-compatibility-audit-2026-12-14.md)（发布目标是 Windows）、[工作台模型](workbench-model-2026-12-06.md) §14.3（App 的状态名单）。
+配套：[设计原则](design-principles.md) §1.1/§1.5、[未决与待验清单](../acceptance/open-items-2026-12-20.md)（发布目标是 Windows；原审计随清理移出主树）、[工作台模型](workbench-model-2026-12-06.md) §14.3（App 的状态名单）。
 
 ## 1. 来历
 

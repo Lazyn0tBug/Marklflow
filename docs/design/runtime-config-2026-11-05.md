@@ -137,8 +137,8 @@ report_timeout_seconds = 600
 ## 10. 关联文档
 
 - [日志基座设计](log-base-plan-2026-11-03.md)：记录怎么写 ✓；本文管运行怎么被配置 ✓。
-- [Windows 构建与验收清单](../reviews/windows-build-check-2026-11-03.md)：宿主上怎么改配置、怎么取日志 ✓。
-- [探针阶段记录](../reviews/pdf-probe-stage-record-2026-11-02.md)：探针的取证过程 ✓；2026-11-05 记了输入面从环境变量换成配置这一笔 ✓。
+- [Windows 构建与验收清单](../acceptance/windows-build-check-2026-11-03.md)：宿主上怎么改配置、怎么取日志 ✓。
+- [探针阶段记录](../acceptance/pdf-probe-stage-record-2026-11-02.md)：探针的取证过程 ✓；2026-11-05 记了输入面从环境变量换成配置这一笔 ✓。
 
 ## 10. 语义修正实施依赖（LS1/LS2有历史证据，LS3自动验证通过，系统项待补）
 

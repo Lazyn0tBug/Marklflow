@@ -96,7 +96,7 @@
 
 **下次怎么早发现**：失败时保留完整的 stdout/stderr、退出码与报告文件；**不按用户摘录的 idle/connection refused 推断导出业务失败**。判断一个现象是不是余波，看它前面有没有进程退出。
 
-**依据**：[docs/reviews/ci-e2e-stability-2026-10-30.md](reviews/ci-e2e-stability-2026-10-30.md) 与 docs/acceptance/ci-e2e-stability-2026-10-30.json（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）（含失败运行链接、输入哈希与证据目录）。
+**依据**：[docs/reviews/ci-e2e-stability-2026-10-30.md](acceptance/ci-e2e-stability-2026-10-30.md) 与 docs/acceptance/ci-e2e-stability-2026-10-30.json（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）（含失败运行链接、输入哈希与证据目录）。
 
 ### CI-4 档内漏了类型检查，真实错误被超时掩盖
 

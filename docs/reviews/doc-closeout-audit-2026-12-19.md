@@ -543,7 +543,7 @@ R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索�
 
 ### 执行记录（2026-12-20）
 
-两项判断项经批准：R2-B 照计划全删；R2-D 按 lifecycle 意见删。已执行：R2-A 24 份 JSON、R2-B 6 份 md（m1 未验项先行迁入[OS 兼容审计 §七](os-compatibility-audit-2026-12-14.md)：桌面壳与桥接的 Windows release/bundle、跨 OS、远端 CI）、R2-C、R2-D（local-doc Q5 行补待办指针）、R2-E。reviews/ 由 43 文件收敛至 12（10 保留 + 索引 + 本报告）；`docs/research/` 目录消失；reviews/README 索引无需改行（被删档无索引行，已核）。删除后全量死链复扫：真死链 0（余 9 处均为 §五 所列误报/历史路径类）。
+两项判断项经批准：R2-B 照计划全删；R2-D 按 lifecycle 意见删。已执行：R2-A 24 份 JSON、R2-B 6 份 md（m1 未验项先行迁入OS 兼容审计 §七（原档随 R5 移出主树）：桌面壳与桥接的 Windows release/bundle、跨 OS、远端 CI）、R2-C、R2-D（local-doc Q5 行补待办指针）、R2-E。reviews/ 由 43 文件收敛至 12（10 保留 + 索引 + 本报告）；`docs/research/` 目录消失；reviews/README 索引无需改行（被删档无索引行，已核）。删除后全量死链复扫：真死链 0（余 9 处均为 §五 所列误报/历史路径类）。
 
 ## 七、复查二：内容新鲜度（2026-12-20，R2 后）
 
@@ -569,7 +569,7 @@ R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索�
 8. workbench-ui-design 步骤 8（输出层 mm/pt 整体审计）无实施记录、有 paperSizes mm 反证——待判。
 9. ee:29-36 普查表结构破损（已加注记不重建）；MSG §4.1 补写义务仍在（形状已定案后未回填）。
 10. （2026-12-20 自瘦身计划 §9 迁入，随 R3-B 删除）无端到端安全网的两支：U10d「前提已不成立」那张网（应用里没有第二条路撞上它）；U11a「激活失败」（证据是运行器层单测，与"引擎起不来"共用同一派生）——已记录、不假装有。
-11. （同上迁入）桌面端手动核一次：跨目录确认只在原生侧有入口、端到端走不到（U14a 修正 `currentDocumentId` 闭包首帧之后，工作台模型 §15.2）。CI-21 挂账由 [ci-incidents CI-21](ci-incidents.md) 承接（现象/复核/探针覆盖范围全在档），瘦身计划 §9 不再另记。
+11. （同上迁入）桌面端手动核一次：跨目录确认只在原生侧有入口、端到端走不到（U14a 修正 `currentDocumentId` 闭包首帧之后，工作台模型 §15.2）。CI-21 挂账由 [ci-incidents CI-21](../ci-incidents.md) 承接（现象/复核/探针覆盖范围全在档），瘦身计划 §9 不再另记。
 
 ## 八、删除轮 R3 计划（2026-12-20 制定，待批准后执行）
 
@@ -579,7 +579,7 @@ R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索�
 
 | 对象 | 体量 | 前置 | 删除时同步 |
 | --- | --- | --- | --- |
-| A. pdf-probe-implementation-plan-2026-11-02.md | 82 KB | 吸收状态残留 1 项：§8「装配缺陷与隔离失败」判读对照表逐条确认与 [Windows 检查说明 §4](windows-build-check-2026-11-03.md)（出问题时按这个顺序查，:418）的承接关系——派核对代理一次完成 | 能力结论 §5 第 2 条与头部关联行、README:95 的实施方案指针改 git 承接；阶段记录指向同改 |
+| A. pdf-probe-implementation-plan-2026-11-02.md | 82 KB | 吸收状态残留 1 项：§8「装配缺陷与隔离失败」判读对照表逐条确认与 [Windows 检查说明 §4](../acceptance/windows-build-check-2026-11-03.md)（出问题时按这个顺序查，:418）的承接关系——派核对代理一次完成 | 能力结论 §5 第 2 条与头部关联行、README:95 的实施方案指针改 git 承接；阶段记录指向同改 |
 | B. app-layer-slimming-plan-2026-12-05.md | 71 KB | §9 未结项迁移：CI-21 探针挂账与 ci-incidents CI-21 条目互指；两支无 e2e 与桌面手动核两条并入本报告 §七 挂账 | 文内对它的引用（workbench-model 等）随入链清点改指 |
 | D. engine-extraction-plan-2026-12-15.md | 34 KB | §6 执行记录独有工程事实（TS7 exports 坑、tsconfig paths 三坑、`@/` 锚点）并入工程最佳实践相应节 | [现行架构说明](../design/architecture-2026-12.md)关联行、lifecycle 行改 git 承接；现行规则由 boundaries 脚本注释承载（脚本即事实源） |
 
@@ -592,13 +592,23 @@ R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索�
 
 每份删除后入链清点改指 → 全量死链复扫归零 → `bun run format` + `check:sync` → 单独提交。
 
+## 九、R5：reviews 清空 + 未决清单建立（2026-12-20，经批准的收敛目标第一批）
+
+用户目标：交付态下设计 ≤2 份、review 只留未结问题、开发类留必要纪律、完成的测试清单删除。R5 执行 review 半边：
+
+- **新建** [未决与待验清单](../acceptance/open-items-2026-12-20.md)（acceptance/）：四类 43 条（真机 19 / 门槛 6 / 产品决定 3 / 待复核 11 + 守卫复核 1、证据档核查注），逐条带来源；五份验收清单均无回填证据档 ⇒ 全部视为未执行。
+- **迁 acceptance**（git mv，链接 18 处重算）：windows-build-check、pdf-probe-stage-record、html-review、image-export-capture-xml、ci-e2e-stability——它们是验收资产不是评审。
+- **删除**（未结项已提取，结案内容 git 承接）：os-compatibility-audit、third-party-boundary-x、pdf-content-check-decision、export-pdf-filename-and-export-dialog、native-print-paper-size、reviews/README（格式规范已迁工程最佳实践 §12）。
+- **reviews/ 目录只剩本报告**（T4 收尾自撤）；引用面 15 处改指（README 四行、ci.md、window-chrome、plan-template、a-v、stage-record、third-party-boundary、本报告内部路径五处）。
+- 死链复扫：真死链 0（余 8 处既有误报/历史路径类）。
+
 ### 执行记录（2026-12-20）
 
 范围经批准：A+D+B 本轮，C/E 排 R4。已执行：
 
-- **A**（探针实施方案 82 KB）：前置判读表核对发现 6 行中 4 行未承接、1 行部分——5 行判读已增补进[Windows 检查说明 §4](windows-build-check-2026-11-03.md)排查表（行内注明迁入来源）；[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §5 第 2 条疑点随之收口。已删。
+- **A**（探针实施方案 82 KB）：前置判读表核对发现 6 行中 4 行未承接、1 行部分——5 行判读已增补进[Windows 检查说明 §4](../acceptance/windows-build-check-2026-11-03.md)排查表（行内注明迁入来源）；[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §5 第 2 条疑点随之收口。已删。
 - **D**（引擎抽取方案 34 KB）：7 条独有工程事实（TS7 exports 坑、tsconfig paths 覆盖、`@/` 锚点、门面聚合的受限图/mock 代价、AST 改写纪律）已并入[工程最佳实践 §6.1](../development/working-practices.md)（去重核过脚本注释）；现行规则由 boundaries 脚本承载。已删。
-- **B**（瘦身实施计划 71 KB）：§9 未结项迁移完成——CI-21 由[故障档案 CI-21](ci-incidents.md) 承接（现象/复核全在档）；无 e2e 两支与桌面手动核并入本报告 §七 第 10/11 条。已删。
+- **B**（瘦身实施计划 71 KB）：§9 未结项迁移完成——CI-21 由[故障档案 CI-21](../ci-incidents.md) 承接（现象/复核全在档）；无 e2e 两支与桌面手动核并入本报告 §七 第 10/11 条。已删。
 - 入链中和 25 处（README 三行改指现行归属；lifecycle impl-plan 行标已迁移）；复扫仅剩 lifecycle 处置记录（反引号提及，有意保留）。三份合计 187 KB。
 - **R4 待批**：flow-decomposition（81 KB，规则先归 workbench-model/flows）与 V0.2.11（198 KB，INV-SYNC/INV-IMG 活不变量定义先搬家——9 测试 + 多处源码引用）。
 
