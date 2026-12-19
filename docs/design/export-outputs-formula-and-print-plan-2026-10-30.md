@@ -287,3 +287,26 @@ D1c/d的PDF失败不自动使D1a/b的来源与权限证据失效；仅在相关�
 本次更新只改设计；三平台静默PDF均未在本项目验证，不新增代码或发布支持声明。
 
 本轮Q1—Q5结论见 §8.2 决策溯源（开放问题决策记录已随 1.0.0 清理移出主树，git 历史可回溯）。"前置D1尚未实施"系当时快照：D1 已于 2026-11-04 实施并通过。
+
+## 11. 图片导出不变量清单 INV-IMG（2026-12-20 自总体设计 V0.2.11 §8.6 迁入）
+
+清单管理规则（原 V0.2.11 行 994 原文照录）：
+
+> ⇒⇒ **编号稳定、不复用** ⇒⇒ 改事实改文字不改号 ⇒⇒ 删掉的事实保留编号并标"已废弃" ⇒⇒ 代码里引用这些编号 ⇒⇒ **比对就是逐条对号** ⇒⇒
+
+V0.2.11 §8.6（行 977–994）随 1.0.0 清理移出主树后，本节是 `INV-IMG-n` 的唯一事实来源落点（[working-practices](../development/working-practices.md) §10 的"落点"行同日改指本节）。分页同一性与质量滑块的**细则**已由 2026-12-19 契约文档族承接，表内注明指针，不在此重复正文。
+
+| 编号         | 定义（原 V0.2.11 行 981–992 原文照录）                                                                                                                              | 强制点（原文）                                    | 代码引用（抽查证据）                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `INV-IMG-1`  | 整篇一张与每页一张取**同一份分页结果** ⇒⇒ **不重新分页**（细则见 [paginated-pages](paginated-pages-2026-12-19.md)，`INV-PAGE-5`：预览/导出图/PDF 三条路同一份分页） | `imageCapture` 用 `generatePdfHtml` 的产物        | imageCapture.ts:10、tests/e2e/image-capture.spec.ts:54                                  |
+| `INV-IMG-2`  | 导出图（整篇一张）**不超过五页** ⇒⇒ 超限即拒 ⇒⇒ 卡内禁用"整篇一张"选项并写明原因、默认落到每页一张                                                                  | `IMAGE_WHOLE_PAGE_LIMIT`；导出层抛错；选项禁用    | imageCapture.ts:11、exportService.ts:35、ExportModal.tsx:98                             |
+| `INV-IMG-3`  | 每页一张（ZIP）**每页一图** ⇒⇒ 打包 ZIP ⇒⇒ 命名 `<基名>_<三位页号>.<扩展名>` ⇒⇒ 序号从 1 起（`imagePageName` 符号在 engine/src/export）                             | `imagePageName`                                   | engine/src/export 的 `imagePageName`；2026-12-20 审计 grep 未发现按号引用，符号在可对号 |
+| `INV-IMG-4`  | AVIF **不自动退回 PNG** ⇒⇒ Web 根验 `blob.type`；原生根由 Rust 编，失败即报错                                                                                       | `encodeAvif`；`encode_avif`                       | src/platform/web/imageExport.ts:17、src/platform/tauri/imageExport.ts:17                |
+| `INV-IMG-5`  | 图像质量取文档设置（默认 80）⇒⇒ 原生编码速度固定 6 ⇒⇒ Web 根的质量由浏览器决定（滑块交互细则见 [image-quality](image-quality-2026-12-19.md)，`INV-QUALITY-1..5`）   | `options.imageQuality`；`AVIF_SPEED`              | 同上两处 imageExport.ts:17/18                                                           |
+| `INV-IMG-6`  | 截图结果**整页为空即失败** ⇒⇒ 不给白图 ⇒⇒ 重试后仍空则中止                                                                                                          | `hasInk`；`rasterizeSvg`                          | imageCapture.ts:11、image-capture.spec.ts:52                                            |
+| `INV-IMG-7`  | 交付走与字节类产物同一条保存路 ⇒⇒ **不共用打印对话框**                                                                                                              | 服务层图片分支走 `deliver(blob)`                  | exportService.ts:34                                                                     |
+| `INV-IMG-8`  | 图片卡内 PNG / AVIF 选择**唯一一份**、整篇与每页共用 ⇒⇒ 默认 PNG ⇒⇒（2026-12-17 两卡合并 ⇒⇒ 由"各记各的"修订 ✓）                                                    | 卡内单一格式状态                                  | ExportModal.tsx:26/198                                                                  |
+| `INV-IMG-9`  | 导出图是**整篇合成的一张** ⇒⇒ 逐页截取后合成 ⇒⇒ **不是第一页**                                                                                                      | `imageCapture.composePages`                       | imageCapture.ts:11/227                                                                  |
+| `INV-IMG-10` | 截图**带上那一页的样式** ⇒⇒ 不带 ⇒⇒ 那张图**不是那一页** ⇒⇒（与 PDF 同源 ⇒⇒ 视觉上也要是 ✓）                                                                        | `imageCapture.cssTextOf`                          | imageCapture.ts:11                                                                      |
+| `INV-IMG-11` | 每页一张的编码格式由**图片卡的单选**决定 ⇒⇒ ZIP 里的页图跟着它走 ⇒⇒（后缀也随之 ✓）（`resolveFormat` 符号在 engine/src/export）                                     | `resolveFormat` 映射出四种图片产物                | engine/src/export 的 `resolveFormat`；2026-12-20 审计 grep 未发现按号引用，符号在可对号 |
+| `INV-IMG-12` | 截图的载体是**良构的 XML** ⇒⇒ HTML 序列化不能直接塞进 SVG ⇒⇒（void 元素与裸 `&` 会让整份不被接受 ⇒⇒）                                                               | `imageCapture.buildSvg` 交给 `XMLSerializer` 出去 | imageCapture.ts:11/150                                                                  |

@@ -601,3 +601,11 @@ R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索�
 - **B**（瘦身实施计划 71 KB）：§9 未结项迁移完成——CI-21 由[故障档案 CI-21](ci-incidents.md) 承接（现象/复核全在档）；无 e2e 两支与桌面手动核并入本报告 §七 第 10/11 条。已删。
 - 入链中和 25 处（README 三行改指现行归属；lifecycle impl-plan 行标已迁移）；复扫仅剩 lifecycle 处置记录（反引号提及，有意保留）。三份合计 187 KB。
 - **R4 待批**：flow-decomposition（81 KB，规则先归 workbench-model/flows）与 V0.2.11（198 KB，INV-SYNC/INV-IMG 活不变量定义先搬家——9 测试 + 多处源码引用）。
+
+### 执行记录（2026-12-20，R4）
+
+范围经批准后执行，两份合计 279 KB：
+
+- **flow-decomposition**（81 KB）：测试方法论（用例形状三条职责、契约一处存放、命名位置规则、失败归属到层、INV-TEST-1..7 逐字、"明确不做"三条、漂移触发条件）迁入[分析与验证规范 §4.5](../development/analysis-and-verification.md)；check-contracts.ts:19 出处注释改指新家；README 收录行改指。四条未决项核实均有现行承接（M5-b4→local-doc §17.3、A3 真机→native-print-paper-size、日志目录真机→OS 审计 §七、OS 遗留→OS 审计）；约 20 处测试/夹具"出处"注释按历史溯源保留（git 可回溯）。已删。
+- **V0.2.11**（198 KB）：INV-SYNC 1—20 + §4.3 十一段规则 → [工作台模型 §16](../design/workbench-model-2026-12-06.md)（四份配套文档与 ci-incidents:399 引用同改）；INV-IMG 1—12 → [统一输出方案 §11](../design/export-outputs-formula-and-print-plan-2026-10-30.md)（IMG-1/5 注细则指针防双事实源，IMG-3/11 补对号说明；working-practices:167 落点同改）；§4.5.6a → [测量层 §10](../design/layout-layer-2026-12-07.md)（与 workbench-ui-design 互指分工）；§8.2 文件名复查义务挪入 export-pdf-filename review；前瞻未决项（MathJax M1—M4 并 D03、H2—H4 并出处、五项实验边界声明、P0 确认项）收现行架构说明 §8。已删。
+- 入链清零：15 处存活引用全部改指（README:73 滚动同步行与 README 两行、closure-checklist:45、lifecycle 两行、review 两处、四份配套设计文档）；复扫仅剩 lifecycle 处置记录（反引号提及，有意保留）。docs/design/ 从 56 份收敛到 54 份。

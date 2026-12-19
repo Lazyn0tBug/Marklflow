@@ -16,7 +16,7 @@
  * **不归它管** ⇒⇒ 契约**内容**对不对（那是各层用例的事 ✓）⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 产物那份的后缀与 MIME（`check-export-artifacts.ts` 管 ✓）⇒⇒⇒④
  *
- * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §5（U1 ✓）⇒⇒⇒④
+ * **出处**：`docs/development/analysis-and-verification.md` §4.5（2026-12-20 自 flow-decomposition-and-localization-2026-12-13.md §5 迁入 ✓）⇒⇒⇒④
  */
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';

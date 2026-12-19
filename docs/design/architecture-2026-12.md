@@ -105,24 +105,26 @@
 
 ## 8. 未决项（另列）
 
-| 项目                                                                             | 出处                 | 承接/现状                                                                                           |
-| -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------- |
-| EX-W0 系统证据（其余项）                                                         | 原实施验收 L3/L304   | [手动清单](../acceptance/ex-w0-native-manual-checklist-2026-11-01.md)；文件名三条已结案，其余未收口 |
-| EX-W3 完整验收/发布（EX-T0 依赖完整 EX-W3）                                      | 原实施验收 L292/L310 | [web-export-support](web-export-support-2026-10-29.md) 为历史范围支持表，仍开放                     |
-| OMML O3—O5 完成度 + Word/WPS 阅读器验收                                          | 原实施验收 L211      | [手动清单](../acceptance/word-wps-native-formula-manual-checklist-2026-11-01.md)承接，完成度未核    |
-| 强 DOM 执行隔离 / 独立渲染进程（T2/D05）                                         | 原重构方案 L310      | 无承接                                                                                              |
-| 持久化缓存 C1/C2（IndexedDB 适配、关闭重开恢复）                                 | 原实施验收 L204      | 无承接——现仅内存缓存；契约见 [preview-cache](preview-cache-2026-12-19.md)                           |
-| PWA / 完整资源离线 / HTTP 应用 / file:// 启动（A0 差距表）                       | 原栈评估 L127        | 无承接；不得从发布门槛删除                                                                          |
-| D01 Web 可靠性边界（DOM 硬取消 ⇒ 先调整交付形态）                                | 原重构方案 L306      | 无承接                                                                                              |
-| D02 分页引擎对照（Vivliostyle PoC、AGPL-3.0 许可核对）                           | 原重构方案 L307      | 无承接；基线仍 0.4.3                                                                                |
-| D03 MathJax 4.x 升级 / Worker PoC                                                | 原重构方案 L308      | 无承接；3.2.2 锁版仍现行                                                                            |
-| D04 编辑器迁移（CodeMirror 6）                                                   | 原重构方案 L309      | **活跃**：分支 feat/cm6-editor；[可行性评估](cm6-vim-feasibility-and-cost-2026-11-01.md)            |
-| EPUB 导出                                                                        | 原重构方案 L231      | 统一入口预留，本轮不实施                                                                            |
-| HTML H2—H4 特性后续                                                              | 原重构方案 L74       | [html-capabilities 契约](../contracts/html-capabilities.md)承接，逐项完成度未核                     |
-| 性能回归阈值"实施前写入验收配置"                                                 | 原实施验收 L138      | 无承接（运行预算数值在 runtimeBudget）                                                              |
-| 压力/堆趋势观察                                                                  | 原实施验收 L176      | 观察到泄漏后定向安排                                                                                |
-| 存储后端决策                                                                     | 原栈评估 L107        | 平台端口适配后再定                                                                                  |
-| 依赖清理候选：@google/genai、express、dotenv、motion、autoprefixer、esbuild、tsx | 原栈评估 L105        | 均在 `package.json`，一条未清                                                                       |
-| hash.js → @noble/hashes 对比                                                     | 原栈评估 L103        | 未执行                                                                                              |
-| Shiki 4.5.0（Worker 语法一致性与体积对比）                                       | 原栈评估 L93         | 未安装、仍开放                                                                                      |
-| Graphviz WASM 条件替换（hpcc-js-wasm）                                           | 原栈评估 L87         | 依赖面无包，仍开放                                                                                  |
+| 项目                                                                                                  | 出处                                           | 承接/现状                                                                                               |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| EX-W0 系统证据（其余项）                                                                              | 原实施验收 L3/L304                             | [手动清单](../acceptance/ex-w0-native-manual-checklist-2026-11-01.md)；文件名三条已结案，其余未收口     |
+| EX-W3 完整验收/发布（EX-T0 依赖完整 EX-W3）                                                           | 原实施验收 L292/L310                           | [web-export-support](web-export-support-2026-10-29.md) 为历史范围支持表，仍开放                         |
+| OMML O3—O5 完成度 + Word/WPS 阅读器验收                                                               | 原实施验收 L211                                | [手动清单](../acceptance/word-wps-native-formula-manual-checklist-2026-11-01.md)承接，完成度未核        |
+| 强 DOM 执行隔离 / 独立渲染进程（T2/D05）                                                              | 原重构方案 L310                                | 无承接                                                                                                  |
+| 持久化缓存 C1/C2（IndexedDB 适配、关闭重开恢复）                                                      | 原实施验收 L204                                | 无承接——现仅内存缓存；契约见 [preview-cache](preview-cache-2026-12-19.md)                               |
+| PWA / 完整资源离线 / HTTP 应用 / file:// 启动（A0 差距表）                                            | 原栈评估 L127                                  | 无承接；不得从发布门槛删除                                                                              |
+| D01 Web 可靠性边界（DOM 硬取消 ⇒ 先调整交付形态）                                                     | 原重构方案 L306                                | 无承接                                                                                                  |
+| D02 分页引擎对照（Vivliostyle PoC、AGPL-3.0 许可核对）                                                | 原重构方案 L307                                | 无承接；基线仍 0.4.3                                                                                    |
+| D03 MathJax 4.x 升级 / Worker PoC                                                                     | 原重构方案 L308                                | 无承接；3.2.2 锁版仍现行；原总体设计 §7.7 的 M1—M4 阶段表（"首版 P4 后按需推进"）随 R4 移出主树并入本条 |
+| D04 编辑器迁移（CodeMirror 6）                                                                        | 原重构方案 L309                                | **活跃**：分支 feat/cm6-editor；[可行性评估](cm6-vim-feasibility-and-cost-2026-11-01.md)                |
+| EPUB 导出                                                                                             | 原重构方案 L231                                | 统一入口预留，本轮不实施                                                                                |
+| HTML H2—H4 特性后续                                                                                   | 原重构方案 L74；原总体设计 §16.8（随 R4 移出） | [html-capabilities 契约](../contracts/html-capabilities.md)承接，逐项完成度未核                         |
+| 性能回归阈值"实施前写入验收配置"                                                                      | 原实施验收 L138                                | 无承接（运行预算数值在 runtimeBudget）                                                                  |
+| 压力/堆趋势观察                                                                                       | 原实施验收 L176                                | 观察到泄漏后定向安排                                                                                    |
+| 存储后端决策                                                                                          | 原栈评估 L107                                  | 平台端口适配后再定                                                                                      |
+| 依赖清理候选：@google/genai、express、dotenv、motion、autoprefixer、esbuild、tsx                      | 原栈评估 L105                                  | 均在 `package.json`，一条未清                                                                           |
+| hash.js → @noble/hashes 对比                                                                          | 原栈评估 L103                                  | 未执行                                                                                                  |
+| Shiki 4.5.0（Worker 语法一致性与体积对比）                                                            | 原栈评估 L93                                   | 未安装、仍开放                                                                                          |
+| Graphviz WASM 条件替换（hpcc-js-wasm）                                                                | 原栈评估 L87                                   | 依赖面无包，仍开放                                                                                      |
+| 五项待验证实验：Shiki token/预编译、替换 unified/Tree-sitter、替换分页引擎、content-visibility/虚拟化 | 原总体设计 §7.6（随 R4 移出）                  | **边界声明**：明确不纳入首版承诺；进入正式方案各有条件                                                  |
+| P0 前确认项四条：分页引擎样例、目标浏览器与 Word 阅读器版本、离线首次启动、自动下载 PDF               | 原总体设计 §15（随 R4 移出）                   | 实施已大幅发生但逐项结论无记录——收口时逐项判别或确认已答                                                |
