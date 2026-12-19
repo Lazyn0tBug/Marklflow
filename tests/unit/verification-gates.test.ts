@@ -103,7 +103,6 @@ it('pins the nodes of the lint chain so the tier cannot lose one silently', () =
   expect(steps(scripts['lint'] ?? '')).toEqual([
     'check:source',
     'check:contracts',
-    'check:contract-imports',
     'check:notify-surface',
     'check:native-failures',
     'check:sync-model',

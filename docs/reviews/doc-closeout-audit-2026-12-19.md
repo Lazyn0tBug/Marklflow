@@ -8,7 +8,7 @@
 
 共 17 项，详见附录 C：
 
-- contracts 12 份 JSON 被程序化读取：`paper-sizes.json` 被 `src-tauri/src/paper.rs:11` `include_str!` 编进原生二进制；`file-read.json` 被 Rust **测试**读取（`files/mod.rs:33-42`，`#[cfg(test)]` 盯住常量与契约相等；生产原生侧无运行时 I/O——2026-12-19 复核更正，此前"运行时读取"转述有误）；`architecture-runtime-budget.json` 被 `src/application/tasks/budget.ts:1` 编译期 import；`export-artifacts.json` 被 `scripts/check-export-artifacts.ts:38` 门禁读取。全部 32 份 contracts JSON 另受 `scripts/check-contracts.ts:196` readdirSync 目录级结构校验（二级保护）。
+- contracts JSON 的消费形态（**2026-12-19 常量化收口后**，批 1-6 见提交史）：A 类 5 份（paper-sizes、file-read、runtime-budget、dual-worker-budget、layout-readings）**生产 import 已清零**——常量在代码（paper-sizes 双端、runtime-budget 归引擎、limits 归应用、其余归应用各自模块），JSON 只当**测试对账基准**；`docs/contracts/` 现存 10 份 JSON（A 类 5 + B 类 4 对账契约 + m0 冻结基线）+ 2 md，22 份设计类骨架在 `docs/design/contracts/`。`check-contract-imports` 门禁随 import 形状退役（批 6）。
 - acceptance A0/A1 冻结基线 3 份：`scripts/architecture-baseline-contract.ts:46-48` 覆盖保护 + `scripts/check-architecture-baseline.ts:14` 读取。
 - pdf-probe 取证：`frozen-sample.html` 被 `src-tauri/src/config.rs:103` 定位、探针客户端 fetch；22 个 jsonl/txt 按 CLI 由 `scripts/pdf-probe-check.ts` 消费——判保留。
 
