@@ -46,11 +46,11 @@
 ## 文档索引
 
 - 入口：[docs/README.md](docs/README.md)（按读者任务查文档）⇒⇒ 新增文档要在那里加一行 ⇒⇒ 否则等于没写。
-- 开发流程与验证：[分析与验证规范](docs/development/analysis-and-verification.md)（§2 是通用的排错方法：先划可能性区间，再选最省钱的判别探针）。
-- 通用做法：[工程最佳实践](docs/development/working-practices.md)（与项目细节无关的那些：分析、分派、等待、一致性、验证）。
-- 关键代码怎么描述：同上 §10 ⇒⇒ 模块头一段**模型**（有什么、什么关系、什么必须成立、什么不归它管）+ 决策点一句**为什么** + 检查给证据 ⇒⇒ 每条事实标**来源编号** ⇒⇒ 本仓库的事实来源是设计文档的**不变量清单**（§8.6 的 `INV-IMG-n` ✓）⇒⇒ 代码里按编号引用 ⇒⇒ 复审时按编号逐条对 ⇒⇒
-- CI 与门禁：[CI 说明](docs/ci.md)、[CI 脚本的分段模型](docs/development/ci-script-model.md)、[故障档案](docs/ci-incidents.md)。
-- 改 CI、工作流或门禁前先读分段模型；出红时按规范 §2 划区间，别直接改。
+- 开发流程与验证：AGENTS.md「二、分析与验证」（其 §2 是通用的排错方法：先划可能性区间，再选最省钱的判别探针）；档位与 lane 配置见 [docs/ci.md](docs/ci.md)。
+- 通用做法：AGENTS.md「一、通用做法」（与项目细节无关的那些：分析、分派、等待、一致性、验证）。
+- 关键代码怎么描述：AGENTS.md「一、§10」⇒⇒ 模块头一段**模型**（有什么、什么关系、什么必须成立、什么不归它管）+ 决策点一句**为什么** + 检查给证据 ⇒⇒ 每条事实标**来源编号** ⇒⇒ 本仓库的事实来源是设计文档的**不变量清单**（INV-IMG 族现居 [统一输出方案 §11](docs/design/export-outputs-formula-and-print-plan-2026-10-30.md) ✓）⇒⇒ 代码里按编号引用 ⇒⇒ 复审时按编号逐条对 ⇒⇒
+- CI 与门禁：[CI 说明](docs/ci.md)（含"CI 脚本的分段模型"与"工作流自身的门"两节）、[故障档案](docs/ci-incidents.md)。
+- 改 CI、工作流或门禁前先读 ci.md 的分段模型节；出红时按 AGENTS.md「二、§2」划区间，别直接改。
 - 验证只走 `package.json` 的脚本 ⇒⇒ 直接 `npx`/`bunx`/`oxlint` 调工具会被 `.claude/hooks/repo_scripts.py` 拦下 ⇒⇒ 因为脚本自带前提（构建、lint 链）⇒⇒ 绕开就测了上一次的产物。
 - **推送前跑全面门**：`bun run check:full` ⇒⇒ 那是六条 lane（静态与契约 ✓、单元 ✓、构建 ✓、端到端 ✓、原生 ✓、Windows 专属那半边 ✓）⇒⇒ **与 CI 跑的是同一套**（CI 的门步骤调的就是这些 lane ✓）⇒⇒ 本地绿了 CI 才可能绿 ✓。**编辑期用快车道** `bun run check:sync` ⇒⇒ 它是全面门的子集 ✓ ⇒⇒ 别把它的绿当"验过了"（见 [故障档案](docs/ci-incidents.md) 的 CI-27 ✓）。
 - **门只有 lane 这一处定义** ⇒⇒ 工作流里不许手抄门命令 ⇒⇒ `bun run check:gate-parity` 差一处就红 ✓。

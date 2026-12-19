@@ -1,6 +1,6 @@
 # 1.0.0 文档清理审查（2026-12-19）
 
-职责：1.0.0 发布前的文档跨模块收口依据（[生命周期指南](../development/documentation-lifecycle.md) §4 末行触发：准备 1.0 时做阶段材料与支持范围的收口）。状态：**批次 A 已执行（2026-12-19：47 份移除 + 34 份回链修复 + 本报告入库）；批次 B/C 待批准——本文件不授权未批准的删除**。退出条件：各批次执行完毕、结论被现行正文吸收后，本文件按指南 §3.3 自身退出主树。
+职责：1.0.0 发布前的文档跨模块收口依据（生命周期指南 §4 末行触发：准备 1.0 时做阶段材料与支持范围的收口；指南现居 AGENTS.md「五、文档生命周期纪律」，原档 git 历史可回溯）。状态：**批次 A 已执行（2026-12-19：47 份移除 + 34 份回链修复 + 本报告入库）；批次 B/C 待批准——本文件不授权未批准的删除**。退出条件：各批次执行完毕、结论被现行正文吸收后，本文件按指南 §3.3 自身退出主树。
 
 审查方法：三路只读复核（reviews 90 份 / design 57 份 / acceptance+contracts+根 137 个文件），以 2026-11-14 生命周期指南为分类基线，逐份核对引用者（代码、脚本、测试、文档互链）与头部状态行。判定表见附录 A/B/C。指南基线（11-14）后新增的 57 份均为现行材料（契约 JSON 28 份、12 月设计文档 13 份等），**不在清理范围**。
 
@@ -486,7 +486,7 @@
 
 - 7 处相对前缀写错（`../../` 出仓）：working-practices:154 ×2、flow-decomposition:680、pdf-probe-implementation-plan:203/324、ci-incidents:1095、CHANGELOG:172——均改为正确相对路径，目标已验证在盘。
 - 18 处链接指向已删证据 JSON（12 个文件）：就地标注"证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯"，文件不恢复（删除决定维持，见附录 D 修正）。
-- 2 处链接指向已删文档：V0.2.11 → 产品版本规划_V0.2.10（标注移出）；local-document-support → concept-pruning（改指[工程最佳实践 §11](../development/working-practices.md)）。
+- 2 处链接指向已删文档：V0.2.11 → 产品版本规划_V0.2.10（标注移出）；local-document-support → concept-pruning（改指工程最佳实践 §11（现居 AGENTS.md「一、§11」，原档 git 历史可回溯））。
 
 **保留不修（8 处，核为误报或有意保留）**：外链内含括号的解析误报 2（Apple 文档 URL，链接实际有效）；根 README:235 为快捷键示例 `[title](url)`；正文示例路径 2（`images/a.png`、`C:\pics\a.png`）；本机历史实验路径 3（`D:/codex/...`，如实记录实验环境）。
 
@@ -610,9 +610,15 @@ R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索�
 
 候选：web-export-support（历史范围支持表，未结项已在未决清单）、docx-omml（O1/O2 已实施、O3 降级、O4/O5 未决已在架构 §8 与 word-wps 清单）、third-party-boundary-replacement-plan（F/P/C/X 全部收口）、app-layer-slimming 设计思路（§8 自记"做完了"）、document-info-layer（被工作台模型/文档状态取代，待核）、preview-placement-race（排查记录，待核）、measure-not-replicate（原则已入设计原则/测量层，待核重复度）、window-chrome（2026-12-17 新档，状态待核）。
 
-### 删除轮二（R6b）：大档就地修剪（冗余节段删除，规则保留原地）
+### 删除轮二（R6b）：纪律归位 + 大档就地修剪（2026-12-20 用户补充：纪律类归 CLAUDE.md / AGENTS.md）
 
-local-document-support（288KB：实施流水/重复决策删除，规则与 §17 状态保留）、export-outputs（历史区删除）、log-base（LS 步骤与机器状态历史）、tauri-migration-plan（阶段流水）、outline-collapse / workbench-ui-design（已收口步骤节）；development 收敛 9→3（两份方法论保留、ci.md 吸收故障档案、其余并入或删）。
+**纪律归位（R6b-1，单独提交）**——用户原则：通用开发约定不属于本应用的文档内容，归 CLAUDE.md（会话纪律，已载多数）与 AGENTS.md（协作入口）：
+- `working-practices.md` 全部（分析/分派/等待/一致性/验证/评审问题集 §12/关键代码描述 §10/import 实录 §6.1）→ AGENTS.md
+- `analysis-and-verification.md`：通用方法论（§2 排错、§3 审查、§4.5 用例形状）→ AGENTS.md；**项目验证配置**（§4 档位表与 lane 命令）→ ci.md
+- `plan-template` / `closure-checklist` / `documentation-lifecycle` 的纪律骨架 → AGENTS.md；`ci-script-model` / `workflow-lint` → ci.md；`shared-operations-inventory` 按清单性质判别
+- 两份原档删除；CLAUDE.md 文档索引行与全仓引用面同步改指
+
+**大档就地修剪（R6b-2，单独提交）**：local-document-support（288KB：流水/重复决策删除，规则与 §17 保留）、export-outputs（历史区）、log-base（LS 历史）、tauri-migration-plan（阶段流水）、outline-collapse / workbench-ui-design（已收口步骤节）。
 
 ### 删除轮三（R6c）：残余清点
 
@@ -642,7 +648,7 @@ acceptance（完成清单——当前五份全未执行、无可删）、contrac
 范围经批准：A+D+B 本轮，C/E 排 R4。已执行：
 
 - **A**（探针实施方案 82 KB）：前置判读表核对发现 6 行中 4 行未承接、1 行部分——5 行判读已增补进[Windows 检查说明 §4](../acceptance/windows-build-check-2026-11-03.md)排查表（行内注明迁入来源）；[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §5 第 2 条疑点随之收口。已删。
-- **D**（引擎抽取方案 34 KB）：7 条独有工程事实（TS7 exports 坑、tsconfig paths 覆盖、`@/` 锚点、门面聚合的受限图/mock 代价、AST 改写纪律）已并入[工程最佳实践 §6.1](../development/working-practices.md)（去重核过脚本注释）；现行规则由 boundaries 脚本承载。已删。
+- **D**（引擎抽取方案 34 KB）：7 条独有工程事实（TS7 exports 坑、tsconfig paths 覆盖、`@/` 锚点、门面聚合的受限图/mock 代价、AST 改写纪律）已并入工程最佳实践 §6.1（现居 AGENTS.md「一、§6.1」，原档 git 历史可回溯）（去重核过脚本注释）；现行规则由 boundaries 脚本承载。已删。
 - **B**（瘦身实施计划 71 KB）：§9 未结项迁移完成——CI-21 由[故障档案 CI-21](../ci-incidents.md) 承接（现象/复核全在档）；无 e2e 两支与桌面手动核并入本报告 §七 第 10/11 条。已删。
 - 入链中和 25 处（README 三行改指现行归属；lifecycle impl-plan 行标已迁移）；复扫仅剩 lifecycle 处置记录（反引号提及，有意保留）。三份合计 187 KB。
 - **R4 待批**：flow-decomposition（81 KB，规则先归 workbench-model/flows）与 V0.2.11（198 KB，INV-SYNC/INV-IMG 活不变量定义先搬家——9 测试 + 多处源码引用）。
@@ -651,6 +657,17 @@ acceptance（完成清单——当前五份全未执行、无可删）、contrac
 
 范围经批准后执行，两份合计 279 KB：
 
-- **flow-decomposition**（81 KB）：测试方法论（用例形状三条职责、契约一处存放、命名位置规则、失败归属到层、INV-TEST-1..7 逐字、"明确不做"三条、漂移触发条件）迁入[分析与验证规范 §4.5](../development/analysis-and-verification.md)；check-contracts.ts:19 出处注释改指新家；README 收录行改指。四条未决项核实均有现行承接（M5-b4→local-doc §17.3、A3 真机→native-print-paper-size、日志目录真机→OS 审计 §七、OS 遗留→OS 审计）；约 20 处测试/夹具"出处"注释按历史溯源保留（git 可回溯）。已删。
+- **flow-decomposition**（81 KB）：测试方法论（用例形状三条职责、契约一处存放、命名位置规则、失败归属到层、INV-TEST-1..7 逐字、"明确不做"三条、漂移触发条件）迁入分析与验证规范 §4.5（现居 AGENTS.md「二、§4.5」，原档 git 历史可回溯）；check-contracts.ts:19 出处注释改指新家；README 收录行改指。四条未决项核实均有现行承接（M5-b4→local-doc §17.3、A3 真机→native-print-paper-size、日志目录真机→OS 审计 §七、OS 遗留→OS 审计）；约 20 处测试/夹具"出处"注释按历史溯源保留（git 可回溯）。已删。
 - **V0.2.11**（198 KB）：INV-SYNC 1—20 + §4.3 十一段规则 → [工作台模型 §16](../design/workbench-model-2026-12-06.md)（四份配套文档与 ci-incidents:399 引用同改）；INV-IMG 1—12 → [统一输出方案 §11](../design/export-outputs-formula-and-print-plan-2026-10-30.md)（IMG-1/5 注细则指针防双事实源，IMG-3/11 补对号说明；working-practices:167 落点同改）；§4.5.6a → [测量层 §10](../design/layout-layer-2026-12-07.md)（与 workbench-ui-design 互指分工）；§8.2 文件名复查义务挪入 export-pdf-filename review；前瞻未决项（MathJax M1—M4 并 D03、H2—H4 并出处、五项实验边界声明、P0 确认项）收现行架构说明 §8。已删。
 - 入链清零：15 处存活引用全部改指（README:73 滚动同步行与 README 两行、closure-checklist:45、lifecycle 两行、review 两处、四份配套设计文档）；复扫仅剩 lifecycle 处置记录（反引号提及，有意保留）。docs/design/ 从 56 份收敛到 54 份。
+
+### 执行记录（2026-12-20，R6b-1 纪律归位）
+
+两份合并由子代理完成并互查去重（AGENTS.md 合并代理确认 a-v §6 全量触发条件随节落位）；主会话做改指、删除与清账。
+
+- **迁移**：working-practices 全部 → AGENTS.md「一、通用做法」（含 §6.1 import 实录、§10 关键代码描述、§12 评审问题集）；analysis-and-verification 通用方法论 → AGENTS.md「二、分析与验证」（档位表与 lane 命令随 §4 迁 ci.md）；plan-template →「三、计划骨架」；closure-checklist →「四、收口清单」；documentation-lifecycle 纪律骨架 →「五、文档生命周期纪律」；shared-operations P0 三项 →「六、通用操作 P0 注意」；ci-script-model 与 workflow-lint → docs/ci.md 三节（验证档位与 lane 配置 / CI 脚本的分段模型 / 工作流自身的门）。AGENTS.md 22 → 869 行，ci.md 185 → 540 行。
+- **删除**：8 份 development 档（working-practices 278、analysis-and-verification 303、plan-template 153、closure-checklist 110、documentation-lifecycle 179、ci-script-model 175、workflow-lint 119、shared-operations 86 行，合计 1403 行）；docs/development/ 仅剩 rust-feature-criteria.md（R6c 候选）。
+- **改指**：CLAUDE.md 文档索引 4 行（§8.6 INV-IMG 落点同步改指统一输出方案 §11）；docs/README.md 10 行；根 README 3 行；AGENTS.md 4 处活链接改指 ci.md 对应节；ci.md 3 个节标题去原档路径。
+- **中性化**：23 处链接改「（随 1.0.0 清理移出主树，git 历史可回溯）」（CHANGELOG 1、ci-incidents 8、设计档 9、rust-feature-criteria 4）；本报告历史记录区 4 处死链同日修。
+- **复扫**：sweep 仅剩 AGENTS.md 6 处反引号来源标注（迁自 xxx（2026-12-20 并入，原档随之删除），非链接，有意保留）；死链扫描剩 6 处已知伪报（Apple URL 截断 2、示例路径 3、字面 url 1），与删前一致。
+- **档数**：doc-audit 口径全仓 68 份 md。

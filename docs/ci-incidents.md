@@ -9,7 +9,7 @@
 分工：
 
 - CI 的机制、触发条件、门禁清单在 [CI 说明](ci.md)。
-- 改动落在哪一档、证据怎么算在[分析与验证规范](development/analysis-and-verification.md)。
+- 改动落在哪一档、证据怎么算在分析与验证规范（随 1.0.0 清理移出主树，git 历史可回溯）。
 - 这一页只回答一件事：**红了、卡住了，或者"绿了但我不信"，先看哪一条**。
 
 编号（CI-1、CI-2……）是稳定的，往后翻这一页时直接说编号。
@@ -104,7 +104,7 @@
 
 **原因**：档内挑着跑，没有整道跑。
 
-**修法**：按[分析与验证规范](development/analysis-and-verification.md) §4 选档后整道跑；编辑过程中只需要 `bun run typecheck`（约 1 秒）。
+**修法**：按分析与验证规范（随 1.0.0 清理移出主树，git 历史可回溯） §4 选档后整道跑；编辑过程中只需要 `bun run typecheck`（约 1 秒）。
 
 **下次怎么早发现**：报"等不到元素"时先确认应用是否起来；症状指向"元素缺失"而根因是"起不来"时，先查类型与导入。
 
@@ -261,9 +261,9 @@
 ⇒⇒ **解析用 `yaml` 包** ⇒⇒ 不是 `Bun.YAML` ⇒⇒ **node 与 bun 下都跑得动** ⇒⇒⇒④ （单测跑在 vitest 的 node worker 里 ⇒⇒ `Bun` 不存在 ⇒⇒ 用包就两边都过 ✓）
 ⇒⇒ **查不动的仍在本地** ⇒⇒ 语法、表达式类型、`needs`、runner 标签、action 入参 ⇒⇒ actionlint ✓ ⇒⇒⇒④ SHA 在不在默认分支历史里 ⇒⇒ 那要打 GitHub API ⇒⇒ 仍留在本地 ✓
 
-**下次怎么早发现**：**`bun run check:workflow-gates`**（在 `lint` 链里 ⇒⇒ 提交前跑 `bun run lint` 就跑到了 ✓）⇒⇒ 改了工作流文件，本地再跑一遍 `actionlint`（见[工作流自身的门：怎么用](development/workflow-lint.md) ✓）⇒⇒⇒④ ⇒⇒ **⇒⇒ CI 上那道查的是"文件里读得出来的"** ⇒⇒⇒④ **⇒⇒ 查不出来的那些（入参、表达式、SHA 在不在历史里）只能本地查** ⇒⇒⇒④ ⇒⇒ **⇒⇒ 早发现的顺序：先跑两道门** ⇒⇒ 改回本地那道 ⇒⇒ 改回 CI 那道 ⇒⇒
+**下次怎么早发现**：**`bun run check:workflow-gates`**（在 `lint` 链里 ⇒⇒ 提交前跑 `bun run lint` 就跑到了 ✓）⇒⇒ 改了工作流文件，本地再跑一遍 `actionlint`（见工作流自身的门：怎么用（随 1.0.0 清理移出主树，git 历史可回溯） ✓）⇒⇒⇒④ ⇒⇒ **⇒⇒ CI 上那道查的是"文件里读得出来的"** ⇒⇒⇒④ **⇒⇒ 查不出来的那些（入参、表达式、SHA 在不在历史里）只能本地查** ⇒⇒⇒④ ⇒⇒ **⇒⇒ 早发现的顺序：先跑两道门** ⇒⇒ 改回本地那道 ⇒⇒ 改回 CI 那道 ⇒⇒
 
-**依据**：[docs/ci.md](ci.md) 的"工作流自身的检查（CI 上一道 + 本地一道）"节；[工作流自身的门：怎么用](development/workflow-lint.md)；`scripts/check-workflow-gates.ts`；`tests/unit/workflow-gates.test.ts`。
+**依据**：[docs/ci.md](ci.md) 的"工作流自身的检查（CI 上一道 + 本地一道）"节；工作流自身的门：怎么用（随 1.0.0 清理移出主树，git 历史可回溯）；`scripts/check-workflow-gates.ts`；`tests/unit/workflow-gates.test.ts`。
 
 ### CI-15 新加的门，第一次跑就红（已修）
 
@@ -328,7 +328,7 @@
 
 **下次怎么早发现**：写 `expect`/`allow` 条件之前 ⇒⇒ 先把**使用者**列出来（谁引用它、那个引用在什么条件下成立 ✓）⇒⇒ 别从"它大概在某个平台上被用"开始 ⇒⇒ 而**一条恒定只跑一种形状的检查，答不了别的形状的问题** ⇒⇒ 报"验过了"之前先问"验的是哪几种形状" ⇒⇒ 而钉 action 的 SHA 时 ⇒⇒ 挑**在默认分支历史里**的那个 ⇒⇒ 不挑"提交还存在"的那个 ✓ ⇒⇒ 而**本地那条命令扫的对象要与 CI 同一档** ⇒⇒ 子集不算 ✓。
 
-**依据**：运行 `46271274631` 与 `46271274663`（第一轮）、`46339229930`（第二轮）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging/mod.rs](../src-tauri/src/logging/mod.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[.github/dependabot.yml](../.github/dependabot.yml) 的冷却期；[Rust 判据](development/rust-feature-criteria.md) §4；[工作流自身的门](development/workflow-lint.md) §1、§2.1、§2.9。
+**依据**：运行 `46271274631` 与 `46271274663`（第一轮）、`46339229930`（第二轮）；[src-tauri/src/config.rs](../src-tauri/src/config.rs)、[src-tauri/src/logging/mod.rs](../src-tauri/src/logging/mod.rs) 的三处条件；[.github/workflows/ci.yml](../.github/workflows/ci.yml) 与 [tauri-build.yml](../.github/workflows/tauri-build.yml) 的 action 钉法；[.github/dependabot.yml](../.github/dependabot.yml) 的冷却期；[Rust 判据](development/rust-feature-criteria.md) §4；工作流自身的门（随 1.0.0 清理移出主树，git 历史可回溯） §1、§2.1、§2.9。
 
 ### CI-17 第一次跑 tag 路径，就撞上一个从没被验过的约束（已修）
 
@@ -370,7 +370,7 @@ error: Expected windows-x64, macos-universal, or linux-x64
 
 **修法**（2026-11-30）：那一步显式写 `shell: bash` ✓ ⇒⇒ 三个平台同一套语法 ✓ ⇒⇒ Windows 上是 Git Bash ✓ ⇒⇒ **一处** ⇒⇒ 不按平台各写各的 ✓。
 
-**下次怎么早发现**：**跨平台跑的 `run:` 步骤 ⇒⇒ 显式声明 `shell:`** ✓ ⇒⇒ 尤其步骤里用了 `$VAR` ✓ ⇒⇒ 因为不声明就等于默认按平台走 ✓ ⇒⇒ 而 actionlint **不会**拦这一条（它按 workflow 的默认 shell 检查 ✓ ⇒⇒ 声明错了它也不报 ✓）⇒⇒ 只能靠人记住 ⇒⇒ 所以写进[工作流自身的门](development/workflow-lint.md) §2.10 ✓ ⇒⇒ 撞过一次就记在这里 ✓。
+**下次怎么早发现**：**跨平台跑的 `run:` 步骤 ⇒⇒ 显式声明 `shell:`** ✓ ⇒⇒ 尤其步骤里用了 `$VAR` ✓ ⇒⇒ 因为不声明就等于默认按平台走 ✓ ⇒⇒ 而 actionlint **不会**拦这一条（它按 workflow 的默认 shell 检查 ✓ ⇒⇒ 声明错了它也不报 ✓）⇒⇒ 只能靠人记住 ⇒⇒ 所以写进工作流自身的门（随 1.0.0 清理移出主树，git 历史可回溯） §2.10 ✓ ⇒⇒ 撞过一次就记在这里 ✓。
 
 **依据**：运行 `46363051157`（Build Tauri Desktop）；[.github/workflows/tauri-build.yml](../.github/workflows/tauri-build.yml) 的 `Collect and verify required artifacts` 步骤；GitHub 的 runner 默认 shell（Windows 是 PowerShell ✓）。
 
@@ -1135,6 +1135,6 @@ Error: expect(received).toBeLessThan(expected)
 ## 相关文档
 
 - [CI 说明](ci.md)：机制、触发与门禁清单。
-- [分析与验证规范](development/analysis-and-verification.md)：选档、证据、全量验证的触发条件。
-- [收口清单](development/closure-checklist.md)：说"做完了"之前要确认的事。
+- 分析与验证规范（随 1.0.0 清理移出主树，git 历史可回溯）：选档、证据、全量验证的触发条件。
+- 收口清单（随 1.0.0 清理移出主树，git 历史可回溯）：说"做完了"之前要确认的事。
 - [已知失败](contracts/known-failures.md)：已知存在缺陷、暂不阻塞信号的用例。
