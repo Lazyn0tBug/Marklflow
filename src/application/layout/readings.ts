@@ -19,8 +19,6 @@
  */
 import type {PaneGeometry} from '@marklflow/engine/model';
 
-import contract from '../../../docs/contracts/layout-readings.json' with {type: 'json'};
-
 /**
  * **编辑器的一次读数**（第 1 条）⇒⇒ 视口顶所落的源行、在该行行盒内的偏移、视口中心所落的源行 ⇒⇒⇒④
  *
@@ -125,7 +123,8 @@ export const READING_SOURCE_KINDS = [
 export type ReadingSource = (typeof READING_SOURCE_KINDS)[number];
 
 /**
- * **契约里的一条读数** ⇒⇒ 唯一出处是 `docs/contracts/layout-readings.json` ⇒⇒⇒④
+ * **清单里的一条读数** ✓（2026-12-19 起常量在代码 ✓——契约 JSON 不进交付物 ✓）
+ * ⇒⇒ `docs/contracts/layout-readings.json` 是**对账基准** ✓ ⇒⇒ `layout-readings.test.ts` 盯住深相等 ✓ ⇒⇒⇒④
  */
 export interface ReadingEntry {
   readonly id: string;
@@ -142,22 +141,86 @@ const isSource = (value: string): value is ReadingSource =>
   (READING_SOURCE_KINDS as readonly string[]).includes(value);
 
 /**
- * **读契约** ⇒⇒ 来源不是已知取值就当场报错 ⇒⇒ 不让一条读数带着未登记的来源进来 ⇒⇒⇒④
+ * **读数清单（常量）** ✓ ⇒⇒ 来源不是已知取值就当场报错 ✓ ⇒⇒ 不让一条读数带着未登记的来源进来 ✓ ⇒⇒⇒④
+ *
+ * **设计 §3、代码、测试仍三方对账** ✓ ⇒⇒ 但出处换了：常量在代码 ✓（2026-12-19 起交付物不带契约 JSON ✓）⇒⇒
+ * `docs/contracts/layout-readings.json` 只当**对账基准** ✓ ⇒⇒ 单测盯深相等 ✓ ⇒⇒ 同一件事只写一处 ✓ ⇒⇒⇒④
+ * ⇒⇒ L2、L3、M3 改来源 ⇒⇒ 改这里、契约与设计 §3 三处一起对 ✓ ⇒⇒ 换来源时上层不动 ✓ ⇒⇒⇒④
  */
-function entriesOf(raw: typeof contract): readonly ReadingEntry[] {
-  return raw.readings.map((entry) => {
+const LAYOUT_READINGS_CONTRACT = [
+  {
+    id: 'editor-lines',
+    item: '1',
+    reading: '编辑器的行 ↔ 像素（量、放）',
+    source: 'browser-stand-in',
+    standard: null,
+    implementation: ['src/components/editor/sourceMeasure.ts'],
+  },
+  {
+    id: 'preview-blocks',
+    item: '2',
+    reading: '预览的块（视口顶在哪一块、某行落在哪）',
+    source: 'browser-box',
+    standard: 'CSSOM View',
+    implementation: [
+      'src/platform/web/layout/previewBlocks.ts',
+      'src/components/preview/usePreviewPlacement.ts',
+    ],
+  },
+  {
+    id: 'pane-geometry',
+    item: '3',
+    reading: '面板几何（下限、分隔条、窄屏阈值）',
+    source: 'browser-probe',
+    standard: 'CSSOM',
+    implementation: [
+      'src/platform/web/layout/paneReadings.ts',
+      'src/platform/web/layout/lengthProbe.ts',
+    ],
+  },
+  {
+    id: 'print-paper',
+    item: '4a',
+    reading: '纸张与打印框（打印）',
+    source: 'browser-print',
+    standard: 'CSS Paged Media',
+    implementation: ['src/platform/web/pdfDelivery.ts', 'engine/src/export/pdfExporter.ts'],
+  },
+  {
+    id: 'screen-pages',
+    item: '4b',
+    reading: '屏幕上的分页',
+    source: 'library',
+    standard: null,
+    implementation: ['engine/src/render/htmlPaginator.ts'],
+  },
+  {
+    id: 'ink-center',
+    item: '5',
+    reading: '文字的墨迹中心（光学对齐）',
+    source: 'canvas',
+    standard: 'CSS Inline Layout 4',
+    implementation: ['src/platform/web/textMetrics.ts'],
+  },
+  {
+    id: 'rendered-pixels',
+    item: '6',
+    reading: '渲染出来的像素（图片导出）',
+    source: 'own-rerender',
+    standard: null,
+    implementation: ['engine/src/export/imageCapture.ts'],
+  },
+] as const satisfies readonly ReadingEntry[];
+
+function entriesOf(entries: typeof LAYOUT_READINGS_CONTRACT): readonly ReadingEntry[] {
+  return entries.map((entry) => {
     if (!isSource(entry.source))
-      throw new Error('layout-readings.json: unknown source ' + entry.source + ' for ' + entry.id);
+      throw new Error('layout-readings: unknown source ' + entry.source + ' for ' + entry.id);
     return {...entry, source: entry.source};
   });
 }
 
-/**
- * **读数清单** ⇒⇒ 由契约派生 ⇒⇒ L2、L3、M3 改了来源就改契约 ⇒⇒ 换来源时上层不动 ⇒⇒⇒④
- *
- * **为什么是契约数据而不是代码里的表** ⇒⇒ 设计 §3、代码、测试读同一份 ⇒⇒ 单测三方对账 ⇒⇒ 同一件事只写一处 ⇒⇒⇒④
- */
-export const READINGS: readonly ReadingEntry[] = entriesOf(contract);
+export const READINGS: readonly ReadingEntry[] = entriesOf(LAYOUT_READINGS_CONTRACT);
 
 /** **按 id 查来源** ⇒⇒ 不在清单里返回 undefined ⇒⇒ */
 export const READING_SOURCES: ReadonlyMap<string, ReadingSource> = new Map(

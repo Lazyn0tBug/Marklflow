@@ -10,7 +10,7 @@ import {
 import contract from '../../docs/contracts/layout-readings.json';
 
 /**
- * **测量层的上半**（测量层 §5，步骤 L1）⇒⇒ 端口类型的唯一出处 ⇒⇒ 读数清单的唯一出处是契约 ⇒⇒⇒④
+ * **测量层的上半**（测量层 §5，步骤 L1）⇒⇒ 端口类型的唯一出处 ⇒⇒ 读数清单的唯一出处是代码常量（契约 JSON 是对账基准 ✓）⇒⇒⇒④
  *
  * **两类检查互补** ⇒⇒ 下面"边界规则"那几条核的是**规则本身**（喂合成的源码串）⇒⇒
  * 真文件纯不纯由 `check:sync` 里的边界门禁逐文件检查 ⇒⇒⇒④
@@ -50,7 +50,8 @@ it('the boundary rule keeps the input gate away from the layout layer', () => {
  * ⇒⇒ 契约是唯一出处 ⇒⇒ 代码由它派生 ⇒⇒ 设计 §3 按 id 引用它 ⇒⇒ 来源的取值只收有读数在用的 ⇒⇒⇒④
  */
 it('derives the code inventory from the contract', () => {
-  expect(READINGS.map((entry) => entry.id)).toEqual(contract.readings.map((entry) => entry.id));
+  // **常量与契约深相等** ✓（2026-12-19 起常量在代码 ✓，JSON 只当对账基准 ✓）⇒⇒ 改一边不改另一边 ⇒⇒ 红 ✓ ⇒⇒⇒④
+  expect(READINGS).toEqual(contract.readings);
   expect([...READING_SOURCES.keys()]).toEqual(contract.readings.map((entry) => entry.id));
   expect(new Set(READINGS.map((entry) => entry.id)).size).toBe(READINGS.length);
 });
