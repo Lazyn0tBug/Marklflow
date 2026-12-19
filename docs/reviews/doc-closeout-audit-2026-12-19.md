@@ -413,6 +413,8 @@
 
 判定方法：引用图扫描——对 60 份文件名（含扩展名）做全仓跟踪文件扫描（代码、脚本、测试、CI、md、其余 JSON），全部零引用；无目录遍历消费者（4 处路径级命中全属受保护 3 份与 pdf-probe 取证）。受保护 3 份（a0-baseline、a1-comparison、a1-evidence，见 §一）与 pdf-probe 取证不在列。已跟踪，git 历史可恢复。
 
+> **前提修正（2026-12-19 复查）**："全部零引用"被证伪——复查发现 12 份存活 md 有 18 处链接指向本清单中 12 份 JSON（如 `ci-e2e-stability-2026-10-30.md` 判"保留"的理由恰是"被 ci-incidents:99 引用"，而它自己链接的 JSON 在本清单第 436 行）；当次扫描存在漏检。处置按既定原则：链接就地标注"移出主树、git 历史可回溯"，文件不恢复（删除决定维持）。
+
 | 文件 | 组 |
 | --- | --- |
 | `docs/acceptance/architecture-a0-a1-review-evidence.json` | architecture-a0-a1-review-evidence |
@@ -475,3 +477,19 @@
 | `docs/acceptance/web-regression-code-review-2026-10-29.json` | web-regression-code-review |
 | `docs/acceptance/web-unified-save-2026-10-29.json` | web-unified-save |
 | `docs/acceptance/web-unified-save-code-review-2026-10-29.json` | web-unified-save-code-review |
+
+## 五、复查（2026-12-19 第二轮，删除清单执行完毕后）
+
+方法：对现存 101 份 md（docs/ 全部 + 根 README/TUTORIAL/AGENTS/CHANGELOG）做全量死链扫描（逐链接目标存在性判定）＋瘦身账＋状态行抽查。
+
+**修复（本轮已就地完成）**：
+
+- 7 处相对前缀写错（`../../` 出仓）：working-practices:154 ×2、flow-decomposition:680、pdf-probe-implementation-plan:203/324、ci-incidents:1095、CHANGELOG:172——均改为正确相对路径，目标已验证在盘。
+- 18 处链接指向已删证据 JSON（12 个文件）：就地标注"证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯"，文件不恢复（删除决定维持，见附录 D 修正）。
+- 2 处链接指向已删文档：V0.2.11 → 产品版本规划_V0.2.10（标注移出）；local-document-support → concept-pruning（改指[工程最佳实践 §11](../development/working-practices.md)）。
+
+**保留不修（8 处，核为误报或有意保留）**：外链内含括号的解析误报 2（Apple 文档 URL，链接实际有效）；根 README:235 为快捷键示例 `[title](url)`；正文示例路径 2（`images/a.png`、`C:\pics\a.png`）；本机历史实验路径 3（`D:/codex/...`，如实记录实验环境）。
+
+**瘦身账（未精简，判断型残项，当前 KB）**：local-document-support 288、V0.2.11 193、workbench-model 93、pdf-probe-implementation-plan 80、flow-decomposition 78、app-layer-slimming-plan 69、log-base-plan 64、export-outputs-plan 63、app-messaging 60、message-surface 55、outline-collapse 52。
+
+**新增待复核 1 条**：workbench-ui-design-2026-11-13.md:165 状态行"步骤 5—7、9 未提交；步骤 8 未实施"——需对 git 历史核实 5—7/9 是否已提交。既有 10 条待复核不变（见 §二批次 C）。

@@ -96,7 +96,7 @@
 
 **下次怎么早发现**：失败时保留完整的 stdout/stderr、退出码与报告文件；**不按用户摘录的 idle/connection refused 推断导出业务失败**。判断一个现象是不是余波，看它前面有没有进程退出。
 
-**依据**：[docs/reviews/ci-e2e-stability-2026-10-30.md](reviews/ci-e2e-stability-2026-10-30.md) 与 [docs/acceptance/ci-e2e-stability-2026-10-30.json](acceptance/ci-e2e-stability-2026-10-30.json)（含失败运行链接、输入哈希与证据目录）。
+**依据**：[docs/reviews/ci-e2e-stability-2026-10-30.md](reviews/ci-e2e-stability-2026-10-30.md) 与 docs/acceptance/ci-e2e-stability-2026-10-30.json（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）（含失败运行链接、输入哈希与证据目录）。
 
 ### CI-4 档内漏了类型检查，真实错误被超时掩盖
 
@@ -1092,7 +1092,7 @@ Error: expect(received).toBeLessThan(expected)
 **原因**（两条根子是同一条）：
 
 - **本地例行门（`check:sync`）结构上够不到那两处** ⇒⇒ 它不含 cargo 测试 ✓ ⇒⇒ 原生侧一行测试都没跑过 ✓ ⇒⇒ 它也不含全量端到端 ✓ ⇒⇒ 只跑 `workbench-source-scroll` 那一个 spec ✓ ⇒⇒ 语料导出那个 spec 从没被跑过 ✓ ⇒⇒ **"全绿"说的是它跑过的那部分 ✓ ⇒⇒ 其余部分是"没被问" ✓ 不是"通过了" ✓**。
-- **CI 跑的那套与本地跑的那套是两处手抄的清单** ⇒⇒ `ci.yml` 里写着 `cargo clippy --locked --all-targets -- -D warnings` ✓ ⇒⇒ `package.json` 的 `check:rust` 里也抄了一份 ✓ ⇒⇒ 两边靠人保持一致 ⇒⇒ 人会漏 ✓ ⇒⇒ 而**没有任何一道门问过"两边跑的是不是同一套"** ✓ ⇒⇒ [`check:workflow-gates`](../../scripts/check-workflow-gates.ts) 只查字面量（action 钉没钉 SHA ✓、缓存关没关 ✓、`permissions` ✓）⇒⇒ **"CI 少跑了一个门"这件事之前没有人问过** ✓。
+- **CI 跑的那套与本地跑的那套是两处手抄的清单** ⇒⇒ `ci.yml` 里写着 `cargo clippy --locked --all-targets -- -D warnings` ✓ ⇒⇒ `package.json` 的 `check:rust` 里也抄了一份 ✓ ⇒⇒ 两边靠人保持一致 ⇒⇒ 人会漏 ✓ ⇒⇒ 而**没有任何一道门问过"两边跑的是不是同一套"** ✓ ⇒⇒ [`check:workflow-gates`](../scripts/check-workflow-gates.ts) 只查字面量（action 钉没钉 SHA ✓、缓存关没关 ✓、`permissions` ✓）⇒⇒ **"CI 少跑了一个门"这件事之前没有人问过** ✓。
 - **这一族之前栽过两次** ✓ ⇒⇒ CI-15（新加的门，第一次跑才红 ✓）与 CI-16（本地跑的是子集 ✓）⇒⇒ 而两次的修法都是**改那一处** ⇒⇒ **没人动"两处各写一份"这个根子** ✓ ⇒⇒ 这一条是那个根子的第三次采样 ✓。
 
 **修法**（2026-12-18）：

@@ -29,7 +29,7 @@ Luna负责桥接单测、完整bun run check、Rust格式/锁定构建及Windows
 - bun.lock原663条package记录及旧workspace依赖不变，只加API/CLI及11个optional平台包（28行新增、0删除）。Cargo.lock为M1新桌面工程锁，固定所需桌面依赖；Web依赖版本不变。
 - 两份预存架构索引SHA保持M0清单值，不入提交。测试使用独立WebView profile，仅清理本次创建的进程树/目录；3000/9333/9334端口已释放，测试环境变量不写入产品配置。
 
-详细[验收JSON](../acceptance/tauri-migration-m1-2026-10-29.json)内保留Luna摘要、日志路径、输入SHA和范围。稳定证据目录D:/codex/m1-review-2026-10-29。日志包括bun-check.log、cargo-fmt.log、cargo-check-retry.log、tauri-build-retry.log、native-smoke.log、dev-smoke.log、dev-fonts.log及icon-container-verify.log。
+详细验收JSON（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）内保留Luna摘要、日志路径、输入SHA和范围。稳定证据目录D:/codex/m1-review-2026-10-29。日志包括bun-check.log、cargo-fmt.log、cargo-check-retry.log、tauri-build-retry.log、native-smoke.log、dev-smoke.log、dev-fonts.log及icon-container-verify.log。
 
 归档artifacts/markflow-dev.exe是已测开发模式产物，依赖开发服务，不作为可分发包。先前嵌入debug exe实际通过smoke后被tauri dev覆盖同一target/debug路径，未单独留二进制或SHA；其当时build/smoke日志保留，验收JSON不伪造归档。源码输入与平台配置有独立SHA。
 

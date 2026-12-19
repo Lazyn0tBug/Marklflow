@@ -39,7 +39,7 @@ P2：原观察器在afterprint时只置标志，没有更新remainingFrames；�
 
 验证通过：189个受管源/配置、358项单元、严格类型/覆盖/边界/lint、生产构建；全部95项浏览器测试通过（3.2分钟），覆盖开发、构建及普通HTTP的两种数学模式，以及就绪/中止/失败/清理。日志D:/codex/ex-w0-review-final-check.log、D:/codex/ex-w0-review-final-e2e.log。
 
-两份新开发预检PDF均6页A4，60行与18段、CJK及末尾完整，后编辑源不存在；字体嵌入并有ToUnicode，内链目标/外链存在，未发现整页图像。PDFium查看MathML/SVG首页与末页，SVG首页另以Poppler交叉复核。结构及历史散列证据见[预检审查证据](../acceptance/web-native-pdf-code-review-preflight-2026-10-27.json)。
+两份新开发预检PDF均6页A4，60行与18段、CJK及末尾完整，后编辑源不存在；字体嵌入并有ToUnicode，内链目标/外链存在，未发现整页图像。PDFium查看MathML/SVG首页与末页，SVG首页另以Poppler交叉复核。结构及历史散列证据见预检审查证据（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）。
 
 记录定义：htmlSha256是加载后DOM序列化的UTF8散列，与归档frozen-paged.html逐字节对应，不是prepare产物包或PDF文件散列。handoff-observation.json是afterprint之前的观察，remainingFrames=1属于等待系统交接的状态；最终清理为0由完整浏览器断言验证，不能把交接前快照误报为泄漏。PDF文件有独立SHA-256。
 

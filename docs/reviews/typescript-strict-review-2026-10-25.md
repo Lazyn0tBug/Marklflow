@@ -69,7 +69,7 @@ R1验证：frozen install、typecheck、lint、58单元及生产构建通过；�
 - frozen install、typecheck、源码策略、lint、76项单元/契约及生产构建通过。完整Chromium 22项通过，0失败、0跳过、0重试波动；覆盖MathML/SVG、宏隔离、公式诊断文本、HTTP资产/导出、DOCX、打印资源准备、分页中断恢复、长文、七种显隐及同步滚动。
 - 新增JS、声明文件显式any、ts-ignore负例均拒绝；分别放宽索引、精确可选、隐式any及严格空值检查会使编译期契约失败。探针已删除。
 - MathJax仍3.2.2，Paged.js仍0.4.3；随包MathJax文件与安装版本字节一致。依赖增量仅原严格化步骤引入的Oxlint开发依赖；本轮没有依赖升级。
-- [结构化证据](../acceptance/typescript-strict-review-evidence.json)记录实际运行版本、测试清单、源码工作区字节指纹和引用位置。原HTML/R4及S0–S3验收记录保留，不以新结果覆盖历史。
+- 结构化证据（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）记录实际运行版本、测试清单、源码工作区字节指纹和引用位置。原HTML/R4及S0–S3验收记录保留，不以新结果覆盖历史。
 
 ## 审查覆盖与保留边界
 

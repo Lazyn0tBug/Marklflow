@@ -34,6 +34,6 @@ M2本地检查包括Luna代码/工作流审查、YAML与依赖/权限/Action输�
 - includeRelease:true表示release优化构建类型，不是创建GitHub Release；发布标识输入全部缺省。此行为已对照官方Action声明/README审查，未执行远端验证。
 - 两份预存索引工作区SHA-256与M0记录相同；Git blob ID是另一种算法，不混作SHA-256。无新增依赖或工具安装，未修改package/bun/Cargo锁或当前业务代码。
 
-[验收JSON](../acceptance/tauri-migration-m2-2026-10-30.json)记录本轮5个输入SHA、检查结果及范围。实际证据为D:/codex/m2-review-2026-10-30/bun-run-check.stdout.log、bun-run-check.exit-code.txt和review-notes.md。本轮没有actionlint；采用现有Bun YAML解析、结构断言和独立代码审查，不宣称执行过完整GitHub runner模拟。
+验收JSON（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）记录本轮5个输入SHA、检查结果及范围。实际证据为D:/codex/m2-review-2026-10-30/bun-run-check.stdout.log、bun-run-check.exit-code.txt和review-notes.md。本轮没有actionlint；采用现有Bun YAML解析、结构断言和独立代码审查，不宣称执行过完整GitHub runner模拟。
 
 本地M2适配收口可提交，远端三系统矩阵及真实bundle仍待授权推送/运行后验证；未开始M3、不推送、不发布。受保护的两份索引修改留在工作区，不纳入M2提交。

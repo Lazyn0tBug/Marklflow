@@ -169,7 +169,7 @@
 
 ### 版本
 
-- 加一条**版本门**（[scripts/check-version.ts](../scripts/check-version.ts)）：几处版本必须相等 ⇒⇒ CHANGELOG 必须有当前版本那一节 ⇒⇒ **版本号要满足 MSI 的预约束** ⇒⇒ 预发布标识必须是纯数字且 ≤ 65535 ⇒⇒（Windows Installer 的 `ProductVersion` 是四段数字 ⇒⇒ tauri 把预发布号放进第四段 ⇒⇒ `0.9.9-pre1` 打不出 MSI ⇒⇒）⇒⇒ 这一条在推 tag 之前就能看出来 ⇒⇒ 不用等三个平台的 runner 跑完才发现 ✓。
+- 加一条**版本门**（[scripts/check-version.ts](scripts/check-version.ts)）：几处版本必须相等 ⇒⇒ CHANGELOG 必须有当前版本那一节 ⇒⇒ **版本号要满足 MSI 的预约束** ⇒⇒ 预发布标识必须是纯数字且 ≤ 65535 ⇒⇒（Windows Installer 的 `ProductVersion` 是四段数字 ⇒⇒ tauri 把预发布号放进第四段 ⇒⇒ `0.9.9-pre1` 打不出 MSI ⇒⇒）⇒⇒ 这一条在推 tag 之前就能看出来 ⇒⇒ 不用等三个平台的 runner 跑完才发现 ✓。
 
 ## [0.9.1] - 2026-10-25
 

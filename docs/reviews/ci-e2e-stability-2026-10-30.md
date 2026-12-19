@@ -21,5 +21,5 @@ Luna负责配置/测试代码审查、指针时序验证、最终完整check及C
 - 最终CI=true全量e2e为134/134通过，5.3m，明确记录进程退出码0；包括原始故障相关PDF交付用例及修正的lostpointercapture用例。三个端口PID/完整命令确认均为node.exe；未复用旧Bun服务。
 - 最终原始stdout/stderr、exit-code/result JSON、passed且failedTests为空的last-run JSON及Playwright完整报告ZIP均已保存。此前一次通过后的本地报告曾被补录短运行覆盖，已通过此次预先记录输出的完整执行补齐；此前摘要不作为最终原始报告。未因此放宽超时、添加自动重试或跳过测试。
 - workflow YAML解析和固定setup-node SHA核对通过；指针事件侦听在release前注册，再用真实pointermove处理待释放捕获，确保观察到lost事件后恢复原比例且不保存取消的拖动。分栏生产代码不变。
-- 证据目录D:/codex/ci-e2e-fix-2026-10-30/；最终以node-runtime-full-e2e.*、node-runtime-last-run.json、node-runtime-playwright-report.zip和node-server-processes.log为准。[验收清单](../acceptance/ci-e2e-stability-2026-10-30.json)记录输入哈希与各层证据。
+- 证据目录D:/codex/ci-e2e-fix-2026-10-30/；最终以node-runtime-full-e2e.*、node-runtime-last-run.json、node-runtime-playwright-report.zip和node-server-processes.log为准。验收清单（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）记录输入哈希与各层证据。
 - 本机为Windows；远端原始失败发生在Linux，当前未推送也未执行修复后的远端运行，不声明GitHub CI已转绿。两份预存索引保留原SHA且不暂存，其他既有发布待补门槛不变。

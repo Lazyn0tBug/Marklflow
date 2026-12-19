@@ -226,7 +226,7 @@ finished 为正常收口，期限只防止暂停、未结算或异常样式变�
 
 Luna 在 React/ReactDOM 19.3.1、Playwright 1.64.1、Chromium 156.0.8078.4 headless 中完成 9/9 场景，页面错误为 0。StrictMode 开启，正常路径确认 opacity/transform 均 fulfilled、完成原因为 finished；子元素过渡及无关属性未混入观察。覆盖零时长、无目标变化、减少动态效果、取消的 Promise 拒绝、退出中卸载、自动到期、手动与到期近时序幂等、shown 阶段卸载清理计时，以及暂停后的期限兜底。场景可包含多个断言，不将覆盖点数量当作独立测试数量。
 
-本机实验目录 D:/codex/message-waapi-probe，含 probe.tsx、index.html、runner.cjs、review.md 和 evidence.json；命令为 node D:/codex/message-waapi-probe/runner.cjs。夹具 SHA-256：probe.tsx 为 9439f493f5e9bf35942e555d0f50a71e71a912b440fbf543e9e814630c4e9949；其余源/构建 hash 见 review.md。初始实验目录未纳入仓库，不保证其他机器可用。实验审查现归档为 独立能力记录（随 1.0.0 清理移出主树，git 历史可回溯），事件证据为 [实验 JSON](../acceptance/message-waapi-probe-2026-11-12.json)。生产 Hook 的可复现浏览器夹具为 tests/fixtures/messages/message-lifecycle.html，相关测试为 tests/e2e/message-lifecycle.spec.ts；其验证结果与独立实验分别记录。
+本机实验目录 D:/codex/message-waapi-probe，含 probe.tsx、index.html、runner.cjs、review.md 和 evidence.json；命令为 node D:/codex/message-waapi-probe/runner.cjs。夹具 SHA-256：probe.tsx 为 9439f493f5e9bf35942e555d0f50a71e71a912b440fbf543e9e814630c4e9949；其余源/构建 hash 见 review.md。初始实验目录未纳入仓库，不保证其他机器可用。实验审查现归档为 独立能力记录（随 1.0.0 清理移出主树，git 历史可回溯），事件证据为 实验 JSON（证据 JSON 已随 1.0.0 清理移出主树，git 历史可回溯）。生产 Hook 的可复现浏览器夹具为 tests/fixtures/messages/message-lifecycle.html，相关测试为 tests/e2e/message-lifecycle.spec.ts；其验证结果与独立实验分别记录。
 
 首个加强子元素断言在父节点退出后才查询，因元素已卸载而超时；修正为退出期间查询后 9 场景通过，保留首次失败，不将它归因为能力缺陷。构建准备的路径及 JSX 解析失败与修正见实验 README。
 
