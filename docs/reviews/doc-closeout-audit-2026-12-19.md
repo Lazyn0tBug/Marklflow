@@ -25,7 +25,7 @@
 
 ### 批次 B：先写正文/迁出结论，再移除
 
-1. **架构替代正文**（前提）：architecture-refactor-plan / stack-assessment / implementation-acceptance 三份在写出现行架构说明前不能删（指南 §3.2 C73）。
+1. **架构替代正文**（前提）：architecture-refactor-plan / stack-assessment / implementation-acceptance 三份在写出现行架构说明前不能删（指南 §3.2 C73）。**已完成**（2026-12-19）：[现行架构说明](../design/architecture-2026-12.md)按 C73 四要素承接（模块边界/关键选择理由/一次收口摘要/未验项另列），三路提取代理逐条三分类后合成，T3 解封。
 2. **未决项迁出**（5 处）：pdf-probe-stage-record（1148 行日志容器瘦身 + 另建能力结论/操作说明）、docx-blank-formula-and-pdf-second-print（问题二待判别 @414）、export-delivery-research-questions（遗留 @37、@85）、document-delete-flow（缺口 @3/50/55）、tauri-m3 与 log-closeout 的真实系统待验项。
 3. 完成上述后：reviews 吸收后移除 39 份；design 判"收口后移除"的 15 份中 13 份已入批次 A，其余 2 份（V0.2.10、产品版本规划）**已于 2026-12-19 经批准移除**。
 
