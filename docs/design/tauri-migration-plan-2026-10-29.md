@@ -149,7 +149,7 @@ M0—M3、E0—E2已完成单位的实施与验收记录进入阶段追溯（审
 
 ## 9. 输出方案衔接（2026-11-01）
 
-[完整输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)按实际优先顺序重新编号：D0产物基线→D1前置技术探索→D2契约→D3 Web收口→D4绑定(M4/M5)→D5 DOCX→D6 Web证据→D7产品化(M8)→D8生产(M9)→D9收口(M10/M11)；D5按依赖可并行。D1不依赖D2、完整EX-W3/M4—M7，不要求D0所有历史失败先闭合；D7/M8及后续仍要求完整EX-W3/M7。M线原编号保留，Mac/Linux Future在D9之后。编号对照及五项决定见[决策记录](export-outputs-open-questions-2026-11-02.md)。
+[完整输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)按实际优先顺序重新编号：D0产物基线→D1前置技术探索→D2契约→D3 Web收口→D4绑定(M4/M5)→D5 DOCX→D6 Web证据→D7产品化(M8)→D8生产(M9)→D9收口(M10/M11)；D5按依赖可并行。D1不依赖D2、完整EX-W3/M4—M7，不要求D0所有历史失败先闭合；D7/M8及后续仍要求完整EX-W3/M7。M线原编号保留，Mac/Linux Future在D9之后。编号对照及五项决定的承接见[输出方案 §8.2](export-outputs-formula-and-print-plan-2026-10-30.md)。
 
 ## 10. Future：其他系统静默PDF（当前路线最后）
 

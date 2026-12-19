@@ -8,7 +8,7 @@
 
 标记约定：`【待定 TBD-nn】` 表示该处依赖尚未验证的能力或尚未落定的形态，明细见§13。标记不代表该处不可执行，只代表其结论可能在 D0 核对或实施过程中改变；被标记处若得出否定结论，按§8的失败归类处理，不改写本文其余部分。
 
-关联：[输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)、[决策记录](export-outputs-open-questions-2026-11-02.md)、[迁移方案](tauri-migration-plan-2026-10-29.md)、[平台契约](tauri-migration-m0-contract-2026-10-29.md)。
+关联：[输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)、[决策记录（已并入输出方案 §8.2）](export-outputs-formula-and-print-plan-2026-10-30.md)、[迁移方案](tauri-migration-plan-2026-10-29.md)、[平台契约](tauri-migration-m0-contract-2026-10-29.md)。
 
 ## 1. 范围与目标
 

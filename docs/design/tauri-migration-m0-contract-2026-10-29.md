@@ -215,7 +215,7 @@ M0验证与提交流水（Luna独立审查与验证范围、bun run check基线�
 
 M0完成证据与验收流水（13项核验、35/35目标blob与17/17来源祖先校验、bun run check计数及本机日志路径）进入阶段追溯，完整记录已随 1.0.0 文档清理移出主树（提交 ac4ee0c 之前的 docs/acceptance/tauri-migration-m0-2026-10-29.json 可回溯）；未运行新浏览器/原生保存/桌面构建或远端CI，后续阶段仍待授权。
 
-当前编号与Q1—Q5决定见[决策记录](export-outputs-open-questions-2026-11-02.md)；旧编号仅作历史对照，不重写M0不可变清单和历史验收。
+当前编号与Q1—Q5决定的承接见[输出方案 §8.2](export-outputs-formula-and-print-plan-2026-10-30.md)；旧编号仅作历史对照，不重写M0不可变清单和历史验收。
 
 ## 瘦身待复核
 
