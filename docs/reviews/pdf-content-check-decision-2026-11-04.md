@@ -130,6 +130,6 @@ D1d 的机器部分需要从探针产出的 PDF 里读出四样东西：页数�
 ## 7. 关联文档
 
 - [探针阶段记录](pdf-probe-stage-record-2026-11-02.md)：D1b／D1c／D1d 的实际执行与证据。
-- [探针实施方案](../design/pdf-probe-implementation-plan-2026-11-02.md)：D1d 的断言与 TBD-13（poppler 的授权）。
+- 探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯）：D1d 的断言与 TBD-13（poppler 的授权）。
 - [分析与验证规范](../development/analysis-and-verification.md)：本轮补入的审查维度（输入可控的量要有硬上界、偏移要统一基准）。
 - [日志基座设计](../design/log-base-plan-2026-11-03.md)："两侧对照"的取信规则（本轮的"手写 × poppler"沿用同一思路）。

@@ -1,6 +1,6 @@
 # Windows 静默 PDF 探针阶段记录
 
-统一阶段记录，按小步增量追加。方案见[探针实施方案](../design/pdf-probe-implementation-plan-2026-11-02.md)，决策溯源见[输出方案 §8.2](../design/export-outputs-formula-and-print-plan-2026-10-30.md)（原决策记录已随 1.0.0 清理移出主树）。
+统一阶段记录，按小步增量追加。方案见探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯），决策溯源见[输出方案 §8.2](../design/export-outputs-formula-and-print-plan-2026-10-30.md)（原决策记录已随 1.0.0 清理移出主树）。
 
 本文件只记实际执行与证据，不改写既有结论。所有结论按其性质标注为**源码级**（读实现得出）或**运行级**（实际执行得出）。
 
@@ -26,7 +26,7 @@
 | D0-8 附着式继承机制         | 机制已录：`resolve_access` 以 `cmd.webviews` 或 `cmd.windows` 任一匹配即通过，故同窗 webview 命中 `windows:["main"]` 的 capability；capability 亦可用 `webviews:[...]` 精确列举。按 Q27 未创建、未调用该形态                                                                                                                                                                                                    | 源码级 | `tauri-2.12.4/src/ipc/authority.rs:462-489`                                                                                                                                                       |
 | D0-9 发行脚本与有效 feature | 成立（2026-11-02 核对）。三条 matrix `args` 均无 `--features` 或 `--all-features`（`--target`/`--bundles`/`--ci`/`-- --locked`）；`src-tauri/Cargo.toml` 当时无 `[features]` 段；`ci.yml` 无 cargo 构建步骤；`tauri-build.yml` 固定 toolchain 1.94.0。**现行形态见 D1b：`pdf-probe` feature 默认关闭，来源守卫不在其后**                                                                                           | 源码级 | `.github/workflows/tauri-build.yml:33-40`、`:55-58`；`.github/workflows/ci.yml`；`src-tauri/Cargo.toml`                                                                                           |
 
-（D0-3 的四条后果、双保险补记与简化方向、两项/第三项工程事实、样本字体环境定论、工具链评审 R1—R3：定论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.1/§1.5 与[实施方案 §18](../design/pdf-probe-implementation-plan-2026-11-02.md)，流水随 git 历史承接。）
+（D0-3 的四条后果、双保险补记与简化方向、两项/第三项工程事实、样本字体环境定论、工具链评审 R1—R3：定论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.1/§1.5 与实施方案 §18（随 1.0.0 清理移出主树，git 历史可回溯），流水随 git 历史承接。）
 
 ### 交接物（五项）
 
@@ -76,7 +76,7 @@
 
 ## D1b 授权夹具与权限探针（2026-11-03）
 
-仅测试路径受默认关闭的 `pdf-probe` feature 控制。正常授权释放、来源检查与业务清理始终保留。（TBD-14 处置见[实施方案 §13.2](../design/pdf-probe-implementation-plan-2026-11-02.md)；实现落点、本机流程验证、两次复跑流水与缺陷修复随 git 历史承接；"装配缺陷与隔离失败"判读对照表见[实施方案 §8](../design/pdf-probe-implementation-plan-2026-11-02.md)。）
+仅测试路径受默认关闭的 `pdf-probe` feature 控制。正常授权释放、来源检查与业务清理始终保留。（TBD-14 处置见实施方案 §13.2（随 1.0.0 清理移出主树，git 历史可回溯）；实现落点、本机流程验证、两次复跑流水与缺陷修复随 git 历史承接；"装配缺陷与隔离失败"判读对照表见实施方案 §8（随 1.0.0 清理移出主树，git 历史可回溯）。）
 
 ### 交付宿主复跑结论（2026-11-03）
 
@@ -88,7 +88,7 @@ D1b 六条断言在交付宿主上全部通过；人工项（未弹原生对话�
 
 ## D1c/D1d（2026-11-03—04）
 
-（TBD-12 消解：输出路径由调用方给 `PCWSTR`，同目录临时 + rename 可行，完成经回调无 operation 对象；TBD-11 消解（原生实测）：原生受控脚本执行不受冻结 HTML CSP 约束、就绪判据须带文档身份；打印设置钉死 A4 零边距；发起在 UI 线程、等待在后台线程；交叉编译检查 `scripts/check-windows-com.ts`——以上定论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.3/§1.4 与[实施方案 §6](../design/pdf-probe-implementation-plan-2026-11-02.md)，诊断流水随 git 历史承接。）
+（TBD-12 消解：输出路径由调用方给 `PCWSTR`，同目录临时 + rename 可行，完成经回调无 operation 对象；TBD-11 消解（原生实测）：原生受控脚本执行不受冻结 HTML CSP 约束、就绪判据须带文档身份；打印设置钉死 A4 零边距；发起在 UI 线程、等待在后台线程；交叉编译检查 `scripts/check-windows-com.ts`——以上定论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.3/§1.4 与实施方案 §6（随 1.0.0 清理移出主树，git 历史可回溯），诊断流水随 git 历史承接。）
 
 - **D1d 内容核对改为人工**（2026-11-04 决定）：不装 poppler、不自建 PDF 解析器；取舍见[PDF 内容核验的实现选择](pdf-content-check-decision-2026-11-04.md)。已成立：页数与页面尺寸（3 页 A4）、静默性、产出与提交；未独立核对：正文逐字内容、字体报告、公式图表渲染正确性（人工核对补）。
 - `custom-protocol` 特性缺失**不是缺陷**：Tauri v2 CLI 直接启用依赖构件的特性，发行构建实测通过、前端确认内嵌。
@@ -96,7 +96,7 @@ D1b 六条断言在交付宿主上全部通过；人工项（未弹原生对话�
 
 ## D1 阶段结论（2026-11-04）：**通过**
 
-按[探针实施方案](../design/pdf-probe-implementation-plan-2026-11-02.md) §7.2 的三档：**通过**（D1d-1—D1d-7 成立，且 D1a／D1b／D1c 证据齐备）。这一档的后果是"**允许进入 D7 评估；不自动推进**"——进 D7 要另行决定。
+按探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯） §7.2 的三档：**通过**（D1d-1—D1d-7 成立，且 D1a／D1b／D1c 证据齐备）。这一档的后果是"**允许进入 D7 评估；不自动推进**"——进 D7 要另行决定。
 
 ### 证据总账
 

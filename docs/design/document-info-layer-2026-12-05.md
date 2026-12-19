@@ -103,5 +103,5 @@ const {outline, totalLines} = useDocumentDerived(currentDoc?.markdown);
 1. **落点** ⇒⇒ 纯函数进已有的 `src/core/parse/`（`extractOutline` 本来在那里，`countLines` 补在旁边）⇒⇒ 不新建 `src/application/documents/` ⇒⇒ 边界脚本不用改 ⇒⇒⇒④
 2. **memo 放哪** ⇒⇒ 展示层 `src/presentation/workbench/useDocumentDerived.ts` ⇒⇒ 应用层保持全纯（它下面的子目录现在全是纯目录）⇒⇒ 展示层已有 hook 的先例（`src/presentation/messages/useMessageLifecycle.ts`）⇒⇒⇒④
 3. **主题派生进不进第一期** ⇒⇒ 不进 ⇒⇒ 输入不同（§3.1）⇒⇒⇒④
-4. **第二、三期要不要做** ⇒⇒ 要（后来单开为[文档状态](workbench-document-state-2026-12-05.md)；"渲染拆分"已移出本轮，顺序见[实施计划](app-layer-slimming-plan-2026-12-05.md) §4.1）⇒⇒ 当时写的是：排在应用层瘦身的渲染拆分之前 ⇒⇒ "文档记录两个家"与"三张按 docId 平行的表"，和滚动同步之前"位置存了六份"是同一种病 ⇒⇒ 真实缺陷藏在这类地方 ⇒⇒ 单开一份设计 ⇒⇒⇒④
+4. **第二、三期要不要做** ⇒⇒ 要（后来单开为[文档状态](workbench-document-state-2026-12-05.md)；"渲染拆分"已移出本轮，顺序见实施计划（随 1.0.0 清理移出主树，git 历史可回溯） §4.1）⇒⇒ 当时写的是：排在应用层瘦身的渲染拆分之前 ⇒⇒ "文档记录两个家"与"三张按 docId 平行的表"，和滚动同步之前"位置存了六份"是同一种病 ⇒⇒ 真实缺陷藏在这类地方 ⇒⇒ 单开一份设计 ⇒⇒⇒④
 5. **与滚动同步那轮的关系** ⇒⇒ 这一层不碰位置 ⇒⇒ 两轮互不干扰 ⇒⇒⇒④
