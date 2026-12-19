@@ -28,7 +28,7 @@
 level = "info" # error / warn / info / debug / trace / off
 format = "json" # json / text
 stdout = false # 开发排障时显式开启
-directory = "" # 空串使用平台日志目录
+directory = "" # 已废除：§4 判"不再有"，目录固定应用当前目录（本行保留原形状示例仅作历史）
 retention_days = 14
 call_timeout_ms = 200
 
@@ -66,7 +66,7 @@ report_timeout_seconds = 600
 
 **探针那一节是开发期夹具的形状** ✓，不进产品路径 ✓。
 
-下表 log.call_timeout_ms 与 log.retention_days 已实现；log.directory 待实现。call_timeout_ms 通过 get_runtime_prefs.logCallTimeoutMs 交给应用消息端口，仅约束日志接收等待，配置读数等待最多200ms；retention_days 仅由原生写线程使用，不新增前端IPC字段。
+下表 log.call_timeout_ms 与 log.retention_days 已实现；log.directory 已废除（§4 判"不再有"，原"待实现"过时）。call_timeout_ms 通过 get_runtime_prefs.logCallTimeoutMs 交给应用消息端口，仅约束日志接收等待，配置读数等待最多200ms；retention_days 仅由原生写线程使用，不新增前端IPC字段。
 
 | 字段                | 类型   | 默认与约束                                                                        |
 | ------------------- | ------ | --------------------------------------------------------------------------------- |

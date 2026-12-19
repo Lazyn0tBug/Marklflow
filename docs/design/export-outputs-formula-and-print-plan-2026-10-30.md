@@ -1,6 +1,6 @@
 # 统一输出与桌面交付完整实施方案
 
-更新：2026-11-02。三平台原生静默PDF为目标，Windows先验证，macOS/Linux列Future最后实施；尚未修改代码。代码核对基线：`architecture-refactor / 00a8ce2fb778c192a780928f259063c71895c667`。本文替代原 A/B/C 草案及互相冲突的执行叙述，作为当前输出工作的完整方案；历史实测仍以原始记录为准。本次仅更新文档，未执行代码测试或系统验收。
+更新：2026-11-02。三平台原生静默PDF为目标，Windows先验证，macOS/Linux列Future最后实施；尚未修改代码（2026-11-02 时点；此后 D1 探针/D2 交付契约/D7-1/M9 已实施，见 §8.2 与 [PDF 能力结论](pdf-probe-capability-2026-12-19.md)）。代码核对基线：`architecture-refactor / 00a8ce2fb778c192a780928f259063c71895c667`。本文替代原 A/B/C 草案及互相冲突的执行叙述，作为当前输出工作的完整方案；历史实测仍以原始记录为准。本次仅更新文档，未执行代码测试或系统验收。
 
 ## 1. 目标、范围与约束
 
@@ -14,15 +14,15 @@ Web/Tauri 使用同一个 `ExportService` 类与格式生成器，各自组合�
 
 ## 2. 当前代码事实与证据边界
 
-| 边界         | 当前代码                                                                      | 现状及剩余工作                                                                                                                              |
-| ------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 应用服务     | `src/application/exports/exportService.ts`                                    | 单实例 busy、接受修订快照、正文单次 prepare、DOCX 检查/确认、格式生成均已有；PDF 仍 `Promise<void>`，结果固定“浏览器处理”                   |
-| Web 组合     | `src/core/platform/web/exportService.ts`                                      | 单例 `webExportService` 已存在；ExportModal 直接引用，尚无启动时统一选择的生产入口                                                          |
-| Web 字节保存 | `src/core/platform/web/byteDelivery.ts`                                       | 生成后选择目标、写入/close/回读大小；有四种 SaveReceipt。大小一致不等于字节一致，回读失败 unknown 当前仍返回 saved，需收紧证据口径          |
-| Web PDF      | `src/core/platform/web/pdfDelivery.ts`                                        | 冻结 HTML iframe，794×1123、视口内不可见、sandbox；等待布局后 print；afterprint 延迟 1500ms 清理，pagehide/失败清理；不能观测系统保存与取消 |
-| 原生文件     | `src/core/platform/tauri/files.ts`、`src-tauri/src/files.rs`                  | 独立 M3 适配，UUID key 对应 Rust 进程内路径/读写授权；无生产文件绑定恢复。selectNativeSave 返回 release，但公共 ByteSaveTarget 尚无释放契约 |
-| DOCX 公式    | `src/core/export/mathmlToOoml.ts`、`docxExporter.ts`、`outputCapabilities.ts` | 已有共用 native/fallback/unsupported 判定、OMML 输出、降级详情及 SVG/PNG 图片路径；不是待从零实现                                           |
-| 冻结语义     | `src/core/export/exportContent.ts`、`src/core/render/mathJaxAdapter.ts`       | export-html-v3；MathML 语义与视觉层共存，源式挂宿主 data-mf-tex；不采用 annotation 存源码                                                   |
+| 边界         | 当前代码                                                                                                                              | 现状及剩余工作                                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 应用服务     | `src/application/exports/exportService.ts`                                                                                            | 单实例 busy、接受修订快照、正文单次 prepare、DOCX 检查/确认、格式生成均已有；PDF 仍 `Promise<void>`，结果固定“浏览器处理”（已过时：D2 已落地，PdfDeliveryReceipt 在 exportService 与两平台交付文件三处在用） |
+| Web 组合     | `src/platform/web/exportService.ts`（原 `src/core/platform/` 路径随平台层上移）                                                       | 单例 `webExportService` 已存在；ExportModal 直接引用，尚无启动时统一选择的生产入口（该项收口状态未核，见 §8.2）                                                                                              |
+| Web 字节保存 | `src/platform/web/byteDelivery.ts`（原 `src/core/platform/` 路径随平台层上移）                                                        | 生成后选择目标、写入/close/回读大小；有四种 SaveReceipt。大小一致不等于字节一致，回读失败 unknown 当前仍返回 saved，需收紧证据口径                                                                           |
+| Web PDF      | `src/platform/web/pdfDelivery.ts`（原 `src/core/platform/` 路径随平台层上移）                                                         | 冻结 HTML iframe，794×1123、视口内不可见、sandbox；等待布局后 print；afterprint 延迟 1500ms 清理，pagehide/失败清理；不能观测系统保存与取消                                                                  |
+| 原生文件     | `src/platform/tauri/files.ts`（原 `src/core/platform/` 路径随平台层上移）、`src-tauri/src/files/`（原单文件已拆目录）                 | 独立 M3 适配，UUID key 对应 Rust 进程内路径/读写授权；无生产文件绑定恢复。selectNativeSave 返回 release，但公共 ByteSaveTarget 尚无释放契约                                                                  |
+| DOCX 公式    | `engine/src/export/mathmlToOoml.ts`、`docxExporter.ts`、`outputCapabilities.ts`（原 `src/core/export/` 路径随引擎抽包迁入 engine 包） | 已有共用 native/fallback/unsupported 判定、OMML 输出、降级详情及 SVG/PNG 图片路径；不是待从零实现                                                                                                            |
+| 冻结语义     | `engine/src/export/exportContent.ts`、`engine/src/render/mathJaxAdapter.ts`（原 `src/core/` 路径随引擎抽包迁入 engine 包）            | export-html-v3；MathML 语义与视觉层共存，源式挂宿主 data-mf-tex；不采用 annotation 存源码                                                                                                                    |
 
 历史记录：导出现场问题、交付调查、语义树与位置问题三份评审（随 1.0.0 清理移出主树，git 历史可回溯）。此前文档记载 473 项单元通过、e2e 136/138（两项失败）；这是历史结果，既有失败也不能算全量通过。本次不复用该计数宣称当前 HEAD 测试通过。宿主视口调整已在代码中，不再列为待实现；其跨系统因果与稳定性仍需真实保存验证。
 

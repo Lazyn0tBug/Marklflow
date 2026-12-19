@@ -409,11 +409,11 @@ outlineView(state, currentDocId, activeHeadingId): OutlineView
 验证记录：
 
 - 分支：`outline-collapse`；提交：`5a0c7df feat: the outline folds its deep branches`
-- 新增：`src/core/parse/outlineTree.ts`、`tests/unit/outline-tree.test.ts`（9 项）、`tests/e2e/outline-collapse.spec.ts`（8 项）
+- 新增：`engine/src/parse/outlineTree.ts`（提交时为 `src/core/parse/`，2026-12-16 引擎抽包迁入现址）、`tests/unit/outline-tree.test.ts`（9 项）、`tests/e2e/outline-collapse.spec.ts`（8 项）
 - 修改：`src/components/workspace/Sidebar.tsx`、`docs/design/outline-collapse-2026-11-06.md`
 - 门禁：lint ✓；typecheck ✓（247 个受管源）；单元 553/553 ✓；大纲端到端 8/8 ✓；大纲相关的既有端到端（review-workbench / workbench-tabs / workbench-source-scroll）✓
 - **结构重构**（R1–R4，§11）：新增 `src/application/workspace/outlineState.ts`（状态机 + 视图模型）与 `tests/unit/outline-state.test.ts`；`Sidebar.tsx` 改为 `useReducer` + `useMemo`，净减 75 行，只剩"滚动到高亮项"那一个 DOM 效果。单元 565/565；大纲相关的端到端 29/29。
-- **未决**：完整套件里 `workbench-source-scroll.spec.ts` 间歇失败（改动后多次出现，原代码 4 次全绿）。根因是侧栏把 `extractOutline` 改成 memo 后渲染变快，暴露了应用里既有的竞态——自己触发的滚动被判成用户滚动（`src/App.tsx:90` 的 `isProgrammatic` 用 ±2px 判定，且无论匹配与否都清掉期望值）。按安排归入同步滚动那一组最后处理；**合进主线前必须修**。
+- **未决**：完整套件里 `workbench-source-scroll.spec.ts` 间歇失败（改动后多次出现，原代码 4 次全绿）。根因是侧栏把 `extractOutline` 改成 memo 后渲染变快，暴露了应用里既有的竞态——自己触发的滚动被判成用户滚动（`src/App.tsx:90` 的 `isProgrammatic` 用 ±2px 判定，且无论匹配与否都清掉期望值）。按安排归入同步滚动那一组最后处理；**合进主线前必须修**。⇒⇒ **已收口**（CI-26：修复 2f033a1 让核对器区分浏览器滚动与读者滚动、故障档案条目 ec22b6a；主线已合并——2026-12-20 复查核）。
 - **O-D 够得到**（§6.1）：新增 `collapsedEntrance`（`outlineTree.ts`，纯函数），视图多给 `entrance` 与入口行标记（`outlineState.ts`），滚动定位在高亮被挡住时回退到入口行、该效果的依赖加上折叠状态（`Sidebar.tsx`）。单元 567/567；大纲端到端 10/10（新增 O-19、O-20）；完整端到端 153 通过 / 1 跳过。两条新用例都验过"去掉实现就失败"——其中 O-20 一开始是空过的（Playwright 点击前会自动滚动到元素），改用 `evaluate` 触发点击后才有牙齿。
 
 ---
