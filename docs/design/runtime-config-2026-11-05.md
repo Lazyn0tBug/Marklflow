@@ -132,7 +132,7 @@ report_timeout_seconds = 600
 
 ### 9.1 日志配置新增验收（stdout 与等待配置已自动验证，其余待补）
 
-验证配置文件缺失、字段缺省、显式 false 与 true。字符串 "true" 属类型错误，按 §5 整体回退默认并记录 config_source=invalid、log_stdout=false。run_start 记录有效布尔值。分别验证普通记录、健康摘要、文件不可用三条路径，关闭时均不发送 stdout，关闭与输出失败分别表示。开启后 stdout 返回错误只停用镜像，阻塞风险按日志设计 §3.1 记录。Windows 桌面运行验证关闭和显式开启的配置、日志文件与实际终端输出。增加默认 INFO、directory 默认与覆盖、数值上下界与非法值、UTC按日轮转与14天年龄清理、日志获取入口及日志独立发送等待验收。新增 stdout 与 call_timeout_ms 的配置边界、镜像开关和通道等待已有自动证据，见[日志收口记录](../reviews/log-closeout-2026-11-11.md)；新策略 f5dd8a4 基线自动验证通过，补充清理测试由 GPT-6.1 Sol 验证通过，系统项待补，实施状态见[LS3记录](../reviews/log-ls3-2026-11-11.md)；真实 Windows 应用输出、平台目录与获取入口不计入本轮已验范围。
+验证配置文件缺失、字段缺省、显式 false 与 true。字符串 "true" 属类型错误，按 §5 整体回退默认并记录 config_source=invalid、log_stdout=false。run_start 记录有效布尔值。分别验证普通记录、健康摘要、文件不可用三条路径，关闭时均不发送 stdout，关闭与输出失败分别表示。开启后 stdout 返回错误只停用镜像，阻塞风险按日志设计 §3.1 记录。Windows 桌面运行验证关闭和显式开启的配置、日志文件与实际终端输出。增加默认 INFO、directory 默认与覆盖、数值上下界与非法值、UTC按日轮转与14天年龄清理、日志获取入口及日志独立发送等待验收。新增 stdout 与 call_timeout_ms 的配置边界、镜像开关和通道等待已有自动证据，见[日志收口记录](../reviews/log-closeout-2026-11-11.md)；新策略 f5dd8a4 基线自动验证通过，补充清理测试由 GPT-6.1 Sol 验证通过，系统项待补，实施状态见LS3记录；真实 Windows 应用输出、平台目录与获取入口不计入本轮已验范围。
 
 ## 10. 关联文档
 
@@ -144,4 +144,4 @@ report_timeout_seconds = 600
 
 日志设计 §6.2 的 LS1/LS2/LS3 先于 Rust 模块整理。LS1 取消非法诊断 ID 否决业务，保留日志载荷校验；LS2 令无关联页面事件挂 run，根父级为空；LS3 才接入 retention_days 并替换现有10份裁剪。默认 stdout=false、INFO 和 call_timeout_ms 不变。无数量/总字节预算不代表永不清理：按最后修改时间满保留天数、在启动时及运行期间每24小时清理精确匹配的旧日常规日志，当前日及未来日文件跳过，旧格式与锁标记不自动处理，失败如实记录。关联字段不新增授权能力，也不改变命令参数名或结果结构。
 
-上述决策制定时仅更新契约；当前LS1/LS2保留历史证据；LS3已切换tracing-appender日轮转，f5dd8a4 基线已由 Luna 审查并通过自动门禁，补充清理测试由 GPT-6.1 Sol 验证通过，系统项待补，见[LS1记录](../reviews/log-ls1-2026-11-11.md)、[LS2记录](../reviews/log-ls2-2026-11-11.md)、[LS3记录](../reviews/log-ls3-2026-11-11.md)。conf/markflow.toml 已增加 retention_days=14；不再创建文件锁标记；清理不依赖日轮转触发，不新增前端IPC字段。原有自动验证不追认未测系统场景通过。目录配置与日志获取入口仍待独立实施，真实 Windows 验收继续待补。
+上述决策制定时仅更新契约；当前LS1/LS2保留历史证据；LS3已切换tracing-appender日轮转，f5dd8a4 基线已由 Luna 审查并通过自动门禁，补充清理测试由 GPT-6.1 Sol 验证通过，系统项待补，见LS1记录、LS2记录、LS3记录。conf/markflow.toml 已增加 retention_days=14；不再创建文件锁标记；清理不依赖日轮转触发，不新增前端IPC字段。原有自动验证不追认未测系统场景通过。目录配置与日志获取入口仍待独立实施，真实 Windows 验收继续待补。

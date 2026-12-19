@@ -41,12 +41,12 @@
 ## 2. 规则在哪
 
 - 总体设计 §4.3.3 的纪律：**位置只此一处** ⇒⇒ 同一条纪律推广到别处 ⇒⇒ **派生信息也只此一处** ⇒⇒⇒④
-- 滚动同步那轮定下的做法：**主动测量，而不是各自另存**（见[滚动同步重建计划](scroll-sync-rebuild-plan-2026-12-05.md)）⇒⇒
+- 滚动同步那轮定下的做法：**主动测量，而不是各自另存**（见[滚动同步总体设计 §4.3](Markdown编辑器总体设计方案_V0.2.11.md)）⇒⇒
 - **仓库里已经有"带端口的模块"这个形状** ⇒⇒ `src/application/workspace/` 的 `DocumentOpener`、`DocumentSaveAs`、`DocumentSaveTo`、`closeTabBeforeClose`、`nextDocumentAfterDeletion` ⇒⇒ App 已经在调它们了 ⇒⇒⇒④
   ⇒⇒ **编排的规则已经在应用层** ⇒⇒ App 里剩下的 633 行是**编排的编排**（顺序 + 对话框 + 状态迁移）⇒⇒⇒④
 - 模块边界（`scripts/check-module-boundaries.ts`）：`src/application/` 下若干子目录是纯模块，只能引 `src/core/model|parse|policy` ⇒⇒ 新模块的落点要认这条 ⇒⇒⇒④
 - 文档索引：新增文档要在 [docs/README.md](../README.md) 里有行 ⇒⇒⇒④
-- **过去的设计只作参考，不作依赖** ⇒⇒ [架构重构方案](architecture-refactor-plan-2026-10-25.md)与[上一份滚动同步落地计划](scroll-sync-model-2026-12-03.md)都可以读 ⇒⇒ 但这份的设计不挂在它们上面 ⇒⇒ 否则就不会有新的设计 ⇒⇒⇒④
+- **过去的设计只作参考，不作依赖** ⇒⇒ [架构重构方案](architecture-refactor-plan-2026-10-25.md)与[滚动同步总体设计 §4.3](Markdown编辑器总体设计方案_V0.2.11.md)都可以读 ⇒⇒ 但这份的设计不挂在它们上面 ⇒⇒ 否则就不会有新的设计 ⇒⇒⇒④
 
 ## 3. 判据：三类去处
 

@@ -1,6 +1,6 @@
 # TypeScript 严格化本地验证记录
 
-日期：2026-10-25；分支 typescript-strict。基线 b4446e21c4c7bcf2eeb4a7d8c382223d1580ebfa，本地附注标签 0.9.2。计划见 ../design/typescript-strict-plan.md。
+日期：2026-10-25；分支 typescript-strict。基线 b4446e21c4c7bcf2eeb4a7d8c382223d1580ebfa，本地附注标签 0.9.2。计划见 ../reviews/typescript-strict-review-2026-10-25.md。
 
 ## 结果
 

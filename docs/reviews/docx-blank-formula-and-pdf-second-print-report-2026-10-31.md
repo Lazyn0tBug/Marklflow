@@ -364,7 +364,7 @@ export async function deliverPdfHtml(html: string): Promise<void> {
 | ----------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | 单元        | `tests/unit/pdf-delivery.test.ts`                             | 帧样式在视口内且不含负偏移；就绪后才 `print()`；`afterprint` 后**不立即**销毁、延迟后销毁；`pagehide` 立即销毁        |
 | e2e（契约） | `tests/e2e/web-native-pdf-baseline.spec.ts`                   | 交接后 `remainingFrames:1`（事件瞬间）→ `settledFrames:0`（释放后）；打印失败/就绪期离开/交接后离开三种路径都清理干净 |
-| 人工        | `docs/acceptance/ex-w0-native-manual-checklist-2026-10-27.md` | 系统保存对话框的真实结果、默认名、取消行为、页数与正文完整性（**自动化 PDF 不作为系统保存证据**）                     |
+| 人工        | `docs/acceptance/ex-w0-native-manual-checklist-2026-11-01.md` | 系统保存对话框的真实结果、默认名、取消行为、页数与正文完整性（**自动化 PDF 不作为系统保存证据**）                     |
 
 ### 2.6 本轮已做的改动（已收敛为「有依据的最小集」）
 

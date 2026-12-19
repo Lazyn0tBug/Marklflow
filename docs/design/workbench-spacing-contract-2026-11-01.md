@@ -1,7 +1,7 @@
 # 工作台间距契约：视图留白 / 内容边距 / 行号列
 
 日期：2026-11-01；状态：**已实施**（同日复核：取值改用现代单位制，类名更正，§3 的边缘构成更正）；基线 architecture-refactor / d4257ee。
-关联：[HTML 兼容性设计基线](html-compatibility-baseline.md) §16.4（容器、单位与布局坐标）、[导出输出层方案](export-outputs-formula-and-print-plan-2026-10-30.md)。
+关联：[HTML 能力契约](../contracts/html-capabilities.md) §16.4（容器、单位与布局坐标）、[导出输出层方案](export-outputs-formula-and-print-plan-2026-10-30.md)。
 本文件记录**设计要求**；实施结果与验证记录见 §10。
 
 ---
@@ -127,7 +127,7 @@ HTML    [间隙][纸缘][文档边距] 正文 [文档边距][纸缘][滚动条][
 3. `src/components/preview/{ReadingPreview,A4PagePreview}.tsx`：滚动容器改用 `mf-view`，去掉固定 3rem 留白。
 4. `src/components/editor/Editor.tsx`：文本框内缩 1ch；行号列按位数计算宽度；上下内边距跟随文本框。
 5. `tests/e2e/workbench-padding.spec.ts`：按 §8 重写为测量 + 计算。
-6. `docs/design/html-compatibility-baseline.md` §16.4：摘要指向本文件（**已完成**）。
+6. HTML 兼容性基线 §16.4（原文件已归档移除，内容见[HTML 能力契约](../contracts/html-capabilities.md)）：摘要指向该契约（**已完成**）。
 7. 门禁：`typecheck` / `lint` / `unit` / `e2e`；并**目测**软换行与滚动同步是否仍对齐（编辑器内缩变了）。
 
 ## 10. 实施记录（2026-11-01）

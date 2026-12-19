@@ -1,6 +1,6 @@
 # EX-W0 Web原生PDF基线审查
 
-基线c475056。步骤计划见[实施说明](../design/web-native-pdf-baseline-plan-2026-10-27.md)。W0a提供开发/构建/普通HTTP、MathML/SVG共6个真实生产流水线夹具；仅测试交接时替换print，不把该替换视为系统保存。
+基线c475056。步骤计划见[支持与待验表](../design/web-export-support-2026-10-29.md)。W0a提供开发/构建/普通HTTP、MathML/SVG共6个真实生产流水线夹具；仅测试交接时替换print，不把该替换视为系统保存。
 
 ## W0a结果
 

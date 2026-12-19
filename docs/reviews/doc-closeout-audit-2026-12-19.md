@@ -1,0 +1,408 @@
+# 1.0.0 文档清理审查（2026-12-19）
+
+职责：1.0.0 发布前的文档跨模块收口依据（[生命周期指南](../development/documentation-lifecycle.md) §4 末行触发：准备 1.0 时做阶段材料与支持范围的收口）。状态：**批次 A 已执行（2026-12-19：47 份移除 + 34 份回链修复 + 本报告入库）；批次 B/C 待批准——本文件不授权未批准的删除**。退出条件：各批次执行完毕、结论被现行正文吸收后，本文件按指南 §3.3 自身退出主树。
+
+审查方法：三路只读复核（reviews 90 份 / design 57 份 / acceptance+contracts+根 137 个文件），以 2026-11-14 生命周期指南为分类基线，逐份核对引用者（代码、脚本、测试、文档互链）与头部状态行。判定表见附录 A/B/C。指南基线（11-14）后新增的 57 份均为现行材料（契约 JSON 28 份、12 月设计文档 13 份等），**不在清理范围**。
+
+## 一、硬保护项（不可移动/删除）
+
+共 17 项，详见附录 C：
+
+- contracts 12 份 JSON 被程序化读取：`paper-sizes.json` 被 `src-tauri/src/paper.rs:11` `include_str!` 编进原生二进制；`file-read.json` 被 `src-tauri/src/files/mod.rs:35` 运行时读取；`architecture-runtime-budget.json` 被 `src/application/tasks/budget.ts:1` import；`export-artifacts.json` 被 `scripts/check-export-artifacts.ts:38` 门禁读取。全部 32 份 contracts JSON 另受 `scripts/check-contracts.ts:192-201` 结构校验（二级保护）。
+- acceptance A0/A1 冻结基线 3 份：`scripts/architecture-baseline-contract.ts:46-48` 覆盖保护 + `scripts/check-architecture-baseline.ts:14` 读取。
+- pdf-probe 取证：`frozen-sample.html` 被 `src-tauri/src/config.rs:103` 定位、探针客户端 fetch；22 个 jsonl/txt 按 CLI 由 `scripts/pdf-probe-check.ts` 消费——判保留。
+
+## 二、批次计划
+
+### 批次 A：可立即执行（移除 + 回链修复）
+
+| 对象 | 数量 | 前置 |
+| --- | --- | --- |
+| reviews 移除候选 | 33 份 | 其中 2 份零引用直接删；其余先修 ~30 处文档互链与 README R100/R108/R109 导航 |
+| acceptance 旧清单 | 1 份（ex-w0-2026-10-27） | 修 8 处回链（design 4、reviews 3、同目录 JSON 2） |
+| design 已收口副本 | 13 份（scroll-sync-model/rebuild-plan、EX-W 四计划、d7+d8、typescript-strict-plan、html 三件套+export-source-plan） | 有效规范已承接（contracts/html-capabilities、验收 JSON）；移除时同步改引用 |
+| 根目录垃圾 | `.README.md.swp`（vim 残留） | 无 |
+
+### 批次 B：先写正文/迁出结论，再移除
+
+1. **架构替代正文**（前提）：architecture-refactor-plan / stack-assessment / implementation-acceptance 三份在写出现行架构说明前不能删（指南 §3.2 C73）。
+2. **未决项迁出**（5 处）：pdf-probe-stage-record（1148 行日志容器瘦身 + 另建能力结论/操作说明）、docx-blank-formula-and-pdf-second-print（问题二待判别 @414）、export-delivery-research-questions（遗留 @37、@85）、document-delete-flow（缺口 @3/50/55）、tauri-m3 与 log-closeout 的真实系统待验项。
+3. 完成上述后：reviews 吸收后移除 39 份；design 判"收口后移除"的 15 份中 13 份已入批次 A，其余 2 份（V0.2.10、产品版本规划）另行批准后移除。
+
+### 批次 C：随阶段收口处理（不进 1.0.0 硬截止）
+
+- acceptance 63 份阶段证据 JSON + view-bars-check.png：建证据索引后处置（代码侧 0 引用）。
+- design 15 份"保留但需精简"的正文瘦身（本地文档稿 297 KB 等）。
+- html-local-2026-10-24、typescript-strict-2026-10-25（阶段历史，但被 acceptance 证据 JSON 以 SHA256 索引——移除需连带核对索引）。
+
+## 三、需要决定的三件事
+
+1. ~~三份未跟踪 design 文件~~（**复核更正 2026-12-19**：`git ls-files` 证实三份均为已跟踪文件，此前"未跟踪"判断有误，删除可从 git 历史恢复）：`V0.2.11` 是现行入口保持不变；`V0.2.10` 与 `产品版本规划_V0.2.10` 本轮仍不删，待明确批准（生命周期指南 §3.2 要求先确认需求覆盖）。
+2. **架构替代正文的作者与时点**（批次 B 前提）。
+3. 批次 A 是否现在执行。
+
+## 四、风险与防护
+
+1. 文档互链按文件名匹配，**中文标题引用未扫描**（如"设计原则""概念裁剪"）——删除前按标题补扫。
+2. README:89 双入口依赖 pdf-probe-stage-record——瘦身前先改导航。
+3. 部分契约 JSON 仅注释级引用，规则漂移无机器防护。
+4. `frozen-sample.meta.json` 是生成器写出目标（`scripts/pdf-probe-sample.ts:35`），清理会覆盖。
+5. reviews 表中 5 份文件的关键词命中待人工复核，防误报。
+
+## 附录
+
+- 附录 A：reviews 90 份判定表（本文件下方，源：临时表 reviews-table.md）
+- 附录 B：design 57 份判定表
+- 附录 C：acceptance/contracts 判定表
+
+## 附录 A：reviews 90 份判定表
+
+# docs/reviews 处置判定表（2026-12-19 复核）
+
+依据：docs/development/documentation-lifecycle.md §3.3。方法：全仓（src/engine/src-tauri/scripts/tests/.github/docs/.github）对 90 份文件名主干做引用扫描（无命中再按去日期前缀补扫），无引用者读头部 20 行判状态/日期/未决项。
+
+统计：保留 18 份；吸收后移除 39 份；移除候选 33 份。
+
+## 保留（18）
+
+| 文件 | 前缀组 | 判定 | 依据 |
+|---|---|---|---|
+| README.md | 目录索引 | 保留 | 目录入口索引：根 AGENTS.md:21、CLAUDE.md:48、根 README.md:3、docs/README.md:9/22 等 19 处引用 |
+| architecture-a1-implementation-2026-10-25.md | architecture 组 | 保留 | docs/acceptance/architecture-a0-a1-review-runtime.json:4 引用（冻结验收索引） |
+| ci-e2e-stability-2026-10-30.md | ci-e2e/codebase 组 | 保留 | docs/ci-incidents.md:99 引用（故障档案条目） |
+| export-pdf-filename-and-export-dialog-2026-12-12.md | 输出阶段组 | 保留 | 代码/测试硬引用：src/application/exports/exportService.ts:236、src/components/export/ExportModal.tsx:211/396、src/platform/web/pdfDelivery.ts:12、tests e2e+unit 3 处 |
+| html-review-2026-10-24.md | html-review 组 | 保留 | docs/contracts/html-capabilities.md:9、docs/README.md:109、根 README.md:253 引用；原始验收环境/指纹 |
+| image-export-capture-xml-2026-12-13.md | 输出阶段组 | 保留 | 代码/测试硬引用：engine/src/export/imageCapture.ts:147、src/application/exports/exportService.ts:122、tests e2e+unit 3 处 |
+| native-print-paper-size-2026-12-14.md | 输出/平台契约 | 保留 | docs/contracts/paper-sizes.json:4、docs/README.md:36 引用 |
+| os-compatibility-audit-2026-12-14.md | pdf-probe/windows 组 | 保留 | docs/ci.md:125、docs/README.md:16 引用的平台审计记录 |
+| pdf-content-check-decision-2026-11-04.md | 输出阶段组 | 保留 | docs/development/analysis-and-verification.md:120 引用为判别探针范例；尚未@90 项清理时确认已迁出 |
+| pdf-probe-stage-record-2026-11-02.md | pdf-probe/windows 组 | 保留 | §3.3 明示保留（真实 IPC/PrintToPDF 证据+未验项）；docs/README.md:89 指为操作说明；另被 8 份 design 文档引用；未验证@5/102 仍在 |
+| tauri-migration-m1-2026-10-29.md | tauri-migration 组 | 保留 | docs/acceptance/tauri-migration-m1-2026-10-29.json:13 引用（冻结验收索引）；未验证@18 未迁出 |
+| tauri-migration-m2-2026-10-30.md | tauri-migration 组 | 保留 | docs/acceptance/tauri-migration-m2-2026-10-30.json:12 引用（冻结验收索引） |
+| third-party-boundary-x-2026-10-29.md | 边界治理组 | 保留 | docs/contracts/tauri-migration-m0-baseline-2026-10-29.json:157/252 引用；平台门槛 尚未@3 需确认已入待办 |
+| typescript-strict-review-2026-10-25.md | 边界治理组 | 保留 | docs/ci.md:185 引用（CI 门禁沿革） |
+| web-native-pdf-code-review-2026-10-27.md | web-native 组 | 保留 | docs/acceptance/web-native-pdf-baseline-2026-10-27.json:51 引用 |
+| web-regression-closeout-2026-10-29.md | web 交付组 | 保留 | docs/acceptance 两份 JSON:41/71、78/82 引用 |
+| web-regression-code-review-2026-10-29.md | web 交付组 | 保留 | docs/acceptance/web-regression-code-review-2026-10-29.json:74 引用 |
+| windows-build-check-2026-11-03.md | pdf-probe/windows 组 | 保留 | §3.3 明示保留（可执行 Windows 排错说明）；docs/README.md:89、docs/design/runtime-config-2026-11-05.md:140 |
+
+## 吸收后移除（39）
+
+| 文件 | 前缀组 | 判定 | 依据 |
+|---|---|---|---|
+| architecture-a0-a1-review-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:252（历史计划）；未决信号：后续@3/后续@36/未验证@73；先吸收进组摘要再删 |
+| architecture-a0-baseline-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:29（历史计划）；未决信号：后续@19/后续@23/待补@37；先吸收进组摘要再删 |
+| architecture-a2-dual-worker-adjustment-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:29,266,280（历史计划）；未决信号：待办@9/待办@27/后续@32；先吸收进组摘要再删 |
+| architecture-a2-implementation-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:258（历史计划）；未决信号：后续@16/后续@26/后续@30；先吸收进组摘要再删 |
+| architecture-final-f2-2026-10-26.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:11（历史计划）；未决信号：后续@11/尚未@13/后续@30；先吸收进组摘要再删 |
+| architecture-r3a-implementation-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：后续@9/未验证@23/尚未@25；先吸收进组摘要再删 |
+| architecture-r3b-implementation-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：尚未@13/待办@17/后续@28；先吸收进组摘要再删 |
+| architecture-r5-review-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：后续@14/待办@28/遗留@39；先吸收进组摘要再删 |
+| architecture-simplification-review-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:159,288（历史计划）；未决信号：尚未@3/待办@19/后续@28；先吸收进组摘要再删 |
+| architecture-u2-implementation-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:284（历史计划）；未决信号：后续@11/下一步@15/尚未@19；先吸收进组摘要再删 |
+| architecture-u5a-implementation-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：遗留@28；先吸收进组摘要再删 |
+| architecture-u6a-implementation-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：尚未@13/后续@23；先吸收进组摘要再删 |
+| architecture-u6b-implementation-2026-10-25.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：后续@7/后续@23/未迁移@29；先吸收进组摘要再删 |
+| architecture-u6e-implementation-2026-10-26.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：遗留@7/后续@31；先吸收进组摘要再删 |
+| architecture-u6f-implementation-2026-10-26.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；未决信号：待定@15/后续@35；先吸收进组摘要再删 |
+| architecture-v1-implementation-2026-10-26.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:15（历史计划）；未决信号：后续@12/遗留@37/后续@49；先吸收进组摘要再删 |
+| architecture-v2-implementation-2026-10-26.md | architecture 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:13（历史计划）；未决信号：后续@27/尚未@28/后续@39；先吸收进组摘要再删 |
+| codebase-review-2026-11-02.md | ci-e2e/codebase 组 | 吸收后移除 | documentation-lifecycle.md:107 仅作分组示例引用；旧全仓审查，未关闭问题需先进 known-failures/待办 |
+| confirm-and-notices-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design 历史计划文档（历史计划）；未决信号：未验证@36；先吸收进组摘要再删 |
+| document-delete-flow-2026-11-11.md | message 组 | 吸收后移除 | 引用仅 docs/design 历史计划文档（历史计划）；未决信号：缺口@3/未验证@45/缺口@50；先吸收进组摘要再删 |
+| docx-blank-formula-and-pdf-second-print-report-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/export-outputs-formula-and-print-plan-2026-10-30.md:27（历史计划）；未决信号：尚未@173/待定@414/尚未@471；先吸收进组摘要再删 |
+| export-delivery-research-questions-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/export-outputs-formula-and-print-plan-2026-10-30.md:27（历史计划）；未决信号：尚未@4/遗留@37/仍需@85；先吸收进组摘要再删 |
+| export-source-h0-h2-review-2026-10-26.md | export-source 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:294（历史计划）；未决信号：尚未@13/后续@23/后续@27；先吸收进组摘要再删 |
+| export-source-h2a-2026-10-26.md | export-source 组 | 吸收后移除 | 引用仅 docs/design/html-export-source-plan-2026-10-26.md:5（历史计划）；未决信号：未验证@12；先吸收进组摘要再删 |
+| filename-replacement-f0-f1-2026-10-29.md | 边界治理组 | 吸收后移除 | 引用仅 docs/design/export-filename-contract-2026-10-29.md:39（历史计划）；未决信号：尚未@9/待补@32；先吸收进组摘要再删 |
+| filename-replacement-f2-2026-10-29.md | 边界治理组 | 吸收后移除 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:132（历史计划）；未决信号：后续@22/待补@24；先吸收进组摘要再删 |
+| image-signature-p1-2026-10-29.md | 边界治理组 | 吸收后移除 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:136（历史计划）；未决信号：待补@22；先吸收进组摘要再删 |
+| log-closeout-2026-11-11.md | log 组 | 吸收后移除 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3,280（历史计划）；未决信号：后续@14/待补@22/后续@34；先吸收进组摘要再删 |
+| log-web-events-2026-11-11.md | log 组 | 吸收后移除 | 引用仅 docs/design/log-base-plan-2026-11-03.md:280（历史计划）；未决信号：尚未@12/待补@14/后续@16；先吸收进组摘要再删 |
+| mathml-position-crash-assessment-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/export-outputs-formula-and-print-plan-2026-10-30.md:27（历史计划）；未决信号：后续@21/后续@63/尚未@86；先吸收进组摘要再删 |
+| message-lifecycle-t1-t3-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design/message-surface-2026-11-07.md:251（历史计划）；未决信号：待补@9/后续@20/后续@36；先吸收进组摘要再删 |
+| message-waapi-probe-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design/message-surface-2026-11-07.md:229（历史计划）；未决信号：后续@3/后续@23/未验证@25；先吸收进组摘要再删 |
+| tauri-migration-m3-2026-10-30.md | tauri-migration 组 | 吸收后移除 | 仅 docs/design/tauri-migration-plan:146 引用；跨 OS/系统选择器未验项需先迁入待办 |
+| tauri-pdf-delivery-assessment-2026-10-26.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:9（历史计划）；未决信号：缺口@20/缺口@28/后续@41；先吸收进组摘要再删 |
+| web-native-delivery-2026-10-27.md | web-native 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:3（历史计划）；未决信号：后续@21/待补@23/待补@27；先吸收进组摘要再删 |
+| web-native-delivery-code-review-2026-10-29.md | web-native 组 | 吸收后移除 | 无任何引用者；审查结论@13 已定，待补@20 需确认后随组吸收 |
+| web-native-pdf-baseline-2026-10-27.md | web-native 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:3（历史计划）；未决信号：仍需@11/尚未@15/后续@23；先吸收进组摘要再删 |
+| web-unified-save-2026-10-29.md | web 交付组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:3,294（历史计划）；未决信号：待补@3/尚未@15/待补@29；先吸收进组摘要再删 |
+| web-unified-save-code-review-2026-10-29.md | web 交付组 | 吸收后移除 | 引用仅 docs/design/web-unified-save-implementation-plan-2026-10-29.md:32（历史计划）；未决信号：待补@3/后续@13/后续@15；先吸收进组摘要再删 |
+
+## 移除候选（33）
+
+| 文件 | 前缀组 | 判定 | 依据 |
+|---|---|---|---|
+| architecture-final-f1-2026-10-26.md | architecture 组 | 移除候选 | 无引用者；阶段/结论记录，未见未验标记 |
+| architecture-p1-implementation-2026-10-26.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-p2-implementation-2026-10-26.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:23（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-p3-implementation-2026-10-26.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:21（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-p4-implementation-2026-10-26.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:19（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-p5-implementation-2026-10-26.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:17（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-r0-r1-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-r2-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-r4-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-u3a-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-u3b-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-u4a-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-u4b-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-u5b-implementation-2026-10-25.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-u6c-implementation-2026-10-26.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| architecture-u6d-implementation-2026-10-26.md | architecture 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:27（历史计划）；阶段/结论记录，未见未验标记 |
+| check-dedup-c0-2026-10-29.md | 边界治理组 | 移除候选 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:138（历史计划）；阶段/结论记录，未见未验标记 |
+| check-dedup-c1-2026-10-29.md | 边界治理组 | 移除候选 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:140（历史计划）；阶段/结论记录，未见未验标记 |
+| docx-omml-o0-2026-10-26.md | 输出阶段组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:9（历史计划）；阶段/结论记录，未见未验标记 |
+| export-source-h0-2026-10-26.md | export-source 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:294（历史计划）；阶段/结论记录，未见未验标记 |
+| export-source-h1-2026-10-26.md | export-source 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| export-source-h2b-2026-10-26.md | export-source 组 | 移除候选 | 引用仅 docs/design/html-export-source-plan-2026-10-26.md:5（历史计划）；阶段/结论记录，未见未验标记 |
+| export-source-h2c1-2026-10-26.md | export-source 组 | 移除候选 | 引用仅 docs/design/html-export-source-plan-2026-10-26.md:5（历史计划）；阶段/结论记录，未见未验标记 |
+| export-source-h2c2-2026-10-26.md | export-source 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| html-export-architecture-doc-review-2026-10-26.md | html-review 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:308（历史计划）；阶段/结论记录，未见未验标记 |
+| image-signature-p0-2026-10-29.md | 边界治理组 | 移除候选 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:134（历史计划）；阶段/结论记录，未见未验标记 |
+| log-ls1-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| log-ls2-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| log-ls3-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| pdf-export-filename-2026-10-26.md | 输出阶段组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:213（历史计划）；阶段/结论记录，未见未验标记 |
+| tauri-migration-e0-2026-10-30.md | tauri-migration 组 | 移除候选 | 仅 docs/design/tauri-migration-plan:150 引用；状态"审查与验证通过，无未解决阻断"；待补@18 为验收 JSON 路径补链，吸收时补索引 |
+| tauri-migration-e1-2026-10-30.md | tauri-migration 组 | 移除候选 | 引用仅 docs/design/tauri-migration-plan-2026-10-29.md:151（历史计划）；阶段/结论记录，未见未验标记 |
+| tauri-migration-e2-2026-10-30.md | tauri-migration 组 | 移除候选 | 引用仅 docs/design/tauri-migration-plan-2026-10-29.md:152（历史计划）；阶段/结论记录，未见未验标记 |
+
+## 风险
+
+1. 引用面几乎全在 docs/ 内：90 份中 88 份被引用，但只有 2 份被 src/engine/tests 硬引用；删除任何 reviews 文件都要同步改 docs/design 历史计划文档里的链接（约 30 份文档受影响），否则互链断裂。
+
+2. pdf-probe-stage-record（1148 行）与 windows-build-check（480 行）被 docs/README.md:89 同一位置指为 Windows 操作/排错入口，且内部仍有未验证@5/102、未验证@469 等项；替代文档落地前不可删。
+
+3. 未判别/未验结论集中的 5 份必须先迁出：docx-blank-formula（问题二待判别@414）、export-delivery-research-questions（遗留@37/仍需@85）、document-delete-flow（缺口@3/50/55+未验证@45）、tauri-migration-m3（跨 OS 未验）、log-closeout（真实 Windows 待验）。
+
+4. 判定基于头部 20 行+关键词扫描，architecture 组 r2/u3b/u5b/u6c/u6d 的"待办"标记疑为功能描述而非未决项（已按移除候选处理），吸收成组摘要时需逐份复核。
+
+5. architecture 组 16 份移除候选仅被 architecture-implementation-acceptance-2026-10-25.md 与 architecture-refactor-plan-2026-10-25.md 两份历史文档引用（各 ~27 处）；按 §3.3 合并为一份收口摘要时须同步改这两份的引用指向。
+
+## 附录 B：design 57 份判定表
+
+# docs/design/ 处置判定表（57 份，2026-12-19）
+
+依据：documentation-lifecycle.md §3.1（C49-60）/ §3.2（C71-86）+ docs/README.md 四节（现行 R26-76 / 验收 R77-95 / 在途 R96-105 / 历史 R106+）+ 全仓反向引用（docs/、scripts/、tests/、.github/，按文件名匹配）。
+判定类别：**保留现行入口** = README 现行节在链或指南定为当前版本；**保留但需精简** = 阶段未收口或指南点名正文需收编；**收口后移除** = 纯历史副本/过程记录且收口证据已在别处；**需先写替代正文** = 仍承载现行架构规则且无替代正文。
+行号说明：Rn=docs/README.md，Cn=documentation-lifecycle.md；其余为引用者 `路径:行号`。
+
+| 文件 | 指南定位 | 判定 | 一行依据 |
+|---|---|---|---|
+| 产品版本规划_0.1至0.9与1.0验证_V0.2.10.md | §3.2 C71 | 收口后移除 | README R108 仅历史节；未跟踪文件，删除无 git 回溯，移除前需完成 C71"确认需求覆盖" |
+| adr-html-001.md | §3.1 C60 | 保留现行入口 | C60 有效决策保留；README R34 经 contracts/html-capabilities 引用 |
+| app-layer-slimming-2026-12-05.md | 新增 | 保留现行入口 | README R64 现行节（App 2102 行构成测量 ✓） |
+| app-layer-slimming-plan-2026-12-05.md | 新增 | 保留但需精简 | 配套实施计划，修订至 12-10、U/E 阶段在途；README 未链、无外部引用 |
+| app-messaging-plan-2026-11-07.md | §3.1 C57 | 保留现行入口 | README R61；analysis-and-verification.md:83 引用 |
+| architecture-implementation-acceptance-2026-10-25.md | §3.2 C73 | 需先写替代正文 | C73 明文"不能直接删掉尚无替代正文的架构规则"；EX 进度需并入未来架构说明 |
+| architecture-refactor-plan-2026-10-25.md | §3.2 C73 | 需先写替代正文 | README R33 现行节仍以它为架构入口且自注"待收敛为当前架构说明" |
+| architecture-stack-assessment-2026-10-25.md | §3.2 C73 | 需先写替代正文 | 同 C73 组；技术栈取舍理由需由当前架构说明承接后再移 |
+| cm6-vim-feasibility-and-cost-2026-11-01.md | §3.2 C85 | 保留但需精简 | README R104：2026-12-18 已决定迁移（feat/cm6-editor 在准备）；完成后 §1–§8 收口为简短决定记录 |
+| concept-pruning.md | §3.2 C86 | 保留但需精简 | 状态"进行中"（对象=文件身份/授权）；C86：方法并入 design-principles、结论归 local-document-support 后再关 |
+| design-principles.md | §3.1 C49 | 保留现行入口 | README R32；ci-incidents.md:123、closure-checklist.md:31 引用 |
+| document-info-layer-2026-12-05.md | 新增 | 保留现行入口 | README R67 现行节 |
+| docx-omml-implementation-plan-2026-10-26.md | §3.2 C75 | 保留但需精简 | O1–O5 未实施、未切换生产公式输出；C75"未完成格式仍保留" |
+| engine-extraction-plan-2026-12-15.md | 新增 | 保留现行入口 | README R58；scripts/check-module-boundaries.ts:25、check-engine-package.ts:2 引用 |
+| export-filename-contract-2026-10-29.md | §3.1 C54 | 保留现行入口 | README R37；F0/F1 进度按 C54 不作长期契约正文（精简项） |
+| export-outputs-d7-freeze-2026-11-04.md | §3.2 C76 | 收口后移除 | d8-m9 记 M8(D7-1) 已通过、验收项全齐、宿主取证 ✓；README R100 在途行需同步改 |
+| export-outputs-d8-m9-plan-2026-11-05.md | §3.2 C76 | 收口后移除 | 头部"第一版已实施 ✓ + 待交付宿主取证 ✓"，C76"证据与回执范围闭合"已满足 |
+| export-outputs-formula-and-print-plan-2026-10-30.md | §3.1 C52 | 保留但需精简 | README R37 现行入口；C52 要求分清当前事实/在途/旧路线（html 单源规则归此） |
+| export-outputs-open-questions-2026-11-02.md | §3.2 C77 | 保留但需精简 | 106KB 决定流水；C77 要求先提炼有效决定并核对主方案吸收后再移除整轮 |
+| flow-decomposition-and-localization-2026-12-13.md | 新增 | 保留现行入口 | README R71；scripts/check-contracts.ts:19、tests/e2e/docx-generate.spec.ts:12 引用 |
+| html-compatibility-baseline.md | §3.2 C74 | 收口后移除 | V0.2.10 第16章摘录与总体方案双写；有效规范已入 contracts/html-capabilities（README R34） |
+| html-compatibility-plan.md | §3.2 C74 | 收口后移除 | A0–A7 过程计划；EX-H1 统一 HTML 契约已实施；README R109 仅历史节 |
+| html-implementation-status.md | §3.2 C74 | 收口后移除 | html 分支实施流水；规范归 contracts，README R109 仅历史节 |
+| html-export-source-plan-2026-10-26.md | §3.2 C75 | 收口后移除 | HTML 单源/不封 Chromium 等路线规则由 §3.1 统一输出方案（C52）承接 |
+| layout-layer-2026-12-07.md | 新增 | 保留现行入口 | README R72；tests/unit/layout-readings.test.ts:65 引用 |
+| local-document-support-2026-11-05.md | §3.1 C50 | 保留但需精简 | README R56；C50：近 297KB，实施流水与重复决策移出正文 |
+| local-resource-support-2026-11-09.md | §3.1 C51 | 保留现行入口 | README R57（2026-12-15 范围修订为引用资源） |
+| log-base-plan-2026-11-03.md | §3.1 C56 | 保留现行入口 | README R59；working-practices.md:154 引用；LS 步骤按 C56 移出正文 |
+| markdown-renderer-comparison-plan.md | §3.2 C84 | 保留但需精简 | 条件性对照计划未启动；C84 允许与预览优化合并为一份未来文档 |
+| Markdown编辑器总体设计方案_V0.2.10.md | §3.2 C71 | 收口后移除 | 已被 V0.2.11 承接（C72）；README R108 仅历史节；未跟踪文件，移除无 git 回溯 |
+| Markdown编辑器总体设计方案_V0.2.11.md | §3.2 C72 | 保留现行入口 | C72"总体设计的当前版本"；README R73 现行节引 §4.3 同步口径、R108"其余部分仍以 V0.2.11 为准"；**未跟踪，需先入库** |
+| measure-not-replicate-2026-12-07.md | 新增 | 保留现行入口 | README R70；tests/e2e/workbench-source-scroll.spec.ts:1501 引用 |
+| message-surface-2026-11-07.md | §3.1 C57 | 保留现行入口 | README R61；T1/T2 已接入、T3 待补在 §10.7；S-1–S-4 历史段宜精简 |
+| outline-collapse-2026-11-06.md | §3.1 C58 | 保留现行入口 | README R62；已实施，实施步骤按 C58 归阶段摘要 |
+| pdf-probe-implementation-plan-2026-11-02.md | §3.2 C78 | 保留但需精简 | README R101 在途；C78：能力结论/守卫进平台契约、证据按 3.4 归档后收口 |
+| preview-placement-race-2026-12-06.md | 新增 | 保留现行入口 | README R68 现行节 |
+| preview-rerender-plan-2026-11-06.md | §3.2 C84 | 保留但需精简 | README R103 未来计划；状态"未来版本设计"，未启动不等于放弃 |
+| runtime-config-2026-11-05.md | §3.1 C55 | 保留现行入口 | README R59；reviews/pdf-probe-stage-record-2026-11-02.md:1035 引用 |
+| rust-module-organization-plan-2026-11-11.md | §3.2 C83 | 保留但需精简 | README R60/R102；实施分支在途；C83：收口后留模块图/归属，步骤进提交历史 |
+| scroll-sync-model-2026-12-03.md | 新增 | 收口后移除 | 头部自述"已被滚动同步重建计划取代（2026-12-05）"；纯被取代副本 |
+| scroll-sync-rebuild-plan-2026-12-05.md | 新增 | 收口后移除 | 头部"U0–U6 全部完成"+收口证据 §九；规则以 V0.2.11 §4.3 为准 |
+| startup-loading-2026-12-18.md | 新增 | 保留现行入口 | README R42 现行节（startup_timing） |
+| tauri-migration-m0-contract-2026-10-29.md | §3.1 C53 | 保留但需精简 | README R55；C53：M0 来源冻结与旧端口描述进阶段追溯，不得覆盖现行接口 |
+| tauri-migration-plan-2026-10-29.md | §3.2 C79 | 保留但需精简 | README R100 在途；M4+ 未完成；cherry-pick 清单与步骤流水不作长期入口 |
+| third-party-boundary-replacement-plan-2026-10-29.md | §3.2 C82 | 保留但需精简 | 头部：F/P/C/X 已过但"完整发布验收仍未通过"；C82 自动完成≠门槛闭合 |
+| typescript-strict-plan.md | §3.2 C82 | 收口后移除 | 验收记录 docs/acceptance/typescript-strict-2026-10-25.md:3；规则已由 tsconfig/门禁承接（移除前确认门槛闭合） |
+| ui-primitive-layer-2026-12-02.md | 新增 | 保留现行入口 | README R63；头部"已实施 ✓"，色板与原语契约成门 |
+| web-export-support-2026-10-29.md | §3.2 C81 | 保留但需精简 | README R83（历史范围声明）；C81"迁移为持续维护支持矩阵"的动作未完成 |
+| web-native-delivery-implementation-plan-2026-10-27.md | §3.2 C80 | 收口后移除 | EX-W1 步骤计划；证据 docs/reviews/web-native-delivery-2026-10-27.md:3；规则已进输出方案 |
+| web-native-pdf-baseline-plan-2026-10-27.md | §3.2 C80 | 收口后移除 | EX-W0 步骤计划；证据 docs/reviews/web-native-pdf-baseline-2026-10-27.md:3 |
+| web-regression-closeout-plan-2026-10-29.md | §3.2 C80 | 收口后移除 | EX-W3 步骤计划；证据 docs/reviews/web-regression-closeout-2026-10-29.md:3；未闭环项由 README R83 矩阵承接 |
+| web-unified-save-implementation-plan-2026-10-29.md | §3.2 C80 | 收口后移除 | EX-W2 步骤计划；证据 docs/reviews/web-unified-save-2026-10-29.md:3 |
+| window-chrome-2026-12-17.md | 新增 | 保留现行入口 | README R41 现行节 |
+| workbench-document-state-2026-12-05.md | 新增 | 保留现行入口 | README R65；tests/e2e/preview-unavailable.spec.ts:8 引用 |
+| workbench-model-2026-12-06.md | 新增 | 保留现行入口 | README R66；command-box-timeout/command-channel/preview-unavailable 三份 e2e 头部引用 |
+| workbench-spacing-contract-2026-11-01.md | §3.1 C59 | 保留现行入口 | README R62；已实施；tests/e2e/workbench-padding.spec.ts:6 引用 |
+| workbench-ui-design-2026-11-13.md | §3.1 C59 | 保留现行入口 | README R62；状态"仅设计，未实施"，四项最小变更为现行设计基线 |
+
+## 风险（5 条）
+
+1. **架构规则无替代正文**：C73 三件套是"架构、会话、预览任务与缓存"（README R33）的现行事实来源，当前架构说明尚未写；任何"先删后补"顺序都会丢规则，必须先立替代正文。
+2. **三份未跟踪文件**：V0.2.10、V0.2.11、产品版本规划均从未提交（git log 无记录）。V0.2.11 被判"保留现行入口"却不在库里——清理 PR 必须先把 V0.2.11 入库，而 V0.2.10/产品规划删除后将完全无法回溯（C71"保留在可定位的提交"对它们不成立），需明确决策。
+3. **README 将出现的失链/过期**：R100 在途行仍列 D7 冻结与 D8/M9（本文判已收口）；R109 历史行指向 html 三件套（移除后应改指 contracts/html-capabilities）；R108 指向 V0.2.10/产品规划（移除后需改写）。清理 PR 要同步改导航，否则违反"入口唯一"。
+4. **标题引用未扫描**：反向引用按文件名匹配，按中文标题（如"设计原则""概念裁剪""总体设计"）的正文引用未计入；concept-pruning、design-principles、V0.2.11 的真实引用面可能更大，删除前建议按标题再扫一遍。
+5. **"保留"≠原样通过**：§3.1 的 14 份里至少 6 份被指南点名精简（297KB 本地文档稿、M0 历史端口、统一输出旧路线、消息 S-1–S-4 历史段等）；"保留现行入口"只解决删不删，不解决正文收编，1.0.0 清理需另立精简清单。
+
+## 附录 C：acceptance/contracts 判定表
+
+# acceptance / contracts / docs 根部 文档审计判定表（1.0.0 清理依据）
+
+- 仓库：E:\code\AI\Marklflow（只读审计，2026-12-19）
+- 判定词：**硬保护（不可动）** = 被应用/测试/脚本以路径程序化读取或 import；**保留** = 被文档索引或 lifecycle 列名保留、当前仍有用；**收口后移除** = 阶段历史证据，待对应阶段收口后处置；**移除候选** = lifecycle 明示优先退出。
+- 依据锚点：docs/development/documentation-lifecycle.md §3.4（:109 起，逐文件分类表 :113-117）、§3.5（:126 起，保护项 :118/:130-132）。
+- 两类全局保护不逐行重复：① scripts/check-contracts.ts:192-201 用 readdirSync 扫 docs/contracts 全部 *.json 做结构校验（known-failures.md 被显式豁免）⇒ 全部 32 份 contracts JSON 至少受这道门管；② docs/README.md 是全部现行文档的索引入口（CLAUDE.md:48、AGENTS.md:21 指定），表中"README 索引"均指 docs/README.md 相应行。
+- 引用核查范围：git grep（已跟踪文件）× src、src-tauri/src、tests、scripts、package.json、.github、docs。acceptance 证据 JSON 的"无代码引用"= 上述代码侧范围 0 命中（docs 内引用已单列）。
+
+## A. docs/ 根部（3 份）
+
+| 文件 | 判定 | 消费者或依据 |
+|---|---|---|
+| docs/README.md | 保留 | CLAUDE.md:48、AGENTS.md:21 指为唯一文档索引；全仓现行文档靠它挂链 |
+| docs/ci.md | 保留 | CLAUDE.md:52；docs/ci-incidents.md:75,87,266 逐条回引；docs/development/ci-script-model.md:10 |
+| docs/ci-incidents.md | 保留 | .github/workflows/ci.yml:37,202 注释引用（CI-14/CI-15）；CLAUDE.md:52,55；AGENTS.md:6；docs/development/ 多文件回引（working-practices.md:132 等） |
+
+## B. docs/contracts/（32 JSON + 2 md）
+
+| 文件 | 判定 | 消费者或依据 |
+|---|---|---|
+| architecture-runtime-budget.json | 硬保护（不可动） | src/application/tasks/budget.ts:1 import；scripts/check-architecture-baseline.ts:10；tests/unit/architecture-pure.test.ts:53；lifecycle:130 |
+| architecture-dual-worker-budget.json | 硬保护（不可动） | src/application/tasks/dualWorkerPolicy.ts:2 import；lifecycle:130 |
+| file-read.json | 硬保护（不可动） | src-tauri/src/files/mod.rs:35 运行时读取（Rust 测试共用样本）；tests/unit/file-read-cases.test.ts:2 import；lifecycle:130 |
+| paper-sizes.json | 硬保护（不可动） | src-tauri/src/paper.rs:11 include_str!（原生侧编译进二进制）；tests/unit/paper-sizes.test.ts:2、theme-schema.test.ts:4 import |
+| selection-payload.json | 硬保护（不可动） | src-tauri/src/files/access.rs:459 读取；tests/unit/selection-payload.test.ts:2 |
+| write-back-status.json | 硬保护（不可动） | src-tauri/src/files/access.rs:497 读取；tests/unit/write-back-status.test.ts:2 |
+| export-artifacts.json | 硬保护（不可动） | scripts/check-export-artifacts.ts:38 readFileSync（门禁）；tests/unit/export-artifacts.test.ts:2 import |
+| layout-readings.json | 硬保护（不可动） | src/application/layout/readings.ts:22 import（readings.ts 由它派生，:150 未知来源即抛错）；tests/unit/layout-readings.test.ts:10 |
+| html-capabilities.json | 硬保护（不可动） | tests/unit/contracts.test.ts:2 import；lifecycle:131 明示不可与说明 md 合并删除 |
+| native-failures.json | 硬保护（不可动） | scripts/check-native-failures.ts:79 readFileSync（INV-NATIVE-1 门禁） |
+| visual-surfaces.json | 硬保护（不可动） | tests/e2e/visual-surfaces.spec.ts:27 readFileSync（视觉验收门按它渲染） |
+| toolbar-insertions.json | 硬保护（不可动） | tests/e2e/toolbar-insertions.spec.ts:2 import |
+| tauri-migration-m0-baseline-2026-10-29.json | 保留（冻结来源清单） | lifecycle:132 明示"按迁移追溯需要保留，不与运行预算混为一类" |
+| close-tab.json | 保留 | README:39；tests/unit/close-tab.test.ts:16 出处注释 |
+| command-box.json | 保留 | README:46；tests/unit/flow-runner.test.ts（README 行列名） |
+| document-session.json | 保留 | README:47 |
+| document-theme.json | 保留 | README:51；tests/unit/theme-schema.test.ts:12 注释 |
+| draft-persist.json | 保留 | README:43 |
+| editor-shortcuts.json | 保留 | README:54；tests/unit/editor-shortcuts.test.ts:9 注释 |
+| html-boundary.json | 保留 | README:35；tests/unit/html-boundary.test.ts:15 注释 |
+| image-quality.json | 保留 | README:52；tests/unit/quality-draft.test.ts:10 注释 |
+| log-directory.json | 保留 | README:53；tests/unit/log-directory-entry.test.ts:12、e2e:12、src/application/workspace/logDirectoryEntry.ts:11 注释 |
+| notify-surface.json | 保留 | scripts/check-notify-surface.ts:17、src/application/messages.ts:63、notices.ts:78 出处注释（无直接读取，见风险 4） |
+| outline.json | 保留 | README:38 |
+| paginated-pages.json | 保留 | tests/e2e/paginated-preview-parity.spec.ts:16 注释 |
+| preview-cache.json | 保留 | README:50（仅索引；规则由 preview-activation 等 3 个单测实现） |
+| preview-placement.json | 保留 | README:40 |
+| save-control.json | 保留 | README:49 |
+| save-family.json | 保留 | README:45 |
+| source-import.json | 保留 | tests/unit/line-ending.test.ts:9 注释（INV-IMPORT-7） |
+| storage-recovery.json | 保留 | README:44 |
+| sync-status.json | 保留 | README:48 |
+| html-capabilities.md | 保留 | lifecycle:60（说明引用矩阵、不得复制支持状态）；README:34 |
+| known-failures.md | 保留 | README:15（CI 节）、docs/ci.md、docs/ci-incidents.md、tests/e2e/workbench-tabs.spec.ts、closure-checklist.md 引用；check-contracts.ts:192 显式豁免（目录内唯一 md） |
+
+## C. docs/acceptance/ 的 10 份 md
+
+| 文件 | 判定 | 消费者或依据 |
+|---|---|---|
+| ex-w0-native-manual-checklist-2026-10-27.md | 移除候选 | lifecycle:114 明示"优先退出主树候选"；正文自标被 11-01 版取代。移除前须修回链：docs/design/architecture-implementation-acceptance-2026-10-25.md:304、docs/design/html-export-source-plan-2026-10-26.md:127、docs/design/web-export-support-2026-10-29.md:47、docs/design/web-native-delivery-implementation-plan-2026-10-27.md:15、docs/reviews/web-native-delivery-2026-10-27.md:3,23、docs/reviews/docx-blank-formula-and-pdf-second-print-report-2026-10-31.md:367、web-unified-save-manual-checklist-2026-10-29.md:3、web-native-delivery-2026-10-27.json:54 |
+| ex-w0-native-manual-checklist-2026-11-01.md | 保留（当前可执行清单） | lifecycle:113；README:84；docs/contracts/export-artifacts.json:143 引用 |
+| web-unified-save-manual-checklist-2026-10-29.md | 保留（当前可执行清单） | lifecycle:115；README:85；web-unified-save-2026-10-29.json:42 引用；注意 :3 回链旧 ex-w0-10-27 稿 |
+| word-wps-native-formula-manual-checklist-2026-11-01.md | 保留（当前可执行清单） | lifecycle:115；README:86；fixture tests/fixtures/acceptance/word-wps-formula-sample.docx 在仓 |
+| tauri-c-a-manual-checklist-2026-11-01.md | 保留（当前可执行清单） | lifecycle:116；README:87 |
+| tauri-m3-native-io-manual-checklist-2026-11-01.md | 保留（当前可执行清单） | lifecycle:116；README:87 |
+| m5-b4-desktop-verification-2026-11-10.md | 保留（当前可执行清单） | lifecycle:116；README:87；docs/design/local-document-support-2026-11-05.md:1122 |
+| local-resources-evidence-2026-12-15.md | 保留（最新层验收证据） | README:88；docs/design/local-resource-support-2026-11-09.md:5 |
+| html-local-2026-10-24.md | 收口后移除（阶段历史） | lifecycle:117"阶段历史"；被 architecture-u0-u1-evidence.json:45、architecture-u2-evidence.json:72 以 SHA256 索引；docs/design/html-implementation-status.md:35 引用 |
+| typescript-strict-2026-10-25.md | 收口后移除（阶段历史） | lifecycle:117；被 architecture-u0-u1-evidence.json:50、architecture-u2-evidence.json:77 以 SHA256 索引；docs/design/typescript-strict-plan.md:40 引用 |
+
+## D. docs/acceptance/ JSON 与原始产物
+
+### D1. 硬保护 JSON（3 份）
+
+| 文件 | 判定 | 消费者或依据 |
+|---|---|---|
+| architecture-a0-baseline.json | 硬保护（不可动） | scripts/check-architecture-baseline.ts:14 readFileSync；scripts/architecture-baseline-contract.ts:46（覆盖保护）；tests/unit/review-architecture-baseline.test.ts:10；lifecycle:118 |
+| architecture-a1-comparison.json | 硬保护（不可动） | scripts/architecture-baseline-contract.ts:47；lifecycle:118 |
+| architecture-a1-evidence.json | 硬保护（不可动） | scripts/architecture-baseline-contract.ts:48；lifecycle:118 |
+
+### D2. pdf-probe/ 目录（24 个文件）
+
+| 文件 | 判定 | 消费者或依据 |
+|---|---|---|
+| pdf-probe/frozen-sample.html | 硬保护（不可动） | src-tauri/src/config.rs:103（原生侧按路径定位样本）；tests/fixtures/architecture/pdf-probe-client.ts:151 fetch |
+| pdf-probe/frozen-sample.meta.json | 硬保护（生成器写出目标） | scripts/pdf-probe-sample.ts:35 resolve 写出——重跑生成器会覆盖，见风险 5 |
+| 其余 22 个（delivery-host-windows*.jsonl/.txt、3 个 *.meta.json、local-macos-pdf-probe.jsonl/.meta.json） | 保留（探针运行取证） | 无路径级代码引用；由 scripts/pdf-probe-check.ts:9 按 CLI 参数消费此类日志（用法行），是探针复核的输入形态。逐个文件清单见 acceptance-tree 原始采集（Temp/doc-audit-marklflow/raw-grep.txt） |
+
+### D3. 其余证据 JSON（63 份 JSON + 1 PNG）——判定一律"收口后移除"
+
+依据均为：代码侧（src、src-tauri/src、tests、scripts、package.json、.github）0 命中；属对应阶段的机器证据，随阶段收口/与审查文档合并处置（lifecycle §3.4 方法）。个别文件的 docs 内耦合已标注。
+
+| 文件 | 备注 |
+|---|---|
+| architecture-a0-a1-review-evidence.json / architecture-a0-a1-review-runtime.json | |
+| architecture-p5-pdf-check.json | |
+| architecture-r0-r1-evidence.json / r2 / r3a / r3b / r4 | |
+| architecture-u0-u1-evidence.json / u2 | 注意：:45,50,72,77 以 SHA256 索引 html-local 与 typescript-strict 两份 md（风险 2） |
+| architecture-u5b-runtime-overhead.json | |
+| architecture-u6b-math-dom.json / u6c / u6d | |
+| architecture-v2-baseline / v2-comparison / v2-pdf-check / v2-runtime.json | |
+| ci-e2e-stability-2026-10-30.json | |
+| docx-omml-parser-probe-2026-10-26.json | |
+| export-source-h0-baseline.json / h0-h2-review-evidence / h1 / h2a / h2b / h2c1 / h2c2 | |
+| filename-replacement-f1-2026-10-29.json / f2 | |
+| html-local-evidence.json / html-review-evidence / html-review-pdf-check / html-review-ui-check | |
+| image-signature-p0-2026-10-29.json / p0-browser / p1 / p1-browser | |
+| message-surface-2026-11-07-evidence.json / message-waapi-probe-2026-11-12.json | |
+| tauri-migration-e0 / e1 / e2 / m0 / m1 / m2 / m3（2026-10-29/30） | |
+| third-party-boundary-x-2026-10-29.json | |
+| typescript-strict-review-evidence.json | |
+| view-bars-check.png | 证据图片；代码侧无引用 |
+| web-native-delivery-2026-10-27.json | :54 manualChecklist 指向旧 ex-w0-10-27 md |
+| web-native-delivery-code-review-2026-10-29.json | |
+| web-native-pdf-baseline / code-review / code-review-preflight / preflight（2026-10-27） | |
+| web-regression-artifacts / auto / closeout / code-review（2026-10-29） | |
+| web-unified-save-2026-10-29.json | :42 指向 web-unified-save-manual-checklist-2026-10-29.md（保留清单） |
+| web-unified-save-code-review-2026-10-29.json | |
+
+## 硬保护项及其消费者（汇总清单，17 项）
+
+1. contracts/architecture-runtime-budget.json — src/application/tasks/budget.ts:1
+2. contracts/architecture-dual-worker-budget.json — src/application/tasks/dualWorkerPolicy.ts:2
+3. contracts/file-read.json — src-tauri/src/files/mod.rs:35
+4. contracts/paper-sizes.json — src-tauri/src/paper.rs:11（include_str!）
+5. contracts/selection-payload.json — src-tauri/src/files/access.rs:459
+6. contracts/write-back-status.json — src-tauri/src/files/access.rs:497
+7. contracts/export-artifacts.json — scripts/check-export-artifacts.ts:38
+8. contracts/layout-readings.json — src/application/layout/readings.ts:22
+9. contracts/html-capabilities.json — tests/unit/contracts.test.ts:2
+10. contracts/native-failures.json — scripts/check-native-failures.ts:79
+11. contracts/visual-surfaces.json — tests/e2e/visual-surfaces.spec.ts:27
+12. contracts/toolbar-insertions.json — tests/e2e/toolbar-insertions.spec.ts:2
+13. acceptance/architecture-a0-baseline.json — scripts/check-architecture-baseline.ts:14 + architecture-baseline-contract.ts:46
+14. acceptance/architecture-a1-comparison.json — scripts/architecture-baseline-contract.ts:47
+15. acceptance/architecture-a1-evidence.json — scripts/architecture-baseline-contract.ts:48
+16. acceptance/pdf-probe/frozen-sample.html — src-tauri/src/config.rs:103 + tests/fixtures/architecture/pdf-probe-client.ts:151
+17. acceptance/pdf-probe/frozen-sample.meta.json — scripts/pdf-probe-sample.ts:35（生成器写出目标，冻结取证）
+
+二级保护：全部 32 份 contracts JSON 受 scripts/check-contracts.ts:192-201 结构校验；acceptance 三份 a0/a1 受 scripts/architecture-baseline-contract.ts 覆盖保护（lifecycle:118）。
+
+## 风险（按优先级）
+
+1. **ex-w0-2026-10-27.md 回链未修**：8 处外部引用分布在 docs/design（4）、docs/reviews（3）、acceptance JSON（1）+ 同目录 web-unified-save 清单（1）。lifecycle:114 的移除前提是"修复新清单回链及其他引用"——直接删会留下断链与过时执行口径。
+2. **证据 JSON 以 SHA256 索引阶段历史 md**：architecture-u0-u1-evidence.json:45,50 与 architecture-u2-evidence.json:72,77 记录 html-local-2026-10-24.md 和 typescript-strict-2026-10-25.md 的哈希。md 移除会使这些证据文件的完整性校验悬空，需与对应 JSON 同批处置或改记"已移除"。
+3. **pdf-probe/ 的 22 个 jsonl/txt 是"取证保留"而非"机器引用"**：无任何路径级消费者，唯一形态保证是 pdf-probe-check.ts 的 CLI 输入。若有人按"0 引用即垃圾"清理，Windows PDF 能力复核的证据链（含 m9 取消/失败轮）不可再生。
+4. **部分契约 JSON 只有注释级引用**：notify-surface、paginated-pages、source-import 等规则本体在测试代码里，JSON 仅被"出处"注释与 check-contracts 结构校验覆盖；规则漂移（改测试不改契约）无机器防护——清理时不可当作无主文件合并删除。
+5. **frozen-sample.meta.json 双重身份**：既是冻结样本的元数据证据，又是 scripts/pdf-probe-sample.ts:35 的固定写出路径；任何重跑样本生成器的操作都会原地覆盖冻结取证，收口时应改为只读或移出写出路径。

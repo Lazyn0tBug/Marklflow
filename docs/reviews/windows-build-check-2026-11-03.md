@@ -296,7 +296,7 @@ del D:\code\Marklflow\src-tauri\capabilities\default.json
 **这一轮验的是接线 ✓**，不是机制 ✓ —— 机制那一侧 D7-1 已经证过 ✓ ✓。
 要证的是：**同一份真实文档 ✓，两个根各印一次 ✓，并排摆着 ✓** ✓。
 
-规划见[统一导出接入规划](../design/export-outputs-d8-m9-plan-2026-11-05.md) ✓。
+规划见[统一导出接入规划](../design/export-outputs-formula-and-print-plan-2026-10-30.md) ✓。
 
 ### 2.9.1 前置
 

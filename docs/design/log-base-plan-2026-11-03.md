@@ -1,6 +1,6 @@
 # 日志基座设计（L1/L2）
 
-日期：2026-11-03。基线：architecture-refactor / `2754167`。状态：基座已实施；2026-11-11 调用关联、stdout 配置与通道健康收口已接线，自动验证见[实施记录](../reviews/log-closeout-2026-11-11.md)。真实 Windows 验收及平台日志目录、日志获取入口仍待实施/验证。LS1/LS2 保留此前自动验证记录；LS3 已按 tracing-appender 日轮转策略改写，f5dd8a4 基线已由 Luna 完成自动验证，补充清理边界测试由用户授权的 GPT-6.1 Sol 完成验证（99 项 Rust 测试、Clippy 与 pdf-probe 编译通过），见[LS1记录](../reviews/log-ls1-2026-11-11.md)、[LS2记录](../reviews/log-ls2-2026-11-11.md)、[LS3记录](../reviews/log-ls3-2026-11-11.md)；模块整理尚未开始。真实系统验收未完成。
+日期：2026-11-03。基线：architecture-refactor / `2754167`。状态：基座已实施；2026-11-11 调用关联、stdout 配置与通道健康收口已接线，自动验证见[实施记录](../reviews/log-closeout-2026-11-11.md)。真实 Windows 验收及平台日志目录、日志获取入口仍待实施/验证。LS1/LS2 保留此前自动验证记录；LS3 已按 tracing-appender 日轮转策略改写，f5dd8a4 基线已由 Luna 完成自动验证，补充清理边界测试由用户授权的 GPT-6.1 Sol 完成验证（99 项 Rust 测试、Clippy 与 pdf-probe 编译通过），见LS1记录、LS2记录、LS3记录；模块整理尚未开始。真实系统验收未完成。
 
 **2026-11-07 补记** ✓：§5.2.1 的类别词表**扩到页面侧与应用侧共用的一份** ✓ ⇒⇒ 载荷形状不变 ✓ ⇒⇒ 两侧同步由 `scripts/check-message-vocabulary.ts` 兜底 ✓ ⇒⇒ 详见[应用消息方案](app-messaging-plan-2026-11-07.md) §8 的 N5 ✓。
 

@@ -15,7 +15,7 @@
 
 ## 2. 当前裁决：撤回等待Tauri解决Web问题的建议
 
-此前建议“保留Web现状、等Tauri再迁移”已被用户确认的双平台统一导出原则取代。当前轻量方案允许Web以浏览器原生输出交接文档型PDF；系统window.print不能保证默认名，作为明确限制，不再要求Web直接生成PDF字节。按[HTML唯一输出源规划](../design/html-export-source-plan-2026-10-26.md)先共同架构，再Web验证与接入，最后Tauri；本次仍只改文档。
+此前建议“保留Web现状、等Tauri再迁移”已被用户确认的双平台统一导出原则取代。当前轻量方案允许Web以浏览器原生输出交接文档型PDF；系统window.print不能保证默认名，作为明确限制，不再要求Web直接生成PDF字节。按[HTML 能力契约](../contracts/html-capabilities.md)先共同架构，再Web验证与接入，最后Tauri；本次仍只改文档。
 
 PDF输入必须为统一冻结HTML；截图拼页、正文栅格化及任何截图后备全部排除，不仅是不默认。不能从Markdown另建PDF内容模型。无合格路径时记录缺口，不宣称解决或自动降级。以下Tauri接入细节仅为最后阶段候选，不构成已实现能力。
 

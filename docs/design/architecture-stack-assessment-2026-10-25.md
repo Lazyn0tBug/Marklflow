@@ -1,18 +1,18 @@
 # 架构重构技术栈评估
 
-EX实施进度（2026-10-29）：EX-H0已验证并本地提交55fcf1c；EX-H1已完成统一只读HTML产物、同次编译MathML/SVG与资源冻结，审查及验证范围见[EX-H1记录](../reviews/export-source-h1-2026-10-26.md)。EX-H2a—c2已完成HTML格式端口、源保存例外、单次准备及冻结确认，见[EX-H2c2记录](../reviews/export-source-h2c2-2026-10-26.md)；EX-W0已建立基线并修复MathML布局，自动化与用户原生显示确认通过，原生文件/默认名证据待补，见[EX-W0记录](../reviews/web-native-pdf-baseline-2026-10-27.md)；EX-W1工程接入已完成，见[接入记录](../reviews/web-native-delivery-2026-10-27.md)；EX-W0系统证据继续待补；EX-W2工程接入已完成，见[EX-W2记录](../reviews/web-unified-save-2026-10-29.md)；EX-W3可自动验证部分已完成、完整验收待补，见[支持与待验表](web-export-support-2026-10-29.md)；EX-T未实施；历史“仅文档”描述只代表当时编制范围。本轮不推送，不升级MathJax，不替换Paged.js，不引入Chromium/Puppeteer。
+EX实施进度（2026-10-29）：EX-H0已验证并本地提交55fcf1c；EX-H1已完成统一只读HTML产物、同次编译MathML/SVG与资源冻结，审查及验证范围见EX-H1记录。EX-H2a—c2已完成HTML格式端口、源保存例外、单次准备及冻结确认，见EX-H2c2记录；EX-W0已建立基线并修复MathML布局，自动化与用户原生显示确认通过，原生文件/默认名证据待补，见[EX-W0记录](../reviews/web-native-pdf-baseline-2026-10-27.md)；EX-W1工程接入已完成，见[接入记录](../reviews/web-native-delivery-2026-10-27.md)；EX-W0系统证据继续待补；EX-W2工程接入已完成，见[EX-W2记录](../reviews/web-unified-save-2026-10-29.md)；EX-W3可自动验证部分已完成、完整验收待补，见[支持与待验表](web-export-support-2026-10-29.md)；EX-T未实施；历史“仅文档”描述只代表当时编制范围。本轮不推送，不升级MathJax，不替换Paged.js，不引入Chromium/Puppeteer。
 
 轻量PDF路线（当前有效）：不封装Chromium、不采用Puppeteer，保留Paged.js；Web使用浏览器原生输出，Tauri优先验证系统WebView。历史隔离研究中的随包浏览器候选不进入当前实施范围；不要求Web直接生成PDF字节，系统默认文件名限制单列。
 
-当前导出约束补充（2026-10-26，仅文档）：HTML是内容唯一映射及格式转换唯一输出源；排除截图PDF及一切整页/正文区域栅格化后备。后续按架构EX-H、Web EX-W、Tauri EX-T顺序推进，详见[HTML唯一输出源与导出实施规划](html-export-source-plan-2026-10-26.md)。原P/V验证是历史范围证据，不证明新的约束已经实现；本次未改代码、未提交、未推送。
+当前导出约束补充（2026-10-26，仅文档）：HTML是内容唯一映射及格式转换唯一输出源；排除截图PDF及一切整页/正文区域栅格化后备。后续按架构EX-H、Web EX-W、Tauri EX-T顺序推进，详见[HTML 能力契约](../contracts/html-capabilities.md)。原P/V验证是历史范围证据，不证明新的约束已经实现；本次未改代码、未提交、未推送。
 
-OMML进度补充（2026-10-26）：O0重复诊断汇总、折叠详情及一次降级确认已实现验证，见[O0执行记录](../reviews/docx-omml-o0-2026-10-26.md)；O1—O5仍未实施，当前公式仍采用图片路径。PDF命名仅完成[Tauri只读评估](../reviews/tauri-pdf-delivery-assessment-2026-10-26.md)，本轮不改实现。
+OMML进度补充（2026-10-26）：O0重复诊断汇总、折叠详情及一次降级确认已实现验证，见O0执行记录；O1—O5仍未实施，当前公式仍采用图片路径。PDF命名仅完成[Tauri只读评估](../reviews/tauri-pdf-delivery-assessment-2026-10-26.md)，本轮不改实现。
 
 最终审查补充（2026-10-26）：F1资源包源文保真及F2执行器结算守卫已修复；完整范围、需求一致性及验证见[最终审查记录](../reviews/architecture-final-f2-2026-10-26.md)。历史进度以最新补充为准，仍未推送、不升级MathJax、不替换Paged.js。
 
 编号：AR-02；草案版本：6；日期：2026-10-25；状态：评估已审查，A1边界适配已实施；候选替换仍未实施。配套：[架构与任务契约](architecture-refactor-plan-2026-10-25.md)、[实施与验收计划](architecture-implementation-acceptance-2026-10-25.md)。
 
-R5收口补充：技术栈选择不变；MathJax 3.2.2、Paged.js 0.4.3未升级或替换。当前模块边界及生产回归见[R5审查记录](../reviews/architecture-r5-review-2026-10-25.md)。真实双Worker、Tab与缓存现已在U6e接入生产，见[U6e执行记录](../reviews/architecture-u6e-implementation-2026-10-26.md)；U6f三视图适配已完成，见[U6f执行记录](../reviews/architecture-u6f-implementation-2026-10-26.md)；P1导入/源保存已接入，见[P1执行记录](../reviews/architecture-p1-implementation-2026-10-26.md)；P2—P5已完成冻结资产、MD资源包、HTML、DOCX及独立A4 PDF导出接入；V1综合审查与V2验证收口见[V1记录](../reviews/architecture-v1-implementation-2026-10-26.md)及[V2记录](../reviews/architecture-v2-implementation-2026-10-26.md)。本轮Web架构路线收口，不等同于1.0产品全部就绪，候选替换及T/C阶段仍后续。
+R5收口补充：技术栈选择不变；MathJax 3.2.2、Paged.js 0.4.3未升级或替换。当前模块边界及生产回归见[R5审查记录](../reviews/architecture-r5-review-2026-10-25.md)。真实双Worker、Tab与缓存现已在U6e接入生产，见[U6e执行记录](../reviews/architecture-u6e-implementation-2026-10-26.md)；U6f三视图适配已完成，见[U6f执行记录](../reviews/architecture-u6f-implementation-2026-10-26.md)；P1导入/源保存已接入，见P1执行记录；P2—P5已完成冻结资产、MD资源包、HTML、DOCX及独立A4 PDF导出接入；V1综合审查与V2验证收口见[V1记录](../reviews/architecture-v1-implementation-2026-10-26.md)及[V2记录](../reviews/architecture-v2-implementation-2026-10-26.md)。本轮Web架构路线收口，不等同于1.0产品全部就绪，候选替换及T/C阶段仍后续。
 
 ## 1. 评估原则与证据口径
 

@@ -1,6 +1,6 @@
 # 预览的放置：一次像素快照与它后来的失效（2026-12-06）
 
-配套：[滚动同步重建计划](scroll-sync-rebuild-plan-2026-12-05.md)、[总体设计 §4.3](Markdown编辑器总体设计方案_V0.2.11.md)、[文档状态与每份文档的界面状态](workbench-document-state-2026-12-05.md)、[分析与验证规范](../development/analysis-and-verification.md)。
+配套：[总体设计 §4.3](Markdown编辑器总体设计方案_V0.2.11.md)、[文档状态与每份文档的界面状态](workbench-document-state-2026-12-05.md)、[分析与验证规范](../development/analysis-and-verification.md)。
 
 这一份记一次间歇失败的排查：**问题、思路、失败的方式**。
 

@@ -933,7 +933,7 @@ HRESULT 无错 ✓ 而成功标志为 false ✓，且**目标的父目录不存�
 
 ## D7 开始：差异冻结（D7-0，2026-11-04）
 
-D7（= 迁移计划 M8 ✓）的验收依据先冻结成清单 ✓：[导出路径差异冻结](/Users/gpdi/code/ai/Marklflow/docs/design/export-outputs-d7-freeze-2026-11-04.md) ✓。
+D7（= 迁移计划 M8 ✓）的验收依据先冻结成清单 ✓：[导出路径差异冻结](../design/export-outputs-formula-and-print-plan-2026-10-30.md) ✓。
 
 清单要点 ✓：
 

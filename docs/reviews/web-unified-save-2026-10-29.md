@@ -1,6 +1,6 @@
 # EX-W2 Web统一保存实施与审查（2026-10-29）
 
-计划见[小步实施计划](../design/web-unified-save-implementation-plan-2026-10-29.md)。EX-W0系统证据仍待补，未推送。
+计划见[支持与待验表](../design/web-export-support-2026-10-29.md)。EX-W0系统证据仍待补，未推送。
 
 ## W2a：统一命名
 

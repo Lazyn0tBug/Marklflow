@@ -1,12 +1,12 @@
 # 架构重构分步实施与验收计划
 
-EX实施进度（2026-10-29）：EX-H0已验证并本地提交55fcf1c；EX-H1已完成统一只读HTML产物、同次编译MathML/SVG与资源冻结，审查及验证范围见[EX-H1记录](../reviews/export-source-h1-2026-10-26.md)。EX-H2a—c2已完成HTML格式端口、源保存例外、单次准备及冻结确认，见[EX-H2c2记录](../reviews/export-source-h2c2-2026-10-26.md)；EX-W0已建立基线并修复MathML布局，自动化与用户原生显示确认通过，原生文件/默认名证据待补，见[EX-W0记录](../reviews/web-native-pdf-baseline-2026-10-27.md)；EX-W1工程接入已完成，见[接入记录](../reviews/web-native-delivery-2026-10-27.md)；EX-W0系统证据继续待补；EX-W2工程接入已完成，见[EX-W2记录](../reviews/web-unified-save-2026-10-29.md)；EX-W3可自动验证部分已完成、完整验收待补，见[支持与待验表](web-export-support-2026-10-29.md)；EX-T未实施；历史“仅文档”描述只代表当时编制范围。本轮不推送，不升级MathJax，不替换Paged.js，不引入Chromium/Puppeteer。
+EX实施进度（2026-10-29）：EX-H0已验证并本地提交55fcf1c；EX-H1已完成统一只读HTML产物、同次编译MathML/SVG与资源冻结，审查及验证范围见EX-H1记录。EX-H2a—c2已完成HTML格式端口、源保存例外、单次准备及冻结确认，见EX-H2c2记录；EX-W0已建立基线并修复MathML布局，自动化与用户原生显示确认通过，原生文件/默认名证据待补，见[EX-W0记录](../reviews/web-native-pdf-baseline-2026-10-27.md)；EX-W1工程接入已完成，见[接入记录](../reviews/web-native-delivery-2026-10-27.md)；EX-W0系统证据继续待补；EX-W2工程接入已完成，见[EX-W2记录](../reviews/web-unified-save-2026-10-29.md)；EX-W3可自动验证部分已完成、完整验收待补，见[支持与待验表](web-export-support-2026-10-29.md)；EX-T未实施；历史“仅文档”描述只代表当时编制范围。本轮不推送，不升级MathJax，不替换Paged.js，不引入Chromium/Puppeteer。
 
 轻量PDF路线（当前有效）：不封装Chromium、不采用Puppeteer，保留Paged.js；Web使用浏览器原生输出，Tauri优先验证系统WebView。历史隔离研究中的随包浏览器候选不进入当前实施范围；不要求Web直接生成PDF字节，系统默认文件名限制单列。
 
-当前导出约束补充（2026-10-26，仅文档）：HTML是内容唯一映射及格式转换唯一输出源；排除截图PDF及一切整页/正文区域栅格化后备。后续按架构EX-H、Web EX-W、Tauri EX-T顺序推进，详见[HTML唯一输出源与导出实施规划](html-export-source-plan-2026-10-26.md)。原P/V验证是历史范围证据，不证明新的约束已经实现；本次未改代码、未提交、未推送。
+当前导出约束补充（2026-10-26，仅文档）：HTML是内容唯一映射及格式转换唯一输出源；排除截图PDF及一切整页/正文区域栅格化后备。后续按架构EX-H、Web EX-W、Tauri EX-T顺序推进，详见[HTML 能力契约](../contracts/html-capabilities.md)。原P/V验证是历史范围证据，不证明新的约束已经实现；本次未改代码、未提交、未推送。
 
-OMML进度补充（2026-10-26）：O0重复诊断汇总、折叠详情及一次降级确认已实现验证，见[O0执行记录](../reviews/docx-omml-o0-2026-10-26.md)；O1—O5仍未实施，当前公式仍采用图片路径。PDF命名仅完成[Tauri只读评估](../reviews/tauri-pdf-delivery-assessment-2026-10-26.md)，本轮不改实现。
+OMML进度补充（2026-10-26）：O0重复诊断汇总、折叠详情及一次降级确认已实现验证，见O0执行记录；O1—O5仍未实施，当前公式仍采用图片路径。PDF命名仅完成[Tauri只读评估](../reviews/tauri-pdf-delivery-assessment-2026-10-26.md)，本轮不改实现。
 
 最终审查补充（2026-10-26）：F1资源包源文保真及F2执行器结算守卫已修复；完整范围、需求一致性及验证见[最终审查记录](../reviews/architecture-final-f2-2026-10-26.md)。历史进度以最新补充为准，仍未推送、不升级MathJax、不替换Paged.js。
 
@@ -14,17 +14,17 @@ OMML进度补充（2026-10-26）：O0重复诊断汇总、折叠详情及一次�
 
 本步实施补充（2026-10-26）：V1已审查验证，见[V1执行记录](../reviews/architecture-v1-implementation-2026-10-26.md)。历史进度条目以最新补充为准。
 
-本步实施补充（2026-10-26）：P5已审查验证，见[P5执行记录](../reviews/architecture-p5-implementation-2026-10-26.md)。历史进度条目以最新补充为准。
+本步实施补充（2026-10-26）：P5已审查验证，见P5执行记录。历史进度条目以最新补充为准。
 
-本步实施补充（2026-10-26）：P4已审查验证，见[P4执行记录](../reviews/architecture-p4-implementation-2026-10-26.md)。历史进度条目以最新补充为准。
+本步实施补充（2026-10-26）：P4已审查验证，见P4执行记录。历史进度条目以最新补充为准。
 
-本步实施补充（2026-10-26）：P3已审查验证，见[P3执行记录](../reviews/architecture-p3-implementation-2026-10-26.md)。历史进度条目以最新补充为准。
+本步实施补充（2026-10-26）：P3已审查验证，见P3执行记录。历史进度条目以最新补充为准。
 
-本步实施补充（2026-10-26）：P2已审查验证，见[P2执行记录](../reviews/architecture-p2-implementation-2026-10-26.md)。历史进度条目以最新补充为准。
+本步实施补充（2026-10-26）：P2已审查验证，见P2执行记录。历史进度条目以最新补充为准。
 
 导出语义补充（2026-10-26，仅设计更新）：各格式统一导出入口，不增加PDF专属打印预览；A4视图不是导出前置条件。P5/E10/E12及第6节验收口径已同步，本轮未实施代码或更换PDF生成路径。
 
-最新实施补充（2026-10-26）：R0、R1组件已审查验证（2243c5f、95183fb）；R2已审查验证，记录随本次提交归档；详见[执行记录](../reviews/architecture-r0-r1-implementation-2026-10-25.md)。R2见[R2执行记录](../reviews/architecture-r2-implementation-2026-10-25.md)，R3a已审查验证，见[R3a执行记录](../reviews/architecture-r3a-implementation-2026-10-25.md)；R3b已审查验证，见[R3b执行记录](../reviews/architecture-r3b-implementation-2026-10-25.md)；R4已审查验证，见[R4执行记录](../reviews/architecture-r4-implementation-2026-10-25.md)；R5已完成审查与回归收口，见[R5审查记录](../reviews/architecture-r5-review-2026-10-25.md)；U3a会话组件已审查验证，见[U3a执行记录](../reviews/architecture-u3a-implementation-2026-10-25.md)；U3b统一切换组件已审查验证，见[U3b执行记录](../reviews/architecture-u3b-implementation-2026-10-25.md)；U4a内存缓存组件已审查验证，见[U4a执行记录](../reviews/architecture-u4a-implementation-2026-10-25.md)；U4b完成提交组件已审查验证，见[U4b执行记录](../reviews/architecture-u4b-implementation-2026-10-25.md)；U5a单计算Worker纵向组件已审查验证，见[U5a执行记录](../reviews/architecture-u5a-implementation-2026-10-25.md)；U5b真实双角色宿主已在独立夹具审查验证，见[U5b执行记录](../reviews/architecture-u5b-implementation-2026-10-25.md)；U6a共享DOM串行入口及可选准备阶段已在独立夹具审查验证，见[U6a执行记录](../reviews/architecture-u6a-implementation-2026-10-25.md)；U6b公式入口已切换到共享DOM并审查验证，见[U6b执行记录](../reviews/architecture-u6b-implementation-2026-10-25.md)；U6c图表入口已切换到共享DOM并审查验证，见[U6c执行记录](../reviews/architecture-u6c-implementation-2026-10-26.md)；U6d分页入口已切换到共享DOM并审查验证，见[U6d执行记录](../reviews/architecture-u6d-implementation-2026-10-26.md)；U6e已接入编辑器下方真实Tab栏、会话/统一切换、唯一内存缓存及生产前后台流水线并完成审查验证，见[U6e执行记录](../reviews/architecture-u6e-implementation-2026-10-26.md)；U6f已完成新产物的源码区间同步、大纲定位/高亮、视图恢复及布局设置回归，见[U6f执行记录](../reviews/architecture-u6f-implementation-2026-10-26.md)；P1已完成文件读取/导入busy、格式校验及来源修订保存接入，见[P1执行记录](../reviews/architecture-p1-implementation-2026-10-26.md)；P2及后续尚未实施。以下阶段表描述目标范围；早先“未实施”的状态以本补充为准，不改变草案6路线。
+最新实施补充（2026-10-26）：R0、R1组件已审查验证（2243c5f、95183fb）；R2已审查验证，记录随本次提交归档；详见执行记录。R2见R2执行记录，R3a已审查验证，见[R3a执行记录](../reviews/architecture-r3a-implementation-2026-10-25.md)；R3b已审查验证，见[R3b执行记录](../reviews/architecture-r3b-implementation-2026-10-25.md)；R4已审查验证，见R4执行记录；R5已完成审查与回归收口，见[R5审查记录](../reviews/architecture-r5-review-2026-10-25.md)；U3a会话组件已审查验证，见U3a执行记录；U3b统一切换组件已审查验证，见U3b执行记录；U4a内存缓存组件已审查验证，见U4a执行记录；U4b完成提交组件已审查验证，见U4b执行记录；U5a单计算Worker纵向组件已审查验证，见[U5a执行记录](../reviews/architecture-u5a-implementation-2026-10-25.md)；U5b真实双角色宿主已在独立夹具审查验证，见U5b执行记录；U6a共享DOM串行入口及可选准备阶段已在独立夹具审查验证，见[U6a执行记录](../reviews/architecture-u6a-implementation-2026-10-25.md)；U6b公式入口已切换到共享DOM并审查验证，见[U6b执行记录](../reviews/architecture-u6b-implementation-2026-10-25.md)；U6c图表入口已切换到共享DOM并审查验证，见U6c执行记录；U6d分页入口已切换到共享DOM并审查验证，见U6d执行记录；U6e已接入编辑器下方真实Tab栏、会话/统一切换、唯一内存缓存及生产前后台流水线并完成审查验证，见[U6e执行记录](../reviews/architecture-u6e-implementation-2026-10-26.md)；U6f已完成新产物的源码区间同步、大纲定位/高亮、视图恢复及布局设置回归，见[U6f执行记录](../reviews/architecture-u6f-implementation-2026-10-26.md)；P1已完成文件读取/导入busy、格式校验及来源修订保存接入，见P1执行记录；P2及后续尚未实施。以下阶段表描述目标范围；早先“未实施”的状态以本补充为准，不改变草案6路线。
 
 草案6规划时记录（历史状态，当前实施进度以上方补充为准）：编号：AR-03；草案版本：6；日期：2026-10-25；状态：architecture-refactor本轮仅修订方案，不实施/提交；A0冻结见[执行记录](../reviews/architecture-a0-baseline-2026-10-25.md)，A1已完成，见[A1执行记录](../reviews/architecture-a1-implementation-2026-10-25.md)；旧模型A2已实施，前后台统一逻辑已完成U0—U2组件，U3及后续尚未实施，见[差异及小步计划](../reviews/architecture-a2-dual-worker-adjustment-2026-10-25.md)；A3及后续未启动。当前完整路线已规划：先R0—R5收缩，再按依赖实施U3—U6及A5/A7；所有未实施步骤均待授权，本轮仅改文档。入口：[架构与任务契约](architecture-refactor-plan-2026-10-25.md)；配套：[技术栈评估](architecture-stack-assessment-2026-10-25.md)。
 
@@ -210,7 +210,7 @@ C阶段不等同于源文档存储迁移，也不依赖必须先实现Tauri。�
 
 2026-10-26用户要求开始规划OMML。唯一详细路线及验收见[OMML方案第5节](docx-omml-implementation-plan-2026-10-26.md#5-小步实施与验收)：O0诊断汇总 → O1统一HTML内MathML→OMML适配PoC → O2基础结构 → O3常用复杂结构/上下文 → O4统一导出接入 → O5回归与Word/WPS验收。每步审查验证后一次本地提交，后续实施需独立启动；不延伸已完成的R/U/P/V重构路线，也不把新功能放进0.9→1.0仅审查过程。
 
-当前警告指既有公式图片降级；原生OMML尚未生产接入。现有冻结快照、单busy和Web交付边界不变。PDF名称传递改进与系统驱动自动填名分别记录，见[PDF名称说明](../reviews/pdf-export-filename-2026-10-26.md)，不能以文档title测试通过宣称Windows系统保存框已修复。
+当前警告指既有公式图片降级；原生OMML尚未生产接入。现有冻结快照、单busy和Web交付边界不变。PDF名称传递改进与系统驱动自动填名分别记录，见PDF名称说明，不能以文档title测试通过宣称Windows系统保存框已修复。
 
 ## 8. 回滚与收口
 
@@ -291,7 +291,7 @@ U2独立队列/受控执行协调已实现并本地验证，见[执行记录](..
 
 ## 12. 导出约束修正后的路线（EX-H/EX-W1—W2及EX-W3自动部分已实施，EX-W0系统证据待补，后续待实施）
 
-历史R/U/P/V提交及证据保留，不重新实施或改写为新的验收成功。新专项唯一小步清单在[导出专项规划第5节](html-export-source-plan-2026-10-26.md#5-分步实施与验收)，顺序为EX-H0→EX-H1→EX-H2→EX-W0→EX-W1→EX-W2→EX-W3→EX-T0→EX-T1→EX-T2a→EX-T2b。EX-H为共同架构；EX-W为Web；EX-T为Tauri。EX-H0—EX-H2已按授权分步实施、验证及本地提交，完整审查见[记录](../reviews/export-source-h0-h2-review-2026-10-26.md)；EX-W1已按用户条件授权完成工程接入，EX-W0系统证据仍待补；EX-W2已按2026-10-29授权完成统一命名与Web保存，见[EX-W2记录](../reviews/web-unified-save-2026-10-29.md)；EX-W3自动回归与产物核验已完成、完整验收待补；EX-T仍仅规划，后续获准时独立审查验证及本地提交。不推送。
+历史R/U/P/V提交及证据保留，不重新实施或改写为新的验收成功。新专项唯一小步清单在导出专项规划第5节（原文已归档移除），顺序为EX-H0→EX-H1→EX-H2→EX-W0→EX-W1→EX-W2→EX-W3→EX-T0→EX-T1→EX-T2a→EX-T2b。EX-H为共同架构；EX-W为Web；EX-T为Tauri。EX-H0—EX-H2已按授权分步实施、验证及本地提交，完整审查见[记录](../reviews/export-source-h0-h2-review-2026-10-26.md)；EX-W1已按用户条件授权完成工程接入，EX-W0系统证据仍待补；EX-W2已按2026-10-29授权完成统一命名与Web保存，见[EX-W2记录](../reviews/web-unified-save-2026-10-29.md)；EX-W3自动回归与产物核验已完成、完整验收待补；EX-T仍仅规划，后续获准时独立审查验证及本地提交。不推送。
 
 新增E13：所有内容转换器仅接统一HTML产物（源文件保存分支除外）；构造输入HTML与原Markdown不一致的隔离夹具，证明输出跟随HTML；静态依赖门禁拒绝格式适配器导入Markdown/LaTeX解释器。MD原样保存及可编辑HTML源附件只能由源保存分支读取，不参与内容重建。
 
@@ -301,10 +301,10 @@ U2独立队列/受控执行协调已实现并本地验证，见[执行记录](..
 
 新增E16：Tauri复用同HTML输入和Paged.js，优先验证系统WebView原生PDF；不封装Chromium、不采用Puppeteer；Windows/macOS分别生成和打开真实文件，覆盖建议名、取消、写入失败、临时清理与内容完整性。不以原生Ok/保存框路径替代文件证据。T步骤不阻塞前置Web交付，也不能跳过Web门槛。
 
-既有E10/E12继续有效并追加E13—E16；不要求实体打印或应用PDF专属预览。若EX-W0发现真实内容/分页缺陷则记录并回修，不以截图或Markdown旁路放宽。2026-10-27按用户授权：仅原生文件/默认名证据待补、代码与自动验证通过且无已知内容缺陷时，可条件推进EX-W1工程；EX-W0仍验证中，EX-W3完整交付/发布前必须补齐宣称支持路径的系统证据。具体问题与手动步骤见[验收清单](../acceptance/ex-w0-native-manual-checklist-2026-10-27.md)，步骤见[EX-W1计划](web-native-delivery-implementation-plan-2026-10-27.md)。
+既有E10/E12继续有效并追加E13—E16；不要求实体打印或应用PDF专属预览。若EX-W0发现真实内容/分页缺陷则记录并回修，不以截图或Markdown旁路放宽。2026-10-27按用户授权：仅原生文件/默认名证据待补、代码与自动验证通过且无已知内容缺陷时，可条件推进EX-W1工程；EX-W0仍验证中，EX-W3完整交付/发布前必须补齐宣称支持路径的系统证据。具体问题与手动步骤见[验收清单](../acceptance/ex-w0-native-manual-checklist-2026-11-01.md)，步骤见[EX-W1计划](web-export-support-2026-10-29.md)。
 
 轻量路线补充：EX-W0/EX-W1验证与接入的是现有浏览器原生输出，并非客户端PDF字节生成库。Web系统保存框自带预览允许存在，不新增应用专属预览；Windows默认名限制如实保留。系统WebView测试不通过时讨论能力范围，不自动引入重型浏览器。T阶段分OS验证引擎差异及运行时发布条件；历史Chromium自动化测试不表示应用将打包Chromium。
 
-审查后的归属补充：EX-H1保留HTML语义及数学节点对应关系；EX-H2负责冻结HTML诊断与一次降级确认；EX-W1验证busy、共享DOM释放与交付宿主存续；EX-T1为系统WebView独立PoC，EX-T2a才生产接入，EX-T2b才发布验收。只对实测通过的OS宣称可用，其他OS保持未验/不支持，不自动引入重型后备。审查记录见[文档审查](../reviews/html-export-architecture-doc-review-2026-10-26.md)。
+审查后的归属补充：EX-H1保留HTML语义及数学节点对应关系；EX-H2负责冻结HTML诊断与一次降级确认；EX-W1验证busy、共享DOM释放与交付宿主存续；EX-T1为系统WebView独立PoC，EX-T2a才生产接入，EX-T2b才发布验收。只对实测通过的OS宣称可用，其他OS保持未验/不支持，不自动引入重型后备。审查记录见文档审查。
 
 EX-W3收口补充（2026-10-29）：可自动验证部分完成；完整验收/发布仍待系统证据和人工验收，支持范围见[本轮支持表](web-export-support-2026-10-29.md)。EX-T依赖完整EX-W3通过，本轮不推进。

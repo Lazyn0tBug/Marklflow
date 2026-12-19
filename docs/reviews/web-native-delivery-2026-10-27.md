@@ -1,6 +1,6 @@
 # EX-W1 Web原生交付接入记录
 
-工程启动依据见[具体问题与手动验收](../acceptance/ex-w0-native-manual-checklist-2026-10-27.md)、[实施计划](../design/web-native-delivery-implementation-plan-2026-10-27.md)。用户授权缺证据不影响时先推进；EX-W0完整系统验收未改为通过，不推送。
+工程启动依据见[具体问题与手动验收](../acceptance/ex-w0-native-manual-checklist-2026-11-01.md)、[支持与待验表](../design/web-export-support-2026-10-29.md)。用户授权缺证据不影响时先推进；EX-W0完整系统验收未改为通过，不推送。
 
 ## W1a：Web平台边界
 
@@ -20,7 +20,7 @@ ExportPorts.print收口为deliverPdf(html):Promise<void>，平台细节留在Web
 
 ## 状态与后续边界
 
-EX-W1工程接入完成。EX-W0系统保存证据仍待补；不能将本轮自动化交接/测试PDF视为实际系统保存，也不能宣称Windows设备默认名已修复。具体问题、保存矩阵、取消步骤与记录格式已单独保存到[手动清单](../acceptance/ex-w0-native-manual-checklist-2026-10-27.md)。本次按用户授权分离工程启动与系统验收/发布门槛，不改写历史未验结果。
+EX-W1工程接入完成。EX-W0系统保存证据仍待补；不能将本轮自动化交接/测试PDF视为实际系统保存，也不能宣称Windows设备默认名已修复。具体问题、保存矩阵、取消步骤与记录格式已单独保存到[手动清单](../acceptance/ex-w0-native-manual-checklist-2026-11-01.md)。本次按用户授权分离工程启动与系统验收/发布门槛，不改写历史未验结果。
 
 Web组合根是当前实现；未来Tauri须在EX-T绑定自身原生交付，审查保存/取消回执及反馈文案，不照搬浏览器打印或当前Web交接文案。本轮不实施原生桥接，也不构造通用平台保存协议。EX-W2命名/保存选择器、EX-W3发布验收及EX-T均未启动；MathJax3.2.2/Paged.js0.4.3不变，不推送、不引入Chromium/Puppeteer/PDF字节库或截图方案。
 

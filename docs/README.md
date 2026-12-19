@@ -70,7 +70,7 @@
 | 测量，不复刻                 | [测量，不复刻：排版结果交给浏览器，JS 只读](design/measure-not-replicate-2026-12-07.md)（来历：那 6 像素 ✓、原则与"复刻规则的写法"清单 ✓、核对结果：要改的 7 处 ✓、要评估的 3 处 ✓、已经符合的 ✓、步骤 M1–M3 插在瘦身计划 U7 之前 ✓、M1 实施记录与那次回归的修法 ✓、M2 实施记录与四条偏差 ✓）                                                                                                                                                                                                                                                                                                                                                                                       |
 | 用例的分解与定位             | [用例的分解与定位（设计思路，2026-12-13）](design/flow-decomposition-and-localization-2026-12-13.md)（绿不等于对的两处证据 ✓、流程与层的模型 ✓、七条关键决定连否掉的选项 ✓、契约一处化 ✓、失败归属到层 ✓、`INV-TEST-n` ✓、实施单元 U1–U7 ✓）                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 测量层                       | [测量层：版面读数归一处，M3 与 U7 建在这一层上](design/layout-layer-2026-12-07.md)（来历 ✓、用词：版面读数（避开位置同步的"事实"）✓、读数是订阅、本层不存：`INV-WB-9/10` ✓、读数清单六条（含义是谁的 / 量法有无标准 / 实现可用否三问）✓、业界与标准可借鉴 ✓、端口形状：按领域分组的函数、`viewSync` 类型唯一出处 ✓、归拢次序 L1–L4 与可机械判定的门禁 ✓、M3 逐条读数的候选与证据 ✓、U7 接测量层端口 ✓）                                                                                                                                                                                                                                                                             |
-| 滚动同步                     | [总体设计 §4.3 视图同步](design/Markdown编辑器总体设计方案_V0.2.11.md#43-视图同步三栏联动)（单一操作与顶层门限 ✓、编辑器视口是位置的记录 ✓、有限的视口变化来源 ✓、两个触发与两个 ready ✓、块起始源行的共享坐标 ✓、内容同步基线 ✓、`INV-SYNC-n` 验收清单 ✓）、[滚动同步重建计划](design/scroll-sync-rebuild-plan-2026-12-05.md)（实施单元、逐提交去留、判别表 ✓）；**代码里的位置** ⇒⇒ 唯一事实 `src/application/sync/viewSync.ts` ✓、输入门限 `src/application/input/inputGate.ts` ✓、准入判据 `src/application/sync/admission.ts`（一条表达式 + 真值表 ✓）、旧机制门禁 `scripts/check-sync-model.ts` ✓；[上一份落地计划](design/scroll-sync-model-2026-12-03.md)已被取代，仅作历史 |
+| 滚动同步                     | [总体设计 §4.3 视图同步](design/Markdown编辑器总体设计方案_V0.2.11.md#43-视图同步三栏联动)（单一操作与顶层门限 ✓、编辑器视口是位置的记录 ✓、有限的视口变化来源 ✓、两个触发与两个 ready ✓、块起始源行的共享坐标 ✓、内容同步基线 ✓、`INV-SYNC-n` 验收清单 ✓）；**代码里的位置** ⇒⇒ 唯一事实 `src/application/sync/viewSync.ts` ✓、输入门限 `src/application/input/inputGate.ts` ✓、准入判据 `src/application/sync/admission.ts`（一条表达式 + 真值表 ✓）、旧机制门禁 `scripts/check-sync-model.ts` ✓ |
 
 `docs/contracts/` 的预算、文件读取和能力 JSON 被应用或检查读取；`docs/acceptance/` 也含被冻结的比较输入。它们不是普通说明副本，禁止随文档整理直接移动或删除。具体调用方见指南。
 
@@ -97,7 +97,7 @@
 
 | 范围                     | 入口                                                                                                                                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 桌面迁移与剩余阶段       | [Tauri迁移路线](design/tauri-migration-plan-2026-10-29.md)、[输出D7冻结](design/export-outputs-d7-freeze-2026-11-04.md)、[D8/M9接入](design/export-outputs-d8-m9-plan-2026-11-05.md) |
+| 桌面迁移与剩余阶段       | [Tauri迁移路线](design/tauri-migration-plan-2026-10-29.md) |
 | 平台能力探针计划         | [PDF探针方案](design/pdf-probe-implementation-plan-2026-11-02.md)                                                                                                                    |
 | Rust整理                 | [模块整理方案](design/rust-module-organization-plan-2026-11-11.md)，是否实施以实际阶段记录为准                                                                                       |
 | 预览优化与解析器条件对照 | [预览优化](design/preview-rerender-plan-2026-11-06.md)、[markdown-it对照](design/markdown-renderer-comparison-plan.md)；两者是可合并的未来计划，不代表选型已变                       |
@@ -106,7 +106,7 @@
 ## 历史基线与过程记录
 
 - [总体设计V0.2.11](design/Markdown编辑器总体设计方案_V0.2.11.md)、[0.1–0.9版本规划](design/产品版本规划_0.1至0.9与1.0验证_V0.2.10.md)是早期需求/规划；选型与“尚未实现”描述不能覆盖后来变更。上一版 [V0.2.10](design/Markdown编辑器总体设计方案_V0.2.10.md) 保留原文；**同步滚动的口径以 V0.2.11 §4.3 为准**，其余部分仍以 V0.2.11 为准。
-- [第16章摘录](design/html-compatibility-baseline.md)、[HTML执行计划](design/html-compatibility-plan.md)、[实施状态](design/html-implementation-status.md)、[HTML审查](reviews/html-review-2026-10-24.md)属于历史改造依据。
+- [HTML 能力契约](contracts/html-capabilities.md)（原第16章摘录、HTML执行计划、实施状态三件已归档移除）与[HTML审查](reviews/html-review-2026-10-24.md)属于历史改造依据。
 - 架构A/R/U/P/V、输出EX-H/EX-W、迁移M/E、边界F/P/C/X、日志LS等逐步报告见现有 `reviews/` 与 `acceptance/`；不再逐份列作新人必读。如何分组收口与哪些不能删，见[具体分类及处理时机](development/documentation-lifecycle.md)。
 
 目标是把有效规则留在拥有它的正文，把过程交给必要摘要和可追溯历史；本轮仅更新导航与指南，未移动、删除、合并任何现有正文或证据，废弃原型及其他未跟踪试验不纳入本次入库范围。
