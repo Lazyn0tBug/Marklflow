@@ -602,6 +602,41 @@ R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索�
 - **reviews/ 目录只剩本报告**（T4 收尾自撤）；引用面 15 处改指（README 四行、ci.md、window-chrome、plan-template、a-v、stage-record、third-party-boundary、本报告内部路径五处）。
 - 死链复扫：真死链 0（余 8 处既有误报/历史路径类）。
 
+## 十、R6 系列：全库收敛计划（2026-12-20 制定，经用户两次修正）
+
+用户目标：交付态文档大幅减少——设计合并为 2-3 份、review 只留未结问题（R5 已做）、开发类留必要纪律、完成的测试清单删除。**方法次序（用户修正）：先删除无效/过时/冗余内容（覆盖所有目录）， survivors 变小后再提取有效内容合并成册**——不先提取。
+
+### 删除轮一（R6a）：design 整档删除（无效/过时/已完成，判据来自前五轮复核）
+
+候选：web-export-support（历史范围支持表，未结项已在未决清单）、docx-omml（O1/O2 已实施、O3 降级、O4/O5 未决已在架构 §8 与 word-wps 清单）、third-party-boundary-replacement-plan（F/P/C/X 全部收口）、app-layer-slimming 设计思路（§8 自记"做完了"）、document-info-layer（被工作台模型/文档状态取代，待核）、preview-placement-race（排查记录，待核）、measure-not-replicate（原则已入设计原则/测量层，待核重复度）、window-chrome（2026-12-17 新档，状态待核）。
+
+### 删除轮二（R6b）：大档就地修剪（冗余节段删除，规则保留原地）
+
+local-document-support（288KB：实施流水/重复决策删除，规则与 §17 状态保留）、export-outputs（历史区删除）、log-base（LS 步骤与机器状态历史）、tauri-migration-plan（阶段流水）、outline-collapse / workbench-ui-design（已收口步骤节）；development 收敛 9→3（两份方法论保留、ci.md 吸收故障档案、其余并入或删）。
+
+### 删除轮三（R6c）：残余清点
+
+acceptance（完成清单——当前五份全未执行、无可删）、contracts 判别、根文档、引用面总清账。
+
+### 合并轮（R7，删除轮完成后）
+
+存活有效内容提取合并为 2-3 份设计文档（架构说明含不变量总索引；分册方案届时按 survivors 实况定）；cm6-vim 保留至迁移收口。R8：T4 审计自撤。
+
+### 契约 JSON 终态（2026-12-20 用户决定，批次 C 口径的收尾）
+
+批次 C 曾定"设计类契约内容迁入设计文档、JSON 留骨架"；用户终态指示：**有效的设计类契约内容归入设计册后，JSON 文档删除**。执行约束——三类 JSON 的机器消费面必须同步改造，否则门禁/测试红：
+
+- **C 类 22 份**（design/contracts/ 骨架）：`check-contracts` 双目录扫描消费其 `requirements[].id`——删 JSON 须把该门改为读设计册的不变量表（或内联进校验器），并保持 `check:gate-parity` 绿。
+- **B 类 4 份**（export-artifacts、m0-baseline 等）：validator 直接读文件——删前先改校验器（期望值内联）或保留为机器输入并在清单标注"机器输入非设计文档"。
+- **A 类 parity 对账**（paper-sizes、layout-readings 等）：测试两侧深相等消费——删 JSON 时把期望值内联进测试体。
+- 受保护 3 份冻结证据与 pdf-probe 取证 meta（`scripts/pdf-probe-check.ts` 消费）**不动**。
+
+归属：此改造随 R7 合并轮同批做（改门禁 + 改测试 + 删 JSON + gate-parity 验证），不单独开轮。
+
+### 删除轮一执行记录（2026-12-20，R6a）
+
+七份整档删除（97 KB，判据见上节，逐份核实）：web-export-support（历史范围支持表，未结项已在未决清单）、docx-omml（O1/O2 已实施、余项在架构 §8 与 word-wps 清单）、third-party-boundary-replacement-plan（F/P/C/X 全收口）、app-layer-slimming 设计思路（§8 自记完成）、document-info-layer（三期计划已由 U15 执行，被工作台模型/文档状态取代）、preview-placement-race（细则已随 §4.3.9 迁工作台模型 §16.10，余为排查叙事）、measure-not-replicate（原则本体在设计原则 §1.11 与测量层）。window-chrome（2026-12-17 现行）核实后**保留**。入链中和 20 处；死链复扫真死链 0（余 6 处既有误报类）。md 总量 88→76。
+
 ### 执行记录（2026-12-20）
 
 范围经批准：A+D+B 本轮，C/E 排 R4。已执行：
