@@ -101,13 +101,13 @@
 
 ## 在途与未来方案
 
-| 范围                     | 入口                                                                                                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 桌面迁移与剩余阶段       | [Tauri迁移路线](design/tauri-migration-plan-2026-10-29.md)                                                                                                     |
-| 平台能力探针计划         | [PDF探针方案](design/pdf-probe-implementation-plan-2026-11-02.md)                                                                                              |
-| Rust整理                 | [模块整理方案](design/rust-module-organization-plan-2026-11-11.md)，是否实施以实际阶段记录为准                                                                 |
-| 预览优化与解析器条件对照 | [预览优化](design/preview-rerender-plan-2026-11-06.md)、[markdown-it对照](design/markdown-renderer-comparison-plan.md)；两者是可合并的未来计划，不代表选型已变 |
-| 编辑器候选               | [CM6+Vim可行性](design/cm6-vim-feasibility-and-cost-2026-11-01.md)：2026-12-18 已决定迁移（§0 五个决定与顺序，分支 `feat/cm6-editor`），尚在准备阶段           |
+| 范围                     | 入口                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 桌面迁移与剩余阶段       | [Tauri迁移路线](design/tauri-migration-plan-2026-10-29.md)                                                                                           |
+| 平台能力探针计划         | [PDF探针方案](design/pdf-probe-implementation-plan-2026-11-02.md)                                                                                    |
+| Rust整理                 | [模块整理方案](design/rust-module-organization-plan-2026-11-11.md)，是否实施以实际阶段记录为准                                                       |
+| 预览优化与解析器条件对照 | [预览优化（重渲染 V1/V2 与 markdown-it 对照合并稿）](design/preview-optimization-plan-2026-12-19.md)；未来版本设计，不代表选型已变                   |
+| 编辑器候选               | [CM6+Vim可行性](design/cm6-vim-feasibility-and-cost-2026-11-01.md)：2026-12-18 已决定迁移（§0 五个决定与顺序，分支 `feat/cm6-editor`），尚在准备阶段 |
 
 ## 历史基线与过程记录
 
