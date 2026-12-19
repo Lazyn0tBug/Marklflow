@@ -8,7 +8,7 @@
 
 共 17 项，详见附录 C：
 
-- contracts 12 份 JSON 被程序化读取：`paper-sizes.json` 被 `src-tauri/src/paper.rs:11` `include_str!` 编进原生二进制；`file-read.json` 被 `src-tauri/src/files/mod.rs:35` 运行时读取；`architecture-runtime-budget.json` 被 `src/application/tasks/budget.ts:1` import；`export-artifacts.json` 被 `scripts/check-export-artifacts.ts:38` 门禁读取。全部 32 份 contracts JSON 另受 `scripts/check-contracts.ts:192-201` 结构校验（二级保护）。
+- contracts 12 份 JSON 被程序化读取：`paper-sizes.json` 被 `src-tauri/src/paper.rs:11` `include_str!` 编进原生二进制；`file-read.json` 被 Rust **测试**读取（`files/mod.rs:33-42`，`#[cfg(test)]` 盯住常量与契约相等；生产原生侧无运行时 I/O——2026-12-19 复核更正，此前"运行时读取"转述有误）；`architecture-runtime-budget.json` 被 `src/application/tasks/budget.ts:1` 编译期 import；`export-artifacts.json` 被 `scripts/check-export-artifacts.ts:38` 门禁读取。全部 32 份 contracts JSON 另受 `scripts/check-contracts.ts:196` readdirSync 目录级结构校验（二级保护）。
 - acceptance A0/A1 冻结基线 3 份：`scripts/architecture-baseline-contract.ts:46-48` 覆盖保护 + `scripts/check-architecture-baseline.ts:14` 读取。
 - pdf-probe 取证：`frozen-sample.html` 被 `src-tauri/src/config.rs:103` 定位、探针客户端 fetch；22 个 jsonl/txt 按 CLI 由 `scripts/pdf-probe-check.ts` 消费——判保留。
 
@@ -31,7 +31,7 @@
 
 ### 批次 C：随阶段收口处理（不进 1.0.0 硬截止）
 
-- acceptance 63 份阶段证据 JSON + view-bars-check.png：建证据索引后处置（代码侧 0 引用）。
+- acceptance 证据 JSON：**60 份零引用孤儿已于 2026-12-19 删除**（附录 D，引用图全零 + 无目录遍历消费者，经用户确认）；受保护 3 份与 pdf-probe 取证保留；view-bars-check.png 仍待处置。
 - design 15 份"保留但需精简"的正文瘦身（本地文档稿 297 KB 等）。
 - html-local-2026-10-24、typescript-strict-2026-10-25（阶段历史，但被 acceptance 证据 JSON 以 SHA256 索引——移除需连带核对索引）。
 
@@ -406,3 +406,70 @@
 3. **pdf-probe/ 的 22 个 jsonl/txt 是"取证保留"而非"机器引用"**：无任何路径级消费者，唯一形态保证是 pdf-probe-check.ts 的 CLI 输入。若有人按"0 引用即垃圾"清理，Windows PDF 能力复核的证据链（含 m9 取消/失败轮）不可再生。
 4. **部分契约 JSON 只有注释级引用**：notify-surface、paginated-pages、source-import 等规则本体在测试代码里，JSON 仅被"出处"注释与 check-contracts 结构校验覆盖；规则漂移（改测试不改契约）无机器防护——清理时不可当作无主文件合并删除。
 5. **frozen-sample.meta.json 双重身份**：既是冻结样本的元数据证据，又是 scripts/pdf-probe-sample.ts:35 的固定写出路径；任何重跑样本生成器的操作都会原地覆盖冻结取证，收口时应改为只读或移出写出路径。
+
+## 附录 D：acceptance 零引用证据 JSON 清单（2026-12-19 删除）
+
+判定方法：引用图扫描——对 60 份文件名（含扩展名）做全仓跟踪文件扫描（代码、脚本、测试、CI、md、其余 JSON），全部零引用；无目录遍历消费者（4 处路径级命中全属受保护 3 份与 pdf-probe 取证）。受保护 3 份（a0-baseline、a1-comparison、a1-evidence，见 §一）与 pdf-probe 取证不在列。已跟踪，git 历史可恢复。
+
+| 文件 | 组 |
+| --- | --- |
+| `docs/acceptance/architecture-a0-a1-review-evidence.json` | architecture-a0-a1-review-evidence |
+| `docs/acceptance/architecture-a0-a1-review-runtime.json` | architecture-a0-a1-review-runtime |
+| `docs/acceptance/architecture-p5-pdf-check.json` | architecture-p5-pdf-check |
+| `docs/acceptance/architecture-r0-r1-evidence.json` | architecture-r0-r1-evidence |
+| `docs/acceptance/architecture-r2-evidence.json` | architecture-r2-evidence |
+| `docs/acceptance/architecture-r3a-evidence.json` | architecture-r3a-evidence |
+| `docs/acceptance/architecture-r3b-evidence.json` | architecture-r3b-evidence |
+| `docs/acceptance/architecture-r4-evidence.json` | architecture-r4-evidence |
+| `docs/acceptance/architecture-u0-u1-evidence.json` | architecture-u0-u1-evidence |
+| `docs/acceptance/architecture-u2-evidence.json` | architecture-u2-evidence |
+| `docs/acceptance/architecture-u5b-runtime-overhead.json` | architecture-u5b-runtime-overhead |
+| `docs/acceptance/architecture-u6b-math-dom.json` | architecture-u6b-math-dom |
+| `docs/acceptance/architecture-u6c-diagram-dom.json` | architecture-u6c-diagram-dom |
+| `docs/acceptance/architecture-u6d-pagination-dom.json` | architecture-u6d-pagination-dom |
+| `docs/acceptance/architecture-v2-baseline.json` | architecture-v2-baseline |
+| `docs/acceptance/architecture-v2-comparison.json` | architecture-v2-comparison |
+| `docs/acceptance/architecture-v2-pdf-check.json` | architecture-v2-pdf-check |
+| `docs/acceptance/architecture-v2-runtime.json` | architecture-v2-runtime |
+| `docs/acceptance/ci-e2e-stability-2026-10-30.json` | ci-e2e-stability |
+| `docs/acceptance/docx-omml-parser-probe-2026-10-26.json` | docx-omml-parser-probe |
+| `docs/acceptance/export-source-h0-baseline.json` | export-source-h0-baseline |
+| `docs/acceptance/export-source-h0-h2-review-evidence.json` | export-source-h0-h2-review-evidence |
+| `docs/acceptance/export-source-h1-evidence.json` | export-source-h1-evidence |
+| `docs/acceptance/export-source-h2a-evidence.json` | export-source-h2a-evidence |
+| `docs/acceptance/export-source-h2b-evidence.json` | export-source-h2b-evidence |
+| `docs/acceptance/export-source-h2c1-evidence.json` | export-source-h2c1-evidence |
+| `docs/acceptance/export-source-h2c2-evidence.json` | export-source-h2c2-evidence |
+| `docs/acceptance/filename-replacement-f1-2026-10-29.json` | filename-replacement-f1 |
+| `docs/acceptance/filename-replacement-f2-2026-10-29.json` | filename-replacement-f2 |
+| `docs/acceptance/html-local-evidence.json` | html-local-evidence |
+| `docs/acceptance/html-review-evidence.json` | html-review-evidence |
+| `docs/acceptance/html-review-pdf-check.json` | html-review-pdf-check |
+| `docs/acceptance/html-review-ui-check.json` | html-review-ui-check |
+| `docs/acceptance/image-signature-p0-2026-10-29.json` | image-signature-p0 |
+| `docs/acceptance/image-signature-p0-browser-2026-10-29.json` | image-signature-p0-browser |
+| `docs/acceptance/image-signature-p1-2026-10-29.json` | image-signature-p1 |
+| `docs/acceptance/image-signature-p1-browser-2026-10-29.json` | image-signature-p1-browser |
+| `docs/acceptance/message-surface-2026-11-07-evidence.json` | message-surface-2026-11-07-evidence |
+| `docs/acceptance/message-waapi-probe-2026-11-12.json` | message-waapi-probe |
+| `docs/acceptance/tauri-migration-e0-2026-10-30.json` | tauri-migration-e0 |
+| `docs/acceptance/tauri-migration-e1-2026-10-30.json` | tauri-migration-e1 |
+| `docs/acceptance/tauri-migration-e2-2026-10-30.json` | tauri-migration-e2 |
+| `docs/acceptance/tauri-migration-m0-2026-10-29.json` | tauri-migration-m0 |
+| `docs/acceptance/tauri-migration-m1-2026-10-29.json` | tauri-migration-m1 |
+| `docs/acceptance/tauri-migration-m2-2026-10-30.json` | tauri-migration-m2 |
+| `docs/acceptance/tauri-migration-m3-2026-10-30.json` | tauri-migration-m3 |
+| `docs/acceptance/third-party-boundary-x-2026-10-29.json` | third-party-boundary-x |
+| `docs/acceptance/typescript-strict-review-evidence.json` | typescript-strict-review-evidence |
+| `docs/acceptance/web-native-delivery-2026-10-27.json` | web-native-delivery |
+| `docs/acceptance/web-native-delivery-code-review-2026-10-29.json` | web-native-delivery-code-review |
+| `docs/acceptance/web-native-pdf-baseline-2026-10-27.json` | web-native-pdf-baseline |
+| `docs/acceptance/web-native-pdf-code-review-2026-10-27.json` | web-native-pdf-code-review |
+| `docs/acceptance/web-native-pdf-code-review-preflight-2026-10-27.json` | web-native-pdf-code-review-preflight |
+| `docs/acceptance/web-native-pdf-preflight-2026-10-27.json` | web-native-pdf-preflight |
+| `docs/acceptance/web-regression-artifacts-2026-10-29.json` | web-regression-artifacts |
+| `docs/acceptance/web-regression-auto-2026-10-29.json` | web-regression-auto |
+| `docs/acceptance/web-regression-closeout-2026-10-29.json` | web-regression-closeout |
+| `docs/acceptance/web-regression-code-review-2026-10-29.json` | web-regression-code-review |
+| `docs/acceptance/web-unified-save-2026-10-29.json` | web-unified-save |
+| `docs/acceptance/web-unified-save-code-review-2026-10-29.json` | web-unified-save-code-review |
