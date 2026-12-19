@@ -32,7 +32,7 @@ EX实施进度（2026-10-29）：EX-H0已验证并本地提交55fcf1c；EX-H1已
 
 当前规范以草案6第3—9、13节及[收缩审查](../reviews/architecture-simplification-review-2026-10-25.md)为准；后附实施记录是历史事实，不是继续接入原复杂模型的要求。
 
-配套文档：[技术栈评估](architecture-stack-assessment-2026-10-25.md)、[分步实施与验收](architecture-implementation-acceptance-2026-10-25.md)。既有依据：[总体设计](Markdown编辑器总体设计方案_V0.2.10.md)、[严格化审查](../reviews/typescript-strict-review-2026-10-25.md)、[审查证据](../acceptance/typescript-strict-review-evidence.json)。
+配套文档：[技术栈评估](architecture-stack-assessment-2026-10-25.md)、[分步实施与验收](architecture-implementation-acceptance-2026-10-25.md)。既有依据：总体设计 V0.2.10 与审查证据（typescript-strict-review-evidence.json）已随 1.0.0 文档清理移出主树（git 历史可回溯）；[严格化审查](../reviews/typescript-strict-review-2026-10-25.md)保留。
 
 ## 1. 目标与范围
 
