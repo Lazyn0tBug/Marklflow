@@ -451,12 +451,12 @@ mod tests {
     /// **为什么这条要紧** ⇒⇒ 页面侧是 **严格解析** ⇒⇒ 原生这边多一个字段
     /// ⇒⇒ 页面**整条拒收** ⇒⇒ 导入在真机上坏掉 ⇒⇒ 而那不会在编译期发现 ⇒⇒ ⇒④
     ///
-    /// **出处**：`docs/contracts/selection-payload.json` ✓ ⇒⇒ ⇒④
+    /// **出处**：`docs/design/contracts/selection-payload.json` ✓ ⇒⇒ ⇒④
     /// ⇒⇒ 契约 `INV-SELECT-1` ✓ ⇒⇒ ⇒④
     #[test]
     fn inv_select_1_the_selection_payload_matches_the_shared_contract() {
         let contract: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../docs/contracts/selection-payload.json"
+            "../../../docs/design/contracts/selection-payload.json"
         ))
         .expect("读契约");
         let expected: Vec<&str> = contract["fields"]
@@ -490,11 +490,11 @@ mod tests {
     /// 应用侧的 zod ✓）⇒⇒ 少改一处不会有人知道 ⇒⇒ ⇒④
     /// ⇒⇒ ⇒④ 这道对账就是那个"有人知道" ✓ ⇒⇒ ⇒④
     ///
-    /// **出处**：`docs/contracts/write-back-status.json` ✓ ⇒⇒ ⇒④
+    /// **出处**：`docs/design/contracts/write-back-status.json` ✓ ⇒⇒ ⇒④
     #[test]
     fn the_target_statuses_match_the_shared_contract() {
         let contract: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../docs/contracts/write-back-status.json"
+            "../../../docs/design/contracts/write-back-status.json"
         ))
         .expect("读契约");
         let expected: Vec<&str> = contract["statuses"]

@@ -391,7 +391,7 @@ interface DocumentFileContext {
 
 **那五个状态是跨语言的一份事实** ✓ ⇒⇒ `ready` / `changed` / `missing` / `unwritable` / `invalid` ✓ ⇒⇒⇒④
 ⇒⇒⇒④ ⇒⇒ 原生侧是 Rust 枚举 ✓、应用侧是一份名单 ✓ ⇒⇒ 那是**三份手抄的同一件事** ✓ ⇒⇒⇒④
-⇒⇒⇒④ ⇒⇒ **一处存放** ⇒⇒ `docs/contracts/write-back-status.json` ✓ ⇒⇒⇒④
+⇒⇒⇒④ ⇒⇒ **一处存放** ⇒⇒ `docs/design/contracts/write-back-status.json` ✓ ⇒⇒⇒④
 ⇒⇒⇒④ ⇒⇒ **两侧各跑一遍那份名单** ⇒⇒ 一边多一个状态 ⇒⇒ 那边就红 ✓ ⇒⇒⇒④
 ⇒⇒⇒④ ⇒⇒ 与 `scripts/check-message-vocabulary.ts` 同一手法（两侧对账 ⇒⇒ 不漂）✓ ⇒⇒⇒④
 ⇒⇒⇒④ ⇒⇒ 应用侧那份名单**归属应用层** ✓ ⇒⇒ 平台层从那里取 ✓ ⇒⇒ **不另抄** ✓ ⇒⇒⇒④

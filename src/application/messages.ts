@@ -60,7 +60,7 @@ export type MessageText = string | ((params: MessageParams) => string);
  */
 /**
  * **类别 → 用户可见的文案** ✓ ⇒⇒ 导出是为了**能对账** ✓ ⇒⇒⇒④
- * ⇒⇒⇒④ ⇒⇒ 出处：`docs/contracts/notify-surface.json` ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ 出处：`docs/design/contracts/notify-surface.json` ✓ ⇒⇒⇒④
  */
 export const MESSAGE_TEXTS: Partial<Record<MessageCategory, MessageText>> = {
   'native-source-denied': '当前窗口无权使用原生文件能力',

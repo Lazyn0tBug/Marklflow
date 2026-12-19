@@ -1,5 +1,5 @@
 import {test, expect} from './fixtures';
-import contract from '../../docs/contracts/toolbar-insertions.json' with {type: 'json'};
+import contract from '../../docs/design/contracts/toolbar-insertions.json' with {type: 'json'};
 import {sourceEditor} from './editor';
 
 /**
@@ -11,7 +11,7 @@ import {sourceEditor} from './editor';
  * **为什么重要** ⇒⇒ 工具栏是**用得最多的那批按钮** ✓ ⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 点一下没反应、或者插错了一段 ⇒⇒ 用户立刻碰到 ⇒⇒⇒④
  *
- * **出处**：`docs/contracts/toolbar-insertions.json` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/toolbar-insertions.json` ✓ ⇒⇒⇒④
  */
 
 test('INV-TB-2 a selected passage is wrapped instead of the default text', async ({page}) => {

@@ -1,6 +1,6 @@
 # 预览缓存与失效（2026-12-19）
 
-职责：预览的缓存 ⇒⇒ 什么时候重算、什么时候不算 ⇒⇒ 一份事实 ⇒⇒。状态：**现行规则**（2026-12-19 正文从 [docs/contracts/preview-cache.json](../contracts/preview-cache.json) 迁出；该 JSON 骨架暂留原地供 `check:contracts` 门禁校验强制点，骨架迁出后本节为唯一出处）。退出条件：长期维护，随规则演进更新。
+职责：预览的缓存 ⇒⇒ 什么时候重算、什么时候不算 ⇒⇒ 一份事实 ⇒⇒。状态：**现行规则**（2026-12-19 正文从 [docs/design/contracts/preview-cache.json](contracts/preview-cache.json) 迁出；该 JSON 骨架已迁至 `docs/design/contracts/`（与正文同目录），仍供 `check:contracts` 门禁校验强制点）。退出条件：长期维护，随规则演进更新。
 
 ## 范围与边界
 

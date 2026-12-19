@@ -8,7 +8,7 @@ import {insertAtSelection} from '@marklflow/engine/model';
  * **为什么这一层值得单测** ⇒⇒ 工具栏与快捷键是**同一件事** ⇒⇒⇒④
  * ⇒⇒ 两处各写一遍 ⇒⇒ 改了一处就漂 ⇒⇒
  * ⇒⇒ **"选区替换"那条规则此前一处都没测** ⇒⇒
- * **出处**：`docs/contracts/toolbar-insertions.json` ✓ ⇒⇒ 契约 `INV-TB-2` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/toolbar-insertions.json` ✓ ⇒⇒ 契约 `INV-TB-2` ✓ ⇒⇒⇒④
  */
 
 it('INV-TB-2 replaces the selection with the fragment around it', () => {

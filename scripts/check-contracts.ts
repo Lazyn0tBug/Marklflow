@@ -1,7 +1,7 @@
 /**
  * **契约的对账** ✓ ⇒⇒
  *
- * **管什么** ⇒⇒ `docs/contracts/` 下那些**带强制点**的契约 ⇒⇒⇒④
+ * **管什么** ⇒⇒ `docs/contracts/` 与 `docs/design/contracts/` 下那些**带强制点**的契约 ⇒⇒⇒④
  * ⇒⇒ 声明了强制点的地方，那一处**必须真的写着那个编号** ⇒⇒⇒④
  *
  * **为什么要有这道门** ⇒⇒ 契约写在文档里 ⇒⇒ 文档不会自己跟代码跑偏 ⇒⇒⇒④
@@ -26,8 +26,11 @@ import {repoRoot} from './lib/paths';
 /** 仓库根。 */
 const repo = repoRoot();
 
-/** 契约那一份。 */
-const contractsDir = join(repo, 'docs/contracts');
+/** 契约那两处 ✓：应用/校验器读的配置与矩阵留在 `docs/contracts/`，设计类契约在 `docs/design/contracts/`（2026-12-19 迁出，见《1.0.0 文档清理审查》）。两处都归这道门管。 */
+const contractsDirs = [
+  {dir: join(repo, 'docs/contracts'), display: 'docs/contracts/'},
+  {dir: join(repo, 'docs/design/contracts'), display: 'docs/design/contracts/'},
+];
 
 interface RequirementContract {
   id: string;
@@ -193,24 +196,26 @@ export function contractsWithRequirements(files: readonly string[]): string[] {
 }
 
 const problems: string[] = [];
-for (const name of readdirSync(contractsDir)) {
-  if (!name.endsWith('.json')) continue;
-  const path = join(contractsDir, name);
-  let contract: ContractFile;
-  try {
-    contract = JSON.parse(readFileSync(path, 'utf-8')) as ContractFile;
-  } catch {
-    continue; // 不是这份形状的契约（机器矩阵等 ✓）⇒⇒ 不归这道门管 ✓
+for (const {dir, display} of contractsDirs) {
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.json')) continue;
+    const path = join(dir, name);
+    let contract: ContractFile;
+    try {
+      contract = JSON.parse(readFileSync(path, 'utf-8')) as ContractFile;
+    } catch {
+      continue; // 不是这份形状的契约（机器矩阵等 ✓）⇒⇒ 不归这道门管 ✓
+    }
+    if (!Array.isArray(contract.requirements)) continue;
+    problems.push(
+      ...contractGaps(
+        contract,
+        display + name,
+        (relative) => existsSync(join(repo, relative)),
+        (relative) => readFileSync(join(repo, relative), 'utf-8'),
+      ),
+    );
   }
-  if (!Array.isArray(contract.requirements)) continue;
-  problems.push(
-    ...contractGaps(
-      contract,
-      'docs/contracts/' + name,
-      (relative) => existsSync(join(repo, relative)),
-      (relative) => readFileSync(join(repo, relative), 'utf-8'),
-    ),
-  );
 }
 
 if (problems.length > 0) {

@@ -6,7 +6,7 @@ import {applyLineEnding, detectLineEnding} from '@marklflow/engine/model';
  * **为什么重要** ⇒⇒ **编辑器的文本框给的是 LF** ✓ ⇒⇒
  * ⇒⇒ 不记打开时是哪种 ⇒⇒ 第一次保存就把 CRLF 文件写成 LF ⇒⇒
  * ⇒⇒ **Windows 用户看到的是整文件 diff** ✓ ⇒⇒⇒④
- * **出处**：`docs/contracts/source-import.json` ✓ ⇒⇒ 契约 `INV-IMPORT-7` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/source-import.json` ✓ ⇒⇒ 契约 `INV-IMPORT-7` ✓ ⇒⇒⇒④
  */
 
 it('INV-IMPORT-7 有 CRLF 就是 CRLF，没有就是 LF', () => {

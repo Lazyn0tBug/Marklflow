@@ -9,7 +9,7 @@
  * 2. **选中了 ⇒⇒ 放的就是选中的那段** ✓ ⇒⇒ 不是默认文本 ✓ ⇒⇒⇒④
  * 3. **前后两段原样留下** ✓ ⇒⇒⇒④
  * 4. **光标落在插入的那一段之后** ✓ ⇒⇒⇒④
- * **出处**：`docs/contracts/toolbar-insertions.json` ✓ ⇒⇒ 契约 `INV-TB-2` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/toolbar-insertions.json` ✓ ⇒⇒ 契约 `INV-TB-2` ✓ ⇒⇒⇒④
  */
 
 /** **插完之后的样子** ✓ ⇒⇒ 源文与光标位置 ✓ ⇒⇒⇒④ */

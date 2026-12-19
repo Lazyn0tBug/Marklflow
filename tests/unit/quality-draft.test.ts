@@ -7,7 +7,7 @@ import {qualityChanged} from '@marklflow/engine/model';
  * ⇒⇒ 这一层是**纯规则** ⇒⇒ 没有替身 ⇒⇒ 跑的就是真实现 ✓ ⇒⇒⇒④
  * **为什么重要** ⇒⇒ 拖一次经过很多格 ⇒⇒ 但那是**一个**意图 ⇒⇒⇒④
  * ⇒⇒⇒④ 若每格都提交 ⇒⇒ 撤销要按几十次 ⇒⇒⇒④
- * **出处**：`docs/contracts/image-quality.json` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/image-quality.json` ✓ ⇒⇒⇒④
  */
 
 it('INV-QUALITY-4 commits only when the value actually changed', () => {

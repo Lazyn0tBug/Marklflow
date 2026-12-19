@@ -1,6 +1,6 @@
 # 保存按钮可用性（2026-12-19）
 
-职责：保存那两个按钮 ⇒⇒ 什么时候能按、什么时候灰着 ⇒⇒ 一份事实 ⇒⇒。状态：**现行规则**（2026-12-19 正文从 [docs/contracts/save-control.json](../contracts/save-control.json) 迁出；该 JSON 骨架暂留原地供 `check:contracts` 门禁校验强制点，骨架迁出后本节为唯一出处）。退出条件：长期维护，随规则演进更新。
+职责：保存那两个按钮 ⇒⇒ 什么时候能按、什么时候灰着 ⇒⇒ 一份事实 ⇒⇒。状态：**现行规则**（2026-12-19 正文从 [docs/design/contracts/save-control.json](contracts/save-control.json) 迁出；该 JSON 骨架已迁至 `docs/design/contracts/`（与正文同目录），仍供 `check:contracts` 门禁校验强制点）。退出条件：长期维护，随规则演进更新。
 
 ## 范围与边界
 

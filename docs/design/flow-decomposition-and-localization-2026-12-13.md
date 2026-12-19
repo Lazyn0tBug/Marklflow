@@ -401,7 +401,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **改法** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/write-back-status.json` ⇒⇒ 五个状态 + 含义 + 后果 + 强制点 ✓ ⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/write-back-status.json` ⇒⇒ 五个状态 + 含义 + 后果 + 强制点 ✓ ⇒⇒⇒④
   ⇒⇒⇒④ ⇒⇒ 形状照 `docs/contracts/file-read.json`（跨语言一份事实 ✓）⇒⇒⇒④
 - **应用侧归一处** ⇒⇒ zod 名单挪到**归属它的那一处**（应用层 ✓）⇒⇒ 类型从它派生 ✓ ⇒⇒⇒④
   ⇒⇒⇒④ ⇒⇒ 平台层从那里取 ✓ ⇒⇒ **不另抄** ✓ ⇒⇒⇒④
@@ -423,7 +423,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/paginated-pages.json` ⇒⇒ 五条要求 ✓ ⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/paginated-pages.json` ⇒⇒ 五条要求 ✓ ⇒⇒⇒④
 - `INV-PAGE-1`（页数 == 页面里数出来的页数 ✓）、`INV-PAGE-2`（每一页的纸张尺寸 ✓）、
   `INV-PAGE-3`（正文与行号映射 ✓）、`INV-PAGE-4`（宿主不留残骸 ✓）、
   `INV-PAGE-5`（**预览的页与导出图的页是同一张纸** ✓）⇒⇒⇒④
@@ -445,7 +445,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/source-import.json` ⇒⇒ 六条保证 ✓ ⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/source-import.json` ⇒⇒ 六条保证 ✓ ⇒⇒⇒④
 - `INV-IMPORT-1`（一项一条结果 ✓）、`-2`（**失败的项不进工作区** ✓）、
   `-3`（聚焦已有文档时不覆盖它 ✓）、`-4`（没采用的句柄都放掉 ✓）、
   `-5`（不按上限截断 ✓）、`-6`（磁盘上的文件变了就说变了 ✓）⇒⇒⇒④
@@ -463,7 +463,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/selection-payload.json` ⇒⇒ 字段那份名单 ✓ + `INV-SELECT-1` ✓ ⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/selection-payload.json` ⇒⇒ 字段那份名单 ✓ + `INV-SELECT-1` ✓ ⇒⇒⇒④
 - **两侧各跑一遍** ⇒⇒
 - **原生侧** ⇒⇒ 真的签发一个授权 ⇒⇒ 序列化 ⇒⇒ 比对字段名 ⇒⇒⇒④
 - **页面侧** ⇒⇒ `tests/unit/selection-payload.test.ts` ⇒⇒ 比对 zod 那份的字段 ✓ ⇒⇒⇒④
@@ -510,7 +510,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/notify-surface.json` ⇒⇒ `INV-NOTIFY-1`（会通知的都有那句 ✓）、
+- **一份契约** ⇒⇒ `docs/design/contracts/notify-surface.json` ⇒⇒ `INV-NOTIFY-1`（会通知的都有那句 ✓）、
   `INV-NOTIFY-2`（会通知的都在词表里 ✓）⇒⇒⇒④
 - **一道门** ⇒⇒ `scripts/check-notify-surface.ts` ⇒⇒⇒④
 - **两份名单导出** ⇒⇒ `notifyingCategories()` ✓、`MESSAGE_TEXTS` ✓ ⇒⇒ **为了能对账** ⇒⇒⇒④
@@ -560,7 +560,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/toolbar-insertions.json` ⇒⇒ 每个动作放的那一段 ✓ ⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/toolbar-insertions.json` ⇒⇒ 每个动作放的那一段 ✓ ⇒⇒⇒④
   ⇒⇒⇒④ ⇒⇒ 走选择器的那个（插入表格 ✓）⇒⇒ **两跳** ⇒⇒ 第二跳写在 `then` ✓ ⇒⇒⇒④
 - **一条流程用例** ⇒⇒ `tests/e2e/toolbar-insertions.spec.ts` ⇒⇒ 逐个点 ⇒⇒ 源文里出现该出现的那段 ✓ ⇒⇒⇒④
   ⇒⇒⇒④ ⇒⇒ 失败信息**点名是哪个动作** ✓ ⇒⇒⇒④
@@ -588,7 +588,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/html-boundary.json` ⇒⇒ 五条 ⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/html-boundary.json` ⇒⇒ 五条 ⇒⇒⇒④
   ⇒⇒⇒④ ⇒⇒ `INV-HTML-1` URL 放行名单 ✓ · `INV-HTML-2` 样式白名单 ✓ · `INV-HTML-3` 颜色取值 ✓
   ⇒⇒⇒④ ⇒⇒ `INV-HTML-4` 片段引用改写 ✓ · `INV-HTML-5` 净化之后剩下什么 ✓ ⇒⇒⇒④
 - **一组层用例** ⇒⇒ `tests/unit/html-boundary.test.ts` ⇒⇒ 五条 ✓ ⇒⇒⇒④
@@ -778,7 +778,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/close-tab.json` ⇒⇒ 六条 ⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/close-tab.json` ⇒⇒ 六条 ⇒⇒⇒④
   ⇒⇒⇒④ ⇒⇒ `INV-CLOSE-1` 先落草稿、落不住也不拦 ✓
   ⇒⇒⇒④ ⇒⇒ `INV-CLOSE-2` 没要写回的不问 ✓
   ⇒⇒⇒④ ⇒⇒ `INV-CLOSE-3` 问的是写回那件 ✓
@@ -806,7 +806,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/outline.json` ⇒⇒ 八条（`INV-OUTLINE-1..8` ✓）⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/outline.json` ⇒⇒ 八条（`INV-OUTLINE-1..8` ✓）⇒⇒⇒④
 - **层用例带上了编号** ⇒⇒ `tests/unit/outline-state.test.ts` ✓ ⇒⇒ `tests/unit/outline-tree.test.ts` ✓ ⇒⇒⇒④
 - **流程用例带上了编号** ⇒⇒ `tests/e2e/outline-collapse.spec.ts` ✓ ⇒⇒⇒④
 
@@ -820,7 +820,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/preview-placement.json` ⇒⇒ 八条（`INV-PREVIEW-1..8` ✓）⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/preview-placement.json` ⇒⇒ 八条（`INV-PREVIEW-1..8` ✓）⇒⇒⇒④
 - **层用例带上了编号** ⇒⇒ `tests/unit/preview-restoration.test.ts` ✓ ⇒⇒⇒④
 - **流程用例带上了编号** ⇒⇒ `tests/e2e/workbench-source-scroll.spec.ts` ✓ ⇒⇒⇒④
 
@@ -833,7 +833,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/draft-persist.json` ⇒⇒ 八条（`INV-DRAFT-1..8` ✓）⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/draft-persist.json` ⇒⇒ 八条（`INV-DRAFT-1..8` ✓）⇒⇒⇒④
 - **层用例带上了编号** ⇒⇒ `tests/unit/draft-persister.test.ts` ✓ ⇒⇒⇒④
 - **流程用例带上了编号** ⇒⇒ `tests/e2e/workbench-tabs.spec.ts` ✓ ⇒⇒⇒④
 
@@ -847,7 +847,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/storage-recovery.json` ⇒⇒ 八条（`INV-STORE-1..8` ✓）⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/storage-recovery.json` ⇒⇒ 八条（`INV-STORE-1..8` ✓）⇒⇒⇒④
 - **层用例带上了编号** ⇒⇒ `tests/unit/architecture-storage.test.ts` ✓ ⇒⇒
   `tests/unit/review-architecture-storage.test.ts` ✓ ⇒⇒⇒④
 - **流程用例带上了编号** ⇒⇒ `tests/e2e/architecture-storage.spec.ts` ✓ ⇒⇒⇒④
@@ -866,7 +866,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- **一份契约** ⇒⇒ `docs/contracts/save-family.json` ⇒⇒ 十三条（`INV-SAVE-1..13` ✓）⇒⇒⇒④
+- **一份契约** ⇒⇒ `docs/design/contracts/save-family.json` ⇒⇒ 十三条（`INV-SAVE-1..13` ✓）⇒⇒⇒④
 - **层用例带上了编号** ⇒⇒ 写回 ✓、写到新目标 ✓、另存为 ✓、跨目录那一句 ✓ ⇒⇒⇒④
 
 **先证明它能红** ⇒⇒ 让写不进去也把关联建上 ⇒⇒ 那条用例红了 ✓ ⇒⇒⇒④
@@ -882,7 +882,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/command-box.json` ⇒⇒ 八条（`INV-BOX-1..8` ✓）⇒⇒⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/command-box.json` ⇒⇒ 八条（`INV-BOX-1..8` ✓）⇒⇒⇒④
 - 层用例带上了编号 ⇒⇒ `tests/unit/flow-runner.test.ts` ✓ ⇒⇒
 - 端到端带上了编号 ⇒⇒ `tests/e2e/command-channel.spec.ts` ✓ ⇒⇒ `tests/e2e/command-box-timeout.spec.ts` ✓ ⇒⇒⇒④
 
@@ -900,7 +900,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/document-session.json` ⇒⇒ 五条（`INV-SESSION-1..5` ✓）⇒⇒⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/document-session.json` ⇒⇒ 五条（`INV-SESSION-1..5` ✓）⇒⇒⇒④
 - 层用例带上了编号 ⇒⇒ `tests/unit/document-sessions.test.ts` ✓ ⇒⇒
 - 端到端带上了编号 ⇒⇒ `tests/e2e/review-workbench.spec.ts` ✓ ⇒⇒⇒④
 
@@ -917,7 +917,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/preview-cache.json` ⇒⇒ 七条（`INV-PCACHE-1..7` ✓）⇒⇒⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/preview-cache.json` ⇒⇒ 七条（`INV-PCACHE-1..7` ✓）⇒⇒⇒④
 - 三份层用例都带上了编号 ⇒⇒ `preview-activation` ✓ `tasks-preview-identity` ✓ `memory-preview-cache` ✓ ⇒⇒⇒④
 
 **先证明它能红** ⇒⇒ 让模式不进缓存的键 ⇒⇒ 那条用例红了 ✓ ⇒⇒⇒④
@@ -934,7 +934,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/document-theme.json` ⇒⇒ 四条（`INV-THEME-1..4` ✓）⇒⇒⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/document-theme.json` ⇒⇒ 四条（`INV-THEME-1..4` ✓）⇒⇒⇒④
 - 一组层用例 ⇒⇒ `tests/unit/theme-schema.test.ts` ⇒⇒ 四条 ✓ ⇒⇒⇒④
 
 **先证明它能红** ⇒⇒ 把字号的上界从 40 放开到 400 ⇒⇒ 那条用例红了 ✓ ⇒⇒⇒④
@@ -950,7 +950,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/sync-status.json` ⇒⇒ 十条（`INV-SYNC-1..10` ✓）⇒⇒ ⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/sync-status.json` ⇒⇒ 十条（`INV-SYNC-1..10` ✓）⇒⇒ ⇒④
 - 两份层用例都带上了编号 ⇒⇒ `document-file-context.test.ts` ✓ `sync-status-row.test.ts` ✓ ⇒⇒ ⇒④
 
 **先证明它能红** ⇒⇒ 让目标不在了不再报出来 ⇒⇒ 那条用例红了 ✓ ⇒⇒ ⇒④
@@ -963,7 +963,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/save-control.json` ⇒⇒ 十条（`INV-SAVEUI-1..10` ✓）⇒⇒ ⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/save-control.json` ⇒⇒ 十条（`INV-SAVEUI-1..10` ✓）⇒⇒ ⇒④
 - 层用例带上了编号 ⇒⇒ `tests/unit/save-control.test.ts` ✓ ⇒⇒ ⇒④
 
 **先证明它能红** ⇒⇒ 让关联无效时也能写回 ⇒⇒ 那两条用例红了 ✓ ⇒⇒ ⇒④
@@ -975,7 +975,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/image-quality.json` ⇒⇒ 五条（`INV-QUALITY-1..5` ✓）⇒⇒⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/image-quality.json` ⇒⇒ 五条（`INV-QUALITY-1..5` ✓）⇒⇒⇒④
 - 那行规则抽成一处纯的 ⇒⇒ `src/core/model/qualityDraft.ts` ⇒⇒⇒④
 - 层用例 ⇒⇒ `tests/unit/quality-draft.test.ts` ✓ ⇒⇒ 端到端 ⇒⇒ `tests/e2e/image-export.spec.ts` ✓ ⇒⇒⇒④
 
@@ -1002,7 +1002,7 @@ Rust 枚举 ✓、应用侧的类型 ✓、应用侧的 zod 名单 ✓ ⇒⇒⇒
 
 **落了哪些** ⇒⇒
 
-- 一份契约 ⇒⇒ `docs/contracts/log-directory.json` ⇒⇒ 五条（`INV-LOGDIR-1..5` ✓）⇒⇒⇒④
+- 一份契约 ⇒⇒ `docs/design/contracts/log-directory.json` ⇒⇒ 五条（`INV-LOGDIR-1..5` ✓）⇒⇒⇒④
 - 那条规则抽到应用层 ⇒⇒ `src/application/workspace/logDirectoryEntry.ts` ⇒⇒⇒④
 - 端口类型也归应用层 ⇒⇒ 平台层只留实现 ⇒⇒⇒④
 - 层用例 ⇒⇒ `tests/unit/log-directory-entry.test.ts` ✓ ⇒⇒ 端到端 ⇒⇒ `tests/e2e/log-directory-entry.spec.ts` ✓ ⇒⇒⇒④

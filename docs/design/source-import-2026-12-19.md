@@ -1,6 +1,6 @@
 # 源文件导入（2026-12-19）
 
-职责：导入 ⇒⇒ 一批文件变成工作区里的文档 ⇒⇒ 这件事必须成立的几条 ⇒⇒ 一份事实 ⇒⇒。状态：**现行规则**（2026-12-19 正文从 [docs/contracts/source-import.json](../contracts/source-import.json) 迁出；该 JSON 骨架暂留原地供 `check:contracts` 门禁校验强制点，骨架迁出后本节为唯一出处）。退出条件：长期维护，随规则演进更新。
+职责：导入 ⇒⇒ 一批文件变成工作区里的文档 ⇒⇒ 这件事必须成立的几条 ⇒⇒ 一份事实 ⇒⇒。状态：**现行规则**（2026-12-19 正文从 [docs/design/contracts/source-import.json](contracts/source-import.json) 迁出；该 JSON 骨架已迁至 `docs/design/contracts/`（与正文同目录），仍供 `check:contracts` 门禁校验强制点）。退出条件：长期维护，随规则演进更新。
 
 ## 范围与边界
 

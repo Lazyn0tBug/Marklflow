@@ -14,7 +14,7 @@
  * **不归它管** ⇒⇒ 消息类别那一份（`check-message-vocabulary.ts` 管全族 ✓）⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 哪些失败**不该**通知 ⇒⇒⇒④ ⇒⇒⇒④ 那是设计的事 ✓（§2.1 ✓）⇒⇒⇒④
  *
- * **出处**：`docs/contracts/notify-surface.json` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/notify-surface.json` ✓ ⇒⇒⇒④
  * ⇒⇒ 契约 `INV-NOTIFY-1` / `INV-NOTIFY-2` ✓ ⇒⇒⇒④
  */
 

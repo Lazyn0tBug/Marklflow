@@ -16,7 +16,7 @@ import {z} from 'zod';
  * - **invalid** ✓：授权没了 ✓ ⇒⇒ 与写不进去同一支 ✓。
  *
  * **名单只有这一处** ✓ ⇒⇒ 平台层那一份 schema 从这里取 ✓ ⇒⇒⇒④
- * ⇒⇒⇒④ ⇒⇒ **跨语言的那一份**在 `docs/contracts/write-back-status.json` ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ **跨语言的那一份**在 `docs/design/contracts/write-back-status.json` ✓ ⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 这份名单**手写**（类型要的是字面量 ✓ ⇒⇒ 从 JSON 派生会退化成 `string` ✓）⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 于是"两边对得上"由**两侧各跑一遍同一份契约**来保证 ⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 与 `scripts/check-message-vocabulary.ts` 同一手法（两侧对账 ⇒⇒ 不漂）⇒⇒⇒④

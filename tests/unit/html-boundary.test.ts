@@ -12,7 +12,7 @@ import {sanitizeDocumentHtml} from '@marklflow/engine';
  * **为什么重要** ⇒⇒ 这一道门是**外来内容**与**本应用**之间的那一条 ⇒⇒⇒④
  * ⇒⇒⇒④ 它松一分 ⇒⇒ 别人的文档就能在本应用里跑脚本 ⇒⇒⇒④
  *
- * **出处**：`docs/contracts/html-boundary.json` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/html-boundary.json` ✓ ⇒⇒⇒④
  */
 
 /** **新 id 从旧 id 怎么来** ⇒⇒ 这一层拿到的是**一张对照表** ✓ ⇒⇒⇒④ */

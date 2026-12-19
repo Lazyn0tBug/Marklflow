@@ -8,7 +8,7 @@
  * **为什么分三种** ✓ ⇒⇒ **"这个壳没有"与"它打不开"不是一回事** ✓ ⇒⇒⇒④
  * ⇒⇒⇒④ 那个目录压根不在这个壳上 ✓ ⇒⇒ 与它在但打不开 ✓ ⇒⇒ 不是一回事 ✓ ⇒⇒⇒④
  *
- * **出处** ✓ ⇒⇒ `docs/contracts/log-directory.json` ✓ ⇒⇒ 契约 `INV-LOGDIR-2..4` ✓ ⇒⇒⇒④
+ * **出处** ✓ ⇒⇒ `docs/design/contracts/log-directory.json` ✓ ⇒⇒ 契约 `INV-LOGDIR-2..4` ✓ ⇒⇒⇒④
  */
 
 /**

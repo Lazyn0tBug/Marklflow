@@ -13,7 +13,7 @@ import type {WriteBackResult} from '../../src/application/workspace/documentSync
  * 关闭标签页 ✓（设计 M5-8 ✓、§16 ✓）。
  * **它是"一次写"** ✓ ⇒⇒ 提示只问**写**那件 ✓ ⇒⇒ **放弃 = 不写回直接关** ✓
  * ⇒⇒ **标签页不会再被困住** ✓。
- * **出处**：`docs/contracts/close-tab.json` ✓ ⇒⇒⇒④
+ * **出处**：`docs/design/contracts/close-tab.json` ✓ ⇒⇒⇒④
  */
 
 const doc: DocumentRecord = {...createNewDocument('报告'), markdown: '# 报告'};

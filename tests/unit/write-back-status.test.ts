@@ -1,5 +1,5 @@
 import {it, expect} from 'vitest';
-import contract from '../../docs/contracts/write-back-status.json';
+import contract from '../../docs/design/contracts/write-back-status.json';
 import {targetStatusSchema} from '../../src/application/workspace/targetStatus';
 
 /**

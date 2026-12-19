@@ -361,6 +361,6 @@ Luna 在 React/ReactDOM 19.3.1、Playwright 1.64.1、Chromium 156.0.8078.4 headl
 1
 ```
 
-契约 JSON：[notify-surface.json](../contracts/notify-surface.json)（骨架暂留原地，供 `check:contracts` 门禁校验强制点；骨架迁出后本节为唯一出处）。
+契约 JSON：[notify-surface.json](contracts/notify-surface.json)（骨架已迁至 `docs/design/contracts/`（与正文同目录），供 `check:contracts` 门禁校验强制点；骨架迁出后本节为唯一出处）。
 
 规则文字与 JSON 逐字一致；对账以 JSON 为准（骨架迁出前）。
