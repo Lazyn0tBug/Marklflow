@@ -8,7 +8,7 @@
  * **依赖方向**：本模块不依赖 application ✓、不依赖平台层 ✓。
  */
 
-import budget from '../../../docs/contracts/architecture-runtime-budget.json' with {type: 'json'};
+import {runtimeBudget as budget} from '../model/runtimeBudget';
 
 export type DomPriority = 'export' | 'foreground' | 'background';
 export type DomStepKind = 'resources' | 'engine' | 'pagination';

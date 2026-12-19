@@ -12,6 +12,7 @@ export * from './src/model/documentRepository';
 export * from './src/model/diagnosticCodes';
 export * from './src/model/encoding';
 export * from './src/model/engineVersion';
+export * from './src/model/runtimeBudget';
 export * from './src/model/exportDiagnostics';
 export * from './src/model/exportErrors';
 export * from './src/model/exportFormats';

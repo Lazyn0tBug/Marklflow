@@ -1,11 +1,11 @@
-import frozen from '../../../docs/contracts/architecture-runtime-budget.json' with {type: 'json'};
+import {runtimeBudget} from '@marklflow/engine/model';
 import type {TaskKind} from './contracts';
 /** Frozen A0 policy is shared, not a second hand-maintained set of values. */
 function freeze<T extends object>(value: T): Readonly<T> {
   for (const child of Object.values(value)) if (child && typeof child === 'object') freeze(child);
   return Object.freeze(value);
 }
-export const taskBudget = freeze(frozen);
+export const taskBudget = freeze(runtimeBudget);
 export function totalDeadline(kind: TaskKind): number {
   switch (kind) {
     case 'preview.flow':
