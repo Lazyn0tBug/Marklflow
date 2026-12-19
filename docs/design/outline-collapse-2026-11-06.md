@@ -487,3 +487,35 @@ O-D 实施后的更正与记录：
 - **去掉顶部那行「当前章节位于〈…〉」**：实施后判定多余。入口行本来就在屏上、还带强调标记，把它的标题再写一遍没有新增信息，却占了一行位置、多一处会随高亮变化的界面元素。§6.1 已按"只保留够得到"重写，O-19/O-20 相应改写。
 - **去掉行上的级别徽标（H1/H2）**：缩进已经表达层级，级别徽标是多余的，也不是通行的大纲样式。级别是 Markdown 源的信息，不出现在行上。§4.1 已补这条约束。
 - 端到端的两条新用例都验过"去掉实现就失败"：其中 O-20 一开始是**空过**的——Playwright 点击前会自动把元素滚进视口，列表自己就滚过去了，改成用 `evaluate` 触发点击后才有牙齿。
+
+## 大纲契约规则（2026-12-19 自 contracts/ 迁入）
+
+## 范围与边界
+
+- 管：大纲 ⇒⇒ 收不收、跳不跳、挡没挡 ⇒⇒ 一份事实 ⇒⇒
+- 不管：只管**大纲这一侧** ⇒⇒ 标题怎么从源文里出来在 `core/parse/markdown.ts` ✓ ⇒⇒⇒④
+
+## 规则清单
+
+| 编号            | 规则                                                                          | 强制点                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `INV-OUTLINE-1` | **深度 ≥ 3 的分支默认收起** ⇒⇒ 根的深度是 0 ⇒⇒⇒④                              | `tests/unit/outline-state.test.ts`, `tests/unit/outline-tree.test.ts`, `tests/e2e/outline-collapse.spec.ts` |
+| `INV-OUTLINE-2` | **收起只隐藏后代** ⇒⇒ 标题行与折叠按钮保留 ✓ ⇒⇒⇒④                             | `tests/unit/outline-state.test.ts`, `tests/unit/outline-tree.test.ts`, `tests/e2e/outline-collapse.spec.ts` |
+| `INV-OUTLINE-3` | **搜索期间忽略折叠** ⇒⇒ 命中的都可见 ✓ ⇒⇒ 不渲染折叠按钮 ✓ ⇒⇒⇒④               | `tests/unit/outline-state.test.ts`, `tests/e2e/outline-collapse.spec.ts`                                    |
+| `INV-OUTLINE-4` | **换文档 ⇒⇒ 覆盖清零** ⇒⇒ 搜索词保留 ✓ ⇒⇒⇒④                                   | `tests/unit/outline-state.test.ts`, `tests/e2e/outline-collapse.spec.ts`                                    |
+| `INV-OUTLINE-5` | **同名标题变歧义 ⇒⇒ 丢弃它的覆盖** ⇒⇒ 不挪到别处 ✓ ⇒⇒⇒④                       | `tests/unit/outline-state.test.ts`, `tests/unit/outline-tree.test.ts`                                       |
+| `INV-OUTLINE-6` | **跳到一个标题 ⇒⇒ 把它的祖先写为展开** ✓ ⇒⇒⇒④                                 | `tests/unit/outline-state.test.ts`, `tests/e2e/outline-collapse.spec.ts`                                    |
+| `INV-OUTLINE-7` | **高亮被收起挡住 ⇒⇒ 给出入口行** ⇒⇒ 入口是**挡住它的那层祖先** ✓ ⇒⇒⇒④         | `tests/unit/outline-state.test.ts`, `tests/unit/outline-tree.test.ts`, `tests/e2e/outline-collapse.spec.ts` |
+| `INV-OUTLINE-8` | **状态属于别的文档 ⇒⇒ 覆盖视为空** ⇒⇒ 换文档的第一帧不显示旧文档的折叠 ✓ ⇒⇒⇒④ | `tests/unit/outline-state.test.ts`                                                                          |
+
+## 补充
+
+**version**：
+
+```json
+1
+```
+
+契约 JSON：[outline.json](../contracts/outline.json)（骨架暂留原地，供 `check:contracts` 门禁校验强制点；骨架迁出后本节为唯一出处）。
+
+规则文字与 JSON 逐字一致；对账以 JSON 为准（骨架迁出前）。

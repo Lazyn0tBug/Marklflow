@@ -315,3 +315,32 @@ stdout 独立线程与有界镜像队列留待后续需求评估。当前采用�
 - [应用消息方案](app-messaging-plan-2026-11-07.md)：**应用侧**接入本文 §4 的通道（捕获未捕获错误、按本文 §5.2 的封闭枚举分类、三个出口）。本文继续拥有词汇与取信规则；那份设计只拥有应用的接法与迁移步骤，不重复本文的内容。
 - [探针实施方案](pdf-probe-implementation-plan-2026-11-02.md)：§5.1 引用本文；D1b 的证据矩阵与失败归类按本文的取信规则执行。
 - [探针阶段记录](../reviews/pdf-probe-stage-record-2026-11-02.md)：D1b 的取证与 L1/L2 的实施结果记于此。
+
+## 日志目录契约规则（2026-12-19 自 contracts/ 迁入）
+
+## 范围与边界
+
+- 管：日志目录 ⇒⇒ 那个入口点了会发生什么 ⇒⇒ 一份事实 ⇒⇒
+- 不管：⇒⇒ 只管**那个入口** ⇒⇒ 日志怎么写、写在哪儿是原生侧的事 ⇒⇒⇒④
+
+## 规则清单
+
+| 编号           | 规则                                                                                   | 强制点                                   |
+| -------------- | -------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `INV-LOGDIR-1` | **那个入口只在桌面壳出现** ⇒⇒ 浏览器那个壳没有那个目录 ⇒⇒ 不给一个点了没用的按钮 ⇒⇒ ⇒④ | `tests/e2e/log-directory-entry.spec.ts`  |
+| `INV-LOGDIR-2` | **打开了就把路径答给用户** ⇒⇒ 他知道去哪儿找 ⇒⇒ ⇒④                                     | `tests/unit/log-directory-entry.test.ts` |
+| `INV-LOGDIR-3` | **这个壳没有就说没有** ⇒⇒ 与打不开分得开 ⇒⇒ ⇒④                                         | `tests/unit/log-directory-entry.test.ts` |
+| `INV-LOGDIR-4` | **打不开就报失败** ⇒⇒ 不假装打开 ⇒⇒ ⇒④                                                 | `tests/unit/log-directory-entry.test.ts` |
+| `INV-LOGDIR-5` | **失败那一条不带目录** ⇒⇒ 路径只露在界面上 ⇒⇒ ⇒④                                       | `tests/unit/log-directory-entry.test.ts` |
+
+## 补充
+
+**version**：
+
+```json
+1
+```
+
+契约 JSON：[log-directory.json](../contracts/log-directory.json)（骨架暂留原地，供 `check:contracts` 门禁校验强制点；骨架迁出后本节为唯一出处）。
+
+规则文字与 JSON 逐字一致；对账以 JSON 为准（骨架迁出前）。
