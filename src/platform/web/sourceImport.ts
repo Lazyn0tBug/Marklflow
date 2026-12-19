@@ -1,6 +1,6 @@
 import {createSourceImport} from '../sourceImport';
 import {FileFailure} from '../fileFailure';
-import {IMPORT_BYTE_LIMIT} from '@marklflow/engine/model';
+import {IMPORT_BYTE_LIMIT} from '../../application/limits';
 import type {DocumentRecord} from '@marklflow/engine/model';
 
 import type {OpenResult} from '../../application/workspace/sourceImport';

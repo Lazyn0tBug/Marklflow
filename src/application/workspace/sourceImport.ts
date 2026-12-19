@@ -1,6 +1,7 @@
 import type {TargetStatus} from './targetStatus';
 import type {DocumentRecord} from '@marklflow/engine/model';
-import {documentSchema, formatBytes} from '@marklflow/engine/model';
+import {documentSchema} from '@marklflow/engine/model';
+import {formatBytes} from '../limits';
 
 import {taskBudget} from '../tasks/budget';
 

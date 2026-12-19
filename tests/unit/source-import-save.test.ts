@@ -10,7 +10,7 @@ import {
 import {saveSource} from '../../src/application/workspace/sourceSave';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
 import {createNewDocument} from '@marklflow/engine';
-import {IMPORT_BYTE_LIMIT} from '@marklflow/engine/model';
+import {IMPORT_BYTE_LIMIT} from '../../src/application/limits';
 import type {DocumentRecord} from '@marklflow/engine/model';
 
 import {readSourceFile} from '@/src/platform/web/sourceImport';

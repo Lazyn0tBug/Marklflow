@@ -42,6 +42,9 @@ const syncRoot = ['src', 'application', 'sync'] as const;
 const inputRoot = ['src', 'application', 'input'] as const;
 // **共享的封闭词表** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 导出层可以用它 ✓ ⇒⇒ **目标路径没有扩展名** ✓ ⇒⇒ 比较时不带 `.ts` ✓
 const categoryRoot = ['src', 'application', 'messagecategories'] as const;
+// **应用的读取与写回上限** ✓ ⇒⇒ 纯数据单文件 ✓（零 import ✓）⇒⇒ 2026-12-19 自 engine 迁出 ✓
+// ⇒⇒ 宿主政策归宿主 ✓ ⇒⇒ 契约 JSON 只是测试对账基准 ✓（见 docs/contracts/file-read.json ✓）
+const limitRoot = ['src', 'application', 'limits'] as const;
 const sessionRoot = ['src', 'application', 'sessions'] as const;
 const workspaceRoot = ['src', 'application', 'workspace'] as const;
 // **工作台容器** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 只管状态与转换、不引 React、不碰 DOM ✓ ⇒⇒⇒④
@@ -320,7 +323,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
         !(engineTier && (insideAny(target, ENGINE_TIER_ROOTS) || inside(target, STYLES_ROOT))) &&
         !(
           workspacePure &&
-          [workspaceRoot, sessionRoot, taskRoot, cacheRoot].some((p) => inside(target, p))
+          ([workspaceRoot, sessionRoot, taskRoot, cacheRoot].some((p) => inside(target, p)) ||
+            at(target, limitRoot))
         ) &&
         !(
           sessionPure &&

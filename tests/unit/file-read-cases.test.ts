@@ -2,6 +2,7 @@ import {it, expect} from 'vitest';
 import contract from '../../docs/contracts/file-read.json';
 import {readSourceFile} from '@/src/platform/web/sourceImport';
 import {FileFailure} from '@/src/platform/fileFailure';
+import {IMPORT_BYTE_LIMIT, NATIVE_WRITE_BYTE_LIMIT} from '@/src/application/limits';
 
 /**
  * **同一批字节 ⇒ 同一个标识** ✓。
@@ -36,4 +37,11 @@ it('gives the same result as the native side for the same bytes', async () => {
       expect((error as FileFailure).code, testCase.id).toBe(testCase.expect.code);
     }
   }
+});
+
+it('the app byte limits match the shared contract', () => {
+  // **应用常量与契约对账** ✓（2026-12-19 起常量在代码、JSON 只当对账基准 ✓）
+  // ⇒⇒ 改契约不改这里 ⇒⇒ 红 ✓ ⇒⇒ 原生侧同一条由 files/mod.rs 盯 ✓ ⇒⇒⇒④
+  expect(IMPORT_BYTE_LIMIT).toBe(contract.limits.importBytes);
+  expect(NATIVE_WRITE_BYTE_LIMIT).toBe(contract.limits.nativeWriteBytes);
 });

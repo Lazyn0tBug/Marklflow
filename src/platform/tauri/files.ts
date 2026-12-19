@@ -7,12 +7,8 @@ import {
   targetStatusSchema as applicationTargetStatusSchema,
   type TargetStatus,
 } from '../../application/workspace/targetStatus';
-import {
-  NATIVE_WRITE_BYTE_LIMIT,
-  formatBytes,
-  bytesFromBase64,
-  dataUriFromBase64,
-} from '@marklflow/engine/model';
+import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '../../application/limits';
+import {bytesFromBase64, dataUriFromBase64} from '@marklflow/engine/model';
 import type {LocalResourceProduct, PaperSize} from '@marklflow/engine/model';
 
 /**
