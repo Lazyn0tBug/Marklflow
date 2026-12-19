@@ -60,6 +60,8 @@
 
 `App.tsx` 有 `loadError` / `actionError` / `storageWarnings` 三个状态 ⇒ 渲染成一条 `<aside role="alert">`。⇒ 用户可见的通知有地方放，但那是**存储恢复**的面 ⇒ 未捕获错误不该挤进那条（语义不同、样式不同、恢复按钮也不该出现）。
 
+桌面上 `window.confirm` 的弹出不归应用管 ⇒⇒ 删除入口已换应用内对话框（默认焦点在取消）✓；门禁、另存为跨目录、关标签页三处仍靠宿主 confirm ⇒⇒ 迁移与否待产品定 ⇒⇒（2026-12-19 自删除流评审迁入 ✓）
+
 ---
 
 ## 2. 语义模型：三条去向
@@ -152,6 +154,8 @@ React 19 的根可以带选项：`createRoot(container, {onUncaughtError, onCaug
 
 **重叠必须消掉**：一个逃出 React 树的错误会**同时**触发 React 的根选项与 `window.onerror` ⇒⇒ 报两次 ⇒⇒ 处理：React 的根选项报告后，把该错误对象记进一个 `WeakSet`（本次运行内）⇒ `window.onerror` / `unhandledrejection` 遇到已记过的就跳过 ⇒⇒ 一次问题只出一份报告 ✓（P-3）。
 
+定位串的归属：调用点不填时由失败出口自动补"调用它的那一处"（跳过捕获器自己那一帧，原语在 `callsite.ts`）⇒ 不给每个调用点手写 ⇒ 生产包里定位指向 bundle，只有开发构建才是源文件与行。（2026-12-19 自删除流评审迁入 ✓）
+
 ### 3.3 类别枚举
 
 **词表在基座那边** ✓（[日志基座](log-base-plan-2026-11-03.md) §5.2.1 ✓ ⇒ 基座 §9 说基座拥有词汇 ✓）⇒⇒ **这里不重复那张表** ✓ ⇒⇒ 只说应用这边怎么用它 ✓：
@@ -172,6 +176,8 @@ React 19 的根可以带选项：`createRoot(container, {onUncaughtError, onCaug
 | 浏览器控制台 | 原始文本（`console.error`），带诊断 id                                  | 不当作证据（控制台不是归档）     |
 
 ⇒ 端口放在 `src/core/platform/` 下、**两个实现**（`tauri/` ⇒ `log_event`；`web/` ⇒ 控制台）⇒ 与既有的平台端口同构 ⇒ **应用层不直接碰 `console` 或 `log_event`** ⇒ 这条要进边界检查（`scripts/check-module-boundaries.ts`）。
+
+`rejection:string` 的坐实与闭环：已缩到 `get_runtime_prefs` / `get_platform_info` 两个查询类 invoke ⇒ 类别与定位契约生效后的第一次运行即应从日志坐实；若仍未坐实 ⇒⇒ 在开发构建（有源行定位）下复现一次即可裁决是否出自导出准备那条链。（2026-12-19 自删除流评审迁入 ✓）
 
 ### 3.5 应用层失败的类别词表
 
@@ -206,6 +212,10 @@ React 19 的根可以带选项：`createRoot(container, {onUncaughtError, onCaug
 - **报告通道自身失败不再报告自身**（基座 §4 的"失败不再调用 log_event 记录自身失败" ✓）。
 
 ---
+
+### 3.7 验收证据口径与后续设计项（2026-12-19 自日志收口评审迁入）
+
+序列化值未经独立断言的字段（如 `run_start.log_call_timeout_ms`）不写作真实 GUI 输出证据 ⇒⇒ 真实 GUI 证据另需一轮真机落盘 ✓。平台默认日志目录、总量/保留期、发布态日志获取入口仍待设计 ⇒⇒
 
 ## 4. 通知面的规格
 

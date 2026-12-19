@@ -105,4 +105,4 @@
 ## 8. 实例
 
 - 暂无采用本格式的实例。
-- [开放问题清单](../design/export-outputs-open-questions-2026-11-02.md) 是一份未收口的题单，本轮不改动它。是否按本格式收口，需要先单独盘点它的规模与内容。
+- 开放问题清单（原 `../design/export-outputs-open-questions-2026-11-02.md`，约 106 KB）已于 2026-12-19 收口：有效决定迁入[输出方案 §8.2](../design/export-outputs-formula-and-print-plan-2026-10-30.md)，原档随 1.0.0 清理移出主树（git 历史可回溯）。
