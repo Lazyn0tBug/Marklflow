@@ -15,7 +15,7 @@ import {PAPER_SIZES, PAPER_SIZE_NAMES, paperCssSize} from '@marklflow/engine/mod
  */
 
 it('INV-PAPER-1 takes the sizes from the shared contract', () => {
-  // **契约那份就是唯一出处** ⇒⇒ 页面侧不多抄一份 ⇒⇒⇒④
+  // **页面侧持常量 ✓（2026-12-19 起契约 JSON 不进交付物）** ⇒⇒ 与契约的对齐由本用例盯住 ✓ ⇒⇒⇒④
   expect(PAPER_SIZES).toEqual(contract.sizes);
   // **名字那一列手写** ⇒⇒ 但**键必须与契约一致** ⇒⇒⇒④
   expect([...PAPER_SIZE_NAMES].sort()).toEqual(Object.keys(contract.sizes).sort());
