@@ -5,6 +5,13 @@ import {
   dualWorkerPolicySchema,
   backgroundPendingCapacity,
 } from '../../src/application/tasks/dualWorkerPolicy';
+import contract from '../../docs/contracts/architecture-dual-worker-budget.json';
+
+it('matches the frozen dual-worker contract', () => {
+  // **常量与契约深相等** ✓（2026-12-19 起常量在代码 ✓，JSON 只当对账基准 ✓）⇒⇒⇒④
+  expect(dualWorkerPolicy).toEqual(contract);
+});
+
 it('fixes two independent serial workers and rejects obsolete reservation policies', () => {
   expect(dualWorkerPolicy.workers).toEqual({
     foreground: 1,
