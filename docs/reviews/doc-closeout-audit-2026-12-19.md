@@ -493,3 +493,54 @@
 **瘦身账（未精简，判断型残项，当前 KB）**：local-document-support 288、V0.2.11 193、workbench-model 93、pdf-probe-implementation-plan 80、flow-decomposition 78、app-layer-slimming-plan 69、log-base-plan 64、export-outputs-plan 63、app-messaging 60、message-surface 55、outline-collapse 52。
 
 **新增待复核 1 条**：workbench-ui-design-2026-11-13.md:165 状态行"步骤 5—7、9 未提交；步骤 8 未实施"——需对 git 历史核实 5—7/9 是否已提交。既有 10 条待复核不变（见 §二批次 C）。
+
+## 六、删除轮 R2 计划（2026-12-19 制定，待批准后执行）
+
+背景：附录 A 只逐份判定过 reviews 的 90 份 **md**；复查时发现 reviews/ 还有 **24 份 evidence JSON** 从未被逐份判定，且其中部分"保留"md 的引用前提已被 D3 删除破坏。R2 以全类型引用扫描重立账。
+
+### R2-A：reviews/ evidence JSON 24 份（全部）
+
+- 事实：全类型孤儿扫描（代码/脚本/测试/CI/md/JSON）——19 份零引用；5 份（u5b/u6a/u6b/u6c/u6f）仅被同组待删 JSON 链式引用，整组删除后引用归零。无目录遍历消费者（`pdf-probe-check.ts` 只走 acceptance/pdf-probe）。
+- 处置：**整组删除**（与 60 份 acceptance 孤儿同类：过程证据退出主树，git 历史可回溯）。
+
+### R2-B：reviews/ md 6 份（"保留"前提已失效）
+
+保留理由引用的 acceptance JSON 已随 D3 删除，且受保护 3 JSON 不引用它们（已核）、无其他存活入链（已扫）：
+
+| 文件 | 前提失效点 | 前置动作 |
+| --- | --- | --- |
+| architecture-a1-implementation-2026-10-25.md | 引用它的 runtime JSON 已删 | 无（结论已由现行架构说明 §7 收口摘要承接） |
+| tauri-migration-m1-2026-10-29.md | 引用它的 m1 JSON 已删 | **先迁"未验证@18"**（审计在档注明未迁出）→ 迁 tauri-migration-plan 或 OS 审计 §七 |
+| tauri-migration-m2-2026-10-30.md | 引用它的 m2 JSON 已删 | 查未验项并先迁出 |
+| web-native-pdf-code-review-2026-10-27.md | 引用它的 baseline JSON 已删 | 无 |
+| web-regression-closeout-2026-10-29.md | 引用它的两份 JSON 已删 | 删时改指 web-export-support:53 的链接（标注移出） |
+| web-regression-code-review-2026-10-29.md | 引用它的 JSON 已删 | 无 |
+
+### R2-C：typescript-strict-review-2026-10-25.md
+
+ci.md:185 的沿革段落已自含快照数字（76 单元/契约、22 Chromium）与运行边界——吸收实质已完成；删除后该链接改注"随 1.0.0 清理移出主树，git 历史可回溯"。
+
+### R2-D：research/web-persistence-on-unload-questions.md
+
+生命周期指南 §3 表（lifecycle:84）已给出处置意见："将有依据的结果归入持久化说明，未解决问题留一条待办；题单本身不作为最终交付文档长期保留"。吸收动作：local-document-support Q5 行补一条待办指针；题单删除（`docs/research/` 目录随之消失；local-doc:848 链接改注）。
+
+### R2-E：根部 `.README.md.swp`
+
+未跟踪 vim 交换文件，无内容价值，删除。
+
+### 明确不删（R2 复核后维持保留）
+
+pdf-probe 域 3 份（stage-record / windows-build-check / pdf-content-check-decision）、os-compatibility-audit、html-review、image-export-capture-xml、export-pdf-filename-and-export-dialog、native-print-paper-size、third-party-boundary-x（contracts/m0-baseline.json 活引用）、reviews/README 索引、本审计报告（T4 收尾自撤）、acceptance/ 手动清单 7 md、受保护 3 JSON 与 pdf-probe 取证 24 文件。
+
+### 执行顺序与门
+
+R2-A → R2-B（含两项未验项迁出）→ R2-C/D/E → reviews/README 索引行同步 → 死链复扫归零 → `bun run format` + `check:sync` → 单独提交。体量预估：33 项、md 约 110 KB。
+
+### 待批准的判断项
+
+1. R2-B 六份是否照删（tauri-m1/m2 曾是"冻结验收索引"的引用对象，但索引 JSON 已在 D3 删除，链已断）。
+2. R2-D 题单：按 lifecycle 意见删，或留到草稿落盘收口后再删。
+
+### 执行记录（2026-12-20）
+
+两项判断项经批准：R2-B 照计划全删；R2-D 按 lifecycle 意见删。已执行：R2-A 24 份 JSON、R2-B 6 份 md（m1 未验项先行迁入[OS 兼容审计 §七](os-compatibility-audit-2026-12-14.md)：桌面壳与桥接的 Windows release/bundle、跨 OS、远端 CI）、R2-C、R2-D（local-doc Q5 行补待办指针）、R2-E。reviews/ 由 43 文件收敛至 12（10 保留 + 索引 + 本报告）；`docs/research/` 目录消失；reviews/README 索引无需改行（被删档无索引行，已核）。删除后全量死链复扫：真死链 0（余 9 处均为 §五 所列误报/历史路径类）。
