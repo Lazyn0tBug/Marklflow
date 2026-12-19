@@ -226,7 +226,7 @@ finished 为正常收口，期限只防止暂停、未结算或异常样式变�
 
 Luna 在 React/ReactDOM 19.3.1、Playwright 1.64.1、Chromium 156.0.8078.4 headless 中完成 9/9 场景，页面错误为 0。StrictMode 开启，正常路径确认 opacity/transform 均 fulfilled、完成原因为 finished；子元素过渡及无关属性未混入观察。覆盖零时长、无目标变化、减少动态效果、取消的 Promise 拒绝、退出中卸载、自动到期、手动与到期近时序幂等、shown 阶段卸载清理计时，以及暂停后的期限兜底。场景可包含多个断言，不将覆盖点数量当作独立测试数量。
 
-本机实验目录 D:/codex/message-waapi-probe，含 probe.tsx、index.html、runner.cjs、review.md 和 evidence.json；命令为 node D:/codex/message-waapi-probe/runner.cjs。夹具 SHA-256：probe.tsx 为 9439f493f5e9bf35942e555d0f50a71e71a912b440fbf543e9e814630c4e9949；其余源/构建 hash 见 review.md。初始实验目录未纳入仓库，不保证其他机器可用。实验审查现归档为 [独立能力记录](../reviews/message-waapi-probe-2026-11-12.md)，事件证据为 [实验 JSON](../acceptance/message-waapi-probe-2026-11-12.json)。生产 Hook 的可复现浏览器夹具为 tests/fixtures/messages/message-lifecycle.html，相关测试为 tests/e2e/message-lifecycle.spec.ts；其验证结果与独立实验分别记录。
+本机实验目录 D:/codex/message-waapi-probe，含 probe.tsx、index.html、runner.cjs、review.md 和 evidence.json；命令为 node D:/codex/message-waapi-probe/runner.cjs。夹具 SHA-256：probe.tsx 为 9439f493f5e9bf35942e555d0f50a71e71a912b440fbf543e9e814630c4e9949；其余源/构建 hash 见 review.md。初始实验目录未纳入仓库，不保证其他机器可用。实验审查现归档为 独立能力记录（随 1.0.0 清理移出主树，git 历史可回溯），事件证据为 [实验 JSON](../acceptance/message-waapi-probe-2026-11-12.json)。生产 Hook 的可复现浏览器夹具为 tests/fixtures/messages/message-lifecycle.html，相关测试为 tests/e2e/message-lifecycle.spec.ts；其验证结果与独立实验分别记录。
 
 首个加强子元素断言在父节点退出后才查询，因元素已卸载而超时；修正为退出期间查询后 9 场景通过，保留首次失败，不将它归因为能力缺陷。构建准备的路径及 JSX 解析失败与修正见实验 README。
 
@@ -248,7 +248,7 @@ Luna 在 React/ReactDOM 19.3.1、Playwright 1.64.1、Chromium 156.0.8078.4 headl
 
 - T1 已接入：src/presentation/messages/useMessageLifecycle.ts 独立管理停留与退出观察；样式仍归 messages.css，纯组件仅增加 elementRef 和 inert。删除 MESSAGE_LEAVE_MS 和 timing.ts，无固定退出延迟、无 CSS 时序列表解析、无 rAF 循环。实例资源由 AbortController 清理；Promise 返回前核对实例有效性，同一实例完成一次。焦点恢复只处理该消息所属焦点或手动关闭后的 body 落点，选择同消息区域内非退场且可用的控件；没有区域时不替宿主猜测焦点目标。
 - T2 已接入：通知列表保留原 store、类别资格及 10 秒停留；开发样例保留独立 6 秒规则。样例重新选择生成新实例键；导入结果按批次使用独立实例，所属回调核对批次，旧退出不能清除新结果。文档 Tab 切换不增加清空消息规则。
-- T3 自动部分及相关工作台检查见 [本轮验收记录](../reviews/message-lifecycle-t1-t3-2026-11-12.md)。独立探针不能替代生产回归；新增 tests/e2e/message-lifecycle.spec.ts 对真实 Hook 与组件做浏览器测试，覆盖同任务挂载关闭、StrictMode、过滤、零时长、取消、暂停兜底、卸载与替换、幂等和 inert/焦点，并沿用 message-region、message-presentation 与 source-import 回归。当前可用引擎为 Chromium；Windows WebView2、其他系统 WebView、读屏与跨平台发行验收仍待补，不宣称 T3 全平台完成。
+- T3 自动部分及相关工作台检查见 本轮验收记录（随 1.0.0 清理移出主树，git 历史可回溯）。独立探针不能替代生产回归；新增 tests/e2e/message-lifecycle.spec.ts 对真实 Hook 与组件做浏览器测试，覆盖同任务挂载关闭、StrictMode、过滤、零时长、取消、暂停兜底、卸载与替换、幂等和 inert/焦点，并沿用 message-region、message-presentation 与 source-import 回归。当前可用引擎为 Chromium；Windows WebView2、其他系统 WebView、读屏与跨平台发行验收仍待补，不宣称 T3 全平台完成。
 
 人工验收在自动检查通过后的当前 Tauri 开发构建进行：
 

@@ -24,7 +24,7 @@ Web/Tauri 使用同一个 `ExportService` 类与格式生成器，各自组合�
 | DOCX 公式    | `src/core/export/mathmlToOoml.ts`、`docxExporter.ts`、`outputCapabilities.ts` | 已有共用 native/fallback/unsupported 判定、OMML 输出、降级详情及 SVG/PNG 图片路径；不是待从零实现                                           |
 | 冻结语义     | `src/core/export/exportContent.ts`、`src/core/render/mathJaxAdapter.ts`       | export-html-v3；MathML 语义与视觉层共存，源式挂宿主 data-mf-tex；不采用 annotation 存源码                                                   |
 
-历史记录：[导出现场问题](../reviews/docx-blank-formula-and-pdf-second-print-report-2026-10-31.md)、[交付调查](../reviews/export-delivery-research-questions-2026-10-31.md)、[语义树与位置问题](../reviews/mathml-position-crash-assessment-2026-10-31.md)。此前文档记载 473 项单元通过、e2e 136/138（两项失败）；这是历史结果，既有失败也不能算全量通过。本次不复用该计数宣称当前 HEAD 测试通过。宿主视口调整已在代码中，不再列为待实现；其跨系统因果与稳定性仍需真实保存验证。
+历史记录：导出现场问题、交付调查、语义树与位置问题三份评审（随 1.0.0 清理移出主树，git 历史可回溯）。此前文档记载 473 项单元通过、e2e 136/138（两项失败）；这是历史结果，既有失败也不能算全量通过。本次不复用该计数宣称当前 HEAD 测试通过。宿主视口调整已在代码中，不再列为待实现；其跨系统因果与稳定性仍需真实保存验证。
 
 ## 3. 单一业务服务与双平台组合根
 

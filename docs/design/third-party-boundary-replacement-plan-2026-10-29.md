@@ -108,7 +108,7 @@ EX-W0系统PDF文件/默认名/取消、原生字节保存的真实磁盘/覆盖
 
 实施授权补充：用户明确采用最终文件名组件<=255 UTF-8字节、完整grapheme、移除120码点上限；该决策已满足第4.1节兼容性批准条件，无需重复确认。详见[命名契约](export-filename-contract-2026-10-29.md)。
 
-阶段收口摘要：F0提交39d042f，F1实施与审查见[执行记录](../reviews/filename-replacement-f0-f1-2026-10-29.md)；F2回归见[执行记录](../reviews/filename-replacement-f2-2026-10-29.md)；P0结论GO-P1并固定file-type22.2.0与APNG比较契约，P1接入完成见[执行记录](../reviews/image-signature-p1-2026-10-29.md)；C0/C1仅去重roleQueue前台快照重复UTF-8测量（提交2da2d00、18a99fd），其余差异化边界保留，潜在existing asset重复验延期且不跳过总量预算；X最终审查与回归见第7节。EX-T仍未授权，不自动启动。
+阶段收口摘要：F0提交39d042f，F1实施与审查见执行记录（随 1.0.0 清理移出主树，git 历史可回溯）；F2回归见执行记录（随 1.0.0 清理移出主树，git 历史可回溯）；P0结论GO-P1并固定file-type22.2.0与APNG比较契约，P1接入完成见执行记录（随 1.0.0 清理移出主树，git 历史可回溯）；C0/C1仅去重roleQueue前台快照重复UTF-8测量（提交2da2d00、18a99fd），其余差异化边界保留，潜在existing asset重复验延期且不跳过总量预算；X最终审查与回归见第7节。EX-T仍未授权，不自动启动。
 
 ## 瘦身待复核
 

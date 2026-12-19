@@ -52,7 +52,7 @@ HTML/CSS具体支持继续按第16章[基线](../contracts/html-capabilities.md)
 
 [实施记录](../reviews/web-regression-closeout-2026-10-29.md)、[自动回归JSON](../acceptance/web-regression-auto-2026-10-29.json)、[实际产物JSON](../acceptance/web-regression-artifacts-2026-10-29.json)。稳定归档D:/codex/ex-w3-evidence-2026-10-29；每份产物有来源测试目录、原路径及SHA-256，不由旧临时工作区路径代替当前证据。
 
-文件名迁移进度：F0/F1已完成，F2工作台/六格式及旧导入流程回归由Luna测试通过；本步独立审查按用户决定留待X，不据此改写EX-W0或系统保存手动门槛。见[命名契约](export-filename-contract-2026-10-29.md)及[F2测试记录](../reviews/filename-replacement-f2-2026-10-29.md)。
+文件名迁移进度：F0/F1已完成，F2工作台/六格式及旧导入流程回归由Luna测试通过；本步独立审查按用户决定留待X，不据此改写EX-W0或系统保存手动门槛。见[命名契约](export-filename-contract-2026-10-29.md)及F2测试记录（随 1.0.0 清理移出主树，git 历史可回溯）。
 
 ## P1 图片签名边界补充
 
