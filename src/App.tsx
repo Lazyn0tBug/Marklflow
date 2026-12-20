@@ -96,13 +96,13 @@ import {
 import {isDesktopRuntime} from '@/src/platform/tauri/runtime';
 import {nativeDiskPorts} from '@/src/platform/tauri/filePorts';
 import {webDiskPorts} from '@/src/platform/web/filePorts';
-import {WorkspaceResourceSets} from '@/src/platform/web/workspaceResourceSets';
+import {WorkspaceResourceSets} from '@/src/platform/workspaceResourceSets';
 import {createDirectoryGrants} from '@/src/platform/web/directoryGrants';
 import {adoptDroppedDirectory} from '@/src/platform/web/directoryDrop';
-// 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：引擎不知道宿主，
-// 读宿主全局的那一半在平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
-import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
-installWebEnginePorts();
+// 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：Web 与桌面原生共用同一套引擎端口装配，
+// 引擎不知道宿主，读宿主全局的那一半在共享平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
+import {createWorkbenchPreviewRuntime, installSharedEnginePorts} from '@/src/platform/rendering';
+installSharedEnginePorts();
 import {editableHtmlSource} from '@marklflow/engine';
 import {exportFile} from './application/exports/exportFile';
 import {INPUT_INTERRUPT_TEXTS, SAVE_AS_TEXTS, GATE_TEXTS} from './application/messages';
@@ -125,11 +125,7 @@ import {
   type ImportItemResult,
   type OpenResult,
 } from './application/workspace/sourceImport';
-import {
-  WorkbenchPreviewRuntime,
-  derivePreviewView,
-  type PreviewView,
-} from '@/src/platform/web/workbenchPreviewRuntime';
+import {derivePreviewView, type PreviewView} from './application/rendering';
 import {markdownSha256} from './application/tasks/previewIdentity';
 
 import type {PreviewReadings} from './application/layout/readings';
@@ -196,7 +192,9 @@ export default function App() {
     new WorkspaceResourceSets(contexts, nativeDiskPorts, directoryGrants),
   ).current;
   const runtime = useRef(
-    new WorkbenchPreviewRuntime(sessions, (documentId) => resourceSets.for(documentId)),
+    createWorkbenchPreviewRuntime(sessions, {
+      resourceSets: (documentId) => resourceSets.for(documentId),
+    }),
   ).current;
   /** 状态显示台：协作对象，负责聚合各领域状态通道并向底栏解耦投影。 */
   const statusBoard = useRef(new StatusBoard()).current;

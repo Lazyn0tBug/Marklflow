@@ -2,7 +2,7 @@ import React, {useCallback, useRef} from 'react';
 import type {ThemeSpec} from '@marklflow/engine/model';
 
 import {documentStyle, escapeHtml} from '@marklflow/engine';
-import type {PreviewView} from '@/src/platform/web/workbenchPreviewRuntime';
+import type {PreviewView} from '../../application/rendering';
 
 import type {PreviewReadings} from '../../application/layout/readings';
 import type {PreviewFact} from './previewRestoration';

@@ -78,6 +78,8 @@ const commandModules = [
 const layoutRoot = ['src', 'application', 'layout'] as const;
 // **状态显示台模型与投影** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 不引 React、不碰 DOM、不引平台层 ✓ ⇒⇒⇒④
 const statusRoot = ['src', 'application', 'status'] as const;
+// **共享渲染编排层（Web 与原生共用）** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 不引 React、不碰 DOM、不引平台层 ✓ ⇒⇒⇒④
+const renderingRoot = ['src', 'application', 'rendering'] as const;
 /** 平台层：端口住在这儿 ✓ ⇒⇒ 它的 console 是**出口本身** ✓ ⇒⇒ 规则不管它 ✓。 */
 const cacheRoot = ['src', 'application', 'previewcache'] as const;
 
@@ -215,6 +217,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
     commandPure = inside(path, commandRoot),
     layoutPure = inside(path, layoutRoot),
     statusPure = inside(path, statusRoot),
+    renderingPure = inside(path, renderingRoot),
     applicationPure =
       taskPure ||
       exportPure ||
@@ -228,7 +231,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
       draftPure ||
       commandPure ||
       layoutPure ||
-      statusPure,
+      statusPure ||
+      renderingPure,
     pure = corePure || applicationPure,
     // **引擎层** ✓：受 import 纯度约束 ✓，但不是 pure 层 ⇒⇒ domGlobals 不查（R3 ✓）。
     engineTier = insideAny(path, ENGINE_TIER_ROOTS),
@@ -367,6 +371,13 @@ export function checkModuleSource(file: string, source: string, root = process.c
           (inside(target, statusRoot) ||
             at(target, ['src', 'application', 'messages']) ||
             inside(target, workspaceRoot))
+        ) &&
+        // **共享渲染编排纯层**：同层互引 + 调度/会话/缓存/工作区预览验证纯层 ⇒⇒ 不碰平台、DOM 与组件 ✓
+        !(
+          renderingPure &&
+          [renderingRoot, taskRoot, sessionRoot, cacheRoot, workspaceRoot].some((p) =>
+            inside(target, p),
+          )
         )
       )
         failures.push('pure module cannot import ' + name);
