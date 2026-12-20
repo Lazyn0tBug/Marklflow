@@ -125,4 +125,4 @@
 - 收口清单（随 1.0.0 清理移出主树，git 历史可回溯）：说"做完了"之前要确认的事。
 - [CI 与门禁故障档案](../ci-incidents.md)：门踩过的坑与它们的编号。
 - [设计原则与决策索引](../design/design-principles.md)：跨语言的取舍原则。
-- [Rust 模块整理方案](../design/rust-module-organization-plan-2026-11-11.md)：原生侧的模块组织（是否实施以实际阶段记录为准）。
+- 原生侧模块组织见[现行架构说明 §5A](../design/architecture-2026-12.md)。

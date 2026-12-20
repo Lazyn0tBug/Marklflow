@@ -245,7 +245,7 @@ docs/
 经架构设计与代码综合审查，以下进阶排版与输出优化项已暂存至待办储备池（TODO Backlog）：
 
 1. **统一输出与桌面交付**：当前已有 OMML 公式转换及图片降级路径，剩余正确性、Web 交付、桌面组合与系统证据见[完整输出方案](docs/design/output-delivery-observability-2026-12-20.md)。Word/WPS 可编辑性仍需各自实际验收。
-2. **CM6 + Vim**：仅有[独立可行性与代价讨论](docs/design/cm6-vim-feasibility-and-cost-2026-11-01.md)，尚未迁移，当前编辑器仍为 textarea。
+2. **CM6 + Vim**：已决定迁移 CodeMirror 6（Vim 不进首版），编辑命令端口与测试对象两步已落（2026-12-18）；路线、带出规则与剩余步骤见[现行架构说明 §8A](docs/design/architecture-2026-12.md)。
 3. **Tauri**：桌面壳和独立文件适配已有实现，原生工作区/源文件绑定和生产导出接入仍按[迁移方案（册A A8）](docs/design/workbench-and-document-2026-12-20.md)推进，不把工程准备当成全部桌面功能已交付。
 
 开发审查与验证遵循 AGENTS.md「二、分析与验证」：增量审查、按风险选测、复用有效证据；全量验证按触发条件执行。

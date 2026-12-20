@@ -117,3 +117,12 @@
 - 册A `docs/design/workbench-and-document-2026-12-20.md` 成文 3276 行、八章（执行时 A3 拆为「模型与状态」+「文档绑定与同步」两章，后续章顺延至 A8——§2 表已同步）。五个起草代理分区产出（chA12 448 / chA3a 710 / chA3b 877 / chA45 885 / chA67 331），主会话组装：§16 整节降一级标题（只动标记不动内容）、A6 补 §1.3 不变量与 §6 预算两节、章号重排（逐标题行改，纸张 A4/A3 字样未误伤）、outline §4.1/§6 悬空「§1 约束表」引用与 §13 Future 搜索大纲待批3收进架构 §8。
 - 删除 27 份源档；引用面清账：册内自指 20 处改本册章号、AGENTS 2、docs/README 32、根 README 1、ci-incidents 1、幸存档 12、audit 自身 2（R4 记录死链）；**代码与测试面 34 处 32 文件** basename 改指册A 路径（含 layout-readings.test.ts:66 真读路径、config.rs）。复扫 md 与代码双零残留。
 - 死链审计：7 处中 5 处已知伪报、2 处已修；全仓 43 份 md。
+
+### 批2：册B 迁填（2026-12-20 完成）
+
+- 册B `docs/design/output-delivery-observability-2026-12-20.md` 成文 924 行、六章。四代理分章（chB1 215 与源 1:1 仅 21 行差、§11/§4.2 逐字节 PASS；chB24 107；chB4 272；chB5 310 词表脚本比对原样）+ B3 主会话直写。删除 7 份源档；引用面 76 处（md 68 + 代码 8）；dB24 根相对链接 10 处改文件相对形式；死链收敛至 5 处已知伪报。全仓 36 份 md。
+
+### 批3：架构说明扩展（2026-12-20 完成）
+
+- architecture-2026-12.md 130→258 行：§4A 不变量总索引（24 族行，定义源/引用源之分，INV-SYNC 两族分列）、5A 原生侧模块组织（rust-module-organization 活结论）、§6 末 HTML-001 决策行、§8 追加 8A 编辑器迁移（cm6 §0：D1-D5+带出规则+五步顺序）/ 8B 预览优化（V1/V2+启动门槛）/ 8C 多平台输出 / 8D 文档与桌面待办。
+- 删除 4 份源档（rust-module-organization / adr-html-001 / cm6-vim / preview-optimization）；引用面 14 处改指（含 README:248 陈旧句改写为已决定状态、CLAUDE.md:51 措辞更新、rust-feature-criteria:128）；dArch 误贴的插入点 HTML 注释 3 处转为文字出处行。全仓 32 份 md。

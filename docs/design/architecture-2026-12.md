@@ -71,6 +71,36 @@
 | AR12 | 输出默认 HEX/RGB；OKLCH 不作输出前提                                                                                            | `package.json:48` check:palette                                                                     |
 | AR13 | 资源归属：会话管内容/撤销、任务管本次输入与计时器、适配器管 Worker/回调、缓存管产物、视图管监听器                               | 原重构方案 §8；分层一致                                                                             |
 
+<!-- 插入点：architecture-2026-12.md §4 不变量索引 AR 表之后、§5 之前。来源：册A/册B 册头"编号纪律"段（各自 L5）、docs/contracts/html-capabilities.md、AGENTS.md「二、§4.5」（L447/L492-498）、docs/reviews/doc-closeout-audit-2026-12-19.md:292。族编号范围按现册现档最大号计。 -->
+
+### 4A 不变量总索引（全仓 INV-* 族）
+
+AR01—AR13 是架构级约定（见上表），无代码按号引用，机器化在边界脚本与各门禁（上表各行"代码锚点"列）。`INV-*` 族是领域规则的编号事实，定义在各册与契约档，代码按号引用；全仓族一览：
+
+| 族                                                                                               | 编号范围                                                | 定义源                                                                                                      | 引用方式                                                                                       |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| INV-WB                                                                                           | 1..21                                                   | 册A A3（工作台模型）                                                                                        | 代码按号引用（如 INV-WB-19 命令层唯一入口；INV-WB-10 版面读数门禁 `check-layout-readings.ts`） |
+| INV-SYNC（判定十条）                                                                             | 1..10                                                   | 册A A3.12（状态判定）                                                                                       | 代码按号引用；与验收族同前缀，引用时注明"判定/验收"                                            |
+| INV-SYNC（验收二十条）                                                                           | 1..20                                                   | 册A A3.13（视图同步唯一事实源）                                                                             | 同上；测试锚点见 A3.13 族表                                                                    |
+| INV-OUTLINE                                                                                      | 1..8                                                    | 册A A5 契约节（"A4 契约：大纲"）                                                                            | 族表逐条带测试锚点（`tests/unit/outline-state.test.ts` 等）                                    |
+| INV-CHROME                                                                                       | 1..5                                                    | 册A A6 外框                                                                                                 | 族表带检查与用例锚点                                                                           |
+| INV-PREVIEW                                                                                      | 1..8                                                    | 册A A6 预览契约（摆放）                                                                                     | `tests/unit/preview-restoration.test.ts`、`tests/e2e/workbench-source-scroll.spec.ts`          |
+| INV-PCACHE                                                                                       | 1..7                                                    | 册A A6 预览契约（缓存）                                                                                     | 族表带锚点                                                                                     |
+| INV-EDIT / INV-TB / INV-SELECT / INV-BOX                                                         | 1..3 / 1..2 / 1 / 1..8                                  | 册A A1（编辑器）                                                                                            | 族表逐条带测试锚点（如 INV-EDIT-1 撤销键）                                                     |
+| INV-SESSION / INV-SAVEUI / INV-SAVE / INV-DRAFT / INV-CLOSE / INV-STORE / INV-IMPORT / INV-THEME | 1..5 / 1..10 / 1..13 / 1..8 / 1..6 / 1..8 / 1..8 / 1..4 | 册A A2（会话与保存契约族）                                                                                  | 代码按号引用；族表逐条带测试锚点                                                               |
+| INV-IMG                                                                                          | 1..12                                                   | 册B B1 §11（2026-12-20 自总体设计 V0.2.11 §8.6 迁入；图片导出唯一事实源）                                   | 代码锚点随族表（`options.imageQuality`、`AVIF_SPEED`、`resolveFormat` 等）                     |
+| INV-PAGE                                                                                         | 1..5                                                    | 册B B2 §1 契约表                                                                                            | 契约表；按号见册B B2                                                                           |
+| INV-QUALITY                                                                                      | 1..5                                                    | 册B B2 §2 契约表                                                                                            | 滑块交互细则；`options.imageQuality`                                                           |
+| INV-LOG                                                                                          | 1..7                                                    | 册B B5 §5.2.3                                                                                               | 代码按号引用（表带字段锚点）                                                                   |
+| INV-LOGDIR                                                                                       | 1..5                                                    | 册B B5 文末契约节                                                                                           | 契约规则清单（自 contracts/ 迁入）                                                             |
+| INV-NOTIFY                                                                                       | 1..2                                                    | 册B B4.5 契约节                                                                                             | 门禁 `scripts/check-notify-surface.ts`                                                         |
+| INV-HTML                                                                                         | 1..5                                                    | docs/contracts/html-capabilities.md 规则清单                                                                | 契约表（如 INV-HTML-1 URL 白名单）                                                             |
+| INV-TEST                                                                                         | 1..7                                                    | AGENTS.md「二、§4.5」（L492-498；迁自《流程分解与失败定位》，编号沿用原文）                                 | 用例评审与检查方法按号引用                                                                     |
+| INV-NATIVE-1                                                                                     | 1                                                       | 无册内清单；现知唯一引用点 docs/reviews/doc-closeout-audit-2026-12-19.md:292（native-failures.json 硬保护） | 门禁 `scripts/check-native-failures.ts`                                                        |
+| AR01—AR13                                                                                        | 01..13                                                  | 本档 §4 上表                                                                                                | 无代码按号引用；机器化在边界脚本与门禁                                                         |
+
+INV-SYNC 两族之分：**判定十条**管状态判定、**验收二十条**管视图同步唯一事实源——同前缀不同族，写号须注明。空位号是未迁小节（两册册头同款纪律）。管理规则：**编号稳定不复用 ⇒⇒ 改事实改文字不改号 ⇒⇒ 删掉的事实保留编号并标"已废弃"**。
+
 ## 5. 平台数据分界
 
 - **Web 路径**：浏览器原生输出；不生成 PDF 字节、不封装 Chromium、不采用 Puppeteer（原栈评估 L5/L169；依赖面无 puppeteer/jspdf/svg2pdf）。
@@ -78,6 +108,59 @@
 - **写边界**：原生写字节上限 104_857_600（`src/application/limits.ts:21`）；仅实际提交完成才报 saved。
 - **数据分界原则**：json/toml 作为配置可跨端共享；contracts JSON 是测试对账基准，不是运行输入（A 类常量化后交付零契约 import）；rust/ts 内容与数据分界按 M0 契约。
 - **存储后端决策延后**：先修数据契约与恢复流程，不为 Tauri 先引 SQLite/ORM（原栈评估 L107/L111）。
+
+来源：rust 模块整理方案（活结论已并入本节；收口流水与行数账不迁，源档 git 历史可回溯）。
+
+## 5A 原生侧模块组织
+
+原生侧（`src-tauri/src/`）的组织方案已收口（2026-12-02）：前置 LS1–LS3 与整理各步（N0、N1、F1–F3、L1–L3、X）完成，实施分支 `refactor/rust-module-organization` 并入 `architecture-refactor`，各步实施记录与验证证据在提交历史。本节只保留模块图、归属与行为约束。
+
+### 5A.1 不变约束
+
+整理只动文件布局、不动行为：IPC 命令名称、注册面、参数名与大小写、可选 call_id、返回值、错误码、选择器取消口径与字段序列化不变（不要求前端迁移）；Rust 持有路径与授权、前端只持不透明 key；原文件写回、新目标写入与 PDF 输出语义分离（同目录临时提交、覆盖复核、大小限制、清理顺序不变；提交前复核不是跨进程原子 CAS，不新增此承诺）；日志 schema、字段、限流与队列预算、健康计数、stdout 默认关闭、默认 INFO、执行等待与退出期限不变；仍以冻结 HTML 为导出内容源（不引截图/Chromium/Puppeteer，不升级 MathJax，不替换 Paged.js）；锁持有范围、线程归属、同步/异步方式与 COM 发起/完成等待边界不变。文件迁移会改变日志 at 源定位串、构建标识与代码行号——字段含义与关联关系不变，测试核对新的实际定位、不删定位断言。真实 Windows 日志验收、平台日志目录、发布态日志获取入口仍是未完成项，结构整理不得把它们改成已完成。
+
+### 5A.2 模块图与所有权
+
+```text
+src-tauri/src/
+  commands.rs          中性命令契约：命令枚举与稳定名称映射
+  files/               文件通道
+    mod.rs             薄门面：重导出 + 两端共用限额（READ_LIMIT / WRITE_LIMIT）
+    access.rs          授权、文件引用、摘要与绑定状态
+    io.rs              读取、解码、条件提交与错误映射
+    ipc.rs             守卫、受保护命令接线、选择器与拖放
+    pdf.rs             打印命令：授权消费、回执、流程调用
+  logging/             日志基座
+    mod.rs             公开入口与初始化/退出装配
+    web.rs             页面载荷、消息词表、准入及限流
+    record.rs          字段采集、记录编码与 tracing Layer
+    spans.rs           run / command / page_call 关联状态
+    sink.rs            队列、写线程、stdout、轮转与保留机制
+    health.rs          共享计数与快照
+```
+
+依赖与所有权：commands 不依赖 files、logging 或 Tauri 运行实例；files 与 logging 都依赖 commands，业务从 `crate::commands` 取命令分类、不经 logging 取。files 适配层依赖 access/io 与日志公开入口，access/io 不反向依赖 Tauri 命令层；需要共同错误码或状态类型时在 files 内就近共享，不提前建全项目错误框架。守卫一套（`ensure_allowed`、`in_command_span`、`with_command_identity`、`failure_with_limit`、`limit_for`）与失败形状 `NativeFailure` 归 `files/ipc.rs`——它们是 IPC 适配的一部分；`files/pdf.rs` 对 crate 根可见（注册表要在命令自己那层找宏生成的隐藏符号，access 与 io 仍私有），它向 `files/ipc.rs` 要守卫是"专用的向共用的要"、不是循环、守卫只有一份。文件通道那层叫 `ipc.rs` 不叫 `commands.rs`：crate 根已有 `commands.rs`（中性契约），不能两个同名模块干两件事。跨子模块只开放必要的 pub(super)/pub(crate)；全局实例、队列、限流器与 span 表保持原有实例数量及生命周期。
+
+### 5A.3 收口结论（归档 2026-12-02）
+
+- 单例 **8 个**（`HEALTH`、`SENDER`、`RUN_SPAN`、`RUN_SPAN_ID`、`LOG_SPAN`、`EMITTER`、`RUN_ID`、`PROBE_INSTANCES`）——不增不减、生命周期不变、没有重复实例。
+- 全 crate 生产代码里，平台 `cfg` **只在** `platform.rs`（5 处）与 `lib.rs` 模块声明（2 处），业务文件零处；打印走 `platform::silent_print`——平台只回答"能不能印"，不回答授权怎么算。
+- 三条写路径（通用写、原文件写回、打印）同走 `access.path_for_write`；守卫一处定义、十处调用；错误码与失败形状逐行未变；日志 schema 未动（`SCHEMA_VERSION` 仍为 1）。
+- 接口基线：crate 内实际用到的名字一个没变，只有注册表里的 Rust 路径加了模块前缀（`files::ipc::`、`files::pdf::`）；前端与 IPC 契约一个字没变。
+- pdf-probe 两形状 × 两目标都有人编：macOS/Linux 走 `cargo test/clippy --all-features`，Windows 走交叉检查夹具 `--features pdf-probe`——没有"没人编的形状"。
+
+### 5A.4 源码解析型检查的两条规则
+
+布局变化时须同步调整检查并保留错误检出能力，不把"移动后找不到"当成没有命令或没有影响：
+
+- `scripts/check-command-admission.ts` **扫全部原生源码**：守卫入口在哪个文件里都行，搬文件不用改它；注册表读 `lib.rs`、枚举读 `commands.rs`（中性契约在 crate 根）；守卫锚点是 `in_command_span(WebCommand::X`——少一条守卫当场报出来。
+- `scripts/check-message-vocabulary.ts` 的锚点是**宏名**（`web_error_categories!` / `export_formats!`），从宏调用处解析、不误读定义；缺文件或无法解析时明确失败，不会静默通过。
+
+### 5A.5 暂缓项与退出条件
+
+暂缓项（独立任务，不是本节的隐含后半段）：日志技术栈替换（不含已采用的 tracing-appender）、手写 JSON/记录日期算法替代、阻塞池迁移、文件引用映射回收、跨进程锁协议、日志新功能（不含前置 LS1–LS3）。完成条件：职责归属明确、原有业务/平台接口保持、证据齐备或明确阻塞，不以拆分文件本身宣布成功；每步提交可独立定位，回退以最小相关提交为单位，不以回退顺带丢弃用户改动。
+
+原生侧结构事实以 `src-tauri/src/` 实际代码为准，本节是归属约束不是行数快照。
 
 ## 6. 技术栈与关键选择理由
 
@@ -99,6 +182,10 @@
 
 **关键裁决**（不封装 Chromium、不 Puppeteer、Paged.js 保留、jsPDF/svg2pdf 不推进、两个串行 Worker + 共享 DOM 入口 + 同步内存 Map 足够、不新增任务/缓存/调度/状态机框架）的原档依据见上；**候选＝待测**的唯一裁决口径是 AR11 六门槛 + 决策记录八要素（问题/基线/候选/同条件结果/降级/许可/理由/回滚，原栈评估 L125）。
 
+来源：ADR HTML-001（决策已并入本节，源档 git 历史可回溯）。
+
+**HTML-001 决策**（原 ADR HTML-001，随批删除、git 历史可回溯）：H1 采用既定 unified 路线（remark-parse/gfm/math → remark-rehype/raw → 受控 HTML），由解析位置构建源码锚点、统一清理——避免继续在手写正则上叠加 HTML 语法（围栏、公式、分页与链接属性顺序已产生无法可靠组合的边界）；保持 `parseMarkdownToHtml` / `extractOutline` 公开入口兼容。CSS 单独成文件供预览、独立 HTML 与分页共用；先用命名空间宿主，禁止任意作者 CSS/JS；分页用 Paged.js 适配器（既有选型）、不自研增量分页；DOMPurify 管标记，CSS 语法树与 URL 校验独立处理，不将 iframe 隔离扩展为当前任务。回退：本地逐步骤提交可分别回退，schema 导入保持 v1 兼容；不移动 0.9、不推送。样例与实际浏览器验证未通过前不升级支持状态（当前总体 unverified，见册B B3）。
+
 ## 7. 阶段收口摘要（一次，不展开）
 
 草案6 各阶段（R0—R5 引擎/调度、U3—U6 工作台与双 Worker、P1—P5 产品化、V1/V2 视图）已于 2026-10 底完成并经逐轮审查；逐轮证据原在 reviews/architecture-\*-implementation-\*.md，随 1.0.0 清理删除（git 历史承接）。此后的事实链：旧 TaskSupervisor/TaskQueue 独立入口已删（R0）⇒ 旧 AC01—AC42 验收编号由 E01—E12 取代（原档自声明）⇒ OMML 原生公式落地 ⇒ PDF 文件名与对话框三案 2026-12-12 结案 ⇒ EX-T 静默 PDF 由探针路线实施（D0/D1 → D7-1 → M9 生产接入）。历史基线哈希与测试计数不复用为现行证据；现行门禁是六条 lane（[CI 说明](../ci.md)）。
@@ -116,7 +203,7 @@
 | D01 Web 可靠性边界（DOM 硬取消 ⇒ 先调整交付形态）                                                     | 原重构方案 L306                                | 无承接                                                                                                  |
 | D02 分页引擎对照（Vivliostyle PoC、AGPL-3.0 许可核对）                                                | 原重构方案 L307                                | 无承接；基线仍 0.4.3                                                                                    |
 | D03 MathJax 4.x 升级 / Worker PoC                                                                     | 原重构方案 L308                                | 无承接；3.2.2 锁版仍现行；原总体设计 §7.7 的 M1—M4 阶段表（"首版 P4 后按需推进"）随 R4 移出主树并入本条 |
-| D04 编辑器迁移（CodeMirror 6）                                                                        | 原重构方案 L309                                | **活跃**：分支 feat/cm6-editor；[可行性评估](cm6-vim-feasibility-and-cost-2026-11-01.md)                |
+| D04 编辑器迁移（CodeMirror 6）                                                                        | 原重构方案 L309                                | **活跃**：分支 feat/cm6-editor；本节 8A                                                                 |
 | EPUB 导出                                                                                             | 原重构方案 L231                                | 统一入口预留，本轮不实施                                                                                |
 | HTML H2—H4 特性后续                                                                                   | 原重构方案 L74；原总体设计 §16.8（随 R4 移出） | [html-capabilities 契约](../contracts/html-capabilities.md)承接，逐项完成度未核                         |
 | 性能回归阈值"实施前写入验收配置"                                                                      | 原实施验收 L138                                | 无承接（运行预算数值在 runtimeBudget）                                                                  |
@@ -128,3 +215,42 @@
 | Graphviz WASM 条件替换（hpcc-js-wasm）                                                                | 原栈评估 L87                                   | 依赖面无包，仍开放                                                                                      |
 | 五项待验证实验：Shiki token/预编译、替换 unified/Tree-sitter、替换分页引擎、content-visibility/虚拟化 | 原总体设计 §7.6（随 R4 移出）                  | **边界声明**：明确不纳入首版承诺；进入正式方案各有条件                                                  |
 | P0 前确认项四条：分页引擎样例、目标浏览器与 Word 阅读器版本、离线首次启动、自动下载 PDF               | 原总体设计 §15（随 R4 移出）                   | 实施已大幅发生但逐项结论无记录——收口时逐项判别或确认已答                                                |
+
+本节是全仓未来规划的汇总索引；各条以册内章为事实源，此处只指路不复制规则。
+
+### 8A 编辑器迁移（CodeMirror 6）
+
+事实源：cm6 可行性档 §0（2026-12-18 决定，分支 `feat/cm6-editor`；§1–§8 是当初的可行性讨论、已被 §0 取代，不迁，git 历史可回溯）。对应 §8 表内 D04 行。
+
+| 编号 | 决定                                                                                                                                          |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1   | Vim 不进首版 ⇒⇒ 迁移完成后再做 ⇒⇒ 工具栏按钮切换，按钮兼作模式指示（NORMAL / INSERT / VISUAL）                                                |
+| D2   | 文件设置不进撤销 ⇒⇒ 纸张尺寸、公式模式、图片质量改了就是改了 ⇒⇒ 撤销只管文字                                                                  |
+| D3   | 行内样式用 CM6 自带 markdown 解析（lezer）⇒⇒ 另加一组方言对照用例比对 lezer 与引擎 remark 的样式范围 ⇒⇒ 引擎那份仍是唯一权威映射（AR02 不变） |
+| D4   | 每个 Tab 保留自己的 `EditorState` ⇒⇒ 共用一个 `EditorView` ⇒⇒ 切 Tab 换状态、关 Tab 释放                                                      |
+| D5   | 首版范围：编辑、撤销分组、行号、软换行、中文 IME、搜索替换、围栏代码高亮 ⇒⇒ 行内样式放第二步                                                  |
+
+由决定带出的规则：**文字历史归 CM6**、会话的整份快照历史退役（业务 revision 照样单调递增，一次撤销是一次新修订）；**装饰不改字号与行高**——几何只经 CM6 读，上层仍只经端口拿读数（`INV-WB-10`）；**组合期不重绘**组合中的那段（CM6 自身行为，待实测）；**测量层例外**——CM6 只排视口附近的行，视口外行高是估计值，**视口内的读数是实量的、照常进事实，视口外的读数只用来滚动**，滚到之后重读再定位、不写回事实（迁移时写进《测量层》契约）；接缝是读数端口 `EditorReadings`（`src/application/layout/readings.ts`）。
+
+顺序（每步一个补丁，检查全绿再下一步）：第 0 步（端到端测试对象脱离 textarea 直碰，门禁 `check-e2e-editor.ts`）与第 1 步（编辑命令端口 `EditorCommands`，App 不再持有 textarea ref）**已做（2026-12-18）**；待做：第 2 步试做（WebView2 下中文 IME、大文档与长行、包体、`startup_timing`）、第 3 步替换编辑器（D5 范围）、第 4 步行内样式（D3）、第 5 步 Vim（D1）。
+
+### 8B 预览链路优化（V1/V2）
+
+事实源：预览优化方案（未来版本设计，全部待实施；§1 现状描述与 §8 修订记录不迁，git 历史可回溯）。
+
+- **V1 减少作废渲染**：在现有预览入口合并内容变更；尾沿静默窗口初试约 300 ms、可调；**IME 组合期间不提交**渲染需求；切换 Tab、流式/A4 或渲染配置立即处理并取消旧计时器；沿用现有角色队列、任务身份和缓存规则。
+- **V2 复用一次语法解析**：渲染器内由同一份语法树提取带源码位置的公式，再走既有转换步骤生成 HTML，每次渲染少一次全文解析；语义不等价或端到端收益不足以覆盖复杂度则保留现有路径。
+- **产物接收边界**：局部诊断仍可发布（产物完整、净化通过、失败隔离在有明确位置的占位内）；净化或完整性失败、源映射无法对应、A4 分页未完成整份拒收；可展示的诊断不等同于导出成功。
+- **启动门槛**：DOT 替换独立评估、块级渲染、通用 WASM 渲染器都以实测瓶颈为启动条件（V1/V2 不依赖它们）；markdown-it 对照须以通过验证的 V2 构建为基线、实测定位出可删工作后才启动（§5 选型表与 §6 对照方案全文见源档）。
+
+### 8C 多平台输出
+
+- macOS/Linux 原生 PDF：Future **F-PDF-Mac**（WKWebView 多页 PDF PoC）与 **F-PDF-Linux**（WebKitGTK PDF 文件输出 PoC），排在当前 Windows/Web 路线收口之后——路线行见册B B1 §4.1 与 §8。
+- H2—H4：HTML 能力未实施（0.9 标签不变），契约承接于 `docs/contracts/html-capabilities.md`——§8 表内 H2—H4 行同指此。
+- EPUB/PPT 等后续格式：不在本轮范围；仍从冻结 HTML 提取所需结构、不另建绕过 HTML 的内容模型——册B B1 §1；§8 表内 EPUB 行同指此。
+
+### 8D 文档与桌面待办
+
+- **M5-b4 真机写回证据**：桌面端跑一次、六条各留一份证据（e2e 跑不了原生，没有自动证据能替代）——册A A4（里程碑表 M5-b4 行与手动验收摘要）；操作说明 `docs/acceptance/m5-b4-desktop-verification-2026-11-10.md`。
+- **outline 搜索大纲（Future）**：册A A5 未迁正文（册头来源注记"按分册分工未吸收"）——设计要点见 git 历史 outline-collapse §13，待排期重立。
+- **CM6 迁移的测量层例外挂账**：视口外读数只用于滚动、不写回事实——迁移第 3 步落地时写进《测量层》契约（cm6 档 §0.3；落点册A A6 测量层）。
