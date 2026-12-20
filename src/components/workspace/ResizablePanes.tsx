@@ -1,15 +1,19 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {constrainSplit, splitBounds, type PaneGeometry} from '@marklflow/engine/model';
 
-import {readSplitPreference, writeSplitPreference} from '@/src/platform/web/splitPreferences';
+import {
+  DEFAULT_SPLIT_RATIO,
+  type SplitPreferencePort,
+} from '@/src/application/workbench/preferencesPort';
 interface Props {
   editor: ReactNode;
   preview: ReactNode;
   labelledBy: string;
   onBeforeResize: () => void;
-  /**
   /** 面板几何 ✓：宿主从 CSS 的 token 解析后给这里 ✓（原则 1.4 ✓）。 */
   geometry: PaneGeometry;
+  /** 分栏比例偏好端口：由宿主注入，组件不直连浏览器存储 ✓（S3 ✓）。 */
+  splitPreferences?: SplitPreferencePort;
 }
 interface Drag {
   pointerId: number;
@@ -19,12 +23,21 @@ interface Drag {
   latestX: number;
   moved: boolean;
 }
-export function ResizablePanes({editor, preview, labelledBy, onBeforeResize, geometry}: Props) {
+export function ResizablePanes({
+  editor,
+  preview,
+  labelledBy,
+  onBeforeResize,
+  geometry,
+  splitPreferences,
+}: Props) {
   const container = useRef<HTMLDivElement>(null),
     handle = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined),
     frame = useRef<number | undefined>(undefined);
-  const [ratio, setRatio] = useState(readSplitPreference),
+  const [ratio, setRatio] = useState(
+      () => splitPreferences?.readSplitRatio() ?? DEFAULT_SPLIT_RATIO,
+    ),
     [width, setWidth] = useState(0);
   const enabled = Boolean(editor && preview),
     bounds = splitBounds(width, geometry),
@@ -89,7 +102,8 @@ export function ResizablePanes({editor, preview, labelledBy, onBeforeResize, geo
     if (!active || active.pointerId !== pointerId) return;
     if (active.moved || Math.abs(clientX - active.startX) >= 1) {
       const next = apply(clientX);
-      if (Math.abs(next - active.startEffective) > 0.000001) writeSplitPreference(next);
+      if (Math.abs(next - active.startEffective) > 0.000001)
+        splitPreferences?.writeSplitRatio(next);
       else setRatio(active.startRatio);
     }
     stop(false);
@@ -104,7 +118,7 @@ export function ResizablePanes({editor, preview, labelledBy, onBeforeResize, geo
     stop(false);
     onBeforeResize();
     setRatio(value);
-    writeSplitPreference(value);
+    splitPreferences?.writeSplitRatio(value);
   };
   return (
     <div

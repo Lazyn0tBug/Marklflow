@@ -291,6 +291,19 @@ export function checkModuleSource(file: string, source: string, root = process.c
         'UI components cannot import platform/tauri modules directly; use neutral application/platform contracts instead: ' +
           name,
       );
+    // **UI 组件不直连浏览器存储与偏好适配** ✓（S3 ✓）：经纯端口注入，不碰 IndexedDB / localStorage 适配 ✓。
+    if (
+      target !== undefined &&
+      inside(path, COMPONENTS_ROOT) &&
+      (at(target, ['src', 'platform', 'web', 'splitpreferences']) ||
+        at(target, ['src', 'platform', 'web', 'editorpreferences']) ||
+        at(target, ['src', 'platform', 'web', 'documentstore']) ||
+        at(target, ['src', 'platform', 'web', 'documentrepository']))
+    )
+      failures.push(
+        'UI components cannot import Web storage/preference adapters directly; inject pure ports instead: ' +
+          name,
+      );
     if (
       (name === 'file-type' || name.startsWith('file-type/')) &&
       !(path === 'engine/src/export/documentassets.ts' && name === 'file-type')

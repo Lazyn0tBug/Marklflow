@@ -1,19 +1,23 @@
-import {z} from 'zod';
+import {
+  DEFAULT_SOFT_WRAP,
+  parseSoftWrapPreference,
+  serializeSoftWrapPreference,
+} from '../../application/workbench/preferencesPort';
+
 const key = 'markflow_editor_preferences_v1';
-const schema = z.object({version: z.literal(1), softWrap: z.boolean()}).strict();
+
 export function readSoftWrapPreference(): boolean {
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw || raw.length > 256) return true;
-    const result = schema.safeParse(JSON.parse(raw));
-    return result.success ? result.data.softWrap : true;
+    return parseSoftWrapPreference(localStorage.getItem(key));
   } catch {
-    return true;
+    return DEFAULT_SOFT_WRAP;
   }
 }
+
 export function writeSoftWrapPreference(softWrap: boolean): void {
+  const serialized = serializeSoftWrapPreference(softWrap);
   try {
-    localStorage.setItem(key, JSON.stringify({version: 1, softWrap}));
+    localStorage.setItem(key, serialized);
   } catch {
     /* The active preference remains in memory when storage is unavailable. */
   }

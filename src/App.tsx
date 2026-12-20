@@ -56,22 +56,11 @@ import {
 import {createNewDocument} from '@marklflow/engine';
 import type {PaperSize} from '@marklflow/engine/model';
 
-import {
-  loadDocuments,
-  saveDocument,
-  deleteDocument,
-  getStorageRecoveries,
-  recoveryJson,
-} from '@/src/platform/web/documentStore';
-
-import {
-  readSoftWrapPreference,
-  writeSoftWrapPreference,
-} from '@/src/platform/web/editorPreferences';
+import {defaultDocumentStore} from '@/src/platform/documentStore';
+import {defaultPreferencesPort} from '@/src/platform/preferences';
 import {hereSource, markAppReady, reportEvent} from '@/src/platform/web/capture';
 import {startupClock} from '@/src/platform/web/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
-import {readSplitPreference} from '@/src/platform/web/splitPreferences';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 
 import {observePaneLayout} from '@/src/platform/web/layout/paneObservation';
@@ -243,7 +232,7 @@ export default function App() {
   const workbench = useRef(
     createWorkbenchStore({
       opened: () => sessions.documentIds,
-      initialPreferences: {softWrap: readSoftWrapPreference()},
+      initialPreferences: {softWrap: defaultPreferencesPort.readSoftWrap()},
     }),
   ).current;
 
@@ -283,7 +272,7 @@ export default function App() {
       applyPulled: applyPulledToDraft,
       sourceBytes,
       createDocument: (title) => createNewDocument(title),
-      saveDocument,
+      saveDocument: defaultDocumentStore.saveDocument,
       currentDocumentId: () => sessions.activeDocumentId,
       suggestName: (title, format) => exportFile(title, format).name,
     }),
@@ -474,7 +463,11 @@ export default function App() {
       // 视图端口：只有这一个方法，它要编辑器把手（§15.3）
       view: {capturePosition: () => capturePosition()},
       // 文档库的窄端口：存储层不是纯的（§15.4）
-      library: {save: saveDocument, create: createNewDocument, remove: deleteDocument},
+      library: {
+        save: defaultDocumentStore.saveDocument,
+        create: createNewDocument,
+        remove: defaultDocumentStore.deleteDocument,
+      },
       imports: {web: importServices.web, native: importServices.native},
       releaseNativeFile: (key) => releaseNativeFile(key),
       // 预览的窄端口：移出工作台时要它忘掉那一份（§15.3）
@@ -505,8 +498,8 @@ export default function App() {
     }
     // 只接端口；结算一次、取消后不再写（`INV-WB-21`）。
     const run = startWorkbench({
-      load: loadDocuments,
-      recoveries: async () => (await getStorageRecoveries()).length,
+      load: defaultDocumentStore.loadDocuments,
+      recoveries: async () => (await defaultDocumentStore.getStorageRecoveries()).length,
       dispatch: (operation) => workbench.dispatch(operation),
       open: (record) => sessions.open(record),
       report: (failure) => void reportFailure(failure),
@@ -522,9 +515,11 @@ export default function App() {
   }, []);
   const downloadRecovery = async () => {
     try {
-      const entries = await getStorageRecoveries();
+      const entries = await defaultDocumentStore.getStorageRecoveries();
       const url = URL.createObjectURL(
-        new Blob([recoveryJson({version: 1, entries})], {type: 'application/json'}),
+        new Blob([defaultDocumentStore.serializeRecoveries({version: 1, entries})], {
+          type: 'application/json',
+        }),
       );
       const link = document.createElement('a');
       link.href = url;
@@ -1129,7 +1124,7 @@ export default function App() {
         loading={startup.status === 'loading'}
         onCreate={() => void commands.createDocument()}
         chrome={windowChrome}
-        splitRatio={readSplitPreference()}
+        splitRatio={defaultPreferencesPort.readSplitRatio()}
       />
     );
 
@@ -1157,7 +1152,7 @@ export default function App() {
       onSoftWrapChange={(value) => {
         capturePosition();
         workbench.dispatch({type: 'preference.softWrap', value});
-        writeSoftWrapPreference(value);
+        defaultPreferencesPort.writeSoftWrap(value);
       }}
       maxWidth={contentMaxWidth}
       onMaxWidthChange={(value) => {
@@ -1213,6 +1208,7 @@ export default function App() {
         labelledBy={'tab-' + encodeURIComponent(currentDocId)}
         onBeforeResize={capturePosition}
         geometry={paneReading.geometry}
+        splitPreferences={defaultPreferencesPort}
         editor={
           layout.editorShown ? (
             <>
