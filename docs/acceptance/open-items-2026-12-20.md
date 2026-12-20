@@ -36,13 +36,14 @@
 5. 桌面壳与桥接：Windows release/bundle、macOS/Linux、远端 CI 未验（原 OS 审计 :129，自 M1 迁入）。
 6. macOS/Linux 的 `F_GETPATH`/procfs 路径语义断言只在 Windows 实跑（local-resources-evidence :56）。
 
-## 三、产品决定（3）
+## 三、产品决定（4）
 
 1. 导出路径总长可超 Windows MAX_PATH 260 ⇒ 长路径支持（`\\?\` 或 `longPathAware`）是产品决定（原 OS 审计 :111）。
 2. UTF-16（Windows 原生编码）文件被拒 ⇒ 两端一起改与否待定（原 OS 审计 :106）。
 3. 打开目录路径带逗号打不开（cmd.exe 转义语法误用于 explorer spawn）⇒ `ShellExecuteW` 改向待定（原 OS 审计 :107）。
+4. 工作台浅色主题目前是"外壳级"（根底色、`color-scheme`、消息模块三处跟随），面板与顶栏是硬编码深色调色板（全库仅 8 处 `dark:` 变体）⇒ 完整浅色皮肤（token 化或逐组件补浅色档）是设计级产品决定（2026-12-20 C(a) §4 发现，现象见 c-a 清单 §6 后记；本批只修了流式预览纸面与浅色背景的区分）。
 
-## 四、待复核（12）
+## 四、待复核（15）
 
 1. PDF 平台侧取名机制定下来后，平台侧那句话"再改一次"（export-pdf 评审 :193-194 义务，由该档承载至其移出；此后本清单承接）。
 2. `pdfDelivery.ts` 注释与平台证据冲突待改（export-pdf 评审 :195）。
@@ -56,3 +57,9 @@
 10. 原生 PDF 打印宿主输入面扩大时守卫复核（探针能力结论 §1.1 双保险边界）。
 11. third-party-boundary-x 结尾"尚未提交"状态句疑已被后续提交解决，销账时核并删（原 third-party-boundary-x :3）。
 12. workbench-ui-design 步骤 8（输出层 mm/pt 整体审计）完成与否待判：无独立实施记录、paperSizes mm 有反证；判据是纸的物理属性统一到 mm/pt、其余保留绝对单位（导出产物在任何浏览器字号设置下渲染一致）（原 workbench-ui-design §9，随 R6b-2 修剪迁入）。
+
+**分页状态栏批次遗留（2026-12-20，本批按用户指示带账提交，修复方案已定待做）**：
+
+13. App 状态 `pagedOverflow` 违反 App useState 名单（`check:layout-readings` 红：App 的 useState 只存界面局部状态，工作台模型 §14.3）⇒ 已定方案：溢出读数改入 `PreviewView.overflowPages`，由 `WorkbenchPreviewRuntime` 持有（`reportOverflow` + 订阅通知），App 经既有 `useSyncExternalStore` 派生取用，零新 state。
+14. e2e 两条用例定位子过时：`workbench-source-scroll.spec.ts:1629/:1656` 找 `[data-view=html] [role=status]`（原列顶状态行已按验收反馈整体迁至应用状态栏）⇒ 改定位到状态栏钩子 `[data-pagination-total]`。
+15. 两条几何用例红，待查：① 适宽用例（review-pagination :116）`scrollWidth 442 > clientWidth+1 = 419`，差 23px≈滚动条宽——疑 refit 测量源改为滚动容器后，纵向滚动条出现时机使 zoom 按无滚动条宽算大；② INV-PAGE-5（parity :26）预览页高 1122.x vs 导出图 1123（1px 差），初查本批 CSS（margin-bottom/box-shadow/py-3）均不直接改页盒尺寸，需 trace 对比布局定位。

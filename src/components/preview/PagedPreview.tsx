@@ -27,6 +27,11 @@ interface Props {
    * **为什么由外面给** ⇒⇒ 位置归会话管 ⇒⇒ 预览不存它 ⇒⇒⇒④（`INV-WB-4` ✓）
    */
   restoreTop?: () => number | undefined;
+  /**
+   * **溢出诊断报给应用状态栏** ✓（2026-12-20 真机验收反馈 ✓）⇒⇒ 预览列不自设状态行 ✓
+   * ⇒⇒ 值去重后才报 ⇒⇒ 观察器噪音不引起 App 整树重渲染 ✓。
+   */
+  onOverflowChange?: (pages: readonly number[]) => void;
 }
 
 /** 分页显示消耗与流式显示同一份完整产物缓存 ✓。 */
@@ -38,6 +43,7 @@ export function PagedPreview({
   fact,
   totalLines,
   restoreTop,
+  onOverflowChange,
 }: Props) {
   const internal = useRef<HTMLDivElement>(null),
     pages = view.rendered;
@@ -59,12 +65,25 @@ export function PagedPreview({
    * **为什么不是失败** ⇒⇒ 页面照样能看 ⇒⇒ 它是**诊断** ⇒⇒ 报在状态行上 ⇒⇒⇒④
    * ⇒⇒ 要不要重分页留给 M3 的结论 ⇒⇒⇒④
    */
-  const [overflowPages, setOverflowPages] = useState<readonly number[]>([]);
+  const overflowRef = useRef<readonly number[]>([]);
+  const reportOverflow = useCallback(
+    (next: readonly number[]) => {
+      const previous = overflowRef.current;
+      if (
+        previous.length === next.length &&
+        previous.every((value, index) => value === next[index])
+      )
+        return;
+      overflowRef.current = next;
+      onOverflowChange?.(next);
+    },
+    [onOverflowChange],
+  );
   const measureOverflow = useCallback(() => {
     const content = contentRef.current;
-    if (!content) return;
-    setOverflowPages(overflowingPages(content));
-  }, []);
+    // 不在场（过场/出错）⇒⇒ 报空 ⇒⇒ 状态栏不挂上一份文档的旧诊断 ✓。
+    reportOverflow(content ? overflowingPages(content) : []);
+  }, [reportOverflow]);
   useLayoutEffect(() => {
     measureOverflow();
   }, [measureOverflow, pages?.html, view.referenceId]);
@@ -127,13 +146,13 @@ export function PagedPreview({
    * 视觉坐标（`getBoundingClientRect` ✓）随缩放 ⇒⇒ 位置同步天然按视觉对 ✓。
    */
   const [fit, setFit] = useState(1);
-  const statusRef = useRef<HTMLParagraphElement>(null);
   const refit = useCallback(() => {
     const sheet = contentRef.current?.querySelector<HTMLElement>('.pagedjs_page');
-    const availableHost = statusRef.current;
+    const availableHost = element();
     if (!sheet || !availableHost) return;
     // **可用宽量盒子、不解析计算样式** ✓（测量层 L2 ✓，`check:css-knowledge` 门禁 ✓）：
-    // 流内块级兄弟（状态行 ✓）的 `clientWidth` 就是容器的内容宽 ⇒⇒ 它在缩放包装之外 ⇒⇒ 不受 fit 影响 ✓。
+    // 滚动容器自己的 `clientWidth` 就是内容宽 ⇒⇒ 它是缩放包装的父级 ⇒⇒ 不受 fit 影响 ✓。
+    // （2026-12-20 状态行挪去底部状态栏后改量容器 ✓；原状态行量法见 git 历史。）
     const available = availableHost.clientWidth;
     const paper = sheet.offsetWidth;
     if (!(available > 0) || !(paper > 0)) return;
@@ -141,7 +160,7 @@ export function PagedPreview({
       const next = Math.min(1, available / paper);
       return Math.abs(prior - next) < 0.001 ? prior : next;
     });
-  }, []);
+  }, [element]);
   useLayoutEffect(() => {
     refit();
   }, [refit, pages?.html, view.referenceId]);
@@ -178,25 +197,24 @@ export function PagedPreview({
         onScroll?.();
       }}
     >
-      <p ref={statusRef} role="status" className="no-print text-xs text-neutral-300">
-        {view.state === 'pending'
-          ? '排版更新中'
-          : view.state === 'error'
-            ? '排版失败：' + view.error
-            : '共 ' +
-              pages?.total +
-              ' 页' +
-              (overflowPages.length
-                ? '（第 ' + overflowPages.join('、') + ' 页内容超出页框）'
-                : '')}
-      </p>
+      {/**
+       * **列里不再自设状态行** ✓（2026-12-20 真机验收反馈 ✓）：页数、更新中、失败、溢出诊断
+       * **全部住应用底部状态栏右区** ✓（StatusBar `pagination` ✓）⇒⇒ 这里只管纸 ✓ ⇒⇒⇒④
+       */}
       {pages && view.state === 'ready' && (
         <>
           <style>{pages.css}</style>
+          {/**
+           * **列内居中 + 上下留白** ✓（2026-12-20 验收反馈）⇒⇒ 页盒按纸宽缩放后水平居中 ✓
+           * ⇒⇒ `w-fit` 让包装块收缩到纸宽 ⇒⇒ `mx-auto` 才有居中可言 ✓
+           * ⇒⇒ fit 已保证缩放后不超容器宽 ⇒⇒ 居中不会造成两侧裁切 ✓（overflow 宿主裁切规避 ✓）
+           * ⇒⇒ `data-page-count` 与 `data-preview-reference` 六份 e2e 在用 ✓ 原位不动 ✓
+           */}
           <div
             ref={contentRef}
             data-page-count={pages.total}
             data-preview-reference={view.referenceId}
+            className="mx-auto w-fit py-3"
             style={{zoom: fit}}
             dangerouslySetInnerHTML={{__html: pages.html}}
           />

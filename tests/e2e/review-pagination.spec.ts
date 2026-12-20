@@ -8,6 +8,11 @@ test('the paper size follows the document and changes the pagination', async ({p
   await page.getByRole('button', {name: '分页', exact: true}).click();
   await expect(page.locator('[data-page-count]')).toBeVisible();
   const a4 = Number(await page.locator('[data-page-count]').getAttribute('data-page-count'));
+  // **页数说明钉在底部状态栏** ✓（2026-12-20 验收反馈）⇒⇒ 栏与内容块说同一份总数 ✓。
+  await expect(page.locator('[data-pagination-total]')).toBeVisible();
+  expect(
+    Number(await page.locator('[data-pagination-total]').getAttribute('data-pagination-total')),
+  ).toBe(a4);
   // 设置里换一张更小的纸 ⇒⇒ 页数变多 ✓（设计 §7 ✓）。
   await page.getByRole('button', {name: '设置', exact: true}).click();
   await page.getByLabel('纸张大小').selectOption('B5');

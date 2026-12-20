@@ -54,6 +54,18 @@ interface StatusBarProps {
    */
   onOpenLogs?: (() => void) | undefined;
   /**
+   * **分页预览的状态** ✓（2026-12-20 真机验收反馈 ✓）⇒⇒ 页数、更新中、失败、溢出诊断
+   * **都住应用状态栏右区** ✓ ⇒⇒ 只在分页视图时由 App 给 ✓ ⇒⇒ 流式视图那一项不出现 ✓。
+   */
+  pagination?:
+    | {
+        state: 'pending' | 'error' | 'ready';
+        total: number;
+        error: string | undefined;
+        overflow: readonly number[];
+      }
+    | undefined;
+  /**
    * **关联本地目录的入口** ✓（设计《本地资源支持》增补"Web 端目录授权" ✓，2026-12-16）。
    *
    * **只在 Web + 有 FSA 时给** ✓（App 判 ✓）⇒⇒ 有待处理引用才可见 ✓ ⇒⇒ 点一次授权
@@ -83,6 +95,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onRetrySync,
   onOpenLogs,
   onGrantDirectory,
+  pagination,
 }) => {
   const estimatedReadingMinutes = Math.max(Math.ceil(charCount / 400), 1);
 
@@ -206,6 +219,41 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
       {/* Right: Text Stats, Math Mode, Revision —— **每项一行不折** ✓ ⇒⇒ 窄窗时省略次要项，不竖排 ✓（设计 §4、§6 ✓）。 */}
       <div className="flex items-center gap-3 text-neutral-400 shrink-0">
+        {pagination ? (
+          // **分页那一项** ✓（2026-12-20 真机验收反馈 ✓）：与字符/词/行同一族（文档统计 ✓）
+          // ⇒⇒ 钩子 `data-pagination-total` 只在就绪时出现 ✓（内容块上的 `data-page-count` 不挪 ✓）。
+          <div
+            className="flex items-center gap-1 whitespace-nowrap min-w-0"
+            data-pagination-total={pagination.state === 'ready' ? pagination.total : undefined}
+            title={
+              pagination.state === 'pending'
+                ? '排版更新中'
+                : pagination.state === 'error'
+                  ? '排版失败：' + (pagination.error ?? '')
+                  : '共 ' +
+                    pagination.total +
+                    ' 页' +
+                    (pagination.overflow.length
+                      ? '（第 ' + pagination.overflow.join('、') + ' 页内容超出页框）'
+                      : '')
+            }
+          >
+            {pagination.state === 'pending' ? (
+              <span className="text-amber-400">排版更新中</span>
+            ) : pagination.state === 'error' ? (
+              <span className="max-w-64 truncate text-red-400">排版失败：{pagination.error}</span>
+            ) : (
+              <>
+                <span>共 {pagination.total} 页</span>
+                {pagination.overflow.length ? (
+                  <span className="text-amber-400">
+                    第 {pagination.overflow.join('、')} 页内容超出页框
+                  </span>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
         <div
           className="flex items-center gap-1 whitespace-nowrap"
           title={`${charCount} 字符 · ${wordCount} 词 · ${lineCount} 行`}

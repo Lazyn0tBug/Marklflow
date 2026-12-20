@@ -306,6 +306,17 @@ export default function App() {
     [workbenchState.library, sessionVersion, sessions],
   );
   /** 当前文档的预览档位：从容器的档位表派生。 */
+  /**
+   * **分页的溢出诊断** ✓（2026-12-20 真机验收反馈 ✓）：预览列量出来、应用状态栏显示 ✓
+   * ⇒⇒ PagedPreview 去重后才报 ⇒⇒ 观察器噪音不引起整树重渲染 ✓。
+   * ⇒⇒ 声明在 main 组合之前 ✓ ⇒⇒ PagedPreview 的回调先于 statusBar 用到它 ✓。
+   */
+  const [pagedOverflow, setPagedOverflow] = useState<readonly number[]>([]);
+  const handlePagedOverflow = useCallback(
+    (pages: readonly number[]) => setPagedOverflow(pages),
+    [],
+  );
+
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
@@ -1238,6 +1249,7 @@ export default function App() {
                   onScroll={handlePreviewScroll}
                   fact={previewFact}
                   totalLines={totalLines}
+                  onOverflowChange={handlePagedOverflow}
                 />
               )}
             </>
@@ -1289,6 +1301,18 @@ export default function App() {
       // **引用资源那一行读资产集的最新结论** ✓（设计《本地资源支持》§9 ✓、M6-2 / M6-3 ✓）：
       // 计数是快照的派生量 ✓ ⇒⇒ 没有未解析的引用时那一行不显示 ✓。
       resources={resourceSets.for(currentDoc.id).latest}
+      // **分页状态进应用状态栏右区** ✓（2026-12-20 真机验收反馈 ✓）：页数、更新中、失败、溢出诊断
+      // **都住这里** ✓ ⇒⇒ 只在分页视图时给 ✓ ⇒⇒ 流式视图那一项不出现 ✓。
+      pagination={
+        previewMode === 'a4'
+          ? {
+              state: previewView.state,
+              total: previewView.rendered?.total ?? 0,
+              error: previewView.error,
+              overflow: pagedOverflow,
+            }
+          : undefined
+      }
       onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
       // **那个入口只在桌面壳出现** ✓ ⇒⇒ 浏览器里那个壳没有目录 ✓ ⇒⇒ 不给一个点了没用的按钮 ✓ ⇒⇒⇒④
       onOpenLogs={desktop ? () => void openLogs() : undefined}

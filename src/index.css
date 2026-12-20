@@ -179,6 +179,20 @@
 }
 
 /*
+ * 分页预览：页与页的间隔与纸缘（2026-12-20 真机验收反馈）。
+ * 作用域是工作台预览容器：`data-pagination-state` 只有 PagedPreview 的滚动区持有 ✓；
+ * 导出与打印宿主是各自独立生成的文档，不带这个属性 ⇒ 预览的间隔不会跟着进导出 ✓。
+ */
+[data-pagination-state] .pagedjs_page {
+  margin-bottom: 12px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+[data-pagination-state] .pagedjs_page:last-child {
+  margin-bottom: 0;
+}
+
+/*
  * Workbench spacing contract (docs/design/workbench-spacing-contract-2026-11-01.md).
  * The view clearance steps with the pane width; the code margin is one character wide.
  */
