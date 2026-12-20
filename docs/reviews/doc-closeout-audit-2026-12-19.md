@@ -685,3 +685,12 @@ acceptance（完成清单——当前五份全未执行、无可删）、contrac
 - **义务兑现**：workbench-ui-design 步骤 8（输出层 mm/pt 待判）删前先入 open-items 四、12；m1「未验证@18」已由 open-items:36（自 M1 迁入）落账，tauri-migration-plan 尾删不丢项。
 - **复扫**：死链 6 处均为已知伪报（与删前一致）；外部小节引用面核清——taurimig/outline/localdoc-§16 零残留，wbui/logbase 存量引用全落保留节。六档合计 2823→2169 行。
 **迟到分类（r6b2-expout，转 R6c 输入）**：export-outputs 的分类代理迟到回传，提出更深剪枝——§4.2 探针验证流水压缩（仅留就绪判据 81-83、feature 边界 115/123、权限/身份/拒绝码/命令集 133-143、D0-3 定论 153-155）、§8.1（D1a—D1d 已收口记录）整删、§8.2 头部溯源叙述删、§2:27 过时测试计数删、41 行「拟议契约」与 57-59「当前均待验证」措辞更新。本轮未执行：§8.2 未决项的 Q 编号指针（Q30(a)/Q23/Q10/Q29）与 §4.2 被删段落的对应关系需逐条核悬空后才能动，转 R6c 与引用面总清账同批处理。
+
+### 执行记录（2026-12-20，R6c 残余清点）
+
+- **acceptance（13 份）判别**：五份真机手册（ex-w0/tauri-c-a/tauri-m3/web-unified-save/word-wps）全未执行——它们是待执行的验收载体，保留；其余为活证据档（m5-b4 被 localdoc §17.3 引用、pdf-probe-stage-record 被输出方案/日志基座/能力结论引用、html-review 被 html-capabilities.md 引用、windows-build-check 是平台验证记录）。**无可删**，与计划预判一致。
+- **contracts 判别**：html-capabilities.md（H0/H1 契约正文+外来 HTML 规则）与 known-failures.md（fixme 登记簿，现一条待修）为活契约保留；10 份 JSON 的终态（有效设计类契约内容归入设计册后删 JSON + consumer retrofit）按用户决定随 R7 同批处理，本轮不动。
+- **rust-feature-criteria.md（128 行）判别**：保留。Rust 侧现行判据（地板与门/expect-allow 边界/新依赖流程），ci-incidents 与 docs/README 引用；§3「已经落地（2026-11-29）」为决策记录非流水。不合并不删除；R7 若设开发册再议。
+- **根文档**：README/CHANGELOG/AGENTS/CLAUDE 全活保留；审计工具副产物 dead-links.json（未跟踪）删除。
+- **export-outputs 深剪（迟到分类方案执行，带悬空修正）**：312→215 行。§4.2 探针流水压缩（就绪判据 81-83、Q24/Q28/Q30/Q33-Q38 权威行、D0-3 定论保留）；**修正迟到方案的孤儿缺陷：Q30 定义行纳入保留（§8.2 的 Q30(a) 指针需它）**；§8 路线删 D0/D1 行与三段快照叙述（表头行补保留防幸存行孤儿）；§8.1 整删（D1a-D1d 已收口记录）；§8.2 删溯源叙述，承接补写与全部未决项保留；行内手术：§4:41「拟议契约」措辞随 D2 落地更新、Windows 行状态句随 D1 通过更新、§2:27 过时测试计数句删。
+- **复扫**：死链 6 处已知伪报不变；Q30 指针与定义配对存活。
