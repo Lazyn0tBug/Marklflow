@@ -46,6 +46,7 @@
 ## 文档索引
 
 - 入口：[docs/README.md](docs/README.md)（按读者任务查文档）⇒⇒ 新增文档要在那里加一行 ⇒⇒ 否则等于没写。
+- 设计正文：[现行架构说明](docs/design/architecture-2026-12.md)（含不变量总索引 §4A 与未来规划 §8）＋ 两册（[册A 工作台与文档](docs/design/workbench-and-document-2026-12-20.md) / [册B 输出交付与可观测](docs/design/output-delivery-observability-2026-12-20.md)）＋ [设计原则与决策索引](docs/design/design-principles.md) ＋ 契约区（docs/contracts/：单页契约与机器矩阵）。
 - 开发流程与验证：AGENTS.md「二、分析与验证」（其 §2 是通用的排错方法：先划可能性区间，再选最省钱的判别探针）；档位与 lane 配置见 [docs/ci.md](docs/ci.md)。
 - 通用做法：AGENTS.md「一、通用做法」（与项目细节无关的那些：分析、分派、等待、一致性、验证）。
 - 关键代码怎么描述：AGENTS.md「一、§10」⇒⇒ 模块头一段**模型**（有什么、什么关系、什么必须成立、什么不归它管）+ 决策点一句**为什么** + 检查给证据 ⇒⇒ 每条事实标**来源编号** ⇒⇒ 本仓库的事实来源是设计文档的**不变量清单**（INV-IMG 族现居册B《输出交付与可观测》B1 §11 ✓）⇒⇒ 代码里按编号引用 ⇒⇒ 复审时按编号逐条对 ⇒⇒
