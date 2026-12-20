@@ -29,7 +29,7 @@
 2. **未决项迁出**（5 处）：pdf-probe-stage-record（1148 行日志容器瘦身 + 另建能力结论/操作说明）、docx-blank-formula-and-pdf-second-print（问题二待判别 @414）、export-delivery-research-questions（遗留 @37、@85）、document-delete-flow（缺口 @3/50/55）、tauri-m3 与 log-closeout 的真实系统待验项。
 3. 完成上述后：reviews 吸收后移除 39 份；design 判"收口后移除"的 15 份中 13 份已入批次 A，其余 2 份（V0.2.10、产品版本规划）**已于 2026-12-19 经批准移除**。
 
-   **执行进度（2026-12-19）**：未决项迁出 5 处已提交（`95953df`：docx-blank 与 research-questions → 输出方案 §8.2、删除流与 M3 及日志收口 → OS 审计 §六/§七、消息面方案 4 处、本地文档方案 M3 注记；stage-record 瘦身 + 能力结论另建 ✓）。reviews 39 份经用户决定**先删除、吸收核查后置**：删除后复扫，存活文档的 17 处入链已就地中和（标注"随 1.0.0 清理移出主树"），余 38 行引用全在 T3 的三份架构档内、随批 B-1 消亡；b2 代理标记的实施方案 §8 判读对照表承接疑点记录于[探针能力结论 §5](../design/pdf-probe-capability-2026-12-19.md)。
+   **执行进度（2026-12-19）**：未决项迁出 5 处已提交（`95953df`：docx-blank 与 research-questions → 输出方案 §8.2、删除流与 M3 及日志收口 → OS 审计 §六/§七、消息面方案 4 处、本地文档方案 M3 注记；stage-record 瘦身 + 能力结论另建 ✓）。reviews 39 份经用户决定**先删除、吸收核查后置**：删除后复扫，存活文档的 17 处入链已就地中和（标注"随 1.0.0 清理移出主树"），余 38 行引用全在 T3 的三份架构档内、随批 B-1 消亡；b2 代理标记的实施方案 §8 判读对照表承接疑点记录于[探针能力结论 §5](../design/output-delivery-observability-2026-12-20.md)。
 
 ### 批次 C：随阶段收口处理（不进 1.0.0 硬截止）
 
@@ -112,18 +112,18 @@
 | codebase-review-2026-11-02.md | ci-e2e/codebase 组 | 吸收后移除 | documentation-lifecycle.md:107 仅作分组示例引用；旧全仓审查，未关闭问题需先进 known-failures/待办 |
 | confirm-and-notices-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design 历史计划文档（历史计划）；未决信号：未验证@36；先吸收进组摘要再删 |
 | document-delete-flow-2026-11-11.md | message 组 | 吸收后移除 | 引用仅 docs/design 历史计划文档（历史计划）；未决信号：缺口@3/未验证@45/缺口@50；先吸收进组摘要再删 |
-| docx-blank-formula-and-pdf-second-print-report-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/export-outputs-formula-and-print-plan-2026-10-30.md:27（历史计划）；未决信号：尚未@173/待定@414/尚未@471；先吸收进组摘要再删 |
-| export-delivery-research-questions-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/export-outputs-formula-and-print-plan-2026-10-30.md:27（历史计划）；未决信号：尚未@4/遗留@37/仍需@85；先吸收进组摘要再删 |
+| docx-blank-formula-and-pdf-second-print-report-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:27（历史计划）；未决信号：尚未@173/待定@414/尚未@471；先吸收进组摘要再删 |
+| export-delivery-research-questions-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:27（历史计划）；未决信号：尚未@4/遗留@37/仍需@85；先吸收进组摘要再删 |
 | export-source-h0-h2-review-2026-10-26.md | export-source 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:294（历史计划）；未决信号：尚未@13/后续@23/后续@27；先吸收进组摘要再删 |
 | export-source-h2a-2026-10-26.md | export-source 组 | 吸收后移除 | 引用仅 docs/design/html-export-source-plan-2026-10-26.md:5（历史计划）；未决信号：未验证@12；先吸收进组摘要再删 |
 | filename-replacement-f0-f1-2026-10-29.md | 边界治理组 | 吸收后移除 | 引用仅 docs/design/export-filename-contract-2026-10-29.md:39（历史计划）；未决信号：尚未@9/待补@32；先吸收进组摘要再删 |
 | filename-replacement-f2-2026-10-29.md | 边界治理组 | 吸收后移除 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:132（历史计划）；未决信号：后续@22/待补@24；先吸收进组摘要再删 |
 | image-signature-p1-2026-10-29.md | 边界治理组 | 吸收后移除 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:136（历史计划）；未决信号：待补@22；先吸收进组摘要再删 |
-| log-closeout-2026-11-11.md | log 组 | 吸收后移除 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3,280（历史计划）；未决信号：后续@14/待补@22/后续@34；先吸收进组摘要再删 |
-| log-web-events-2026-11-11.md | log 组 | 吸收后移除 | 引用仅 docs/design/log-base-plan-2026-11-03.md:280（历史计划）；未决信号：尚未@12/待补@14/后续@16；先吸收进组摘要再删 |
-| mathml-position-crash-assessment-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/export-outputs-formula-and-print-plan-2026-10-30.md:27（历史计划）；未决信号：后续@21/后续@63/尚未@86；先吸收进组摘要再删 |
-| message-lifecycle-t1-t3-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design/message-surface-2026-11-07.md:251（历史计划）；未决信号：待补@9/后续@20/后续@36；先吸收进组摘要再删 |
-| message-waapi-probe-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design/message-surface-2026-11-07.md:229（历史计划）；未决信号：后续@3/后续@23/未验证@25；先吸收进组摘要再删 |
+| log-closeout-2026-11-11.md | log 组 | 吸收后移除 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:3,280（历史计划）；未决信号：后续@14/待补@22/后续@34；先吸收进组摘要再删 |
+| log-web-events-2026-11-11.md | log 组 | 吸收后移除 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:280（历史计划）；未决信号：尚未@12/待补@14/后续@16；先吸收进组摘要再删 |
+| mathml-position-crash-assessment-2026-10-31.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:27（历史计划）；未决信号：后续@21/后续@63/尚未@86；先吸收进组摘要再删 |
+| message-lifecycle-t1-t3-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:251（历史计划）；未决信号：待补@9/后续@20/后续@36；先吸收进组摘要再删 |
+| message-waapi-probe-2026-11-12.md | message 组 | 吸收后移除 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:229（历史计划）；未决信号：后续@3/后续@23/未验证@25；先吸收进组摘要再删 |
 | tauri-migration-m3-2026-10-30.md | tauri-migration 组 | 吸收后移除 | 仅 docs/design/tauri-migration-plan:146 引用；跨 OS/系统选择器未验项需先迁入待办 |
 | tauri-pdf-delivery-assessment-2026-10-26.md | 输出阶段组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:9（历史计划）；未决信号：缺口@20/缺口@28/后续@41；先吸收进组摘要再删 |
 | web-native-delivery-2026-10-27.md | web-native 组 | 吸收后移除 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:3（历史计划）；未决信号：后续@21/待补@23/待补@27；先吸收进组摘要再删 |
@@ -162,9 +162,9 @@
 | export-source-h2c2-2026-10-26.md | export-source 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:3（历史计划）；阶段/结论记录，未见未验标记 |
 | html-export-architecture-doc-review-2026-10-26.md | html-review 组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:308（历史计划）；阶段/结论记录，未见未验标记 |
 | image-signature-p0-2026-10-29.md | 边界治理组 | 移除候选 | 引用仅 docs/design/third-party-boundary-replacement-plan-2026-10-29.md:134（历史计划）；阶段/结论记录，未见未验标记 |
-| log-ls1-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3（历史计划）；阶段/结论记录，未见未验标记 |
-| log-ls2-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3（历史计划）；阶段/结论记录，未见未验标记 |
-| log-ls3-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/log-base-plan-2026-11-03.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| log-ls1-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| log-ls2-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:3（历史计划）；阶段/结论记录，未见未验标记 |
+| log-ls3-2026-11-11.md | log 组 | 移除候选 | 引用仅 docs/design/output-delivery-observability-2026-12-20.md:3（历史计划）；阶段/结论记录，未见未验标记 |
 | pdf-export-filename-2026-10-26.md | 输出阶段组 | 移除候选 | 引用仅 docs/design/architecture-implementation-acceptance-2026-10-25.md:213（历史计划）；阶段/结论记录，未见未验标记 |
 | tauri-migration-e0-2026-10-30.md | tauri-migration 组 | 移除候选 | 仅 docs/design/tauri-migration-plan:150 引用；状态"审查与验证通过，无未解决阻断"；待补@18 为验收 JSON 路径补链，吸收时补索引 |
 | tauri-migration-e1-2026-10-30.md | tauri-migration 组 | 移除候选 | 引用仅 docs/design/tauri-migration-plan-2026-10-29.md:151（历史计划）；阶段/结论记录，未见未验标记 |
@@ -196,7 +196,7 @@
 | adr-html-001.md | §3.1 C60 | 保留现行入口 | C60 有效决策保留；README R34 经 contracts/html-capabilities 引用 |
 | app-layer-slimming-2026-12-05.md | 新增 | 保留现行入口 | README R64 现行节（App 2102 行构成测量 ✓） |
 | app-layer-slimming-plan-2026-12-05.md | 新增 | 保留但需精简 | 配套实施计划，修订至 12-10、U/E 阶段在途；README 未链、无外部引用 |
-| app-messaging-plan-2026-11-07.md | §3.1 C57 | 保留现行入口 | README R61；analysis-and-verification.md:83 引用 |
+| output-delivery-observability-2026-12-20.md | §3.1 C57 | 保留现行入口 | README R61；analysis-and-verification.md:83 引用 |
 | architecture-implementation-acceptance-2026-10-25.md | §3.2 C73 | 需先写替代正文 | C73 明文"不能直接删掉尚无替代正文的架构规则"；EX 进度需并入未来架构说明 |
 | architecture-refactor-plan-2026-10-25.md | §3.2 C73 | 需先写替代正文 | README R33 现行节仍以它为架构入口且自注"待收敛为当前架构说明" |
 | architecture-stack-assessment-2026-10-25.md | §3.2 C73 | 需先写替代正文 | 同 C73 组；技术栈取舍理由需由当前架构说明承接后再移 |
@@ -209,7 +209,7 @@
 | export-filename-contract-2026-10-29.md | §3.1 C54 | 保留现行入口 | README R37；F0/F1 进度按 C54 不作长期契约正文（精简项） |
 | export-outputs-d7-freeze-2026-11-04.md | §3.2 C76 | 收口后移除 | d8-m9 记 M8(D7-1) 已通过、验收项全齐、宿主取证 ✓；README R100 在途行需同步改 |
 | export-outputs-d8-m9-plan-2026-11-05.md | §3.2 C76 | 收口后移除 | 头部"第一版已实施 ✓ + 待交付宿主取证 ✓"，C76"证据与回执范围闭合"已满足 |
-| export-outputs-formula-and-print-plan-2026-10-30.md | §3.1 C52 | 保留但需精简 | README R37 现行入口；C52 要求分清当前事实/在途/旧路线（html 单源规则归此） |
+| output-delivery-observability-2026-12-20.md | §3.1 C52 | 保留但需精简 | README R37 现行入口；C52 要求分清当前事实/在途/旧路线（html 单源规则归此） |
 | export-outputs-open-questions-2026-11-02.md | §3.2 C77 | 保留但需精简 | 106KB 决定流水；C77 要求先提炼有效决定并核对主方案吸收后再移除整轮 |
 | flow-decomposition-and-localization-2026-12-13.md | 新增 | 保留现行入口 | README R71；scripts/check-contracts.ts:19、tests/e2e/docx-generate.spec.ts:12 引用 |
 | html-compatibility-baseline.md | §3.2 C74 | 收口后移除 | V0.2.10 第16章摘录与总体方案双写；有效规范已入 contracts/html-capabilities（README R34） |
@@ -219,12 +219,12 @@
 | layout-layer-2026-12-07.md | 新增 | 保留现行入口 | README R72；tests/unit/layout-readings.test.ts:65 引用 |
 | local-document-support-2026-11-05.md | §3.1 C50 | 保留但需精简 | README R56；C50：近 297KB，实施流水与重复决策移出正文 |
 | local-resource-support-2026-11-09.md | §3.1 C51 | 保留现行入口 | README R57（2026-12-15 范围修订为引用资源） |
-| log-base-plan-2026-11-03.md | §3.1 C56 | 保留现行入口 | README R59；working-practices.md:154 引用；LS 步骤按 C56 移出正文 |
+| output-delivery-observability-2026-12-20.md | §3.1 C56 | 保留现行入口 | README R59；working-practices.md:154 引用；LS 步骤按 C56 移出正文 |
 | markdown-renderer-comparison-plan.md | §3.2 C84 | 保留但需精简 | 条件性对照计划未启动；C84 允许与预览优化合并为一份未来文档 |
 | Markdown编辑器总体设计方案_V0.2.10.md | §3.2 C71 | 收口后移除 | 已被 V0.2.11 承接（C72）；README R108 仅历史节；未跟踪文件，移除无 git 回溯 |
 | Markdown编辑器总体设计方案_V0.2.11.md | §3.2 C72 | 保留现行入口 | C72"总体设计的当前版本"；README R73 现行节引 §4.3 同步口径、R108"其余部分仍以 V0.2.11 为准"；**未跟踪，需先入库** |
 | measure-not-replicate-2026-12-07.md | 新增 | 保留现行入口 | README R70；tests/e2e/workbench-source-scroll.spec.ts:1501 引用 |
-| message-surface-2026-11-07.md | §3.1 C57 | 保留现行入口 | README R61；T1/T2 已接入、T3 待补在 §10.7；S-1–S-4 历史段宜精简 |
+| output-delivery-observability-2026-12-20.md | §3.1 C57 | 保留现行入口 | README R61；T1/T2 已接入、T3 待补在 §10.7；S-1–S-4 历史段宜精简 |
 | outline-collapse-2026-11-06.md | §3.1 C58 | 保留现行入口 | README R62；已实施，实施步骤按 C58 归阶段摘要 |
 | pdf-probe-implementation-plan-2026-11-02.md | §3.2 C78 | 保留但需精简 | README R101 在途；C78：能力结论/守卫进平台契约、证据按 3.4 归档后收口 |
 | preview-placement-race-2026-12-06.md | 新增 | 保留现行入口 | README R68 现行节 |
@@ -647,7 +647,7 @@ acceptance（完成清单——当前五份全未执行、无可删）、contrac
 
 范围经批准：A+D+B 本轮，C/E 排 R4。已执行：
 
-- **A**（探针实施方案 82 KB）：前置判读表核对发现 6 行中 4 行未承接、1 行部分——5 行判读已增补进[Windows 检查说明 §4](../acceptance/windows-build-check-2026-11-03.md)排查表（行内注明迁入来源）；[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §5 第 2 条疑点随之收口。已删。
+- **A**（探针实施方案 82 KB）：前置判读表核对发现 6 行中 4 行未承接、1 行部分——5 行判读已增补进[Windows 检查说明 §4](../acceptance/windows-build-check-2026-11-03.md)排查表（行内注明迁入来源）；[探针能力结论](../design/output-delivery-observability-2026-12-20.md) §5 第 2 条疑点随之收口。已删。
 - **D**（引擎抽取方案 34 KB）：7 条独有工程事实（TS7 exports 坑、tsconfig paths 覆盖、`@/` 锚点、门面聚合的受限图/mock 代价、AST 改写纪律）已并入工程最佳实践 §6.1（现居 AGENTS.md「一、§6.1」，原档 git 历史可回溯）（去重核过脚本注释）；现行规则由 boundaries 脚本承载。已删。
 - **B**（瘦身实施计划 71 KB）：§9 未结项迁移完成——CI-21 由[故障档案 CI-21](../ci-incidents.md) 承接（现象/复核全在档）；无 e2e 两支与桌面手动核并入本报告 §七 第 10/11 条。已删。
 - 入链中和 25 处（README 三行改指现行归属；lifecycle impl-plan 行标已迁移）；复扫仅剩 lifecycle 处置记录（反引号提及，有意保留）。三份合计 187 KB。
@@ -658,7 +658,7 @@ acceptance（完成清单——当前五份全未执行、无可删）、contrac
 范围经批准后执行，两份合计 279 KB：
 
 - **flow-decomposition**（81 KB）：测试方法论（用例形状三条职责、契约一处存放、命名位置规则、失败归属到层、INV-TEST-1..7 逐字、"明确不做"三条、漂移触发条件）迁入分析与验证规范 §4.5（现居 AGENTS.md「二、§4.5」，原档 git 历史可回溯）；check-contracts.ts:19 出处注释改指新家；README 收录行改指。四条未决项核实均有现行承接（M5-b4→local-doc §17.3、A3 真机→native-print-paper-size、日志目录真机→OS 审计 §七、OS 遗留→OS 审计）；约 20 处测试/夹具"出处"注释按历史溯源保留（git 可回溯）。已删。
-- **V0.2.11**（198 KB）：INV-SYNC 1—20 + §4.3 十一段规则 → [册A A3.13 视图同步](../design/workbench-and-document-2026-12-20.md)（四份配套文档与 ci-incidents:399 引用同改）；INV-IMG 1—12 → [统一输出方案 §11](../design/export-outputs-formula-and-print-plan-2026-10-30.md)（IMG-1/5 注细则指针防双事实源，IMG-3/11 补对号说明；working-practices:167 落点同改）；§4.5.6a → [册A A6·测量层 §10](../design/workbench-and-document-2026-12-20.md)（与 workbench-ui-design 互指分工）；§8.2 文件名复查义务挪入 export-pdf-filename review；前瞻未决项（MathJax M1—M4 并 D03、H2—H4 并出处、五项实验边界声明、P0 确认项）收现行架构说明 §8。已删。
+- **V0.2.11**（198 KB）：INV-SYNC 1—20 + §4.3 十一段规则 → [册A A3.13 视图同步](../design/workbench-and-document-2026-12-20.md)（四份配套文档与 ci-incidents:399 引用同改）；INV-IMG 1—12 → [统一输出方案 §11](../design/output-delivery-observability-2026-12-20.md)（IMG-1/5 注细则指针防双事实源，IMG-3/11 补对号说明；working-practices:167 落点同改）；§4.5.6a → [册A A6·测量层 §10](../design/workbench-and-document-2026-12-20.md)（与 workbench-ui-design 互指分工）；§8.2 文件名复查义务挪入 export-pdf-filename review；前瞻未决项（MathJax M1—M4 并 D03、H2—H4 并出处、五项实验边界声明、P0 确认项）收现行架构说明 §8。已删。
 - 入链清零：15 处存活引用全部改指（README:73 滚动同步行与 README 两行、closure-checklist:45、lifecycle 两行、review 两处、四份配套设计文档）；复扫仅剩 lifecycle 处置记录（反引号提及，有意保留）。docs/design/ 从 56 份收敛到 54 份。
 
 ### 执行记录（2026-12-20，R6b-1 纪律归位）

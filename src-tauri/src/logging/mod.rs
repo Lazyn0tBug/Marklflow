@@ -1,6 +1,6 @@
 //! 日志基座：门面与装配。文件为主 sink，stdout 为次 sink。
 //!
-//! 契约见 `docs/design/log-base-plan-2026-11-03.md`（§3 L1 与 §3.2 轮转、§5.1 span 模型、§5.2 记录契约）。
+//! 契约见 `docs/design/output-delivery-observability-2026-12-20.md`（§3 L1 与 §3.2 轮转、§5.1 span 模型、§5.2 记录契约）。
 //!
 //! 要点：
 //! - **按实例/UTC日期分文件**（`markflow.<pid>.log.YYYY-MM-DD`）：同一文件天然只有一个写者，不需要跨进程协调；

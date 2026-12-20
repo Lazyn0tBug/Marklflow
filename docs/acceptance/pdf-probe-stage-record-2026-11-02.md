@@ -1,10 +1,10 @@
 # Windows 静默 PDF 探针阶段记录
 
-统一阶段记录，按小步增量追加。方案见探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯），决策溯源见[输出方案 §8.2](../design/export-outputs-formula-and-print-plan-2026-10-30.md)（原决策记录已随 1.0.0 清理移出主树）。
+统一阶段记录，按小步增量追加。方案见探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯），决策溯源见[输出方案 §8.2](../design/output-delivery-observability-2026-12-20.md)（原决策记录已随 1.0.0 清理移出主树）。
 
 本文件只记实际执行与证据，不改写既有结论。所有结论按其性质标注为**源码级**（读实现得出）或**运行级**（实际执行得出）。
 
-> **角色（2026-12-19 修订）**：本文件是探针阶段的**证据索引与阶段结论行容器**。能力结论已提炼至[探针能力结论](../design/pdf-probe-capability-2026-12-19.md)，操作说明见[Windows检查说明](windows-build-check-2026-11-03.md)。逐轮日志流水、复跑诊断与机器状态已于 2026-12-19 移出正文（**git 历史承接**，移出节名清单见文末）；他文引用的"阶段记录 Lnnn"以瘦身前版本为准，git 可回溯。取证文件在 `docs/acceptance/pdf-probe/`，由 `scripts/pdf-probe-check.ts` 按 CLI 消费——文件路径引用保持有效。
+> **角色（2026-12-19 修订）**：本文件是探针阶段的**证据索引与阶段结论行容器**。能力结论已提炼至[探针能力结论](../design/output-delivery-observability-2026-12-20.md)，操作说明见[Windows检查说明](windows-build-check-2026-11-03.md)。逐轮日志流水、复跑诊断与机器状态已于 2026-12-19 移出正文（**git 历史承接**，移出节名清单见文末）；他文引用的"阶段记录 Lnnn"以瘦身前版本为准，git 可回溯。取证文件在 `docs/acceptance/pdf-probe/`，由 `scripts/pdf-probe-check.ts` 按 CLI 消费——文件路径引用保持有效。
 
 ## D0 基线与产物核对（2026-11-02）
 
@@ -26,7 +26,7 @@
 | D0-8 附着式继承机制         | 机制已录：`resolve_access` 以 `cmd.webviews` 或 `cmd.windows` 任一匹配即通过，故同窗 webview 命中 `windows:["main"]` 的 capability；capability 亦可用 `webviews:[...]` 精确列举。按 Q27 未创建、未调用该形态                                                                                                                                                                                                    | 源码级 | `tauri-2.12.4/src/ipc/authority.rs:462-489`                                                                                                                                                       |
 | D0-9 发行脚本与有效 feature | 成立（2026-11-02 核对）。三条 matrix `args` 均无 `--features` 或 `--all-features`（`--target`/`--bundles`/`--ci`/`-- --locked`）；`src-tauri/Cargo.toml` 当时无 `[features]` 段；`ci.yml` 无 cargo 构建步骤；`tauri-build.yml` 固定 toolchain 1.94.0。**现行形态见 D1b：`pdf-probe` feature 默认关闭，来源守卫不在其后**                                                                                           | 源码级 | `.github/workflows/tauri-build.yml:33-40`、`:55-58`；`.github/workflows/ci.yml`；`src-tauri/Cargo.toml`                                                                                           |
 
-（D0-3 的四条后果、双保险补记与简化方向、两项/第三项工程事实、样本字体环境定论、工具链评审 R1—R3：定论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.1/§1.5 与实施方案 §18（随 1.0.0 清理移出主树，git 历史可回溯），流水随 git 历史承接。）
+（D0-3 的四条后果、双保险补记与简化方向、两项/第三项工程事实、样本字体环境定论、工具链评审 R1—R3：定论已并入[探针能力结论](../design/output-delivery-observability-2026-12-20.md) §1.1/§1.5 与实施方案 §18（随 1.0.0 清理移出主树，git 历史可回溯），流水随 git 历史承接。）
 
 ### 交接物（五项）
 
@@ -66,7 +66,7 @@
 
 ## D1a 来源限制与身份回报（2026-11-03）
 
-生产代码，不受 `pdf-probe` feature 控制，D8 生产接入复用。（实现落点、五入口×四项接线证据、六条断言明细与逐轮验证表：结论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.2，明细随 git 历史承接。）
+生产代码，不受 `pdf-probe` feature 控制，D8 生产接入复用。（实现落点、五入口×四项接线证据、六条断言明细与逐轮验证表：结论已并入[探针能力结论](../design/output-delivery-observability-2026-12-20.md) §1.2，明细随 git 历史承接。）
 
 ### D1a 退出结论
 
@@ -84,11 +84,11 @@ D1b 六条断言在交付宿主上全部通过；人工项（未弹原生对话�
 
 ## L1/L2 日志基座（2026-11-03）
 
-设计与取信契约见[日志基座设计](../design/log-base-plan-2026-11-03.md)（§4—§5 为现行契约）；实现 L1 见 `src-tauri/src/logging.rs`（提交 `a8616ae`）、L2 见 `src-tauri/src/lib.rs` 的 `log_event`（只写日志、发不出任何能力）。机器校验器 `scripts/pdf-probe-check.ts` 按证据矩阵逐条判定 D1b-1—D1b-6，三态结论，另有契约体检与脱敏扫描；退出码 0/1/2。L1 的 26 项单测与 L2 校验器的 12 项单测通过；真实 8 MiB 触发的端到端轮转、崩溃尾部不保证、脱敏最终验证属取证时核对。（落地明细随 git 历史承接。）
+设计与取信契约见[日志基座设计](../design/output-delivery-observability-2026-12-20.md)（§4—§5 为现行契约）；实现 L1 见 `src-tauri/src/logging.rs`（提交 `a8616ae`）、L2 见 `src-tauri/src/lib.rs` 的 `log_event`（只写日志、发不出任何能力）。机器校验器 `scripts/pdf-probe-check.ts` 按证据矩阵逐条判定 D1b-1—D1b-6，三态结论，另有契约体检与脱敏扫描；退出码 0/1/2。L1 的 26 项单测与 L2 校验器的 12 项单测通过；真实 8 MiB 触发的端到端轮转、崩溃尾部不保证、脱敏最终验证属取证时核对。（落地明细随 git 历史承接。）
 
 ## D1c/D1d（2026-11-03—04）
 
-（TBD-12 消解：输出路径由调用方给 `PCWSTR`，同目录临时 + rename 可行，完成经回调无 operation 对象；TBD-11 消解（原生实测）：原生受控脚本执行不受冻结 HTML CSP 约束、就绪判据须带文档身份；打印设置钉死 A4 零边距；发起在 UI 线程、等待在后台线程；交叉编译检查 `scripts/check-windows-com.ts`——以上定论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.3/§1.4 与实施方案 §6（随 1.0.0 清理移出主树，git 历史可回溯），诊断流水随 git 历史承接。）
+（TBD-12 消解：输出路径由调用方给 `PCWSTR`，同目录临时 + rename 可行，完成经回调无 operation 对象；TBD-11 消解（原生实测）：原生受控脚本执行不受冻结 HTML CSP 约束、就绪判据须带文档身份；打印设置钉死 A4 零边距；发起在 UI 线程、等待在后台线程；交叉编译检查 `scripts/check-windows-com.ts`——以上定论已并入[探针能力结论](../design/output-delivery-observability-2026-12-20.md) §1.3/§1.4 与实施方案 §6（随 1.0.0 清理移出主树，git 历史可回溯），诊断流水随 git 历史承接。）
 
 - **D1d 内容核对改为人工**（2026-11-04 决定）：不装 poppler、不自建 PDF 解析器；取舍见PDF 内容核验的实现选择（随 1.0.0 清理移出主树，git 历史可回溯）。已成立：页数与页面尺寸（3 页 A4）、静默性、产出与提交；未独立核对：正文逐字内容、字体报告、公式图表渲染正确性（人工核对补）。
 - `custom-protocol` 特性缺失**不是缺陷**：Tauri v2 CLI 直接启用依赖构件的特性，发行构建实测通过、前端确认内嵌。
@@ -129,7 +129,7 @@ D1b 六条断言在交付宿主上全部通过；人工项（未弹原生对话�
 
 ## D7 与 M9（2026-11-04—05）
 
-（D7-0 差异冻结清单已并入[输出方案](../design/export-outputs-formula-and-print-plan-2026-10-30.md)；D7-1 打印机制抽成 `src-tauri/src/pdf_print.rs`、产品入口 `print_native_pdf`、证据链返工四缺陷与原生侧评审五处——定论已并入[探针能力结论](../design/pdf-probe-capability-2026-12-19.md) §1.4/§1.6，返工流水随 git 历史承接。输入面换 `conf/markflow.toml` 见[运行期配置](../design/runtime-config-2026-11-05.md)。）
+（D7-0 差异冻结清单已并入[输出方案](../design/output-delivery-observability-2026-12-20.md)；D7-1 打印机制抽成 `src-tauri/src/pdf_print.rs`、产品入口 `print_native_pdf`、证据链返工四缺陷与原生侧评审五处——定论已并入[探针能力结论](../design/output-delivery-observability-2026-12-20.md) §1.4/§1.6，返工流水随 git 历史承接。输入面换 `conf/markflow.toml` 见[运行期配置](../design/runtime-config-2026-11-05.md)。）
 
 ### 交付宿主复验结论（2026-11-05）
 
@@ -157,14 +157,14 @@ D1b 六条断言在交付宿主上全部通过；人工项（未弹原生对话�
 | `delivery-host-windows-product-print-{cancelled,cancelled-repeat,not-committed}.jsonl` | 产品形态取消/失败轮   |
 | `delivery-host-windows-m9-{native,native-cancelled,native-not-committed,web,web-failed}.jsonl`、`-m9.meta.json` | M9 生产接入六轮 |
 
-机器验收：`bun scripts/pdf-probe-check.ts <日志文件或目录...>`（用法与退出码见[日志基座设计](../design/log-base-plan-2026-11-03.md) §5.3）。
+机器验收：`bun scripts/pdf-probe-check.ts <日志文件或目录...>`（用法与退出码见[日志基座设计](../design/output-delivery-observability-2026-12-20.md) §5.3）。
 
 ## 待补（未验项清单，2026-12-19 按记录现状整理）
 
 - D1a 已完成（运行期身份核对通过）；D1b 已完成（交付宿主六条断言通过，人工项确认）；L1/L2 已实现且校验器可读两种形态。
 - D1c 已完成（第五次复跑产出成立）；D1d 已按人工核对收口；D1 阶段结论：通过（2026-11-04）。
 - D7-1 验收项与返工四项验证已在交付宿主复验轮完成（2026-11-05）。
-- 仍开放：**生产 UI 的原生组合接入（D8/M9 生产根）**——探针产品形态取证已过，生产组合根接入待实施（见[输出方案 §8](../design/export-outputs-formula-and-print-plan-2026-10-30.md) D8 行）；当次发行环境的 feature 核对按次执行；Windows 完整产品化保真的完整样本部分归 D7。
+- 仍开放：**生产 UI 的原生组合接入（D8/M9 生产根）**——探针产品形态取证已过，生产组合根接入待实施（见[输出方案 §8](../design/output-delivery-observability-2026-12-20.md) D8 行）；当次发行环境的 feature 核对按次执行；Windows 完整产品化保真的完整样本部分归 D7。
 - 全仓库评审的其余待修项记于全仓库代码评审记录（随 1.0.0 清理移出主树，git 历史可回溯），本文件只记探针相关者。
 
 ## 移出节名清单（2026-12-19 瘦身，原文随 git 历史承接）

@@ -186,7 +186,7 @@ export type ExportResult =
        * **'handed-off' 是"交出去了，结果未知"** ✓ ⇒⇒
        * ⇒⇒ 打印对话框是系统窗口 ⇒⇒ 浏览器**判不出**用户是打印了还是取消了 ✓ ⇒⇒⇒④
        * ⇒⇒⇒④ ⇒⇒ 于是界面**不能把它说成成功** ⇒⇒ 语气是"告知"不是"成功" ✓ ⇒⇒⇒④
-       * ⇒⇒⇒④ ⇒⇒ 设计已定：`docs/design/export-outputs-formula-and-print-plan-2026-10-30.md` §49、§51 ✓ ⇒⇒⇒④
+       * ⇒⇒⇒④ ⇒⇒ 设计已定：`docs/design/output-delivery-observability-2026-12-20.md` §49、§51 ✓ ⇒⇒⇒④
        */
       status: 'completed' | 'handed-off' | 'cancelled' | 'blocked' | 'failed';
       documentId: string;

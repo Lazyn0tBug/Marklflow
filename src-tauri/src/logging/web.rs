@@ -163,7 +163,7 @@ pub enum WebResult {
 }
 
 /// 错误类别：**页面侧与应用侧共用同一份封闭词表** ✓（见
-/// [日志基座设计](../../../docs/design/log-base-plan-2026-11-03.md) §5.2 ✓）。
+/// [日志基座设计](../../../docs/design/output-delivery-observability-2026-12-20.md) §5.2 ✓）。
 ///
 /// **只传类别，不传原始异常 message** ✓（基座 §5.2 ✓）。
 ///

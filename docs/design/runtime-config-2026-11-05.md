@@ -2,7 +2,7 @@
 
 日期：2026-11-05。基线：architecture-refactor / `9a63c63`。状态：原有配置及 2026-11-11 新增 stdout、call_timeout_ms 有历史自动证据，retention_days 已接入且 f5dd8a4 日轮转基线自动验证通过，补充差异自动验证通过；其余新增日志配置和真实 Windows 验收待补。
 
-本文定义 MarkFlow 运行期的**唯一输入面**：配置文件 ✓。与[日志基座设计](log-base-plan-2026-11-03.md)同源 ✓ —— 那份管记录怎么写 ✓，这份管运行怎么被配置 ✓。
+本文定义 MarkFlow 运行期的**唯一输入面**：配置文件 ✓。与[日志基座设计](output-delivery-observability-2026-12-20.md)同源 ✓ —— 那份管记录怎么写 ✓，这份管运行怎么被配置 ✓。
 
 ## 1. 动因
 
@@ -136,7 +136,7 @@ report_timeout_seconds = 600
 
 ## 10. 关联文档
 
-- [日志基座设计](log-base-plan-2026-11-03.md)：记录怎么写 ✓；本文管运行怎么被配置 ✓。
+- [日志基座设计](output-delivery-observability-2026-12-20.md)：记录怎么写 ✓；本文管运行怎么被配置 ✓。
 - [Windows 构建与验收清单](../acceptance/windows-build-check-2026-11-03.md)：宿主上怎么改配置、怎么取日志 ✓。
 - [探针阶段记录](../acceptance/pdf-probe-stage-record-2026-11-02.md)：探针的取证过程 ✓；2026-11-05 记了输入面从环境变量换成配置这一笔 ✓。
 

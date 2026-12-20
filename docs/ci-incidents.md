@@ -604,7 +604,7 @@ Error: browserContext.close: ENOENT: no such file or directory, open
 ⇒⇒ 它只在 hook 的 `finish()` 里被调用 ⇒⇒ `finish()` 只在 `leaving` 为真时可达 ⇒⇒ `leaving` 只由主人经 `onHide` 置真 ⇒⇒⇒④
 ⇒⇒ **⇒⇒ 而"请求"只有两个来源：关闭按钮、停留期限的定时器** ⇒⇒⇒④
 ⇒⇒ **⇒⇒ 所以：失败的导入结果那一批，只能被用户关掉** ⇒⇒ （它没有停留资格 ✓ ⇒⇒ `importResultsAutoHide` ✓ ⇒⇒ 已有单元守卫 ✓）⇒⇒⇒④
-⇒⇒ **⇒⇒ 枚举与守卫写进了 [消息面设计](design/message-surface-2026-11-07.md) §10.9** ⇒⇒⇒④
+⇒⇒ **⇒⇒ 枚举与守卫写进了 [消息面设计](design/output-delivery-observability-2026-12-20.md) §10.9** ⇒⇒⇒④
 
 **这条契约从此有单元守卫** ⇒⇒ 此前**只由那条间歇红的端到端用例在管** ⇒⇒ 现在落到 `tests/unit/message-lifecycle.test.ts` ⇒⇒ 每次都跑 ⇒⇒⇒④
 ⇒⇒ **没有人要求过 ⇒⇒ 它不走** ⇒⇒ 判别力：给没有资格的那一批也定一个期限 ⇒⇒ **只红这一条** ✓ ⇒⇒⇒④

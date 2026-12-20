@@ -3,7 +3,7 @@
  *
  * **一处事实** ✓：原生侧的失败码与应用侧的失败码在同一张表里 ✓（见
  * [本地文档支持设计](../docs/design/workbench-and-document-2026-12-20.md) §9 与
- * [日志基座设计](../docs/design/log-base-plan-2026-11-03.md) §5.2 ✓）⇒⇒
+ * [日志基座设计](../docs/design/output-delivery-observability-2026-12-20.md) §5.2 ✓）⇒⇒
  * 原生侧的码由 Rust 给出、与这里**必须同步** ✓（已有的"两处必须同步改"约定 ✓）
  * ⇒⇒ **这次同步由检查兜住** ✓：`scripts/check-message-vocabulary.ts` ✓
  * ⇒⇒ 两侧对不上就红 ✓ ⇒⇒ 词表不会烂掉 ✓。
@@ -26,7 +26,7 @@ export {formatBytes};
  *
  * **一族一种拼写** ✓：全是 kebab ✓ ⇒⇒ 同一个字段里不会混着两种写法 ✓
  * ⇒⇒ 线上名字只有一处事实 ✓（Rust 侧的同一个枚举 ✓，
- * 见 [日志基座设计](../../docs/design/log-base-plan-2026-11-03.md) §5.2 ✓）。
+ * 见 [日志基座设计](../../docs/design/output-delivery-observability-2026-12-20.md) §5.2 ✓）。
  *
  * **四族** ✓：
  * - **通道类** ✓：页面到原生的**通道自己**的问题 ✓（基座原有 ✓，探针在用 ✓）；

@@ -1,7 +1,7 @@
 # 工作台间距契约：视图留白 / 内容边距 / 行号列
 
 日期：2026-11-01；状态：**已实施**（同日复核：取值改用现代单位制，类名更正，§3 的边缘构成更正）；基线 architecture-refactor / d4257ee。
-关联：[HTML 能力契约](../contracts/html-capabilities.md) §16.4（容器、单位与布局坐标）、[导出输出层方案](export-outputs-formula-and-print-plan-2026-10-30.md)。
+关联：[HTML 能力契约](../contracts/html-capabilities.md) §16.4（容器、单位与布局坐标）、[导出输出层方案](output-delivery-observability-2026-12-20.md)。
 本文件记录**设计要求**；实施结果与验证记录见 §10。
 
 ---

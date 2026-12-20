@@ -3,7 +3,7 @@
 - **职责**：本仓库现行分层、模块边界、端口与门面、不变量、平台数据分界的唯一架构入口；关键选择理由与未决项的索引。
 - **状态**：现行。2026-12-19 自三份原档收敛（架构重构方案 / 技术栈评估 / 实施验收计划，均随 1.0.0 清理移出主树，git 历史可回溯；本文引用标"原档 Ln"）。
 - **事实源分级**：分层规则的机器化是 `scripts/check-module-boundaries.ts`（段根与逐 import 判层）；数值类不变量的机器化是各门禁与单测。**本文与脚本冲突时以脚本为准并改本文。**
-- **关联正文**：引擎抽取方案（随 1.0.0 清理移出主树，git 历史可回溯）（包化 R3/§6.1）、[册A A3（工作台模型）](workbench-and-document-2026-12-20.md)、[M0 契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、[册A A6 预览缓存](workbench-and-document-2026-12-20.md)、[册A A6 测量层](workbench-and-document-2026-12-20.md)、[输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)、[PDF 能力结论](pdf-probe-capability-2026-12-19.md)。
+- **关联正文**：引擎抽取方案（随 1.0.0 清理移出主树，git 历史可回溯）（包化 R3/§6.1）、[册A A3（工作台模型）](workbench-and-document-2026-12-20.md)、[M0 契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、[册A A6 预览缓存](workbench-and-document-2026-12-20.md)、[册A A6 测量层](workbench-and-document-2026-12-20.md)、[输出方案](output-delivery-observability-2026-12-20.md)、[PDF 能力结论](output-delivery-observability-2026-12-20.md)。
 - **退出条件**：段根或分层变更时同步本文与边界脚本；§7/§8 各项收口后随批更新。
 
 ## 1. 分层模型
@@ -74,7 +74,7 @@
 ## 5. 平台数据分界
 
 - **Web 路径**：浏览器原生输出；不生成 PDF 字节、不封装 Chromium、不采用 Puppeteer（原栈评估 L5/L169；依赖面无 puppeteer/jspdf/svg2pdf）。
-- **Tauri 路径**：Windows 静默 PDF **已实施**——WebView2 COM `PrintToPdf` 随生产构建（`src-tauri/Cargo.toml:20-27`，webview2-com =0.39.1；M9 六轮取证见 [PDF 能力结论](pdf-probe-capability-2026-12-19.md) §1.6）；macOS/Linux 未验（Cargo.toml:33-34 仅有 libc）。
+- **Tauri 路径**：Windows 静默 PDF **已实施**——WebView2 COM `PrintToPdf` 随生产构建（`src-tauri/Cargo.toml:20-27`，webview2-com =0.39.1；M9 六轮取证见 [PDF 能力结论](output-delivery-observability-2026-12-20.md) §1.6）；macOS/Linux 未验（Cargo.toml:33-34 仅有 libc）。
 - **写边界**：原生写字节上限 104_857_600（`src/application/limits.ts:21`）；仅实际提交完成才报 saved。
 - **数据分界原则**：json/toml 作为配置可跨端共享；contracts JSON 是测试对账基准，不是运行输入（A 类常量化后交付零契约 import）；rust/ts 内容与数据分界按 M0 契约。
 - **存储后端决策延后**：先修数据契约与恢复流程，不为 Tauri 先引 SQLite/ORM（原栈评估 L107/L111）。

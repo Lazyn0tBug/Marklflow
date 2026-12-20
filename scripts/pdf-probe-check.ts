@@ -1,6 +1,6 @@
 /**
  * D1b 的机器校验器：从 JSONL 日志核对六条断言。
- * 取信规则（见 docs/design/log-base-plan-2026-11-03.md §5）：
+ * 取信规则（见 docs/design/output-delivery-observability-2026-12-20.md §5）：
  * - native 侧断言只认 `origin=rust`，web 侧断言只认 `origin=web`；
  * - 跨侧对照只作诊断，不作判据；web 的成功声明不能覆盖 native 的拒绝或缺证；
  * - 日志是如实记录，不是防伪造机制——本校验器不证明事件为真，只核对"记下来的内容"。
