@@ -62,6 +62,7 @@ function setup(options: {bound?: boolean; confirm?: boolean; onlyA?: boolean} = 
   const commands = createCommands({
     sessions: sessions as never,
     workbench: workbench as never,
+    supportsDiskWriteBack: () => true,
     drafts: {
       queue: vi.fn(),
       flush: vi.fn(async (d: DocumentRecord) => {

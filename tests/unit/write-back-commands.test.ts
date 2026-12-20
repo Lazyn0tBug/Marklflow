@@ -20,7 +20,8 @@ function deferred<T>() {
   return {promise, resolve};
 }
 
-function setup(options: {bound?: boolean; desktop?: boolean} = {}) {
+function setup(options: {bound?: boolean; supportsDiskWriteBack?: boolean} = {}) {
+  let writeBackCapable = options.supportsDiskWriteBack ?? true;
   const docs = new Map<string, DocumentRecord>([
     ['A', doc('A')],
     ['B', doc('B')],
@@ -75,7 +76,7 @@ function setup(options: {bound?: boolean; desktop?: boolean} = {}) {
   const runner = createFlowRunner<FlowDialogRequest, boolean>({ask: async () => true});
   const commands = createWriteBackCommands({
     sessions: sessions as never,
-    workbench: {getState: () => ({startup: {desktop: options.desktop ?? true}})} as never,
+    supportsDiskWriteBack: () => writeBackCapable,
     drafts: drafts as never,
     contexts: {
       read: (id: string) =>
@@ -103,6 +104,9 @@ function setup(options: {bound?: boolean; desktop?: boolean} = {}) {
     releaseWrite: () => writeGate?.resolve(),
     holdSaveAs: () => (saveAsGate = deferred<void>()),
     releaseSaveAs: () => saveAsGate?.resolve(),
+    setSupportsDiskWriteBack: (value: boolean) => {
+      writeBackCapable = value;
+    },
   };
 }
 
@@ -225,16 +229,27 @@ describe('入口按下时取目标、开始时重读（INV-WB-20）', () => {
 });
 
 describe('Ctrl+S', () => {
-  it('桌面端 ⇒⇒ 与写回按钮同一个动作', async () => {
-    const t = setup({desktop: true});
+  it('具备写回能力时 ⇒⇒ 与写回按钮同一个动作', async () => {
+    const t = setup({supportsDiskWriteBack: true});
     await t.commands.shortcutSave();
     expect(t.syncer.save).toHaveBeenCalledTimes(1);
     expect(t.drafts.flush).not.toHaveBeenCalled();
   });
-  it('网页端 ⇒⇒ 立即落盘、不写回', async () => {
-    const t = setup({desktop: false});
+  it('不具备写回能力时 ⇒⇒ 立即落盘、不写回', async () => {
+    const t = setup({supportsDiskWriteBack: false});
     await t.commands.shortcutSave();
     expect(t.drafts.flush).toHaveBeenCalledTimes(1);
     expect(t.syncer.save).not.toHaveBeenCalled();
+  });
+  it('INV-WB-20 按下时动态读取宿主写回能力，能力就绪前后自动切换分支', async () => {
+    const t = setup({supportsDiskWriteBack: false});
+    await t.commands.shortcutSave();
+    expect(t.drafts.flush).toHaveBeenCalledTimes(1);
+    expect(t.syncer.save).not.toHaveBeenCalled();
+
+    t.setSupportsDiskWriteBack(true);
+    await t.commands.shortcutSave();
+    expect(t.syncer.save).toHaveBeenCalledTimes(1);
+    expect(t.drafts.flush).toHaveBeenCalledTimes(1);
   });
 });

@@ -43,7 +43,6 @@ import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, LOG_DIRECTORY_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from '@/src/platform/failures';
-import {logDirectory} from '@/src/platform/logDirectory';
 import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
 import {
@@ -73,21 +72,7 @@ import {
   withMathMode,
   withPaperSize,
 } from './application/workspace/documentOptions';
-import {createWebSourceImport} from '@/src/platform/web/sourceImport';
-import {createNativeSourceImport, nativeFileReference} from '@/src/platform/tauri/sourceImport';
-import {
-  detectNativeTarget,
-  listenNativeDrop,
-  releaseNativeFile,
-  selectNativeOpen,
-  type NativeSelection,
-} from '@/src/platform/tauri/files';
-import {isDesktopRuntime} from '@/src/platform/tauri/runtime';
-import {nativeDiskPorts} from '@/src/platform/tauri/filePorts';
-import {webDiskPorts} from '@/src/platform/web/filePorts';
-import {WorkspaceResourceSets} from '@/src/platform/workspaceResourceSets';
-import {createDirectoryGrants} from '@/src/platform/web/directoryGrants';
-import {adoptDroppedDirectory} from '@/src/platform/web/directoryDrop';
+import {createHostPlatform, type HostNativeSelection} from '@/src/platform/host';
 // 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：Web 与桌面原生共用同一套引擎端口装配，
 // 引擎不知道宿主，读宿主全局的那一半在共享平台层（docs/design/engine-extraction-plan-2026-12-15.md §3）。
 import {createWorkbenchPreviewRuntime, installSharedEnginePorts} from '@/src/platform/rendering';
@@ -125,7 +110,6 @@ import {createWorkbenchStore} from './application/workbench/store';
 import {createCommands, importBusy as isImportBusy} from './application/commands/commands';
 import {createFlowRunner} from './application/flows/flowRunner';
 import {createFlowEntry, type FlowDialogRequest} from './application/flows/flowEntry';
-import {createImportServices} from './application/workspace/importServices';
 import {openLogDirectory} from './application/workspace/logDirectoryEntry';
 import {layoutView} from './application/workbench/layout';
 import {startWorkbench} from './application/workbench/startup';
@@ -176,10 +160,8 @@ export default function App() {
    * 旧字节自然淘汰（M6-11 的廉价实现）；未绑定的文档共用一份"无端口"集合 ⇒ 相对引用记为待处理（M6-3）。
    * 目录授权是第二条来源（增补"Web 端目录授权" ✓，2026-12-16）：待处理时补一次授权 ⇒⇒ 相对引用照桌面解析 ✓。
    */
-  const directoryGrants = useRef(createDirectoryGrants()).current;
-  const resourceSets = useRef(
-    new WorkspaceResourceSets(contexts, nativeDiskPorts, directoryGrants),
-  ).current;
+  const host = useRef(createHostPlatform()).current;
+  const resourceSets = useRef(host.createResourceSets(contexts)).current;
   const runtime = useRef(
     createWorkbenchPreviewRuntime(sessions, {
       resourceSets: (documentId) => resourceSets.for(documentId),
@@ -251,7 +233,7 @@ export default function App() {
     createWriteBackServices({
       contexts,
       /** 端口调用时选：派生自容器的运行环境，不留 ref（工作台模型 §13.4、§14.3）；运行环境测得之前读到 `false`，选网页那套。 */
-      diskPorts: () => (workbench.getState().startup.desktop ? nativeDiskPorts : webDiskPorts),
+      diskPorts: () => host.diskPorts(workbench.getState().startup.desktop),
       decide: (request) => conflict.ask(request),
       askGate: async (reason) =>
         confirmPrompt.ask({
@@ -283,7 +265,7 @@ export default function App() {
   );
   /** 启动那一档：容器管。 为什么不是 App 自己的状态：那是"起成了没有"，归容器（§14.1） 为什么读在容器订阅之后：那时才有容器可读。 */
   const startup = workbenchState.startup;
-  const desktop = startup.desktop;
+  const hostCapabilities = host.capabilities(startup.desktop);
   const storageWarnings = startup.warnings;
   const recoveryCount = startup.recoveryCount;
   const loadError = startup.error ?? '';
@@ -416,28 +398,13 @@ export default function App() {
     }),
   ).current;
 
-  /** 导入那几个协作对象：一次装配，普通函数，不进容器。 平台差异落在工厂上，这一层不关心网页端还是本机端。 */
+  /** 导入那几个协作对象：一次装配，普通函数，不进容器。平台差异收口在 HostPlatform 内部。 */
   const importServices = useRef(
-    createImportServices<
-      NativeSelection,
-      ReturnType<typeof createWebSourceImport>,
-      ReturnType<typeof createNativeSourceImport>
-    >(
-      {
-        contexts,
-        // 打开在命令层：调用时取，两边各只建一次（工作台模型 §15.4）
-        open: (doc: DocumentRecord): Promise<OpenResult> => commands.openDocument(doc),
-        reference: nativeFileReference,
-        boundDocument: (reference) => contexts.documentFor(reference),
-        detect: (handle) => detectNativeTarget(handle),
-        // 这一次没有成为绑定的凭据时才放：原生侧不留无主的凭据（§5.1）。
-        releaseHandle: (handle) => releaseNativeFile(handle),
-      },
-      {
-        web: (open) => createWebSourceImport(open),
-        native: ({boundSelection, open}) => createNativeSourceImport({boundSelection}, open),
-      },
-    ),
+    host.createImportServices({
+      contexts,
+      // 打开在命令层：调用时取，两边各只建一次（工作台模型 §15.4）
+      open: (doc: DocumentRecord): Promise<OpenResult> => commands.openDocument(doc),
+    }),
   ).current;
   /**
    * 命令层：编排出 App 之后住这里，App 只把入口接到按钮与快捷键（工作台模型 §15）
@@ -447,6 +414,8 @@ export default function App() {
     createCommands({
       sessions,
       workbench,
+      supportsDiskWriteBack: () =>
+        host.capabilities(workbench.getState().startup.desktop).supportsDiskWriteBack,
       drafts,
       contexts,
       sourceBytes,
@@ -469,7 +438,7 @@ export default function App() {
         remove: defaultDocumentStore.deleteDocument,
       },
       imports: {web: importServices.web, native: importServices.native},
-      releaseNativeFile: (key) => releaseNativeFile(key),
+      releaseNativeFile: (key) => host.releaseNativeFile(key),
       // 预览的窄端口：移出工作台时要它忘掉那一份（§15.3）
       preview: {forget: (id) => runtime.forget(id), clear: () => runtime.clear()},
     }),
@@ -588,7 +557,10 @@ export default function App() {
    * 三种关联状态：三个形状，关联状态来自读判断，不是写失败推出来的（§8.2）。
    * Web 端整组灰掉：那里永远选不到新目标，另存为也不在那个菜单里（§8.2）。
    */
-  const saveView = saveControlView(bindingState(currentContext), desktop);
+  const saveView = saveControlView(
+    bindingState(currentContext),
+    hostCapabilities.supportsDiskWriteBack,
+  );
   const kind = previewMode === 'a4' ? 'preview.a4' : 'preview.flow';
   const previewView: PreviewView = derivePreviewView(
     preview,
@@ -860,9 +832,9 @@ export default function App() {
    */
   const handleOpenNative = async () => {
     if (importBusy) return;
-    let files: NativeSelection[] | undefined;
+    let files: HostNativeSelection[] | undefined;
     try {
-      files = await selectNativeOpen();
+      files = await host.selectNativeOpen();
     } catch (error) {
       // 对话框打不开：按机器码说那句话，不是"有个操作没能完成"（§9）。
       setImportResults([
@@ -879,23 +851,23 @@ export default function App() {
     if (!files || !files.length) return;
     await commands.openNative(files);
   };
-  /** 桌面端才有的两件事：打开入口与拖放（§8.1、§5.4）；拖放与选择器进同一批次，去重一致（M4-6）。 */
+  /** 宿主运行形态探测：由 HostPlatform 统一承接，结果入工作台容器。 */
   useEffect(() => {
     reportAsync(
       'app-internal-failed',
-      isDesktopRuntime().then((value) =>
-        workbench.dispatch({type: 'startup.environment', desktop: value}),
-      ),
+      host
+        .detectDesktop()
+        .then((value) => workbench.dispatch({type: 'startup.environment', desktop: value})),
     );
-  }, []);
+  }, [host]);
   /**
    * Web 端目录授权的启动恢复 ✓（增补"Web 端目录授权" ✓，2026-12-16）：历史授权里权限仍在的
    * 直接激活 ⇒⇒ 免一次手势 ✓；权限回落的留存不激活 ⇒⇒ 状态栏入口再现 ✓。
    */
   useEffect(() => {
-    if (desktop) return;
-    reportAsync('app-internal-failed', directoryGrants.restore());
-  }, [desktop, directoryGrants]);
+    if (!hostCapabilities.supportsDirectoryGrants) return;
+    reportAsync('app-internal-failed', host.restoreDirectoryGrants());
+  }, [hostCapabilities.supportsDirectoryGrants, host]);
   /**
    * **授权后的换集重跑** ✓（增补"Web 端目录授权" ✓，2026-12-16）：授权成功 ⇒⇒ 资产集换键换集
    * ⇒⇒ forget 删渲染配置版本 ⇒⇒ cacheKey 变 ⇒⇒ 不命中缓存 ⇒⇒ finalize 现取新集合重解析 ✓。
@@ -908,39 +880,39 @@ export default function App() {
   const grantDirectory = async () => {
     if (!currentDoc) return;
     const docId = currentDoc.id;
-    if (await directoryGrants.pick(docId)) applyGrant(docId);
+    if (await host.pickDirectoryGrant(docId)) applyGrant(docId);
   };
   /**
-   * **文件夹拖进预览 = 授权** ✓（增补 2026-12-16）：比点按钮顺手 ✓ ⇒⇒ 只在 Web 生效
-   * （桌面走文件绑定 ✓）；`getAsFileSystemHandle` 缺席时条目被跳过 ✓；没文档就没得授 ✓。
+   * **文件夹拖进预览 = 授权** ✓（增补 2026-12-16）：比点按钮顺手 ✓ ⇒⇒ 仅在支持目录拖拽的宿主生效；
+   * `getAsFileSystemHandle` 缺席时条目被跳过 ✓；没文档就没得授 ✓。
    */
   /** 预览列内才拦 ✓（2026-12-17 改委托）：挂在分页容器上 ⇒⇒ 靠 `[data-view=html]` 判落点 ⇒⇒ 别处保持浏览器默认 ✓。 */
   const insidePreviewDrop = (event: React.DragEvent): boolean =>
     event.target instanceof Element && event.target.closest('[data-view=html]') != null;
   const dragOverPreview: React.DragEventHandler = (event) => {
     // 拦下 dragover 才允许后续 drop ✓。
-    if (!desktop && currentDoc && insidePreviewDrop(event)) event.preventDefault();
+    if (hostCapabilities.supportsDirectoryDrop && currentDoc && insidePreviewDrop(event))
+      event.preventDefault();
   };
   const dropDirectory: React.DragEventHandler = (event) => {
-    if (desktop || !currentDoc || !insidePreviewDrop(event)) return;
+    if (!hostCapabilities.supportsDirectoryDrop || !currentDoc || !insidePreviewDrop(event)) return;
     event.preventDefault();
     const docId = currentDoc.id;
     void reportAsync(
       'app-internal-failed',
       (async () => {
-        if (await adoptDroppedDirectory(event.nativeEvent, directoryGrants, docId))
-          applyGrant(docId);
+        if (await host.adoptDroppedDirectory(event.nativeEvent, docId)) applyGrant(docId);
       })(),
     );
   };
   useEffect(() => {
-    if (!desktop) return;
+    if (!hostCapabilities.supportsNativeDrop) return;
     const opener = importServices.nativeOpener;
     if (!opener) return;
     let stop: (() => void) | undefined;
     let cancelled = false;
     void (async () => {
-      const unlisten = await listenNativeDrop((files) => {
+      const unlisten = await host.listenNativeDrop((files) => {
         reportAsync('import-rejected', commands.openNative(files));
       });
       if (cancelled) {
@@ -961,7 +933,7 @@ export default function App() {
       cancelled = true;
       stop?.();
     };
-  }, [desktop]);
+  }, [hostCapabilities.supportsNativeDrop, host]);
   // 导入的忙碌与结果：进右下消息区（设计 §3）。
   const importMessage = importBusy ? (
     <MessageCard body="正在读取、校验并导入文件…" role="status" />
@@ -1092,7 +1064,7 @@ export default function App() {
       onImportFiles={(files) => {
         reportAsync('import-rejected', commands.importFiles(files));
       }}
-      {...(desktop
+      {...(hostCapabilities.supportsNativeOpen
         ? {
             onOpenNative: () => {
               reportAsync('document-open-failed', handleOpenNative());
@@ -1300,7 +1272,7 @@ export default function App() {
    * **打不开就报失败** ✓ ⇒⇒ 不假装打开 ✓ ⇒⇒ 失败也有去处 ✓ ⇒⇒⇒④
    */
   const openLogs = async () => {
-    const outcome = await openLogDirectory(logDirectory);
+    const outcome = await openLogDirectory(host.logDirectory);
     if (outcome.kind === 'opened') {
       noticeStore.push({tone: 'info', message: LOG_DIRECTORY_TEXTS.opened(outcome.directory)});
       return;
@@ -1324,17 +1296,18 @@ export default function App() {
 
   const statusItems: StatusItem[] = [
     ...environmentStatusItems({
-      // 那个入口只在桌面壳出现 ⇒⇒ 浏览器里没有日志目录 ⇒⇒ 不给点了没用的按钮。
-      onOpenLogs: desktop ? () => void openLogs() : undefined,
+      // 仅在具备日志目录能力的宿主显示入口，不提供无效按钮。
+      onOpenLogs: hostCapabilities.supportsLogDirectory ? () => void openLogs() : undefined,
     }),
     draftStatusItem({isDirty}),
     ...[
       resourcesStatusItem({
         // 引用资源那一行读资产集的最新结论（设计《本地资源支持》§9、M6-2 / M6-3）。
         resources: resourceSets.for(currentDoc.id).latest,
-        // 补授权入口只在 Web + 有 FSA 时给。
-        onGrantDirectory:
-          !desktop && directoryGrants.available ? () => void grantDirectory() : undefined,
+        // 补授权入口仅在支持目录授权选择器的宿主呈现。
+        onGrantDirectory: hostCapabilities.canPickDirectoryGrant
+          ? () => void grantDirectory()
+          : undefined,
       }),
       syncStatusItem({
         syncStatus,

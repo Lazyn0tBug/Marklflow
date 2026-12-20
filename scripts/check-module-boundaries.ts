@@ -281,14 +281,27 @@ export function checkModuleSource(file: string, source: string, root = process.c
         'UI components must consume the unified platform export service root instead of concrete web/tauri export services: ' +
           name,
       );
-    // **UI 组件不直连 Tauri 原生适配层** ✓（S2 ✓）：一律走纯应用层契约与中立平台入口 ✓。
+    // **App 与 UI 组件不直连 Tauri 原生适配层** ✓（S2 + S4 ✓）：一律走纯应用层契约与中立平台入口 ✓。
     if (
       target !== undefined &&
-      inside(path, COMPONENTS_ROOT) &&
+      (inside(path, COMPONENTS_ROOT) || path === 'src/app.tsx') &&
       inside(target, PLATFORM_TAURI_ROOT)
     )
       failures.push(
-        'UI components cannot import platform/tauri modules directly; use neutral application/platform contracts instead: ' +
+        'UI shell/components cannot import platform/tauri modules directly; use neutral application/platform contracts instead: ' +
+          name,
+      );
+    // **App 不直连具体 Web 宿主适配模块** ✓（S4 ✓）：磁盘端口、导入器与目录授权统一经 `src/platform/host.ts` 装配 ✓。
+    if (
+      target !== undefined &&
+      path === 'src/app.tsx' &&
+      (at(target, ['src', 'platform', 'web', 'fileports']) ||
+        at(target, ['src', 'platform', 'web', 'sourceimport']) ||
+        at(target, ['src', 'platform', 'web', 'directorygrants']) ||
+        at(target, ['src', 'platform', 'web', 'directorydrop']))
+    )
+      failures.push(
+        'App.tsx cannot import concrete Web host adapters directly; consume src/platform/host.ts instead: ' +
           name,
       );
     // **UI 组件不直连浏览器存储与偏好适配** ✓（S3 ✓）：经纯端口注入，不碰 IndexedDB / localStorage 适配 ✓。
@@ -496,6 +509,27 @@ export function checkModuleSource(file: string, source: string, root = process.c
           failures.push('forbidden environment member: ' + name);
         if (pure && 'computed' in node && node.computed && literal(prop) === undefined)
           failures.push('pure module cannot read computed environment members');
+      }
+      // **命令层禁止读取平台运行态 `.desktop` 分支** ✓（S4 ✓）：必须经声明式宿主能力端口注入 ✓。
+      if (
+        commandPure &&
+        ['MemberExpression', 'OptionalMemberExpression'].includes(String(node.type)) &&
+        'property' in node
+      ) {
+        const prop = node.property;
+        const propName =
+          literal(prop) ??
+          (prop &&
+          typeof prop === 'object' &&
+          'type' in prop &&
+          prop.type === 'Identifier' &&
+          'name' in prop
+            ? String(prop.name)
+            : undefined);
+        if (propName === 'desktop')
+          failures.push(
+            'command layer must consume declarative host capability ports instead of branching on desktop flags',
+          );
       }
       const parentType = parent && 'type' in parent ? parent.type : undefined,
         computed = parent && 'computed' in parent ? parent.computed : false;

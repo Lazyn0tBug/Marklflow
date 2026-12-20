@@ -5,7 +5,6 @@ import {exportFile} from '../exports/exportFile';
 import type {FlowDialogRequest, FlowEntry} from '../flows/flowEntry';
 import {SAVE_AS_TEXTS, SAVE_TO_TEXTS, SYNC_FEEDBACK_TEXTS, SYNC_FEEDBACK_TONES} from '../messages';
 import type {DocumentSessions} from '../sessions/documentSessions';
-import type {WorkbenchStore} from '../workbench/store';
 import type {DocumentFileContexts} from '../workspace/documentFileContext';
 import type {SourceBytes} from '../workspace/sourceBytes';
 import {syncFeedback} from '../workspace/syncFeedback';
@@ -21,7 +20,8 @@ import type {CommandResults} from './ports';
  */
 export interface WriteBackCommandDeps {
   readonly sessions: DocumentSessions;
-  readonly workbench: WorkbenchStore;
+  /** 当前宿主是否支持本地文件写回（调用时由宿主能力端口读取，`INV-WB-20`）。 */
+  readonly supportsDiskWriteBack: () => boolean;
   readonly drafts: DraftPersister;
   readonly contexts: DocumentFileContexts;
   readonly sourceBytes: SourceBytes;
@@ -46,7 +46,7 @@ export interface WriteBackCommands {
 }
 
 export function createWriteBackCommands(deps: WriteBackCommandDeps): WriteBackCommands {
-  const {sessions, workbench, drafts, contexts, sourceBytes, runFlow, results} = deps,
+  const {sessions, supportsDiskWriteBack, drafts, contexts, sourceBytes, runFlow, results} = deps,
     {syncer, saver, saveTo} = deps.services;
 
   /** 按 id 重读那一份：已经不在工作台里，undefined。 */
@@ -165,14 +165,14 @@ export function createWriteBackCommands(deps: WriteBackCommandDeps): WriteBackCo
   };
 
   const shortcutSave: WriteBackCommands['shortcutSave'] = async () => {
-    // 桌面端：与按钮完全相同的动作（§6.3），运行环境按下时读容器（`INV-WB-20`）
-    if (workbench.getState().startup.desktop) {
+    // 支持写回的宿主：与按钮完全相同的动作（§6.3），能力在按下时读取（`INV-WB-20`）
+    if (supportsDiskWriteBack()) {
       await writeBack();
       return;
     }
     const id = sessions.activeDocumentId;
     if (id === undefined) return;
-    // 网页端：立即落盘（§8.2）
+    // 无本地写回能力：立即落盘（§8.2）
     await runFlow('保存', async () => {
       const doc = openDocument(id);
       if (doc) await drafts.flush(doc);

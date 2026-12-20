@@ -151,10 +151,10 @@ export const appRefNames: readonly string[] = [
   // 命令层 ⇒⇒ 编排出 App 之后住那里（工作台模型 §15）
   'commands',
   'contexts',
-  // 目录授权之家 ⇒⇒ Web 待处理时补授权，资产集的第二条来源（设计《本地资源支持》增补 2026-12-16）
-  'directoryGrants',
   'drafts',
   'flowRunner',
+  // 统一宿主平台协作对象（封装磁盘端口、原生文件/拖放、Web 目录授权与日志目录入口，S4）
+  'host',
   'importServices',
   'paneObservation',
   // 资产集之家 ⇒⇒ 按绑定句柄键控会话资产集（设计《本地资源支持》§2 组织修订）
