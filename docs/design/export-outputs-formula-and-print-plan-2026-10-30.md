@@ -284,9 +284,7 @@ D1c/d的PDF失败不自动使D1a/b的来源与权限证据失效；仅在相关�
 - [Apple WKWebView printOperation](<https://developer.apple.com/documentation/webkit/wkwebview/printoperation(with:)>)与[createPDF](<https://developer.apple.com/documentation/webkit/wkwebview/createpdf(configuration:completionhandler:)>)：存在原生接口不等于隐藏宿主、多页及打印CSS已验。
 - [WebKitGTK PrintOperation](https://webkitgtk.org/reference/webkit2gtk/2.37.1/class.PrintOperation.html)：可无面板启动打印，但需显式文件输出配置，不可误发默认打印机。具体系统版本和PDF后端仍待Future验证。
 
-本次更新只改设计；三平台静默PDF均未在本项目验证，不新增代码或发布支持声明。
-
-本轮Q1—Q5结论见 §8.2 决策溯源（开放问题决策记录已随 1.0.0 清理移出主树，git 历史可回溯）。"前置D1尚未实施"系当时快照：D1 已于 2026-11-04 实施并通过。
+三平台静默 PDF 均未在本项目验证（真机验收待补），不宣称发布支持。
 
 ## 11. 图片导出不变量清单 INV-IMG（2026-12-20 自总体设计 V0.2.11 §8.6 迁入）
 

@@ -42,7 +42,7 @@
 2. UTF-16（Windows 原生编码）文件被拒 ⇒ 两端一起改与否待定（原 OS 审计 :106）。
 3. 打开目录路径带逗号打不开（cmd.exe 转义语法误用于 explorer spawn）⇒ `ShellExecuteW` 改向待定（原 OS 审计 :107）。
 
-## 四、待复核（11）
+## 四、待复核（12）
 
 1. PDF 平台侧取名机制定下来后，平台侧那句话"再改一次"（export-pdf 评审 :193-194 义务，由该档承载至其移出；此后本清单承接）。
 2. `pdfDelivery.ts` 注释与平台证据冲突待改（export-pdf 评审 :195）。
@@ -55,3 +55,4 @@
 9. pdf_print `file_name()` 为空时 `with_file_name("")` 指向目录（小改，与上条一起）（原 OS 审计 :110）。
 10. 原生 PDF 打印宿主输入面扩大时守卫复核（探针能力结论 §1.1 双保险边界）。
 11. third-party-boundary-x 结尾"尚未提交"状态句疑已被后续提交解决，销账时核并删（原 third-party-boundary-x :3）。
+12. workbench-ui-design 步骤 8（输出层 mm/pt 整体审计）完成与否待判：无独立实施记录、paperSizes mm 有反证；判据是纸的物理属性统一到 mm/pt、其余保留绝对单位（导出产物在任何浏览器字号设置下渲染一致）（原 workbench-ui-design §9，随 R6b-2 修剪迁入）。
