@@ -1,13 +1,13 @@
 // **第一个导入** ✓ ⇒⇒ 启动打点的钟 ⇒⇒ 它一执行就记 `script` ⇒⇒ 必须排在所有模块前面（《启动与加载》§2）✓。
-import {startupClock} from '@/src/platform/web/startupTiming';
+import {startupClock} from '@/src/platform/startupTiming';
 // **第二个导入** ✓ ⇒⇒ 导入即开始读库 ⇒⇒ 与其余模块的求值、第一次渲染重叠（《启动与加载》§4）✓。
-import '@/src/platform/web/beginStartupRead';
+import '@/src/platform/beginStartupRead';
 import './styles/document.css';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import {ErrorBoundary} from './components/ErrorBoundary';
-import {installWindowCapture, reactSource, reportCapture} from '@/src/platform/web/capture';
+import {installWindowCapture, reactSource, reportCapture} from '@/src/platform/capture';
 
 /** 浏览器的两个捕获点 ✓（脚本错误 ✓ 与未处理的拒绝 ✓）。 */
 installWindowCapture();

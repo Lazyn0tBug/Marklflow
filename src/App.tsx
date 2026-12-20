@@ -57,12 +57,12 @@ import type {PaperSize} from '@marklflow/engine/model';
 
 import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
-import {hereSource, markAppReady, reportEvent} from '@/src/platform/web/capture';
-import {startupClock} from '@/src/platform/web/startupTiming';
+import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
+import {startupClock} from '@/src/platform/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 
-import {observePaneLayout} from '@/src/platform/web/layout/paneObservation';
+import {observePaneLayout} from '@/src/platform/layout';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {createDraftPersister} from './application/drafts/draftPersister';

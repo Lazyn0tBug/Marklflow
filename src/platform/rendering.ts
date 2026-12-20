@@ -8,7 +8,7 @@ import {
 } from '../application/rendering';
 import type {DocumentSessions} from '../application/sessions/documentSessions';
 import type {TaskClock} from '../application/tasks/contracts';
-import {reportEvent} from './web/capture';
+import {reportEvent} from './capture';
 import {MarkdownWorkerAdapter} from './web/markdownWorkerAdapter';
 
 export {createSharedEnginePorts, installSharedEnginePorts} from './enginePorts';
@@ -52,11 +52,15 @@ export function createEnginePreviewRenderer(
         html,
         css: 'css' in result ? result.css : '',
         total: 'total' in result ? result.total : 0,
+        diagnosticCount: 'diagnostics' in result ? result.diagnostics.length : 0,
         resourceReport: resources?.latest,
       };
     },
   };
 }
+
+/** **共享默认预览渲染器** ✓：供审查看板自检等场景复用，避免表现层直调引擎渲染入口 ✓。 */
+export const defaultPreviewRenderer: PreviewRendererPort = createEnginePreviewRenderer();
 
 /** **共享遥测适配器** ✓：经 `reportEvent` 自动路由至桌面原生日志或浏览器通道 ✓。 */
 export function createPlatformPreviewTelemetry(): PreviewTelemetryPort {

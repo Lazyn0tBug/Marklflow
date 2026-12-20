@@ -61,4 +61,45 @@ describe('版本规划那块看板', () => {
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
+
+  it('实时自检经由注入的 PreviewRendererPort 执行 mathml/svg 双模式校验', async () => {
+    const render = vi.fn(async ({document: doc}) => ({
+      html: `<p>${doc.options.mathMode}</p>`,
+      css: '',
+      total: 0,
+      diagnosticCount: doc.options.mathMode === 'svg' ? 2 : 0,
+    }));
+    act(() => {
+      root.render(
+        createElement(RoadmapModal, {
+          isOpen: true,
+          onClose: vi.fn(),
+          currentDoc: createNewDocument('看板'),
+          renderer: {render},
+        }),
+      );
+    });
+    const diagTab = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('实时自检'),
+    );
+    expect(diagTab).toBeTruthy();
+    act(() => {
+      diagTab!.click();
+    });
+    const runBtn = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('执行一键验证'),
+    );
+    expect(runBtn).toBeTruthy();
+    await act(async () => {
+      runBtn!.click();
+      await Promise.resolve();
+    });
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(render.mock.calls.map(([req]) => req.document.options.mathMode)).toEqual([
+      'mathml',
+      'svg',
+    ]);
+    expect(document.body.textContent).toContain('mathml：生成 13 字符，警告 0 项');
+    expect(document.body.textContent).toContain('svg：生成 10 字符，警告 2 项');
+  });
 });

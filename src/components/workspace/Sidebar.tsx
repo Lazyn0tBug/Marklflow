@@ -27,7 +27,7 @@ import {
   type OutlineState,
   type OutlineView,
 } from '../../application/workspace/outlineState';
-import {measureOpticalShift} from '@/src/platform/web/textMetrics';
+import {measureOpticalShift} from '@/src/platform/layout';
 import {Input} from '../controls/Input';
 
 interface SidebarProps {

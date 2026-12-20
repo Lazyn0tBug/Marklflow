@@ -64,11 +64,12 @@ export interface PreviewRenderRequest {
   readonly signal: AbortSignal;
 }
 
-/** **一次预览渲染产出** ✓：流式或 A4 产物 + 可选的资源状态结论 ✓。 */
+/** **一次预览渲染产出** ✓：流式或 A4 产物 + 可选的诊断计数与资源状态结论 ✓。 */
 export interface PreviewRenderOutput {
   readonly html: string;
   readonly css: string;
   readonly total: number;
+  readonly diagnosticCount?: number | undefined;
   readonly resourceReport?: PreviewResourceReport | undefined;
 }
 

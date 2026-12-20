@@ -67,7 +67,7 @@ import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
 
-import {diagnostic, diagnosticTrace, resetDiagnosticTrace} from '@/src/platform/web/diagnostics';
+import {diagnostic, diagnosticTrace, resetDiagnosticTrace} from '@/src/platform/diagnostics';
 
 export type {ExportFormat} from '../../application/exports/exportService';
 

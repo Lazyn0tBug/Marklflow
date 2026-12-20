@@ -13,3 +13,4 @@ export {
 } from './contracts';
 export {PreviewWorkerRuntime, type PreviewWorkerRuntimeOptions} from './previewWorkerRuntime';
 export {PreviewRuntime} from './previewRuntime';
+export {runRenderSelfCheck} from './selfCheck';

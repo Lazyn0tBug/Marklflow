@@ -33,8 +33,11 @@ const ENGINE_TIER_ROOTS = [
 ] as const;
 const STYLES_ROOT = ['src', 'styles'] as const;
 const PLATFORM_ROOT = ['src', 'platform'] as const;
+const PLATFORM_WEB_ROOT = ['src', 'platform', 'web'] as const;
 const PLATFORM_TAURI_ROOT = ['src', 'platform', 'tauri'] as const;
 const COMPONENTS_ROOT = ['src', 'components'] as const;
+const PRESENTATION_ROOT = ['src', 'presentation'] as const;
+const ENGINE_RENDER_ENTRIES = new Set(['renderDocument', 'paginateDocument', 'assertArtifact']);
 const CONTRACT_ROOT = ['docs', 'contracts'] as const;
 const taskRoot = ['src', 'application', 'tasks'] as const;
 const exportRoot = ['src', 'application', 'exports'] as const;
@@ -237,7 +240,12 @@ export function checkModuleSource(file: string, source: string, root = process.c
     pure = corePure || applicationPure,
     // **引擎层** ✓：受 import 纯度约束 ✓，但不是 pure 层 ⇒⇒ domGlobals 不查（R3 ✓）。
     engineTier = insideAny(path, ENGINE_TIER_ROOTS),
-    platformLayer = inside(path, PLATFORM_ROOT);
+    platformLayer = inside(path, PLATFORM_ROOT),
+    uiLayer =
+      inside(path, COMPONENTS_ROOT) ||
+      inside(path, PRESENTATION_ROOT) ||
+      path === 'src/app.tsx' ||
+      path === 'src/main.tsx';
   const tree = parse(source, {
     sourceType: 'module',
     plugins: ['typescript', ...(file.endsWith('tsx') ? ['jsx' as const] : [])],
@@ -270,51 +278,15 @@ export function checkModuleSource(file: string, source: string, root = process.c
       inside(target, commandRoot)
     )
       failures.push('only the shell imports the command layer: ' + name);
-    // **UI 组件不直连具体平台导出服务** ✓（S1 ✓）：一律走统一的 `src/platform/exportService.ts` 入口 ✓。
+    // **UI 壳 / 组件 / 表现层不直连具体 platform/{web,tauri} 实现** ✓（S1–S5 统一收口 ✓）：
+    // 跨端共用原语与宿主适配统一经中立 `src/platform/*.ts` 入口或纯应用层端口消费 ✓。
     if (
       target !== undefined &&
-      inside(path, COMPONENTS_ROOT) &&
-      (at(target, ['src', 'platform', 'web', 'exportservice']) ||
-        at(target, ['src', 'platform', 'tauri', 'exportservice']))
+      uiLayer &&
+      (inside(target, PLATFORM_WEB_ROOT) || inside(target, PLATFORM_TAURI_ROOT))
     )
       failures.push(
-        'UI components must consume the unified platform export service root instead of concrete web/tauri export services: ' +
-          name,
-      );
-    // **App 与 UI 组件不直连 Tauri 原生适配层** ✓（S2 + S4 ✓）：一律走纯应用层契约与中立平台入口 ✓。
-    if (
-      target !== undefined &&
-      (inside(path, COMPONENTS_ROOT) || path === 'src/app.tsx') &&
-      inside(target, PLATFORM_TAURI_ROOT)
-    )
-      failures.push(
-        'UI shell/components cannot import platform/tauri modules directly; use neutral application/platform contracts instead: ' +
-          name,
-      );
-    // **App 不直连具体 Web 宿主适配模块** ✓（S4 ✓）：磁盘端口、导入器与目录授权统一经 `src/platform/host.ts` 装配 ✓。
-    if (
-      target !== undefined &&
-      path === 'src/app.tsx' &&
-      (at(target, ['src', 'platform', 'web', 'fileports']) ||
-        at(target, ['src', 'platform', 'web', 'sourceimport']) ||
-        at(target, ['src', 'platform', 'web', 'directorygrants']) ||
-        at(target, ['src', 'platform', 'web', 'directorydrop']))
-    )
-      failures.push(
-        'App.tsx cannot import concrete Web host adapters directly; consume src/platform/host.ts instead: ' +
-          name,
-      );
-    // **UI 组件不直连浏览器存储与偏好适配** ✓（S3 ✓）：经纯端口注入，不碰 IndexedDB / localStorage 适配 ✓。
-    if (
-      target !== undefined &&
-      inside(path, COMPONENTS_ROOT) &&
-      (at(target, ['src', 'platform', 'web', 'splitpreferences']) ||
-        at(target, ['src', 'platform', 'web', 'editorpreferences']) ||
-        at(target, ['src', 'platform', 'web', 'documentstore']) ||
-        at(target, ['src', 'platform', 'web', 'documentrepository']))
-    )
-      failures.push(
-        'UI components cannot import Web storage/preference adapters directly; inject pure ports instead: ' +
+        'UI shell/components/presentation cannot import concrete platform/web or platform/tauri modules directly; consume neutral src/platform/* facades or pure application ports instead: ' +
           name,
       );
     if (
@@ -468,6 +440,33 @@ export function checkModuleSource(file: string, source: string, root = process.c
             ('importKind' in node && node.importKind === 'type') ||
               ('exportKind' in node && node.exportKind === 'type'),
           );
+        // **表现层与 UI 壳不绕过共享渲染层直调引擎渲染入口** ✓（S5 ✓）：统一经 `PreviewRendererPort` ✓。
+        if (
+          node.type === 'ImportDeclaration' &&
+          uiLayer &&
+          name === '@marklflow/engine' &&
+          'specifiers' in node &&
+          Array.isArray(node.specifiers)
+        ) {
+          for (const spec of node.specifiers) {
+            if (
+              spec &&
+              typeof spec === 'object' &&
+              'type' in spec &&
+              spec.type === 'ImportSpecifier' &&
+              'imported' in spec &&
+              spec.imported &&
+              typeof spec.imported === 'object' &&
+              'name' in spec.imported &&
+              typeof spec.imported.name === 'string' &&
+              ENGINE_RENDER_ENTRIES.has(spec.imported.name)
+            )
+              failures.push(
+                'UI shell/components/presentation cannot bypass the shared rendering layer to import engine render entrypoint: ' +
+                  spec.imported.name,
+              );
+          }
+        }
       }
       if (node.type === 'TSImportType' && 'argument' in node) {
         const name = literal(node.argument);

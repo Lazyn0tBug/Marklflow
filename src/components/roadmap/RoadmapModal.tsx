@@ -8,17 +8,24 @@ import {Button} from '../controls/Button';
 import {DialogShell} from '../controls/Dialog';
 import {version as APP_VERSION} from '../../../package.json';
 import {CheckCircle2, ShieldCheck, Flag, Sparkles, X, RefreshCw} from 'lucide-react';
-import {renderDocument, assertArtifact} from '@marklflow/engine';
-import {DocumentRecord} from '@marklflow/engine/model';
-import {extractOutline} from '@marklflow/engine/parse';
+import type {DocumentRecord} from '@marklflow/engine/model';
+import {runRenderSelfCheck, type PreviewRendererPort} from '../../application/rendering';
+import {defaultPreviewRenderer} from '@/src/platform/rendering';
 
 interface RoadmapModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentDoc: DocumentRecord;
+  /** 渲染自检所用的共享预览渲染端口（默认走平台共享引擎渲染器，测试可注入桩）。 */
+  renderer?: PreviewRendererPort;
 }
 
-export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, currentDoc}) => {
+export const RoadmapModal: React.FC<RoadmapModalProps> = ({
+  isOpen,
+  onClose,
+  currentDoc,
+  renderer = defaultPreviewRenderer,
+}) => {
   const [activeTab, setActiveTab] = useState<'roadmap' | 'audit' | 'diagnostics'>('roadmap');
   const [testLog, setTestLog] = useState<string[]>([]);
   const [testing, setTesting] = useState(false);
@@ -162,30 +169,9 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({isOpen, onClose, curr
   const runDiagnostics = async () => {
     setTesting(true);
     setTestLog([]);
-    const frozen = structuredClone(currentDoc),
-      logs: string[] = [];
     try {
-      logs.push('检查冻结修订 ' + frozen.id + ' / Rev ' + frozen.revision);
-      logs.push('大纲标题：' + extractOutline(frozen.markdown).length);
-      for (const mode of ['mathml', 'svg'] as const) {
-        const artifact = await renderDocument(frozen.markdown, mode);
-        assertArtifact(artifact);
-        logs.push(
-          mode +
-            '：生成 ' +
-            artifact.html.length +
-            ' 字符，警告 ' +
-            artifact.diagnostics.length +
-            ' 项',
-        );
-      }
-      logs.push(
-        '当前样本渲染检查完成。未执行离线、分页、DOCX阅读器或系统打印验收；不能据此放行1.0。',
-      );
-    } catch (error) {
-      logs.push('检查失败：' + String(error));
+      setTestLog(await runRenderSelfCheck(currentDoc, renderer));
     } finally {
-      setTestLog(logs);
       setTesting(false);
     }
   };
