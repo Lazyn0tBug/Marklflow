@@ -276,3 +276,26 @@ src-tauri/src/
 1. **行为不变量零退化**：每步仅做结构解耦，不改变 IPC 契约、日志 schema、文件读写上限、缓存键规则（AR05）与既有 `INV-*` 领域语义。
 2. **门禁同步收紧**：每步落地后同步更新 `scripts/check-module-boundaries.ts`（及本档 §1–§3），把新建立的边界转化为机器门禁，防止后续回流。
 3. **验证与交付节奏**：每步必须通过 `bun run lane:static`、相关单元测试与 `bun run build`，独立 commit 并导出 `git format-patch`，停下等待确认后再进入下一批次（真机 e2e 与 Rust `lane:native` 如遇无 Chromium/Cargo 容器环境则如实标注待真机补验）。
+
+### 8F 导出格式插件化路线（E1–E4，模块级内建插件）
+
+在 S1–S6 收口之后，导出链路已确立 **AR02（统一冻结 HTML 源）** 与 **S1（弹窗编排解耦）**，但格式知识仍分散在 `ExportService.run()` 的格式 `switch`、`ExportPorts` 专有方法、双端组合根以及 `exportDialog.ts` / `ExportModal.tsx` 的格式分支中。为便于后续扩展新格式（如 EPUB / PPTX 等）而不牵动导出内核与其他格式，采用**模块级内建插件（`ExportRegistry` 注册表，非运行时第三方动态加载）**路线，完整保留 `EXPORT_FORMATS` ↔ `docs/contracts/export-artifacts.json` ↔ Rust `export_formats!` 三方契约门禁与可观测性机器码校验。
+
+**核心分界**：
+
+- **导出内核（`ExportService`）**：只管通用不变量——单一 `busy` 锁（AR07）、同步 `resources.freeze()`（M6c）、`documentSchema.parse()`、按插件声明决定是否执行规范 HTML 制备 `prepare()`（AR02）、统一字节落盘 `deliverBytes()` 与 `ExportResult` 包装；不认识具体格式名。
+- **格式插件（`ExportFormatPlugin`）**：每个格式族（`html`、`pdf`、`docx`、`markdown`、`image` 及后续新格式）独立成自包含模块，声明自身支持的 `formats`、输入形态（`source` 或 `prepared-html` + 可选 `mathMode` 覆写）、卡片元数据与选项解析、可选预检（`preflight`）/审查（`review`）钩子、执行逻辑及本格式私有错误归类。
+- **UI 扩展槽（`ExportModal`）**：弹窗外壳仅承载文件名、横向目标轨、通用远端资源开关与提交/审查生命周期，各格式族的选项面板与兼容性提示经 UI 插件映射按选中的卡片渲染。
+
+| 批次   | 主题                                                         | 现状耦合点                                                                                                                                                    | 目标边界与落点                                                                                                                                                                                                                                              | 验收与门禁要求                                                                                                                                                      |
+| ------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **E1** | 导出插件契约、注册表与导出内核收口                           | `ExportPorts` 暴露 10+ 个格式专用方法；`ExportService.run()` 通过 `switch (format)` 硬编码各格式执行与错误归类，缺乏统一插件契约与注册表                      | 纯应用层新增 `src/application/exports/plugin.ts`（`ExportFormatPlugin`、`ExportDeliveryHost`、`ExportPluginContext`、`ExportRegistry`、`createExportRegistry`）；`ExportService` 支持以 `ExportRegistry` 驱动分发并保留既有构造兼容，守住 `busy`/冻结不变量 | 新增 `tests/unit/export-plugin-registry.test.ts` 验证重复注册拒收、未知格式报错、内核不变量与独立测试插件零改内核接入；既有 `export-service.test.ts` 与静态门禁全绿 |
+| **E2** | 五大内置格式族独立插件化（`html`/`pdf`/`docx`/`md`/`image`） | 5 个格式族的执行逻辑、DOCX 降级审查、PDF 回执映射与 4 类图片错误归类耦合在 `ExportService.ts`；`platform/{web,tauri}/exportService.ts` 重复拼接格式级端口     | 新增 `src/application/exports/plugins/{html,pdf,docx,markdown,image}Plugin.ts` 五个独立插件模块及共享平台装配 `src/platform/exportPlugins.ts`；`ExportService.run()` 移除格式 `switch` 与专有错误表，双端只注入通用宿主交付原语                             | `ExportService` 源码零具体格式名硬编码（单测护栏）；`export-service.test.ts`、图片/DOCX/PDF/Markdown 导出单测及 `check:export-artifacts` 全绿                       |
+| **E3** | 弹窗元数据、格式解析与预检钩子插件化                         | `exportDialog.ts` 硬编码 5 张卡描述、标题/说明/产物 `switch` 与 DOCX/图片/原生 PDF 专属判定；`ExportService` 挂有 `countPages` / `previewDocxIssues` 专有方法 | 格式插件承接卡片描述符、标题/说明/产物文本、`resolveFormat`、平台阻断 `blockReason`、提交准入 `canSubmit` 与统一 `preflight` 钩子；`exportDialog.ts` 与 `exportFile.ts` 委托注册表驱动，移除硬编码格式分支                                                  | `export-dialog-model.test.ts`、`export-file.test.ts` 与插件预检单测全绿；5 卡 × 10 产物、`INV-IMG-2`/`INV-IMG-8`、DOCX 预同意与原生 PDF 阻断零退化                  |
+| **E4** | 导出弹窗 UI 扩展槽与防回流门禁                               | `ExportModal.tsx` 内联 5 套格式图标、`targetOptions` 控件与 `selectedFormat === 'docx'` 兼容性区块，新增格式仍需改写主弹窗                                    | 新增 `src/components/export/plugins/` 按格式族提供图标与选项/审查面板插件，`ExportModal.tsx` 退回纯通用容器；补齐边界护栏禁止内核与主弹窗回流格式硬编码分支，并在架构档记录“新增格式最小接入清单”（插件模块 + 注册表 + 三方契约登记）                       | `check:boundaries`、`check:export-artifacts`、`check:vocabulary`、导出弹窗与插件边界单测及生产构建全绿                                                              |
+
+新增内置格式最小接入清单（E1–E4 完成后）：
+
+1. 在 `engine/src/export/` 实现格式生成器并经 `@marklflow/engine` 门面导出，在 `engine/src/model/exportFormats.ts`、`docs/contracts/export-artifacts.json` 与 `src-tauri/` `export_formats!` 同步登记契约（守 `check:export-artifacts` 与 `check:vocabulary`）。
+2. 在 `src/application/exports/plugins/` 新增一个独立格式插件模块（含执行、错误归类、元数据与可选预检/审查），在默认插件清单注册；如需专属选项控件，在 `src/components/export/plugins/` 补充一个 UI 面板模块。
+3. **零改动**：`ExportService` 内核、`ExportModal` 主壳、`platform/{web,tauri}/exportService.ts` 与其余已有格式插件均无需修改。
