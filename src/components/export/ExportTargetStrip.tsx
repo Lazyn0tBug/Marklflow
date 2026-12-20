@@ -2,7 +2,7 @@ import {useEffect, useRef} from 'react';
 import {ChevronLeft, ChevronRight, type LucideIcon} from 'lucide-react';
 import {Badge} from '../controls/badge';
 import {ToggleGroup, ToggleGroupItem} from '../controls/toggle-group';
-import type {ExportTarget} from '../../application/exports/exportFile';
+import type {TargetCardId} from '../../application/exports/exportDialog';
 
 /**
  * **导出目标的那一排** ✓ ⇒⇒ **横着** ✓ ⇒⇒ 目标多 ⇒⇒ 一行放不下 ⇒⇒ **它是一条能滚的轨** ✓ ⇒⇒
@@ -13,11 +13,7 @@ import type {ExportTarget} from '../../application/exports/exportFile';
  * **边界**：**不决定选谁** ✓ ⇒⇒ 它把选择**报上去** ✓ ⇒⇒ 选中谁由上层说了算 ✓ ⇒⇒
  */
 
-/**
- * **轨上的卡键** ✓（2026-12-17 合并 ✓）：导出图与导出分页图并成一张卡 ⇒⇒ 卡键比目标多一个
- * `'image'` ⇒⇒ 上层把卡键翻成真正的目标（整篇一张 / 每页一张在详情卡里选 ✓）。
- */
-export type TargetCardId = ExportTarget | 'image';
+export type {TargetCardId};
 
 /** 轨上的一个目标 ✓ ⇒⇒ 短名在卡上 ✓ ⇒⇒ 全名在下面那张卡里 ✓ ⇒⇒ */
 export interface ExportTargetChoice {

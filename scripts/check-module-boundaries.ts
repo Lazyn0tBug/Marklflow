@@ -34,6 +34,7 @@ const ENGINE_TIER_ROOTS = [
 const STYLES_ROOT = ['src', 'styles'] as const;
 const PLATFORM_ROOT = ['src', 'platform'] as const;
 const PLATFORM_TAURI_ROOT = ['src', 'platform', 'tauri'] as const;
+const COMPONENTS_ROOT = ['src', 'components'] as const;
 const CONTRACT_ROOT = ['docs', 'contracts'] as const;
 const taskRoot = ['src', 'application', 'tasks'] as const;
 const exportRoot = ['src', 'application', 'exports'] as const;
@@ -269,6 +270,17 @@ export function checkModuleSource(file: string, source: string, root = process.c
       inside(target, commandRoot)
     )
       failures.push('only the shell imports the command layer: ' + name);
+    // **UI 组件不直连具体平台导出服务** ✓（S1 ✓）：一律走统一的 `src/platform/exportService.ts` 入口 ✓。
+    if (
+      target !== undefined &&
+      inside(path, COMPONENTS_ROOT) &&
+      (at(target, ['src', 'platform', 'web', 'exportservice']) ||
+        at(target, ['src', 'platform', 'tauri', 'exportservice']))
+    )
+      failures.push(
+        'UI components must consume the unified platform export service root instead of concrete web/tauri export services: ' +
+          name,
+      );
     if (
       (name === 'file-type' || name.startsWith('file-type/')) &&
       !(path === 'engine/src/export/documentassets.ts' && name === 'file-type')
