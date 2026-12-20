@@ -152,9 +152,9 @@ const domGlobals = new Set([
   'localStorage',
   'indexedDB',
 ]);
-// **引擎的 DOM 域** ✓（2026-12-16 分域显性化 ✓）：R3 的"engineTier 允许 DOM 全局"从政策注释
+// **引擎的 DOM 域** ✓（2026-12-16 分域显性化 ✓；S6 收窄 12 → 10 ✓）：R3 的"engineTier 允许 DOM 全局"从政策注释
 // 升为**名单**——DOM 全局只许出现在这些**声明的 DOM 绑定文件**里 ✓；新文件要用 DOM ⇒⇒ 显式登记
-// （登记即决策 ✓）。域外的一切引擎代码 = 非 DOM 半 ✓（解析类操作走 `dom.parseHtml` 端口 ✓，R2 ✓）。
+// （登记即决策 ✓）。域外的一切引擎代码 = 非 DOM 半 ✓（`documentRenderer.ts` 走 `dom.parseHtml` 端口、`mathRender.ts` 经 `ensureMathJax()` 取运行时句柄 ✓）。
 const ENGINE_DOM_BOUND = new Set([
   // 截图 / 栅格化：canvas 与 iframe 是操作对象本身 ✓。
   'engine/src/export/imagecapture.ts',
@@ -165,14 +165,10 @@ const ENGINE_DOM_BOUND = new Set([
   // 适配器持有真实 DOM 实例（MathJax / mermaid 的宿主交互 ✓）。
   'engine/src/render/mathjaxadapter.ts',
   'engine/src/render/mermaidrender.ts',
-  // MathJax 宿主引导 ✓（取 `window.MathJax`——宿主安装的那份 ✓）。
-  'engine/src/render/mathrender.ts',
   // Paged.js 宿主适配器 ✓（`HTMLElement` 类型面即其领域 ✓）。
   'engine/src/render/pagedjsadapter.ts',
   // 打印/布局等待 ✓（真 `document` 与 `Image` 解码是等待对象本身 ✓）。
   'engine/src/export/documentprint.ts',
-  // 渲染容器与提示节点 ✓。
-  'engine/src/render/documentrenderer.ts',
   // **检查域**（解析形态但消费活 DOM API：matches/closest/namespaceURI/childNodes ✓——
   // 无无头消费方，导出检查恒在 DOM 宿主 ✓；端口化会重建 DOM 镜像 ⇒⇒ 不做 ✓）。
   'engine/src/export/outputcapabilities.ts',

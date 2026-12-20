@@ -1,4 +1,9 @@
-import {installEnginePorts, type DomHost, type EnginePorts} from '@marklflow/engine/ports';
+import {
+  installEnginePorts,
+  type DomElement,
+  type DomHost,
+  type EnginePorts,
+} from '@marklflow/engine/ports';
 import DOMPurify from 'dompurify';
 import {createRenderNonce, sha256Hex} from './crypto';
 import {reportFailure as reportToChannel, type FailureInput} from './failures';
@@ -20,10 +25,27 @@ export function createSharedDomHost(): DomHost {
     parseHtml(html) {
       const root = document.createElement('template');
       root.innerHTML = html;
-      const wrap = (element: Element) => ({
+      const wrap = (element: Element): DomElement => ({
         hasAttribute: element.hasAttribute.bind(element),
         getAttribute: element.getAttribute.bind(element),
         setAttribute: element.setAttribute.bind(element),
+        removeAttribute: element.removeAttribute.bind(element),
+        get innerHTML() {
+          return element.innerHTML;
+        },
+        set innerHTML(value: string) {
+          element.innerHTML = value;
+        },
+        get parentElement() {
+          return element.parentElement ? wrap(element.parentElement) : null;
+        },
+        closest(selector: string) {
+          const matched = element.closest(selector);
+          return matched ? wrap(matched) : null;
+        },
+        querySelectorAll(selector: string) {
+          return [...element.querySelectorAll(selector)].map(wrap);
+        },
         get textContent() {
           return element.textContent;
         },

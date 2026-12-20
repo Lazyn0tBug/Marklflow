@@ -51,20 +51,24 @@ const MATHJAX_CONFIG = {
 } as const;
 
 /** **运行时在不在** ✓：有那个承诺才是运行时 ✓ ⇒⇒ 配置对象不算 ✓ ⇒⇒⇒④ */
+function currentMathJaxRuntime(): unknown {
+  return (globalThis as {MathJax?: unknown}).MathJax;
+}
+
 function runtimeReady(): boolean {
-  const runtime = (globalThis as {MathJax?: {startup?: {promise?: unknown}}}).MathJax;
+  const runtime = currentMathJaxRuntime() as {startup?: {promise?: unknown}} | undefined;
   return Boolean(runtime?.startup?.promise);
 }
 
-let pending: Promise<void> | undefined;
+let pending: Promise<unknown> | undefined;
 
 /**
- * **把公式引擎取来** ✓ ⇒⇒ 已经在位就什么都不做 ✓ ⇒⇒ 已经在路上就等那一个 ✓ ⇒⇒⇒④
+ * **把公式引擎取来并交出运行时句柄** ✓ ⇒⇒ 已经在位直接返回 ✓ ⇒⇒ 已经在路上就等那一个 ✓ ⇒⇒⇒④
  */
-export function loadMathJaxRuntime(): Promise<void> {
-  // **已经在位** ✓ ⇒⇒ 直接答应 ✓ ⇒⇒（宿主自己注入过运行时 ⇒ 不用再取 ✓ ⇒⇒⇒④）
-  if (runtimeReady()) return Promise.resolve();
-  pending ??= new Promise<void>((resolve, reject) => {
+export function loadMathJaxRuntime(): Promise<unknown> {
+  // **已经在位** ✓ ⇒⇒ 直接答应并交出句柄 ✓ ⇒⇒（宿主自己注入过运行时 ⇒ 不用再取 ✓ ⇒⇒⇒④）
+  if (runtimeReady()) return Promise.resolve(currentMathJaxRuntime());
+  pending ??= new Promise<unknown>((resolve, reject) => {
     if (typeof document === 'undefined') {
       reject(new Error('公式引擎运行时需要浏览器宿主'));
       return;
@@ -75,7 +79,7 @@ export function loadMathJaxRuntime(): Promise<void> {
     script.src = MATHJAX_SCRIPT_URL;
     // **不阻塞文档解析** ✓ ⇒⇒ 应用先起 ✓ ⇒⇒ 公式晚一点就绪 ✓ ⇒⇒⇒④
     script.async = true;
-    script.onload = () => resolve();
+    script.onload = () => resolve(currentMathJaxRuntime());
     script.onerror = () => {
       // **取过一次就记住失败** ✓ ⇒⇒ 第二次不来重新取一遍 ✓ ⇒⇒ 失败要说清 ✓ ⇒⇒⇒④
       pending = undefined;

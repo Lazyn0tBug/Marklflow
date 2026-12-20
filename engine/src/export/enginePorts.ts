@@ -17,6 +17,13 @@ export interface DomElement {
   hasAttribute(name: string): boolean;
   getAttribute(name: string): string | null;
   setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+  /** **子树 HTML 读写** ✓（图表替换等局部写回经结构化端口完成，不碰 `document` 全局 ✓）。 */
+  innerHTML: string;
+  /** **结构化父级与选择器走查** ✓（SVG 作用域与诊断行号定位不依赖活 DOM 全局类型 ✓）。 */
+  readonly parentElement: DomElement | null;
+  closest(selector: string): DomElement | null;
+  querySelectorAll(selector: string): DomElementList;
   /** **元素文本** ✓（源载荷提取要它 ✓）：结构化面的一员，不是宿主全局 ✓。 */
   readonly textContent: string | null;
   /** **元素名** ✓（检查器按标签审计要它 ✓）。 */
@@ -77,11 +84,10 @@ export interface EnginePorts {
    */
   scheduler: Pick<import('../render/domScheduling').SharedDom, 'step'>;
   /**
-   * **确保公式引擎已就位** ✓：宿主去把那个运行时取来 ✓ ⇒⇒ **引擎不认路径** ✓ ⇒⇒
-   * ⇒⇒ **惰性取** ✓ ⇒⇒ 没有公式的文档不必付那份代价 ✓ ⇒⇒
-   * ⇒⇒ 取的动作归宿主 ✓ ⇒⇒ 引擎只问一句"好了没" ✓ ⇒⇒⇒④
+   * **确保公式引擎已就位并返回运行时句柄** ✓：宿主去把那个运行时取来并交出 ✓ ⇒⇒
+   * **引擎不认路径、也不直读 `window.MathJax`** ✓ ⇒⇒ **惰性取** ✓ ⇒⇒ 没有公式的文档不必付那份代价 ✓。
    */
-  ensureMathJax(): Promise<void>;
+  ensureMathJax(): Promise<unknown>;
   /**
    * **失败上报** ✓：引擎不认应用的消息面 ✓ ⇒⇒ 结构化载荷经端口出 ✓
    * ⇒⇒ 装配方接到宿主的 failures 通道 ✓（类别字符串由装配方收窄 ✓）。
