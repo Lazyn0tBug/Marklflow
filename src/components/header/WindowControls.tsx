@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Copy, Minus, Square, X} from 'lucide-react';
-import type {WindowChromeActions, WindowStyle} from '@/src/platform/tauri/windowChrome';
+import type {WindowChromeActions, WindowStyle} from '@/src/application/workbench/windowChrome';
 
 /**
  * **窗口那三个按钮** ✓ ⇒⇒ 系统标题栏被去掉之后 ⇒⇒ 这三个按钮由页面给 ✓ ⇒⇒

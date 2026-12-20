@@ -1,5 +1,5 @@
 import type {MouseEvent, ReactNode} from 'react';
-import type {ChromeLayout} from '@/src/platform/tauri/windowChrome';
+import type {ChromeLayout} from '@/src/application/workbench/windowChrome';
 import {WindowControls} from './WindowControls';
 import {useWindowChromeActions} from './useWindowChrome';
 

@@ -1,9 +1,17 @@
+import {readFile} from 'node:fs/promises';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {
+  DEFAULT_WINDOW_CHROME,
   chromeLayout,
+  parseWindowChromeConfig,
+} from '@/src/application/workbench/windowChrome';
+import {
+  createWebWindowChromePort,
   readInjectedWindowChrome,
   readWindowChrome,
-} from '@/src/platform/tauri/windowChrome';
+  readonlyWindowChromeActions,
+} from '@/src/platform/windowChrome';
+import {checkModuleSource} from '../../scripts/check-module-boundaries';
 
 const native = vi.hoisted(() => ({isTauri: vi.fn(), invoke: vi.fn()}));
 vi.mock('@tauri-apps/api/core', () => native);
@@ -102,4 +110,57 @@ it('has no injected answer in the browser', () => {
 it('ignores an injected answer it does not recognise', () => {
   vi.stubGlobal('__MARKFLOW_WINDOW_CHROME__', {mode: 'floating', style: 'app'});
   expect(readInjectedWindowChrome()).toBeUndefined();
+});
+
+it('parses valid configs and provides a safe read-only Web default port', async () => {
+  expect(parseWindowChromeConfig({mode: 'overlay', style: 'windows'})).toEqual({
+    mode: 'overlay',
+    style: 'windows',
+  });
+  expect(parseWindowChromeConfig(undefined)).toBeUndefined();
+  expect(parseWindowChromeConfig({mode: 'invalid', style: 'app'})).toBeUndefined();
+
+  const webPort = createWebWindowChromePort();
+  expect(webPort.readInjected()).toBeUndefined();
+  expect(await webPort.readConfig()).toEqual(DEFAULT_WINDOW_CHROME);
+  const actions = await webPort.loadActions();
+  expect(actions).toBe(readonlyWindowChromeActions);
+  await expect(actions.minimize()).resolves.toBeUndefined();
+  await expect(actions.toggleMaximize()).resolves.toBeUndefined();
+  await expect(actions.close()).resolves.toBeUndefined();
+  await expect(actions.startDragging()).resolves.toBeUndefined();
+  await expect(actions.isMaximized()).resolves.toBe(false);
+  const unlisten = await actions.onResized(() => {});
+  expect(() => unlisten()).not.toThrow();
+});
+
+it('keeps windowChrome contract pure and blocks UI components from importing platform/tauri', async () => {
+  const pureSource = await readFile('src/application/workbench/windowChrome.ts', 'utf8');
+  expect(checkModuleSource('src/application/workbench/windowChrome.ts', pureSource)).toEqual([]);
+  expect(
+    checkModuleSource(
+      'src/application/workbench/windowChrome.ts',
+      'import {readTauriPlatformInfo} from "../../platform/tauri/runtime"',
+    ),
+  ).not.toEqual([]);
+  expect(
+    checkModuleSource('src/application/workbench/windowChrome.ts', 'const w = window.innerWidth;'),
+  ).not.toEqual([]);
+
+  for (const shellFile of [
+    'src/components/header/FrameBar.tsx',
+    'src/components/header/TopBar.tsx',
+    'src/components/header/WindowControls.tsx',
+    'src/components/header/useWindowChrome.ts',
+    'src/components/workbench/WorkbenchEmpty.tsx',
+  ]) {
+    const content = await readFile(shellFile, 'utf8');
+    expect(checkModuleSource(shellFile, content)).toEqual([]);
+    expect(
+      checkModuleSource(
+        shellFile,
+        'import type {ChromeLayout} from "@/src/platform/tauri/windowChrome"',
+      ),
+    ).not.toEqual([]);
+  }
 });

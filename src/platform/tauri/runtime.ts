@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {windowChromeModeSchema, windowStyleSchema} from '../../application/workbench/windowChrome';
 
 const platformInfoSchema = z
   .object({
@@ -11,13 +12,13 @@ const platformInfoSchema = z
      * **窗口外框的模式** ✓：原生侧那处判断的结果 ✓ ⇒⇒ 页面照它画 ✓ ⇒⇒
      * ⇒⇒ 三个词与原生侧那三个词一一对应 ✓ ⇒⇒（`chrome.rs` ✓ ⇒⇒ 《自绘窗口外框》§3.1 ✓）
      */
-    windowChrome: z.enum(['custom', 'overlay', 'native']),
+    windowChrome: windowChromeModeSchema,
     /**
      * **窗口用哪套样式** ✓：应用自己的 ✓、还是 Windows 惯例 ✓ ⇒⇒
      * ⇒⇒ **配置说了算** ✓ ⇒⇒ 页面只照着画 ✓ ⇒⇒
      * ⇒⇒ 两个词与原生侧那两个词一一对应 ✓ ⇒⇒（`config.rs` ✓ ⇒⇒ 《自绘窗口外框》§4.2 ✓）
      */
-    windowStyle: z.enum(['app', 'windows']),
+    windowStyle: windowStyleSchema,
   })
   .strict();
 export type TauriPlatformInfo = z.infer<typeof platformInfoSchema>;

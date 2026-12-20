@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import type {ChromeLayout} from '@/src/platform/tauri/windowChrome';
+import type {ChromeLayout} from '@/src/application/workbench/windowChrome';
 import {Button} from '../controls/Button';
 import {FrameBar, FrameBrand, FrameEdge} from '../header/FrameBar';
 

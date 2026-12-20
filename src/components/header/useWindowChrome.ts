@@ -1,13 +1,15 @@
 import {useEffect, useState} from 'react';
-import {reportFailure} from '@/src/platform/failures';
 import {
   chromeLayout,
+  type ChromeLayout,
+  type WindowChromeActions,
+} from '@/src/application/workbench/windowChrome';
+import {reportFailure} from '@/src/platform/failures';
+import {
   readInjectedWindowChrome,
   readWindowChrome,
   windowChromeActions,
-  type ChromeLayout,
-  type WindowChromeActions,
-} from '@/src/platform/tauri/windowChrome';
+} from '@/src/platform/windowChrome';
 
 /**
  * **窗口外框的形状与样子** ✓ ⇒⇒ 原生侧那处判断 ＋ 配置说了算的那一套 ✓ ⇒⇒

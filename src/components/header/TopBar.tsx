@@ -32,7 +32,7 @@ import {
 
 import {SaveSplitButton} from './SaveSplitButton';
 import {FrameBar, FrameBrand} from './FrameBar';
-import type {ChromeLayout} from '@/src/platform/tauri/windowChrome';
+import type {ChromeLayout} from '../../application/workbench/windowChrome';
 
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
 

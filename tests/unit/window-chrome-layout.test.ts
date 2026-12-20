@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {act, createElement} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import type {ChromeLayout} from '@/src/platform/tauri/windowChrome';
+import type {ChromeLayout} from '@/src/application/workbench/windowChrome';
 
 /**
  * **外框形状第一帧就对** ✓（《启动与加载》§7 ✓）⇒⇒ 原生侧挂好的那一份是初值 ⇒⇒

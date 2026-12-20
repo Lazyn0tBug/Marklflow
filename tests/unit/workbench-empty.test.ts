@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {act, createElement} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {chromeLayout} from '@/src/platform/tauri/windowChrome';
+import {chromeLayout} from '@/src/application/workbench/windowChrome';
 
 /**
  * **没有文档时那两屏也有外框条** ✓（《启动与加载》§5 ✓）⇒⇒ 自绘外框时拖得动、关得掉 ⇒⇒
@@ -15,8 +15,8 @@ const actions = vi.hoisted(() => ({
   startDragging: vi.fn(async () => {}),
   onResized: vi.fn(async () => () => {}),
 }));
-vi.mock('@/src/platform/tauri/windowChrome', async (original) => ({
-  ...(await original<typeof import('@/src/platform/tauri/windowChrome')>()),
+vi.mock('@/src/platform/windowChrome', async (original) => ({
+  ...(await original<typeof import('@/src/platform/windowChrome')>()),
   windowChromeActions: async () => actions,
 }));
 vi.mock('@/src/platform/failures', () => ({reportFailure: vi.fn()}));

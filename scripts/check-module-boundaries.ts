@@ -281,6 +281,16 @@ export function checkModuleSource(file: string, source: string, root = process.c
         'UI components must consume the unified platform export service root instead of concrete web/tauri export services: ' +
           name,
       );
+    // **UI 组件不直连 Tauri 原生适配层** ✓（S2 ✓）：一律走纯应用层契约与中立平台入口 ✓。
+    if (
+      target !== undefined &&
+      inside(path, COMPONENTS_ROOT) &&
+      inside(target, PLATFORM_TAURI_ROOT)
+    )
+      failures.push(
+        'UI components cannot import platform/tauri modules directly; use neutral application/platform contracts instead: ' +
+          name,
+      );
     if (
       (name === 'file-type' || name.startsWith('file-type/')) &&
       !(path === 'engine/src/export/documentassets.ts' && name === 'file-type')
