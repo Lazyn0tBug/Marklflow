@@ -87,6 +87,12 @@ export function PagedPreview({
   useLayoutEffect(() => {
     measureOverflow();
   }, [measureOverflow, pages?.html, view.referenceId]);
+  useLayoutEffect(() => {
+    return () => {
+      overflowRef.current = [];
+      onOverflowChange?.([]);
+    };
+  }, [onOverflowChange]);
   /**
    * **内容变了 ⇒⇒ 再量一次** ✓ ⇒⇒⇒④
    *
@@ -137,40 +143,54 @@ export function PagedPreview({
     contentKey: view.state,
   });
   /**
-   * **显示级适宽** ✓（2026-12-16 实单 ✓）：页盒是**物理毫米**（§7.2 ✓）⇒⇒ 面板窄于纸宽时
-   * 页右缘初始就在视口外（实测 1600 宽视口下页右缘仍越界 138px ✓）⇒⇒ 缩放把整页收进视口。
-   *
-   * **只动显示、不动布局** ✓：分页照旧按物理尺寸发生（§7.2 禁的是"缩小整页实现手机阅读"
-   * 那种**布局**适配 ✓）⇒⇒ 换纸（B5/A3 ✓）、内容重排都按原尺寸 ⇒⇒ 这里只是视口变换 ✓。
-   * **量的是盒子的布局宽**（`offsetWidth` ✓，实测在 zoom 下不变 ✓）⇒⇒ 反复重算不漂 ✓；
-   * 视觉坐标（`getBoundingClientRect` ✓）随缩放 ⇒⇒ 位置同步天然按视觉对 ✓。
+   * **显示级适宽** ✓（2026-12-16 实单 ✓，2026-12-20 几何修复 ✓）：
+   * - 可用宽量 `.mf-view` 内流内舞台 `stageRef.clientWidth`（天然扣除 `.mf-view` 左右内边距与纵向滚动条，
+   *   不解析计算样式，遵守 `check:css-knowledge` 门禁 ✓）。
+   * - 用纯显示变换 `transform: scale(fit)` 而非 CSS `zoom`：分页页盒的物理布局尺寸（`offsetWidth`/`offsetHeight`）
+   *   在任何缩放比下恒定不变，不再因 Blink 缩放像素量化在 1122/1123 间跳 1px（`INV-PAGE-5` ✓）；
+   * - 外层 `mf-pagination-frame` 显式收束缩放后的宽高并做 `overflow: clip`，视觉宽与滚动区宽同步收进视口、
+   *   不产生横向溢出，同时借 `overflow-clip-margin` 完整保留纸缘阴影 ✓。
    */
-  const [fit, setFit] = useState(1);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [fitBox, setFitBox] = useState<{fit: number; width: number; height: number}>({
+    fit: 1,
+    width: 0,
+    height: 0,
+  });
   const refit = useCallback(() => {
-    const sheet = contentRef.current?.querySelector<HTMLElement>('.pagedjs_page');
-    const availableHost = element();
-    if (!sheet || !availableHost) return;
-    // **可用宽量盒子、不解析计算样式** ✓（测量层 L2 ✓，`check:css-knowledge` 门禁 ✓）：
-    // 滚动容器自己的 `clientWidth` 就是内容宽 ⇒⇒ 它是缩放包装的父级 ⇒⇒ 不受 fit 影响 ✓。
-    // （2026-12-20 状态行挪去底部状态栏后改量容器 ✓；原状态行量法见 git 历史。）
-    const available = availableHost.clientWidth;
+    const content = contentRef.current;
+    const sheet = content?.querySelector<HTMLElement>('.pagedjs_page');
+    const stage = stageRef.current;
+    if (!content || !sheet || !stage) return;
+    const available = stage.clientWidth;
     const paper = sheet.offsetWidth;
+    const contentHeight = content.offsetHeight;
     if (!(available > 0) || !(paper > 0)) return;
-    setFit((prior) => {
-      const next = Math.min(1, available / paper);
-      return Math.abs(prior - next) < 0.001 ? prior : next;
+    const nextFit = Math.min(1, available / paper);
+    const nextWidth = nextFit < 1 ? Math.min(available, Math.floor(paper * nextFit)) : paper;
+    const nextHeight = nextFit < 1 ? Math.ceil(contentHeight * nextFit) : contentHeight;
+    setFitBox((prior) => {
+      if (
+        Math.abs(prior.fit - nextFit) < 0.001 &&
+        Math.abs(prior.width - nextWidth) < 1 &&
+        Math.abs(prior.height - nextHeight) < 1
+      )
+        return prior;
+      return {fit: nextFit, width: nextWidth, height: nextHeight};
     });
-  }, [element]);
+  }, []);
   useLayoutEffect(() => {
     refit();
   }, [refit, pages?.html, view.referenceId]);
   useLayoutEffect(() => {
-    const container = element();
-    if (!container) return;
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage) return;
     const sizes = new ResizeObserver(refit);
-    sizes.observe(container);
+    sizes.observe(stage);
+    if (content) sizes.observe(content);
     return () => sizes.disconnect();
-  }, [refit, element]);
+  }, [refit, pages?.html, view.referenceId]);
   return (
     <div
       ref={containerRef ?? internal}
@@ -199,27 +219,32 @@ export function PagedPreview({
     >
       {/**
        * **列里不再自设状态行** ✓（2026-12-20 真机验收反馈 ✓）：页数、更新中、失败、溢出诊断
-       * **全部住应用底部状态栏右区** ✓（StatusBar `pagination` ✓）⇒⇒ 这里只管纸 ✓ ⇒⇒⇒④
+       * **全部住应用底部状态显示台右区**（`preview.pagination` 通道 ✓）⇒⇒ 这里只管纸 ✓ ⇒⇒⇒④
        */}
-      {pages && view.state === 'ready' && (
-        <>
-          <style>{pages.css}</style>
-          {/**
-           * **列内居中 + 上下留白** ✓（2026-12-20 验收反馈）⇒⇒ 页盒按纸宽缩放后水平居中 ✓
-           * ⇒⇒ `w-fit` 让包装块收缩到纸宽 ⇒⇒ `mx-auto` 才有居中可言 ✓
-           * ⇒⇒ fit 已保证缩放后不超容器宽 ⇒⇒ 居中不会造成两侧裁切 ✓（overflow 宿主裁切规避 ✓）
-           * ⇒⇒ `data-page-count` 与 `data-preview-reference` 六份 e2e 在用 ✓ 原位不动 ✓
-           */}
-          <div
-            ref={contentRef}
-            data-page-count={pages.total}
-            data-preview-reference={view.referenceId}
-            className="mx-auto w-fit py-3"
-            style={{zoom: fit}}
-            dangerouslySetInnerHTML={{__html: pages.html}}
-          />
-        </>
-      )}
+      <div ref={stageRef} className="w-full py-3">
+        {pages && view.state === 'ready' && (
+          <>
+            <style>{pages.css}</style>
+            <div
+              className="mf-pagination-frame mx-auto"
+              style={
+                fitBox.fit < 1 && fitBox.height > 0
+                  ? {width: fitBox.width, height: fitBox.height}
+                  : {width: 'fit-content'}
+              }
+            >
+              <div
+                ref={contentRef}
+                data-page-count={pages.total}
+                data-preview-reference={view.referenceId}
+                className="w-fit origin-top-left"
+                style={fitBox.fit < 1 ? {transform: `scale(${fitBox.fit})`} : undefined}
+                dangerouslySetInnerHTML={{__html: pages.html}}
+              />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

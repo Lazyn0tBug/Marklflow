@@ -3,6 +3,14 @@ import {act, createElement} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {StatusBar} from '../../src/components/footer/StatusBar';
 import {
+  documentStatusItems,
+  draftStatusItem,
+  resourcesStatusItem,
+  syncStatusItem,
+  type StatusBarResources,
+  type StatusItem,
+} from '../../src/application/status';
+import {
   SYNC_STATUS_TEXTS,
   SYNC_FAILURE_HINT,
   SYNC_FAILURE_RETRY,
@@ -31,23 +39,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function buildItems(options: {
+  syncStatus: 'none' | 'target-missing' | 'synced' | 'unsynced' | 'failed';
+  onRetrySync?: (() => void) | undefined;
+  resources?: StatusBarResources | undefined;
+}): StatusItem[] {
+  return [
+    draftStatusItem({isDirty: false}),
+    ...[
+      resourcesStatusItem({resources: options.resources}),
+      syncStatusItem({syncStatus: options.syncStatus, onRetrySync: options.onRetrySync}),
+    ].filter((item): item is StatusItem => item !== null),
+    ...documentStatusItems({
+      charCount: 10,
+      wordCount: 2,
+      lineCount: 1,
+      mathMode: 'mathml',
+      revision: 3,
+    }),
+  ];
+}
+
 const render = (
   syncStatus: 'none' | 'target-missing' | 'synced' | 'unsynced' | 'failed',
   onRetrySync?: () => void,
 ) => {
   act(() => {
-    root.render(
-      createElement(StatusBar, {
-        charCount: 10,
-        wordCount: 2,
-        lineCount: 1,
-        mathMode: 'mathml',
-        revision: 3,
-        isDirty: false,
-        syncStatus,
-        onRetrySync,
-      }),
-    );
+    root.render(createElement(StatusBar, {items: buildItems({syncStatus, onRetrySync})}));
   });
 };
 
@@ -98,18 +116,13 @@ it('INV-SYNC-10 已同步与未同步各说各的', () => {
 });
 
 it('M6-2/M6-3 引用资源那一行：计数各说各的，没有未解析就不显示', () => {
-  const base = {
-    charCount: 10,
-    wordCount: 2,
-    lineCount: 1,
-    mathMode: 'mathml' as const,
-    revision: 3,
-    isDirty: false,
-    syncStatus: 'none' as const,
-  };
   // **没有未解析的引用** ✓ ⇒⇒ 那一行整行不显示 ✓（与同步行同一形 ✓）。
   act(() => {
-    root.render(createElement(StatusBar, {...base, resources: {pending: [], unavailable: []}}));
+    root.render(
+      createElement(StatusBar, {
+        items: buildItems({syncStatus: 'none', resources: {pending: [], unavailable: []}}),
+      }),
+    );
   });
   expect(host.textContent).not.toContain(RESOURCE_STATUS_TEXTS.pending);
   expect(host.textContent).not.toContain(RESOURCE_STATUS_TEXTS.unavailable);
@@ -117,11 +130,13 @@ it('M6-2/M6-3 引用资源那一行：计数各说各的，没有未解析就不
   act(() => {
     root.render(
       createElement(StatusBar, {
-        ...base,
-        resources: {
-          pending: ['a.png', 'b.png'],
-          unavailable: [{source: 'linked.png', reason: 'resource-link-rejected'}],
-        },
+        items: buildItems({
+          syncStatus: 'none',
+          resources: {
+            pending: ['a.png', 'b.png'],
+            unavailable: [{source: 'linked.png', reason: 'resource-link-rejected'}],
+          },
+        }),
       }),
     );
   });

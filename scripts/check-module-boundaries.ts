@@ -76,6 +76,8 @@ const commandModules = [
 ] as const;
 // **测量层的上半** ⇒⇒ 纯的 ⇒⇒ 版面读数的端口类型与"谁在定" ⇒⇒ 同步层的端口类型出自这里 ⇒⇒⇒④（测量层 §5）
 const layoutRoot = ['src', 'application', 'layout'] as const;
+// **状态显示台模型与投影** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 不引 React、不碰 DOM、不引平台层 ✓ ⇒⇒⇒④
+const statusRoot = ['src', 'application', 'status'] as const;
 /** 平台层：端口住在这儿 ✓ ⇒⇒ 它的 console 是**出口本身** ✓ ⇒⇒ 规则不管它 ✓。 */
 const cacheRoot = ['src', 'application', 'previewcache'] as const;
 
@@ -212,6 +214,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
     draftPure = inside(path, draftRoot),
     commandPure = inside(path, commandRoot),
     layoutPure = inside(path, layoutRoot),
+    statusPure = inside(path, statusRoot),
     applicationPure =
       taskPure ||
       exportPure ||
@@ -224,7 +227,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
       flowPure ||
       draftPure ||
       commandPure ||
-      layoutPure,
+      layoutPure ||
+      statusPure,
     pure = corePure || applicationPure,
     // **引擎层** ✓：受 import 纯度约束 ✓，但不是 pure 层 ⇒⇒ domGlobals 不查（R3 ✓）。
     engineTier = insideAny(path, ENGINE_TIER_ROOTS),
@@ -356,7 +360,14 @@ export function checkModuleSource(file: string, source: string, root = process.c
             commandModules.some((p) => at(target, p)))
         ) &&
         // **测量层同层可互引；同步层可引测量层**（端口类型的唯一出处）⇒⇒ 反向不行 ⇒⇒⇒④
-        !((layoutPure || syncPure) && inside(target, layoutRoot))
+        !((layoutPure || syncPure) && inside(target, layoutRoot)) &&
+        // **状态显示台纯层**：同层互引 + 读取共享文案与工作区只读状态类型 ⇒⇒ 不碰平台与组件 ✓
+        !(
+          statusPure &&
+          (inside(target, statusRoot) ||
+            at(target, ['src', 'application', 'messages']) ||
+            inside(target, workspaceRoot))
+        )
       )
         failures.push('pure module cannot import ' + name);
     } else if (

@@ -193,6 +193,15 @@
 }
 
 /*
+ * 显示级缩放框：裁掉未变换子盒子的布局溢出（不撑大横向 scrollWidth），
+ * 同时借 overflow-clip-margin 留出 6px 绘制余量，不裁掉纸缘 box-shadow。
+ */
+.mf-pagination-frame {
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+
+/*
  * Workbench spacing contract (docs/design/workbench-spacing-contract-2026-11-01.md).
  * The view clearance steps with the pane width; the code margin is one character wide.
  */

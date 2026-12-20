@@ -270,3 +270,44 @@ describe('界面上那一份预览视图', () => {
     });
   });
 });
+
+describe('分页溢出读数归预览运行时持有', () => {
+  it('在分页就绪时记录并去重，切档或新产物到达时自动清零', async () => {
+    const {runtime} = setup();
+    const seen: (readonly number[] | undefined)[] = [];
+    runtime.subscribe(() => seen.push(runtime.view.overflowPages));
+
+    // 流式视图或未就绪时忽略溢出回报。
+    runtime.activate('A', 'preview.flow');
+    await flush();
+    const beforeFlow = seen.length;
+    runtime.reportOverflow([1]);
+    expect(runtime.view.overflowPages).toBeUndefined();
+    expect(seen.length).toBe(beforeFlow);
+
+    // 切到分页就绪后可记录，重复上报同值不触发通知。
+    runtime.activate('A', 'preview.a4');
+    await flush();
+    expect(runtime.view.state).toBe('ready');
+    const beforeReport = seen.length;
+    runtime.reportOverflow([1, 3]);
+    expect(runtime.view.overflowPages).toEqual([1, 3]);
+    expect(seen.length).toBe(beforeReport + 1);
+
+    const snap = runtime.view;
+    runtime.reportOverflow([1, 3]);
+    expect(runtime.view).toBe(snap);
+    expect(seen.length).toBe(beforeReport + 1);
+
+    // 回报空数组清除溢出读数。
+    runtime.reportOverflow([]);
+    expect(runtime.view.overflowPages).toBeUndefined();
+    expect(seen.length).toBe(beforeReport + 2);
+
+    // 再次上报后切回流式：旧溢出不残留。
+    runtime.reportOverflow([2]);
+    expect(runtime.view.overflowPages).toEqual([2]);
+    runtime.activate('A', 'preview.flow');
+    expect(runtime.view.overflowPages).toBeUndefined();
+  });
+});

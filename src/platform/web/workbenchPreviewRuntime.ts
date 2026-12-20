@@ -31,6 +31,11 @@ export interface PreviewView {
   mdHash?: string;
   rendered?: RenderedPreview;
   error?: string;
+  /**
+   * **分页溢出页码** ✓（测量后由分页预览回报，运行时持有 ✓，工作台模型 §14.3 ✓）⇒⇒
+   * App 不另设 `useState`，状态显示台与视图经既有外部存储订阅派生取用 ✓。
+   */
+  overflowPages?: readonly number[];
 }
 /**
  * **界面上那一份预览视图** ✓ ⇒⇒ **派生** ⇒⇒⇒④
@@ -210,6 +215,25 @@ export class WorkbenchPreviewRuntime {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+  /**
+   * **回报分页溢出页码** ✓（工作台模型 §14.3 ✓）：
+   * 仅在当前视图为分页且就绪时记录，清空随时放行；与现值逐项相等时不换引用、不通知订阅者 ✓。
+   */
+  reportOverflow(pages: readonly number[]): void {
+    const normalized: readonly number[] =
+      this.view.kind === 'preview.a4' && this.view.state === 'ready' ? pages : [];
+    const current = this.view.overflowPages ?? [];
+    if (
+      current.length === normalized.length &&
+      current.every((value, index) => value === normalized[index])
+    )
+      return;
+    const next: PreviewView = {...this.view};
+    if (normalized.length) next.overflowPages = [...normalized];
+    else delete next.overflowPages;
+    this.view = next;
+    for (const listener of this.listeners) listener();
   }
   private refresh(): void {
     const engine = this.engine;

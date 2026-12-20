@@ -58,8 +58,8 @@
 11. third-party-boundary-x 结尾"尚未提交"状态句疑已被后续提交解决，销账时核并删（原 third-party-boundary-x :3）。
 12. workbench-ui-design 步骤 8（输出层 mm/pt 整体审计）完成与否待判：无独立实施记录、paperSizes mm 有反证；判据是纸的物理属性统一到 mm/pt、其余保留绝对单位（导出产物在任何浏览器字号设置下渲染一致）（原 workbench-ui-design §9，随 R6b-2 修剪迁入）。
 
-**分页状态栏批次遗留（2026-12-20，本批按用户指示带账提交，修复方案已定待做）**：
+**分页状态栏批次遗留（2026-12-20，代码已收口，状态栏已升为解耦状态显示台）**：
 
-13. App 状态 `pagedOverflow` 违反 App useState 名单（`check:layout-readings` 红：App 的 useState 只存界面局部状态，工作台模型 §14.3）⇒ 已定方案：溢出读数改入 `PreviewView.overflowPages`，由 `WorkbenchPreviewRuntime` 持有（`reportOverflow` + 订阅通知），App 经既有 `useSyncExternalStore` 派生取用，零新 state。
-14. e2e 两条用例定位子过时：`workbench-source-scroll.spec.ts:1629/:1656` 找 `[data-view=html] [role=status]`（原列顶状态行已按验收反馈整体迁至应用状态栏）⇒ 改定位到状态栏钩子 `[data-pagination-total]`。
-15. 两条几何用例红，待查：① 适宽用例（review-pagination :116）`scrollWidth 442 > clientWidth+1 = 419`，差 23px≈滚动条宽——疑 refit 测量源改为滚动容器后，纵向滚动条出现时机使 zoom 按无滚动条宽算大；② INV-PAGE-5（parity :26）预览页高 1122.x vs 导出图 1123（1px 差），初查本批 CSS（margin-bottom/box-shadow/py-3）均不直接改页盒尺寸，需 trace 对比布局定位。
+13. 【已收口 2026-12-20】App 状态 `pagedOverflow` 已移除：溢出读数迁入 `PreviewView.overflowPages`（`WorkbenchPreviewRuntime.reportOverflow` 去重持有），同时将底部 `StatusBar` 重构为领域无关的解耦状态显示台（`src/application/status/` 纯模型与投影 + `StatusBoard` 通道注册表 + `StatusBoardProvider` / `useStatusChannel`），`preview.pagination` 通道直连 `runtime`/`workbench`/`sessions`，`check:layout-readings` 复绿。
+14. 【已收口 2026-12-20】`tests/e2e/workbench-source-scroll.spec.ts:1629/:1656` 已改定位到状态显示台钩子 `[data-pagination-total]`。
+15. 【已修复待浏览器复跑 2026-12-20】两条几何用例根因均已定位并修复：① 适宽用例（review-pagination :116）24px 差额是误量含 `.mf-view` 左右 12px 内边距的容器 `clientWidth` ⇒ 改为量流内全宽舞台 `stageRef.clientWidth`（天然扣除内边距与纵向滚动条并由 `ResizeObserver` 监听）；② `INV-PAGE-5`（parity :26）1px 页高差额是 CSS `zoom` 在 Blink 中对 297mm（1122.52px）做缩放像素量化（约半数面板宽下 `offsetHeight` 落到 1122）⇒ 改为纯显示变换 `transform: scale(fit)` 配合 `mf-pagination-frame` 显式缩放盒与 `overflow: clip`（`overflow-clip-margin: 6px` 保纸缘阴影），布局 `offsetWidth`/`offsetHeight` 在任意缩放比下恒定。注：当前容器无 Chromium，待有浏览器的环境复跑 4 条 e2e 销账。

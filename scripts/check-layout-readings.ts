@@ -163,6 +163,8 @@ export const appRefNames: readonly string[] = [
   'runtime',
   'sessions',
   'sourceBytes',
+  // 状态显示台协作对象 ⇒⇒ 解耦各领域向底部状态栏的通道投影与订阅（工作台模型 §14.3）
+  'statusBoard',
   'workbench',
   'writeBack',
   // **视图把手** ⇒⇒ DOM 节点与预览读数 ⇒⇒⇒④

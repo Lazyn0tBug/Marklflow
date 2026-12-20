@@ -1626,7 +1626,8 @@ test('the paged preview reports no page overflowing its box', async ({page}) => 
   await boot(page);
   await page.getByTitle('分页：按文档的纸张尺寸分页仿真').click();
   await expect(page.locator('.pagedjs_page').first()).toBeVisible();
-  const status = await page.locator('[data-view=html] [role=status]').innerText();
+  await expect(page.locator('[data-pagination-total]')).toBeVisible();
+  const status = await page.locator('[data-pagination-total]').innerText();
   expect(status).toContain('共');
   expect(status).not.toContain('超出页框');
 });
@@ -1653,6 +1654,6 @@ test('the paged preview reports the page whose content exceeds its box', async (
     content.append(tall);
   });
   await expect
-    .poll(async () => await page.locator('[data-view=html] [role=status]').innerText())
+    .poll(async () => await page.locator('[data-pagination-total]').innerText())
     .toContain('第 1 页内容超出页框');
 });

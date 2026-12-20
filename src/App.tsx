@@ -23,6 +23,17 @@ import {ReadingPreview} from './components/preview/ReadingPreview';
 import {PagedPreview} from './components/preview/PagedPreview';
 import {HtmlToolbar} from './components/preview/HtmlToolbar';
 import {StatusBar} from './components/footer/StatusBar';
+import {StatusBoardProvider} from './components/footer/StatusBoardContext';
+import {
+  StatusBoard,
+  documentStatusItems,
+  draftStatusItem,
+  environmentStatusItems,
+  paginationStatusItem,
+  resourcesStatusItem,
+  syncStatusItem,
+  type StatusItem,
+} from './application/status';
 import {ExportModal} from './components/export/ExportModal';
 import {NoticeList} from './components/notice/NoticeList';
 import {DemoMessageView, MessageGallery} from './components/message/MessageGallery';
@@ -187,6 +198,8 @@ export default function App() {
   const runtime = useRef(
     new WorkbenchPreviewRuntime(sessions, (documentId) => resourceSets.for(documentId)),
   ).current;
+  /** 状态显示台：协作对象，负责聚合各领域状态通道并向底栏解耦投影。 */
+  const statusBoard = useRef(new StatusBoard()).current;
   /** 界面上那一份预览视图：直接读运行时那一份。 为什么不是自己存一份：那是第二个家（`INV-WB-3`），运行时换了视图，这边跟着换。 */
   const preview: PreviewView = useSyncExternalStore(
     useCallback((listener: () => void) => runtime.subscribe(listener), [runtime]),
@@ -305,17 +318,43 @@ export default function App() {
     () => documentList(workbenchState.library, sessions.openedDocuments()),
     [workbenchState.library, sessionVersion, sessions],
   );
-  /** 当前文档的预览档位：从容器的档位表派生。 */
   /**
-   * **分页的溢出诊断** ✓（2026-12-20 真机验收反馈 ✓）：预览列量出来、应用状态栏显示 ✓
-   * ⇒⇒ PagedPreview 去重后才报 ⇒⇒ 观察器噪音不引起整树重渲染 ✓。
-   * ⇒⇒ 声明在 main 组合之前 ✓ ⇒⇒ PagedPreview 的回调先于 statusBar 用到它 ✓。
+   * 分页溢出读数直报预览运行时（工作台模型 §14.3）：
+   * 运行时去重后通知订阅者，状态显示台经 `preview.pagination` 通道直接反映，App 零新增 state。
    */
-  const [pagedOverflow, setPagedOverflow] = useState<readonly number[]>([]);
-  const handlePagedOverflow = useCallback(
-    (pages: readonly number[]) => setPagedOverflow(pages),
-    [],
+  const reportPagedOverflow = useCallback(
+    (pages: readonly number[]) => runtime.reportOverflow(pages),
+    [runtime],
   );
+  useEffect(() => {
+    const read = () => {
+      const docId = sessions.activeDocumentId ?? '';
+      if (!docId) return null;
+      const mode = workbench.getState().previewModes.get(docId) ?? 'flow';
+      if (mode !== 'a4') return null;
+      const view = derivePreviewView(
+        runtime.view,
+        {documentId: docId, kind: 'preview.a4'},
+        previewUnavailable,
+      );
+      return paginationStatusItem({
+        state: view.state,
+        total: view.rendered?.total ?? 0,
+        error: view.error,
+        overflow: view.overflowPages,
+      });
+    };
+    return statusBoard.register('preview.pagination', read, (notify) => {
+      const offRuntime = runtime.subscribe(notify);
+      const offWorkbench = workbench.subscribe(notify);
+      const offSessions = sessions.subscribe(notify);
+      return () => {
+        offRuntime();
+        offWorkbench();
+        offSessions();
+      };
+    });
+  }, [statusBoard, runtime, workbench, sessions, previewUnavailable]);
 
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
@@ -1249,7 +1288,7 @@ export default function App() {
                   onScroll={handlePreviewScroll}
                   fact={previewFact}
                   totalLines={totalLines}
-                  onOverflowChange={handlePagedOverflow}
+                  onOverflowChange={reportPagedOverflow}
                 />
               )}
             </>
@@ -1289,39 +1328,35 @@ export default function App() {
     });
   };
 
-  const statusBar = (
-    <StatusBar
-      charCount={derived.stats.characters}
-      wordCount={derived.stats.words}
-      lineCount={derived.stats.lines}
-      mathMode={mathMode}
-      revision={currentDoc.revision}
-      isDirty={isDirty}
-      syncStatus={syncStatus}
-      // **引用资源那一行读资产集的最新结论** ✓（设计《本地资源支持》§9 ✓、M6-2 / M6-3 ✓）：
-      // 计数是快照的派生量 ✓ ⇒⇒ 没有未解析的引用时那一行不显示 ✓。
-      resources={resourceSets.for(currentDoc.id).latest}
-      // **分页状态进应用状态栏右区** ✓（2026-12-20 真机验收反馈 ✓）：页数、更新中、失败、溢出诊断
-      // **都住这里** ✓ ⇒⇒ 只在分页视图时给 ✓ ⇒⇒ 流式视图那一项不出现 ✓。
-      pagination={
-        previewMode === 'a4'
-          ? {
-              state: previewView.state,
-              total: previewView.rendered?.total ?? 0,
-              error: previewView.error,
-              overflow: pagedOverflow,
-            }
-          : undefined
-      }
-      onRetrySync={() => reportAsync('save-failed', commands.writeBack())}
-      // **那个入口只在桌面壳出现** ✓ ⇒⇒ 浏览器里那个壳没有目录 ✓ ⇒⇒ 不给一个点了没用的按钮 ✓ ⇒⇒⇒④
-      onOpenLogs={desktop ? () => void openLogs() : undefined}
-      // **补授权入口只在 Web + 有 FSA 时给** ✓ ⇒⇒ 桌面走文件绑定 ✓、Safari/Firefox 无目录授权原语 ✓ ⇒⇒⇒④
-      onGrantDirectory={
-        !desktop && directoryGrants.available ? () => void grantDirectory() : undefined
-      }
-    />
-  );
+  const statusItems: StatusItem[] = [
+    ...environmentStatusItems({
+      // 那个入口只在桌面壳出现 ⇒⇒ 浏览器里没有日志目录 ⇒⇒ 不给点了没用的按钮。
+      onOpenLogs: desktop ? () => void openLogs() : undefined,
+    }),
+    draftStatusItem({isDirty}),
+    ...[
+      resourcesStatusItem({
+        // 引用资源那一行读资产集的最新结论（设计《本地资源支持》§9、M6-2 / M6-3）。
+        resources: resourceSets.for(currentDoc.id).latest,
+        // 补授权入口只在 Web + 有 FSA 时给。
+        onGrantDirectory:
+          !desktop && directoryGrants.available ? () => void grantDirectory() : undefined,
+      }),
+      syncStatusItem({
+        syncStatus,
+        onRetrySync: () => reportAsync('save-failed', commands.writeBack()),
+      }),
+    ].filter((item): item is StatusItem => item !== null),
+    ...documentStatusItems({
+      charCount: derived.stats.characters,
+      wordCount: derived.stats.words,
+      lineCount: derived.stats.lines,
+      mathMode,
+      revision: currentDoc.revision,
+    }),
+  ];
+
+  const statusBar = <StatusBar board={statusBoard} items={statusItems} />;
 
   /** 浮层：对话框、弹窗、消息区，按原来的先后；开关与请求是 App 的界面局部状态。 */
   const overlays = (
@@ -1402,28 +1437,30 @@ export default function App() {
   );
 
   return (
-    <WorkbenchLayout
-      dark={isDark}
-      inert={exportModalOpen}
-      frame={windowChrome.border}
-      notices={
-        <>
-          {waitingNotice}
-          {recoveryNotice}
-        </>
-      }
-      top={topBar}
-      workbenchRef={attachWorkbench}
-      sidebar={sidebar}
-      sidebarColumn={{
-        visible: layout.sidebarVisible,
-        takesAll: layout.sidebarTakesAll,
-        open: workbenchState.layout.sidebarOpen,
-        onExpand: handleToggleSidebar,
-      }}
-      main={panes}
-      status={statusBar}
-      overlays={overlays}
-    />
+    <StatusBoardProvider board={statusBoard}>
+      <WorkbenchLayout
+        dark={isDark}
+        inert={exportModalOpen}
+        frame={windowChrome.border}
+        notices={
+          <>
+            {waitingNotice}
+            {recoveryNotice}
+          </>
+        }
+        top={topBar}
+        workbenchRef={attachWorkbench}
+        sidebar={sidebar}
+        sidebarColumn={{
+          visible: layout.sidebarVisible,
+          takesAll: layout.sidebarTakesAll,
+          open: workbenchState.layout.sidebarOpen,
+          onExpand: handleToggleSidebar,
+        }}
+        main={panes}
+        status={statusBar}
+        overlays={overlays}
+      />
+    </StatusBoardProvider>
   );
 }
