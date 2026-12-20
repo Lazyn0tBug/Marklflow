@@ -22,12 +22,12 @@
 
 | 项                                      | 记录                                                                |
 | --------------------------------------- | ------------------------------------------------------------------- |
-| 产物名                                  | `markflow-macos-universal-<sha>` / `markflow-windows-x64-<sha>`     |
-| 来源                                    | 标签 `0.9.8-pre3` 对应的工作流运行（Actions → Build Tauri Desktop） |
-| OS / 版本                               | 待填                                                                |
-| 机器架构（Apple Silicon / Intel / x64） | 待填                                                                |
-| 安装方式（dmg 拖入 / msi 安装 / 解包）  | 待填                                                                |
-| 应用版本与窗口标题                      | 待填                                                                |
+| 产物名                                  | `markflow.exe` 0.9.9（本地 `bun run tauri build`，page_build=427dee6；msi/nsis 已产出未安装） |
+| 来源                                    | 本地构建（非 CI 产物）                                              |
+| OS / 版本                               | Windows 11 家庭中文版 10.0.26300（WebView2 Edge 159.0.4402.55）     |
+| 机器架构（Apple Silicon / Intel / x64） | x64                                                                 |
+| 安装方式（dmg 拖入 / msi 安装 / 解包）  | 直接运行 `target/release/markflow.exe`                              |
+| 应用版本与窗口标题                      | 0.9.9 /「MarkFlow 墨流 - Markdown 排版与发布工作台」✓               |
 
 ## 2. 启动与基本可用性
 
@@ -65,32 +65,43 @@
 ## 5. 回填格式
 
 ```text
-日期/代码提交：
-产物名/SHA：
-OS/版本/架构：
-安装方式：
-应用版本/窗口标题：
+日期/代码提交：2026-12-20 / 427dee6（分页修复与本清单回填同批提交）
+产物名/SHA：`markflow.exe` 0.9.9 本地 tauri build（page_build=427dee6）
+OS/版本/架构：Windows 11 家庭中文版 10.0.26300 / x64（WebView2 Edge 159.0.4402.55）
+安装方式：直接运行 `target/release/markflow.exe`
+应用版本/窗口标题：0.9.9 /「MarkFlow 墨流 - Markdown 排版与发布工作台」✓
 
 启动：
-- [ ] 通过 / [ ] 异常（现象：）
+- [x] 通过（窗口标题与文档一致，首屏工作台完整）
 
-打开文档：
-编辑与预览：
-A4 分页：
-双向同步：
-大纲跳转：
-标签页：
+打开文档：通过
+编辑与预览：通过
+A4 分页：初验异常 ⇒ 已修复 ⇒ 复验通过（根因与证据见 §6）
+双向同步：通过
+大纲跳转：通过
+标签页：通过
 
-导出 DOCX：
-导出 HTML：
-导出 PDF：
-原生对话框是否出现：
+导出 DOCX：未验（§3 待跑）
+导出 HTML：未验（§3 待跑）
+导出 PDF：未验（§3 待跑）
+原生对话框是否出现：未验（随 §3 一并记录）
 
-窗口缩放：
-深色模式：
-退出与重启：
-与浏览器版的差异：
+窗口缩放：未验（§4 待跑）
+深色模式：未验（§4 待跑）
+退出与重启：未验（§4 待跑）
+与浏览器版的差异：修复前桌面壳独有（CSP 差异，见 §6）
 
-截图列表：
-未验证项：
+截图列表：无（按 §2 约定本地留存、不入库）
+未验证项：§3 导出三连、§4 桌面特有边界全部待跑
+```
+
+## 6. 异常记录（2026-12-20 真机首验）
+
+**现象**：§2 第 4 项 A4 分页报「排版失败：TypeError: Cannot read properties of null (reading 'insertRule')」，两次复现。应用日志有账：`target/release/log/markflow.11360.log.2026-12-20` 两条 WARN（`error_category=preview-failed`、`page_build=427dee6`）——横幅与日志两侧齐全 ✓。
+
+**根因**：Tauri v2 的 CSP 自动加固往 `style-src` 里加 `'nonce-…'` ⇒⇒ 按 CSP 规范，源列表里出现 nonce 时 `'unsafe-inline'` 失效 ⇒⇒ 运行时新建的内联 `<style>`（Paged.js、MathJax 都这样做）全部被拦 ⇒⇒ `style.sheet` 为 null ⇒⇒ paged.js `PageCounter.scopeCounters`（afterParsed 时机）写计数器即崩。dev 模式 WebView2 直连 vite、浏览器/e2e 走 `vite preview`，都没有这层响应头，故只有桌面包炸——一周内的分页修正只验过 web 端，桌面壳首验才暴露。
+
+**证据链**：CDP `Debugger.setPauseOnExceptions` 抓到精确抛出栈（`ji.constructor.insertRule` ← `scopeCounters` ← afterParsed）；元素级实验：新建 `<style>`（含带内容者）4/4 拿不到 `.sheet`，400ms 后依旧；实际响应头 `style-src 'self' 'unsafe-inline' 'nonce-…'`；MathJax 注入的 `.CtxtMenu_*` 样式同样被拦（未达 insertRule 故未报错）。
+
+**修复**：`tauri.conf.json` 加 `"dangerousDisableAssetCspModification": ["style-src"]`（tauri-utils 2.10.2 `DisabledCspModificationKind` 为 bool|指令数组 untagged enum，认此形式；官方文档明示此门用于"已自行配好 CSP"的场景——本配置本来就声明 `'unsafe-inline'`）。复验：同一崩溃文档（公式+脚注+坏图+120 段长文）经 CDP 驱动真实桌面壳跑出 `ready | 共 10 页`，随后真机确认分页正常。守卫：`tests/unit/startup-background.test.ts` 钉住 style-src 的 `'unsafe-inline'` 与该配置键不被删。
 ```
