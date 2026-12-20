@@ -5,6 +5,7 @@ import {
   snakeRequirementId,
   stringLiterals,
   stripComments,
+  tableRequirements,
 } from '../../scripts/check-contracts';
 
 /**
@@ -121,5 +122,37 @@ describe('注释与字符串的分辨', () => {
         literal.includes('INV-X-1'),
       ),
     ).toBe(true);
+  });
+});
+describe('tableRequirements：册表解析', () => {
+  const exists = (path: string) => path.startsWith('tests/');
+  const nl = String.fromCharCode(10);
+  it('三格契约行解析出编号与强制点，路径去重', () => {
+    const md = '| `INV-EDIT-1` | 规则 | `tests/unit/a.test.ts`, `tests/e2e/b.spec.ts` |' + nl;
+    const {requirements, withoutPaths} = tableRequirements(md, exists);
+    expect(requirements).toEqual([
+      {id: 'INV-EDIT-1', checkedBy: ['tests/unit/a.test.ts', 'tests/e2e/b.spec.ts']},
+    ]);
+    expect(withoutPaths).toBe(0);
+  });
+  it('编号不在第一格的事实行不纳门', () => {
+    const md = '| **事实** | `src/x.ts` | 说明（`INV-EDIT-1`） |' + nl;
+    expect(tableRequirements(md, exists).requirements).toEqual([]);
+  });
+  it('裸文件名解析不到整行跳过并计数，不静默', () => {
+    const md =
+      '| `INV-SYNC-1` | 规则 | `viewSync.ts` |' + nl + '| `INV-EDIT-2` | 规则 | 无路径 |' + nl;
+    const {requirements, withoutPaths} = tableRequirements(md, exists);
+    expect(requirements).toEqual([]);
+    expect(withoutPaths).toBe(2);
+  });
+  it('豁免标记后的表整张不纳门', () => {
+    const md =
+      '<!-- 契约门：不纳 -->' + nl + '| `INV-SYNC-1` | 规则 | `tests/unit/a.test.ts` |' + nl;
+    expect(tableRequirements(md, exists).requirements).toEqual([]);
+  });
+  it('非契约族（IMG/WB 等不变量清单）不纳门', () => {
+    const md = '| `INV-IMG-1` | 规则 | `tests/unit/a.test.ts` |' + nl;
+    expect(tableRequirements(md, exists).requirements).toEqual([]);
   });
 });

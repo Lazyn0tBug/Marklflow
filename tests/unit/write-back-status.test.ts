@@ -1,5 +1,39 @@
 import {it, expect} from 'vitest';
-import contract from '../../docs/design/contracts/write-back-status.json';
+/** 契约清单内联（2026-12-20 骨架 JSON 终态删除；规则正文见册A A3.11） */
+const contract = {
+  statuses: [
+    {
+      id: 'ready',
+      meaning: '在、还是那一版、可以写',
+      outcome: '写进去了 ⇒⇒ 这一次成了',
+    },
+    {
+      id: 'changed',
+      meaning: '在、但被外部改过',
+      outcome: '交给用户决定 ⇒⇒ 不动它',
+    },
+    {
+      id: 'missing',
+      meaning: '不在了',
+      outcome: '提示是否继续 ⇒⇒ 用户说了继续才创建',
+    },
+    {
+      id: 'unwritable',
+      meaning: '在、但写不进去（没权限 / 被占用）',
+      outcome: '提示是否另存',
+    },
+    {
+      id: 'invalid',
+      meaning: '授权没了（句柄失效）',
+      outcome: '与写不进去同一支 ⇒⇒ 提示是否另存',
+    },
+  ],
+  enforcement: {
+    web: 'tests/unit/write-back-status.test.ts',
+    native: 'src-tauri/src/files/access.rs',
+    note: '两侧各跑一遍同一份名单 ⇒⇒ 一边多一个状态 ⇒⇒ 那边就红 ⇒⇒⇒④ ⇒⇒ 与 `scripts/check-message-vocabulary.ts` 同一手法（两侧对账 ⇒⇒ 不漂）⇒⇒⇒④',
+  },
+} as const;
 import {targetStatusSchema} from '../../src/application/workspace/targetStatus';
 
 /**

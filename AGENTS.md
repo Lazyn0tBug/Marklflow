@@ -740,7 +740,7 @@ Vitest 的 changed/related 可辅助选择；Marklflow 浏览器 E2E 通常通�
 
 - **问句**：这一轮有没有引入新的行为契约（新结果、新状态、新消息、新文件格式、新平台分支）？
 - **判定**：有 ⇒ 先写进 [设计文档](docs/design/) 或 [契约](docs/contracts/)，再写实现。写完之后要能从[文档导航](docs/README.md)找到它。
-- **落点**：[平台接口契约](docs/design/tauri-migration-m0-contract-2026-10-29.md)、[能力说明](docs/contracts/html-capabilities.md)、[现行架构说明](docs/design/architecture-2026-12.md)（原总体设计落点已迁：视图同步见[册A A3.13](docs/design/workbench-and-document-2026-12-20.md) §16、图片导出见[统一输出方案](docs/design/output-delivery-observability-2026-12-20.md) §11——2026-12-20）。
+- **落点**：[平台接口契约](docs/contracts/tauri-migration-m0-contract-2026-10-29.md)、[能力说明](docs/contracts/html-capabilities.md)、[现行架构说明](docs/design/architecture-2026-12.md)（原总体设计落点已迁：视图同步见[册A A3.13](docs/design/workbench-and-document-2026-12-20.md) §16、图片导出见[统一输出方案](docs/design/output-delivery-observability-2026-12-20.md) §11——2026-12-20）。
 - **不适用**：纯重构，行为契约一个字没改 ⇒ 不需要新文档，但要在报告里说清"没改契约"。
 
 #### 2.2 文档里标为完成的条目，指向真实存在的东西

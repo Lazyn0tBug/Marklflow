@@ -14,7 +14,7 @@ import type {LocalResourceProduct, PaperSize} from '@marklflow/engine/model';
 /**
  * **选择载荷的形状** ✓ ⇒⇒ 原生给页面的那份 ✓ ⇒⇒ 字段两边要一致 ✓ ⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ **导出是为了能对账** ⇒⇒ 一份契约 + 两侧各跑一遍 ✓ ⇒⇒⇒④
- * ⇒⇒⇒④ ⇒⇒ 出处：`docs/design/contracts/selection-payload.json` ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ 出处：`册A A1 契约表（selection-payload）` ✓ ⇒⇒⇒④
  */
 export const selectedSchema = z
   .object({
@@ -50,7 +50,7 @@ const nativeFailureSchema = z
  * **它与应用层那一份是同一个集合** ✓ ⇒⇒ **名字对不上就红** ✓（解析失败 ⇒ 抛 ✓）。
  */
 // **状态名单只有一处** ✓ ⇒⇒ 归属应用层那份 ✓ ⇒⇒ 平台层不另抄 ✓ ⇒⇒⇒④
-// ⇒⇒⇒④ ⇒⇒ 跨语言那一份在 `docs/design/contracts/write-back-status.json` ✓ ⇒⇒⇒④
+// ⇒⇒⇒④ ⇒⇒ 跨语言那一份在 `册A A3.11（write-back-status）` ✓ ⇒⇒⇒④
 const targetStatusSchema = applicationTargetStatusSchema;
 
 export type NativeSelection = z.infer<typeof selectedSchema>;

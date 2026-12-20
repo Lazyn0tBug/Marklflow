@@ -9,7 +9,7 @@ import {test, expect} from './fixtures';
 
 /**
  * **浏览器那个壳里没有那个入口** ✓ ⇒⇒
- * **契约 `INV-LOGDIR-1`** ✓ ⇒⇒ **出处**：`docs/design/contracts/log-directory.json` ✓ ⇒⇒ ⇒④
+ * **契约 `INV-LOGDIR-1`** ✓ ⇒⇒ **出处**：`册B B5 文末契约节（log-directory）` ✓ ⇒⇒ ⇒④
  */
 test('INV-LOGDIR-1 浏览器那个壳里没有日志入口', async ({page}) => {
   await page.goto('/');

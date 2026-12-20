@@ -451,20 +451,12 @@ mod tests {
     /// **为什么这条要紧** ⇒⇒ 页面侧是 **严格解析** ⇒⇒ 原生这边多一个字段
     /// ⇒⇒ 页面**整条拒收** ⇒⇒ 导入在真机上坏掉 ⇒⇒ 而那不会在编译期发现 ⇒⇒ ⇒④
     ///
-    /// **出处**：`docs/design/contracts/selection-payload.json` ✓ ⇒⇒ ⇒④
+    /// **出处**：`册A A1 契约表（selection-payload）` ✓ ⇒⇒ ⇒④
     /// ⇒⇒ 契约 `INV-SELECT-1` ✓ ⇒⇒ ⇒④
     #[test]
     fn inv_select_1_the_selection_payload_matches_the_shared_contract() {
-        let contract: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../docs/design/contracts/selection-payload.json"
-        ))
-        .expect("读契约");
-        let expected: Vec<&str> = contract["fields"]
-            .as_array()
-            .expect("字段那一份")
-            .iter()
-            .map(|field| field.as_str().expect("字段名"))
-            .collect();
+        // **期望值内联**（2026-12-20 骨架 JSON 终态删除；规则正文见册A A1 契约表）
+        let expected: Vec<&str> = vec!["key", "name", "size", "reference"];
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("chosen.md");
         std::fs::write(&path, b"source").unwrap();
@@ -490,19 +482,11 @@ mod tests {
     /// 应用侧的 zod ✓）⇒⇒ 少改一处不会有人知道 ⇒⇒ ⇒④
     /// ⇒⇒ ⇒④ 这道对账就是那个"有人知道" ✓ ⇒⇒ ⇒④
     ///
-    /// **出处**：`docs/design/contracts/write-back-status.json` ✓ ⇒⇒ ⇒④
+    /// **出处**：`册A A3.11（write-back-status）` ✓ ⇒⇒ ⇒④
     #[test]
     fn the_target_statuses_match_the_shared_contract() {
-        let contract: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../docs/design/contracts/write-back-status.json"
-        ))
-        .expect("读契约");
-        let expected: Vec<&str> = contract["statuses"]
-            .as_array()
-            .expect("状态那一份")
-            .iter()
-            .map(|status| status["id"].as_str().expect("状态名"))
-            .collect();
+        // **期望值内联**（2026-12-20 骨架 JSON 终态删除；规则正文见册A A3.11）
+        let expected: Vec<&str> = vec!["ready", "changed", "missing", "unwritable", "invalid"];
         let actual: Vec<&str> = [
             TargetStatus::Ready,
             TargetStatus::Changed,

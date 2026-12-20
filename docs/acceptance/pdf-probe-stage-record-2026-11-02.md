@@ -129,7 +129,7 @@ D1b 六条断言在交付宿主上全部通过；人工项（未弹原生对话�
 
 ## D7 与 M9（2026-11-04—05）
 
-（D7-0 差异冻结清单已并入[输出方案](../design/output-delivery-observability-2026-12-20.md)；D7-1 打印机制抽成 `src-tauri/src/pdf_print.rs`、产品入口 `print_native_pdf`、证据链返工四缺陷与原生侧评审五处——定论已并入[探针能力结论](../design/output-delivery-observability-2026-12-20.md) §1.4/§1.6，返工流水随 git 历史承接。输入面换 `conf/markflow.toml` 见[运行期配置](../design/runtime-config-2026-11-05.md)。）
+（D7-0 差异冻结清单已并入[输出方案](../design/output-delivery-observability-2026-12-20.md)；D7-1 打印机制抽成 `src-tauri/src/pdf_print.rs`、产品入口 `print_native_pdf`、证据链返工四缺陷与原生侧评审五处——定论已并入[探针能力结论](../design/output-delivery-observability-2026-12-20.md) §1.4/§1.6，返工流水随 git 历史承接。输入面换 `conf/markflow.toml` 见[运行期配置](../contracts/runtime-config-2026-11-05.md)。）
 
 ### 交付宿主复验结论（2026-11-05）
 

@@ -3,7 +3,7 @@ import {EDITOR_SELECTOR, sourceEditor} from './editor';
 import {readFile} from 'node:fs/promises';
 
 /**
- * The workbench spacing contract (docs/design/workbench-spacing-contract-2026-11-01.md):
+ * The workbench spacing contract (docs/contracts/workbench-spacing-contract-2026-11-01.md):
  * the view clearance steps with the pane width, the code margin is one character wide, the line
  * number column follows the digit count, and the document margin stays with the paper.
  *

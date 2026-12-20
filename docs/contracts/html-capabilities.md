@@ -33,6 +33,6 @@
 1
 ```
 
-契约 JSON：[html-boundary.json](../design/contracts/html-boundary.json)（骨架已迁至 `docs/design/contracts/`（与正文同目录），供 `check:contracts` 门禁校验强制点；骨架迁出后本节为唯一出处）。
+骨架 JSON 已随 2026-12-20 终态删除；本节契约表即强制点事实源，`check:contracts` 直接读册表。
 
-规则文字与 JSON 逐字一致；对账以 JSON 为准（骨架迁出前）。
+规则文字与 JSON 逐字一致；2026-12-20 起对账以本表为准（骨架 JSON 已删）。

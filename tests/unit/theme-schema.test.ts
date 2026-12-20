@@ -9,7 +9,7 @@ import paperSizes from '../../docs/contracts/paper-sizes.json';
  * ⇒⇒ 这一层是**纯规则** ⇒⇒ 没有替身 ⇒⇒ 跑的就是真实现 ✓ ⇒⇒⇒④
  * **为什么重要** ⇒⇒ 主题决定**字号、行高、页边距** ⇒⇒⇒④
  * ⇒⇒⇒④ 它们决定**分页** ⇒⇒⇒④ 越界 分页就不对了
- * **出处**：`docs/design/contracts/document-theme.json` ✓ ⇒⇒⇒④
+ * **出处**：`册A A2 契约表（document-theme）` ✓ ⇒⇒⇒④
  */
 
 it('INV-THEME-1 keeps every numeric value inside its range', () => {

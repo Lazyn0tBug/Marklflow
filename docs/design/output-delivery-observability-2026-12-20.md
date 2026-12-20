@@ -18,7 +18,7 @@ Web/Tauri 使用同一个 `ExportService` 类与格式生成器，各自组合�
 
 保留 MathJax 3.2.2、Paged.js 0.4.3 及当前依赖锁；不封装 Chromium、不采用 Puppeteer、不采用截图 PDF、不重跑源解析生成另一份公式。现有 DOCX 图片降级不等于截图 PDF，继续受一次确认约束。后续格式仍从冻结 HTML 提取所需结构，不另建绕过 HTML 的内容模型；EPUB/PPT 等不在本轮实施范围。
 
-关联：迁移路线（册A A8）、[接口契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、OMML 历史规划（随 1.0.0 清理移出主树，git 历史可回溯）。迁移阶段依赖由迁移路线管理；本章细分输出工作，不建立第二套 EX-T 阶段。
+关联：迁移路线（册A A8）、[接口契约](../contracts/tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、OMML 历史规划（随 1.0.0 清理移出主树，git 历史可回溯）。迁移阶段依赖由迁移路线管理；本章细分输出工作，不建立第二套 EX-T 阶段。
 
 ### §2 当前代码事实与证据边界
 
@@ -223,7 +223,7 @@ V0.2.11 §8.6（行 977–994）随 1.0.0 清理移出主树后，本节是 `INV
 
 ## B2 分页与产物契约
 
-本章收录两族**现行规则**（2026-12-19 自微档 paginated-pages、image-quality 正文迁出）：分页产物——页数、纸张、行号映射、宿主残骸的一份事实；图片质量——拖一下滑块会发生什么的一份事实；JSON 骨架在 `docs/design/contracts/`（`paginated-pages.json`、`image-quality.json`），规则长期维护、随规则演进更新。
+本章收录两族**现行规则**（2026-12-19 自微档 paginated-pages、image-quality 正文迁出）：分页产物——页数、纸张、行号映射、宿主残骸的一份事实；图片质量——拖一下滑块会发生什么的一份事实；骨架 JSON 已随 2026-12-20 终态删除，本章契约表即事实源；规则长期维护、随规则演进更新。
 
 ### §1 分页产物
 
@@ -237,7 +237,7 @@ V0.2.11 §8.6（行 977–994）随 1.0.0 清理移出主树后，本节是 `INV
 | `INV-PAGE-4` | 分页**宿主不留残骸** ⇒⇒ 宿主清空、样式回到基线 ⇒⇒                                                                  | `tests/e2e/pagination-shared-dom.spec.ts`    |
 | `INV-PAGE-5` | **预览的页与导出图的页是同一张纸** ⇒⇒ 两处量出来的宽高相等 ⇒⇒⇒④ 三条路（预览 / 导出图 / PDF）因此是同一份分页 ⇒⇒⇒④ | `tests/e2e/paginated-preview-parity.spec.ts` |
 
-**补充**（version：`1`）：规则文字与 JSON 逐字一致；规则正文唯一出处为本册契约表（JSON 骨架仍供 `check:contracts` 校验强制点，终态随 consumer 改造删除）。
+**补充**（version：`1`）：规则文字与 JSON 逐字一致；规则正文唯一出处为本册契约表（骨架 JSON 已随 2026-12-20 终态删除，本表即强制点事实源，`check:contracts` 直接读册表）。
 
 ### §2 图片质量
 
@@ -251,9 +251,9 @@ V0.2.11 §8.6（行 977–994）随 1.0.0 清理移出主树后，本节是 `INV
 | `INV-QUALITY-4` | **没变就不提交** ⇒⇒⇒④                                                           | `tests/e2e/image-export.spec.ts`, `tests/unit/quality-draft.test.ts` |
 | `INV-QUALITY-5` | **质量进导出请求** ⇒⇒ 那一版的质量 ⇒⇒⇒④                                         | `tests/unit/export-service.test.ts`                                  |
 
-**补充**（version：`1`）：规则文字与 JSON 逐字一致；规则正文唯一出处为本册契约表（JSON 骨架仍供 `check:contracts` 校验强制点，终态随 consumer 改造删除）。
+**补充**（version：`1`）：规则文字与 JSON 逐字一致；规则正文唯一出处为本册契约表（骨架 JSON 已随 2026-12-20 终态删除，本表即强制点事实源，`check:contracts` 直接读册表）。
 
-导出文件名契约（255 UTF-8 字节、grapheme 截断、六格式 MIME 表）为跨域硬契约，单页见 `docs/design/export-filename-contract-2026-10-29.md`。
+导出文件名契约（255 UTF-8 字节、grapheme 截断、六格式 MIME 表）为跨域硬契约，单页见 `docs/contracts/export-filename-contract-2026-10-29.md`。
 
 ## B3 HTML 能力
 
@@ -350,7 +350,7 @@ export interface ProblemReport {
 
 **rejection 闭环**（原 §3.4 末）：`rejection:string` 已缩到 `get_runtime_prefs` / `get_platform_info` 两个查询类 invoke ⇒ 类别与定位契约生效后的第一次运行即应从日志坐实；若仍未坐实，在开发构建（有源行定位）下复现一次即可裁决是否出自导出准备那条链。
 
-**证据口径**（原 §3.7 的活规则）：序列化值未经独立断言的字段不写作真实 GUI 输出证据 ⇒ 真实 GUI 证据另需一轮真机落盘。（平台默认日志目录、总量/保留期、发布态日志获取入口已由运行期配置 `docs/design/runtime-config-2026-11-05.md` §4/§7 与日志基座定案。）
+**证据口径**（原 §3.7 的活规则）：序列化值未经独立断言的字段不写作真实 GUI 输出证据 ⇒ 真实 GUI 证据另需一轮真机落盘。（平台默认日志目录、总量/保留期、发布态日志获取入口已由运行期配置 `docs/contracts/runtime-config-2026-11-05.md` §4/§7 与日志基座定案。）
 
 ### B4.3 应用层失败类别词表：怎么用
 
@@ -507,11 +507,11 @@ T3 余下的人工验收（在自动检查通过后的当前 Tauri 开发构建�
 
 version：1。
 
-契约 JSON：`docs/design/contracts/notify-surface.json`（骨架已迁至 `docs/design/contracts/`，供 `check:contracts` 门禁校验强制点；骨架迁出后本节为唯一出处）。
+骨架 JSON 已随 2026-12-20 终态删除；本节契约表即强制点事实源，`check:contracts` 直接读册表。
 
 四点配对（两处代码的注释均注明出处为该 JSON）：
 
-- `docs/design/contracts/notify-surface.json`——契约本体（`check:contracts` 校验强制点）；
+- `册B B4.5契约表（notify-surface）`——契约本体（`check:contracts` 校验强制点）；
 - `scripts/check-notify-surface.ts`——两条 INV 的门禁强制点；
 - `src/application/notices.ts:78`——`notifyingCategories()`：会通知类别的名单（INV-2 的"在词表里"与 INV-1 的"会通知的类别"落点）；
 - `src/application/messages.ts:63`——`MESSAGE_TEXTS`：类别 → 用户可见文案表（INV-1 的"可行动的那一句"落点）。
@@ -793,7 +793,7 @@ Tauri 的 ACL **不检查应用自定义命令** ✓（D0-3 ✓），
 | 4 真实 Windows 验收 | 在明确提交与有效 feature 的桌面构建中操作，收集本次运行的原生日志和机器校验结果 | 覆盖成功与可控失败、实际守卫拒绝及同名调用关联。分别记录默认关闭与显式开启的运行，检查 run_start.log_stdout 及文件落盘。记录 run_id、构建、有效配置、日志文件与摘要、执行步骤及缺失项。正常退出后检查最终文件，缺 run_end、丢弃或写入故障时报告完整性限制。单测和页面控制台无法替代此证据 |
 六项补充验收。用同名交错调用检查最终 JSON 的关联字段；用干净安装后的默认 INFO 配置定位一次真实失败，并验证日志获取入口；覆盖目录不可写且 stdout 关闭、**日志目录固定在应用根下（发布构建 = 应用自己所在的目录 ✓）**、UTC按日切换与14天年龄边界、保留期内不按数量或总量裁剪、旧活动文件及活跃实例保护、四种计数分别注入、不返回日志调用及迟到回执。验证记录写明运行提交、有效目录来源、参数和实际遗留量。日志元信息记录**目录来源（`application_directory` ✓ / `current_directory` ✓）**及有效轮转策略、保留天数与等待值，实际路径只在本机入口展示。
 
-四步为现有 L2 的收口子步骤，按依赖顺序完成。先用日志收口形成可核对证据，再调查具体产品故障。历史 P3 红测须先恢复其代码和夹具快照才能归因。步骤 1–3 的接线与自动验证按 S1–S3 小步落实；步骤 4 的真实 Windows 证据仍待补。六项补充验收中的**发布态日志获取入口**已于 2026-12-14 接上（契约 `docs/design/contracts/log-directory.json` ✓，那个入口只在桌面壳出现 ✓），**真机那一次验证仍待补** ⇒⇒ 不能以自动验证替代 ⇒⇒；**日志目录按小工具定位固定在应用根下**（发布构建 = 应用自己所在的目录 ✓ ⇒⇒ Windows 上从开始菜单启动时 cwd 不是应用目录 ✓ ⇒⇒ 2026-12-14 已改 ✓；不采用平台目录 ✓），不能以本轮通过替代。
+四步为现有 L2 的收口子步骤，按依赖顺序完成。先用日志收口形成可核对证据，再调查具体产品故障。历史 P3 红测须先恢复其代码和夹具快照才能归因。步骤 1–3 的接线与自动验证按 S1–S3 小步落实；步骤 4 的真实 Windows 证据仍待补。六项补充验收中的**发布态日志获取入口**已于 2026-12-14 接上（契约 `册B B5契约表（log-directory）` ✓，那个入口只在桌面壳出现 ✓），**真机那一次验证仍待补** ⇒⇒ 不能以自动验证替代 ⇒⇒；**日志目录按小工具定位固定在应用根下**（发布构建 = 应用自己所在的目录 ✓ ⇒⇒ Windows 上从开始菜单启动时 cwd 不是应用目录 ✓ ⇒⇒ 2026-12-14 已改 ✓；不采用平台目录 ✓），不能以本轮通过替代。
 
 ### §7 取舍与边界
 
@@ -844,15 +844,15 @@ stdout 独立线程与有界镜像队列留待后续需求评估。当前采用�
 1
 ```
 
-契约 JSON：[log-directory.json](contracts/log-directory.json)（骨架已迁至 `docs/design/contracts/`（与正文同目录），供 `check:contracts` 门禁校验强制点；骨架迁出后本节为唯一出处）。
+骨架 JSON 已随 2026-12-20 终态删除；本节契约表即强制点事实源，`check:contracts` 直接读册表。
 
-规则文字与 JSON 逐字一致；对账以 JSON 为准（骨架迁出前）。
+规则文字与 JSON 逐字一致；2026-12-20 起对账以本表为准（骨架 JSON 已删）。
 
 ## B6 PDF 探针
 
 本章收录 Windows 静默 PDF 探针（D0、D1a—D1d，及 D7-1、M9 取证）**已确立的能力结论**；逐轮流水与取证明细不在此处，指针见 §4。结论**现行**，提炼自[阶段记录](../acceptance/pdf-probe-stage-record-2026-11-02.md)（2026-11-02 起）与探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯）的现行设计决定；引用标"阶段记录 Lnnn"——**Lnnn 行号是 2026-12-19 瘦身前坐标，按节名引用**（瘦身版仅保留结论与索引，原文随 git 历史可回溯）。退出条件：D9/M11 收口形成发布支持/证据索引时并入该索引并退出；此前若隔离或发行前提变化（引入应用级 ACL manifest、打印宿主输入面扩大、身份拓扑变化），§1.1/§1.2/§1.5 须复核更新。
 
-**关联正文**：操作说明 [Windows 检查说明](../acceptance/windows-build-check-2026-11-03.md)（步骤、排错、逐项检查表）；执行层索引与断言定义 探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯）；上层约定 统一输出方案（本册 B1） §4.1/§4.2/§8；平台契约 [M0 契约](tauri-migration-m0-contract-2026-10-29.md) §3；日志基座设计（本册 B5）；[运行期配置](runtime-config-2026-11-05.md)。
+**关联正文**：操作说明 [Windows 检查说明](../acceptance/windows-build-check-2026-11-03.md)（步骤、排错、逐项检查表）；执行层索引与断言定义 探针实施方案（随 1.0.0 清理移出主树，git 历史可回溯）；上层约定 统一输出方案（本册 B1） §4.1/§4.2/§8；平台契约 [M0 契约](../contracts/tauri-migration-m0-contract-2026-10-29.md) §3；日志基座设计（本册 B5）；[运行期配置](../contracts/runtime-config-2026-11-05.md)。
 
 **§1 探针建立了什么（已确立结论）**
 

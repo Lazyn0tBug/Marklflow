@@ -3,7 +3,7 @@
 - **职责**：本仓库现行分层、模块边界、端口与门面、不变量、平台数据分界的唯一架构入口；关键选择理由与未决项的索引。
 - **状态**：现行。2026-12-19 自三份原档收敛（架构重构方案 / 技术栈评估 / 实施验收计划，均随 1.0.0 清理移出主树，git 历史可回溯；本文引用标"原档 Ln"）。
 - **事实源分级**：分层规则的机器化是 `scripts/check-module-boundaries.ts`（段根与逐 import 判层）；数值类不变量的机器化是各门禁与单测。**本文与脚本冲突时以脚本为准并改本文。**
-- **关联正文**：引擎抽取方案（随 1.0.0 清理移出主树，git 历史可回溯）（包化 R3/§6.1）、[册A A3（工作台模型）](workbench-and-document-2026-12-20.md)、[M0 契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、[册A A6 预览缓存](workbench-and-document-2026-12-20.md)、[册A A6 测量层](workbench-and-document-2026-12-20.md)、[输出方案](output-delivery-observability-2026-12-20.md)、[PDF 能力结论](output-delivery-observability-2026-12-20.md)。
+- **关联正文**：引擎抽取方案（随 1.0.0 清理移出主树，git 历史可回溯）（包化 R3/§6.1）、[册A A3（工作台模型）](workbench-and-document-2026-12-20.md)、[M0 契约](../contracts/tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、[册A A6 预览缓存](workbench-and-document-2026-12-20.md)、[册A A6 测量层](workbench-and-document-2026-12-20.md)、[输出方案](output-delivery-observability-2026-12-20.md)、[PDF 能力结论](output-delivery-observability-2026-12-20.md)。
 - **退出条件**：段根或分层变更时同步本文与边界脚本；§7/§8 各项收口后随批更新。
 
 ## 1. 分层模型
@@ -49,7 +49,7 @@
 - **引擎门面族**：逻辑上一个门面契约，物理上是聚合 `index` + 五个子门面；绕开包名直捣 `engine/src` 的 deep import 一律红（`check-module-boundaries.ts:14-16,97-106`）。
 - **统一导出入口**：各格式同入口（`src/application/exports/exportService.ts`、`exportFile.ts`）；平台组合根 `platform/web/exportService.ts` 与 `platform/tauri/exportService.ts` 各自注入交付端口。
 - **Worker 适配**：`src/workers/markdownWorker.ts` 由 `src/platform/web/markdownWorkerAdapter.ts:25` 创建；适配器管 Worker/回调归属（原重构方案 §8 资源归属表）。
-- **文件名契约**：系统保存驱动只接建议名、不保证默认采用（[命名契约](export-filename-contract-2026-10-29.md)；三案 2026-12-12 结案记录见 reviews `export-pdf-filename-and-export-dialog-2026-12-12.md`）。
+- **文件名契约**：系统保存驱动只接建议名、不保证默认采用（[命名契约](../contracts/export-filename-contract-2026-10-29.md)；三案 2026-12-12 结案记录见 reviews `export-pdf-filename-and-export-dialog-2026-12-12.md`）。
 - **读写上限**：`src/application/limits.ts`（导入 52_428_800、原生写 104_857_600）。
 - **消息边界**：净化的纯规则/诊断契约与 DOM 净化实现分离，不用模拟 window 掩盖依赖（原重构方案 L118；`engine/src/policy/`）。
 

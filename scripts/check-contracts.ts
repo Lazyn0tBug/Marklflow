@@ -1,7 +1,8 @@
 /**
  * **契约的对账** ✓ ⇒⇒
  *
- * **管什么** ⇒⇒ `docs/contracts/` 与 `docs/design/contracts/` 下那些**带强制点**的契约 ⇒⇒⇒④
+ * **管什么** ⇒⇒ `docs/contracts/` 的 JSON 契约与 md 规则表 ⇒⇒ 两册契约章的强制点表 ⇒⇒⇒④
+ * ⇒⇒⇒④ `docs/design/contracts/` 的骨架 JSON 已随 2026-12-20 终态删除（正文入册，本门改读册表）⇒⇒⇒④
  * ⇒⇒ 声明了强制点的地方，那一处**必须真的写着那个编号** ⇒⇒⇒④
  *
  * **为什么要有这道门** ⇒⇒ 契约写在文档里 ⇒⇒ 文档不会自己跟代码跑偏 ⇒⇒⇒④
@@ -16,7 +17,7 @@
  * **不归它管** ⇒⇒ 契约**内容**对不对（那是各层用例的事 ✓）⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 产物那份的后缀与 MIME（`check-export-artifacts.ts` 管 ✓）⇒⇒⇒④
  *
- * **出处**：`docs/development/analysis-and-verification.md` §4.5（2026-12-20 自 flow-decomposition-and-localization-2026-12-13.md §5 迁入 ✓）⇒⇒⇒④
+ * **出处**：AGENTS.md「二、§4.5」（2026-12-20 自 flow-decomposition-and-localization-2026-12-13.md §5 迁入 ✓）⇒⇒⇒④
  */
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
@@ -26,15 +27,48 @@ import {repoRoot} from './lib/paths';
 /** 仓库根。 */
 const repo = repoRoot();
 
-/** 契约那两处 ✓：应用/校验器读的配置与矩阵留在 `docs/contracts/`，设计类契约在 `docs/design/contracts/`（2026-12-19 迁出，见《1.0.0 文档清理审查》）。两处都归这道门管。 */
-const contractsDirs = [
-  {dir: join(repo, 'docs/contracts'), display: 'docs/contracts/'},
-  {dir: join(repo, 'docs/design/contracts'), display: 'docs/design/contracts/'},
+/** 应用/校验器读的配置与矩阵留在 `docs/contracts/`（2026-12-19 批次 C 边界 ✓）。 */
+const contractsDirs = [{dir: join(repo, 'docs/contracts'), display: 'docs/contracts/'}];
+
+/** 册表那两处 ✓：设计类契约的正文（编号/规则/强制点 三列同构表），2026-12-20 迁并后的事实源。 */
+const contractTables = [
+  join(repo, 'docs/design/workbench-and-document-2026-12-20.md'),
+  join(repo, 'docs/design/output-delivery-observability-2026-12-20.md'),
 ];
+
+/**
+ * **册表纳门的那些族** ✓ ⇒⇒ 2026-12-20 骨架 JSON 终态删除时交接的 20 族 ⇒⇒⇒④
+ * ⇒⇒⇒④ 其余族（IMG/WB/CHROME/LOG/TEST/NATIVE/AR…）是**不变量清单** ⇒⇒ 由代码注释与专门门禁承载 ⇒⇒ 不归这道门 ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ 新增契约族：加进这份清单 + 在册表写三列同构行 ⇒⇒ 门自动接管 ✓ ⇒⇒⇒④
+ */
+const gatedFamilies = new Set([
+  'BOX',
+  'CLOSE',
+  'DRAFT',
+  'EDIT',
+  'HTML',
+  'IMPORT',
+  'LOGDIR',
+  'NOTIFY',
+  'OUTLINE',
+  'PAGE',
+  'PCACHE',
+  'PREVIEW',
+  'QUALITY',
+  'SAVE',
+  'SAVEUI',
+  'SELECT',
+  'SESSION',
+  'STORE',
+  'SYNC',
+  'TB',
+  'THEME',
+]);
 
 interface RequirementContract {
   id: string;
-  text: string;
+  /** 册表行只带编号与强制点 ⇒⇒ 规则正文就在册表那一格里 ✓ ⇒⇒⇒④ */
+  text?: string;
   checkedBy?: readonly string[];
 }
 
@@ -195,6 +229,61 @@ export function contractsWithRequirements(files: readonly string[]): string[] {
   return files.filter((name) => name.endsWith('.json') && name !== 'known-failures.md');
 }
 
+/** **册表里的一行要求** ✓ ⇒⇒ 编号 + 声明的强制点路径 ✓ ⇒⇒⇒④ */
+export interface TableRequirement {
+  id: string;
+  checkedBy: readonly string[];
+}
+
+/**
+ * **从册表解析要求** ✓ ⇒⇒ 三列同构表：| 编号 | 规则 | 强制点 | ⇒⇒⇒④
+ *
+ * **怎么认** ⇒⇒ 行首格里反引号包着 `INV-*`/`AR*` 编号 ⇒⇒ 整行里出现的 `.ts`/`.tsx`/`.rs` 路径都是强制点候选 ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ 候选按 **exists 能解析到** 过滤 ⇒⇒ 裸文件名（`viewSync.ts` 这类旧短名 ✓）解析不到就不算 ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ 整行没有可解析的代码路径 ⇒⇒ 那条由实现或人工承载 ⇒⇒ **不纳门** ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ 主流程会报出条数 ⇒⇒ 不静默缩水 ✓ ⇒⇒⇒④
+ */
+export function tableRequirements(
+  md: string,
+  exists: (path: string) => boolean = () => true,
+): {requirements: readonly TableRequirement[]; withoutPaths: number} {
+  const requirements: TableRequirement[] = [];
+  let withoutPaths = 0;
+  let skipTable = false;
+  for (const raw of md.split('\n')) {
+    const line = raw.trim();
+    // **豁免标记** ✓ ⇒⇒ 表前一行写 `<!-- 契约门：不纳 -->` ⇒⇒ 那张表整张不纳门 ✓ ⇒⇒⇒④
+    // ⇒⇒⇒④ 用途：验收条目清单（引用列是带行号的证据不是强制点声明 ✓）⇒⇒⇒④
+    if (line.includes('契约门：不纳')) {
+      skipTable = true;
+      continue;
+    }
+    if (skipTable && !line.startsWith('|')) skipTable = false;
+    if (skipTable) continue;
+    if (!line.startsWith('|')) continue;
+    // **编号必须在第一格** ✓ ⇒⇒⇒④ 事实表（文件在第2格、编号在说明格里 ✓）那种不是契约行 ⇒⇒ 不纳门 ✓ ⇒⇒⇒④
+    const cells = line.split('|');
+    const firstCell = (cells[1] ?? '').trim();
+    const idMatch = firstCell.match(/^`((?:INV|AR)[A-Za-z0-9-]+)`$/);
+    if (!idMatch) continue;
+    const family = (idMatch[1]!.match(/^INV-([A-Z0-9]+)-/) ?? [])[1];
+    if (family === undefined || !gatedFamilies.has(family)) continue;
+    // **恰好三格**（四根分隔线）⇒⇒ 编号/规则/强制点 ✓ ⇒⇒⇒④
+    // ⇒⇒⇒④ 四格以上的表（如 §16.11 验收二十条的 编号/定义/范围/引用 ✓）是**不变量清单** ⇒⇒ 不纳门 ✓ ⇒⇒⇒④
+    if ((line.match(/\|/g) ?? []).length !== 4) continue;
+    const candidates = [
+      ...new Set([...line.matchAll(/[\w][\w/.\\-]*\.(?:ts|tsx|rs)/g)].map((m) => m[0])),
+    ];
+    const paths = candidates.filter((candidate) => exists(candidate));
+    if (paths.length === 0) {
+      withoutPaths++;
+      continue;
+    }
+    requirements.push({id: idMatch[1]!, checkedBy: paths});
+  }
+  return {requirements, withoutPaths};
+}
+
 const problems: string[] = [];
 for (const {dir, display} of contractsDirs) {
   for (const name of readdirSync(dir)) {
@@ -217,6 +306,32 @@ for (const {dir, display} of contractsDirs) {
     );
   }
 }
+
+let tableWithoutPaths = 0;
+const mdSources = [
+  ...contractTables,
+  ...readdirSync(join(repo, 'docs/contracts'))
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => join(repo, 'docs/contracts', name)),
+];
+for (const path of mdSources) {
+  const {requirements, withoutPaths} = tableRequirements(readFileSync(path, 'utf-8'), (relative) =>
+    existsSync(join(repo, relative)),
+  );
+  tableWithoutPaths += withoutPaths;
+  problems.push(
+    ...contractGaps(
+      {version: 1, scope: path, requirements},
+      path.replace(repo + '/', ''),
+      (relative) => existsSync(join(repo, relative)),
+      (relative) => readFileSync(join(repo, relative), 'utf-8'),
+    ),
+  );
+}
+if (tableWithoutPaths > 0)
+  console.log(
+    '册表里 ' + tableWithoutPaths + ' 条不变量行没有代码强制点（由实现或人工承载，未纳门）',
+  );
 
 if (problems.length > 0) {
   console.error('契约对不上：');

@@ -75,7 +75,7 @@ export function notifiesUser(category: MessageCategory): boolean {
  * **通知面那份名单** ✓ ⇒⇒ 导出是为了**能对账** ✓ ⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 加一个会通知的类别却没给文案 ⇒⇒ 用户只看到通用那一句 ⇒⇒⇒④
  * ⇒⇒⇒④ ⇒⇒ 这道门就是那个"有人会发现" ✓ ⇒⇒⇒④
- * ⇒⇒⇒④ ⇒⇒ 出处：`docs/design/contracts/notify-surface.json` ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ 出处：`册B B4.5 契约节（notify-surface）` ✓ ⇒⇒⇒④
  */
 export function notifyingCategories(): readonly MessageCategory[] {
   return [...NOTIFYING];

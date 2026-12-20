@@ -1,5 +1,8 @@
 import {expect, it} from 'vitest';
-import contract from '../../docs/design/contracts/selection-payload.json';
+/** 契约清单内联（2026-12-20 骨架 JSON 终态删除；规则正文见册A A1 原生选择载荷节） */
+const contract = {
+  fields: ['key', 'name', 'size', 'reference'],
+} as const;
 import {selectedSchema} from '@/src/platform/tauri/files';
 
 /**
@@ -10,7 +13,7 @@ import {selectedSchema} from '@/src/platform/tauri/files';
  * ⇒⇒⇒④ ⇒⇒ **导入在真机上坏掉** ⇒⇒⇒④ ⇒⇒ 而那不会在编译期发现 ⇒⇒⇒④
  *
  * **两侧各跑一遍那份名单** ⇒⇒ 与写回状态那份同一手法 ✓ ⇒⇒⇒④
- * ⇒⇒⇒④ ⇒⇒ 出处：`docs/design/contracts/selection-payload.json` ✓ ⇒⇒⇒④
+ * ⇒⇒⇒④ ⇒⇒ 出处：`册A A1 契约表（selection-payload）` ✓ ⇒⇒⇒④
  */
 
 it('INV-SELECT-1 the application side parses exactly the fields the contract lists', () => {

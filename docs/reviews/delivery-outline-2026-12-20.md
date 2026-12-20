@@ -126,3 +126,11 @@
 
 - architecture-2026-12.md 130→258 行：§4A 不变量总索引（24 族行，定义源/引用源之分，INV-SYNC 两族分列）、5A 原生侧模块组织（rust-module-organization 活结论）、§6 末 HTML-001 决策行、§8 追加 8A 编辑器迁移（cm6 §0：D1-D5+带出规则+五步顺序）/ 8B 预览优化（V1/V2+启动门槛）/ 8C 多平台输出 / 8D 文档与桌面待办。
 - 删除 4 份源档（rust-module-organization / adr-html-001 / cm6-vim / preview-optimization）；引用面 14 处改指（含 README:248 陈旧句改写为已决定状态、CLAUDE.md:51 措辞更新、rust-feature-criteria:128）；dArch 误贴的插入点 HTML 注释 3 处转为文字出处行。全仓 32 份 md。
+
+### 批4：契约区归位与 JSON consumer 改造（2026-12-20 完成）
+
+- **口径修正（对 §4 第二条的偏离，已核）**：docs/contracts/ 根区 JSON 由「内联」改为**保留**——清点证伪了「B 类 4 份 validator」前提：architecture 预算、file-read、export-artifacts、paper-sizes 等被生产代码（engine 模型、Rust pdf.rs/image_encode.rs/io.rs）按编译/构建期消费，且 check-contracts.ts:29 自记批次 C 边界「配置与矩阵留在 docs/contracts/」。它们是数据矩阵非设计叙述；内联需动生产面、零收益高风险。22 份设计类骨架 JSON 全删（正文已入册），与用户终态一致。
+- **check-contracts.ts 改读册表**：新增 tableRequirements 解析（编号必须在第一格 + 恰好三格 + 路径须 exists 可解析 + 族白名单 20 族 + 「契约门：不纳」豁免标记）；docs/design/contracts/ 从扫描集移除；§16.11 验收清单加豁免标记（其引用列是带行号证据非强制点）。补 5 个门测试（tests/unit/check-contracts.test.ts）——其中一个用例抓出并修正了 cells.length 语义 bug。
+- **消费者改造**：3 处运行时 import 内联（selection-payload.test / write-back-status.test / toolbar-insertions.spec，保留 contract 变量名测试体零改动）；access.rs 两个 include_str 对账测试期望值内联（include_str 归零）；25 处注释级出处改指册表；两册与 html-capabilities 的「骨架仍供门禁」口径句更新为删除态。
+- **契约区归位**：spacing / runtime-config / m0-contract / export-filename 四份单页 git mv 至 docs/contracts/，入链 12+5 处改指（含 workbench-padding.spec、ipc.rs）；docs/README 的 16 行死 JSON 链改指册表。
+- **验证**：check:contracts 绿（册表为唯一设计契约事实源）；gate-parity 绿（6 lane）；Rust 对账测试 4 passed；死链仅剩已知伪报。

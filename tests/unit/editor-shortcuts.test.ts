@@ -6,7 +6,7 @@ import {editorShortcut, type EditorKeyEvent} from '../../src/application/workspa
  * **为什么重要** ⇒⇒ **重做那个键此前在真浏览器里是死的** ✓ ⇒⇒
  * ⇒⇒ 而**测试台的合成事件给的是小写** ⇒⇒ 端到端看不出来 ⇒⇒ ⇒④
  * ⇒⇒⇒④ 只有这条单测能钉住它 ⇒⇒④
- * **出处**：`docs/design/contracts/editor-shortcuts.json` ✓ ⇒⇒⇒④
+ * **出处**：`册A A1 契约表（editor-shortcuts）` ✓ ⇒⇒⇒④
  */
 
 /** 一个键 ✓ ⇒⇒ 只给判法要的那几样 ✓ ⇒⇒⇒④ */

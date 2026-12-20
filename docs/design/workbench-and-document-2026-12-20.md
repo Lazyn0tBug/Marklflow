@@ -12,7 +12,7 @@
 
 ### 编辑器快捷键
 
-**职责**：编辑器那几个快捷键 ⇒⇒ 按那个键会发生什么 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/editor-shortcuts.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：编辑器那几个快捷键 ⇒⇒ 按那个键会发生什么 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A1契约表（editor-shortcuts）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -31,7 +31,7 @@
 
 ### 命令盒
 
-**职责**：命令盒 ⇒⇒ 长度为一的队列 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/command-box.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。命令盒与工作台模型章同题：**模型定义见 A3「工作台模型」章**，本节只留规则表。
+**职责**：命令盒 ⇒⇒ 长度为一的队列 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A1契约表（command-box）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。命令盒与工作台模型章同题：**模型定义见 A3「工作台模型」章**，本节只留规则表。
 
 **范围与边界**
 
@@ -55,7 +55,7 @@
 
 ### 工具栏插入动作
 
-**职责**：工具栏的插入动作 ⇒⇒ 每个动作往源文里放的那一段 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/toolbar-insertions.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：工具栏的插入动作 ⇒⇒ 每个动作往源文里放的那一段 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A1契约表（toolbar-insertions）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -155,7 +155,7 @@
 
 ### 原生选择载荷
 
-**职责**：原生给页面的选择载荷 ⇒⇒ 字段两边一致 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/selection-payload.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：原生给页面的选择载荷 ⇒⇒ 字段两边一致 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A1契约表（selection-payload）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -267,7 +267,7 @@
 
 ### 文档会话
 
-**职责**：会话 ⇒⇒ 每个文档一份 ⇒⇒ 内容、选项、撤销栈、位置 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/document-session.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：会话 ⇒⇒ 每个文档一份 ⇒⇒ 内容、选项、撤销栈、位置 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（document-session）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -288,7 +288,7 @@
 
 ### 保存按钮可用性
 
-**职责**：保存那两个按钮 ⇒⇒ 什么时候能按、什么时候灰着 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/save-control.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：保存那两个按钮 ⇒⇒ 什么时候能按、什么时候灰着 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（save-control）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -314,7 +314,7 @@
 
 ### 写回保存族（存到本机文件）
 
-**职责**：写回那一族 ⇒⇒ 写回、写到新目标、另存为 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/save-family.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：写回那一族 ⇒⇒ 写回、写到新目标、另存为 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（save-family）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -343,7 +343,7 @@
 
 ### 草稿落盘
 
-**职责**：草稿落盘 ⇒⇒ 你的改动存住了吗 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/draft-persist.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：草稿落盘 ⇒⇒ 你的改动存住了吗 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（draft-persist）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -367,7 +367,7 @@
 
 ### 关闭标签页
 
-**职责**：关掉一个标签页 ⇒⇒ 问什么、落什么、写不写 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/close-tab.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：关掉一个标签页 ⇒⇒ 问什么、落什么、写不写 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（close-tab）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -389,7 +389,7 @@
 
 ### 存储与恢复
 
-**职责**：存储与恢复 ⇒⇒ 你的文档还在吗、坏了怎么办 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/storage-recovery.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：存储与恢复 ⇒⇒ 你的文档还在吗、坏了怎么办 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（storage-recovery）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -413,7 +413,7 @@
 
 ### 源文件导入
 
-**职责**：导入 ⇒⇒ 一批文件变成工作区里的文档 ⇒⇒ 这件事必须成立的几条 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/source-import.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：导入 ⇒⇒ 一批文件变成工作区里的文档 ⇒⇒ 这件事必须成立的几条 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（source-import）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -437,7 +437,7 @@
 
 ### 文档主题规格
 
-**职责**：文档的主题 ⇒⇒ 字体、字号、行高、主色、纸张、页边距 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`docs/design/contracts/document-theme.json` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
+**职责**：文档的主题 ⇒⇒ 字体、字号、行高、主色、纸张、页边距 ⇒⇒ 一份事实。规则正文唯一出处为本册契约表（`册A A2契约表（document-theme）` 骨架仍供 `check:contracts` 门禁校验强制点）；长期维护，随规则演进更新。
 
 **范围与边界**
 
@@ -1006,7 +1006,7 @@ interface CommandView {
 ```
 
 ⇒⇒ **两侧名单（enforcement）** ⇒⇒ web：`tests/unit/write-back-status.test.ts`；native：`src-tauri/src/files/access.rs` ⇒⇒ **两侧各跑一遍同一份名单 ⇒⇒ 一边多一个状态 ⇒⇒ 那边就红** ⇒⇒ **与 `scripts/check-message-vocabulary.ts` 同一手法**（两侧对账 ⇒⇒ 不漂）。
-⇒⇒ **事实源** ⇒⇒ `docs/design/contracts/write-back-status.json`（`check:contracts` 门禁校验强制点）⇒⇒ 规则文字与 JSON 逐字一致、对账以 JSON 为准 ⇒⇒ `version: 1`。
+⇒⇒ **事实源** ⇒⇒ `册A A3.11契约表（write-back-status）`（`check:contracts` 门禁校验强制点）⇒⇒ 规则文字与 JSON 逐字一致、对账以 JSON 为准 ⇒⇒ `version: 1`。
 
 ### A3.12 状态域：同步状态（源：sync-status-2026-12-19，判定十条）
 
@@ -1026,7 +1026,7 @@ interface CommandView {
 | `INV-SYNC-9`  | **没有同步目标时那一行整行不显示** ⇒⇒ ⇒④         | `tests/unit/sync-status-row.test.ts`                                             |
 | `INV-SYNC-10` | **已同步与未同步各说各的** ⇒⇒ ⇒④                 | `tests/unit/sync-status-row.test.ts`                                             |
 
-⇒⇒ 规则文字与 JSON 逐字一致；对账以 `docs/design/contracts/sync-status.json` 为准（`check:contracts` 门禁校验强制点）⇒⇒ `version: 1`。
+⇒⇒ 规则文字与 JSON 逐字一致；对账以 `册A A3.12契约表（sync-status）` 为准（`check:contracts` 门禁校验强制点）⇒⇒ `version: 1`。
 
 ### A3.13 视图同步（验收二十条，整节原样迁入）
 
@@ -1143,28 +1143,31 @@ interface CommandView {
 
 ⇒⇒ **引用覆盖** ⇒⇒ 1–7、9–18 共 17 条有代码/测试按号引用（含 `scripts/check-sync-model.ts` 门禁脚本引用 `INV-SYNC-1`）⇒⇒ 8 已废弃、仅测试按废弃编号提及 ⇒⇒ 19、20 暂无按号引用、但描述的是现行事实（19 由 §16.6 正文与预览页面布局实现承载；20 由面板代码与 preview-placement-race（随 1.0.0 清理移出主树，git 历史可回溯） 承载）⇒⇒⇒④
 
-| 编号          | 定义（原文照录）                                                                                                                                                                                                                                                     | 强制点（原文）                      | 代码引用（2026-12-20 抽查证据）                                                                                                                                                                                                                                                           |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INV-SYNC-1`  | 位置同步的唯一事实每个 docId 一份，只含 docId、line、pixel、block、chapter；没有历史；三栏之间不另存位置；当前文档由端口询问                                                                                                                                         | 同步规则模块（`currentDocId` 端口） | viewSync.ts:5/36/69、usePositionTriggers.ts:107、usePositionSync.ts:85、App.tsx:632/693、Editor.tsx:176、check-sync-model.ts:43、document-file-context.test.ts:23、view-sync.test.ts:318、workbench-tabs.spec.ts:133 等                                                                   |
-| `INV-SYNC-2`  | 大纲点击只写编辑器；下一跳取编辑器写完之后的当前视口                                                                                                                                                                                                                 | `handleScrollToHeading`             | document-file-context.test.ts:39、view-sync.test.ts:226、sync-status-row.test.ts:54                                                                                                                                                                                                       |
-| `INV-SYNC-3`  | 共享坐标是块起始源行；两栏按视口顶部对齐到该行                                                                                                                                                                                                                       | 编辑器行判定、`previewSourceBlocks` | document-file-context.test.ts:102、sync-status-row.test.ts:66/75                                                                                                                                                                                                                          |
-| `INV-SYNC-4`  | 位置取自实际排布，不用几何模型推算                                                                                                                                                                                                                                   | 编辑器行盒、预览块顶                | Editor.tsx:267、readings.ts:45、document-file-context.test.ts:114                                                                                                                                                                                                                         |
-| `INV-SYNC-5`  | 落位精确命中，不在块之间插值                                                                                                                                                                                                                                         | 编辑器落位、`previewPlacementTop`   | document-file-context.test.ts:64                                                                                                                                                                                                                                                          |
-| `INV-SYNC-6`  | 放置（写滚动位置）不在事件回调里，帧末做一次；事实在触发时测量写入；同一帧内后到的触发覆盖先到的                                                                                                                                                                     | 同步规则模块的帧末结算              | viewSync.ts:17、document-file-context.test.ts:53、view-sync.test.ts:158                                                                                                                                                                                                                   |
-| `INV-SYNC-7`  | 位置同步只响应输入视图上的视口变化；程序放置只写非输入视图，写到输入视图时清空输入视图；放置不成为同步的源                                                                                                                                                           | 输入门限、准入 `admitSync`          | viewSync.ts:109、admission.ts:13/24/52、inputGate.ts:22、App.tsx:440、Editor.tsx:48、PagedPreview.tsx:11、ReadingPreview.tsx:15、document-file-context.test.ts:74、input-gate-single-operation.test.ts:11、workbench-source-scroll.spec.ts:350/383、workbench-tabs.spec.ts:133/214/400 等 |
-| `INV-SYNC-8`  | ~~面板不保留更早的位置；只认当前视口与自己刚写下未回报的那一次~~ **已废弃**（2026-12-05，由 `INV-SYNC-7` 改写取代，面板不再记账）                                                                                                                                    | —                                   | 仅 document-file-context.test.ts:93 按废弃编号引用                                                                                                                                                                                                                                        |
-| `INV-SYNC-9`  | 大纲当前章节只由编辑器视口中心判定；编辑器视口变化（含高度）时重算                                                                                                                                                                                                   | 大纲派生                            | usePositionSync.ts:48/117、App.tsx:718、Editor.tsx:59/136/158、viewSync.ts:333/361、sync-status-row.test.ts:86                                                                                                                                                                            |
-| `INV-SYNC-10` | 导航不记目标；就绪后按当前状态对齐，不追认                                                                                                                                                                                                                           | 同步规则模块                        | usePositionTriggers.ts:119、viewSync.ts:291/349、view-sync.test.ts:226 区段、sync-status-row.test.ts:94                                                                                                                                                                                   |
-| `INV-SYNC-11` | 基线不成立不做位置同步；没有补偿                                                                                                                                                                                                                                     | `contentSyncedSyncAllowed`          | admission.ts:13/30/54、usePositionEvents.ts:85、view-sync.test.ts:174                                                                                                                                                                                                                     |
-| `INV-SYNC-12` | 基线判据是内容身份，不是"状态是 ready"                                                                                                                                                                                                                               | 产物上的 `mdHash`                   | view-sync.test.ts:212                                                                                                                                                                                                                                                                     |
-| `INV-SYNC-13` | 编辑器几何变了按事实的 line 与 pixel 重新放置（pixel 夹到当前行高以内），不另存锚点；放回引起的那次滚动按输入视图准入（已知后果见 §16.10）                                                                                                                           | 编辑器面板                          | viewSync.ts:331、usePositionEvents.ts:107、App.tsx:632、Editor.tsx:53/169/185/281/288、readings.ts:41、sourceLayout.ts:95、view-sync.test.ts:247/259、source-layout-placement.test.ts:6、workbench-tabs.spec.ts:206/425                                                                   |
-| `INV-SYNC-14` | 行首与块顶落在浏览器的像素网格上；判定用包含，不用邻近与容差                                                                                                                                                                                                         | `snapToPixel`、`sourceLineIndexAt`  | sourceLayout.ts:84、source-layout-placement.test.ts:6                                                                                                                                                                                                                                     |
-| `INV-SYNC-15` | 视图不写事实；事实由上层在触发时测量，触发不携带位置                                                                                                                                                                                                                 | 同步规则模块                        | viewSync.ts:7/19/118/219、App.tsx:762、Editor.tsx:198/338、usePositionEvents.ts:109、view-sync.test.ts:132                                                                                                                                                                                |
-| `INV-SYNC-16` | 任一时刻只有一个用户操作；并发输入弹出对话框打断用户；门限只与用户交互，不与组件交互；滚轮串也是一路，任何两路交叠不分先后都打断，判断不看视图；只有平台标明的惯性滚轮不算输入；两个普通键同时按着以自动重复（`KeyboardEvent.repeat`）为证打断，滚键放行，组合键放行 | 输入门限                            | inputGate.ts:6、App.tsx:1313、InputConflictDialog.tsx:6、input-gate-single-operation.test.ts:11/96、input-conflict-dialog.test.ts:8、workbench-source-scroll.spec.ts:1362                                                                                                                 |
-| `INV-SYNC-17` | 内容同步与位置同步各有 ready；两者都 ready 才响应输入；不 ready 期间的输入不追认，ready 时按当前状态重新对齐                                                                                                                                                         | 同步规则模块                        | viewSync.ts:14/226/235/237/349、admission.ts:13/30/55、usePositionTriggers.ts:70、App.tsx:707、usePreviewPlacement.ts:131、readings.ts:79、view-sync.test.ts:186                                                                                                                          |
-| `INV-SYNC-18` | 位置同步只有两个触发：输入视图的视口被用户输入移动；预览变得可对齐（内容就绪、显示、档位切换）                                                                                                                                                                       | 同步规则模块                        | viewSync.ts:11/237、usePositionTriggers.ts:87/117、view-sync.test.ts:111/121/287、workbench-source-scroll.spec.ts:739                                                                                                                                                                     |
-| `INV-SYNC-19` | 拖动宽度不改变视口：预览页面尺寸不变，编辑器保持视口顶部逻辑行；不引发内容同步与位置同步                                                                                                                                                                             | 编辑器面板、预览页面布局            | **暂无按号引用** ⇒⇒ 事实由 §16.6（原文 §4.3.5）正文与预览页面布局实现承载                                                                                                                                                                                                                 |
-| `INV-SYNC-20` | 浏览器滚动锚定开着（两个预览容器写明 `overflow-anchor: auto`）；它只兜住读者滚动之后的内容位移；容器自身内边距的变化它不补偿，那一类由预览按事实行核对位置来管                                                                                                       | 两个面板                            | **暂无按号引用** ⇒⇒ 由面板代码承载 ⇒⇒ 细则在 preview-placement-race（随 1.0.0 清理移出主树，git 历史可回溯）                                                                                                                                                                              |
+| 编号 | 定义（原文照录） | 强制点（原文） | 代码引用（2026-12-20 抽查证据） |
+| ---- | ---------------- | -------------- | ------------------------------- |
+
+<!-- 契约门：不纳（本表是验收条目清单；引用列带行号是证据，不是强制点声明） -->
+
+| `INV-SYNC-1` | 位置同步的唯一事实每个 docId 一份，只含 docId、line、pixel、block、chapter；没有历史；三栏之间不另存位置；当前文档由端口询问 | 同步规则模块（`currentDocId` 端口） | viewSync.ts:5/36/69、usePositionTriggers.ts:107、usePositionSync.ts:85、App.tsx:632/693、Editor.tsx:176、check-sync-model.ts:43、document-file-context.test.ts:23、view-sync.test.ts:318、workbench-tabs.spec.ts:133 等 |
+| `INV-SYNC-2` | 大纲点击只写编辑器；下一跳取编辑器写完之后的当前视口 | `handleScrollToHeading` | document-file-context.test.ts:39、view-sync.test.ts:226、sync-status-row.test.ts:54 |
+| `INV-SYNC-3` | 共享坐标是块起始源行；两栏按视口顶部对齐到该行 | 编辑器行判定、`previewSourceBlocks` | document-file-context.test.ts:102、sync-status-row.test.ts:66/75 |
+| `INV-SYNC-4` | 位置取自实际排布，不用几何模型推算 | 编辑器行盒、预览块顶 | Editor.tsx:267、readings.ts:45、document-file-context.test.ts:114 |
+| `INV-SYNC-5` | 落位精确命中，不在块之间插值 | 编辑器落位、`previewPlacementTop` | document-file-context.test.ts:64 |
+| `INV-SYNC-6` | 放置（写滚动位置）不在事件回调里，帧末做一次；事实在触发时测量写入；同一帧内后到的触发覆盖先到的 | 同步规则模块的帧末结算 | viewSync.ts:17、document-file-context.test.ts:53、view-sync.test.ts:158 |
+| `INV-SYNC-7` | 位置同步只响应输入视图上的视口变化；程序放置只写非输入视图，写到输入视图时清空输入视图；放置不成为同步的源 | 输入门限、准入 `admitSync` | viewSync.ts:109、admission.ts:13/24/52、inputGate.ts:22、App.tsx:440、Editor.tsx:48、PagedPreview.tsx:11、ReadingPreview.tsx:15、document-file-context.test.ts:74、input-gate-single-operation.test.ts:11、workbench-source-scroll.spec.ts:350/383、workbench-tabs.spec.ts:133/214/400 等 |
+| `INV-SYNC-8` | ~~面板不保留更早的位置；只认当前视口与自己刚写下未回报的那一次~~ **已废弃**（2026-12-05，由 `INV-SYNC-7` 改写取代，面板不再记账） | — | 仅 document-file-context.test.ts:93 按废弃编号引用 |
+| `INV-SYNC-9` | 大纲当前章节只由编辑器视口中心判定；编辑器视口变化（含高度）时重算 | 大纲派生 | usePositionSync.ts:48/117、App.tsx:718、Editor.tsx:59/136/158、viewSync.ts:333/361、sync-status-row.test.ts:86 |
+| `INV-SYNC-10` | 导航不记目标；就绪后按当前状态对齐，不追认 | 同步规则模块 | usePositionTriggers.ts:119、viewSync.ts:291/349、view-sync.test.ts:226 区段、sync-status-row.test.ts:94 |
+| `INV-SYNC-11` | 基线不成立不做位置同步；没有补偿 | `contentSyncedSyncAllowed` | admission.ts:13/30/54、usePositionEvents.ts:85、view-sync.test.ts:174 |
+| `INV-SYNC-12` | 基线判据是内容身份，不是"状态是 ready" | 产物上的 `mdHash` | view-sync.test.ts:212 |
+| `INV-SYNC-13` | 编辑器几何变了按事实的 line 与 pixel 重新放置（pixel 夹到当前行高以内），不另存锚点；放回引起的那次滚动按输入视图准入（已知后果见 §16.10） | 编辑器面板 | viewSync.ts:331、usePositionEvents.ts:107、App.tsx:632、Editor.tsx:53/169/185/281/288、readings.ts:41、sourceLayout.ts:95、view-sync.test.ts:247/259、source-layout-placement.test.ts:6、workbench-tabs.spec.ts:206/425 |
+| `INV-SYNC-14` | 行首与块顶落在浏览器的像素网格上；判定用包含，不用邻近与容差 | `snapToPixel`、`sourceLineIndexAt` | sourceLayout.ts:84、source-layout-placement.test.ts:6 |
+| `INV-SYNC-15` | 视图不写事实；事实由上层在触发时测量，触发不携带位置 | 同步规则模块 | viewSync.ts:7/19/118/219、App.tsx:762、Editor.tsx:198/338、usePositionEvents.ts:109、view-sync.test.ts:132 |
+| `INV-SYNC-16` | 任一时刻只有一个用户操作；并发输入弹出对话框打断用户；门限只与用户交互，不与组件交互；滚轮串也是一路，任何两路交叠不分先后都打断，判断不看视图；只有平台标明的惯性滚轮不算输入；两个普通键同时按着以自动重复（`KeyboardEvent.repeat`）为证打断，滚键放行，组合键放行 | 输入门限 | inputGate.ts:6、App.tsx:1313、InputConflictDialog.tsx:6、input-gate-single-operation.test.ts:11/96、input-conflict-dialog.test.ts:8、workbench-source-scroll.spec.ts:1362 |
+| `INV-SYNC-17` | 内容同步与位置同步各有 ready；两者都 ready 才响应输入；不 ready 期间的输入不追认，ready 时按当前状态重新对齐 | 同步规则模块 | viewSync.ts:14/226/235/237/349、admission.ts:13/30/55、usePositionTriggers.ts:70、App.tsx:707、usePreviewPlacement.ts:131、readings.ts:79、view-sync.test.ts:186 |
+| `INV-SYNC-18` | 位置同步只有两个触发：输入视图的视口被用户输入移动；预览变得可对齐（内容就绪、显示、档位切换） | 同步规则模块 | viewSync.ts:11/237、usePositionTriggers.ts:87/117、view-sync.test.ts:111/121/287、workbench-source-scroll.spec.ts:739 |
+| `INV-SYNC-19` | 拖动宽度不改变视口：预览页面尺寸不变，编辑器保持视口顶部逻辑行；不引发内容同步与位置同步 | 编辑器面板、预览页面布局 | **暂无按号引用** ⇒⇒ 事实由 §16.6（原文 §4.3.5）正文与预览页面布局实现承载 |
+| `INV-SYNC-20` | 浏览器滚动锚定开着（两个预览容器写明 `overflow-anchor: auto`）；它只兜住读者滚动之后的内容位移；容器自身内边距的变化它不补偿，那一类由预览按事实行核对位置来管 | 两个面板 | **暂无按号引用** ⇒⇒ 由面板代码承载 ⇒⇒ 细则在 preview-placement-race（随 1.0.0 清理移出主树，git 历史可回溯） |
 
 ## A4 文档绑定与同步
 
@@ -1541,7 +1544,7 @@ interface DocumentFileContext {
 ⇒⇒ **门只在用户点了 `保存` 或 `另存为…` 之后才启动** ✓ ⇒⇒ **绝不自动** ✓ ⇒⇒ **绝不后台** ✓ ⇒⇒ 与 §6.4"同步绝不定时自动"同一条 ✓ ⇒⇒⇒ **`另存为`那一次写也要过门** ✓ ⇒⇒ **只是它没有基准可复核** ✓ ⇒⇒ 那里是刚选的目标 ⇒⇒ 没有"上次那一版" ✓ ⇒⇒⇒ **门是同一道门** ✓ ⇒⇒ 复核的是"那个目标还在不在、能不能写" ✓ ⇒⇒⇒ 写回与另存为的差别只在**有没有基准** ✓ ⇒⇒ 不在门本身上 ✓。
 ⇒⇒ **重进一次不会让门变松** ✓ ⇒⇒ 门每次都一样 ✓ ⇒⇒ **每一次重进之前都有一次用户的选择** ✓ ⇒⇒ **它不会自己转起来** ✓ ⇒⇒ **不需要计数器** ✓ ⇒⇒ 界是用户 ✓。
 
-**那五个状态是跨语言的一份事实** ✓ ⇒⇒ `ready` / `changed` / `missing` / `unwritable` / `invalid` ✓ ⇒⇒ 原生侧是 Rust 枚举 ✓、应用侧是一份名单 ✓ ⇒⇒ 那是**三份手抄的同一件事** ✓ ⇒⇒ **一处存放** ⇒⇒ `docs/design/contracts/write-back-status.json` ✓ ⇒⇒ **两侧各跑一遍那份名单** ⇒⇒ 一边多一个状态 ⇒⇒ 那边就红 ✓ ⇒⇒ 与 `scripts/check-message-vocabulary.ts` 同一手法（两侧对账 ⇒⇒ 不漂）✓ ⇒⇒ 应用侧那份名单**归属应用层** ✓ ⇒⇒ 平台层从那里取 ✓ ⇒⇒ **不另抄** ✓。
+**那五个状态是跨语言的一份事实** ✓ ⇒⇒ `ready` / `changed` / `missing` / `unwritable` / `invalid` ✓ ⇒⇒ 原生侧是 Rust 枚举 ✓、应用侧是一份名单 ✓ ⇒⇒ 那是**三份手抄的同一件事** ✓ ⇒⇒ **一处存放** ⇒⇒ `册A A3.11契约表（write-back-status）` ✓ ⇒⇒ **两侧各跑一遍那份名单** ⇒⇒ 一边多一个状态 ⇒⇒ 那边就红 ✓ ⇒⇒ 与 `scripts/check-message-vocabulary.ts` 同一手法（两侧对账 ⇒⇒ 不漂）✓ ⇒⇒ 应用侧那份名单**归属应用层** ✓ ⇒⇒ 平台层从那里取 ✓ ⇒⇒ **不另抄** ✓。
 
 **写完之后跟一次验证读** ✓ ⇒⇒ 写 ⇒⇒ **验证读**（"那个目标还在吗" ✓）⇒⇒ **关联的有效性归它答** ✓ ⇒⇒⇒ 写成功 ⇒⇒ 关联有效 ✓；写失败 ⇒⇒ **也要有那一次读** ✓ ⇒⇒⇒ 因为有效性不来自写的成败 ✓ ⇒⇒⇒ **写完成的定义里含着这一次读** ✓ ⇒⇒⇒ 界面上的判断是**刚读出来的** ✓ ⇒⇒⇒ 不是上一次读到的旧值 ✓ ⇒⇒⇒ **虽然多一步，但依赖关系清晰** ✓（§4.3 ✓、§8.2 ✓）。
 
@@ -2315,7 +2318,7 @@ outlineView(state, currentDocId, activeHeadingId): OutlineView
 - 管：大纲 ⇒⇒ 收不收、跳不跳、挡没挡 ⇒⇒ 一份事实。
 - 不管：只管**大纲这一侧** ⇒⇒ 标题怎么从源文里出来在 `core/parse/markdown.ts`。
 
-规则清单（强制点与 `docs/design/contracts/outline.json` 骨架逐条对应，`check:contracts` 门禁校验）：
+规则清单（强制点与 `册A A5契约表（outline）` 骨架逐条对应，`check:contracts` 门禁校验）：
 
 | 编号            | 规则                                                                 | 强制点                                                                                                      |
 | --------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -2328,7 +2331,7 @@ outlineView(state, currentDocId, activeHeadingId): OutlineView
 | `INV-OUTLINE-7` | **高亮被收起挡住 ⇒ 给出入口行** ⇒ 入口是**挡住它的那层祖先**         | `tests/unit/outline-state.test.ts`, `tests/unit/outline-tree.test.ts`, `tests/e2e/outline-collapse.spec.ts` |
 | `INV-OUTLINE-8` | **状态属于别的文档 ⇒ 覆盖视为空** ⇒ 换文档的第一帧不显示旧文档的折叠 | `tests/unit/outline-state.test.ts`                                                                          |
 
-补充：契约版本 `1`；契约 JSON 在 `docs/design/contracts/outline.json`（供 `check:contracts` 门禁校验强制点）。规则正文唯一出处为本册契约表。
+补充：契约版本 `1`；契约 JSON 在 `册A A5契约表（outline）`（供 `check:contracts` 门禁校验强制点）。规则正文唯一出处为本册契约表。
 
 ---
 
@@ -2885,7 +2888,7 @@ event=web_event … page_event=startup_timing ms_script=… ms_modules=… ms_fi
 
 ### A6·摆放 契约：预览摆放位置（INV-PREVIEW）
 
-职责：预览放在哪——放不放、谁来放、读者滚了算谁的，一份事实。状态：**现行规则**。契约 JSON 骨架在 `docs/design/contracts/preview-placement.json`（与正文同目录），供 `check:contracts` 门禁校验强制点。
+职责：预览放在哪——放不放、谁来放、读者滚了算谁的，一份事实。状态：**现行规则**。契约 JSON 骨架在 `册A A6契约表（preview-placement）`（与正文同目录），供 `check:contracts` 门禁校验强制点。
 
 范围与边界：
 
@@ -2909,7 +2912,7 @@ event=web_event … page_event=startup_timing ms_script=… ms_modules=… ms_fi
 
 ### A6·缓存 契约：预览缓存与失效（INV-PCACHE）
 
-职责：预览的缓存——什么时候重算、什么时候不算，一份事实。状态：**现行规则**。契约 JSON 骨架在 `docs/design/contracts/preview-cache.json`，供 `check:contracts` 门禁校验强制点。
+职责：预览的缓存——什么时候重算、什么时候不算，一份事实。状态：**现行规则**。契约 JSON 骨架在 `册A A6契约表（preview-cache）`，供 `check:contracts` 门禁校验强制点。
 
 范围与边界：
 

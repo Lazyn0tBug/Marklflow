@@ -409,7 +409,7 @@ pub async fn read_native_text(
 /// 三段转换 ✓；**base64 只走这一份字符串** ✓（不双载 dataUri ✓、不是 JSON 数字数组 ✓）。
 /// 字段与 `src/platform/tauri/files.ts` 的事实 schema 一一对应 ✓。
 ///
-/// **事实可关** ✓（[运行期配置](../../../conf/markflow.toml) ✓、[runtime-config](../../../docs/design/runtime-config-2026-11-05.md) §4 ✓）：
+/// **事实可关** ✓（[运行期配置](../../../conf/markflow.toml) ✓、[runtime-config](../../../docs/contracts/runtime-config-2026-11-05.md) §4 ✓）：
 /// `[resources] native_facts = false` ⇒ 只交字节与尺寸 ⇒⇒ 引擎按 web 计算路自算
 /// （§8.1 两侧等价 ✓）。**开关只控制携带** ✓：读取与事实的计算不分叉 ✓。
 #[derive(Serialize)]
