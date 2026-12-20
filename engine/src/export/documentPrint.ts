@@ -44,7 +44,7 @@ export function withDeadline<T>(
  * **图片就绪的两种口径** ✓：
  * - `required`（默认，导出链）：解码失败 / 无尺寸判整场失败 ⇒⇒ **不产出缺图文件** ✓（导出门禁 ✓）。
  * - `degraded`（分页预览）：**与流式预览同尺** ⇒⇒ 资产管线对未解析引用**故意**保留原 src
- *   （[本地资源支持](../../../docs/design/local-resource-support-2026-11-09.md) §2/§6：单条失败不整档失败 ✓），
+ *   （[本地资源支持](../../../docs/design/workbench-and-document-2026-12-20.md) §2/§6：单条失败不整档失败 ✓），
  *   预览分页不得因此整场判负 ⇒⇒ 裂图照排 ✓，状态区照常报计数 ✓。
  */
 export interface LayoutReadiness {

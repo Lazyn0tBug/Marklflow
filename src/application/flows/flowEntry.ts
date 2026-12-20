@@ -10,7 +10,7 @@ import type {FlowOutcome, FlowPorts, FlowRunner} from './flowRunner';
  * ⇒⇒ **那就只能靠端到端碰** ⇒⇒ 而"等太久"那条在网页端碰不到（时限 10 秒 ✓）⇒⇒⇒④
  * ⇒⇒ 抽出来 ⇒⇒ 它能被直接调 ⇒⇒ **阈值可以取 0.5 秒** ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../../../docs/design/workbench-model-2026-12-06.md) §11.2、§13.3 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../../../docs/design/workbench-and-document-2026-12-20.md) §11.2、§13.3 ⇒⇒⇒④
  */
 
 /**

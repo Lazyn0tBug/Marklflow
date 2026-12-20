@@ -181,4 +181,4 @@ Escape、搜索、浏览器快捷键与桌面菜单可能冲突，处理应局�
 - §3「编辑视图的行内样式」那一节的代码依据是 **2026-12-17** 核对的 `src/components/editor/sourceMeasure.ts` 与 `src/components/editor/Editor.tsx`（替身层 ✓ 样式共用 ✓ 测量与显示的分离 ✓）与 `engine/src/parse/markdown.ts`（那份 remark ✓）⇒⇒ 仍是**只读核对** ⇒⇒ 未跑过编辑器样例 ⇒⇒ 未测过开销 ⇒⇒ 那五条判据未验证 ⇒⇒⇒④
 - [CodeMirror 官方文档](https://codemirror.net/docs/)提供 API 参考入口；本次正文未依赖未成功抓取的具体 API 细节，不据此承诺行为。
 - [`replit/codemirror-vim` 官方仓库](https://github.com/replit/codemirror-vim)确认其 CM6 扩展定位；存在扩展不等于项目集成、全部 Vim 指令或跨平台已验证。
-- 本文独立于[桌面迁移方案](tauri-migration-plan-2026-10-29.md)和[统一输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)，不修改其中阶段或启动条件。CLAUDE.md 已按用户要求忽略。
+- 本文独立于[桌面迁移方案（册A A8）](workbench-and-document-2026-12-20.md)和[统一输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)，不修改其中阶段或启动条件。CLAUDE.md 已按用户要求忽略。

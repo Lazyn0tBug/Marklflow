@@ -1,5 +1,5 @@
 /**
- * **字节与 `data:` URI 的编码家** ✓（[本地资源支持](../../../docs/design/local-resource-support-2026-11-09.md) §8.1 ✓）。
+ * **字节与 `data:` URI 的编码家** ✓（[本地资源支持](../../../docs/design/workbench-and-document-2026-12-20.md) §8.1 ✓）。
  *
  * **模型**：base64 编解码循环与 data URI 拼装各自**只有这一份实现** ✓ ⇒⇒ 其余地方只许
  * 调用、不许散抄（`scripts/check-character-operations.ts` 的名单管着 ✓）。

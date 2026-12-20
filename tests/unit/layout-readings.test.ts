@@ -63,7 +63,7 @@ it('uses every source kind by at least one reading, so no kind is declared ahead
 
 it('matches the design inventory row by row: §3 lists exactly the contract ids, with the same item numbers', () => {
   const design = readFileSync(
-    resolve(process.cwd(), 'docs/design/layout-layer-2026-12-07.md'),
+    resolve(process.cwd(), 'docs/design/workbench-and-document-2026-12-20.md'),
     'utf8',
   );
   const section = design.slice(design.indexOf('## 3.'), design.indexOf('\n## 4.'));

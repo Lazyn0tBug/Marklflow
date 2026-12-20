@@ -17,7 +17,7 @@ import type {SourceBytes} from './sourceBytes';
  * **运行环境调用时读** ⇒⇒ `desktop` 在 U12 之前还是 App 的状态 ⇒⇒⇒④
  * ⇒⇒ **所以端口是一个读取函数** ⇒⇒ 不是一份快照 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §13.4 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §13.4 ⇒⇒⇒④
  */
 
 /** **写回族的端口** ✓ ⇒⇒⇒④ */

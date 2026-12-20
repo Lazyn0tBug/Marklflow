@@ -39,7 +39,7 @@ const nativeFailureSchema = z
  * 授权已失效、内部状态不可用、路径或名字不可用——**不是用户的错** ✓ ⇒ 用户看到
  * 通用的一句话即可 ✓；机器码仍留在错误对象上 ✓，给日志与诊断用 ✓。
  * 机器码的完整清单与分类见[日志基座设计](../../../docs/design/log-base-plan-2026-11-03.md) §5.2 ✓
- * 与[本地文档支持设计](../../../docs/design/local-document-support-2026-11-05.md) §9 ✓。
+ * 与[本地文档支持设计](../../../docs/design/workbench-and-document-2026-12-20.md) §9 ✓。
  */
 
 /**

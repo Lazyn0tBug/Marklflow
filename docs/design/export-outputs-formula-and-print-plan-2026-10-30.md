@@ -10,7 +10,7 @@ Web/Tauri 使用同一个 `ExportService` 类与格式生成器，各自组合�
 
 保留 MathJax 3.2.2、Paged.js 0.4.3 及当前依赖锁；不封装 Chromium、不采用 Puppeteer、不采用截图 PDF、不重跑源解析生成另一份公式。现有 DOCX 图片降级不等于截图 PDF，继续受一次确认约束。后续格式仍从冻结 HTML 提取所需结构，不另建绕过 HTML 的内容模型；EPUB/PPT 等不在本轮实施范围。
 
-关联：[迁移路线](tauri-migration-plan-2026-10-29.md)、[接口契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、OMML 历史规划（随 1.0.0 清理移出主树，git 历史可回溯）。迁移阶段依赖由迁移路线管理；本文细分输出工作，不建立第二套 EX-T 阶段。
+关联：[迁移路线（册A A8）](workbench-and-document-2026-12-20.md)、[接口契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、OMML 历史规划（随 1.0.0 清理移出主树，git 历史可回溯）。迁移阶段依赖由迁移路线管理；本文细分输出工作，不建立第二套 EX-T 阶段。
 
 ## 2. 当前代码事实与证据边界
 

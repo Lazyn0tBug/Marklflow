@@ -6,7 +6,7 @@ import type {DocumentRecord} from '@marklflow/engine/model';
 /**
  * **草稿落盘器** ✓ ⇒⇒ 每份文档至多一条"待落盘" ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §13.1 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §13.1 ⇒⇒⇒④
  *
  * **判别力** ⇒⇒ 每条规则都有一条例外 ⇒⇒ 改回去就红 ⇒⇒⇒④
  */

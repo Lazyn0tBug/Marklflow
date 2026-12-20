@@ -11,7 +11,7 @@ import type {DocumentRecord, PaperSize} from '@marklflow/engine/model';
  *
  * **修订号跟着走** ⇒⇒ 改的是内容身份 ⇒⇒ 修订要往前 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../../../docs/design/workbench-model-2026-12-06.md) §10.3 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../../../docs/design/workbench-and-document-2026-12-20.md) §10.3 ⇒⇒⇒④
  */
 
 /** **公式模式** ✓ ⇒⇒ 改的是文档的选项 ⇒⇒⇒④ */

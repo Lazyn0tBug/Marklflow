@@ -11,7 +11,7 @@ import type {DocumentRecord} from '@marklflow/engine/model';
  *
  * **落盘失败的那份不丢** ⇒⇒ 仍在会话里（脏标记还在）⇒⇒ 下次编辑再排 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §13.1 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §13.1 ⇒⇒⇒④
  */
 
 /** **落盘器的端口** ✓ ⇒⇒ 落盘与计时都是端口 ⇒⇒⇒④

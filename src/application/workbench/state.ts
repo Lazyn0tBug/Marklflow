@@ -6,7 +6,7 @@ import {initialPreferences, type PreferenceState} from './preferences';
 /**
  * **工作台容器：A 阶段（文档库、档位表）＋ B 阶段前半（布局、偏好）的状态与操作** ✓ ⇒⇒ 纯模块 ⇒⇒ 可单测 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §6、§10 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-and-document-2026-12-20.md) §6、§10 ⇒⇒⇒④
  * ⇒⇒ 容器只管状态与转换 ⇒⇒ 规则在 `layout.ts` ⇒⇒ 上层只发操作、不自己判断 ⇒⇒⇒④
  *
  * **状态的几片** ⇒⇒⇒④

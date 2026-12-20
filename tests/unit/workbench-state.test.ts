@@ -13,7 +13,7 @@ import type {DocumentRecord} from '@marklflow/engine/model';
 /**
  * **工作台容器：A 阶段** ✓ ⇒⇒ 纯模块 ⇒⇒ 直接调 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §6、§8 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-and-document-2026-12-20.md) §6、§8 ⇒⇒⇒④
  */
 
 function doc(id: string, revision = 1): DocumentRecord {

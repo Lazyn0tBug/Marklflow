@@ -4,8 +4,8 @@ import {sourceEditor} from './editor';
 /**
  * **预览引擎起不来** ✓ ⇒⇒ 界面说清它起不来 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §13.7 ⇒⇒⇒④
- * ⇒⇒ [文档状态](../../docs/design/workbench-document-state-2026-12-05.md) D-e ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §13.7 ⇒⇒⇒④
+ * ⇒⇒ [文档状态](../../docs/design/workbench-and-document-2026-12-20.md) D-e ⇒⇒⇒④
  *
  * **它要回答什么** ⇒⇒ 引擎起不来的时候 ⇒⇒ 用户看得见两句话 ⇒⇒⇒④
  * ⇒⇒ 一句在状态区（启动失败）⇒⇒ 一句在预览窗格（引擎未就绪）⇒⇒⇒④

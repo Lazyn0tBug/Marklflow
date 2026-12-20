@@ -6,7 +6,7 @@ import {createFlowEntry, type FlowDialogRequest} from '../../src/application/flo
 /**
  * **入口那条规矩** ✓ ⇒⇒ 丢弃要告警、等太久要问用户 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2、§13.3 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §11.2、§13.3 ⇒⇒⇒④
  *
  * **阈值取半秒** ✓ ⇒⇒ 真等、不靠假时钟 ⇒⇒⇒④
  * ⇒⇒ **为什么不是十秒** ⇒⇒ 十秒是给用户的那一份 ⇒⇒ 测试不必跟着它慢 ⇒⇒⇒④

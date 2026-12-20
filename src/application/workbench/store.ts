@@ -11,7 +11,7 @@ import type {PreferenceState} from './preferences';
 /**
  * **工作台容器：A 阶段的机制** ✓ ⇒⇒ 纯模块 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §6.2 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-and-document-2026-12-20.md) §6.2 ⇒⇒⇒④
  *
  * **三样** ⇒⇒ 读状态、订阅、派发 ⇒⇒⇒④
  * ⇒⇒ 派发之后查不变量 ⇒⇒ 破了说出来 ⇒⇒⇒④

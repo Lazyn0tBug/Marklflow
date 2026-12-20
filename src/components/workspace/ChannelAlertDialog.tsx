@@ -9,7 +9,7 @@ import type {ChannelAlertRequest} from './channelAlert';
  * **它与确认框分开** ✓ ⇒⇒ 确认框是"决定"、这个是"你没做成" ⇒⇒⇒④
  * ⇒⇒ **纯告知时只有一个按钮** ✓ ⇒⇒ 「知道了」⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §11.2 ⇒⇒⇒④
  */
 export interface ChannelAlertDialogProps {
   /** **说的是哪一条** ✓ ⇒⇒⇒④ */

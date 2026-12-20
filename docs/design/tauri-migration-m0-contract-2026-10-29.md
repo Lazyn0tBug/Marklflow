@@ -1,6 +1,6 @@
 # M0：桌面迁移基线与平台契约冻结（2026-10-29）
 
-历史M0状态：GPT-6 Luna独立审查与验证通过，无未解决问题。此步骤只形成文档和不可变来源清单，不实现SDK、桌面功能、换行或分栏。迁移路线见[总方案](tauri-migration-plan-2026-10-29.md)，对象清单见[基线JSON](../contracts/tauri-migration-m0-baseline-2026-10-29.json)。
+历史M0状态：GPT-6 Luna独立审查与验证通过，无未解决问题。此步骤只形成文档和不可变来源清单，不实现SDK、桌面功能、换行或分栏。迁移路线见[总方案（册A A8）](workbench-and-document-2026-12-20.md)，对象清单见[基线JSON](../contracts/tauri-migration-m0-baseline-2026-10-29.json)。
 
 ## 1. 冻结范围与工作区保护
 
@@ -10,7 +10,7 @@ M0冻结值与当时工作区状态（architecture-refactor/业务基线/tauri�
 
 ## 2. 迁入与排除决定
 
-迁入与排除的现行表述见[总方案](tauri-migration-plan-2026-10-29.md)（第1节范围与不变量、第5节CI与bundle约定）；M0时的逐项迁入/排除记录进入阶段追溯，来源SHA见[基线JSON](../contracts/tauri-migration-m0-baseline-2026-10-29.json)。
+迁入与排除的现行表述见[总方案（册A A8）](workbench-and-document-2026-12-20.md)（第1节范围与不变量、第5节CI与bundle约定）；M0时的逐项迁入/排除记录进入阶段追溯，来源SHA见[基线JSON](../contracts/tauri-migration-m0-baseline-2026-10-29.json)。
 
 ## 3. 当前端口与后续适配契约（2026-11-02修订）
 

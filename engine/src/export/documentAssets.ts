@@ -165,7 +165,7 @@ function whitelistedBitmapMime(detected: string | undefined): string | undefined
 }
 
 /**
- * **本地读取产物的判法** ✓（[本地资源支持](../../../docs/design/local-resource-support-2026-11-09.md) §8.1 ✓）。
+ * **本地读取产物的判法** ✓（[本地资源支持](../../../docs/design/workbench-and-document-2026-12-20.md) §8.1 ✓）。
  *
  * **判定与 `classifyInlineAsset` 同源** ✓：超限 ✓、从字节判型（签名 ✓ 白名单 ✓ SVG 文本形态 ✓）——
  * **事实在判定通过后采纳**：位图的 `dataUri` 前缀 mime 与判定一致才直接用（省 web 端一遍 base64
@@ -199,7 +199,7 @@ async function classifyLocalProduct(product: LocalResourceProduct): Promise<Read
   return {kind: 'unavailable', reason: 'resource-type-disallowed'};
 }
 /**
- * **本地读取的第一次加工产物** ✓（[本地资源支持](../../../docs/design/local-resource-support-2026-11-09.md) §8.1 ✓）：
+ * **本地读取的第一次加工产物** ✓（[本地资源支持](../../../docs/design/workbench-and-document-2026-12-20.md) §8.1 ✓）：
  * 形状定义住在 [model/localResource](../model/localResource.ts)（无 DOM 编译图可引 ✓），
  * 这里经转口保持既有导入路径兼容 ✓。
  */

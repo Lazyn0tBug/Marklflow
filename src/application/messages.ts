@@ -2,7 +2,7 @@
  * 应用消息：类别词表、报告的形状、文案，以及端口接口。
  *
  * **一处事实** ✓：原生侧的失败码与应用侧的失败码在同一张表里 ✓（见
- * [本地文档支持设计](../docs/design/local-document-support-2026-11-05.md) §9 与
+ * [本地文档支持设计](../docs/design/workbench-and-document-2026-12-20.md) §9 与
  * [日志基座设计](../docs/design/log-base-plan-2026-11-03.md) §5.2 ✓）⇒⇒
  * 原生侧的码由 Rust 给出、与这里**必须同步** ✓（已有的"两处必须同步改"约定 ✓）
  * ⇒⇒ **这次同步由检查兜住** ✓：`scripts/check-message-vocabulary.ts` ✓

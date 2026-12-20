@@ -57,7 +57,7 @@ it('lets a pure module read a shared contract and still refuses anything else un
   expect(
     checkModuleSource(
       'engine/src/model/bad.ts',
-      "import x from '../../../docs/design/local-document-support-2026-11-05.md'",
+      "import x from '../../../docs/design/workbench-and-document-2026-12-20.md'",
     ).length,
   ).toBeGreaterThan(0);
   expect(

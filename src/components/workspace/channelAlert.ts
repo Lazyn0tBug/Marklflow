@@ -10,7 +10,7 @@ import type {FlowDialogRequest} from '../../application/flows/flowEntry';
  *
  * **只保留最后一条** ✓ ⇒⇒ 连按十次只弹一次 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §11.2 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §11.2 ⇒⇒⇒④
  */
 
 /**

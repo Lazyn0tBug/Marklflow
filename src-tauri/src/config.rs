@@ -144,7 +144,7 @@ impl ExportConfig {
     }
 }
 
-/// 资源配置：读取的第一次加工在哪一侧（[本地资源支持](../../docs/design/local-resource-support-2026-11-09.md) §8.1 ✓）。
+/// 资源配置：读取的第一次加工在哪一侧（[本地资源支持](../../docs/design/workbench-and-document-2026-12-20.md) §8.1 ✓）。
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct ResourceConfig {

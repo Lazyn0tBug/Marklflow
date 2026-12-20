@@ -7,7 +7,7 @@ import type {DocumentRecord} from '@marklflow/engine/model';
 /**
  * **导入那几个协作对象的一次装配** ✓ ⇒⇒ 纯模块 ⇒⇒ 直接调 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-model-2026-12-06.md) §12.2 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型（骨架设计）](../../docs/design/workbench-and-document-2026-12-20.md) §12.2 ⇒⇒⇒④
  */
 
 interface FakeFile {

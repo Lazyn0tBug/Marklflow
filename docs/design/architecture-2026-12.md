@@ -3,7 +3,7 @@
 - **职责**：本仓库现行分层、模块边界、端口与门面、不变量、平台数据分界的唯一架构入口；关键选择理由与未决项的索引。
 - **状态**：现行。2026-12-19 自三份原档收敛（架构重构方案 / 技术栈评估 / 实施验收计划，均随 1.0.0 清理移出主树，git 历史可回溯；本文引用标"原档 Ln"）。
 - **事实源分级**：分层规则的机器化是 `scripts/check-module-boundaries.ts`（段根与逐 import 判层）；数值类不变量的机器化是各门禁与单测。**本文与脚本冲突时以脚本为准并改本文。**
-- **关联正文**：引擎抽取方案（随 1.0.0 清理移出主树，git 历史可回溯）（包化 R3/§6.1）、[工作台模型](workbench-model-2026-12-06.md)、[M0 契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、[预览缓存设计](preview-cache-2026-12-19.md)、[测量层](layout-layer-2026-12-07.md)、[输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)、[PDF 能力结论](pdf-probe-capability-2026-12-19.md)。
+- **关联正文**：引擎抽取方案（随 1.0.0 清理移出主树，git 历史可回溯）（包化 R3/§6.1）、[册A A3（工作台模型）](workbench-and-document-2026-12-20.md)、[M0 契约](tauri-migration-m0-contract-2026-10-29.md)、[HTML 能力契约](../contracts/html-capabilities.md)、[册A A6 预览缓存](workbench-and-document-2026-12-20.md)、[册A A6 测量层](workbench-and-document-2026-12-20.md)、[输出方案](export-outputs-formula-and-print-plan-2026-10-30.md)、[PDF 能力结论](pdf-probe-capability-2026-12-19.md)。
 - **退出条件**：段根或分层变更时同步本文与边界脚本；§7/§8 各项收口后随批更新。
 
 ## 1. 分层模型
@@ -111,7 +111,7 @@
 | EX-W3 完整验收/发布（EX-T0 依赖完整 EX-W3）                                                           | 原实施验收 L292/L310                           | web-export-support（随 1.0.0 清理移出主树，git 历史可回溯） 为历史范围支持表，仍开放                    |
 | OMML O3—O5 完成度 + Word/WPS 阅读器验收                                                               | 原实施验收 L211                                | [手动清单](../acceptance/word-wps-native-formula-manual-checklist-2026-11-01.md)承接，完成度未核        |
 | 强 DOM 执行隔离 / 独立渲染进程（T2/D05）                                                              | 原重构方案 L310                                | 无承接                                                                                                  |
-| 持久化缓存 C1/C2（IndexedDB 适配、关闭重开恢复）                                                      | 原实施验收 L204                                | 无承接——现仅内存缓存；契约见 [preview-cache](preview-cache-2026-12-19.md)                               |
+| 持久化缓存 C1/C2（IndexedDB 适配、关闭重开恢复）                                                      | 原实施验收 L204                                | 无承接——现仅内存缓存；契约见 [册A A6 预览缓存](workbench-and-document-2026-12-20.md)                    |
 | PWA / 完整资源离线 / HTTP 应用 / file:// 启动（A0 差距表）                                            | 原栈评估 L127                                  | 无承接；不得从发布门槛删除                                                                              |
 | D01 Web 可靠性边界（DOM 硬取消 ⇒ 先调整交付形态）                                                     | 原重构方案 L306                                | 无承接                                                                                                  |
 | D02 分页引擎对照（Vivliostyle PoC、AGPL-3.0 许可核对）                                                | 原重构方案 L307                                | 无承接；基线仍 0.4.3                                                                                    |

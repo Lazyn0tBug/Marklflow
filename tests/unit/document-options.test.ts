@@ -9,7 +9,7 @@ import {createNewDocument} from '@marklflow/engine';
 /**
  * **文档那几个选项的操作** ✓ ⇒⇒ 纯的 ⇒⇒⇒④
  *
- * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-model-2026-12-06.md) §10.3 ⇒⇒⇒④
+ * **配套** ⇒⇒ [工作台模型](../../docs/design/workbench-and-document-2026-12-20.md) §10.3 ⇒⇒⇒④
  *
  * **判别力** ⇒⇒ 规则在应用层 ⇒⇒ 界面层不自己拼 ⇒⇒⇒④
  */

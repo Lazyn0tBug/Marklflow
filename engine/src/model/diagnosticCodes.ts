@@ -9,7 +9,7 @@
  * **四套现状与归位范围**：资源判由 14 码（本表收编 ✓，原表住在应用侧 messages.ts——归属颠倒已纠正 ✓）；
  * 图片三族（capture 4 / encode 2 / assembly 2，本表命名空间化并入 ✓）；render 诊断与 DOCX `OutputIssue`
  * **不在机器码化范围**——它们的身份是 `nodeId + message`（人话即契约 ✓），作为族登记在案、不强行编号 ✓。
- * **出处**：资源码出自设计 §8.6（[本地资源支持](../../../docs/design/local-resource-support-2026-11-09.md) ✓）；
+ * **出处**：资源码出自设计 §8.6（[本地资源支持](../../../docs/design/workbench-and-document-2026-12-20.md) ✓）；
  * 图片码出自 [导出错误模型](./exportErrors.ts) ✓。
  *
  * **不归它管** ✓：翻译（应用 ✓）、恢复动作（码只带判据 ✓）、HTTP/日志通道（消息端口的事 ✓）。
