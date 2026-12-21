@@ -10,6 +10,11 @@ import type {
   PreviewRuntimePorts,
   PreviewView,
 } from './contracts';
+import {
+  DEFAULT_PREVIEW_DEBOUNCE_MS,
+  PreviewActivationScheduler,
+  type PreviewActivationTarget,
+} from './previewDebounce';
 import {PreviewWorkerRuntime} from './previewWorkerRuntime';
 
 /**
@@ -29,12 +34,19 @@ export class PreviewRuntime {
   private resourceSignatures = new Map<string, string>();
   /** **预览失败的上一次定位串（按文档×档键控 ✓）** ⇒⇒ 同句不重记 ✓；成功即清 ⇒⇒ 再失败必再记 ✓。 */
   private failureSignatures = new Map<string, string>();
+  private readonly scheduler: PreviewActivationScheduler;
   view: PreviewView = {documentId: '', kind: 'preview.flow', state: 'pending'};
 
   constructor(
     private readonly sessions: DocumentSessions,
     private readonly ports: PreviewRuntimePorts,
-  ) {}
+  ) {
+    this.scheduler = new PreviewActivationScheduler(
+      this.ports.clock,
+      (target) => this.executeActivate(target.documentId, target.kind),
+      this.ports.debounceMs ?? DEFAULT_PREVIEW_DEBOUNCE_MS,
+    );
+  }
 
   /** **当前这一代引擎** ⇒⇒ 没在跑时为空 ⇒⇒ 只给诊断与单测看 ✓。 */
   get worker(): PreviewWorkerRuntime | undefined {
@@ -84,23 +96,39 @@ export class PreviewRuntime {
     return this.engine !== undefined;
   }
 
+  private configVersionOf(doc: DocumentRecord): number {
+    const config = {
+      renderer: 1,
+      theme: doc.theme,
+      options: doc.options,
+      assets: doc.assets ?? [],
+    };
+    let value = this.configs.get(doc.id);
+    if (!value) {
+      value = new RenderConfigVersion(config);
+      this.configs.set(doc.id, value);
+    }
+    return value.update(config);
+  }
+
+  private readActivationTarget(
+    documentId: string,
+    kind: PreviewKind,
+  ): PreviewActivationTarget | undefined {
+    if (!this.sessions.documentIds.includes(documentId)) return undefined;
+    const doc = this.sessions.read(documentId).document;
+    return {
+      documentId,
+      kind,
+      configVersion: this.configVersionOf(doc),
+      revision: doc.revision,
+    };
+  }
+
   /** **起引擎** ✓：已在跑就不动；构造失败时抛错且壳仍保持未运行状态 ✓。 */
   start(): void {
     if (this.engine) return;
-    const version = (doc: DocumentRecord) => {
-      const config = {
-        renderer: 1,
-        theme: doc.theme,
-        options: doc.options,
-        assets: doc.assets ?? [],
-      };
-      let value = this.configs.get(doc.id);
-      if (!value) {
-        value = new RenderConfigVersion(config);
-        this.configs.set(doc.id, value);
-      }
-      return value.update(config);
-    };
+    const version = (doc: DocumentRecord) => this.configVersionOf(doc);
     this.engine = new PreviewWorkerRuntime(
       this.sessions,
       this.ports.clock,
@@ -200,7 +228,35 @@ export class PreviewRuntime {
     for (const listener of this.listeners) listener();
   }
 
+  /** **按 V1 规则调度预览激活** ✓：切 Tab / 切模式 / 改配置立即执行，连续正文编辑走尾沿防抖与 IME 门控 ✓。 */
+  scheduleActivation(documentId: string, kind: PreviewKind): void {
+    if (!this.engine) return;
+    const target = this.readActivationTarget(documentId, kind);
+    if (!target) {
+      this.scheduler.reset();
+      this.executeActivate(documentId, kind);
+      return;
+    }
+    this.scheduler.schedule(target);
+  }
+
+  /** **同步编辑器 IME 组合态** ✓（§8B V1 / §8H P1 ✓）：组合期间挂起正文预览提交 ✓。 */
+  setComposing(active: boolean): void {
+    this.scheduler.setComposing(active);
+  }
+
   activate(documentId: string, kind: PreviewKind): void {
+    if (!this.engine) return;
+    const target = this.readActivationTarget(documentId, kind);
+    if (target) {
+      this.scheduler.activateNow(target);
+      return;
+    }
+    this.scheduler.reset();
+    this.executeActivate(documentId, kind);
+  }
+
+  private executeActivate(documentId: string, kind: PreviewKind): void {
     const engine = this.engine;
     if (!engine) return;
     const priorTaskId = this.taskId;
@@ -249,6 +305,7 @@ export class PreviewRuntime {
   }
 
   clear(): void {
+    this.scheduler.reset();
     const engine = this.engine;
     if (!engine) return;
     engine.coordinator.scheduler.cancelAll();
@@ -258,11 +315,13 @@ export class PreviewRuntime {
   }
 
   forget(documentId: string): void {
+    this.scheduler.forget(documentId);
     this.cache.invalidate(documentId);
     this.configs.delete(documentId);
   }
 
   stop(): void {
+    this.scheduler.reset();
     const engine = this.engine;
     if (!engine) return;
     this.engine = undefined;

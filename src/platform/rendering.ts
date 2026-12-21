@@ -80,6 +80,7 @@ export interface SharedPreviewRuntimeOptions {
   readonly createWorker?: PreviewWorkerFactory | undefined;
   readonly renderer?: PreviewRendererPort | undefined;
   readonly telemetry?: PreviewTelemetryPort | undefined;
+  readonly debounceMs?: number | undefined;
 }
 
 /** **组装共享预览运行时端口** ✓：Web 与原生共用同一渲染引擎与编排，差异仅由可选端口覆写表达 ✓。 */
@@ -91,6 +92,7 @@ export function createSharedPreviewRuntimePorts(
     createWorker: options.createWorker ?? ((generation) => new MarkdownWorkerAdapter(generation)),
     renderer: options.renderer ?? createEnginePreviewRenderer(options.resourceSets),
     telemetry: options.telemetry ?? createPlatformPreviewTelemetry(),
+    ...(options.debounceMs !== undefined ? {debounceMs: options.debounceMs} : {}),
   };
 }
 

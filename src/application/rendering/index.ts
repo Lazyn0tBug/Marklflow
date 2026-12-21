@@ -12,5 +12,10 @@ export {
   type PreviewRuntimePorts,
 } from './contracts';
 export {PreviewWorkerRuntime, type PreviewWorkerRuntimeOptions} from './previewWorkerRuntime';
+export {
+  DEFAULT_PREVIEW_DEBOUNCE_MS,
+  PreviewActivationScheduler,
+  type PreviewActivationTarget,
+} from './previewDebounce';
 export {PreviewRuntime} from './previewRuntime';
 export {runRenderSelfCheck} from './selfCheck';

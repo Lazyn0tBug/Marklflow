@@ -19,8 +19,18 @@ export interface ParseOptions {
   isDark?: boolean;
   startLineIndex?: number;
   preparedMath?: PreparedMath;
+  /**
+   * **复用的单次语法解析树** ✓（§8B V2 / §8H P1 ✓）：由 `parseMarkdownSyntax(markdown)` 产出（已含 BOM 偏移归一 ✓）。
+   * 传入时本函数直接在其上执行转换并生成 HTML，不再对全文二次解析；调用方不再继续使用该可变树引用 ✓。
+   */
+  parsedTree?: Root;
 }
-import {createMarkdownReader, createHeadingId, textOf} from '../parse/markdown';
+import {
+  createMarkdownReader,
+  createHeadingId,
+  parseMarkdownSyntax,
+  textOf,
+} from '../parse/markdown';
 import {readFrontMatterFrom} from '../parse/frontMatter';
 export function parseMarkdownDocument(
   markdown: string,
@@ -29,9 +39,10 @@ export function parseMarkdownDocument(
   const diagnostics: ContentDiagnostic[] = [];
   const offset = options.startLineIndex || 0,
     nonce = enginePorts().createRenderNonce();
-  const originalOffset = (value: number | undefined) =>
-    value === undefined ? undefined : value + (markdown.startsWith('\ufeff') ? 1 : 0);
+  // `parseMarkdownSyntax` 已将 BOM 偏移归一到原始编辑器文本坐标，无需再次加 1。
+  const originalOffset = (value: number | undefined) => value;
   const math = options.preparedMath ?? ((value: string) => unpreparedMath(value));
+  const syntaxTree = options.parsedTree ?? parseMarkdownSyntax(markdown);
   const processor = createMarkdownReader()
     .use(() => (tree: Root) => {
       // **YAML 头读不懂的行** ⇒⇒ 一条提示 ⇒⇒ 是 warning ⇒⇒ 不挡预览、不挡导出 ⇒④
@@ -239,7 +250,8 @@ export function parseMarkdownDocument(
       );
     })
     .use(rehypeStringify);
-  return {html: sanitizeDocumentHtml(String(processor.processSync(markdown))), diagnostics};
+  const hast = processor.runSync(syntaxTree);
+  return {html: sanitizeDocumentHtml(String(processor.stringify(hast))), diagnostics};
 }
 export function parseMarkdownToHtml(markdown: string, options: ParseOptions = {}): string {
   return parseMarkdownDocument(markdown, options).html;

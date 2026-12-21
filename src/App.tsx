@@ -639,8 +639,8 @@ export default function App() {
      * 依赖一个顺序：挂载 effect（`runtime.start()`）声明在这条之前，同一次提交里先跑，StrictMode 也是先清完再按声明顺序重跑，所以激活不会早于起引擎，这是 React 保证的顺序。
      */
     if (!currentDoc) return;
-    /** 激活失败：运行时自己报。 为什么外面不接：那个视图是它的（文档状态 D-e） */
-    runtime.activate(currentDoc.id, kind);
+    /** 激活失败：运行时自己报；正文编辑经 V1 防抖与 IME 门控合并，切 Tab/模式/配置立即提交（§8H P1）。 */
+    runtime.scheduleActivation(currentDoc.id, kind);
     /**
      * 视口与显隐关联内容同步。
      * 为什么：宽度变了、大纲展开了、面板显隐了，同一份内容的映射变了，那是内容同步的事，由这里重做。
@@ -1226,7 +1226,10 @@ export default function App() {
                 canRedo={currentSession?.canRedo ?? false}
                 handleRef={editorHandleRef}
                 onScroll={handleEditorScroll}
-                onComposition={positionEvents.onCompositionChange}
+                onComposition={(composing) => {
+                  positionEvents.onCompositionChange(composing);
+                  runtime.setComposing(composing);
+                }}
                 fact={() => {
                   const truth = viewSync.truth(currentDoc.id);
                   return {line: truth.line, pixel: truth.pixel};

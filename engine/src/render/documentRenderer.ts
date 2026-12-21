@@ -1,6 +1,6 @@
 import {throwIfAborted} from './renderCancellation';
 import {enginePorts} from '../export/enginePorts';
-import {mathExpressions} from '../parse/markdown';
+import {mathExpressionsFromTree, parseMarkdownSyntax} from '../parse/markdown';
 import {parseMarkdownDocument} from './markdownHtml';
 import {prepareMath} from './mathRender';
 import type {DomScheduling} from './domScheduling';
@@ -86,8 +86,10 @@ export async function renderDocument(
 ): Promise<DocumentArtifact> {
   throwIfAborted(signal);
   const options = {...scheduling, ...(signal ? {signal} : {})};
+  // **V2 单次语法解析复用** ✓（§8B V2 / §8H P1 ✓）：同一份 MDAST 既用于提取带源码位置的公式，又直接进入 HTML 转换，省去一次全文解析 ✓。
+  const syntaxTree = parseMarkdownSyntax(markdown);
   const preparedMath = await prepareMath(
-    mathExpressions(markdown, true),
+    mathExpressionsFromTree(syntaxTree, true),
     mode,
     options,
     scheduling.retainMathML ?? false,
@@ -97,6 +99,7 @@ export async function renderDocument(
     mathMode: mode,
     preparedMath,
     mathSemantics: scheduling.retainMathML ?? false,
+    parsedTree: syntaxTree,
   });
   const stage = enginePorts().dom.parseHtml(parsed.html);
   const diagnostics: RenderDiagnostic[] = [...parsed.diagnostics];

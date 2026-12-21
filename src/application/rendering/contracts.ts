@@ -102,4 +102,6 @@ export interface PreviewRuntimePorts {
   readonly createWorker: PreviewWorkerFactory;
   readonly renderer: PreviewRendererPort;
   readonly telemetry?: PreviewTelemetryPort | undefined;
+  /** **正文变更尾沿静默窗口（ms）** ✓（§8B V1 / §8H P1 ✓，默认 300ms）。 */
+  readonly debounceMs?: number | undefined;
 }

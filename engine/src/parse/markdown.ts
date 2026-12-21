@@ -106,12 +106,13 @@ export function generateMarkdownTable(cols: number = 3, rows: number = 3): strin
   return `\n${headerLine}\n${alignLine}\n${dataLines.join('\n')}\n`;
 }
 
-export function mathExpressions(
-  markdown: string,
+/** **从已解析语法树提取公式节点** ✓（§8B V2 / §8H P1 ✓）：与渲染管线共享单次 `parseMarkdownSyntax` 产物，避免全文二次解析 ✓。 */
+export function mathExpressionsFromTree(
+  tree: Root,
   withPositions = false,
 ): {value: string; display: boolean; sourceOffset?: number}[] {
   const out: {value: string; display: boolean; sourceOffset?: number}[] = [];
-  visit(parseMarkdownSyntax(markdown), (node) => {
+  visit(tree, (node) => {
     if (node.type === 'math' || node.type === 'inlineMath')
       out.push({
         value: node.value,
@@ -120,4 +121,11 @@ export function mathExpressions(
       });
   });
   return out;
+}
+
+export function mathExpressions(
+  markdown: string,
+  withPositions = false,
+): {value: string; display: boolean; sourceOffset?: number}[] {
+  return mathExpressionsFromTree(parseMarkdownSyntax(markdown), withPositions);
 }
