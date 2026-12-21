@@ -239,7 +239,7 @@ src-tauri/src/
 
 ### 8B 预览链路优化（V1/V2）
 
-事实源：预览优化方案（未来版本设计，全部待实施；§1 现状描述与 §8 修订记录不迁，git 历史可回溯）。
+事实源：预览优化方案（§1 现状描述与 §8 修订记录不迁，git 历史可回溯；V1/V2 工程实施排入下方 **§8H P1**）。
 
 - **V1 减少作废渲染**：在现有预览入口合并内容变更；尾沿静默窗口初试约 300 ms、可调；**IME 组合期间不提交**渲染需求；切换 Tab、流式/A4 或渲染配置立即处理并取消旧计时器；沿用现有角色队列、任务身份和缓存规则。
 - **V2 复用一次语法解析**：渲染器内由同一份语法树提取带源码位置的公式，再走既有转换步骤生成 HTML，每次渲染少一次全文解析；语义不等价或端到端收益不足以覆盖复杂度则保留现有路径。
@@ -330,3 +330,34 @@ src-tauri/src/
 1. **新增独立色系表**：在 `src/application/theme/palettes/` 新增一个实现 `UiThemeDefinition` 的色系表文件（声明 `id`、`label` 以及 `light` / `dark` 完整 `UiThemeTokens` 映射）。
 2. **注册到主题表**：在 `src/application/theme/palettes/builtInThemes.ts` 注册该色系表。
 3. **零改动保证**：全部 26 个界面组件、`src/index.css`、`WorkbenchLayout.tsx`、`PreferencesPort`、`src/platform/theme.ts` 与预览文档纸面渲染均无需修改。
+
+### 8H 预览链路优化与文档呈现主题路线（P1–P5）
+
+在工作界面主题与预览文档纸面彻底正交（§8G T1–T4 已收口）之后，预览视图的改进结合渲染管线与内容呈现统筹规划，避免做成与渲染/导出脱节的孤立皮肤。现状关键事实如下：
+
+1. **渲染链存在可省开销（§8B V1/V2）**：编辑输入每次变更即直接触发预览激活，尚未合并 300ms 尾沿静默窗口与 IME 组合期挂起；同时 `renderDocument` 先调用 `mathExpressions(markdown, true)` 再调用 `parseMarkdownDocument(markdown, ...)`，每次渲染重复做了一次全文 remark 语法解析。
+2. **文档主题半成品且样式硬编码**：`ThemeSpec` 虽已有 `paperTheme`（原含不协调的 `dark-slate`），但界面未暴露切换入口；`src/styles/document.css` 中 `.mf-document-shell` 底色、引用块、表格表头与边框、分割线、行内代码、代码块与图注均写死色值，无法随浅色纸面或局部代码块主题联动。
+3. **代码块无语法高亮且 Mermaid 主题写死**：`markdownHtml.ts` 对代码块仅做纯文本转义输出 `<pre class="mf-code"><code>`；`mermaidRender.ts` 忽略入参并写死 `theme: 'default'`。
+
+为兼顾输入流畅度、离线包体、安全净化边界与预览/导出所见即所得，按以下核心约束分 **P1–P5** 五步推进（沿用每步单提交、单补丁、静态门禁与构建全绿后暂停确认的节奏）：
+
+**核心分界与不变量**：
+
+- **纸面始终保持浅色系**：文档纸面收敛为独立可扩展的**浅色纸面色系表**（默认 `clean-white` 纯白，内置 `warm-paper` 暖纸、`soft-gray` 柔灰、`soft-sage` 护眼微青）；不追随工作界面深浅切换。历史存储文档若残留 `dark-slate`，读入与渲染时向后兼容并归一化为浅色系（`clean-white`）。
+- **局部内容独立主题**：代码块与 Mermaid 图表支持独立主题，与浅色纸面自由组合：
+  - 代码块采用**轻量纯 JS 词法高亮**（零 WASM、离线导出无额外包体负担），直接产出 `<span class="mf-tok-*">` 语义节点——**不放宽 `sanitizeDocumentHtml` 既有 `^(mf-|markflow-|language-)` 类名白名单**；代码块色系通过 `--mf-code-*` CSS 变量注入，默认**浅色清爽**（`light-clean`），内置**深色代码卡片**（`dark-card`）可选。
+  - Mermaid 图表支持主题选择（默认 `default`，内置 `neutral` / `forest` / `dark`），并维持现有 SVG 计算属性内联与自包含校验不变量。
+- **配置归属与导出一致**：纸面色系、代码块主题与 Mermaid 图表主题统一归属文档 `ThemeSpec`（缺省字段向后兼容默认：`paperTheme: 'clean-white'`、`codeTheme: 'light-clean'`、`mermaidTheme: 'default'`），使流式预览、A4 分页预览与 HTML / PDF / 图片导出保持单一事实源、所见即所得；改动文档呈现主题不进入文字撤销栈（守 §8A D2），并通过 `RenderConfigVersion` 自动联动 AR05 缓存键失效。
+
+| 批次   | 主题                                              | 现状问题 / 耦合点                                                                                                                                         | 目标边界与落点                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 验收与门禁要求                                                                                                                                                                                                                |
+| ------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P1** | 预览链路优化（§8B V1 尾沿防抖/IME + V2 单次解析） | 每次编辑变更直调 `previewRuntime.activate`，无尾沿合并与 IME 组合期抑制；`renderDocument` 经 `mathExpressions` + `parseMarkdownDocument` 重复解析两次全文 | **V1**：在共享渲染编排层 `src/application/rendering/` 新增纯调度/去抖协调（默认 300ms 尾沿静默窗口、经 `TaskClock` 注入可确定性单测；IME 组合期间挂起内容提交，组合结束按最新内容刷出；切 Tab、切流式/A4、改文档主题/渲染配置时取消旧计时器并立即提交），不改既有角色队列、任务身份与缓存规则；**V2**：`engine/src/parse/markdown.ts` 与 `markdownHtml.ts` / `documentRenderer.ts` 复用单次 `parseMarkdownSyntax` 产出的 MDAST（同时提取带源码位置的公式节点并完成 HAST 转换），HTML 与源映射输出完全等价                        | 新增 `tests/unit/preview-debounce.test.ts` 与 V2 单次解析等价单测（覆盖 300ms 合并、IME 组合挂起、切 Tab/模式立即刷出、单次解析计数与公式/源映射输出逐字节等价）；既有预览、滚动同步与渲染单测及 `lane:static` / `build` 全绿 |
+| **P2** | 浅色纸面独立色系表与 `document.css` 语义变量化    | `documentStyle` 仅输出 7 个变量，`document.css` 中壳底色、引用块、表格、分割线、行内代码与图注写死硬编码浅色；`paperTheme` 含不协调的 `dark-slate`        | 在引擎表现层新增独立浅色纸面色系表（`engine/src/render/documentPalettes.ts`），收敛 `clean-white` / `warm-paper` / `soft-gray` / `soft-sage` 完整浅色语义令牌（`--mf-paper` / `--mf-ink` / `--mf-doc-border` / `--mf-doc-muted` / `--mf-doc-quote-bg` / `--mf-doc-quote-ink` / `--mf-doc-table-head` / `--mf-doc-inline-code-bg` 等），旧值 `dark-slate` 归一化回落 `clean-white`；将 `src/styles/document.css` 内部装饰色全面迁至上述 `--mf-*` 变量，`.mf-document-shell` 不再写死 `#fff`                                       | `themeSchema` 兼容历史 `dark-slate` 文档加载不报错且渲染自动归入浅色系；新增文档浅色纸面色系表与 `documentStyle` 对账单测；流式、A4 与导出单测全绿                                                                            |
+| **P3** | 轻量纯 JS 代码语法高亮与独立代码块主题            | `markdownHtml.ts` 对围栏代码仅输出纯转义文本；`pre` 样式写死 `#f1f5f9` / `#1e293b`，无语法高亮与独立代码主题                                              | 在引擎新增零 WASM 纯 JS 词法高亮模块（`engine/src/render/codeHighlight.ts`）与独立代码块色系表（`engine/src/render/codePalettes.ts`）：支持常见主流语言（JS/TS/JSX/TSX/JSON/Python/Rust/Go/C/C++/Java/Shell/Bash/SQL/HTML/CSS/YAML/TOML/Markdown），未知语言平滑退回纯文本；高亮仅输出 `<span class="mf-tok-*">`（天然通过现有 `sanitizeDocumentHtml` 白名单、不修改安全过滤策略）；`ThemeSpec` 扩展可选 `codeTheme`（默认 `light-clean`，内置 `dark-card`），由 `documentStyle` 注入 `--mf-code-*` 变量并在 `document.css` 消费 | 新增 `tests/unit/code-highlight.test.ts` 覆盖多语言分词、XSS/HTML 转义安全、通过 `sanitizeDocumentHtml` 无剥离、浅/深代码卡片变量注入及 HTML 导出包含高亮与变量；零新增 WASM/重型依赖                                         |
+| **P4** | Mermaid 图表主题接入与缓存版本联动                | `mermaidRender.ts` 写死 `theme: 'default'`，忽略入参；`ThemeSpec` 缺少图表主题字段                                                                        | `ThemeSpec` 与 `themeSchema` 扩展可选 `mermaidTheme`（默认 `'default'`，支持 `'default'                                                                                                                                                                                                                                                                                                                                                                                                                                          | 'neutral'                                                                                                                                                                                                                     | 'forest' | 'dark'`，缺省兼容旧文档）；`documentRenderer.ts`将`mermaidTheme`透传给`renderMermaidDiagram`，`mermaidRender.ts`按入参初始化并在清理资源时恢复默认；确认`RenderConfigVersion`包含完整`doc.theme`，切换 Mermaid 主题自动按 AR05 规则失效旧缓存并重绘，SVG 属性内联与自包含校验零退化 | 新增 `tests/unit/mermaid-theme.test.ts` 验证主题透传、`RenderConfigVersion` 缓存键递增、资源清理恢复与自包含 SVG 校验；既有 Mermaid 与导出单测全绿 |
+| **P5** | 预览呈现配置入口、防回流门禁与验收收口            | 界面缺少浅色纸面、代码块主题与 Mermaid 主题的切换入口；缺少文档呈现色板与净化兼容的自动化防回流检查                                                       | 在预览区工具栏（`HtmlToolbar` 旁新增紧凑「纸面与内容样式」弹层，与顶栏工作界面主题弹层清晰分离、互不串扰）接入浅色纸面、代码块主题与 Mermaid 图表主题切换（不污染文字撤销栈，实时刷新流式/A4 预览并随文档持久化与导出）；补齐文档色板对账检查与端到端/组件验收单测；在本文 §8H 标记 P1–P5 落地状态并收口                                                                                                                                                                                                                         | `lane:static`、全量单元测试、生产构建全绿；验证工作界面主题切换与文档纸面/代码/Mermaid 主题两套体系严格正交互不串扰                                                                                                           |
+
+新增文档纸面或代码块色系最小接入清单（P1–P5 完成后）：
+
+1. **新增浅色纸面或代码色系**：在 `engine/src/render/documentPalettes.ts` 或 `engine/src/render/codePalettes.ts` 注册一份完整语义令牌表并在 `themeSchema` 放行其 ID。
+2. **零改动保证**：`document.css`、净化器 `htmlPolicy.ts`、流式/A4 预览组件及 HTML/PDF/图片导出管线均自动承接，无需逐处改样式或分支。
