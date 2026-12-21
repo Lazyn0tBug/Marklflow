@@ -1,29 +1,9 @@
-import type {
-  DocumentRecord,
-  ExportHtmlArtifact,
-  OutputIssue,
-  ImageAssemblyFailure,
-  ImageCaptureFailure,
-  ImageEncodeFailure,
-  PaperSize,
-} from '@marklflow/engine/model';
-import {
-  AvifUnsupportedError,
-  ImageAssemblyError,
-  ImageCaptureError,
-  ImageEncodeError,
-  ImagePageLimitError,
-  documentSchema,
-} from '@marklflow/engine/model';
+import type {DocumentRecord, ExportHtmlArtifact, OutputIssue} from '@marklflow/engine/model';
+import {documentSchema} from '@marklflow/engine/model';
+import type {ResourceSet} from '@marklflow/engine';
 
-import type {AssetOrganizer, ResourceSet} from '@marklflow/engine';
-import {
-  exportFile,
-  type ExportFile,
-  type ExportFormat,
-  type ImageCodec,
-  type ImageScope,
-} from './exportFile';
+import type {MessageCategory} from '../messageCategories';
+import {exportFile, type ExportFormat} from './exportFile';
 import {
   createExportRegistry,
   type ExportFormatPlugin,
@@ -33,17 +13,17 @@ import {
   type ExportRegistry,
   type ExportResult,
   type ExportReview,
-  type PdfDeliveryReceipt,
 } from './plugin';
+import {createBuiltInExportRegistry, type BuiltInExportPluginPorts} from './plugins/builtInPlugins';
 
-import type {MessageCategory} from '../messageCategories';
 /**
- * **模型：导出服务（插件化导出内核）** ✓ ⇒⇒
+ * **模型：导出服务（格式无关的插件化导出内核）** ✓ ⇒⇒
  *
  * **实体**：输入（文档 + 产物 + 文件名 ✓）⇒⇒ 冻结快照 ⇒⇒ 注册表插件执行 ⇒⇒ 回执（这次交付成没成 ✓）⇒⇒
- * **关系**：内核守通用不变量（`busy` 锁、冻结、按需规范 HTML 制备、统一保存路 ✓）⇒⇒ 具体格式生成与错误归类由 `ExportFormatPlugin` 承担 ✓ ⇒⇒
- * **不变量**：图片类走 `deliver(blob)` ⇒⇒ **不共用打印对话框** ✓（`INV-IMG-7` ✓）⇒⇒
- * **边界**：不判页数 ✓ ⇒⇒ 那在捕获层 ✓（`INV-IMG-2` ✓）⇒⇒
+ * **关系**：内核只守通用不变量（单一 `busy` 锁、同步冻结、按需规范 HTML 制备、统一保存路 ✓）；
+ * 具体格式生成、专有审查与私有错误归类全部下沉至 `src/application/exports/plugins/*` ✓ ⇒⇒
+ * **不变量**：图片类走 `deliverBytes(blob)` ⇒⇒ **不共用打印对话框** ✓（`INV-IMG-7` ✓）⇒⇒
+ * **边界**：不认识任何具体格式名，不判页数（`INV-IMG-2` ✓）⇒⇒
  * **出处**：设计 §8.6、§8F ✓ ⇒⇒
  */
 export type {ExportFormat} from './exportFile';
@@ -72,263 +52,11 @@ export interface ExportInput {
   resources: ResourceSet;
 }
 
-export interface ExportPorts extends ExportKernelHost {
-  inspectDocx(artifact: ExportHtmlArtifact): readonly OutputIssue[];
-  encodeEditableSource(doc: DocumentRecord, artifact: ExportHtmlArtifact): Promise<string>;
-  generatePdfHtml(artifact: ExportHtmlArtifact, options: {title: string}): Promise<string>;
-  generateMarkdownBundle(
-    doc: DocumentRecord,
-    options: {allowRemoteAssets: boolean; assets: AssetOrganizer},
-  ): Promise<Blob>;
-  /**
-   * **图片导出** ✓ ⇒⇒ 与 PDF 同源 ⇒⇒ “打印哪些，就截哪些” ✓ ⇒⇒
-   *
-   * **整篇一张** ⇒⇒ 上限五页 ⇒⇒ 超过即拒（不静默截断 ✓）⇒⇒
-   * **每页一张** ⇒⇒ 打包成 ZIP ⇒⇒ ZIP 内命名 `<基名>_<三位页号>.<扩展名>` ✓ ⇒⇒
-   */
-  generateImage(
-    artifact: ExportHtmlArtifact,
-    options: {
-      title: string;
-      codec: ImageCodec;
-      scope: ImageScope;
-      quality: number;
-    },
-  ): Promise<Blob>;
+/** **兼容全量端口表**：由内核宿主原语与内置格式插件端口组合而成，供既有测试与调用方兼容使用 ✓。 */
+export interface ExportPorts
+  extends Omit<ExportKernelHost, 'inspectDocx' | 'countPages'>, BuiltInExportPluginPorts {
   /** **这份文档有几页** ✓ ⇒⇒ 分页是**平台能力**（要 DOM ✓）⇒⇒ 走端口 ✓ ⇒⇒ */
   countPages(artifact: ExportHtmlArtifact): Promise<number>;
-  generateHtml(artifact: ExportHtmlArtifact, options: {editablePayload?: string}): Promise<string>;
-  generateDocx(
-    artifact: ExportHtmlArtifact,
-    options: {allowSourceFallback: boolean},
-  ): Promise<Blob>;
-  /**
-   * 打印交付 ✓：**纸张尺寸随去** ✓ ⇒⇒ 宿主窗口与文档同一张纸 ✓（设计 §7 ✓）。
-   */
-  deliverPdf(html: string, file: ExportFile, paperSize?: PaperSize): Promise<PdfDeliveryReceipt>;
-}
-
-/**
- * **捕获没成的四种** ⇒⇒ 各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒⇒④
- *
- * **分"能不能改条件"** ⇒⇒ 能 ⇒⇒ 那是**被挡住**（换个条件能成 ✓）⇒⇒⇒④
- * ⇒⇒ 不能 ⇒⇒ 那是**这次没成** ⇒⇒⇒④
- *
- * **出处**：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒⇒④
- */
-const IMAGE_CAPTURE_FAILURES: Record<
-  ImageCaptureFailure,
-  {category: MessageCategory; message: string; blocked: boolean}
-> = {
-  rejected: {
-    category: 'export-image-rejected',
-    message: '导出图失败：这份内容无法转成图片',
-    blocked: false,
-  },
-  blank: {
-    category: 'export-image-blank',
-    message: '导出图失败：这一页在图里是空的，请改用 PDF 导出',
-    blocked: true,
-  },
-  'pagination-timeout': {
-    category: 'export-image-pagination-timeout',
-    message: '导出图失败：页面分页未完成，请稍后再试或改用 PDF 导出',
-    blocked: true,
-  },
-  'canvas-unavailable': {
-    category: 'export-image-canvas-unavailable',
-    message: '导出图失败：浏览器没有可用的画布',
-    blocked: false,
-  },
-};
-/**
- * **编码层与组装层各有各的机器码** ⇒⇒ 定位指得到层 ⇒⇒⇒④
- *
- * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §8（U5 ✓）⇒⇒⇒④
- */
-const IMAGE_ENCODE_FAILURES: Record<
-  ImageEncodeFailure,
-  {category: MessageCategory; message: string}
-> = {
-  'invalid-bytes': {
-    category: 'export-image-encode-failed',
-    message: '导出图失败：编码出来的字节不是目标格式',
-  },
-  'encoder-unavailable': {
-    category: 'export-image-encode-failed',
-    message: '导出图失败：没有可用的编码器',
-  },
-};
-
-const IMAGE_ASSEMBLY_FAILURES: Record<
-  ImageAssemblyFailure,
-  {category: MessageCategory; message: string}
-> = {
-  'no-pages': {
-    category: 'export-image-assemble-failed',
-    message: '导出图失败：没有可导出的页面',
-  },
-  'pack-failed': {
-    category: 'export-image-assemble-failed',
-    message: '导出图失败：产物组装失败',
-  },
-};
-
-function requirePreparedArtifact(context: ExportPluginContext): ExportHtmlArtifact {
-  if (!context.artifact) {
-    throw new Error(`导出插件缺少已制备的 HTML 产物：${context.format}`);
-  }
-  return context.artifact;
-}
-
-/**
- * **E1 过渡兼容适配器**：把既有 `ExportPorts` 包装为 5 个内建格式插件，
- * 使 `ExportService` 立即统一走注册表内核（E2 将 5 个插件拆至独立模块并移除此处适配）✓。
- */
-function createLegacyBuiltInRegistry(ports: ExportPorts): ExportRegistry {
-  const markdownPlugin: ExportFormatPlugin = {
-    id: 'markdown',
-    formats: ['markdown', 'markdown-bundle'],
-    // Source saving is deliberately separate and never renders formulas or diagrams.
-    inputMode: 'source',
-    async execute(context) {
-      if (context.format === 'markdown') {
-        return await context.deliverBytes(
-          new Blob([context.document.markdown], {type: 'text/markdown;charset=utf-8'}),
-        );
-      }
-      return await context.deliverBytes(
-        await ports.generateMarkdownBundle(context.document, {
-          allowRemoteAssets: context.allowRemoteAssets,
-          assets: context.frozenAssets,
-        }),
-      );
-    },
-  };
-
-  const htmlPlugin: ExportFormatPlugin = {
-    id: 'html',
-    formats: ['editable-html', 'reading-html'],
-    inputMode: 'prepared-html',
-    async execute(context) {
-      const artifact = requirePreparedArtifact(context);
-      const options =
-        context.format === 'editable-html'
-          ? {editablePayload: await ports.encodeEditableSource(context.document, artifact)}
-          : {};
-      return await context.deliverBytes(
-        new Blob([await ports.generateHtml(artifact, options)], {
-          type: 'text/html;charset=utf-8',
-        }),
-      );
-    },
-  };
-
-  const docxPlugin: ExportFormatPlugin = {
-    id: 'docx',
-    formats: ['docx'],
-    inputMode: 'prepared-html',
-    resolveMathMode: () => 'svg',
-    async execute(context) {
-      const artifact = requirePreparedArtifact(context);
-      const issues = ports.inspectDocx(artifact);
-      if (issues.some((issue) => issue.adaptation === 'unsupported'))
-        return context.result('blocked', '存在不支持的内容，请修改后再导出', issues);
-      if (issues.length && !(await context.review?.confirmDocx(issues, context.label)))
-        return context.result('cancelled', '未确认转换，已取消导出', issues);
-      return await context.deliverBytes(
-        await ports.generateDocx(artifact, {allowSourceFallback: issues.length > 0}),
-      );
-    },
-  };
-
-  const pdfPlugin: ExportFormatPlugin = {
-    id: 'pdf',
-    formats: ['print-pdf'],
-    inputMode: 'prepared-html',
-    async execute(context) {
-      const artifact = requirePreparedArtifact(context);
-      const receipt = await ports.deliverPdf(
-        await ports.generatePdfHtml(artifact, {title: context.file.baseName}),
-        context.file,
-        artifact.presentation.page.size,
-      );
-      if (receipt === 'cancelled') return context.result('cancelled', '已取消保存');
-      if (receipt === 'failed')
-        return context.result('failed', 'PDF 导出失败：目标未被写入，原文件未动');
-      if (receipt === 'saved') return context.result('completed', '已保存 PDF 文件');
-      // **交出去了，结果未知** ⇒⇒ 浏览器判不出打印还是取消 ⇒⇒⇒④
-      // ⇒⇒⇒④ ⇒⇒ 那是"handed-off"而不是"completed" ⇒⇒ 界面不说成功 ✓ ⇒⇒⇒④
-      // ⇒⇒⇒④ ⇒⇒ 文案用设计定的那句 ⇒⇒ 出处：导出与打印方案 §51 ✓ ⇒⇒⇒④
-      return context.result('handed-off', '已提交 PDF 输出请求，请在系统对话框中完成保存。');
-    },
-  };
-
-  const imagePlugin: ExportFormatPlugin = {
-    id: 'image',
-    formats: ['image-png', 'image-avif', 'image-pages-png', 'image-pages-avif'],
-    inputMode: 'prepared-html',
-    async execute(context) {
-      const artifact = requirePreparedArtifact(context);
-      // **两类"没成"不是崩溃** ⇒⇒ 各自给一句**可行动**的话 ⇒⇒
-      // ⇒⇒ 页数超限 ⇒⇒ 告诉用户改用分页图 ✓ ⇒⇒ AVIF 编不出来 ⇒⇒
-      // ⇒⇒ 告诉用户改选 PNG ✓ ⇒⇒ **都不自动退回** ✓ ⇒⇒
-      try {
-        return await context.deliverBytes(
-          await ports.generateImage(artifact, {
-            title: context.file.baseName,
-            // **编码与范围由产物自己说** ✓ ⇒⇒ 那张卡上的单选才不会被丢掉 ✓ ⇒⇒
-            codec:
-              context.format === 'image-avif' || context.format === 'image-pages-avif'
-                ? 'avif'
-                : 'png',
-            scope:
-              context.format === 'image-pages-png' || context.format === 'image-pages-avif'
-                ? 'pages'
-                : 'whole',
-            quality: context.document.options.imageQuality,
-          }),
-        );
-      } catch (error) {
-        // **两种"被挡住"各给各的机器码** ✓ ⇒⇒ 日志里分得开 ✓ ⇒⇒
-        if (error instanceof ImagePageLimitError)
-          return context.result(
-            'blocked',
-            `整篇一张限 ${error.limit} 页（本文 ${error.pages} 页），请改用分页图`,
-            undefined,
-            'export-page-limit',
-          );
-        if (error instanceof AvifUnsupportedError)
-          return context.result(
-            'blocked',
-            '此浏览器不支持 AVIF 编码，请改选 PNG 后再导出',
-            undefined,
-            'export-avif-unsupported',
-          );
-        if (error instanceof ImageEncodeError) {
-          const failure = IMAGE_ENCODE_FAILURES[error.reason];
-          return context.result('failed', failure.message, undefined, failure.category);
-        }
-        if (error instanceof ImageAssemblyError) {
-          const failure = IMAGE_ASSEMBLY_FAILURES[error.reason];
-          return context.result('failed', failure.message, undefined, failure.category);
-        }
-        if (error instanceof ImageCaptureError) {
-          // **捕获没成** ⇒⇒ 四种各给各的机器码 ⇒⇒ 日志里分得开 ⇒⇒⇒④
-          const failure = IMAGE_CAPTURE_FAILURES[error.reason];
-          return context.result(
-            failure.blocked ? 'blocked' : 'failed',
-            failure.message,
-            undefined,
-            failure.category,
-          );
-        }
-        throw error;
-      }
-    },
-  };
-
-  return createExportRegistry([markdownPlugin, htmlPlugin, docxPlugin, pdfPlugin, imagePlugin]);
 }
 
 function isExportRegistry(
@@ -355,7 +83,7 @@ export class ExportService {
       ? isExportRegistry(plugins)
         ? plugins
         : createExportRegistry(plugins)
-      : createLegacyBuiltInRegistry(portsOrHost as ExportPorts);
+      : createBuiltInExportRegistry(portsOrHost as ExportPorts);
   }
 
   get busy(): boolean {
@@ -374,11 +102,7 @@ export class ExportService {
   /**
    * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张图卡 ✓ ⇒⇒
    *
-   * **为什么要问服务而不问界面** ✓ ⇒⇒ 冻结产物只有服务这边有 ✓ ⇒⇒
-   *
    * **冻结条件必须与导出那一次一样** ✓ ⇒⇒ 否则**页数会不一样** ✓ ⇒⇒
-   * ⇒⇒ （公式走 MathML 还是 SVG ✓、远端图片收不收 ✓ ⇒⇒ 都影响分页 ✓）⇒⇒
-   * ⇒⇒ 提前禁用**按另一份条件算** ⇒⇒ 那张卡可能该禁没禁 ⇒⇒
    */
   async countPages(
     doc: DocumentRecord,
@@ -395,11 +119,7 @@ export class ExportService {
   /**
    * **选中 Word 那一刻就知道的降级项** ✓ ⇒⇒ 界面据此在**选格式时**摆出提示与同意 ⇒⇒⇒④
    *
-   * **为什么不等点导出再算** ⇒⇒ 设计 §4.5.4：「Word 公式不可原生编辑等差异**在选择格式时出现**」⇒⇒⇒④
-   * ⇒⇒ 等点了再算 ⇒⇒ 提示要第一次点击才长出来 ⇒⇒ 于是要点两次 ⇒⇒⇒④
-   * ⇒⇒ 出处：`docs/reviews/export-pdf-filename-and-export-dialog-2026-12-12.md` §2 ⇒⇒⇒④
-   *
-   * **冻结条件与 DOCX 导出那一次一样** ✓ ⇒⇒ 公式一律走 SVG（与 `run` 的 docx 分支同一条）⇒⇒⇒④
+   * **冻结条件与导出那一次一样** ✓ ⇒⇒ 公式一律走 SVG ⇒⇒⇒④
    * ⇒⇒ 这里**只是预告** ⇒⇒ 真正导出时 `run` 仍会再查一遍 ⇒⇒ 降级项变了就照旧问 ⇒⇒⇒④
    */
   async previewDocxIssues(

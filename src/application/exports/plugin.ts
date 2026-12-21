@@ -193,3 +193,11 @@ export function createExportRegistry(plugins: readonly ExportFormatPlugin[]): Ex
     },
   };
 }
+
+/** **取已制备的规范 HTML 产物** ✓：声明 `inputMode: 'prepared-html'` 的格式插件统一使用此守卫 ✓。 */
+export function requirePreparedArtifact(context: ExportPluginContext): ExportHtmlArtifact {
+  if (!context.artifact) {
+    throw new Error(`导出插件缺少已制备的 HTML 产物：${context.format}`);
+  }
+  return context.artifact;
+}

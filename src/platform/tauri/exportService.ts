@@ -1,24 +1,10 @@
-import {
-  ExportService,
-  type ExportPorts,
-  type PdfDeliveryReceipt,
-} from '../../application/exports/exportService';
-import type {ExportFile} from '../../application/exports/exportFile';
-import {
-  inspectDocx,
-  prepareExportContent,
-  encodeEditableSource,
-  generatePdfHtml,
-  countPages as countPagesFromCapture,
-  generateMarkdownBundle,
-  generateExportHtml,
-  exportDocumentToDocx,
-} from '@marklflow/engine';
-
-import {generateImageNative} from './imageExport';
-
-import {selectNativeSave, printNativePdf} from './files';
 import type {PaperSize} from '@marklflow/engine/model';
+
+import type {ExportFile} from '../../application/exports/exportFile';
+import type {PdfDeliveryReceipt} from '../../application/exports/exportService';
+import {createPlatformExportService} from '../exportPlugins';
+import {printNativePdf, selectNativeSave} from './files';
+import {generateImageNative} from './imageExport';
 
 /**
  * 原生根的 PDF 交付：目标由人在原生保存对话框里选 ✓，打印走静默路径 ✓。
@@ -47,25 +33,14 @@ export async function deliverPdfNative(
   }
 }
 
-const nativePorts: ExportPorts = {
-  prepare: prepareExportContent,
-  inspectDocx,
-  encodeEditableSource,
-  generatePdfHtml,
-  generateMarkdownBundle,
-  generateHtml: generateExportHtml,
-  generateDocx: exportDocumentToDocx,
+/**
+ * 原生根的导出服务 ✓。
+ *
+ * **生成那一份与 Web 根是同一套格式插件** ✓ —— 差别只在**谁来写** ✓（浏览器下载 ✓ ／ 原生静默 ✓）。
+ */
+export const nativeExportService = createPlatformExportService({
   // 字节格式也走原生保存对话框 ✓：名字落在用户选的位置上 ✓ ✓。
   selectSave: (file) => selectNativeSave(file.name),
   deliverPdf: deliverPdfNative,
   generateImage: generateImageNative,
-  countPages: countPagesFromCapture,
-};
-
-/**
- * 原生根的导出服务 ✓。
- *
- * **生成那一份与 Web 根是同一份** ✓ —— 同样的 prepare ✓、同样的 generatePdfHtml ✓ ——
- * 差别只在**谁来写** ✓（浏览器下载 ✓ ／ 原生静默 ✓）。
- */
-export const nativeExportService = new ExportService(nativePorts);
+});

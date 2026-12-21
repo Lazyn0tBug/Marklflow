@@ -39,7 +39,7 @@
       "id": "markdown",
       "extension": ".md",
       "mime": "text/markdown",
-      "implementation": ["src/application/exports/exportService.ts"],
+      "implementation": ["src/application/exports/plugins/markdownPlugin.ts"],
       "requirements": ["INV-ART-MD-1"]
     },
     {

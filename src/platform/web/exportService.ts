@@ -1,31 +1,11 @@
-import {
-  inspectDocx,
-  prepareExportContent,
-  encodeEditableSource,
-  generatePdfHtml,
-  generateMarkdownBundle,
-  generateExportHtml,
-  exportDocumentToDocx,
-  countPages as countPagesFromCapture,
-} from '@marklflow/engine';
-
-import {ExportService} from '../../application/exports/exportService';
-
-import {deliverPdfHtml} from './pdfDelivery';
-import {generateImageWeb} from './imageExport';
-
+import {createPlatformExportService} from '../exportPlugins';
 import {selectWebSave} from './byteDelivery';
+import {generateImageWeb} from './imageExport';
+import {deliverPdfHtml} from './pdfDelivery';
+
 /** Shared across modal close/reopen; the user operation is independent of preview/Tab state. */
-export const webExportService = new ExportService({
-  prepare: prepareExportContent,
-  inspectDocx,
-  encodeEditableSource,
-  generatePdfHtml,
-  generateMarkdownBundle,
-  generateHtml: generateExportHtml,
-  generateDocx: exportDocumentToDocx,
+export const webExportService = createPlatformExportService({
   selectSave: selectWebSave,
   deliverPdf: deliverPdfHtml,
   generateImage: generateImageWeb,
-  countPages: countPagesFromCapture,
 });
