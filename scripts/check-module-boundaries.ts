@@ -93,6 +93,8 @@ const layoutRoot = ['src', 'application', 'layout'] as const;
 const statusRoot = ['src', 'application', 'status'] as const;
 // **共享渲染编排层（Web 与原生共用）** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 不引 React、不碰 DOM、不引平台层 ✓ ⇒⇒⇒④
 const renderingRoot = ['src', 'application', 'rendering'] as const;
+// **工作界面主题模型与独立色系表（§8G T1）** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 不引 React、不碰 DOM、不引平台层 ✓ ⇒⇒⇒④
+const themeRoot = ['src', 'application', 'theme'] as const;
 /** 平台层：端口住在这儿 ✓ ⇒⇒ 它的 console 是**出口本身** ✓ ⇒⇒ 规则不管它 ✓。 */
 const cacheRoot = ['src', 'application', 'previewcache'] as const;
 
@@ -227,6 +229,7 @@ export function checkModuleSource(file: string, source: string, root = process.c
     layoutPure = inside(path, layoutRoot),
     statusPure = inside(path, statusRoot),
     renderingPure = inside(path, renderingRoot),
+    themePure = inside(path, themeRoot),
     applicationPure =
       taskPure ||
       exportPure ||
@@ -241,7 +244,8 @@ export function checkModuleSource(file: string, source: string, root = process.c
       commandPure ||
       layoutPure ||
       statusPure ||
-      renderingPure,
+      renderingPure ||
+      themePure,
     pure = corePure || applicationPure,
     // **引擎层** ✓：受 import 纯度约束 ✓，但不是 pure 层 ⇒⇒ domGlobals 不查（R3 ✓）。
     engineTier = insideAny(path, ENGINE_TIER_ROOTS),
@@ -376,8 +380,10 @@ export function checkModuleSource(file: string, source: string, root = process.c
         !(taskPure && inside(target, taskRoot)) &&
         // **同一纯层内可以互引** ⇒⇒ 与 task/export/session 同形 ⇒⇒ 跨层仍走白名单 ⇒⇒⇒④
         !(inputPure && inside(target, inputRoot)) &&
-        // **工作台容器那一层也可以** ⇒⇒ 状态与机制都在那儿 ⇒⇒ 同形 ⇒⇒⇒④
-        !(workbenchPure && inside(target, workbenchRoot)) &&
+        // **工作台容器那一层也可以（并可引主题纯层模型）** ⇒⇒ 状态与机制都在那儿 ⇒⇒ 同形 ⇒⇒⇒④
+        !(workbenchPure && (inside(target, workbenchRoot) || inside(target, themeRoot))) &&
+        // **工作界面主题纯层同层互引** ⇒⇒ 不碰平台、DOM 与组件 ✓
+        !(themePure && inside(target, themeRoot)) &&
         // **流程运行器那一层也可以** ⇒⇒ 编排与端口都在那儿 ⇒⇒ 同形 ⇒⇒⇒④
         !(flowPure && inside(target, flowRoot)) &&
         // **草稿落盘器那一层也可以** ⇒⇒ 主人与端口都在那儿 ⇒⇒ 同形 ⇒⇒⇒④

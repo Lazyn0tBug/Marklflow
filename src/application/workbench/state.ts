@@ -1,4 +1,5 @@
 import type {DocumentRecord} from '@marklflow/engine/model';
+import {THEME_MODES, type ThemePreference} from '@/src/application/theme/types';
 
 import {initialLayoutState, togglePane, type LayoutState, type Pane} from './layout';
 import {initialPreferences, type PreferenceState} from './preferences';
@@ -84,8 +85,8 @@ export type WorkbenchOperation =
   | {readonly type: 'preference.softWrap'; readonly value: boolean}
   /** **正文的最大宽度** ⇒⇒⇒④ */
   | {readonly type: 'preference.contentMaxWidth'; readonly value: number | 'full'}
-  /** **深色** ⇒⇒⇒④ */
-  | {readonly type: 'preference.dark'; readonly value: boolean}
+  /** **工作界面主题** ⇒⇒⇒④ */
+  | {readonly type: 'preference.theme'; readonly value: ThemePreference}
   /** **同步滚动** ⇒⇒⇒④ */
   | {readonly type: 'preference.syncScroll'; readonly value: boolean}
   /**
@@ -171,9 +172,13 @@ export function reduceWorkbench(
     case 'preference.contentMaxWidth':
       if (state.preferences.contentMaxWidth === operation.value) return state;
       return {...state, preferences: {...state.preferences, contentMaxWidth: operation.value}};
-    case 'preference.dark':
-      if (state.preferences.dark === operation.value) return state;
-      return {...state, preferences: {...state.preferences, dark: operation.value}};
+    case 'preference.theme':
+      if (
+        state.preferences.theme.mode === operation.value.mode &&
+        state.preferences.theme.themeId === operation.value.themeId
+      )
+        return state;
+      return {...state, preferences: {...state.preferences, theme: operation.value}};
     case 'preference.syncScroll':
       if (state.preferences.syncScroll === operation.value) return state;
       return {...state, preferences: {...state.preferences, syncScroll: operation.value}};
@@ -239,5 +244,8 @@ export function checkWorkbenchInvariants(
   const width = state.preferences.contentMaxWidth;
   if (width !== 'full' && (!Number.isFinite(width) || width <= 0))
     failures.push(`正文的最大宽度不对：${width}`);
+  const {mode, themeId} = state.preferences.theme;
+  if (!THEME_MODES.includes(mode)) failures.push(`工作界面主题模式不对：${String(mode)}`);
+  if (!themeId.trim()) failures.push('工作界面主题色系 ID 为空');
   return failures;
 }

@@ -153,14 +153,18 @@ it('偏好：四样各有一个写入点', () => {
   let state = initialWorkbenchState();
   state = apply(state, {type: 'preference.softWrap', value: false});
   state = apply(state, {type: 'preference.contentMaxWidth', value: 'full'});
-  state = apply(state, {type: 'preference.dark', value: false});
+  state = apply(state, {type: 'preference.theme', value: {mode: 'light', themeId: 'default'}});
   state = apply(state, {type: 'preference.syncScroll', value: false});
   expect(state.preferences).toEqual({
     softWrap: false,
     contentMaxWidth: 'full',
-    dark: false,
+    theme: {mode: 'light', themeId: 'default'},
     syncScroll: false,
   });
+  // 同值主题派发保持快照引用恒等
+  expect(apply(state, {type: 'preference.theme', value: {mode: 'light', themeId: 'default'}})).toBe(
+    state,
+  );
 });
 
 it('不变量：一个面板都不剩，说得清是哪一条', () => {

@@ -1,10 +1,15 @@
 import {z} from 'zod';
+import {
+  DEFAULT_THEME_PREFERENCE,
+  THEME_MODES,
+  type ThemePreference,
+} from '@/src/application/theme/types';
 
 /**
  * **用户偏好持久化纯契约与编解码** ✓ ⇒⇒
  *
- * **模型**：软换行与双栏分栏比例的校验规则、缺省值、旧格式只读兼容解析与 `PreferencesPort`
- * 端口契约全部收口在此纯层；Web 端 `localStorage` 与未来原生偏好存储只负责底层键值存取 ✓。
+ * **模型**：软换行、双栏分栏比例与工作界面主题偏好的校验规则、缺省值、旧格式只读兼容解析与
+ * `PreferencesPort` 端口契约全部收口在此纯层；Web 端 `localStorage` 与未来原生偏好存储只负责底层键值存取 ✓。
  * **边界**：纯层，不引 React、不碰 DOM、不访问 `localStorage` ✓。
  */
 
@@ -14,6 +19,11 @@ export const SPLIT_RATIO_MIN = 0.15;
 export const SPLIT_RATIO_MAX = 0.85;
 export const PREFERENCE_RAW_MAX_LEN = 256;
 export const LEGACY_SPLIT_RAW_MAX_LEN = 32;
+export const THEME_ID_PATTERN = /^[a-z0-9-]+$/;
+export const THEME_ID_MAX_LEN = 64;
+
+export {DEFAULT_THEME_PREFERENCE};
+export type {ThemePreference};
 
 export const softWrapPreferenceSchema = z
   .object({
@@ -29,6 +39,14 @@ export const splitPreferenceSchema = z
   })
   .strict();
 
+export const themePreferenceSchema = z
+  .object({
+    version: z.literal(1),
+    mode: z.enum(THEME_MODES),
+    themeId: z.string().min(1).max(THEME_ID_MAX_LEN).regex(THEME_ID_PATTERN),
+  })
+  .strict();
+
 export function parseSoftWrapPreference(raw: string | null): boolean {
   if (!raw || raw.length > PREFERENCE_RAW_MAX_LEN) return DEFAULT_SOFT_WRAP;
   try {
@@ -41,6 +59,29 @@ export function parseSoftWrapPreference(raw: string | null): boolean {
 
 export function serializeSoftWrapPreference(softWrap: boolean): string {
   const value = softWrapPreferenceSchema.parse({version: 1, softWrap});
+  return JSON.stringify(value);
+}
+
+/**
+ * 解析工作界面主题偏好：仅接受受界 v1 结构；缺失、超长或损坏时回落默认深色主题。
+ */
+export function parseThemePreference(raw: string | null): ThemePreference {
+  if (!raw || raw.length > PREFERENCE_RAW_MAX_LEN) return DEFAULT_THEME_PREFERENCE;
+  try {
+    const parsed = themePreferenceSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return DEFAULT_THEME_PREFERENCE;
+    return {mode: parsed.data.mode, themeId: parsed.data.themeId};
+  } catch {
+    return DEFAULT_THEME_PREFERENCE;
+  }
+}
+
+export function serializeThemePreference(theme: ThemePreference): string {
+  const value = themePreferenceSchema.parse({
+    version: 1,
+    mode: theme.mode,
+    themeId: theme.themeId,
+  });
   return JSON.stringify(value);
 }
 
@@ -75,22 +116,40 @@ export interface SplitPreferencePort {
   writeSplitRatio(ratio: number): void;
 }
 
-/** 工作台持久化用户偏好端口（软换行 + 分栏比例）。 */
-export interface PreferencesPort extends SplitPreferencePort {
+/** 主题偏好窄端口。 */
+export interface ThemePreferencePort {
+  readTheme(): ThemePreference;
+  writeTheme(theme: ThemePreference): void;
+}
+
+/** 工作台持久化用户偏好端口（软换行 + 分栏比例 + 界面主题）。 */
+export interface PreferencesPort extends SplitPreferencePort, ThemePreferencePort {
   readSoftWrap(): boolean;
   writeSoftWrap(softWrap: boolean): void;
 }
 
-/** 纯内存用户偏好桩：用于单测或无持久化环境，写分栏比例时遵守同样边界校验。 */
+/** 纯内存用户偏好桩：用于单测或无持久化环境，写入时遵守同样边界校验。 */
 export function createMemoryPreferencesPort(initial?: {
   softWrap?: boolean;
   splitRatio?: number;
+  theme?: ThemePreference;
 }): PreferencesPort {
   let softWrap = initial?.softWrap ?? DEFAULT_SOFT_WRAP;
   let splitRatio =
     initial?.splitRatio !== undefined
       ? splitPreferenceSchema.parse({version: 1, ratio: initial.splitRatio}).ratio
       : DEFAULT_SPLIT_RATIO;
+  let theme: ThemePreference =
+    initial?.theme !== undefined
+      ? (() => {
+          const parsed = themePreferenceSchema.parse({
+            version: 1,
+            mode: initial.theme.mode,
+            themeId: initial.theme.themeId,
+          });
+          return {mode: parsed.mode, themeId: parsed.themeId};
+        })()
+      : DEFAULT_THEME_PREFERENCE;
 
   return {
     readSoftWrap: () => softWrap,
@@ -100,6 +159,15 @@ export function createMemoryPreferencesPort(initial?: {
     readSplitRatio: () => splitRatio,
     writeSplitRatio: (ratio) => {
       splitRatio = splitPreferenceSchema.parse({version: 1, ratio}).ratio;
+    },
+    readTheme: () => theme,
+    writeTheme: (value) => {
+      const parsed = themePreferenceSchema.parse({
+        version: 1,
+        mode: value.mode,
+        themeId: value.themeId,
+      });
+      theme = {mode: parsed.mode, themeId: parsed.themeId};
     },
   };
 }

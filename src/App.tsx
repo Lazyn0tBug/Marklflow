@@ -57,6 +57,8 @@ import type {PaperSize} from '@marklflow/engine/model';
 
 import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
+import {defaultThemeHost} from '@/src/platform/theme';
+import {resolveUiTheme} from '@/src/application/theme/registry';
 import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
 import {startupClock} from '@/src/platform/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
@@ -214,7 +216,10 @@ export default function App() {
   const workbench = useRef(
     createWorkbenchStore({
       opened: () => sessions.documentIds,
-      initialPreferences: {softWrap: defaultPreferencesPort.readSoftWrap()},
+      initialPreferences: {
+        softWrap: defaultPreferencesPort.readSoftWrap(),
+        theme: defaultPreferencesPort.readTheme(),
+      },
     }),
   ).current;
 
@@ -278,7 +283,19 @@ export default function App() {
   /** 屏幕上的布局：派生式，规则在应用层、这里是接线（工作台模型 §10.3） 窄不窄是读数：它只当参数进来，不存（测量层 §2.1） */
   const layout = layoutView(workbenchState.layout, paneReading.narrow);
   /** 偏好：容器的那一片。 */
-  const {softWrap, contentMaxWidth, dark: isDark} = workbenchState.preferences;
+  const {softWrap, contentMaxWidth, theme: themePreference} = workbenchState.preferences;
+  const systemColorScheme = useSyncExternalStore(
+    defaultThemeHost.subscribeSystemColorScheme,
+    defaultThemeHost.readSystemColorScheme,
+  );
+  const resolvedTheme = useMemo(
+    () => resolveUiTheme(themePreference, systemColorScheme),
+    [themePreference, systemColorScheme],
+  );
+  const isDark = resolvedTheme.colorScheme === 'dark';
+  useEffect(() => {
+    defaultThemeHost.applyTheme(resolvedTheme);
+  }, [resolvedTheme]);
   /**
    * 侧栏的文档列表：派生式（工作台模型 §7）
    * 库是存储的镜像（容器的），已打开的那份取会话（草稿），App 不再自己存一份列表，列表只有一个主人。
@@ -1136,9 +1153,14 @@ export default function App() {
       imageQuality={currentDoc?.options.imageQuality ?? IMAGE_QUALITY_DEFAULT}
       onImageQualityChange={handleImageQualityChange}
       isDark={isDark}
-      onThemeToggle={() =>
-        workbench.dispatch({type: 'preference.dark', value: !workbenchState.preferences.dark})
-      }
+      onThemeToggle={() => {
+        const nextTheme = {
+          mode: isDark ? ('light' as const) : ('dark' as const),
+          themeId: themePreference.themeId,
+        };
+        workbench.dispatch({type: 'preference.theme', value: nextTheme});
+        defaultPreferencesPort.writeTheme(nextTheme);
+      }}
       isDirty={isDirty}
       saveView={saveView}
       onWriteBack={() => reportAsync('save-failed', commands.writeBack())}
