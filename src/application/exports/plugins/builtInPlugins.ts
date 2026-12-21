@@ -5,6 +5,15 @@ import {createImageExportPlugin, type ImagePluginPorts} from './imagePlugin';
 import {createMarkdownExportPlugin, type MarkdownPluginPorts} from './markdownPlugin';
 import {createPdfExportPlugin, type PdfPluginPorts} from './pdfPlugin';
 
+export {
+  BUILT_IN_EXPORT_DESCRIPTORS,
+  docxExportMeta,
+  htmlExportMeta,
+  imageExportMeta,
+  markdownExportMeta,
+  pdfExportMeta,
+} from './descriptors';
+
 /**
  * **内置五大格式插件装配表** ✓ ⇒⇒
  *

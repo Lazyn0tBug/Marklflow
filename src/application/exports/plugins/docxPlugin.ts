@@ -1,12 +1,16 @@
 import type {ExportHtmlArtifact, OutputIssue} from '@marklflow/engine/model';
 
 import {requirePreparedArtifact, type ExportFormatPlugin} from '../plugin';
+import {docxExportMeta} from './descriptors';
+
+export {docxExportMeta};
 
 /**
  * **Word 原生文档格式插件（`docx`）** ✓ ⇒⇒
  *
  * **模型**：制备阶段统一使用 `svg` 公式形态以便兼容性审计与图形保底；
- * 存在 `unsupported` 项时直接阻断，存在可降级项时经 `review.confirmDocx` 确认后再产字节 ✓。
+ * 预检钩子在选格式时提前汇报兼容性降级项；存在 `unsupported` 项时直接阻断，
+ * 存在可降级项时经 `review.confirmDocx` 确认后再产字节 ✓。
  */
 export interface DocxPluginPorts {
   inspectDocx(artifact: ExportHtmlArtifact): readonly OutputIssue[];
@@ -21,7 +25,13 @@ export function createDocxExportPlugin(ports: DocxPluginPorts): ExportFormatPlug
     id: 'docx',
     formats: ['docx'],
     inputMode: 'prepared-html',
+    meta: docxExportMeta,
+    preflightCapabilities: ['issues'],
     resolveMathMode: () => 'svg',
+    async preflight(context) {
+      const artifact = await context.prepare('svg');
+      return {issues: ports.inspectDocx(artifact)};
+    },
     async execute(context) {
       const artifact = requirePreparedArtifact(context);
       const issues = ports.inspectDocx(artifact);

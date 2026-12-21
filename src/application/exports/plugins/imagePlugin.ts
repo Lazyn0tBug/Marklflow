@@ -15,12 +15,15 @@ import {
 import type {MessageCategory} from '../../messageCategories';
 import type {ImageCodec, ImageScope} from '../exportFile';
 import {requirePreparedArtifact, type ExportFormatPlugin} from '../plugin';
+import {imageExportMeta} from './descriptors';
+
+export {imageExportMeta};
 
 /**
  * **导出图格式插件（`image-png` / `image-avif` / `image-pages-png` / `image-pages-avif`）** ✓ ⇒⇒
  *
  * **模型**：与 PDF 同源分页后经宿主捕获编码，走统一字节落盘（`INV-IMG-7` ✓），不共用打印对话框；
- * 页数超限判定留在捕获层（`INV-IMG-2` ✓），本插件只承接格式参数解析与私有错误机器码归类 ✓。
+ * 页数超限判定留在捕获层（`INV-IMG-2` ✓），本插件承接预检分页计数、格式参数解析与私有错误机器码归类 ✓。
  */
 export interface ImagePluginPorts {
   /**
@@ -38,6 +41,8 @@ export interface ImagePluginPorts {
       quality: number;
     },
   ): Promise<Blob>;
+  /** **这份文档有几页** ✓ ⇒⇒ 分页是**平台能力**（要 DOM ✓）⇒⇒ 经预检钩子供界面提前禁用超限整篇图 ✓。 */
+  countPages?(artifact: ExportHtmlArtifact): Promise<number>;
 }
 
 /**
@@ -112,6 +117,13 @@ export function createImageExportPlugin(ports: ImagePluginPorts): ExportFormatPl
     id: 'image',
     formats: ['image-png', 'image-avif', 'image-pages-png', 'image-pages-avif'],
     inputMode: 'prepared-html',
+    meta: imageExportMeta,
+    preflightCapabilities: ['page-count'],
+    async preflight(context) {
+      if (!ports.countPages) return {};
+      const artifact = await context.prepare();
+      return {pageCount: await ports.countPages(artifact)};
+    },
     async execute(context) {
       const artifact = requirePreparedArtifact(context);
       // **两类"没成"不是崩溃** ⇒⇒ 各自给一句**可行动**的话 ⇒⇒

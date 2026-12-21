@@ -1,16 +1,29 @@
 import type {DocumentRecord, ExportHtmlArtifact, OutputIssue} from '@marklflow/engine/model';
-import type {AssetOrganizer} from '@marklflow/engine';
+import type {AssetOrganizer, ResourceSet} from '@marklflow/engine';
 
 import type {MessageCategory} from '../messageCategories';
+import type {ExportPluginDescriptor} from './descriptor';
 import type {ExportFile, ExportFormat} from './exportFile';
+
+export {
+  findDescriptorByCard,
+  findDescriptorByFormat,
+  findDescriptorByTarget,
+  type ExportDialogSelection,
+  type ExportPluginDescriptor,
+  type ExportRootCapability,
+  type ExportSubmitGateContext,
+  type ExportTargetDescriptor,
+  type TargetCardId,
+} from './descriptor';
 
 /**
  * **模型：导出格式插件契约与注册表（模块级内建插件）** ✓ ⇒⇒
  *
  * **实体**：
  * - 导出内核（`ExportService`）：守通用不变量（单一 `busy` 锁、`resources.freeze()`、
- *   规范 HTML 按需制备、统一字节落盘与 `ExportResult` 包装）✓
- * - 格式插件（`ExportFormatPlugin`）：按格式族封装生成、专有审查与私有错误归类 ✓
+ *   规范 HTML 按需制备、统一字节落盘、预检分派与 `ExportResult` 包装）✓
+ * - 格式插件（`ExportFormatPlugin`）：按格式族封装元数据、可选预检、生成、专有审查与私有错误归类 ✓
  * - 注册表（`ExportRegistry`）：封闭产物名（`ExportFormat`）到唯一插件的确定性路由 ✓
  *
  * **不变量**：
@@ -20,6 +33,30 @@ import type {ExportFile, ExportFormat} from './exportFile';
  */
 
 export type ExportPluginInputMode = 'source' | 'prepared-html';
+
+export type ExportPreflightCapability = 'issues' | 'page-count';
+
+export interface ExportPreflightOptions {
+  readonly mathMode?: 'mathml' | 'svg';
+  readonly allowRemoteAssets: boolean;
+  /** **预告用会话语义的组织** ✓：与预览共享缓存和刷新 ✓，不是接受操作的冻结 ✓（M6c ✓）。 */
+  readonly resources: ResourceSet;
+}
+
+export interface ExportPreflightResult {
+  readonly issues?: readonly OutputIssue[];
+  readonly pageCount?: number;
+}
+
+export interface ExportPreflightContext {
+  readonly document: DocumentRecord;
+  readonly format: ExportFormat;
+  readonly mathMode: 'mathml' | 'svg';
+  readonly allowRemoteAssets: boolean;
+  readonly resources: ResourceSet;
+  /** 按需以会话语义制备规范 HTML 产物（与正式导出参数一致，但不冻结会话）✓。 */
+  prepare(mathModeOverride?: 'mathml' | 'svg'): Promise<ExportHtmlArtifact>;
+}
 
 /** saved: the chosen path holds the bytes. download-started: the browser owns the delivery. recovered-download: the chosen path stayed empty, so the browser took over. activation-expired: the browser refused a destination picker outside a fresh user gesture. */
 export type SaveReceipt =
@@ -121,8 +158,14 @@ export interface ExportFormatPlugin {
    * - `'prepared-html'`：由内核先制备唯一规范 HTML 产物（AR02 ✓）后再执行插件 ✓
    */
   readonly inputMode: ExportPluginInputMode;
+  /** 可选纯静态弹窗描述符（卡片元数据、格式解析、平台阻断与提交准入）✓。 */
+  readonly meta?: ExportPluginDescriptor;
+  /** 声明该插件预检钩子可提供的负载能力（如 `'issues'` / `'page-count'`）✓。 */
+  readonly preflightCapabilities?: readonly ExportPreflightCapability[];
   /** 可选公式形态覆写（如 DOCX 制备阶段统一使用 `'svg'` 以便降级审查与图形保底 ✓）。 */
   resolveMathMode?(requested: 'mathml' | 'svg', format: ExportFormat): 'mathml' | 'svg';
+  /** 可选预检钩子：供界面在打开弹窗或切换格式时查询兼容性降级项或分页数 ✓。 */
+  preflight?(context: ExportPreflightContext): Promise<ExportPreflightResult>;
   /** 执行导出，负责格式生成、专有审查与本格式私有错误归类 ✓。 */
   execute(context: ExportPluginContext): Promise<ExportResult>;
 }

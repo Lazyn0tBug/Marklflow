@@ -10,6 +10,9 @@ import {
   type ExportKernelHost,
   type ExportOutcomeStatus,
   type ExportPluginContext,
+  type ExportPreflightCapability,
+  type ExportPreflightOptions,
+  type ExportPreflightResult,
   type ExportRegistry,
   type ExportResult,
   type ExportReview,
@@ -19,9 +22,9 @@ import {createBuiltInExportRegistry, type BuiltInExportPluginPorts} from './plug
 /**
  * **模型：导出服务（格式无关的插件化导出内核）** ✓ ⇒⇒
  *
- * **实体**：输入（文档 + 产物 + 文件名 ✓）⇒⇒ 冻结快照 ⇒⇒ 注册表插件执行 ⇒⇒ 回执（这次交付成没成 ✓）⇒⇒
- * **关系**：内核只守通用不变量（单一 `busy` 锁、同步冻结、按需规范 HTML 制备、统一保存路 ✓）；
- * 具体格式生成、专有审查与私有错误归类全部下沉至 `src/application/exports/plugins/*` ✓ ⇒⇒
+ * **实体**：输入（文档 + 产物 + 文件名 ✓）⇒⇒ 冻结快照 ⇒⇒ 注册表插件预检/执行 ⇒⇒ 回执（这次交付成没成 ✓）⇒⇒
+ * **关系**：内核只守通用不变量（单一 `busy` 锁、同步冻结、按需规范 HTML 制备、统一预检分派与保存路 ✓）；
+ * 具体格式生成、专有预检、审查与私有错误归类全部下沉至 `src/application/exports/plugins/*` ✓ ⇒⇒
  * **不变量**：图片类走 `deliverBytes(blob)` ⇒⇒ **不共用打印对话框** ✓（`INV-IMG-7` ✓）⇒⇒
  * **边界**：不认识任何具体格式名，不判页数（`INV-IMG-2` ✓）⇒⇒
  * **出处**：设计 §8.6、§8F ✓ ⇒⇒
@@ -34,7 +37,12 @@ export {
   type ExportKernelHost,
   type ExportOutcomeStatus,
   type ExportPluginContext,
+  type ExportPluginDescriptor,
   type ExportPluginInputMode,
+  type ExportPreflightCapability,
+  type ExportPreflightContext,
+  type ExportPreflightOptions,
+  type ExportPreflightResult,
   type ExportRegistry,
   type ExportResult,
   type ExportReview,
@@ -98,16 +106,58 @@ export class ExportService {
   supportsFormat(format: ExportFormat): boolean {
     return this.registry.has(format);
   }
+  supportsPreflight(format: ExportFormat, capability?: ExportPreflightCapability): boolean {
+    const plugin = this.registry.resolve(format);
+    if (!plugin?.preflight) return false;
+    if (!capability) return true;
+    return plugin.preflightCapabilities?.includes(capability) ?? false;
+  }
 
   /**
-   * **这份文档有几页** ✓ ⇒⇒ 界面据此**提前禁用**超限的那张图卡 ✓ ⇒⇒
-   *
-   * **冻结条件必须与导出那一次一样** ✓ ⇒⇒ 否则**页数会不一样** ✓ ⇒⇒
+   * **统一格式预检入口** ✓ ⇒⇒ 委托对应格式插件的 `preflight` 钩子，
+   * 制备参数与正式导出保持一致（会话语义，不冻结会话 ✓）；无预检钩子的格式直接返回空对象 ✓。
+   */
+  async preflight(
+    format: ExportFormat,
+    doc: DocumentRecord,
+    options: ExportPreflightOptions,
+  ): Promise<ExportPreflightResult> {
+    const plugin = this.registry.resolveOrThrow(format);
+    if (!plugin.preflight) return {};
+    const requestedMathMode = options.mathMode ?? 'svg';
+    const resolvedMathMode =
+      plugin.resolveMathMode?.(requestedMathMode, format) ?? requestedMathMode;
+    return await plugin.preflight({
+      document: doc,
+      format,
+      mathMode: resolvedMathMode,
+      allowRemoteAssets: options.allowRemoteAssets,
+      resources: options.resources,
+      prepare: (mathModeOverride) =>
+        this.host.prepare(doc, {
+          mathMode: mathModeOverride ?? resolvedMathMode,
+          allowRemoteAssets: options.allowRemoteAssets,
+          // **预告用会话语义的组织** ✓：与预览共享缓存和刷新 ✓，不是接受操作的冻结 ✓（M6c ✓）。
+          assets: options.resources,
+        }),
+    });
+  }
+
+  /**
+   * **这份文档有几页** ✓ ⇒⇒ 优先委托注册表中声明 `'page-count'` 能力的插件预检钩子 ✓；
+   * 仅当最小自定义注册表未注册分页插件时回落宿主端口 ✓。
    */
   async countPages(
     doc: DocumentRecord,
     options: {mathMode: 'mathml' | 'svg'; allowRemoteAssets: boolean; resources: ResourceSet},
   ): Promise<number> {
+    const provider = this.registry
+      .list()
+      .find((plugin) => plugin.preflight && plugin.preflightCapabilities?.includes('page-count'));
+    if (provider) {
+      const result = await this.preflight(provider.formats[0]!, doc, options);
+      if (result.pageCount !== undefined) return result.pageCount;
+    }
     if (!this.host.countPages) {
       throw new Error('当前导出宿主未提供分页计数能力');
     }
@@ -117,15 +167,23 @@ export class ExportService {
   }
 
   /**
-   * **选中 Word 那一刻就知道的降级项** ✓ ⇒⇒ 界面据此在**选格式时**摆出提示与同意 ⇒⇒⇒④
-   *
-   * **冻结条件与导出那一次一样** ✓ ⇒⇒ 公式一律走 SVG ⇒⇒⇒④
-   * ⇒⇒ 这里**只是预告** ⇒⇒ 真正导出时 `run` 仍会再查一遍 ⇒⇒ 降级项变了就照旧问 ⇒⇒⇒④
+   * **选中 Word 那一刻就知道的降级项** ✓ ⇒⇒ 优先委托注册表中声明 `'issues'` 能力的插件预检钩子 ✓；
+   * 真正导出时 `run` 仍会再查一遍 ⇒⇒ 降级项变了就照旧问 ✓。
    */
   async previewDocxIssues(
     doc: DocumentRecord,
     options: {allowRemoteAssets: boolean; resources: ResourceSet},
   ): Promise<readonly OutputIssue[]> {
+    const provider = this.registry
+      .list()
+      .find((plugin) => plugin.preflight && plugin.preflightCapabilities?.includes('issues'));
+    if (provider) {
+      const result = await this.preflight(provider.formats[0]!, doc, {
+        mathMode: 'svg',
+        ...options,
+      });
+      if (result.issues !== undefined) return result.issues;
+    }
     if (!this.host.inspectDocx) {
       throw new Error('当前导出宿主未提供 DOCX 兼容性检查能力');
     }

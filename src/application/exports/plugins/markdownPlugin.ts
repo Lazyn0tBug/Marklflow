@@ -2,6 +2,9 @@ import type {DocumentRecord} from '@marklflow/engine/model';
 import type {AssetOrganizer} from '@marklflow/engine';
 
 import type {ExportFormatPlugin} from '../plugin';
+import {markdownExportMeta} from './descriptors';
+
+export {markdownExportMeta};
 
 /**
  * **Markdown 源格式插件（`markdown` / `markdown-bundle`）** ✓ ⇒⇒
@@ -22,6 +25,7 @@ export function createMarkdownExportPlugin(ports: MarkdownPluginPorts): ExportFo
     formats: ['markdown', 'markdown-bundle'],
     // Source saving is deliberately separate and never renders formulas or diagrams.
     inputMode: 'source',
+    meta: markdownExportMeta,
     async execute(context) {
       if (context.format === 'markdown') {
         return await context.deliverBytes(

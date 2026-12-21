@@ -1,6 +1,9 @@
 import type {DocumentRecord, ExportHtmlArtifact} from '@marklflow/engine/model';
 
 import {requirePreparedArtifact, type ExportFormatPlugin} from '../plugin';
+import {htmlExportMeta} from './descriptors';
+
+export {htmlExportMeta};
 
 /**
  * **HTML 网页格式插件（`editable-html` / `reading-html`）** ✓ ⇒⇒
@@ -18,6 +21,7 @@ export function createHtmlExportPlugin(ports: HtmlPluginPorts): ExportFormatPlug
     id: 'html',
     formats: ['editable-html', 'reading-html'],
     inputMode: 'prepared-html',
+    meta: htmlExportMeta,
     async execute(context) {
       const artifact = requirePreparedArtifact(context);
       const options =

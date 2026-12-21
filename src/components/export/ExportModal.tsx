@@ -17,6 +17,7 @@ import {
   classifyExportOutcome,
   createInitialExportSelection,
   effectiveImageScope,
+  exportFormatBlockReason,
   exportTargetDescription,
   exportTargetDescriptors,
   exportTargetFullTitle,
@@ -24,7 +25,6 @@ import {
   isDocxBlocked,
   isPreconsentedDocxMatch,
   isWholeImageTooLong,
-  nativePdfBlockReason,
   resolvePreconsentedDocxKey,
   selectExportImageScope,
   selectExportTargetCard,
@@ -327,12 +327,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, [doc.id, doc.markdown, selectedFormat, service]);
 
   useEffect(() => {
-    if (!isOpen || service.busy || selectedFormat !== 'docx') return;
+    if (!isOpen || service.busy || !service.supportsPreflight?.(selectedFormat, 'issues')) return;
     let cancelled = false;
     service
-      .previewDocxIssues(doc, {allowRemoteAssets: selection.allowRemoteAssets, resources})
-      .then((issues) => {
-        if (cancelled) return;
+      .preflight(selectedFormat, doc, {allowRemoteAssets: selection.allowRemoteAssets, resources})
+      .then(({issues}) => {
+        if (cancelled || !issues) return;
         diagnostic('export-dialog', 'docx-preview', issues.length);
         setDocxIssues(issues);
       })
@@ -427,9 +427,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       call.finished('blocked');
       return;
     }
-    const blockedPdfReason = nativePdfBlockReason(selectedFormat, resolved.choice);
-    if (blockedPdfReason) {
-      onNotice?.({message: blockedPdfReason, tone: 'error'});
+    const blockedFormatReason = exportFormatBlockReason(selectedFormat, resolved.choice);
+    if (blockedFormatReason) {
+      onNotice?.({message: blockedFormatReason, tone: 'error'});
       call.finished('blocked');
       return;
     }

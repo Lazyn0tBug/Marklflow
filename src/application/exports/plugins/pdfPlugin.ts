@@ -2,6 +2,9 @@ import type {ExportHtmlArtifact, PaperSize} from '@marklflow/engine/model';
 
 import type {ExportFile} from '../exportFile';
 import {requirePreparedArtifact, type ExportFormatPlugin, type PdfDeliveryReceipt} from '../plugin';
+import {pdfExportMeta} from './descriptors';
+
+export {pdfExportMeta};
 
 /**
  * **PDF 打印格式插件（`print-pdf`）** ✓ ⇒⇒
@@ -20,6 +23,7 @@ export function createPdfExportPlugin(ports: PdfPluginPorts): ExportFormatPlugin
     id: 'pdf',
     formats: ['print-pdf'],
     inputMode: 'prepared-html',
+    meta: pdfExportMeta,
     async execute(context) {
       const artifact = requirePreparedArtifact(context);
       const receipt = await ports.deliverPdf(

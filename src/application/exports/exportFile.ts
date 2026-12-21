@@ -1,6 +1,9 @@
 import filenamify from 'filenamify/browser';
 import {type ExportFormat, EXPORT_FORMAT_SPECS} from '@marklflow/engine/model';
 
+import {findDescriptorByTarget, type ExportPluginDescriptor} from './descriptor';
+import {BUILT_IN_EXPORT_DESCRIPTORS} from './plugins/descriptors';
+
 /**
  * **模型：导出目标与产物** ✓ ⇒⇒
  *
@@ -38,15 +41,15 @@ export interface ExportOptions {
  * **为什么** ✓ ⇒⇒ 产物要**自己说清**自己是哪种编码 ✓ ⇒⇒
  * ⇒⇒ 否则服务层只能"猜" ⇒⇒ 那张卡上的单选就白给了 ✓ ⇒⇒
  */
-export function resolveFormat(options: ExportOptions): ExportFormat {
-  if (options.target === 'html')
-    return options.includeSourcePayload ? 'editable-html' : 'reading-html';
-  if (options.target === 'markdown') return options.includeAssets ? 'markdown-bundle' : 'markdown';
-  if (options.target === 'image-whole')
-    return options.imageCodec === 'avif' ? 'image-avif' : 'image-png';
-  if (options.target === 'image-pages')
-    return options.imageCodec === 'avif' ? 'image-pages-avif' : 'image-pages-png';
-  return options.target === 'docx' ? 'docx' : 'print-pdf';
+export function resolveFormat(
+  options: ExportOptions,
+  descriptors: readonly ExportPluginDescriptor[] = BUILT_IN_EXPORT_DESCRIPTORS,
+): ExportFormat {
+  const descriptor = findDescriptorByTarget(descriptors, options.target);
+  if (!descriptor) {
+    throw new Error(`不支持的导出目标：${options.target}`);
+  }
+  return descriptor.resolveFormat(options);
 }
 export interface ExportFile {
   name: string;

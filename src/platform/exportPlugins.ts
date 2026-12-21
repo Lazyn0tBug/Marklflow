@@ -39,8 +39,6 @@ export function createPlatformExportService(
   const host: ExportKernelHost = {
     prepare: prepareExportContent,
     selectSave: delivery.selectSave,
-    countPages: countPagesFromCapture,
-    inspectDocx,
   };
   const registry = createExportRegistry([
     ...createBuiltInExportPlugins({
@@ -52,6 +50,7 @@ export function createPlatformExportService(
       generateDocx: exportDocumentToDocx,
       generateMarkdownBundle,
       generateImage: delivery.generateImage,
+      countPages: countPagesFromCapture,
     }),
     ...extraPlugins,
   ]);
