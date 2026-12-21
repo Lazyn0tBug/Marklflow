@@ -58,7 +58,7 @@ import type {PaperSize} from '@marklflow/engine/model';
 import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
 import {defaultThemeHost} from '@/src/platform/theme';
-import {resolveUiTheme} from '@/src/application/theme/registry';
+import {defaultThemeRegistry, resolveUiTheme} from '@/src/application/theme/registry';
 import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
 import {startupClock} from '@/src/platform/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
@@ -1152,12 +1152,10 @@ export default function App() {
       onPaperSizeChange={handlePaperSizeChange}
       imageQuality={currentDoc?.options.imageQuality ?? IMAGE_QUALITY_DEFAULT}
       onImageQualityChange={handleImageQualityChange}
-      isDark={isDark}
-      onThemeToggle={() => {
-        const nextTheme = {
-          mode: isDark ? ('light' as const) : ('dark' as const),
-          themeId: themePreference.themeId,
-        };
+      themePreference={themePreference}
+      resolvedColorScheme={resolvedTheme.colorScheme}
+      availableThemes={defaultThemeRegistry.list()}
+      onThemeChange={(nextTheme) => {
         workbench.dispatch({type: 'preference.theme', value: nextTheme});
         defaultPreferencesPort.writeTheme(nextTheme);
       }}

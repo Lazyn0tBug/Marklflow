@@ -42,6 +42,39 @@
     --mf-app-bg: #0a0a0a;
 
     /*
+     * 工作界面语义色首帧兜底（默认深色，§8G T2）：
+     * 运行时由 `src/platform/theme.ts` 按解析后的独立色系表覆盖到根元素；
+     * 仅作用于工作台界面，不触碰文档纸面（`src/styles/document.css`）。
+     */
+    --mf-canvas: #0a0a0a;
+    --mf-surface: #171717;
+    --mf-surface-subtle: #121212;
+    --mf-surface-elevated: #262626;
+    --mf-surface-hover: #262626;
+    --mf-surface-active: #404040;
+    --mf-preview-backdrop: #171717;
+    --mf-editor-bg: #0a0a0a;
+    --mf-editor-gutter: #171717;
+    --mf-editor-ink: #f5f5f5;
+    --mf-editor-muted: #737373;
+    --mf-editor-selection: oklch(0.386 0.063 188.416 / 0.6);
+    --mf-ink: #f5f5f5;
+    --mf-ink-secondary: #d4d4d4;
+    --mf-ink-muted: #a3a3a3;
+    --mf-ink-subtle: #737373;
+    --mf-edge: #262626;
+    --mf-edge-strong: #404040;
+    --mf-warning-ink: oklch(0.879 0.169 91.605);
+    --mf-warning-surface: oklch(0.279 0.077 45.635);
+    --mf-warning-edge: oklch(0.473 0.137 46.201);
+    --mf-danger-ink: oklch(0.808 0.114 19.571);
+    --mf-danger-surface: oklch(0.258 0.092 26.042);
+    --mf-danger-edge: oklch(0.444 0.177 26.899);
+    --mf-success-ink: oklch(0.845 0.143 164.978);
+    --mf-success-surface: oklch(0.262 0.051 172.552);
+    --mf-success-edge: oklch(0.432 0.095 166.913);
+
+    /*
      * 面板几何：**唯一的出处** ✓。
      *
      * 纯模块不读 DOM ✓ ⇒ ⇒ JS 把这两个 token 解析成 px 再注入它 ✓（原则 1.4 ✓）。
@@ -320,4 +353,38 @@
   --color-primary-surface: oklch(0.386 0.063 188.416);
   --color-primary-surface-deep: oklch(0.277 0.046 192.524);
   --color-primary-surface-edge: oklch(0.437 0.078 188.216);
+}
+
+/*
+ * 工作界面语义色类桥接（§8G T2）：
+ * 通过 `@theme inline` 直连根元素 `--mf-*` 变量，切换深/浅/多主题色系表时全量工具类（含透明度修饰符）即时响应。
+ */
+@theme inline {
+  --color-canvas: var(--mf-canvas);
+  --color-surface: var(--mf-surface);
+  --color-surface-subtle: var(--mf-surface-subtle);
+  --color-surface-elevated: var(--mf-surface-elevated);
+  --color-surface-hover: var(--mf-surface-hover);
+  --color-surface-active: var(--mf-surface-active);
+  --color-preview-backdrop: var(--mf-preview-backdrop);
+  --color-editor-bg: var(--mf-editor-bg);
+  --color-editor-gutter: var(--mf-editor-gutter);
+  --color-editor-ink: var(--mf-editor-ink);
+  --color-editor-muted: var(--mf-editor-muted);
+  --color-editor-selection: var(--mf-editor-selection);
+  --color-ink: var(--mf-ink);
+  --color-ink-secondary: var(--mf-ink-secondary);
+  --color-ink-muted: var(--mf-ink-muted);
+  --color-ink-subtle: var(--mf-ink-subtle);
+  --color-edge: var(--mf-edge);
+  --color-edge-strong: var(--mf-edge-strong);
+  --color-warning-ink: var(--mf-warning-ink);
+  --color-warning-surface: var(--mf-warning-surface);
+  --color-warning-edge: var(--mf-warning-edge);
+  --color-danger-ink: var(--mf-danger-ink);
+  --color-danger-surface: var(--mf-danger-surface);
+  --color-danger-edge: var(--mf-danger-edge);
+  --color-success-ink: var(--mf-success-ink);
+  --color-success-surface: var(--mf-success-surface);
+  --color-success-edge: var(--mf-success-edge);
 }

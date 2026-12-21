@@ -11,8 +11,6 @@ import {
   FileDown,
   BookOpen,
   Edit3,
-  Moon,
-  Sun,
   ShieldCheck,
   SlidersHorizontal,
   MessageSquare,
@@ -22,6 +20,12 @@ import {SYNC_STATUS_TEXTS} from '../../application/messages';
 import type {SyncStatus} from '../../application/workspace/documentFileContext';
 import type {SaveControlView} from '../../application/workspace/saveControl';
 import type {LayoutView} from '../../application/workbench/layout';
+import type {
+  ResolvedColorScheme,
+  ThemeMode,
+  ThemePreference,
+  UiThemeDefinition,
+} from '@/src/application/theme/types';
 import {Button} from '../controls/Button';
 import {
   qualityChanged,
@@ -31,6 +35,7 @@ import {
 } from '@marklflow/engine/model';
 
 import {SaveSplitButton} from './SaveSplitButton';
+import {ThemeMenuButton} from './ThemeMenuButton';
 import {FrameBar, FrameBrand} from './FrameBar';
 import type {ChromeLayout} from '../../application/workbench/windowChrome';
 
@@ -62,8 +67,10 @@ export interface TopBarProps {
   imageQuality: number;
   onImageQualityChange: (quality: number) => void;
 
-  isDark: boolean;
-  onThemeToggle: () => void;
+  themePreference: ThemePreference;
+  resolvedColorScheme: ResolvedColorScheme;
+  availableThemes: readonly UiThemeDefinition[];
+  onThemeChange: (next: ThemePreference) => void;
   isDirty: boolean;
   /**
    * **那个分裂按钮的形状** ✓ ⇒⇒ **界面不自己判** ✓（§8.6 ✓）。
@@ -120,8 +127,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onPaperSizeChange,
   imageQuality,
   onImageQualityChange,
-  isDark,
-  onThemeToggle,
+  themePreference,
+  resolvedColorScheme,
+  availableThemes,
+  onThemeChange,
   isDirty,
   saveView,
   onWriteBack,
@@ -307,6 +316,51 @@ export const TopBar: React.FC<TopBarProps> = ({
           <p className="text-xs text-neutral-400 mt-2">
             默认 1024px。仅影响工作台，不改变导出纸张。
           </p>
+          <label htmlFor="workbench-theme-mode" className="block text-sm mt-4 mb-2">
+            工作界面外观
+          </label>
+          <select
+            id="workbench-theme-mode"
+            value={themePreference.mode}
+            onChange={(event) =>
+              onThemeChange({
+                mode: event.target.value as ThemeMode,
+                themeId: themePreference.themeId,
+              })
+            }
+            className="w-full rounded border border-neutral-600 bg-neutral-950 p-2 text-sm"
+          >
+            <option value="dark">深色（默认）</option>
+            <option value="light">浅色</option>
+            <option value="system">跟随系统</option>
+          </select>
+          {availableThemes.length > 1 ? (
+            <>
+              <label htmlFor="workbench-theme-palette" className="block text-sm mt-3 mb-2">
+                工作界面色系
+              </label>
+              <select
+                id="workbench-theme-palette"
+                value={themePreference.themeId}
+                onChange={(event) =>
+                  onThemeChange({
+                    mode: themePreference.mode,
+                    themeId: event.target.value,
+                  })
+                }
+                className="w-full rounded border border-neutral-600 bg-neutral-950 p-2 text-sm"
+              >
+                {availableThemes.map((theme) => (
+                  <option key={theme.id} value={theme.id}>
+                    {theme.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null}
+          <p className="text-xs text-neutral-400 mt-2">
+            仅影响工作界面，不改变文档预览纸面与导出样式。
+          </p>
           <h3 className="mt-6 text-sm font-medium text-neutral-300">当前文档</h3>
           <label htmlFor="paper-size" className="block text-sm mt-2">
             纸张大小
@@ -397,13 +451,12 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* 主操作动作 (主题、保存、导出) —— **不缩断** ✓ ⇒⇒ 换行后仍右对齐 ✓（设计 §6 ✓）。 */}
       <div className="flex items-center gap-2 shrink-0">
-        <button
-          onClick={onThemeToggle}
-          className="mf-button p-1.5 rounded-lg border border-neutral-800 bg-neutral-950/70 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
-          title={isDark ? '切换浅色模式' : '切换深色模式'}
-        >
-          {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
-        </button>
+        <ThemeMenuButton
+          preference={themePreference}
+          resolvedColorScheme={resolvedColorScheme}
+          themes={availableThemes}
+          onChange={onThemeChange}
+        />
 
         {/* **分裂按钮** ✓ ⇒⇒ 主区 = 写回文件 ✓ ⇒⇒ 箭头 = 菜单 ✓（§8.2 ✓）。 */}
         <SaveSplitButton view={saveView} onWriteBack={onWriteBack} onSaveAs={onSaveAs} />
