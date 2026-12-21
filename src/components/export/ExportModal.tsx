@@ -3,14 +3,10 @@ import {
   resolveExportSession,
   type ResolvedExportSession,
 } from '@/src/platform/exportService';
-import {groupDocxIssues, type OutputIssue, type ResourceSet} from '@marklflow/engine';
+import type {ResourceSet} from '@marklflow/engine';
+import type {OutputIssue} from '@marklflow/engine/model';
 import type {ExportService} from '../../application/exports/exportService';
-import {
-  exportFile,
-  type ExportTarget,
-  type ImageCodec,
-  type ImageScope,
-} from '../../application/exports/exportFile';
+import {exportFile} from '../../application/exports/exportFile';
 import {
   canSubmitExport,
   clampExportSelectionForPageCount,
@@ -26,14 +22,14 @@ import {
   isPreconsentedDocxMatch,
   isWholeImageTooLong,
   resolvePreconsentedDocxKey,
-  selectExportImageScope,
   selectExportTargetCard,
   selectedExportFormat,
   targetCardForTarget,
   wholeImageLimitNote,
   type ExportDialogSelection,
-  type TargetCardId,
+  type ExportPluginDescriptor,
 } from '../../application/exports/exportDialog';
+import {BUILT_IN_EXPORT_DESCRIPTORS} from '../../application/exports/plugins/descriptors';
 
 import {documentTitle} from '@marklflow/engine/parse';
 import {DocumentRecord} from '@marklflow/engine/model';
@@ -42,30 +38,28 @@ import {reportAsync, reportFailure} from '@/src/platform/failures';
 import {openPageCall} from '@/src/platform/callSpan';
 /**
  * MarkFlow (墨流) 导出控制中心
- * 依据设计方案第 8 章与 4.5.4 节实现
+ * 依据设计方案第 8 章、§8F 与 4.5.4 节实现
  *
- * **模型：导出对话框薄壳** ✓ ⇒⇒
- * - 纯选择态、格式映射、目标文案、DOCX 指纹与结果归类下沉至 `application/exports/exportDialog.ts` ✓
+ * **模型：格式无关的导出对话框主壳** ✓ ⇒⇒
+ * - 纯选择态、格式映射、目标文案、降级指纹与结果归类下沉至 `application/exports/exportDialog.ts` 与格式描述符 ✓
+ * - 各格式族的图标、选项控件与兼容性审查面板经 `src/components/export/plugins/*` 扩展槽挂载 ✓
  * - 平台根解析与导出服务选择收口于 `platform/exportService.ts` ✓（UI 不直接依赖 web / tauri 具体导出服务 ✓）
- * - 本组件只承担对话框生命周期、控件渲染、焦点协调与用户确认交互 ✓
+ * - 本组件只承担对话框生命周期、通用控件渲染、焦点协调与用户确认交互，不认识任何具体格式名 ✓
  */
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {
-  X,
-  Download,
-  FileCode,
-  FileText,
-  FileType,
-  Globe,
-  Image,
-  type LucideIcon,
-} from 'lucide-react';
+import {X, Download} from 'lucide-react';
 import {Button} from '../controls/Button';
 import {Input} from '../controls/Input';
 import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
 import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
+import {
+  BUILT_IN_EXPORT_UI_PLUGINS,
+  findExportUiPlugin,
+  resolveExportUiIcon,
+  type ExportUiPlugin,
+} from './plugins/builtInUiPlugins';
 
 import {diagnostic, diagnosticTrace, resetDiagnosticTrace} from '@/src/platform/diagnostics';
 
@@ -81,98 +75,16 @@ interface ExportModalProps {
   onNotice?: (notice: ExportNotice) => void;
   messageRegionId?: string;
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
+  /** 可选自定义格式描述符清单（默认使用内置五大格式族 ✓）。 */
+  descriptors?: readonly ExportPluginDescriptor[];
+  /** 可选自定义格式 UI 插件清单（默认使用内置五大格式 UI 插件 ✓）。 */
+  uiPlugins?: readonly ExportUiPlugin[];
 }
 
 /** The outcome of one export, reported outside the dialog so a system window cannot hide it. */
 export interface ExportNotice {
   message: string;
   tone: 'success' | 'info' | 'warning' | 'error';
-}
-
-const TARGET_CARD_ICONS: Record<TargetCardId, LucideIcon> = {
-  html: Globe,
-  pdf: FileText,
-  docx: FileType,
-  markdown: FileCode,
-  image: Image,
-  'image-whole': Image,
-  'image-pages': Image,
-};
-
-/**
- * **PNG / AVIF 二选一** ✓ ⇒⇒ **radio**（不是 checkbox ✓）⇒⇒ 二选一与"带不带"是
- * 两类控件 ✓ ⇒⇒ 各自只管自己那个目标 ✓ ⇒⇒
- *
- * **排成一行** ✓ ⇒⇒ **只有一行** ✓ ⇒⇒
- * ⇒⇒ 两种格式的取舍写在**上面的说明里** ✓ ⇒⇒ 不在这里占第二行 ✓ ⇒⇒
- */
-function ImageCodecChoice(props: {
-  codec: ImageCodec;
-  name: string;
-  /** **这个单选组属于哪个目标** ✓ ⇒⇒ 无障碍名要**带上它** ✓ ⇒⇒ */
-  groupLabel: string;
-  disabled?: boolean;
-  onChange: (value: ImageCodec) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={props.groupLabel} className="flex items-center gap-3">
-      <span className="text-[0.6875rem] text-neutral-500 shrink-0">图片格式</span>
-      {(['png', 'avif'] as const).map((value) => (
-        <label key={value} className="flex items-center gap-1.5 text-xs text-neutral-400">
-          <input
-            type="radio"
-            name={props.name}
-            value={value}
-            checked={props.codec === value}
-            disabled={props.disabled}
-            onChange={() => props.onChange(value)}
-          />
-          <span>{value === 'png' ? 'PNG（无损）' : 'AVIF（更小、更慢）'}</span>
-        </label>
-      ))}
-    </div>
-  );
-}
-
-/**
- * **导出图的范围** ✓（2026-12-17 合并 ✓）：整篇一张 / 每页一张是**同一产物族的变体** ⇒⇒
- * 与图片格式（PNG / AVIF ✓）同级的**第二级选项** ⇒⇒ 不再是轨上两张卡 ✓。
- */
-function ImageScopeChoice(props: {
-  scope: ImageScope;
-  wholeDisabled: boolean;
-  /** **整篇一张选不了的理由** ✓ ⇒⇒ 上层算好的那一句（含本文页数 ✓）。 */
-  wholeReason?: string | undefined;
-  disabled?: boolean;
-  onChange: (value: ImageScope) => void;
-}) {
-  const options: readonly {value: ImageScope; label: string}[] = [
-    {value: 'whole', label: '整篇一张'},
-    {value: 'pages', label: '每页一张（ZIP）'},
-  ];
-  return (
-    <div className="space-y-1">
-      <div role="radiogroup" aria-label="导出图 的范围" className="flex items-center gap-3">
-        <span className="text-[0.6875rem] text-neutral-500 shrink-0">范围</span>
-        {options.map((option) => (
-          <label key={option.value} className="flex items-center gap-1.5 text-xs text-neutral-400">
-            <input
-              type="radio"
-              name="export-image-scope"
-              value={option.value}
-              checked={props.scope === option.value}
-              disabled={props.disabled || (option.value === 'whole' && props.wholeDisabled)}
-              onChange={() => props.onChange(option.value)}
-            />
-            <span>{option.label}</span>
-          </label>
-        ))}
-      </div>
-      {props.wholeDisabled && props.wholeReason ? (
-        <p className="text-[0.625rem] text-amber-300/90">{props.wholeReason}</p>
-      ) : null}
-    </div>
-  );
 }
 
 export const ExportModal: React.FC<ExportModalProps> = ({
@@ -184,6 +96,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onNotice,
   messageRegionId,
   returnFocusRef,
+  descriptors = BUILT_IN_EXPORT_DESCRIPTORS,
+  uiPlugins = BUILT_IN_EXPORT_UI_PLUGINS,
 }) => {
   const closeRef = useRef(onClose);
   const reviewDismissed = useRef(false),
@@ -206,7 +120,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     onClose();
   };
 
-  const [selection, setSelection] = useState<ExportDialogSelection>(createInitialExportSelection);
+  const [selection, setSelection] = useState<ExportDialogSelection>(() => {
+    const initial = createInitialExportSelection();
+    const firstTarget = descriptors[0]?.targets[0];
+    return firstTarget ? {...initial, target: firstTarget} : initial;
+  });
   const [pageCount, setPageCount] = useState<number | undefined>(undefined);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [fileName, setFileName] = useState<string>(
@@ -222,9 +140,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const wholeTooLong = isWholeImageTooLong(pageCount);
   const wholeLimitNote = wholeImageLimitNote(pageCount);
-  const card = targetCardForTarget(selection.target);
+  const card = targetCardForTarget(selection.target, descriptors);
   const scope = effectiveImageScope(selection.imageScope, pageCount);
-  const selectedFormat = selectedExportFormat(selection);
+  const selectedFormat = selectedExportFormat(selection, descriptors);
+  const activeUiPlugin = findExportUiPlugin(card, uiPlugins);
+  const OptionsPanel = activeUiPlugin?.OptionsPanel;
+  const ReviewPanel = activeUiPlugin?.ReviewPanel;
 
   useEffect(() => {
     if (wholeTooLong && selection.imageScope === 'whole') {
@@ -234,74 +155,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const targetChoices = useMemo<readonly ExportTargetChoice[]>(
     () =>
-      exportTargetDescriptors(doc.theme.paperSize).map((descriptor) => ({
+      exportTargetDescriptors(doc.theme.paperSize, descriptors).map((descriptor) => ({
         ...descriptor,
-        icon: TARGET_CARD_ICONS[descriptor.id],
+        icon: resolveExportUiIcon(descriptor.id, uiPlugins),
       })),
-    [doc.theme.paperSize],
+    [doc.theme.paperSize, descriptors, uiPlugins],
   );
-  const selectedFull = exportTargetFullTitle(card, scope, doc.theme.paperSize);
-  const description = exportTargetDescription(selection.target, doc.theme.paperSize);
-  const product = exportTargetProduct(selection.target, doc.theme.paperSize);
-
-  const imageOptions = (
-    <div className="space-y-2">
-      <ImageScopeChoice
-        scope={scope}
-        wholeDisabled={wholeTooLong}
-        wholeReason={wholeLimitNote}
-        disabled={isExporting}
-        onChange={(value) => {
-          setSelection((prev) => selectExportImageScope(prev, value));
-        }}
-      />
-      <ImageCodecChoice
-        codec={selection.imageCodec}
-        name="export-image-codec"
-        groupLabel="导出图 的图片格式"
-        disabled={isExporting}
-        onChange={(imageCodec) => {
-          setSelection((prev) => ({...prev, imageCodec}));
-        }}
-      />
-    </div>
-  );
-  const targetOptions: Record<ExportTarget, React.ReactNode> = {
-    html: (
-      <label className="flex items-center gap-2 text-xs text-neutral-400">
-        <input
-          type="checkbox"
-          disabled={isExporting}
-          checked={selection.includeSourcePayload}
-          onChange={(event) => {
-            const includeSourcePayload = event.target.checked;
-            setSelection((prev) => ({...prev, includeSourcePayload}));
-          }}
-        />
-        <span>带源载荷（可再编辑、可恢复 Markdown）</span>
-      </label>
-    ),
-    pdf: null,
-    docx: null,
-    markdown: (
-      <label className="flex items-center gap-2 text-xs text-neutral-400">
-        <input
-          type="checkbox"
-          disabled={isExporting}
-          checked={selection.includeAssets}
-          onChange={(event) => {
-            const includeAssets = event.target.checked;
-            setSelection((prev) => ({...prev, includeAssets}));
-          }}
-        />
-        <span>连图片与资源一起打包（.zip）</span>
-      </label>
-    ),
-    'image-whole': imageOptions,
-    'image-pages': imageOptions,
-  };
-
-  const docxGroups = useMemo(() => groupDocxIssues(docxIssues), [docxIssues]);
+  const selectedFull = exportTargetFullTitle(card, scope, doc.theme.paperSize, descriptors);
+  const description = exportTargetDescription(selection.target, doc.theme.paperSize, descriptors);
+  const product = exportTargetProduct(selection.target, doc.theme.paperSize, descriptors);
   const docxBlocked = isDocxBlocked(docxIssues);
 
   useEffect(() => {
@@ -392,8 +254,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }, []);
 
   useEffect(() => {
-    if (reviewing) window.document.getElementById('export-docx-consent')?.focus();
-  }, [reviewing]);
+    const consentInputId = activeUiPlugin?.reviewConsentInputId;
+    if (reviewing && consentInputId) window.document.getElementById(consentInputId)?.focus();
+  }, [reviewing, activeUiPlugin]);
 
   if (!isOpen) return null;
 
@@ -404,11 +267,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
     const call = openPageCall('page_export', {exportFormat: selectedFormat});
     call.started();
-    const preconsented = resolvePreconsentedDocxKey({
-      format: selectedFormat,
-      allowSourceFallback,
-      issues: docxIssues,
-    });
+    const preconsented = resolvePreconsentedDocxKey(
+      {
+        format: selectedFormat,
+        allowSourceFallback,
+        issues: docxIssues,
+      },
+      descriptors,
+    );
     const resolved = await sessionPromise.current.catch((error) => {
       onNotice?.({message: '导出准备失败：无法确定导出方式', tone: 'error'});
       void reportFailure({
@@ -427,7 +293,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       call.finished('blocked');
       return;
     }
-    const blockedFormatReason = exportFormatBlockReason(selectedFormat, resolved.choice);
+    const blockedFormatReason = exportFormatBlockReason(
+      selectedFormat,
+      resolved.choice,
+      descriptors,
+    );
     if (blockedFormatReason) {
       onNotice?.({message: blockedFormatReason, tone: 'error'});
       call.finished('blocked');
@@ -574,7 +444,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             }))}
             value={card}
             onChange={(next) => {
-              setSelection((prev) => selectExportTargetCard(prev, next, pageCount));
+              setSelection((prev) =>
+                selectExportTargetCard(prev, next, pageCount, undefined, descriptors),
+              );
             }}
           />
           <Card
@@ -594,56 +466,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <span className="text-neutral-500">产物：</span>
                 {product}
               </p>
-              {targetOptions[selection.target] ? targetOptions[selection.target] : null}
-              {selectedFormat === 'docx' && docxIssues.length > 0 && (
-                <section
-                  className="text-xs text-amber-200 space-y-3"
-                  aria-label="DOCX 兼容性提示"
-                  aria-live="polite"
-                >
-                  <ul className="space-y-1">
-                    {docxGroups.map((group, index) => (
-                      <li key={index}>
-                        {group.adaptation === 'unsupported' ? '不支持：' : ''}
-                        {group.summary}
-                      </li>
-                    ))}
-                  </ul>
-                  {docxBlocked && (
-                    <p role="alert">
-                      存在不支持的内容，请修改后再导出；勾选降级确认不会绕过此限制。
-                    </p>
-                  )}
-                  <details>
-                    <summary className="cursor-pointer underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-ink">
-                      查看兼容性详情（{docxIssues.length}项）
-                    </summary>
-                    <ul className="mt-3 space-y-1 wrap-anywhere">
-                      {docxIssues.map((issue, index) => (
-                        <li key={index}>
-                          {issue.nodeId}：{issue.message}
-                          {issue.detail && (
-                            <span className="ml-1 opacity-70">（{issue.detail}）</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                  {!docxBlocked && (
-                    <label className="flex items-start gap-2">
-                      <input
-                        id="export-docx-consent"
-                        type="checkbox"
-                        className="mt-0.5 shrink-0"
-                        checked={allowSourceFallback}
-                        disabled={isExporting && !reviewing}
-                        onChange={(event) => setAllowSourceFallback(event.target.checked)}
-                      />
-                      接受图片静态化及语义重排
-                    </label>
-                  )}
-                </section>
-              )}
+              {OptionsPanel ? (
+                <OptionsPanel
+                  selection={selection}
+                  isExporting={isExporting}
+                  scope={scope}
+                  wholeTooLong={wholeTooLong}
+                  wholeLimitNote={wholeLimitNote}
+                  onUpdateSelection={setSelection}
+                />
+              ) : null}
+              {ReviewPanel && docxIssues.length > 0 ? (
+                <ReviewPanel
+                  format={selectedFormat}
+                  issues={docxIssues}
+                  blocked={docxBlocked}
+                  allowSourceFallback={allowSourceFallback}
+                  isExporting={isExporting}
+                  reviewing={reviewing}
+                  onAllowSourceFallbackChange={setAllowSourceFallback}
+                />
+              ) : null}
             </CardContent>
           </Card>
         </div>
@@ -677,13 +520,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             size="lg"
             onClick={handleExport}
             disabled={
-              !canSubmitExport({
-                reviewing,
-                isExporting,
-                format: selectedFormat,
-                docxIssues,
-                allowSourceFallback,
-              })
+              !canSubmitExport(
+                {
+                  reviewing,
+                  isExporting,
+                  format: selectedFormat,
+                  docxIssues,
+                  allowSourceFallback,
+                },
+                descriptors,
+              )
             }
           >
             <Download className="w-4 h-4" />

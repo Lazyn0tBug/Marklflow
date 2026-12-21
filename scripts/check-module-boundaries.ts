@@ -4,6 +4,7 @@ import {resolve, relative, dirname} from 'pathe';
 import {builtinModules} from 'node:module';
 import {parseSpec, specOf, type SpecCursor} from './lib/specs';
 import {walkFiles, portable, ranDirectly} from './lib/paths';
+import {EXPORT_FORMATS} from '../engine/src/model/exportFormats';
 
 /**
  * **目录判定一律走段链** ✓（[specs](./lib/specs.ts) ✓，2026-12-16 裁定 ✓）：根是段数组、比对用
@@ -38,6 +39,14 @@ const PLATFORM_TAURI_ROOT = ['src', 'platform', 'tauri'] as const;
 const COMPONENTS_ROOT = ['src', 'components'] as const;
 const PRESENTATION_ROOT = ['src', 'presentation'] as const;
 const ENGINE_RENDER_ENTRIES = new Set(['renderDocument', 'paginateDocument', 'assertArtifact']);
+/** **格式无关的导出内核与弹窗主壳** ✓（§8F E1–E4 ✓）：禁止回流具体格式名字面量与 `switch` 分发 ✓。 */
+const EXPORT_PLUGIN_AGNOSTIC_FILES = new Set([
+  'src/application/exports/exportservice.ts',
+  'src/application/exports/exportdialog.ts',
+  'src/components/export/exportmodal.tsx',
+]);
+const EXPORT_FORMAT_LITERALS = new Set<string>(EXPORT_FORMATS);
+const EXPORT_MODAL_FORBIDDEN_ENGINE_HELPERS = new Set(['groupDocxIssues']);
 const CONTRACT_ROOT = ['docs', 'contracts'] as const;
 const taskRoot = ['src', 'application', 'tasks'] as const;
 const exportRoot = ['src', 'application', 'exports'] as const;
@@ -463,6 +472,33 @@ export function checkModuleSource(file: string, source: string, root = process.c
               );
           }
         }
+        // **ExportModal 主壳不直引格式专有引擎辅助函数** ✓（§8F E4 ✓）：应下沉至 `src/components/export/plugins/*` ✓。
+        if (
+          node.type === 'ImportDeclaration' &&
+          path === 'src/components/export/exportmodal.tsx' &&
+          name === '@marklflow/engine' &&
+          'specifiers' in node &&
+          Array.isArray(node.specifiers)
+        ) {
+          for (const spec of node.specifiers) {
+            if (
+              spec &&
+              typeof spec === 'object' &&
+              'type' in spec &&
+              spec.type === 'ImportSpecifier' &&
+              'imported' in spec &&
+              spec.imported &&
+              typeof spec.imported === 'object' &&
+              'name' in spec.imported &&
+              typeof spec.imported.name === 'string' &&
+              EXPORT_MODAL_FORBIDDEN_ENGINE_HELPERS.has(spec.imported.name)
+            )
+              failures.push(
+                'ExportModal host shell cannot import format-specific engine helpers (move them into src/components/export/plugins/*): ' +
+                  spec.imported.name,
+              );
+          }
+        }
       }
       if (node.type === 'TSImportType' && 'argument' in node) {
         const name = literal(node.argument);
@@ -570,6 +606,23 @@ export function checkModuleSource(file: string, source: string, root = process.c
         node.value === 'log_event'
       )
         failures.push('report through the message port, not log_event');
+      // **导出内核 / 对话框模型 / 弹窗主壳必须保持格式无关** ✓（§8F E4 防回流门禁 ✓）。
+      if (EXPORT_PLUGIN_AGNOSTIC_FILES.has(path)) {
+        if (node.type === 'SwitchStatement')
+          failures.push(
+            'export kernel/dialog/modal cannot use switch dispatch (register format plugins instead)',
+          );
+        if (
+          node.type === 'StringLiteral' &&
+          'value' in node &&
+          typeof node.value === 'string' &&
+          EXPORT_FORMAT_LITERALS.has(node.value)
+        )
+          failures.push(
+            'export kernel/dialog/modal cannot hardcode format literal (move format-specific logic into export plugins): ' +
+              node.value,
+          );
+      }
     }
     for (const [key, value] of Object.entries(node))
       if (!['loc', 'extra', 'comments', 'tokens'].includes(key)) visit(value, node, key);

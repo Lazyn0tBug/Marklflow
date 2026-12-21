@@ -101,3 +101,36 @@ it('restricts file-type to its exact asset byte boundary entry', () => {
     checkModuleSource('engine/src/export/documentAssets.ts', 'import probe from "file-type/core"'),
   ).not.toEqual([]);
 });
+
+it('forbids format literals, switch dispatch, and format-specific helpers from regressing into export kernel, dialog model, and ExportModal', () => {
+  for (const file of [
+    'src/application/exports/exportService.ts',
+    'src/application/exports/exportDialog.ts',
+    'src/components/export/ExportModal.tsx',
+  ]) {
+    expect(checkModuleSource(file, 'const x = "docx";')).not.toEqual([]);
+    expect(checkModuleSource(file, 'const x = "print-pdf";')).not.toEqual([]);
+    expect(
+      checkModuleSource(file, 'function f(a: string) { switch (a) { default: return 1; } }'),
+    ).not.toEqual([]);
+  }
+  expect(
+    checkModuleSource(
+      'src/components/export/ExportModal.tsx',
+      'import {groupDocxIssues} from "@marklflow/engine"; export const x = groupDocxIssues;',
+    ),
+  ).not.toEqual([]);
+  // Format plugins themselves ARE allowed to reference their own format literals and helpers.
+  expect(
+    checkModuleSource(
+      'src/application/exports/plugins/docxPlugin.ts',
+      'export const format = "docx";',
+    ),
+  ).toEqual([]);
+  expect(
+    checkModuleSource(
+      'src/components/export/plugins/docxUiPlugin.tsx',
+      'import {groupDocxIssues} from "@marklflow/engine"; export const x = groupDocxIssues;',
+    ),
+  ).toEqual([]);
+});
