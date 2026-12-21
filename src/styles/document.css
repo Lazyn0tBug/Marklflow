@@ -5,14 +5,14 @@
 }
 .mf-document-shell {
   box-sizing: border-box;
-  background: #fff;
-  color: #1f2937;
+  background: transparent;
+  color: inherit;
   min-width: 0;
 }
 .mf-doc {
   box-sizing: border-box;
-  color: var(--mf-ink, #1f2937);
-  background: var(--mf-paper, #fff);
+  color: var(--mf-doc-ink, var(--mf-ink, #1f2937));
+  background: var(--mf-paper, #ffffff);
   font-family: var(--mf-font, system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif);
   font-size: var(--mf-size, 15px);
   line-height: var(--mf-leading, 1.75);
@@ -71,8 +71,8 @@
 .mf-doc blockquote {
   border-inline-start: 2px solid var(--mf-primary, #0d9488);
   padding: 0.5em 1em;
-  background: #f0f7f5;
-  color: #37594f;
+  background: var(--mf-doc-quote-bg, #f0f7f5);
+  color: var(--mf-doc-quote-ink, #37594f);
 }
 .mf-doc a {
   color: var(--mf-primary, #0d9488);
@@ -85,12 +85,12 @@
 }
 .mf-doc th,
 .mf-doc td {
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--mf-doc-border, #d1d5db);
   padding: 0.5em 0.65em;
 }
 .mf-doc th {
   font-weight: 650;
-  background: #f3f4f6;
+  background: var(--mf-doc-table-head, #f3f4f6);
 }
 .mf-doc [align='left'] {
   text-align: left;
@@ -107,7 +107,7 @@
 }
 .mf-doc code {
   font-size: 0.9em;
-  background: #f3f4f6;
+  background: var(--mf-doc-inline-code-bg, #f3f4f6);
   padding: 0.12em 0.3em;
   border-radius: 3px;
 }
@@ -115,8 +115,8 @@
   max-width: 100%;
   overflow: auto;
   padding: 1em;
-  background: #f1f5f9;
-  color: #1e293b;
+  background: var(--mf-doc-code-bg, #f1f5f9);
+  color: var(--mf-doc-code-ink, #1e293b);
   line-height: 1.6;
   tab-size: 2;
   white-space: pre;
@@ -136,7 +136,7 @@
 }
 .mf-doc figcaption {
   font-size: 0.85em;
-  color: #5f6874;
+  color: var(--mf-doc-muted, #5f6874);
 }
 .mf-doc math {
   font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', serif;
@@ -174,20 +174,20 @@
 }
 .mf-doc .mf-diagnostic {
   padding: 0.7em;
-  border: 1px solid #b45309;
-  background: #fffbeb;
-  color: #78350f;
+  border: 1px solid var(--mf-doc-diag-border, #b45309);
+  background: var(--mf-doc-diag-bg, #fffbeb);
+  color: var(--mf-doc-diag-ink, #78350f);
   white-space: pre-wrap;
 }
 .mf-doc hr {
   border: 0;
-  border-top: 1px solid #d1d5db;
+  border-top: 1px solid var(--mf-doc-border, #d1d5db);
   margin: 1.5em 0;
 }
 .mf-doc .mf-page-break {
   break-after: page;
   page-break-after: always;
-  border-top: 1px dashed #94a3b8;
+  border-top: 1px dashed var(--mf-doc-page-break, #94a3b8);
 }
 .mf-doc details {
   margin: 1em 0;

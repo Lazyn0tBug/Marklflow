@@ -1,6 +1,7 @@
 import type {ExportHtmlArtifact} from '../model/exportHtml';
 import {loadPagedAdapter} from './pagedJsAdapter';
 import {variableStyleAttribute} from './documentPresentation';
+import {documentColor} from '../policy/htmlRules';
 import {pageCss} from './pagePresentation';
 import {waitForLayout, type LayoutReadiness} from '../export/documentPrint';
 import type {DomScheduling} from './domScheduling';
@@ -83,9 +84,22 @@ export function paginatePreparedContent(
       throwIfAborted(stepSignal);
       const paged = await loadPagedAdapter(undefined, resources);
       throwIfAborted(stepSignal);
+      const safeColor = (value: string | undefined, fallback: string) => {
+        if (!value) return fallback;
+        try {
+          return documentColor(value);
+        } catch {
+          return fallback;
+        }
+      };
+      const sheetPaper = safeColor(input.presentation.variables['--mf-paper'], '#ffffff');
+      const sheetInk = safeColor(
+        input.presentation.variables['--mf-doc-ink'] ?? input.presentation.variables['--mf-ink'],
+        '#1f2937',
+      );
       nativeStyle.textContent =
         input.presentation.css +
-        '\n.mf-pagination .mf-doc pre{white-space:pre-wrap;overflow:visible;overflow-wrap:anywhere}.mf-pagination .mf-doc .mf-table-scroll,.mf-pagination .mf-doc .mf-math,.mf-pagination .mf-doc .mf-diagram{overflow:visible}.mf-pagination .mf-doc{--mf-paper:#fff;--mf-ink:#1f2937}';
+        `\n.mf-pagination .mf-doc pre{white-space:pre-wrap;overflow:visible;overflow-wrap:anywhere}.mf-pagination .mf-doc .mf-table-scroll,.mf-pagination .mf-doc .mf-math,.mf-pagination .mf-doc .mf-diagram{overflow:visible}.mf-pagination .pagedjs_sheet{background:${sheetPaper};color:${sheetInk}}`;
       const style = nativeStyle;
       paged.beforeParsed(() => {
         document.head.append(style);

@@ -3,6 +3,7 @@ import {DEFAULT_THEME, type ThemeSpec} from '../model/document';
 import {themeSchema} from '../model/themeSchema';
 import {documentColor, escapeHtml} from '../policy/htmlRules';
 import {PAPER_SIZES} from '../model/paperSizes';
+import {paperPaletteToCssVars, resolveDocumentPaperPalette} from './documentPalettes';
 export const DOCUMENT_CSS = css;
 export function documentStyle(theme: ThemeSpec = DEFAULT_THEME): Record<string, string> {
   const t = themeSchema.parse(theme);
@@ -11,19 +12,13 @@ export function documentStyle(theme: ThemeSpec = DEFAULT_THEME): Record<string, 
     serif: '"Noto Serif CJK SC","Songti SC",SimSun,serif',
     mono: 'Consolas,"Cascadia Code",monospace',
   };
-  const paper =
-    t.paperTheme === 'warm-paper'
-      ? '#fffdf5'
-      : t.paperTheme === 'dark-slate'
-        ? '#17212c'
-        : '#ffffff';
+  const palette = resolveDocumentPaperPalette(t.paperTheme);
   return {
     '--mf-primary': documentColor(t.primaryColor),
     '--mf-size': t.fontSize + 'px',
     '--mf-leading': String(t.lineHeight),
     '--mf-font': fonts[t.fontFamily],
-    '--mf-paper': paper,
-    '--mf-ink': t.paperTheme === 'dark-slate' ? '#f3f4f6' : '#1f2937',
+    ...paperPaletteToCssVars(palette.tokens),
     '--mf-paper-min-height': PAPER_SIZES[t.paperSize].heightMm + 'mm',
   };
 }

@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {documentColor} from '../policy/htmlRules';
+import {LIGHT_PAPER_THEME_IDS} from './paperThemes';
 import {PAPER_SIZE_NAMES} from './paperSizes';
 export const themeSchema = z.object({
   fontFamily: z.enum(['sans', 'serif', 'mono']),
@@ -13,7 +14,7 @@ export const themeSchema = z.object({
       return false;
     }
   }),
-  paperTheme: z.enum(['clean-white', 'warm-paper', 'dark-slate']),
+  paperTheme: z.enum([...LIGHT_PAPER_THEME_IDS, 'dark-slate']),
   paperSize: z.enum(PAPER_SIZE_NAMES),
   margins: z.object({
     top: z.number().min(0).max(60),

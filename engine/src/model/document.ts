@@ -4,6 +4,7 @@
  */
 import {DOCUMENT_TITLE_MAX, IMAGE_QUALITY_DEFAULT} from './documentSchema';
 import type {PaperSize} from './paperSizes';
+import type {StoredPaperThemeId} from './paperThemes';
 
 export interface DocumentMeta {
   title: string;
@@ -18,7 +19,7 @@ export interface ThemeSpec {
   fontSize: number; // 14 ~ 18px
   lineHeight: number; // 1.5 ~ 2.0
   primaryColor: string;
-  paperTheme: 'clean-white' | 'warm-paper' | 'dark-slate';
+  paperTheme: StoredPaperThemeId;
   paperSize: PaperSize;
   margins: {
     top: number; // mm

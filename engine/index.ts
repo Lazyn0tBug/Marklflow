@@ -29,6 +29,15 @@ export {
 export {renderDocument, assertArtifact, uniqueSvgIds} from './src/render/documentRenderer';
 export {paginateDocument, type PaginatedDocument} from './src/render/documentPaginator';
 export {documentStyle, DOCUMENT_CSS} from './src/render/documentPresentation';
+export {
+  DOCUMENT_PAPER_CSS_VARS,
+  DOCUMENT_PAPER_LIST,
+  DOCUMENT_PAPER_PALETTES,
+  paperPaletteToCssVars,
+  resolveDocumentPaperPalette,
+  type DocumentPaperPalette,
+  type DocumentPaperTokens,
+} from './src/render/documentPalettes';
 export {pageCss} from './src/render/pagePresentation';
 export {escapeHtml, sanitizeDocumentHtml, documentColor} from './src/render/htmlPolicy';
 export {parseMarkdownDocument, parseMarkdownToHtml} from './src/render/markdownHtml';
