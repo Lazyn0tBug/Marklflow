@@ -161,7 +161,7 @@ export function ResizablePanes({
             '%'
           }
           title="拖动或方向键调整；Home、Enter 或双击恢复均分"
-          className="w-2 shrink-0 cursor-col-resize bg-neutral-950 hover:bg-primary-surface-deep focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-ink flex justify-center"
+          className="w-2 shrink-0 cursor-col-resize bg-canvas hover:bg-primary-surface-deep focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-ink flex justify-center"
           style={{touchAction: 'none'}}
           onPointerDown={(event) => {
             if (event.button !== 0 || drag.current) return;
@@ -219,7 +219,7 @@ export function ResizablePanes({
             }
           }}
         >
-          <span className="w-px bg-neutral-700 pointer-events-none" />
+          <span className="w-px bg-edge-strong pointer-events-none" />
         </div>
       )}
       {preview && (

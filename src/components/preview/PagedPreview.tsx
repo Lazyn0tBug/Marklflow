@@ -204,7 +204,7 @@ export function PagedPreview({
        * ⇒⇒ 滚动区可聚焦本来就是可访问性该有的 ⇒⇒ 键盘也进得来 ⇒⇒⇒④
        */
       tabIndex={0}
-      className="mf-pagination mf-view flex-1 h-full overflow-auto bg-neutral-800 select-text"
+      className="mf-pagination mf-view flex-1 h-full overflow-auto bg-preview-backdrop select-text"
       /** **锚定写明为开** ✓ ⇒⇒ 与流式预览同一条理由 ⇒⇒⇒④ */
       style={{overflowAnchor: 'auto'}}
       aria-busy={view.state === 'pending'}

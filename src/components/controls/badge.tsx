@@ -17,9 +17,9 @@ const badgeVariants = cva(
     variants: {
       variant: {
         // **强调** ✓ ⇒⇒ 青绿那个家族 ✓ ⇒⇒⇒④
-        primary: 'bg-primary-surface/70 text-primary-ink-hover',
+        primary: 'bg-primary-surface/70 text-primary-ink-highlight',
         // **中性** ✓ ⇒⇒ 工具条与状态栏那种不抢戏的 ✓ ⇒⇒⇒④
-        neutral: 'bg-neutral-800 text-neutral-300',
+        neutral: 'bg-surface-elevated text-ink-secondary',
       },
     },
     defaultVariants: {

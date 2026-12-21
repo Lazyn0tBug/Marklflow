@@ -86,7 +86,7 @@ export function ReadingPreview({
         placement.wake();
         onScroll?.();
       }}
-      className="mf-view flex-1 h-full overflow-auto bg-neutral-200 dark:bg-neutral-900 select-text"
+      className="mf-view flex-1 h-full overflow-auto bg-preview-backdrop select-text"
       /**
        * **锚定写明为开** ✓ ⇒⇒ 与总体设计 §4.3.9 一致 ⇒⇒⇒④
        *
@@ -100,7 +100,7 @@ export function ReadingPreview({
       aria-busy={busy}
     >
       {busy && (
-        <p role="status" className="no-print text-xs text-neutral-500">
+        <p role="status" className="no-print text-xs text-ink-subtle">
           预览更新中
         </p>
       )}

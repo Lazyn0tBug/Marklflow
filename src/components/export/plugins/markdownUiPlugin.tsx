@@ -8,7 +8,7 @@ const MarkdownOptionsPanel: React.FC<ExportUiOptionsProps> = ({
   isExporting,
   onUpdateSelection,
 }) => (
-  <label className="flex items-center gap-2 text-xs text-neutral-400">
+  <label className="flex items-center gap-2 text-xs text-ink-muted">
     <input
       type="checkbox"
       disabled={isExporting}

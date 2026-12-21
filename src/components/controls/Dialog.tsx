@@ -115,7 +115,7 @@ export function DialogShell(props: DialogShellProps): React.ReactElement {
         aria-describedby={props.descriptionId}
         aria-owns={coordinatedRegionId}
         className={cn(
-          'rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-100 shadow-2xl',
+          'rounded-xl border border-edge-strong bg-surface text-ink shadow-2xl',
           props.className,
         )}
       >

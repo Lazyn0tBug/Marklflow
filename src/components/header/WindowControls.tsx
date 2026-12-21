@@ -56,7 +56,7 @@ export function WindowControls({
         className={
           style === 'app'
             ? 'mf-button h-13 w-11 flex items-center justify-center text-primary-ink hover:bg-primary-surface hover:text-primary-ink-highlight transition-colors'
-            : 'mf-button h-13 w-11 flex items-center justify-center text-neutral-400 hover:text-neutral-100 hover:bg-neutral-800 transition-colors'
+            : 'mf-button h-13 w-11 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors'
         }
         title="最小化"
         aria-label="最小化"
@@ -68,7 +68,7 @@ export function WindowControls({
         className={
           style === 'app'
             ? 'mf-button h-13 w-11 flex items-center justify-center text-primary-ink hover:bg-primary-surface hover:text-primary-ink-highlight transition-colors'
-            : 'mf-button h-13 w-11 flex items-center justify-center text-neutral-400 hover:text-neutral-100 hover:bg-neutral-800 transition-colors'
+            : 'mf-button h-13 w-11 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors'
         }
         title={maximized ? '还原' : '最大化'}
         aria-label={maximized ? '还原' : '最大化'}
@@ -80,7 +80,7 @@ export function WindowControls({
         className={
           style === 'app'
             ? 'mf-button h-13 w-11 flex items-center justify-center text-primary-ink hover:bg-primary-surface-deep hover:text-primary-ink-highlight transition-colors'
-            : 'mf-button h-13 w-11 flex items-center justify-center text-neutral-400 hover:bg-red-600 hover:text-white transition-colors'
+            : 'mf-button h-13 w-11 flex items-center justify-center text-ink-muted hover:bg-red-600 hover:text-white transition-colors'
         }
         title="关闭"
         aria-label="关闭"

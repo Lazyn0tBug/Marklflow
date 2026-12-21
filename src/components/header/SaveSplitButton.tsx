@@ -65,7 +65,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
         onClick={onWriteBack}
         disabled={!view.writeBackEnabled}
         title={writeBackHint(view)}
-        className="mf-button flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg border border-r-0 border-neutral-700/80 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-900 disabled:text-neutral-600"
+        className="mf-button flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg border border-r-0 border-edge-strong bg-surface-elevated hover:bg-surface-active text-ink-secondary hover:text-ink text-xs font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-subtle"
       >
         <Save className="w-3.5 h-3.5" />
         <span>{SAVE_CONTROL_TEXTS.writeBack}</span>
@@ -78,14 +78,14 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
         aria-haspopup="menu"
         aria-expanded={open}
         title={SAVE_CONTROL_TEXTS.writeBackHint}
-        className="mf-button flex items-center px-1.5 py-1.5 rounded-r-lg border border-neutral-700/80 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-neutral-900 disabled:text-neutral-600"
+        className="mf-button flex items-center px-1.5 py-1.5 rounded-r-lg border border-edge-strong bg-surface-elevated hover:bg-surface-active text-ink-secondary hover:text-ink text-xs transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-subtle"
       >
         <ChevronDown className="w-3.5 h-3.5" />
       </button>
       {open && view.menuEnabled ? (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-1 z-50 min-w-52 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-xl"
+          className="absolute right-0 top-full mt-1 z-50 min-w-52 rounded-lg border border-edge-strong bg-surface-elevated py-1 shadow-xl"
         >
           {/* **写回文件**那一项 ✓ ⇒⇒ 没有同步目标时它也灰 ✓ ⇒⇒ **另存为仍可选** ✓（§8.2 ✓）。 */}
           <button
@@ -97,11 +97,11 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
               onWriteBack();
             }}
             title={view.writeBackEnabled ? writeBackHint(view) : SAVE_CONTROL_TEXTS.noTargetHint}
-            className="mf-button flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-neutral-200 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:text-neutral-600 disabled:hover:bg-transparent"
+            className="mf-button flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-ink-secondary hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:text-ink-subtle disabled:hover:bg-transparent"
           >
             <span>{SAVE_CONTROL_TEXTS.writeBackMenu}</span>
             {!view.writeBackEnabled ? (
-              <span className="text-[0.625rem] text-neutral-500">
+              <span className="text-[0.625rem] text-ink-subtle">
                 {SAVE_CONTROL_TEXTS.noTargetHint}
               </span>
             ) : null}
@@ -114,7 +114,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
                 setOpen(false);
                 onSaveAs();
               }}
-              className="mf-button flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-neutral-200 hover:bg-neutral-800"
+              className="mf-button flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-ink-secondary hover:bg-surface-hover hover:text-ink"
             >
               <span>{SAVE_CONTROL_TEXTS.saveAs}</span>
             </button>

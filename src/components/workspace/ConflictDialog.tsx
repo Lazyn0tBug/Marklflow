@@ -34,37 +34,37 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({displayName, onCh
       <h2 id="conflict-dialog-title" className="text-base font-semibold mb-1">
         {CONFLICT_TEXTS.title}
       </h2>
-      <p id="conflict-dialog-description" className="text-xs text-neutral-400 mb-1">
+      <p id="conflict-dialog-description" className="text-xs text-ink-muted mb-1">
         {CONFLICT_TEXTS.description}
       </p>
-      <p className="text-xs text-neutral-300 mb-4 wrap-anywhere">{displayName}</p>
+      <p className="text-xs text-ink-secondary mb-4 wrap-anywhere">{displayName}</p>
       <div className="flex flex-col gap-2">
         {/* **覆盖** ✓：草稿胜出 ✓。 */}
         <button
           type="button"
           onClick={choose('overwrite')}
-          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
+          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-edge-strong px-3 py-2 text-left text-xs hover:bg-surface-hover"
         >
           <span className="font-medium">{CONFLICT_TEXTS.overwrite}</span>
-          <span className="text-[0.625rem] text-neutral-400">{CONFLICT_TEXTS.overwriteHint}</span>
+          <span className="text-[0.625rem] text-ink-muted">{CONFLICT_TEXTS.overwriteHint}</span>
         </button>
         {/* **重载** ✓：文件胜出 ✓ ⇒⇒ **本地改动不保留** ✓ ⇒⇒ 说清它 ✓。 */}
         <button
           type="button"
           onClick={choose('reload')}
-          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
+          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-edge-strong px-3 py-2 text-left text-xs hover:bg-surface-hover"
         >
           <span className="font-medium">{CONFLICT_TEXTS.reload}</span>
-          <span className="text-[0.625rem] text-amber-400">{CONFLICT_TEXTS.reloadHint}</span>
+          <span className="text-[0.625rem] text-warning-ink">{CONFLICT_TEXTS.reloadHint}</span>
         </button>
         {/* **取消** ✓：两边都不动 ✓ ⇒⇒ 下次还会再问 ✓。 */}
         <button
           type="button"
           onClick={choose('cancel')}
-          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-neutral-700 px-3 py-2 text-left text-xs hover:bg-neutral-800"
+          className="mf-button flex flex-col items-start gap-0.5 rounded-lg border border-edge-strong px-3 py-2 text-left text-xs hover:bg-surface-hover"
         >
           <span className="font-medium">{CONFLICT_TEXTS.cancel}</span>
-          <span className="text-[0.625rem] text-neutral-400">{CONFLICT_TEXTS.cancelHint}</span>
+          <span className="text-[0.625rem] text-ink-muted">{CONFLICT_TEXTS.cancelHint}</span>
         </button>
       </div>
     </DialogShell>

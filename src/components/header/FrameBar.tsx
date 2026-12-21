@@ -44,10 +44,10 @@ export function FrameBar({chrome, children}: {chrome: ChromeLayout; children: Re
     <header
       onMouseDown={onHeaderMouseDown}
       data-top-bar="true"
-      className={`min-h-13 h-auto bg-neutral-900 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${
+      className={`min-h-13 h-auto bg-surface border-b border-edge flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${
         // **覆盖式下红绿灯压在顶栏左上角** ✓ ⇒⇒ 左侧给它让出位置 ✓ ⇒⇒
         chrome.reserveStart ? 'pl-20' : 'pl-3 md:pl-4'
-      } pr-3 md:pr-4 text-neutral-100 select-none shrink-0 no-print z-40`}
+      } pr-3 md:pr-4 text-ink select-none shrink-0 no-print z-40`}
     >
       {children}
       {/* **窗口那三个按钮** ✓ ⇒⇒ 自绘外框时由页面给 ⇒⇒ 原生外框时不画 ⇒⇒。 */}
@@ -63,7 +63,7 @@ export function FrameBrand() {
       <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-sm shadow-md shadow-primary-surface/40">
         墨
       </div>
-      <span className="text-sm font-bold tracking-tight text-neutral-100 whitespace-nowrap hidden sm:inline">
+      <span className="text-sm font-bold tracking-tight text-ink whitespace-nowrap hidden sm:inline">
         MarkFlow <span className="text-primary-ink font-normal">墨流</span>
       </span>
     </a>
@@ -83,7 +83,7 @@ export function FrameEdge() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-50 rounded-lg border-2 border-neutral-400/70 dark:border-neutral-300/50 no-print"
+      className="pointer-events-none absolute inset-0 z-50 rounded-lg border-2 border-edge-strong/80 no-print"
     />
   );
 }

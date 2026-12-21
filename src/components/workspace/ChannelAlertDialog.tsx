@@ -37,11 +37,11 @@ export const ChannelAlertDialog: React.FC<ChannelAlertDialogProps> = ({
       <h2 id="channel-alert-title" className="text-base font-semibold mb-1">
         {request.title}
       </h2>
-      <p id="channel-alert-description" className="text-xs text-neutral-400 mb-1">
+      <p id="channel-alert-description" className="text-xs text-ink-muted mb-1">
         {request.description}
       </p>
       {request.subject ? (
-        <p className="text-xs text-neutral-300 mb-4 wrap-anywhere">{request.subject}</p>
+        <p className="text-xs text-ink-secondary mb-4 wrap-anywhere">{request.subject}</p>
       ) : null}
       <div className="flex justify-end gap-2">
         {onlyTell ? null : (

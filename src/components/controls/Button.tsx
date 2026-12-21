@@ -19,13 +19,15 @@ const buttonVariants = cva(
         primary:
           'bg-primary text-white shadow-md shadow-primary-surface-deep/30 hover:bg-primary-bright',
         // **次要** ✓ ⇒⇒ 中性底 ✓ ⇒⇒⇒④
-        secondary: 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700',
+        secondary: 'bg-surface-elevated text-ink-secondary hover:bg-surface-active hover:text-ink',
         // **描边** ✓ ⇒⇒ 同一组里挨着的那个 ✓ ⇒⇒⇒④
-        outline: 'border border-neutral-700 text-neutral-200 hover:bg-neutral-800',
+        outline:
+          'border border-edge-strong text-ink-secondary hover:bg-surface-hover hover:text-ink',
         // **破坏性** ✓ ⇒⇒ 删掉与覆盖 ✓ ⇒⇒⇒④
-        danger: 'border border-red-900/70 bg-red-950/40 text-red-200 hover:bg-red-900/40',
+        danger:
+          'border border-danger-edge/70 bg-danger-surface/60 text-danger-ink hover:bg-danger-surface',
         // **无底** ✓ ⇒⇒ 图标按钮 ✓ ⇒⇒⇒④
-        ghost: 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100',
+        ghost: 'text-ink-muted hover:bg-surface-hover hover:text-ink',
       },
       size: {
         sm: 'px-3 py-2',

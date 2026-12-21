@@ -35,7 +35,7 @@ export const InputConflictDialog: React.FC<InputConflictDialogProps> = ({
       <h2 id="input-conflict-dialog-title" className="text-base font-semibold mb-1">
         {title}
       </h2>
-      <p id="input-conflict-dialog-description" className="text-xs text-neutral-400 mb-4">
+      <p id="input-conflict-dialog-description" className="text-xs text-ink-muted mb-4">
         {description}
       </p>
       <div className="flex justify-end">

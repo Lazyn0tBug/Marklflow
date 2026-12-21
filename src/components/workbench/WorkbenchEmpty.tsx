@@ -28,13 +28,12 @@ export interface WorkbenchEmptyProps {
 }
 
 /** 两栏顶上那条空工具条 ✓：高度、底色与编辑器、预览的工具条一致 ✓。 */
-const SKELETON_TOOLBAR =
-  'w-full min-h-[2.375rem] bg-neutral-900/95 border-b border-neutral-800 shrink-0';
+const SKELETON_TOOLBAR = 'w-full min-h-[2.375rem] bg-surface/95 border-b border-edge shrink-0';
 
 export function WorkbenchEmpty(props: WorkbenchEmptyProps) {
   const percent = Math.round(props.splitRatio * 1000) / 10;
   return (
-    <div className="h-screen flex flex-col bg-neutral-950 text-neutral-300 relative overflow-hidden rounded-lg">
+    <div className="h-screen flex flex-col bg-canvas text-ink-secondary relative overflow-hidden rounded-lg">
       {props.chrome.border ? <FrameEdge /> : null}
       {props.notices}
       <FrameBar chrome={props.chrome}>
@@ -57,11 +56,11 @@ export function WorkbenchEmpty(props: WorkbenchEmptyProps) {
         <>
           <div className="flex flex-1 min-h-0" data-startup-skeleton="true" aria-busy="true">
             <div
-              className="min-w-0 flex flex-col border-r border-neutral-800"
+              className="min-w-0 flex flex-col border-r border-edge"
               style={{flexBasis: `${percent}%`}}
             >
               <div className={SKELETON_TOOLBAR} />
-              <p role="status" className="px-4 py-3 text-xs text-neutral-500">
+              <p role="status" className="px-4 py-3 text-xs text-ink-subtle">
                 正在初始化 MarkFlow 墨流工作台...
               </p>
             </div>
@@ -69,7 +68,7 @@ export function WorkbenchEmpty(props: WorkbenchEmptyProps) {
               <div className={SKELETON_TOOLBAR} />
             </div>
           </div>
-          <div className="h-9 bg-neutral-950 border-t border-neutral-800/80 shrink-0" />
+          <div className="h-9 bg-canvas border-t border-edge shrink-0" />
         </>
       )}
     </div>

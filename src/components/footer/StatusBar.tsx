@@ -41,11 +41,11 @@ const NOOP_SUBSCRIBE = () => () => {};
 const READ_EMPTY = () => EMPTY_SNAPSHOT;
 
 const TONE_CLASS: Readonly<Record<StatusTone, string>> = {
-  neutral: 'text-neutral-400',
-  muted: 'text-neutral-500',
+  neutral: 'text-ink-muted',
+  muted: 'text-ink-subtle',
   accent: 'text-primary-ink',
-  warning: 'text-amber-400',
-  danger: 'text-red-400',
+  warning: 'text-warning-ink',
+  danger: 'text-danger-ink',
 };
 
 const ICON_TONE_CLASS: Readonly<Record<StatusIconTone, string>> = {
@@ -94,7 +94,7 @@ function renderSegment(segment: StatusSegment, index: number): React.ReactNode {
 
   return (
     <React.Fragment key={index}>
-      {segment.separator ? <span className="text-neutral-600">{segment.separator}</span> : null}
+      {segment.separator ? <span className="text-ink-subtle">{segment.separator}</span> : null}
       <span
         className={`inline-flex items-center gap-1 min-w-0 ${toneClass} ${segment.truncate ? 'max-w-64' : ''}`.trim()}
       >
@@ -108,8 +108,8 @@ function renderSegment(segment: StatusSegment, index: number): React.ReactNode {
 function renderAction(action: StatusAction, index: number): React.ReactNode {
   const styleClass =
     action.style === 'underline'
-      ? 'underline text-neutral-300 hover:text-neutral-100 shrink-0'
-      : 'flex items-center gap-1 text-neutral-400 hover:text-neutral-200 shrink-0';
+      ? 'underline text-ink-secondary hover:text-ink shrink-0'
+      : 'flex items-center gap-1 text-ink-muted hover:text-ink shrink-0';
   return (
     <button
       key={index}
@@ -139,7 +139,7 @@ function renderStatusItem(item: StatusItem, zone: StatusItem['zone']): React.Rea
         key={item.id}
         type="button"
         onClick={item.trigger}
-        className={`mf-button ${baseClass} text-neutral-400 hover:text-neutral-200`}
+        className={`mf-button ${baseClass} text-ink-muted hover:text-ink`}
         title={item.title}
         role={item.role}
         data-status-item={item.id}
@@ -180,7 +180,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({board, items}) => {
   return (
     <footer
       data-status-board="true"
-      className="h-9 bg-neutral-950 border-t border-neutral-800/80 px-3 flex items-center justify-between gap-3 overflow-hidden text-[0.6875rem] text-neutral-400 font-mono select-none shrink-0 no-print"
+      className="h-9 bg-canvas border-t border-edge/80 px-3 flex items-center justify-between gap-3 overflow-hidden text-[0.6875rem] text-ink-muted font-mono select-none shrink-0 no-print"
     >
       {/*
        * 左侧区（工作台界面设计 §4 增补）：
@@ -203,14 +203,14 @@ export const StatusBar: React.FC<StatusBarProps> = ({board, items}) => {
       {snapshot.center.length > 0 ? (
         <div
           data-status-zone="center"
-          className="hidden md:flex items-center gap-3 text-neutral-500 whitespace-nowrap"
+          className="hidden md:flex items-center gap-3 text-ink-subtle whitespace-nowrap"
         >
           {snapshot.center.map((item) => renderStatusItem(item, 'center'))}
         </div>
       ) : null}
 
       {/* 右区：文档与视图度量，按 priority 阶梯显隐，每项一行不折。 */}
-      <div data-status-zone="right" className="flex items-center gap-3 text-neutral-400 shrink-0">
+      <div data-status-zone="right" className="flex items-center gap-3 text-ink-muted shrink-0">
         {snapshot.right.map((item) => renderStatusItem(item, 'right'))}
       </div>
     </footer>

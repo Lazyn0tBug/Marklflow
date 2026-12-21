@@ -242,20 +242,20 @@ export function MessageGallery({
   return (
     <aside
       aria-label="消息视觉页"
-      className="fixed left-4 top-16 bottom-16 z-[70] w-80 overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-950/95 p-3 text-xs text-neutral-200 shadow-2xl no-print"
+      className="fixed left-4 top-16 bottom-16 z-[70] w-80 overflow-y-auto rounded-lg border border-edge-strong bg-canvas/95 p-3 text-xs text-ink-secondary shadow-2xl no-print"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-neutral-100">消息视觉页</h2>
+        <h2 className="text-sm font-semibold text-ink">消息视觉页</h2>
         <button
           type="button"
           onClick={onClose}
-          className="mf-button rounded px-1.5 py-0.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
+          className="mf-button rounded px-1.5 py-0.5 text-ink-muted hover:bg-surface-hover hover:text-ink"
           aria-label="关闭消息视觉页"
         >
           关闭
         </button>
       </div>
-      <p className="mt-1 text-neutral-400">点一个 ⇒ 消息出现在右下角那条真实区域里。</p>
+      <p className="mt-1 text-ink-muted">点一个 ⇒ 消息出现在右下角那条真实区域里。</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {DEMO_CASES.map((item) => (
           <button
@@ -263,18 +263,18 @@ export function MessageGallery({
             type="button"
             data-demo-case={item.id}
             onClick={() => onPick(item.demos)}
-            className="mf-button rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-neutral-200 hover:border-primary hover:text-primary-ink-current"
+            className="mf-button rounded border border-edge-strong bg-surface px-2 py-1 text-ink-secondary hover:border-primary hover:text-primary-ink-current"
           >
             {item.label}
           </button>
         ))}
       </div>
-      <div className="mt-3 flex items-center gap-2 border-t border-neutral-800 pt-2 text-neutral-400">
+      <div className="mt-3 flex items-center gap-2 border-t border-edge pt-2 text-ink-muted">
         <span>当前演示 {demos.length} 条</span>
         <button
           type="button"
           onClick={onClear}
-          className="mf-button rounded border border-neutral-700 px-2 py-1 hover:text-neutral-100"
+          className="mf-button rounded border border-edge-strong px-2 py-1 hover:text-ink"
         >
           清空
         </button>

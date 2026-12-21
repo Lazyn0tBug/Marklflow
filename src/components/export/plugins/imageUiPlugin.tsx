@@ -22,9 +22,9 @@ function ImageCodecChoice(props: {
 }) {
   return (
     <div role="radiogroup" aria-label={props.groupLabel} className="flex items-center gap-3">
-      <span className="text-[0.6875rem] text-neutral-500 shrink-0">图片格式</span>
+      <span className="text-[0.6875rem] text-ink-subtle shrink-0">图片格式</span>
       {(['png', 'avif'] as const).map((value) => (
-        <label key={value} className="flex items-center gap-1.5 text-xs text-neutral-400">
+        <label key={value} className="flex items-center gap-1.5 text-xs text-ink-muted">
           <input
             type="radio"
             name={props.name}
@@ -59,9 +59,9 @@ function ImageScopeChoice(props: {
   return (
     <div className="space-y-1">
       <div role="radiogroup" aria-label="导出图 的范围" className="flex items-center gap-3">
-        <span className="text-[0.6875rem] text-neutral-500 shrink-0">范围</span>
+        <span className="text-[0.6875rem] text-ink-subtle shrink-0">范围</span>
         {options.map((option) => (
-          <label key={option.value} className="flex items-center gap-1.5 text-xs text-neutral-400">
+          <label key={option.value} className="flex items-center gap-1.5 text-xs text-ink-muted">
             <input
               type="radio"
               name="export-image-scope"
@@ -75,7 +75,7 @@ function ImageScopeChoice(props: {
         ))}
       </div>
       {props.wholeDisabled && props.wholeReason ? (
-        <p className="text-[0.625rem] text-amber-300/90">{props.wholeReason}</p>
+        <p className="text-[0.625rem] text-warning-ink">{props.wholeReason}</p>
       ) : null}
     </div>
   );

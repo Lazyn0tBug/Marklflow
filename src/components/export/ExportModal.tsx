@@ -382,19 +382,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       coordinatedRegionId={messageRegionId}
       returnFocusRef={returnFocusRef}
       overlayId="export-overlay"
-      className="w-full max-w-lg max-h-[90dvh] border-neutral-700/80 overflow-hidden flex flex-col"
+      className="w-full max-w-lg max-h-[90dvh] border-edge-strong/80 overflow-hidden flex flex-col"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950/40">
+      <div className="flex items-center justify-between px-6 py-4 border-b border-edge bg-surface-subtle/40">
         <div className="flex items-center justify-end gap-2.5">
           <div className="p-1.5 rounded-lg bg-primary-bright/10 text-primary-ink border border-primary-bright/20">
             <Download className="w-5 h-5" />
           </div>
           <div>
-            <h2 id="export-dialog-title" className="text-base font-semibold text-neutral-100">
+            <h2 id="export-dialog-title" className="text-base font-semibold text-ink">
               导出与发布文档
             </h2>
-            <p className="text-xs text-neutral-400 mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               {isExporting && service.sourceLabel
                 ? (reviewing ? '等待确认：' : '正在导出：') + service.sourceLabel
                 : '基于冻结修订快照 (Rev ' + doc.revision + ')'}
@@ -417,7 +417,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         <div>
           <label
             htmlFor="export-file-name"
-            className="block text-xs font-medium text-neutral-300 mb-1.5"
+            className="block text-xs font-medium text-ink-secondary mb-1.5"
           >
             导出文件名称
           </label>
@@ -429,14 +429,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             onChange={(e) => setFileName(e.target.value)}
             placeholder="输入文件名..."
           />
-          <p id="export-suggested-name" className="mt-1.5 text-xs text-neutral-400 wrap-anywhere">
+          <p id="export-suggested-name" className="mt-1.5 text-xs text-ink-muted wrap-anywhere">
             建议文件名：{exportFile(fileName, selectedFormat).name}
           </p>
         </div>
 
         {/* 导出目标：**横着的一排** ✓ ⇒⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒⇒ */}
         <div>
-          <div className="mb-2 text-xs font-medium text-neutral-300">选择导出目标格式</div>
+          <div className="mb-2 text-xs font-medium text-ink-secondary">选择导出目标格式</div>
           <ExportTargetStrip
             choices={targetChoices.map((choice) => ({
               ...choice,
@@ -451,19 +451,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           />
           <Card
             data-export-target-detail
-            className="mt-3 min-h-[11.25rem] rounded-xl border border-neutral-800 border-t-[0.125rem] border-t-primary bg-neutral-950/40 p-4 text-neutral-100 ring-0"
+            className="mt-3 min-h-[11.25rem] rounded-xl border border-edge border-t-[0.125rem] border-t-primary bg-surface-subtle/40 p-4 text-ink ring-0"
           >
             <CardHeader>
-              <CardTitle className="text-[0.9375rem] font-semibold text-neutral-100">
+              <CardTitle className="text-[0.9375rem] font-semibold text-ink">
                 {selectedFull}
               </CardTitle>
-              <CardDescription className="text-[0.8125rem] leading-relaxed text-neutral-400">
+              <CardDescription className="text-[0.8125rem] leading-relaxed text-ink-muted">
                 {description}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2.5">
-              <p className="text-xs leading-relaxed text-neutral-300">
-                <span className="text-neutral-500">产物：</span>
+              <p className="text-xs leading-relaxed text-ink-secondary">
+                <span className="text-ink-subtle">产物：</span>
                 {product}
               </p>
               {OptionsPanel ? (
@@ -493,8 +493,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       </div>
 
       {/* Footer Actions —— 勾选框按习惯在下面 ✓ */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-t border-neutral-800 bg-neutral-950/40">
-        <label className="flex items-center gap-2 text-xs text-neutral-400">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-t border-edge bg-surface-subtle/40">
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
           <input
             type="checkbox"
             disabled={isExporting}

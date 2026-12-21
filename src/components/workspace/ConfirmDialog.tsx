@@ -43,10 +43,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <h2 id="confirm-dialog-title" className="text-base font-semibold mb-1">
         {title}
       </h2>
-      <p id="confirm-dialog-description" className="text-xs text-neutral-400 mb-1">
+      <p id="confirm-dialog-description" className="text-xs text-ink-muted mb-1">
         {description}
       </p>
-      {subject ? <p className="text-xs text-neutral-300 mb-4 wrap-anywhere">{subject}</p> : null}
+      {subject ? <p className="text-xs text-ink-secondary mb-4 wrap-anywhere">{subject}</p> : null}
       <div className="flex justify-end gap-2">
         <Button id="confirm-dialog-cancel" variant="outline" size="sm" onClick={onCancel}>
           {cancelLabel}

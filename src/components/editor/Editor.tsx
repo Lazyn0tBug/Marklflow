@@ -398,11 +398,11 @@ export const Editor: React.FC<EditorProps> = ({
   };
 
   return (
-    <div className="flex-1 h-full flex flex-col bg-neutral-950 border-r border-neutral-800 text-neutral-100 overflow-hidden no-print">
+    <div className="flex-1 h-full flex flex-col bg-editor-bg border-r border-edge text-editor-ink overflow-hidden no-print">
       {/* Editor Centered Container respecting maxWidth; the view clearance comes from mf-view. */}
-      <div className="mf-view flex-1 flex justify-center overflow-hidden bg-neutral-950">
+      <div className="mf-view flex-1 flex justify-center overflow-hidden bg-editor-bg">
         <div
-          className="w-full h-full flex overflow-hidden relative font-mono text-(length:--mf-code-size) border-x border-neutral-900/50 bg-neutral-950"
+          className="w-full h-full flex overflow-hidden relative font-mono text-(length:--mf-code-size) border-x border-edge/50 bg-editor-bg"
           style={{
             maxWidth: maxWidth === 'full' ? '100%' : `${maxWidth}px`,
           }}
@@ -411,7 +411,7 @@ export const Editor: React.FC<EditorProps> = ({
           <div
             ref={lineNumbersRef}
             data-line-numbers
-            className="text-right select-none bg-neutral-950 text-neutral-600 font-mono text-xs border-r border-neutral-900 overflow-hidden leading-6 shrink-0"
+            className="text-right select-none bg-editor-gutter text-editor-muted font-mono text-xs border-r border-edge overflow-hidden leading-6 shrink-0"
             style={{width: `calc(${String(lineCount).length}ch + 0.5rem)`}}
           >
             {Array.from({length: lineCount}).map((_, i) => (
@@ -459,7 +459,7 @@ export const Editor: React.FC<EditorProps> = ({
             autoComplete="off"
             autoCorrect="off"
             placeholder="在此键入 Markdown 正文..."
-            className="mf-source-text mf-source-inset flex-1 h-full resize-none bg-transparent text-neutral-200 outline-none selection:bg-primary-surface/60 selection:text-primary-ink-bright"
+            className="mf-source-text mf-source-inset flex-1 h-full resize-none bg-transparent text-editor-ink placeholder:text-editor-muted outline-none selection:bg-editor-selection selection:text-ink"
           />
           {/*
            * **替身** ⇒⇒ 与 textarea 共用 mf-source-text / mf-source-inset ⇒⇒ 样式由层叠给出 ⇒⇒ 盒子按 textarea 量出来的摆 ⇒⇒

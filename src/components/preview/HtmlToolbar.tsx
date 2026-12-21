@@ -29,19 +29,19 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
   onToggleSyncScroll,
 }) => {
   return (
-    <div className="w-full min-h-[2.375rem] px-3 bg-neutral-900/95 border-b border-neutral-800 flex items-center justify-between gap-2 text-neutral-200 select-none shrink-0 no-print">
+    <div className="w-full min-h-[2.375rem] px-3 bg-surface/95 border-b border-edge flex items-center justify-between gap-2 text-ink select-none shrink-0 no-print">
       {/* 工具 ✓：分页形态与公式引擎 ✓。 */}
       <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none py-1">
         {/* 模式分段：**两个都是二字，平行** ✓ ⇒⇒ 纯文字，不给一个选项配图标 ✓。 */}
-        <div className="flex items-center p-0.5 rounded-lg bg-neutral-950/80 border border-neutral-800 text-xs shrink-0">
+        <div className="flex items-center p-0.5 rounded-lg bg-surface-subtle/80 border border-edge text-xs shrink-0">
           <button
             type="button"
             onClick={() => onPreviewModeChange('flow')}
             aria-pressed={previewMode === 'flow'}
             className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
               previewMode === 'flow'
-                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'bg-surface-elevated text-primary-ink-highlight font-medium'
+                : 'text-ink-muted hover:text-ink'
             }`}
             title="流式：连续排布，不分页"
           >
@@ -53,8 +53,8 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             aria-pressed={previewMode === 'a4'}
             className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] transition-colors ${
               previewMode === 'a4'
-                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'bg-surface-elevated text-primary-ink-highlight font-medium'
+                : 'text-ink-muted hover:text-ink'
             }`}
             title="分页：按文档的纸张尺寸分页仿真"
           >
@@ -62,18 +62,18 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
           </button>
         </div>
 
-        <div className="w-px h-3.5 bg-neutral-800 shrink-0" />
+        <div className="w-px h-3.5 bg-edge shrink-0" />
 
         {/* 公式引擎分段：**与模式分段同一套形态** ✓ ⇒⇒ 两个选项都看得见 ✓。 */}
-        <div className="flex items-center p-0.5 rounded-lg bg-neutral-950/80 border border-neutral-800 text-xs shrink-0">
+        <div className="flex items-center p-0.5 rounded-lg bg-surface-subtle/80 border border-edge text-xs shrink-0">
           <button
             type="button"
             onClick={() => onMathModeToggle('mathml')}
             aria-pressed={mathMode === 'mathml'}
             className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
               mathMode === 'mathml'
-                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'bg-surface-elevated text-primary-ink-highlight font-medium'
+                : 'text-ink-muted hover:text-ink'
             }`}
             title="原生 MathML：公式直接写入文档，可被阅读器读取"
           >
@@ -85,8 +85,8 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
             aria-pressed={mathMode === 'svg'}
             className={`mf-button px-2 py-0.5 rounded text-[0.6875rem] font-mono transition-colors ${
               mathMode === 'svg'
-                ? 'bg-neutral-800 text-primary-ink-highlight font-medium'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'bg-surface-elevated text-primary-ink-highlight font-medium'
+                : 'text-ink-muted hover:text-ink'
             }`}
             title="SVG 矢量：公式按矢量渲染"
           >
@@ -107,15 +107,15 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
               className={`mf-button w-7 h-7 shrink-0 flex items-center justify-center rounded border transition-colors ${
                 syncScroll
                   ? 'bg-primary-surface-deep/80 text-primary-ink-highlight border border-primary-deep/60 shadow-xs'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-100 hover:bg-neutral-800'
+                  : 'border-transparent text-ink-subtle hover:text-ink hover:bg-surface-hover'
               }`}
             >
               <ArrowUpDown className="w-3.5 h-3.5" />
             </button>
-            <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-neutral-950/80 border border-neutral-800 text-[0.6875rem] text-neutral-400">
+            <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-subtle/80 border border-edge text-[0.6875rem] text-ink-muted">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  syncScroll ? 'bg-primary-ink animate-pulse' : 'bg-neutral-600'
+                  syncScroll ? 'bg-primary-ink animate-pulse' : 'bg-ink-subtle'
                 }`}
               />
               <span className="font-mono text-[0.625rem]">

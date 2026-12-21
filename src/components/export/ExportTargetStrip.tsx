@@ -108,7 +108,7 @@ export function ExportTargetStrip(props: {
         type="button"
         aria-label="向前查看目标"
         onClick={() => scroll(-1)}
-        className="mf-button flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+        className="mf-button flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-edge bg-surface/60 text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
       >
         <ChevronLeft className="size-4" aria-hidden="true" />
       </button>
@@ -143,16 +143,16 @@ export function ExportTargetStrip(props: {
               // **焦点落到哪张卡 ⇒⇒ 哪张卡就是选中的** ✓ ⇒⇒ 这是单选组该有的样子 ✓ ⇒⇒
               onFocus={() => props.onChange(choice.id)}
               aria-label={choice.badge ? `${choice.full}（${choice.badge}）` : choice.full}
-              className="group/target relative h-[3.75rem] shrink-0 snap-center items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/70 px-3 text-left text-[0.8125rem] text-neutral-300 transition-colors hover:border-neutral-600 hover:bg-neutral-800/80 focus-visible:border-primary-ink focus-visible:ring-2 focus-visible:ring-primary-ink/40 disabled:pointer-events-none disabled:opacity-45 data-[state=on]:border-primary-bright/80 data-[state=on]:bg-primary-bright/10 data-[state=on]:text-neutral-100"
+              className="group/target relative h-[3.75rem] shrink-0 snap-center items-center gap-2 rounded-xl border border-edge bg-surface/70 px-3 text-left text-[0.8125rem] text-ink-secondary transition-colors hover:border-edge-strong hover:bg-surface-hover/80 focus-visible:border-primary-ink focus-visible:ring-2 focus-visible:ring-primary-ink/40 disabled:pointer-events-none disabled:opacity-45 data-[state=on]:border-primary-bright/80 data-[state=on]:bg-primary-bright/10 data-[state=on]:text-ink"
             >
               <choice.icon
-                className="size-4 shrink-0 text-neutral-500 group-data-[state=on]/target:text-primary-ink-highlight"
+                className="size-4 shrink-0 text-ink-subtle group-data-[state=on]/target:text-primary-ink-highlight"
                 aria-hidden="true"
               />
               <span className="truncate">{choice.short}</span>
               <span
                 aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-full border border-neutral-600 group-data-[state=on]/target:border-primary-ink group-data-[state=on]/target:bg-primary-ink"
+                className="size-2.5 shrink-0 rounded-full border border-edge-strong group-data-[state=on]/target:border-primary-ink group-data-[state=on]/target:bg-primary-ink"
               />
               {choice.disabled && choice.disabledReason ? (
                 <span id={`export-target-reason-${choice.id}`} className="sr-only">
@@ -171,7 +171,7 @@ export function ExportTargetStrip(props: {
         type="button"
         aria-label="向后查看目标"
         onClick={() => scroll(1)}
-        className="mf-button flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-neutral-800 bg-neutral-900/60 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+        className="mf-button flex w-7 shrink-0 items-center justify-center self-stretch rounded-lg border border-edge bg-surface/60 text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
       >
         <ChevronRight className="size-4" aria-hidden="true" />
       </button>

@@ -521,13 +521,16 @@ export default function App() {
   // 三个状态各走各的，不再是"谁先来谁显示"，后来的不盖掉前面的，一个状态顶掉另一个这件事没了（那正是那条 `||` 短路的病）。
   /** 等待中的那些：队列里排着的，显示成"等待中：另存为"（§13.2） 它不是错误：单独的 status，不进那个 alert。 */
   const waitingNotice = flowState.waiting ? (
-    <p role="status" className="px-4 py-2 text-sm text-neutral-400">
+    <p role="status" className="px-4 py-2 text-sm text-ink-muted">
       等待中：{flowState.waiting}
     </p>
   ) : null;
   const recoveryNotice =
     loadError || actionError || storageWarnings.length > 0 || recoveryCount > 0 ? (
-      <aside role="alert" className="text-sm bg-amber-950 text-amber-100">
+      <aside
+        role="alert"
+        className="text-sm bg-warning-surface text-warning-ink border-b border-warning-edge"
+      >
         {actionError && <p className="px-4 py-2">{actionError}</p>}
         {loadError && <p className="px-4 py-2">{loadError}</p>}
         {storageWarnings.length > 0 && <p className="px-4 py-2">{storageWarnings.join('；')}</p>}

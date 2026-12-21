@@ -180,7 +180,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <FrameBrand />
 
-        <div className="hidden md:flex items-center gap-1.5 pl-3 border-l border-neutral-800 text-xs text-neutral-400 min-w-0 truncate">
+        <div className="hidden md:flex items-center gap-1.5 pl-3 border-l border-edge text-xs text-ink-muted min-w-0 truncate">
           {fileName ? (
             <span className="truncate" title={filePath ? `${fileName} · ${filePath}` : fileName}>
               {fileName}
@@ -190,7 +190,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
           {syncStatus === 'unsynced' && (
             <span
-              className="shrink-0 rounded border border-amber-500/60 px-1 py-px text-[0.625rem] text-amber-300"
+              className="shrink-0 rounded border border-warning-edge bg-warning-surface/60 px-1 py-px text-[0.625rem] text-warning-ink"
               title="本地文件有未同步的修改（Ctrl/Cmd+S）"
             >
               {SYNC_STATUS_TEXTS.unsynced}
@@ -198,7 +198,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
           {isDirty && (
             <span
-              className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+              className="w-1.5 h-1.5 rounded-full bg-warning-ink shrink-0"
               title="有未写入草稿修改"
             />
           )}
@@ -209,7 +209,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* 中段：**必要时换行** ✓ ⇒⇒ 窄窗时主操作另起一行，中段不被挤成几十像素 ✓（设计 §6 ✓）。 */}
       <div className="flex items-center gap-2 overflow-x-auto py-1 shrink-0 max-w-full">
         {/* 内容视图开关组：**不缩断** ✓ ⇒⇒ 窄窗时整组横向滚动，不压掉名字 ✓（设计 §6 ✓）。 */}
-        <div className="flex items-center shrink-0 p-0.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs font-medium">
+        <div className="flex items-center shrink-0 p-0.5 rounded-lg bg-surface-subtle border border-edge text-xs font-medium">
           {/* 大纲开关 ✓：与编辑器、预览**同为独立开关** ✓ ⇒⇒ 同一组、同一形状 ✓。 */}
           <button
             disabled={sidebarVisible && visibleCount === 1}
@@ -217,8 +217,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToggleSidebar}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               sidebarVisible
-                ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
-                : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
+                ? 'bg-surface-elevated text-primary-ink-highlight shadow-xs'
+                : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
             }`}
             title={sidebarVisible ? '点击隐藏大纲' : '点击开启大纲'}
           >
@@ -226,7 +226,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>大纲</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                sidebarVisible ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
+                sidebarVisible ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-edge-strong'
               }`}
             />
           </button>
@@ -238,8 +238,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToggleEditor}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               editorChosen
-                ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
-                : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
+                ? 'bg-surface-elevated text-primary-ink-highlight shadow-xs'
+                : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
             }`}
             title={editorChosen ? '点击隐藏编辑器' : '点击开启编辑器'}
           >
@@ -247,7 +247,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>编辑器</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                editorChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
+                editorChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-edge-strong'
               }`}
             />
           </button>
@@ -259,8 +259,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onTogglePreview}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               previewChosen
-                ? 'bg-neutral-800 text-primary-ink-highlight shadow-xs'
-                : 'text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
+                ? 'bg-surface-elevated text-primary-ink-highlight shadow-xs'
+                : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
             }`}
             title={previewChosen ? '点击隐藏 HTML 预览' : '点击开启 HTML 预览'}
           >
@@ -268,7 +268,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>预览</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                previewChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-neutral-700'
+                previewChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-edge-strong'
               }`}
             />
           </button>
@@ -278,7 +278,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           ref={settingsButtonRef}
           type="button"
           onClick={() => setWidthMenuOpen(true)}
-          className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-neutral-800 bg-neutral-950 text-xs text-neutral-300 whitespace-nowrap"
+          className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink whitespace-nowrap"
           aria-haspopup="dialog"
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -291,7 +291,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             setWidthMenuOpen(false);
             settingsButtonRef.current?.focus();
           }}
-          className="m-auto w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-neutral-700 bg-neutral-900 p-5 text-neutral-100 backdrop:bg-black/60"
+          className="m-auto w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-edge-strong bg-surface p-5 text-ink backdrop:bg-black/60"
         >
           <h2 id="settings-title" className="text-base font-semibold mb-4">
             工作台设置
@@ -305,7 +305,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onChange={(e) =>
               onMaxWidthChange(e.target.value === 'full' ? 'full' : Number(e.target.value))
             }
-            className="w-full rounded border border-neutral-600 bg-neutral-950 p-2 text-sm"
+            className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
           >
             {WIDTH_OPTIONS.map((opt) => (
               <option key={opt.label} value={opt.value}>
@@ -313,9 +313,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               </option>
             ))}
           </select>
-          <p className="text-xs text-neutral-400 mt-2">
-            默认 1024px。仅影响工作台，不改变导出纸张。
-          </p>
+          <p className="text-xs text-ink-muted mt-2">默认 1024px。仅影响工作台，不改变导出纸张。</p>
           <label htmlFor="workbench-theme-mode" className="block text-sm mt-4 mb-2">
             工作界面外观
           </label>
@@ -328,7 +326,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 themeId: themePreference.themeId,
               })
             }
-            className="w-full rounded border border-neutral-600 bg-neutral-950 p-2 text-sm"
+            className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
           >
             <option value="dark">深色（默认）</option>
             <option value="light">浅色</option>
@@ -348,7 +346,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     themeId: event.target.value,
                   })
                 }
-                className="w-full rounded border border-neutral-600 bg-neutral-950 p-2 text-sm"
+                className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
               >
                 {availableThemes.map((theme) => (
                   <option key={theme.id} value={theme.id}>
@@ -358,10 +356,10 @@ export const TopBar: React.FC<TopBarProps> = ({
               </select>
             </>
           ) : null}
-          <p className="text-xs text-neutral-400 mt-2">
+          <p className="text-xs text-ink-muted mt-2">
             仅影响工作界面，不改变文档预览纸面与导出样式。
           </p>
-          <h3 className="mt-6 text-sm font-medium text-neutral-300">当前文档</h3>
+          <h3 className="mt-6 text-sm font-medium text-ink-secondary">当前文档</h3>
           <label htmlFor="paper-size" className="block text-sm mt-2">
             纸张大小
           </label>
@@ -369,7 +367,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             id="paper-size"
             value={paperSize}
             onChange={(event) => onPaperSizeChange(event.target.value as PaperSize)}
-            className="w-full rounded border border-neutral-600 bg-neutral-950 p-2 text-sm"
+            className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
           >
             {PAPER_SIZE_NAMES.map((name) => (
               <option key={name} value={name}>
@@ -396,10 +394,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="w-full"
             aria-valuetext={String(qualityDraft)}
           />
-          <p className="text-xs text-neutral-400 mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             默认 80。越大越清晰、文件越大；AVIF 的编码时间也随之上来。
           </p>
-          <p className="text-xs text-neutral-400 mt-2">
+          <p className="text-xs text-ink-muted mt-2">
             这份文档的纸张尺寸：分页预览、HTML 导出、打印 PDF 与 DOCX 用同一张纸。
           </p>
 
@@ -413,7 +411,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             />
             自动换行
           </label>
-          <p id="soft-wrap-description" className="mt-2 text-xs text-neutral-400">
+          <p id="soft-wrap-description" className="mt-2 text-xs text-ink-muted">
             仅调整编辑器显示，不改变正文换行。关闭后可水平滚动。
           </p>
           <Button
@@ -430,7 +428,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {onOpenMessages ? (
           <button
             onClick={onOpenMessages}
-            className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-neutral-800 bg-neutral-950/70 hover:bg-neutral-800 text-neutral-300 hover:text-neutral-100 transition-colors whitespace-nowrap"
+            className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle hover:bg-surface-hover text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
             title="打开消息视觉页：点一个按钮，右下角就会出现那条消息"
           >
             <MessageSquare className="w-3.5 h-3.5 text-primary-ink" />
@@ -441,7 +439,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* 1.0 准入审查看板 */}
         <button
           onClick={onOpenRoadmap}
-          className="mf-button flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary-surface-edge/60 bg-primary-surface-deep/30 hover:bg-primary-surface/50 text-primary-ink-highlight text-xs font-medium transition-colors whitespace-nowrap"
+          className="mf-button flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary-surface-edge/60 bg-primary-surface-deep/50 hover:bg-primary-surface/60 text-primary-ink-highlight text-xs font-medium transition-colors whitespace-nowrap"
           title="查看 0.1 至 0.9 版本实施记录与 1.0 准入审查看板"
         >
           <ShieldCheck className="w-3.5 h-3.5 text-primary-ink" />

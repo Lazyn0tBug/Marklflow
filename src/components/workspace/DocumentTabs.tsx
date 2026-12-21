@@ -14,7 +14,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
   return (
     <nav
       aria-label="打开的文档"
-      className="shrink-0 border-t border-neutral-800 bg-neutral-900 overflow-x-auto no-print"
+      className="shrink-0 border-t border-edge bg-surface overflow-x-auto no-print"
       data-document-tabs="true"
     >
       <div role="tablist" aria-label="文档标签页" className="flex min-w-max h-10">
@@ -22,7 +22,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
           <div
             key={tab.id}
             role="presentation"
-            className={`flex items-center border-r border-neutral-800 ${activeId === tab.id ? 'bg-neutral-950 text-primary-ink-highlight' : 'text-neutral-300 hover:bg-neutral-800'}`}
+            className={`flex items-center border-r border-edge ${activeId === tab.id ? 'bg-canvas text-primary-ink-highlight' : 'text-ink-secondary hover:bg-surface-hover'}`}
           >
             <button
               type="button"
@@ -69,7 +69,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
               aria-label={'关闭 ' + tab.title}
               title="关闭标签页（不删除文档）"
               onClick={() => onClose(tab.id)}
-              className="mf-button mr-1 p-1.5 hover:bg-neutral-700 rounded focus-visible:outline-2 focus-visible:outline-primary-ink"
+              className="mf-button mr-1 p-1.5 hover:bg-surface-active rounded focus-visible:outline-2 focus-visible:outline-primary-ink"
             >
               <X aria-hidden="true" className="size-3.5" />
             </button>

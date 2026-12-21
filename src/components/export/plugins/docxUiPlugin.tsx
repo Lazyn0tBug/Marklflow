@@ -18,7 +18,7 @@ const DocxReviewPanel: React.FC<ExportUiReviewProps> = ({
 
   return (
     <section
-      className="text-xs text-amber-200 space-y-3"
+      className="text-xs text-warning-ink space-y-3"
       aria-label="DOCX 兼容性提示"
       aria-live="polite"
     >
