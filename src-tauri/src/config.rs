@@ -100,8 +100,8 @@ pub struct ProbeConfig {
 impl Default for ProbeConfig {
     fn default() -> Self {
         Self {
-            sample: "docs/acceptance/pdf-probe/frozen-sample.html".to_owned(),
-            pdf_output: "docs/acceptance/pdf-probe/probe-pdf-output.pdf".to_owned(),
+            sample: "tests/fixtures/pdf-probe/frozen-sample.html".to_owned(),
+            pdf_output: "tests/fixtures/pdf-probe/probe-pdf-output.pdf".to_owned(),
             product_print: false,
             page_ready_timeout_seconds: 60,
             report_timeout_seconds: 600,

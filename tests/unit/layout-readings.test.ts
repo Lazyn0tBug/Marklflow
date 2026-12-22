@@ -60,12 +60,9 @@ it('uses every source kind by at least one reading, so no kind is declared ahead
   expect(READING_SOURCE_KINDS.filter((kind) => !used.has(kind))).toEqual([]);
 });
 
-it('matches the design inventory row by row: §3 lists exactly the READINGS ids, with the same item numbers', () => {
-  const design = readFileSync(
-    resolve(process.cwd(), 'docs/design/workbench-and-document-2026-12-20.md'),
-    'utf8',
-  );
-  const section = design.slice(design.indexOf('## 3.'), design.indexOf('\n## 4.'));
+it('matches the spec inventory row by row: layout-readings.md lists exactly the READINGS ids, with the same item numbers', () => {
+  const spec = readFileSync(resolve(process.cwd(), 'docs/specs/layout-readings.md'), 'utf8');
+  const section = spec.slice(spec.indexOf('## 读数清单'));
   const rows = section
     .split('\n')
     .filter((line) => /^\|\s*[0-9][a-z]?\s*\|/.test(line))

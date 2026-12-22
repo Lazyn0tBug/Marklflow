@@ -42,13 +42,9 @@ export const regressionSchema = z.object({
 export function measurementOutput(file: string): string {
   const target = resolve(file),
     normalized = portable(target).toLowerCase();
-  const frozen = [
-    'architecture-a0-baseline.json',
-    'architecture-a1-comparison.json',
-    'architecture-a1-evidence.json',
-  ];
+  const frozen = ['architecture-a0-baseline.json'];
   if (
-    frozen.some((name) => normalized === portable(resolve('docs/acceptance/' + name)).toLowerCase())
+    frozen.some((name) => normalized === portable(resolve('tests/fixtures/' + name)).toLowerCase())
   )
     throw new Error('Frozen evidence cannot be overwritten');
   return target;

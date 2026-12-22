@@ -179,11 +179,7 @@ export const EXPORT_ARTIFACT_CONTRACT: ArtifactsContract = {
     {
       id: 'INV-ART-PDF-2',
       text: '桌面根仅在目标文件真实提交后报成功，取消报取消，失败保留原文件',
-      checkedBy: [
-        'src-tauri/src/files/pdf.rs',
-        'tests/unit/export-service.test.ts',
-        'docs/acceptance/ex-w0-native-manual-checklist-2026-11-01.md',
-      ],
+      checkedBy: ['src-tauri/src/files/pdf.rs', 'tests/unit/export-service.test.ts'],
     },
     {
       id: 'INV-ART-HTML-1',

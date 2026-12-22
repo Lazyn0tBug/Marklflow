@@ -30,7 +30,7 @@ const originArg = process.argv.indexOf('--origin');
 const origin = originArg >= 0 ? process.argv[originArg + 1]! : 'http://127.0.0.1:4175';
 const samplePath = resolve(repo, 'tests/fixtures/export-source/pdf-probe-sample.md');
 const corpusPath = resolve(repo, 'tests/fixtures/export-source/corpus.json');
-const outDir = resolve(repo, 'docs/acceptance/pdf-probe');
+const outDir = resolve(repo, 'tests/fixtures/pdf-probe');
 const outFile = resolve(outDir, 'frozen-sample.html');
 const metaFile = resolve(outDir, 'frozen-sample.meta.json');
 const HEAD_MARKER = 'MF-PROBE-HEAD-20261102-7f3dd5e';

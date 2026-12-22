@@ -27,11 +27,8 @@ import {ranDirectly, repoRoot} from './lib/paths';
 /** 仓库根。 */
 const repo = repoRoot();
 
-/** 册表那两处 ✓：设计类契约的正文（编号/规则/强制点 三列同构表），2026-12-20 迁并后的事实源。 */
-const contractTables = [
-  join(repo, 'docs/design/workbench-and-document-2026-12-20.md'),
-  join(repo, 'docs/design/output-delivery-observability-2026-12-20.md'),
-];
+/** 规格表出处：全部受门禁校验的 INV-* 三列同构表。 */
+const contractTables = [join(repo, 'docs/specs/invariants.md')];
 
 /**
  * **册表纳门的那些族** ✓ ⇒⇒ 2026-12-20 骨架 JSON 终态删除时交接的 20 族 ⇒⇒⇒④
@@ -284,14 +281,16 @@ export function tableRequirements(
 if (ranDirectly(import.meta.url)) {
   const problems: string[] = [];
   let tableWithoutPaths = 0;
-  const contractsMdDir = join(repo, 'docs/contracts');
+  const specsDir = join(repo, 'docs/specs');
   const mdSources = [
-    ...contractTables,
-    ...(existsSync(contractsMdDir)
-      ? readdirSync(contractsMdDir)
-          .filter((name) => name.endsWith('.md'))
-          .map((name) => join(contractsMdDir, name))
-      : []),
+    ...new Set([
+      ...contractTables,
+      ...(existsSync(specsDir)
+        ? readdirSync(specsDir)
+            .filter((name) => name.endsWith('.md'))
+            .map((name) => join(specsDir, name))
+        : []),
+    ]),
   ];
   for (const path of mdSources) {
     const {requirements, withoutPaths} = tableRequirements(

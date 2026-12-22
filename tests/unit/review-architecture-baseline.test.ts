@@ -7,7 +7,7 @@ import {
   baselineSchema,
 } from '../../scripts/architecture-baseline-contract';
 const baseline: unknown = JSON.parse(
-  readFileSync('docs/acceptance/architecture-a0-baseline.json', 'utf8'),
+  readFileSync('tests/fixtures/architecture-a0-baseline.json', 'utf8'),
 );
 const budget = {
   maxMultiplier: 3,
@@ -17,7 +17,7 @@ const budget = {
 };
 it('protects frozen evidence including normalized paths', () => {
   expect(() =>
-    measurementOutput('docs/acceptance/../acceptance/architecture-a0-baseline.json'),
+    measurementOutput('tests/fixtures/../fixtures/architecture-a0-baseline.json'),
   ).toThrow();
   expect(measurementOutput('test-results/new.json')).toContain('new.json');
 });

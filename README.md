@@ -196,33 +196,24 @@ npm run lint
 
 ## 📚 教程与使用指南 (Documentation)
 
-文档按使用、维护和验收组织，阶段执行流水不再作为默认阅读入口。
-
-| 你要做什么                       | 入口                                                |
-| -------------------------------- | --------------------------------------------------- |
-| 使用编辑器、查语法与快捷键       | [使用教程](TUTORIAL.md)                             |
-| 了解当前模块设计与接口边界       | [文档导航](docs/README.md)                          |
-| 开发、审查和选择验证范围         | AGENTS.md（"二、分析与验证"）、[CI说明](docs/ci.md) |
-| 核对平台支持、手动验收和未验事项 | [验收与支持导航](docs/README.md#验收与支持范围)     |
-| 判断文档是否入库、何时合并或退出 | AGENTS.md（"五、文档生命周期纪律"）                 |
-| 查已发布/历史变化                | [CHANGELOG](CHANGELOG.md)                           |
-| 参与这个仓库的协作               | [AGENTS.md](AGENTS.md)（审查与测试的做法 ✓）        |
-
-目标文档结构沿用现有目录，不在本轮移动文件：
+| 你要做什么                     | 入口                                          |
+| ------------------------------ | --------------------------------------------- |
+| 使用编辑器、查语法与快捷键     | [使用教程](TUTORIAL.md)                       |
+| 参与贡献与搭建本地开发环境     | [贡献指南](CONTRIBUTING.md)                   |
+| 了解整体架构、引擎包与原生边界 | [架构说明](docs/architecture.md)              |
+| 查阅全部技术规格与索引         | [文档导航](docs/README.md)                    |
+| 开发、验证选档与 CI 门禁       | [AGENTS.md](AGENTS.md)、[CI 说明](docs/ci.md) |
+| 查已发布与历史变更             | [CHANGELOG](CHANGELOG.md)                     |
 
 ```text
-README.md / TUTORIAL.md / CHANGELOG.md / LICENSE
-AGENTS.md                  项目协作入口
+README.md / TUTORIAL.md / CONTRIBUTING.md / CHANGELOG.md / LICENSE
+AGENTS.md                  项目协作与验证红线
 docs/
-  README.md                按任务导航
-  design/                  当前模块规则、有效决策与有退出条件的在途计划
-  contracts/               契约说明及机器输入（代码/测试依赖，不作普通旧文档清理）
-  development/             开发、验证与文档管理规范
-  ci.md                    CI与发布说明
-  acceptance/              手动验收、支持边界和必要冻结基线
+  README.md                文档总索引
+  architecture.md          整体架构、引擎、导出插件、主题与 Tauri 原生层说明
+  ci.md                    6 条 CI lane、本地验证与发版说明
+  specs/                   受门禁/测试直接对账的精简规格（不变量、版面读数、运行期与 UI）
 ```
-
-现有 `docs/reviews/`、`docs/research/` 是阶段材料，按指南提炼结论与证据后逐组收口，不默认每个小步再增加一份永久报告。具体保留清单、可立即安排的合并、必须等待的系统验收和禁止误删的工程输入见指南。本轮仅调整导航与管理建议，未删除、合并或搬移原文；设计计划和历史通过记录不等于当前实现或发布验收通过。
 
 ---
 
@@ -240,17 +231,15 @@ docs/
 
 ---
 
-## 📌 后续演进路线与待办清单 (Roadmap & TODO Backlog)
+## 📌 后续演进方向 (Roadmap)
 
-经架构设计与代码综合审查，以下进阶排版与输出优化项已暂存至待办储备池（TODO Backlog）：
+以下方向仍在推进或需分平台验收（详述见 [docs/architecture.md](docs/architecture.md)）：
 
-1. **统一输出与桌面交付**：当前已有 OMML 公式转换及图片降级路径，剩余正确性、Web 交付、桌面组合与系统证据见[完整输出方案](docs/design/output-delivery-observability-2026-12-20.md)。Word/WPS 可编辑性仍需各自实际验收。
-2. **CM6 + Vim**：已决定迁移 CodeMirror 6（Vim 不进首版），编辑命令端口与测试对象两步已落（2026-12-18）；路线、带出规则与剩余步骤见[现行架构说明 §8A](docs/design/architecture-2026-12.md)。
-3. **Tauri**：桌面壳和独立文件适配已有实现，原生工作区/源文件绑定和生产导出接入仍按[迁移方案（册A A8）](docs/design/workbench-and-document-2026-12-20.md)推进，不把工程准备当成全部桌面功能已交付。
+1. **多格式输出与桌面验收**：已支持 10 种导出产物与统一冻结导出源；Word/WPS 原生 OMML 公式可编辑性、Windows 静默 PDF 打印及实体打印效果仍需按对应真实环境分别验收。
+2. **编辑器引擎升级**：已抽象编辑命令端口与测试替身，后续计划迁移至 CodeMirror 6。
+3. **Tauri 桌面集成**：桌面壳、原生文件受守卫通道、本地资源加载与配置化日志均已接入，跨平台桌面安装包与生产导出路径持续按平台实测收口。
 
-开发审查与验证遵循 AGENTS.md「二、分析与验证」：增量审查、按风险选测、复用有效证据；全量验证按触发条件执行。
-
-Mermaid静态SVG封装已在0.9.1实现，接收方无需运行Mermaid引擎；已验证范围和限制见[审查记录](docs/acceptance/html-review-2026-10-24.md)。
+Mermaid 静态 SVG 封装已在 0.9.1 实现，导出接收方无需运行 Mermaid 引擎；安全净化边界与已知端到端限制见 [运行期与 UI 规格](docs/specs/runtime-and-ui.md)。
 
 ---
 

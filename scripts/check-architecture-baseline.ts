@@ -6,7 +6,7 @@ const current = process.argv[2];
 if (!current) throw new Error('Usage: bun run check:architecture-baseline <measurement.json>');
 const read = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8'));
 const results = compareBaselines(
-  await read('docs/acceptance/architecture-a0-baseline.json'),
+  await read('tests/fixtures/architecture-a0-baseline.json'),
   await read(current),
   runtimeBudget.regression,
 );
