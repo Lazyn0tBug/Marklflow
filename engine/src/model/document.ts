@@ -3,6 +3,7 @@
  * 依据《Markdown 编辑器总体设计方案 V0.2.8》第 5.1 节实现
  */
 import {DOCUMENT_TITLE_MAX, IMAGE_QUALITY_DEFAULT} from './documentSchema';
+import type {CodeThemeId} from './codeThemes';
 import type {PaperSize} from './paperSizes';
 import type {StoredPaperThemeId} from './paperThemes';
 
@@ -20,6 +21,7 @@ export interface ThemeSpec {
   lineHeight: number; // 1.5 ~ 2.0
   primaryColor: string;
   paperTheme: StoredPaperThemeId;
+  codeTheme: CodeThemeId;
   paperSize: PaperSize;
   margins: {
     top: number; // mm
@@ -123,6 +125,7 @@ export const DEFAULT_THEME: ThemeSpec = {
   lineHeight: 1.75,
   primaryColor: '#0d9488',
   paperTheme: 'clean-white',
+  codeTheme: 'light-clean',
   paperSize: 'A4',
   margins: {
     top: 20,

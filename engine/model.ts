@@ -18,6 +18,7 @@ export * from './src/model/exportErrors';
 export * from './src/model/exportFormats';
 export * from './src/model/exportHtml';
 export * from './src/model/localResource';
+export * from './src/model/codeThemes';
 export * from './src/model/paperSizes';
 export * from './src/model/paperThemes';
 export * from './src/model/paneSplit';

@@ -3,6 +3,7 @@ import {DEFAULT_THEME, type ThemeSpec} from '../model/document';
 import {themeSchema} from '../model/themeSchema';
 import {documentColor, escapeHtml} from '../policy/htmlRules';
 import {PAPER_SIZES} from '../model/paperSizes';
+import {codePaletteToCssVars, resolveCodePalette} from './codePalettes';
 import {paperPaletteToCssVars, resolveDocumentPaperPalette} from './documentPalettes';
 export const DOCUMENT_CSS = css;
 export function documentStyle(theme: ThemeSpec = DEFAULT_THEME): Record<string, string> {
@@ -13,12 +14,14 @@ export function documentStyle(theme: ThemeSpec = DEFAULT_THEME): Record<string, 
     mono: 'Consolas,"Cascadia Code",monospace',
   };
   const palette = resolveDocumentPaperPalette(t.paperTheme);
+  const codePalette = resolveCodePalette(t.codeTheme);
   return {
     '--mf-primary': documentColor(t.primaryColor),
     '--mf-size': t.fontSize + 'px',
     '--mf-leading': String(t.lineHeight),
     '--mf-font': fonts[t.fontFamily],
     ...paperPaletteToCssVars(palette.tokens),
+    ...codePaletteToCssVars(codePalette.tokens),
     '--mf-paper-min-height': PAPER_SIZES[t.paperSize].heightMm + 'mm',
   };
 }

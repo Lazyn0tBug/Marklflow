@@ -6,6 +6,7 @@ import {SKIP, visit} from 'unist-util-visit';
 import type {Root} from 'mdast';
 import type {Element} from 'hast';
 import {unpreparedMath, type PreparedMath} from './mathRender';
+import {highlightCode} from './codeHighlight';
 import {
   escapeHtml,
   sanitizeDocumentHtml,
@@ -126,7 +127,7 @@ export function parseMarkdownDocument(
                   '><code class="language-' +
                   escapeHtml(lang) +
                   '">' +
-                  escapeHtml(node.value) +
+                  highlightCode(node.value, lang) +
                   '\n</code></pre>';
           return {type: 'raw' as const, value: html, position: node.position!};
         },

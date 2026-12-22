@@ -38,6 +38,21 @@ export {
   type DocumentPaperPalette,
   type DocumentPaperTokens,
 } from './src/render/documentPalettes';
+export {
+  CODE_PALETTE_CSS_VARS,
+  CODE_PALETTE_LIST,
+  CODE_PALETTES,
+  codePaletteToCssVars,
+  resolveCodePalette,
+  type CodeBlockPalette,
+  type CodePaletteTokens,
+} from './src/render/codePalettes';
+export {
+  highlightCode,
+  normalizeCodeLanguage,
+  type CodeTokenKind,
+  type SupportedCodeLanguage,
+} from './src/render/codeHighlight';
 export {pageCss} from './src/render/pagePresentation';
 export {escapeHtml, sanitizeDocumentHtml, documentColor} from './src/render/htmlPolicy';
 export {parseMarkdownDocument, parseMarkdownToHtml} from './src/render/markdownHtml';

@@ -115,8 +115,10 @@
   max-width: 100%;
   overflow: auto;
   padding: 1em;
-  background: var(--mf-doc-code-bg, #f1f5f9);
-  color: var(--mf-doc-code-ink, #1e293b);
+  background: var(--mf-code-bg, var(--mf-doc-code-bg, #f1f5f9));
+  color: var(--mf-code-ink, var(--mf-doc-code-ink, #1e293b));
+  border: 1px solid var(--mf-code-border, #dbe2ea);
+  border-radius: 6px;
   line-height: 1.6;
   tab-size: 2;
   white-space: pre;
@@ -125,6 +127,38 @@
   background: none;
   padding: 0;
   color: inherit;
+}
+.mf-doc .mf-tok-comment {
+  color: var(--mf-code-comment, #5c6773);
+  font-style: italic;
+}
+.mf-doc .mf-tok-keyword {
+  color: var(--mf-code-keyword, #a626a4);
+  font-weight: 500;
+}
+.mf-doc .mf-tok-string {
+  color: var(--mf-code-string, #2e7d32);
+}
+.mf-doc .mf-tok-number {
+  color: var(--mf-code-number, #b45309);
+}
+.mf-doc .mf-tok-type {
+  color: var(--mf-code-type, #0e7490);
+}
+.mf-doc .mf-tok-function {
+  color: var(--mf-code-function, #1d4ed8);
+}
+.mf-doc .mf-tok-operator {
+  color: var(--mf-code-operator, #0f766e);
+}
+.mf-doc .mf-tok-attribute {
+  color: var(--mf-code-attribute, #9a3412);
+}
+.mf-doc .mf-tok-variable {
+  color: var(--mf-code-variable, #be123c);
+}
+.mf-doc .mf-tok-punctuation {
+  color: var(--mf-code-punctuation, #475569);
 }
 .mf-doc img,
 .mf-doc svg {
