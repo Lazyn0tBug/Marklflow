@@ -137,6 +137,27 @@ async function picture(
         if (node.getAttribute(name) === 'currentColor') node.setAttribute(name, '#000000');
     }
     inlineGlyphReferences(clone);
+    if (el.closest('.mf-diagram-dark')) {
+      // 深色 Mermaid 卡片在 HTML 中由父容器 .mf-diagram-dark 衬底；导出 DOCX 仅截取 <svg>，
+      // 需在最底层补一块同色卡片底板，避免浅色线条在 Word 白色纸面上发虚。
+      const backdrop = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      const viewBox = clone
+        .getAttribute('viewBox')
+        ?.trim()
+        .split(/[\s,]+/);
+      if (viewBox && viewBox.length === 4) {
+        backdrop.setAttribute('x', viewBox[0]!);
+        backdrop.setAttribute('y', viewBox[1]!);
+        backdrop.setAttribute('width', viewBox[2]!);
+        backdrop.setAttribute('height', viewBox[3]!);
+      } else {
+        backdrop.setAttribute('width', '100%');
+        backdrop.setAttribute('height', '100%');
+      }
+      backdrop.setAttribute('rx', '6');
+      backdrop.setAttribute('fill', '#141923');
+      clone.insertBefore(backdrop, clone.firstChild);
+    }
     const xml = new XMLSerializer().serializeToString(clone),
       data = new TextEncoder().encode(xml);
     // **拼装与编码都走唯一封装** ✓（`dataUri` ✓）：与旧 `btoa(unescape(...))` 技法数学等价 ✓（对拍在 document-assets.test ✓，清单 P0-1 ✓）。

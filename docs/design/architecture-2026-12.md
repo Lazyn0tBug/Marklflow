@@ -10,46 +10,47 @@
 
 引擎包 `@marklflow/engine` 只产候选产物，不直接发布、写文件、触发下载；宿主（`src/`）组装与发布；平台持有副作用。注入方向 **UI → application → 端口 ← 平台实现**（原重构方案 L49/L112/L118；机器化 `scripts/check-module-boundaries.ts:199-493` 逐 import 判层）。
 
-| 层       | 段根                                      | 职责                                                                   | 关键禁止                                                          |
-| -------- | ----------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 引擎纯层 | `engine/src/{model,parse,policy}`         | 纯语义与规则：模型、解析、净化策略/诊断契约                            | 禁读 window（domGlobals 检查只管 pure 层）；npm 白名单            |
-| 引擎层   | `engine/src/{render,export,storage}`      | 渲染、导出、存储适配；DOM 全局仅限 `ENGINE_DOM_BOUND`（10 项）显式登记 | 不知道应用；只经门面可达（deep import 一律红）；域外禁读 DOM 全局 |
-| 应用层   | `src/application/*`（16 根，见 §2）       | 任务编排、会话、共享渲染编排、缓存端口、状态台、命令与流程             | 纯根不引 React、不碰 DOM                                          |
-| 平台层   | `src/platform/{web,tauri}` + `src/styles` | 端口实现与宿主原语；`@tauri-apps` 只许在 `platform/tauri`              | 应用层不直碰 `console`/原生 API                                   |
-| 表现层   | `src/components` + `src/presentation`     | React 视图；只消费应用服务与任务状态                                   | 不直调引擎、不做平台判断（`isTauri()` 封装在组合根）              |
+| 层       | 段根                                                            | 职责                                                                    | 关键禁止                                                          |
+| -------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 引擎纯层 | `engine/src/{model,parse,policy}`                               | 纯语义与规则：模型、解析、净化策略/诊断契约                             | 禁读 window（domGlobals 检查只管 pure 层）；npm 白名单            |
+| 引擎层   | `engine/src/{render,export,storage}`                            | 渲染、导出、存储适配；DOM 全局仅限 `ENGINE_DOM_BOUND`（10 项）显式登记  | 不知道应用；只经门面可达（deep import 一律红）；域外禁读 DOM 全局 |
+| 应用层   | `src/application/*`（17 根，见 §2）                             | 任务编排、会话、共享渲染编排、主题色系、缓存端口、状态台、命令与流程    | 纯根不引 React、不碰 DOM                                          |
+| 平台层   | `src/platform/*.ts` + `src/platform/{web,tauri}` + `src/styles` | 中立端口门面、端口实现与宿主原语；`@tauri-apps` 只许在 `platform/tauri` | 应用层不直碰 `console`/原生 API                                   |
+| 表现层   | `src/components` + `src/presentation`                           | React 视图；只消费应用服务与任务状态                                    | 不直调引擎、不做平台判断（`isTauri()` 封装在组合根）              |
 
 调度与交付的两条独立轴：**前后台各一个 Worker、每角色最多 1 活跃、各自串行**（原重构方案 L209；`src/application/tasks/roleQueue.ts`、`roleScheduler.ts`、`roleExecutor.ts`、`dualWorkerPolicy.ts`）；**导出独立于角色队列**——ExportService 持单一 busy 与冻结输入，切换文档不取消，预览 DOM 不作权威输入（L213/237-239；`src/application/exports/exportService.ts`）。
 
 ## 2. 模块地图（以边界脚本段根为准）
 
-旧方案的目标模块表已被 2026-12 的引擎包化与工作台模型取代；本表按 `scripts/check-module-boundaries.ts` 现行段根（其常量注释即"为什么"）列应用层 16 根 + 2 消息根：
+旧方案的目标模块表已被 2026-12 的引擎包化与工作台模型取代；本表按 `scripts/check-module-boundaries.ts` 现行段根（其常量注释即"为什么"）列应用层 17 根 + 2 消息根：
 
-| 根                                             | 职责                                                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `application/tasks`                            | 角色队列与任务治理（双串行 Worker 策略、预览身份、预算冻结）                                 |
-| `application/exports`                          | 统一导出入口与文件名预算（单 busy、冻结输入）                                                |
-| `application/sync`                             | 同步层（与输入层互不引用，总体设计 §4.3.1）                                                  |
-| `application/input`                            | 输入门限（纯：只与用户交互、不与组件交互）                                                   |
-| `application/messagecategories`                | 共享封闭词表（纯；导出层可用；目标路径无扩展名）                                             |
-| `application/limits`                           | 读写上限（纯数据单文件、零 import；2026-12-19 自 engine 迁出；契约 JSON 只是测试对账基准）   |
-| `application/sessions`                         | 会话（内容、撤销、dirty 判定）                                                               |
-| `application/workspace`                        | 工作区（文档列表与切换）                                                                     |
-| `application/workbench`                        | 工作台容器（纯状态与转换；工作台模型 §11）                                                   |
-| `application/flows`                            | 流程运行器（纯编排；§13.1）                                                                  |
-| `application/drafts`                           | 草稿落盘器（纯排队与落盘）                                                                   |
-| `application/commands`                         | 命令层＝入口＋步骤（应用层最上面；**只有 App 引它**，反向一条不许；`INV-WB-19`）             |
-| `application/layout`                           | 测量层上半：版面读数端口类型与"谁在定"（测量层 §5）                                          |
-| `application/previewcache`                     | 缓存端口（同步内存 Map：lookup/invalidate/evict，`memoryPreviewCache.ts:52,101,111`）        |
-| `application/rendering`                        | 共享渲染编排层（平台无关的 `PreviewRuntime`、`PreviewWorkerRuntime`、`PreviewRendererPort`） |
-| `application/status`                           | 状态显示台纯模型与通道投影（`StatusBoard` 与各领域 contributor，不碰 DOM/React）             |
-| `application/messages` / `application/notices` | 消息构造与通知（命令层可引的三模块之二）                                                     |
+| 根                                             | 职责                                                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `application/tasks`                            | 角色队列与任务治理（双串行 Worker 策略、预览身份、预算冻结）                                  |
+| `application/exports`                          | 统一导出入口与文件名预算（单 busy、冻结输入）                                                 |
+| `application/sync`                             | 同步层（与输入层互不引用，总体设计 §4.3.1）                                                   |
+| `application/input`                            | 输入门限（纯：只与用户交互、不与组件交互）                                                    |
+| `application/messagecategories`                | 共享封闭词表（纯；导出层可用；目标路径无扩展名）                                              |
+| `application/limits`                           | 读写上限（纯数据单文件、零 import；2026-12-19 自 engine 迁出；契约 JSON 只是测试对账基准）    |
+| `application/sessions`                         | 会话（内容、撤销、dirty 判定）                                                                |
+| `application/workspace`                        | 工作区（文档列表与切换）                                                                      |
+| `application/workbench`                        | 工作台容器（纯状态与转换；工作台模型 §11）                                                    |
+| `application/flows`                            | 流程运行器（纯编排；§13.1）                                                                   |
+| `application/drafts`                           | 草稿落盘器（纯排队与落盘）                                                                    |
+| `application/commands`                         | 命令层＝入口＋步骤（应用层最上面；**只有 App 引它**，反向一条不许；`INV-WB-19`）              |
+| `application/layout`                           | 测量层上半：版面读数端口类型与"谁在定"（测量层 §5）                                           |
+| `application/previewcache`                     | 缓存端口（同步内存 Map：lookup/invalidate/evict，`memoryPreviewCache.ts:52,101,111`）         |
+| `application/rendering`                        | 共享渲染编排层（平台无关的 `PreviewRuntime`、`PreviewWorkerRuntime`、`PreviewRendererPort`）  |
+| `application/status`                           | 状态显示台纯模型与通道投影（`StatusBoard` 与各领域 contributor，不碰 DOM/React）              |
+| `application/theme`                            | 工作界面主题纯模型、独立深/浅色系表与注册表（§8G T1，与预览文档纸面严格正交，不碰 DOM/React） |
+| `application/messages` / `application/notices` | 消息构造与通知（命令层可引的三模块之二）                                                      |
 
 逐根的允许/禁止依赖以脚本为准；验收目录 E01—E12 是现行验收索引（原实施验收 L161-174；现行契约挂 `docs/README.md:44-50`）。
 
 ## 3. 端口与门面
 
 - **引擎门面族**：逻辑上一个门面契约，物理上是聚合 `index` + 五个子门面；绕开包名直捣 `engine/src` 的 deep import 一律红（`check-module-boundaries.ts:14-16,97-106`）。
-- **统一导出入口**：各格式同入口（`src/application/exports/exportService.ts`、`exportFile.ts`）；平台组合根 `platform/web/exportService.ts` 与 `platform/tauri/exportService.ts` 各自注入交付端口。
+- **统一导出入口**：各格式经插件注册表同入口（`src/application/exports/exportService.ts`、`plugin.ts`、`plugins/*`、`exportDialog.ts`、`exportFile.ts`）；共享平台装配 `src/platform/exportPlugins.ts` 与中立会话入口 `src/platform/exportService.ts` 统一封装五大内置插件，Web（`platform/web/exportService.ts`）与原生（`platform/tauri/exportService.ts`）组合根仅注入 `selectSave`/`deliverPdf`/`generateImage` 交付原语（§8F E1–E4）。
 - **共享渲染入口**：平台无关的预览运行时与渲染端口在 `src/application/rendering/`；共享引擎渲染管线与宿主端口装配在 `src/platform/rendering.ts`、`src/platform/enginePorts.ts` 与 `src/platform/workspaceResourceSets.ts`，Web（`platform/web/workbenchPreviewRuntime.ts`）与原生（`platform/tauri/rendering.ts`）共用同一份渲染管线与编排壳。
 - **Worker 适配**：`src/workers/markdownWorker.ts` 由 `src/platform/web/markdownWorkerAdapter.ts:25` 创建；适配器管 Worker/回调归属（原重构方案 §8 资源归属表）。
 - **文件名契约**：系统保存驱动只接建议名、不保证默认采用（[命名契约](../contracts/export-filename-contract-2026-10-29.md)；三案 2026-12-12 结案记录见 reviews `export-pdf-filename-and-export-dialog-2026-12-12.md`）。

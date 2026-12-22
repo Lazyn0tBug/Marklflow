@@ -94,12 +94,17 @@ export const Editor: React.FC<EditorProps> = ({
   const stale = useRef(true);
 
   const composing = useRef(false);
+  const onCompositionRef = useRef(onComposition);
+  onCompositionRef.current = onComposition;
   const [composition, setComposition] = useState<string | null>(null);
   const refreshLayout = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     setComposition(null);
     return () => {
-      composing.current = false;
+      if (composing.current) {
+        composing.current = false;
+        onCompositionRef.current?.(false);
+      }
     };
   }, [sessionId, activeTextareaRef]);
   /**

@@ -16,6 +16,7 @@ import {
   normalizePaperTheme,
   themeSchema,
 } from '@marklflow/engine/model';
+import {buildSvg} from '../../engine/src/export/imageCapture';
 
 /**
  * 文档浅色纸面色系表与 `document.css` 语义变量化验收单测（§8H P2）。
@@ -91,6 +92,37 @@ describe('文档浅色纸面色系表（§8H P2）', () => {
       expect(html).toContain(`--mf-paper:${expected.paper}`);
       expect(html).toContain(`--mf-doc-quote-bg:${expected.quoteBg}`);
       expect(html).not.toContain('oklch(');
+    }
+  });
+
+  it('图片导出 buildSvg 保留 mf-pagination 宿主类名，使分页纸张底色与代码块换行规则生效', () => {
+    const page = document.createElement('div');
+    page.className = 'pagedjs_page';
+    page.innerHTML =
+      '<div class="pagedjs_sheet"><article class="mf-doc"><p>暖纸</p></article></div>';
+
+    const prevBodyClass = document.body.className;
+    try {
+      document.body.className = '';
+      const defaultSvg = buildSvg(
+        page,
+        '.mf-pagination .pagedjs_sheet{background:#fbf7ee}',
+        400,
+        600,
+      );
+      expect(defaultSvg).toContain('class="mf-pagination"');
+      expect(defaultSvg).toContain('background:#fbf7ee');
+
+      document.body.className = 'custom-host';
+      const mergedSvg = buildSvg(page, '', 400, 600);
+      expect(mergedSvg).toContain('class="custom-host mf-pagination"');
+
+      document.body.className = 'mf-pagination';
+      const inheritedSvg = buildSvg(page, '', 400, 600);
+      expect(inheritedSvg).toContain('class="mf-pagination"');
+      expect(inheritedSvg).not.toContain('mf-pagination mf-pagination');
+    } finally {
+      document.body.className = prevBodyClass;
     }
   });
 });

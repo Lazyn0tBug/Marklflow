@@ -106,3 +106,48 @@ it('does not leave sibling image conversions running after a failed image releas
     vi.unstubAllGlobals();
   }
 });
+
+it('prepends a #141923 card backdrop rect when exporting .mf-diagram-dark SVGs to DOCX', async () => {
+  vi.stubGlobal(
+    'Image',
+    vi.fn(function () {
+      const image = document.createElement('img');
+      image.decode = () => Promise.resolve();
+      return image;
+    }),
+  );
+  const ctxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: () => {},
+    getImageData: () => ({data: new Uint8ClampedArray([20, 25, 35, 255])}),
+  } as unknown as CanvasRenderingContext2D);
+  const dataUrlSpy = vi
+    .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    .mockReturnValue('data:image/png;base64,iVBORw0KGgo=');
+
+  try {
+    const blob = await exportDocumentToDocx(
+      htmlArtifact(
+        '<figure class="mf-diagram mf-diagram-dark"><svg viewBox="-8 -8 120 60"><path d="M0 0 L10 10" stroke="#e2e8f0"/></svg></figure>' +
+          '<figure class="mf-diagram"><svg viewBox="0 0 100 50"><path d="M0 0 L10 10" stroke="#111827"/></svg></figure>',
+      ),
+      {allowSourceFallback: true},
+    );
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    const svgFiles = Object.keys(zip.files).filter((name) => name.endsWith('.svg'));
+    expect(svgFiles).toHaveLength(2);
+    const svgs = await Promise.all(svgFiles.map((name) => zip.file(name)!.async('string')));
+
+    const darkSvg = svgs.find((content) => content.includes('stroke="#e2e8f0"'));
+    const lightSvg = svgs.find((content) => content.includes('stroke="#111827"'));
+    expect(darkSvg).toBeDefined();
+    expect(lightSvg).toBeDefined();
+    expect(darkSvg).toMatch(
+      /<svg[^>]*><rect[^>]*x="-8"[^>]*y="-8"[^>]*width="120"[^>]*height="60"[^>]*rx="6"[^>]*fill="#141923"/,
+    );
+    expect(lightSvg).not.toContain('fill="#141923"');
+  } finally {
+    ctxSpy.mockRestore();
+    dataUrlSpy.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

@@ -149,7 +149,7 @@ function cssTextOf(doc: Document): string {
  * ⇒⇒⇒④ 交给 `XMLSerializer` 出去 ⇒⇒ void 元素自闭合 ✓ ⇒⇒ 裸 `&` 被转义 ✓ ⇒⇒⇒④
  * ⇒⇒⇒④（`INV-IMG-12` ✓）⇒⇒⇒④
  */
-function buildSvg(element: Element, css: string, width: number, height: number): string {
+export function buildSvg(element: Element, css: string, width: number, height: number): string {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('width', String(width));
   svg.setAttribute('height', String(height));
@@ -157,6 +157,14 @@ function buildSvg(element: Element, css: string, width: number, height: number):
   host.setAttribute('width', '100%');
   host.setAttribute('height', '100%');
   const box = document.createElementNS(XHTML_NS, 'div');
+  // 继承分页宿主类名并确保包含 mf-pagination，使 .mf-pagination .pagedjs_sheet 与分页代码块换行规则在导出图中同样生效。
+  const bodyClass = element.ownerDocument?.body?.className?.trim() ?? '';
+  const hostClass = bodyClass
+    ? bodyClass.split(/\s+/).includes('mf-pagination')
+      ? bodyClass
+      : `${bodyClass} mf-pagination`
+    : 'mf-pagination';
+  box.setAttribute('class', hostClass);
   box.setAttribute('style', `width:${width}px;height:${height}px`);
   if (css) {
     const style = document.createElementNS(XHTML_NS, 'style');

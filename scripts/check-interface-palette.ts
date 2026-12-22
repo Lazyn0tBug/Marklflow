@@ -53,8 +53,8 @@ export const FORBIDDEN_RAW_PALETTE_FAMILIES = [
   'stone',
 ] as const;
 
-/** 界面层 ✓ ⇒⇒ 工具外壳的那些地方 ✓ ⇒⇒ 核心与应用层、文档纸面样式不在其中 ✓ ⇒⇒⇒④ */
-export const INTERFACE_ROOTS = ['src/components', 'src/App.tsx'];
+/** 界面层 ✓ ⇒⇒ 工具外壳与表现层的那些地方 ✓ ⇒⇒ 核心与应用层、文档纸面样式不在其中 ✓ ⇒⇒⇒④ */
+export const INTERFACE_ROOTS = ['src/components', 'src/presentation', 'src/App.tsx'];
 
 /** 仅用于根底色而不暴露为 Tailwind `@theme inline` 工具类的变量 ✓。 */
 const NON_UTILITY_THEME_VARS = new Set(['--mf-app-bg']);

@@ -1,3 +1,5 @@
+import React, {act} from 'react';
+import {createRoot} from 'react-dom/client';
 import {describe, expect, it, vi} from 'vitest';
 import {createNewDocument, parseMarkdownDocument, renderDocument} from '@marklflow/engine';
 import {
@@ -20,6 +22,7 @@ import type {
   TaskRequest,
 } from '@/src/application/tasks/contracts';
 import {runMarkdownWorkerTask} from '@/src/application/tasks/markdownWorkerTask';
+import {Editor} from '@/src/components/editor/Editor';
 import * as engineParseMarkdown from '../../engine/src/parse/markdown';
 
 /**
@@ -174,6 +177,104 @@ describe('V1 PreviewActivationScheduler：尾沿合并防抖与 IME 组合门控
     scheduler.reset();
     clock.advance(500);
     expect(committed).toHaveLength(2);
+  });
+
+  it('跨文档激活或 forget 活跃文档时主动复位 IME 组合标志，避免新文档编辑永久挂起', () => {
+    const clock = new FakeClock();
+    const committed: PreviewActivationTarget[] = [];
+    const scheduler = new PreviewActivationScheduler(
+      clock,
+      (target) => committed.push(target),
+      300,
+    );
+
+    scheduler.schedule({documentId: 'doc-1', kind: 'preview.flow', configVersion: 1, revision: 1});
+    scheduler.setComposing(true);
+    expect(scheduler.isComposing).toBe(true);
+
+    // 未收到旧文档 compositionend 就切到 doc-2：激活 doc-2 并自动复位组合标志
+    scheduler.schedule({documentId: 'doc-2', kind: 'preview.flow', configVersion: 1, revision: 1});
+    expect(scheduler.isComposing).toBe(false);
+    expect(committed.at(-1)?.documentId).toBe('doc-2');
+
+    // 切文档后在 doc-2 的普通编辑必须按 300ms 尾沿窗口正常提交
+    scheduler.schedule({documentId: 'doc-2', kind: 'preview.flow', configVersion: 1, revision: 2});
+    clock.advance(300);
+    expect(committed.at(-1)).toMatchObject({documentId: 'doc-2', revision: 2});
+
+    // 关闭正在组合的活跃文档（forget）同样复位组合标志
+    scheduler.setComposing(true);
+    scheduler.forget('doc-2');
+    expect(scheduler.isComposing).toBe(false);
+  });
+
+  it('Editor 在 IME 组合中途卸载或切换 sessionId 时主动回调 onComposition(false)', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const prevResizeObserver = globalThis.ResizeObserver;
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    }
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const calls: boolean[] = [];
+    const onComposition = (active: boolean) => calls.push(active);
+
+    try {
+      act(() => {
+        root.render(
+          React.createElement(Editor, {
+            sessionId: 'doc-1',
+            value: 'hello',
+            onChange: () => {},
+            onComposition,
+          }),
+        );
+      });
+      const textarea = container.querySelector('textarea')!;
+      act(() => {
+        textarea.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+      });
+      expect(calls).toEqual([true]);
+
+      // 组合中途切换 sessionId 应主动释放组合态
+      act(() => {
+        root.render(
+          React.createElement(Editor, {
+            sessionId: 'doc-2',
+            value: 'world',
+            onChange: () => {},
+            onComposition,
+          }),
+        );
+      });
+      expect(calls).toEqual([true, false]);
+
+      // 再次进入组合态后直接卸载组件，也应释放组合态
+      const nextTextarea = container.querySelector('textarea')!;
+      act(() => {
+        nextTextarea.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+      });
+      expect(calls).toEqual([true, false, true]);
+
+      act(() => {
+        root.unmount();
+      });
+      expect(calls).toEqual([true, false, true, false]);
+    } finally {
+      container.remove();
+      vi.unstubAllGlobals();
+      if (prevResizeObserver === undefined) {
+        delete (globalThis as {ResizeObserver?: unknown}).ResizeObserver;
+      } else {
+        globalThis.ResizeObserver = prevResizeObserver;
+      }
+    }
   });
 });
 

@@ -2,6 +2,7 @@ import {describe, it, expect} from 'vitest';
 import {
   checkPalette,
   checkRawTeal,
+  INTERFACE_ROOTS,
   normalizeColor,
   ROLE_SOURCES,
 } from '../../scripts/check-interface-palette';
@@ -112,5 +113,9 @@ describe('界面层有没有直写 teal-N', () => {
         {path: 'src/components/x.tsx', source: 'className="bg-primary text-primary-ink"'},
       ]),
     ).toEqual([]);
+  });
+
+  it('扫描根覆盖 src/components、src/presentation 与 src/App.tsx', () => {
+    expect(INTERFACE_ROOTS).toEqual(['src/components', 'src/presentation', 'src/App.tsx']);
   });
 });

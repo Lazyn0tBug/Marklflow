@@ -73,6 +73,9 @@ export class PreviewActivationScheduler {
 
   /** 跳过防抖与 IME 门控立即激活（用于显式刷新、授权重跑、单测直调等）。 */
   activateNow(target: PreviewActivationTarget): void {
+    if (this.lastSubmitted && target.documentId !== this.lastSubmitted.documentId) {
+      this.composing = false;
+    }
     this.clearTimer();
     this.pending = undefined;
     this.commit(target);
@@ -91,6 +94,8 @@ export class PreviewActivationScheduler {
 
   /** 清除指定文档的挂起与历史记录（文档关闭或资产集重置时调用）。 */
   forget(documentId: string): void {
+    const matched =
+      this.pending?.documentId === documentId || this.lastSubmitted?.documentId === documentId;
     if (this.pending?.documentId === documentId) {
       this.clearTimer();
       this.pending = undefined;
@@ -98,6 +103,7 @@ export class PreviewActivationScheduler {
     if (this.lastSubmitted?.documentId === documentId) {
       this.lastSubmitted = undefined;
     }
+    if (matched) this.composing = false;
   }
 
   /** 清空计时器与全部状态（运行时停止或清空视图时调用）。 */

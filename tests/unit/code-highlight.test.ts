@@ -172,6 +172,12 @@ describe('轻量纯 JS 代码语法高亮器（§8H P3）', () => {
       // 还原纯文本必须与原始源码逐字符一致
       expect(stripHtmlAndUnescape(highlighted), `${sample.lang} lossless text`).toBe(sample.code);
     }
+
+    // 回归：运算符后紧接 SQL `--` 行注释时不得吞掉首个 `-`
+    const sqlTightComment = highlightCode('SELECT a+--comment\nFROM t;', 'sql');
+    expect(sqlTightComment).toContain('<span class="mf-tok-operator">+</span>');
+    expect(sqlTightComment).toContain('<span class="mf-tok-comment">--comment</span>');
+    expect(stripHtmlAndUnescape(sqlTightComment)).toBe('SELECT a+--comment\nFROM t;');
   });
 
   it('严格转义 XSS / HTML 载荷，并通过既有 sanitizeDocumentHtml 白名单无剥离', () => {

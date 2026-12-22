@@ -1167,10 +1167,11 @@ function highlightGeneric(code: string, profile: GenericProfile): string {
     if ('+-*/%=!<>&|^~?'.includes(ch)) {
       let j = i + 1;
       while (j < n && '+-*/%=!<>&|^~?'.includes(code[j]!) && j - i < 3) {
-        // Avoid swallowing comment openings like `//` or `/*`
+        // Avoid swallowing comment openings like `//`, `/*`, or SQL `--`
         if (
           (profile.slashLineComment && code[j] === '/' && code[j + 1] === '/') ||
-          (profile.blockComment && code[j] === '/' && code[j + 1] === '*')
+          (profile.blockComment && code[j] === '/' && code[j + 1] === '*') ||
+          (profile.dashLineComment && code[j] === '-' && code[j + 1] === '-')
         ) {
           break;
         }
