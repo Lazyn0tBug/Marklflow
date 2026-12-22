@@ -1,5 +1,6 @@
 import {it, expect} from 'vitest';
 import {fileFailureMessage, FileFailure} from '@/src/platform/fileFailure';
+import {NATIVE_STATUS_CODES, nativeFailureGaps} from '../../scripts/check-native-failures';
 
 /**
  * The native side reports a stable machine code; the words the user reads are mapped here, so
@@ -26,4 +27,12 @@ it('carries the limit when the failure is about the size', () => {
   expect(error.code).toBe('file-too-large');
   expect(error.limitBytes).toBe(50 * 1024 * 1024);
   expect(error.message).toBe('文件超过 50MiB 的上限');
+});
+
+it('INV-NATIVE-1 direct gate flags unknown native failure codes while allowing status codes', () => {
+  expect(nativeFailureGaps(['file-too-large', ...NATIVE_STATUS_CODES])).toEqual([]);
+  const gaps = nativeFailureGaps(['file-too-large', 'native-brand-new-code']);
+  expect(gaps).toHaveLength(1);
+  expect(gaps[0]).toContain('INV-NATIVE-1');
+  expect(gaps[0]).toContain('native-brand-new-code');
 });

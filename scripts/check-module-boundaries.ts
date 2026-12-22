@@ -26,7 +26,7 @@ const ENGINE_PURE_ROOTS = [
 // **引擎层** ✓（docs/design/engine-extraction-plan-2026-12-15.md R3/§6.1 ✓）：render+export+storage
 // 受与纯层同源的 import 纯度约束（不知道应用 ✓、npm 白名单 ✓），但 **DOM 全局是引擎声明的宿重要求** ✓
 // ⇒⇒ domGlobals 检查仍只管 pure 层 ✓（引擎不进 pure 集合 ⇒⇒ 豁免自动成立 ✓）；
-// 引擎可引：引擎同层 ✓、纯层 ✓、docs/contracts ✓、`src/styles/`（引擎的展示 CSS ✓）。
+// 引擎可引：引擎同层 ✓、纯层 ✓、`src/styles/`（引擎的展示 CSS ✓）。
 const ENGINE_TIER_ROOTS = [
   ['engine', 'src', 'render'],
   ['engine', 'src', 'export'],
@@ -47,7 +47,6 @@ const EXPORT_PLUGIN_AGNOSTIC_FILES = new Set([
 ]);
 const EXPORT_FORMAT_LITERALS = new Set<string>(EXPORT_FORMATS);
 const EXPORT_MODAL_FORBIDDEN_ENGINE_HELPERS = new Set(['groupDocxIssues']);
-const CONTRACT_ROOT = ['docs', 'contracts'] as const;
 const taskRoot = ['src', 'application', 'tasks'] as const;
 const exportRoot = ['src', 'application', 'exports'] as const;
 const syncRoot = ['src', 'application', 'sync'] as const;
@@ -56,7 +55,7 @@ const inputRoot = ['src', 'application', 'input'] as const;
 // **共享的封闭词表** ✓ ⇒⇒ 纯的 ✓ ⇒⇒ 导出层可以用它 ✓ ⇒⇒ **目标路径没有扩展名** ✓ ⇒⇒ 比较时不带 `.ts` ✓
 const categoryRoot = ['src', 'application', 'messagecategories'] as const;
 // **应用的读取与写回上限** ✓ ⇒⇒ 纯数据单文件 ✓（零 import ✓）⇒⇒ 2026-12-19 自 engine 迁出 ✓
-// ⇒⇒ 宿主政策归宿主 ✓ ⇒⇒ 契约 JSON 只是测试对账基准 ✓（见 docs/contracts/file-read.json ✓）
+// ⇒⇒ 宿主政策归宿主 ✓ ⇒⇒ 与原生侧常量由单测直接双向对账 ✓
 const limitRoot = ['src', 'application', 'limits'] as const;
 const sessionRoot = ['src', 'application', 'sessions'] as const;
 const workspaceRoot = ['src', 'application', 'workspace'] as const;
@@ -132,14 +131,6 @@ const htmlFormats = new Set([
   'engine/src/render/htmlpaginator.ts',
   'src/platform/web/pdfdelivery.ts',
 ]);
-
-/**
- * **契约是数据，不是层** ✓ ⇒⇒ 纯模块可以读 `docs/contracts/*.json` ✓
- * ⇒⇒ 两端读的是同一份事实 ⇒⇒ 某一层不必再抄一份 ✓ ⇒⇒ 抄的那份才是漂移的来源 ✓。
- */
-function isContract(target: string) {
-  return inside(target, CONTRACT_ROOT) && target.endsWith('.json');
-}
 
 /**
  * **`@/` 仓库根锚点 → 根相对目标** ✓（import 约定 ✓，§6.1 ✓）。
@@ -351,7 +342,6 @@ export function checkModuleSource(file: string, source: string, root = process.c
     if (!pure && !engineTier) return;
     if (target !== undefined) {
       if (
-        !isContract(target) &&
         // **引擎门面是纯层的正向依赖** ✓（R4 ✓）：应用各层可消费门面（聚合或子门面 ✓）——内部路径由上面的门面断言拦 ✓。
         !isEngineFacade(target) &&
         !insideAny(target, ENGINE_PURE_ROOTS) &&

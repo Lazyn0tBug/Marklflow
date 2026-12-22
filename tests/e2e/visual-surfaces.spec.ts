@@ -1,17 +1,10 @@
 import {test, expect, type Page, type TestInfo} from './fixtures';
-import {mkdirSync, readFileSync} from 'node:fs';
+import {mkdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {sourceEditor} from './editor';
 
 /**
- * **视觉验收** ✓ ⇒⇒ 按 `docs/contracts/visual-surfaces.json` 那张清单逐项渲染 ✓ ⇒⇒
- *
- * **为什么它是门** ✓ ⇒⇒ 清单里有的项**渲染不出来** ⇒⇒ 这道门就红 ✓ ⇒⇒
- * ⇒⇒ 界面改了 ⇒⇒ 清单没加项 ⇒⇒ **那处改动就没有证据** ⇒⇒
- *
- * **它证明什么** ✓ ⇒⇒ 只证明"**该看的都渲染出来了**" ✓ ⇒⇒
- * ⇒⇒ 好不好 ⇒⇒ 仍要人看那些图 ✓ ⇒⇒
+ * 视觉验收：按内置「宽度 × 状态」矩阵逐项渲染并附截图证据。
  */
 
 interface SurfaceEntry {
@@ -22,12 +15,59 @@ interface SurfaceEntry {
   note?: string;
 }
 
-const contract = JSON.parse(
-  readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), '../../docs/contracts/visual-surfaces.json'),
-    'utf8',
-  ),
-) as {surfaces: SurfaceEntry[]};
+const contract: {surfaces: readonly SurfaceEntry[]} = {
+  surfaces: [
+    {
+      id: 'export-dialog-1280-default',
+      surface: 'export-dialog',
+      width: 1280,
+      state: 'default',
+      note: '导出对话框：默认态（HTML 网页选中）',
+    },
+    {
+      id: 'export-dialog-1280-image-pages',
+      surface: 'export-dialog',
+      width: 1280,
+      state: 'target:image-pages',
+      note: '导出对话框：换到导出图并选每页一张',
+    },
+    {
+      id: 'export-dialog-1280-too-long',
+      surface: 'export-dialog',
+      width: 1280,
+      state: 'too-long',
+      note: '导出对话框：文档超过五页时禁用整篇一张',
+    },
+    {
+      id: 'export-dialog-390-default',
+      surface: 'export-dialog',
+      width: 390,
+      state: 'default',
+      note: '导出对话框：窄屏默认态',
+    },
+    {
+      id: 'export-dialog-390-image-pages',
+      surface: 'export-dialog',
+      width: 390,
+      state: 'target:image-pages',
+      note: '导出对话框：窄屏换到导出图并选每页一张',
+    },
+    {
+      id: 'export-dialog-390-too-long',
+      surface: 'export-dialog',
+      width: 390,
+      state: 'too-long',
+      note: '导出对话框：窄屏下文档超过五页',
+    },
+    {
+      id: 'top-bar-1280-default',
+      surface: 'top-bar',
+      width: 1280,
+      state: 'default',
+      note: '顶栏：网页端无桌面自绘窗口按钮',
+    },
+  ],
+};
 
 /** 短文档 ⇒⇒ 一两页 ✓ ⇒⇒ "整篇一张"那个范围选项**可选** ✓ ⇒⇒ */
 const shortSource = '# 卡片布局\n\n正文一段。\n\n'.repeat(3);

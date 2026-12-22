@@ -146,7 +146,7 @@ pub fn commit_bytes(
 
 #[cfg(test)]
 mod tests {
-    use super::super::shared_contract;
+    use super::super::shared_file_read_cases;
     use super::*;
     use std::io::Write;
 
@@ -268,14 +268,10 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"new");
     }
 
-    /// **同一批字节 ⇒ 同一个标识** ✓。
-    ///
-    /// **样本是两端共用的那一份** ✓（`docs/contracts/file-read.json` ✓）
-    /// ⇒ ⇒ 浏览器侧在同一个文件上断言 ✓ ⇒ ⇒ 两端对同一批字节给出不同的结果时
-    /// ⇒ ⇒ **两边各有一条红** ✓ ⇒ ⇒ 漂移无处藏 ✓（§9 ✓）。
+    /// 同一批 UTF-8 / BOM 字节样本与浏览器侧产出一致结果（夹具：`tests/fixtures/file-read-cases.json`）。
     #[test]
     fn the_read_port_gives_the_same_result_as_the_browser_side() {
-        let value = shared_contract();
+        let value = shared_file_read_cases();
         let cases = value["cases"].as_array().expect("cases must be an array");
         assert!(!cases.is_empty(), "the shared read cases must not be empty");
         for case in cases {

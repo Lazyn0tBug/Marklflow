@@ -1,7 +1,6 @@
 /**
- * **冻结的 A0 运行预算** ✓（2026-12-19 起常量在代码 ✓——契约 JSON 不进交付物 ✓）
- * ⇒⇒ `docs/contracts/architecture-runtime-budget.json` 是**对账基准** ✓
- * ⇒⇒ `tests/unit/runtime-budget.test.ts` 盯住深相等 ✓ ⇒⇒ A0 冻结门禁仍读 JSON ✓ ⇒⇒⇒④
+ * **冻结的 A0 运行预算** ✓（常量在代码，唯一出处 ✓）
+ * ⇒⇒ `tests/unit/runtime-budget.test.ts` 与 `scripts/check-architecture-baseline.ts` 直接读取本模块 ✓ ⇒⇒⇒④
  *
  * **引擎真消费** ✓（domScheduling 的阶段期限 ✓）⇒⇒ 预算归引擎 ✓ ⇒⇒ 应用经门面取 ✓（tasks/budget.ts）⇒⇒⇒④
  * **status/clock 等叙述字段保留原文** ✓（验收身份与平台语义，不是当前实现声明 ✓）

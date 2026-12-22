@@ -1,25 +1,20 @@
 import {describe, expect, it} from 'vitest';
-import contract from '../../docs/contracts/export-artifacts.json';
 import {exportFile} from '../../src/application/exports/exportFile';
 import {EXPORT_FORMATS, EXPORT_FORMAT_SPECS} from '@marklflow/engine/model';
 
 import {
   artifactGaps,
+  EXPORT_ARTIFACT_CONTRACT as contract,
   pendingRequirements,
   registryGaps,
 } from '../../scripts/check-export-artifacts';
 
 /**
- * **产物契约的三方对账** ✓ ⇒⇒
- *
- * **三方** ⇒⇒ 契约那份 ✓、前端那份（`EXPORT_FORMATS` ✓）、实现给用户的那份（`exportFile` ✓）⇒⇒⇒④
- * ⇒⇒ 第四方是原生侧那份（`check-export-artifacts.ts` 对账 ✓）⇒⇒⇒④
- * ⇒⇒ 第五方是**引擎格式注册表**（运行期事实 ✓，`registryGaps` 对账 ✓）⇒⇒⇒④
- *
- * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §5（U1 ✓）⇒⇒⇒④
+ * 产物规格对账（无 JSON 中间层）：
+ * 引擎 `EXPORT_FORMATS`/`EXPORT_FORMAT_SPECS` ↔ `exportFile` ↔ 原生 `export_formats!` ↔ 强制点规格表。
  */
 
-describe('产物契约', () => {
+describe('产物规格', () => {
   it('名单三方相等，且没有重', () => {
     const ids = contract.artifacts.map((artifact) => artifact.id);
     expect(new Set(ids).size).toBe(ids.length);

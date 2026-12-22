@@ -1,23 +1,9 @@
 /**
- * **产物契约的对账** ✓ ⇒⇒
+ * 产物规格与强制点的直接对账门禁（无 JSON 契约中间层）：
  *
- * **管什么** ⇒⇒ `docs/contracts/export-artifacts.json` 与**两侧实现**对不对得上 ✓ ⇒⇒
- * ⇒⇒ 以及契约里声明的**强制点是不是真的存在** ✓ ⇒⇒⇒④
- *
- * **为什么要有这道门** ⇒⇒ 契约写在文档里 ⇒⇒ 文档不会自己跟实现跑偏 ⇒⇒⇒④
- * ⇒⇒ 而"一份契约、多处强制"这件事**靠人记不住** ⇒⇒⇒④
- * ⇒⇒⇒④ 所以：契约说某处强制 ⇒⇒ 那处必须真的写着那个编号 ⇒⇒ 对不上就红 ✓ ⇒⇒⇒④
- *
- * **对三件事** ⇒⇒
- * 1. **产物的名单** ⇒⇒ 契约里那份 = 前端那份 = 原生侧那份 ⇒⇒ 三方相等 ✓ ⇒⇒⇒④
- * 2. **后缀与 MIME** ⇒⇒ 契约里那份 = 实现给用户的**那份**（`exportFile` ✓）⇒⇒⇒④
- * 3. **强制点** ⇒⇒ 每条要求至少有一处 ⇒⇒ 那一处必须写着那个编号 ✓ ⇒⇒⇒④
- * ⇒⇒⇒④ 还没强制的**要写明是哪个单元** ⇒⇒ 不许悄悄空着 ✓ ⇒⇒⇒④
- *
- * **不归它管** ⇒⇒ 产物**内容**对不对（那是各层用例的事 ✓）⇒⇒
- * ⇒⇒ 文件名清洗与预算（`exportFile` 自己管 ✓）⇒⇒⇒④
- *
- * **出处**：`docs/design/flow-decomposition-and-localization-2026-12-13.md` §5（U1 ✓）⇒⇒⇒④
+ * 1. 产物名单三方相等：引擎 `EXPORT_FORMATS` / `EXPORT_FORMAT_SPECS` === 原生 `export_formats!` === 本规格表。
+ * 2. 后缀与 MIME 以 `EXPORT_FORMAT_SPECS` 与 `exportFile` 运行期输出为准。
+ * 3. 每条 `INV-ART-*` 要求声明的强制点均真实存在，且至少有一处自动化强制点把编号写入命名位置。
  */
 
 import {existsSync, readFileSync} from 'node:fs';
@@ -28,16 +14,13 @@ import {
   EXPORT_FORMAT_SPECS,
   type ExportFormat,
 } from '../engine/src/model/exportFormats';
+import {idInNamingPosition} from './check-contracts';
 import {readFormatVocabulary} from './check-message-vocabulary';
-import {repoRoot} from './lib/paths';
+import {ranDirectly, repoRoot} from './lib/paths';
 
-/** 仓库根。 */
 const repo = repoRoot();
 
-/** 契约那一份。 */
-const contractPath = join(repo, 'docs/contracts/export-artifacts.json');
-
-interface ArtifactContract {
+export interface ArtifactContract {
   id: string;
   extension: string;
   mime: string;
@@ -46,27 +29,280 @@ interface ArtifactContract {
   requirementsPendingIn?: string;
 }
 
-interface RequirementContract {
+export interface RequirementContract {
   id: string;
   text: string;
   checkedBy: readonly string[];
   pending?: readonly {where: string; unit: string}[];
 }
 
-interface ArtifactsContract {
+export interface ArtifactsContract {
   version: number;
   artifacts: readonly ArtifactContract[];
   requirements: readonly RequirementContract[];
 }
 
-const contract = JSON.parse(readFileSync(contractPath, 'utf-8')) as ArtifactsContract;
+export const EXPORT_ARTIFACT_CONTRACT: ArtifactsContract = {
+  version: 1,
+  artifacts: [
+    {
+      id: 'editable-html',
+      extension: '.markflow.html',
+      mime: 'text/html',
+      implementation: ['engine/src/export/htmlExporter.ts'],
+      requirements: ['INV-ART-HTML-1', 'INV-ART-HTML-2', 'INV-ART-HTML-4', 'INV-ART-VER-1'],
+    },
+    {
+      id: 'reading-html',
+      extension: '.html',
+      mime: 'text/html',
+      implementation: ['engine/src/export/htmlExporter.ts'],
+      requirements: ['INV-ART-HTML-1', 'INV-ART-HTML-3', 'INV-ART-HTML-4', 'INV-ART-VER-1'],
+    },
+    {
+      id: 'print-pdf',
+      extension: '.pdf',
+      mime: 'application/pdf',
+      implementation: [
+        'engine/src/export/pdfExporter.ts',
+        'src/platform/web/pdfDelivery.ts',
+        'src-tauri/src/files/pdf.rs',
+      ],
+      requirements: ['INV-ART-PDF-1', 'INV-ART-PDF-2'],
+    },
+    {
+      id: 'docx',
+      extension: '.docx',
+      mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      implementation: ['engine/src/export/docxExporter.ts'],
+      requirements: ['INV-ART-DOCX-1', 'INV-ART-DOCX-2', 'INV-ART-DOCX-3'],
+    },
+    {
+      id: 'markdown',
+      extension: '.md',
+      mime: 'text/markdown',
+      implementation: ['src/application/exports/plugins/markdownPlugin.ts'],
+      requirements: ['INV-ART-MD-1'],
+    },
+    {
+      id: 'markdown-bundle',
+      extension: '.zip',
+      mime: 'application/zip',
+      implementation: ['engine/src/export/markdownBundle.ts'],
+      requirements: ['INV-ART-ZIP-1', 'INV-ART-MDB-1', 'INV-ART-MDB-2', 'INV-ART-VER-1'],
+    },
+    {
+      id: 'image-png',
+      extension: '.png',
+      mime: 'image/png',
+      implementation: [
+        'engine/src/export/imageCapture.ts',
+        'src/platform/web/imageExport.ts',
+        'src/platform/tauri/imageExport.ts',
+      ],
+      requirements: ['INV-ART-PNG-1'],
+    },
+    {
+      id: 'image-avif',
+      extension: '.avif',
+      mime: 'image/avif',
+      implementation: [
+        'engine/src/export/imageCapture.ts',
+        'src/platform/web/imageExport.ts',
+        'src/platform/tauri/imageExport.ts',
+        'src-tauri/src/image_encode.rs',
+      ],
+      requirements: ['INV-ART-AVIF-1', 'INV-ART-AVIF-2'],
+    },
+    {
+      id: 'image-pages-png',
+      extension: '.zip',
+      mime: 'application/zip',
+      implementation: [
+        'engine/src/export/imageCapture.ts',
+        'src/platform/web/imageExport.ts',
+        'src/platform/tauri/imageExport.ts',
+      ],
+      requirements: ['INV-ART-ZIP-1', 'INV-ART-ZIP-2', 'INV-ART-PNG-1'],
+    },
+    {
+      id: 'image-pages-avif',
+      extension: '.zip',
+      mime: 'application/zip',
+      implementation: [
+        'engine/src/export/imageCapture.ts',
+        'src/platform/web/imageExport.ts',
+        'src/platform/tauri/imageExport.ts',
+        'src-tauri/src/image_encode.rs',
+      ],
+      requirements: ['INV-ART-ZIP-1', 'INV-ART-ZIP-2', 'INV-ART-AVIF-1', 'INV-ART-AVIF-2'],
+    },
+  ],
+  requirements: [
+    {
+      id: 'INV-ART-PNG-1',
+      text: 'PNG 字节以魔数开头（89 50 4E 47 0D 0A 1A 0A）',
+      checkedBy: [
+        'tests/e2e/image-export.spec.ts',
+        'tests/e2e/image-capture.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-ZIP-1',
+      text: 'ZIP 字节以本地文件头开头（PK 03 04）',
+      checkedBy: [
+        'tests/e2e/image-export.spec.ts',
+        'tests/e2e/markdown-bundle.spec.ts',
+        'tests/e2e/image-capture.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-ZIP-2',
+      text: '分页图 ZIP 条目名为 <基名>_<三位页号>.<扩展名>，序号从 1 起',
+      checkedBy: [
+        'tests/e2e/image-export.spec.ts',
+        'tests/e2e/image-capture.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-PDF-1',
+      text: 'Web 根告知提交 PDF 输出请求，不承诺取消提示',
+      checkedBy: [
+        'tests/unit/export-service.test.ts',
+        'tests/e2e/pdf-export.spec.ts',
+        'tests/e2e/web-pdf-delivery.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-PDF-2',
+      text: '桌面根仅在目标文件真实提交后报成功，取消报取消，失败保留原文件',
+      checkedBy: [
+        'src-tauri/src/files/pdf.rs',
+        'tests/unit/export-service.test.ts',
+        'docs/acceptance/ex-w0-native-manual-checklist-2026-11-01.md',
+      ],
+    },
+    {
+      id: 'INV-ART-HTML-1',
+      text: 'HTML 产物是完整 HTML 文档（doctype/lang/charset/title）',
+      checkedBy: [
+        'tests/unit/html-export-contract.test.ts',
+        'tests/e2e/html-export.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-HTML-2',
+      text: '可编辑 HTML 携带 #markflow-source-payload 且可无损还原原文',
+      checkedBy: [
+        'tests/unit/html-export-contract.test.ts',
+        'tests/e2e/html-export.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-HTML-3',
+      text: '轻量阅读 HTML 不含源载荷脚本',
+      checkedBy: [
+        'tests/unit/html-export-contract.test.ts',
+        'tests/e2e/html-export.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-HTML-4',
+      text: 'HTML 产物包含正文文本',
+      checkedBy: [
+        'tests/unit/html-export-contract.test.ts',
+        'tests/e2e/html-export.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-MD-1',
+      text: 'markdown 产物字节与源文逐字相同',
+      checkedBy: ['tests/unit/markdown-bundle.test.ts', 'tests/e2e/export-surface.spec.ts'],
+    },
+    {
+      id: 'INV-ART-MDB-1',
+      text: '资源包内含 document.md 且资源路径改写为 assets/<sha256>.<扩展名>',
+      checkedBy: [
+        'tests/unit/markdown-bundle.test.ts',
+        'tests/e2e/markdown-bundle.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-MDB-2',
+      text: '资源包内含 manifest.json 记录每个资源来源与哈希',
+      checkedBy: [
+        'tests/unit/markdown-bundle.test.ts',
+        'tests/e2e/markdown-bundle.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-DOCX-1',
+      text: 'DOCX 为包含 [Content_Types].xml 与 word/document.xml 的 OOXML ZIP 包',
+      checkedBy: [
+        'tests/e2e/docx-generate.spec.ts',
+        'tests/e2e/review-docx.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-DOCX-2',
+      text: 'DOCX word/document.xml 包含正文文本',
+      checkedBy: [
+        'tests/e2e/docx-generate.spec.ts',
+        'tests/e2e/review-docx.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-DOCX-3',
+      text: '公式降级为图片时在 word/media/ 下保留图像不丢内容',
+      checkedBy: [
+        'tests/e2e/docx-generate.spec.ts',
+        'tests/e2e/review-docx.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-AVIF-1',
+      text: 'AVIF 字节符合 ISO BMFF（ftyp 与 avif 品牌）',
+      checkedBy: [
+        'src-tauri/src/image_encode.rs',
+        'tests/unit/image-encode.test.ts',
+        'tests/e2e/image-encode.spec.ts',
+        'tests/e2e/image-export.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-AVIF-2',
+      text: 'AVIF 编码失败即报错，绝不静默退回 PNG',
+      checkedBy: [
+        'src-tauri/src/image_encode.rs',
+        'tests/unit/image-encode.test.ts',
+        'tests/e2e/image-encode.spec.ts',
+        'tests/e2e/image-export.spec.ts',
+        'tests/e2e/export-surface.spec.ts',
+      ],
+    },
+    {
+      id: 'INV-ART-VER-1',
+      text: 'HTML 产物与 Markdown 资源包均携带引擎版本身份 engineVersion',
+      checkedBy: ['tests/unit/export-content.test.ts', 'tests/unit/markdown-bundle.test.ts'],
+    },
+  ],
+};
 
-/** 实施单元的编号形状 ✓ ⇒⇒ 写不出这个形状就是没写清是哪个单元 ✓ ⇒⇒⇒④ */
 const unitShape = /^U\d+$/;
 
-/**
- * **契约与实现对账** ⇒⇒ 返回人话版的问题清单 ✓ ⇒⇒ 空数组表示一致 ✓ ⇒⇒⇒④
- */
 export function artifactGaps(
   contractFile: ArtifactsContract,
   webFormats: readonly string[],
@@ -74,52 +310,48 @@ export function artifactGaps(
   fileExtension: (id: string) => {extension: string; mime: string},
   hasFile: (path: string) => boolean,
   fileText: (path: string) => string,
+  checkNamingPosition = false,
 ): string[] {
   const problems: string[] = [];
   const ids = contractFile.artifacts.map((artifact) => artifact.id);
 
-  // **名单三方相等** ⇒⇒ 少一个、多一个、重一个都要说出来 ✓ ⇒⇒⇒④
   for (const [label, list] of [
     ['原生侧', nativeFormats],
     ['前端', webFormats],
   ] as const) {
     for (const name of list) {
-      if (!ids.includes(name)) problems.push(`${label}有产物「${name}」，契约里没有`);
+      if (!ids.includes(name)) problems.push(`${label}有产物「${name}」，规格表里没有`);
     }
   }
   for (const id of ids) {
-    if (!webFormats.includes(id)) problems.push(`契约有产物「${id}」，前端那份没有`);
-    if (!nativeFormats.includes(id)) problems.push(`契约有产物「${id}」，原生侧那份没有`);
+    if (!webFormats.includes(id)) problems.push(`规格表有产物「${id}」，前端那份没有`);
+    if (!nativeFormats.includes(id)) problems.push(`规格表有产物「${id}」，原生侧那份没有`);
   }
-  if (new Set(ids).size !== ids.length) problems.push('契约里产物重了');
+  if (new Set(ids).size !== ids.length) problems.push('规格表里产物重了');
 
-  // **要求那一份的编号不许重** ⇒⇒ 重了就说不清是哪一条 ✓ ⇒⇒⇒④
   const requirementIds = contractFile.requirements.map((requirement) => requirement.id);
-  if (new Set(requirementIds).size !== requirementIds.length) problems.push('契约里要求的编号重了');
+  if (new Set(requirementIds).size !== requirementIds.length)
+    problems.push('规格表里要求的编号重了');
 
   for (const artifact of contractFile.artifacts) {
-    // **后缀与 MIME 以实现给用户的那份为准** ⇒⇒ 契约错了就红 ✓ ⇒⇒⇒④
     const actual = fileExtension(artifact.id);
     if (actual.extension !== artifact.extension)
       problems.push(
-        `产物「${artifact.id}」的后缀：契约写 ${artifact.extension}，实现给 ${actual.extension}`,
+        `产物「${artifact.id}」的后缀：规格写 ${artifact.extension}，实现给 ${actual.extension}`,
       );
     if (actual.mime !== artifact.mime)
       problems.push(
-        `产物「${artifact.id}」的 MIME：契约写 ${artifact.mime}，实现给 ${actual.mime}`,
+        `产物「${artifact.id}」的 MIME：规格写 ${artifact.mime}，实现给 ${actual.mime}`,
       );
 
-    // **实现路径要真的在** ⇒⇒ 契约写着的那处不能没有 ✓ ⇒⇒⇒④
     for (const path of artifact.implementation) {
       if (!hasFile(path)) problems.push(`产物「${artifact.id}」的实现路径不存在：${path}`);
     }
 
-    // **这条产物引用的要求要存在** ⇒⇒ 引了没有的编号就是漂了 ✓ ⇒⇒⇒④
     for (const requirement of artifact.requirements) {
       if (!requirementIds.includes(requirement))
         problems.push(`产物「${artifact.id}」引用了没有的要求「${requirement}」`);
     }
-    // **没有要求 ⇒⇒ 得写明是哪个单元来做** ⇒⇒ 不许悄悄空着 ✓ ⇒⇒⇒④
     if (artifact.requirements.length === 0 && !artifact.requirementsPendingIn)
       problems.push(`产物「${artifact.id}」既没有要求，也没写哪个单元来做`);
     if (artifact.requirementsPendingIn && !unitShape.test(artifact.requirementsPendingIn))
@@ -129,7 +361,6 @@ export function artifactGaps(
   }
 
   for (const requirement of contractFile.requirements) {
-    // **强制点里那个编号必须真的写着** ⇒⇒ 声明了就要真的强制 ✓ ⇒⇒⇒④
     for (const path of requirement.checkedBy) {
       if (!hasFile(path)) {
         problems.push(`要求「${requirement.id}」的强制点不存在：${path}`);
@@ -138,18 +369,25 @@ export function artifactGaps(
       if (!fileText(path).includes(requirement.id))
         problems.push(`要求「${requirement.id}」的强制点没有引用那个编号：${path}`);
     }
-    // **还没强制的要写明是哪个单元** ⇒⇒ 否则就是没人做 ✓ ⇒⇒⇒④
     if (requirement.checkedBy.length === 0 && !requirement.pending?.length)
       problems.push(`要求「${requirement.id}」既没有强制点，也没写哪个单元来做`);
     for (const entry of requirement.pending ?? []) {
       if (!unitShape.test(entry.unit))
         problems.push(`要求「${requirement.id}」写的单元「${entry.unit}」不是 U<n> 的形状`);
     }
+    if (checkNamingPosition && requirement.checkedBy.length > 0) {
+      const executable = requirement.checkedBy.filter((path) => !path.endsWith('.md'));
+      const named = executable.some(
+        (path) => hasFile(path) && idInNamingPosition(path, fileText(path), requirement.id),
+      );
+      if (!named) {
+        problems.push(`要求「${requirement.id}」没有一处自动化强制点把编号写进命名位置`);
+      }
+    }
   }
   return problems;
 }
 
-/** **还没强制的那些** ⇒⇒ 每次跑都看得见 ⇒⇒ 不许悄悄空着 ✓ ⇒⇒⇒④ */
 export function pendingRequirements(contractFile: ArtifactsContract): string[] {
   const lines: string[] = [];
   for (const requirement of contractFile.requirements) {
@@ -163,57 +401,55 @@ export function pendingRequirements(contractFile: ArtifactsContract): string[] {
   return lines;
 }
 
-/**
- * **引擎注册表 ↔ 契约** ✓（§3.1 第 6 件 ✓）：注册表是**运行期**事实（`exportFile` 消费它 ✓），
- * 后缀与 mime 与契约逐字对齐 ⇒⇒ 第四方入库、漂移即红 ✓ ⇒⇒⇒④
- */
 export function registryGaps(contractFile: ArtifactsContract): string[] {
   const problems: string[] = [];
   for (const artifact of contractFile.artifacts) {
     const spec = EXPORT_FORMAT_SPECS[artifact.id as ExportFormat];
-    if (!spec) continue; // 名单缺口由 artifactGaps 报 ✓
+    if (!spec) continue;
     if (spec.extension !== artifact.extension)
       problems.push(
-        `产物「${artifact.id}」的后缀：契约写 ${artifact.extension}，注册表给 ${spec.extension}`,
+        `产物「${artifact.id}」的后缀：规格写 ${artifact.extension}，注册表给 ${spec.extension}`,
       );
     if (spec.mime !== artifact.mime)
       problems.push(
-        `产物「${artifact.id}」的 MIME：契约写 ${artifact.mime}，注册表给 ${spec.mime}`,
+        `产物「${artifact.id}」的 MIME：规格写 ${artifact.mime}，注册表给 ${spec.mime}`,
       );
   }
-  // **捕获声明与产物族一致** ✓：图片四支要捕获、其余不要 ✓。
   for (const [format, spec] of Object.entries(EXPORT_FORMAT_SPECS))
     if (spec.needsCapture !== format.startsWith('image-'))
       problems.push(`产物「${format}」的捕获声明与产物族不符（图片族应为 true）`);
   return problems;
 }
 
-const problems = [
-  ...artifactGaps(
-    contract,
-    [...EXPORT_FORMATS],
-    readFormatVocabulary(repo).native,
-    (id) => {
-      const file = exportFile('contract', id as never);
-      return {extension: file.extension, mime: file.mime};
-    },
-    (path) => existsSync(join(repo, path)),
-    (path) => readFileSync(join(repo, path), 'utf-8'),
-  ),
-  ...registryGaps(contract),
-];
+if (ranDirectly(import.meta.url)) {
+  const problems = [
+    ...artifactGaps(
+      EXPORT_ARTIFACT_CONTRACT,
+      [...EXPORT_FORMATS],
+      readFormatVocabulary(repo).native,
+      (id) => {
+        const file = exportFile('contract', id as never);
+        return {extension: file.extension, mime: file.mime};
+      },
+      (path) => existsSync(join(repo, path)),
+      (path) => readFileSync(join(repo, path), 'utf-8'),
+      true,
+    ),
+    ...registryGaps(EXPORT_ARTIFACT_CONTRACT),
+  ];
 
-if (problems.length > 0) {
-  console.error('产物契约对不上：');
-  for (const problem of problems) console.error('  ' + problem);
-  process.exit(1);
-}
+  if (problems.length > 0) {
+    console.error('产物规格对不上：');
+    for (const problem of problems) console.error('  ' + problem);
+    process.exit(1);
+  }
 
-const pending = pendingRequirements(contract);
-console.log(
-  `产物契约对齐：产物 ${contract.artifacts.length} 个 ✓；要求 ${contract.requirements.length} 条 ✓；强制点都在 ✓`,
-);
-if (pending.length > 0) {
-  console.log('还没被强制的（每个都写了是哪个单元）：');
-  for (const line of pending) console.log('  ' + line);
+  const pending = pendingRequirements(EXPORT_ARTIFACT_CONTRACT);
+  console.log(
+    `产物规格对齐：产物 ${EXPORT_ARTIFACT_CONTRACT.artifacts.length} 个 ✓；要求 ${EXPORT_ARTIFACT_CONTRACT.requirements.length} 条 ✓；强制点都在 ✓`,
+  );
+  if (pending.length > 0) {
+    console.log('还没被强制的（每个都写了是哪个单元）：');
+    for (const line of pending) console.log('  ' + line);
+  }
 }

@@ -3,18 +3,16 @@
  *
  * **只给毫米** ⇒⇒ 屏幕上的长度由浏览器从 CSS 毫米换算 ⇒⇒ 应用不自己按 96dpi 换 ⇒⇒⇒④（测量层第 4a 条，L2）
  *
- * **常量在代码里** ✓（2026-12-19 起契约 JSON 不进交付物 ✓）⇒⇒ 页面侧与原生侧各持一份常量 ✓
- * ⇒⇒ 契约 `docs/contracts/paper-sizes.json` 是**测试对账基准** ✓ ⇒⇒ 两侧常量都被测试盯住 ✓
- * ⇒⇒ 页面侧 `tests/unit/paper-sizes.test.ts` ✓ ⇒⇒ 原生侧 `src-tauri/src/paper.rs` 的 `#[cfg(test)]` ✓ ⇒⇒⇒④
+ * **常量在代码里** ✓ ⇒⇒ 页面侧与原生侧各持一份常量 ✓
+ * ⇒⇒ 页面侧 `tests/unit/paper-sizes.test.ts` 直接解析 `src-tauri/src/paper.rs` 对账 ✓ ⇒⇒⇒④
  */
 export const PAPER_SIZE_NAMES = ['A4', 'A3', 'B5'] as const;
 export type PaperSize = (typeof PAPER_SIZE_NAMES)[number];
 
 /**
- * **每种纸的宽高** ✓ ⇒⇒ 交付物里只有这份常量 ✓ ⇒⇒ 契约 JSON 不进 bundle ✓ ⇒⇒⇒④
+ * **每种纸的宽高** ✓ ⇒⇒ 交付物里只有这份常量 ✓ ⇒⇒⇒④
  *
- * **名字是字面量** ⇒⇒ `PaperSize` 要字面量类型 ✓ ⇒⇒ 常量与契约的对齐由测试盯住 ✓
- * ⇒⇒ 改契约不改这边 ⇒⇒ `paper-sizes.test.ts` 红 ✓ ⇒⇒⇒④
+ * **名字是字面量** ⇒⇒ `PaperSize` 要字面量类型 ✓ ⇒⇒ 两端对齐由 `paper-sizes.test.ts` 直接盯住 ✓ ⇒⇒⇒④
  */
 export const PAPER_SIZES: Readonly<Record<PaperSize, {widthMm: number; heightMm: number}>> = {
   A4: {widthMm: 210, heightMm: 297},

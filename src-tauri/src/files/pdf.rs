@@ -73,7 +73,7 @@ impl From<String> for PrintFailureReading {
 /// 打印完即释放该授权 ✓（成功失败都释放 ✓）。
 /// 回执：**目标提交成功才 saved** ✓；失败时原文件保持不变 ✓。
 /// ⇒ ⇒ 用户取消选择目标就是取消 ✓ ⇒ ⇒ 契约 `INV-ART-PDF-2` ✓
-/// ⇒ ⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒ ⇒ ⇒④
+/// ⇒ ⇒ 出处：`scripts/check-export-artifacts.ts` ✓ ⇒ ⇒ ⇒④
 ///
 /// 这是 D7 的产品形态入口 ✓；**不接生产 UI** ✓（M9 才接 ✓）。
 #[tauri::command]
@@ -240,7 +240,7 @@ mod tests {
     ///
     /// **为什么要有这条** ⇒⇒ 产物与预览必须同一张纸 ⇒⇒ ⇒④
     /// ⇒⇒ ⇒④ 钉死 A4 的时候 ⇒⇒ 选了 A3 的那份产物与预览对不上 ⇒⇒ ⇒④
-    /// **出处**：`docs/contracts/paper-sizes.json` ✓ ⇒⇒ ⇒④
+    /// **出处**：`src-tauri/src/paper.rs` ↔ `engine/src/model/paperSizes.ts` ✓ ⇒⇒ ⇒④
     #[test]
     fn inv_paper_2_the_paper_size_is_the_one_the_contract_knows() {
         // **认得的那张** ⇒⇒ 就是契约里那个尺寸 ✓ ⇒⇒ ⇒④

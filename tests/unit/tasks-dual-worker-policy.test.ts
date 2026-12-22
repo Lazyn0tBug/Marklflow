@@ -5,11 +5,11 @@ import {
   dualWorkerPolicySchema,
   backgroundPendingCapacity,
 } from '../../src/application/tasks/dualWorkerPolicy';
-import contract from '../../docs/contracts/architecture-dual-worker-budget.json';
 
-it('matches the frozen dual-worker contract', () => {
-  // **常量与契约深相等** ✓（2026-12-19 起常量在代码 ✓，JSON 只当对账基准 ✓）⇒⇒⇒④
-  expect(dualWorkerPolicy).toEqual(contract);
+it('satisfies dualWorkerPolicySchema directly from built-in code constants', () => {
+  expect(dualWorkerPolicySchema.parse(dualWorkerPolicy)).toEqual(dualWorkerPolicy);
+  expect(dualWorkerPolicy.schemaVersion).toBe(5);
+  expect(dualWorkerPolicy.queue.backgroundPendingMaximum).toBe(64);
 });
 
 it('fixes two independent serial workers and rejects obsolete reservation policies', () => {
@@ -29,6 +29,7 @@ it('fixes two independent serial workers and rejects obsolete reservation polici
   ).toThrow();
   expect(Object.isFrozen(dualWorkerPolicy.workers)).toBe(true);
 });
+
 it('bounds lightweight waiting demand by open sessions with one foreground demand', () => {
   expect(backgroundPendingCapacity(32)).toBe(64);
   expect(backgroundPendingCapacity(1)).toBe(2);

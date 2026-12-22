@@ -22,13 +22,10 @@
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {repoRoot} from './lib/paths';
+import {ranDirectly, repoRoot} from './lib/paths';
 
 /** 仓库根。 */
 const repo = repoRoot();
-
-/** 应用/校验器读的配置与矩阵留在 `docs/contracts/`（2026-12-19 批次 C 边界 ✓）。 */
-const contractsDirs = [{dir: join(repo, 'docs/contracts'), display: 'docs/contracts/'}];
 
 /** 册表那两处 ✓：设计类契约的正文（编号/规则/强制点 三列同构表），2026-12-20 迁并后的事实源。 */
 const contractTables = [
@@ -284,59 +281,43 @@ export function tableRequirements(
   return {requirements, withoutPaths};
 }
 
-const problems: string[] = [];
-for (const {dir, display} of contractsDirs) {
-  for (const name of readdirSync(dir)) {
-    if (!name.endsWith('.json')) continue;
-    const path = join(dir, name);
-    let contract: ContractFile;
-    try {
-      contract = JSON.parse(readFileSync(path, 'utf-8')) as ContractFile;
-    } catch {
-      continue; // 不是这份形状的契约（机器矩阵等 ✓）⇒⇒ 不归这道门管 ✓
-    }
-    if (!Array.isArray(contract.requirements)) continue;
+if (ranDirectly(import.meta.url)) {
+  const problems: string[] = [];
+  let tableWithoutPaths = 0;
+  const contractsMdDir = join(repo, 'docs/contracts');
+  const mdSources = [
+    ...contractTables,
+    ...(existsSync(contractsMdDir)
+      ? readdirSync(contractsMdDir)
+          .filter((name) => name.endsWith('.md'))
+          .map((name) => join(contractsMdDir, name))
+      : []),
+  ];
+  for (const path of mdSources) {
+    const {requirements, withoutPaths} = tableRequirements(
+      readFileSync(path, 'utf-8'),
+      (relative) => existsSync(join(repo, relative)),
+    );
+    tableWithoutPaths += withoutPaths;
     problems.push(
       ...contractGaps(
-        contract,
-        display + name,
+        {version: 1, scope: path, requirements},
+        path.replace(repo + '/', ''),
         (relative) => existsSync(join(repo, relative)),
         (relative) => readFileSync(join(repo, relative), 'utf-8'),
       ),
     );
   }
-}
+  if (tableWithoutPaths > 0)
+    console.log(
+      '册表里 ' + tableWithoutPaths + ' 条不变量行没有代码强制点（由实现或人工承载，未纳门）',
+    );
 
-let tableWithoutPaths = 0;
-const mdSources = [
-  ...contractTables,
-  ...readdirSync(join(repo, 'docs/contracts'))
-    .filter((name) => name.endsWith('.md'))
-    .map((name) => join(repo, 'docs/contracts', name)),
-];
-for (const path of mdSources) {
-  const {requirements, withoutPaths} = tableRequirements(readFileSync(path, 'utf-8'), (relative) =>
-    existsSync(join(repo, relative)),
-  );
-  tableWithoutPaths += withoutPaths;
-  problems.push(
-    ...contractGaps(
-      {version: 1, scope: path, requirements},
-      path.replace(repo + '/', ''),
-      (relative) => existsSync(join(repo, relative)),
-      (relative) => readFileSync(join(repo, relative), 'utf-8'),
-    ),
-  );
-}
-if (tableWithoutPaths > 0)
-  console.log(
-    '册表里 ' + tableWithoutPaths + ' 条不变量行没有代码强制点（由实现或人工承载，未纳门）',
-  );
+  if (problems.length > 0) {
+    console.error('契约对不上：');
+    for (const problem of problems) console.error('  ' + problem);
+    process.exit(1);
+  }
 
-if (problems.length > 0) {
-  console.error('契约对不上：');
-  for (const problem of problems) console.error('  ' + problem);
-  process.exit(1);
+  console.log('契约对账：带强制点的契约里，每个强制点都真的引用了那个编号 ✓');
 }
-
-console.log('契约对账：带强制点的契约里，每个强制点都真的引用了那个编号 ✓');

@@ -1,11 +1,25 @@
 import {expect, it} from 'vitest';
-import contract from '../../docs/contracts/architecture-runtime-budget.json';
 import {runtimeBudget} from '@marklflow/engine/model';
 
 /**
- * **引擎常量与冻结契约深相等** ✓（2026-12-19 起常量在代码 ✓，JSON 只当对账基准 ✓）
- * ⇒⇒ 改契约不改引擎常量 ⇒⇒ 这里红 ✓ ⇒⇒ 与 A0 冻结门禁（check-architecture-baseline）互为两侧 ✓ ⇒⇒⇒④
+ * 引擎内置运行预算不变量校验（AR03 / AR04，唯一事实源在 `engine/src/model/runtimeBudget.ts`）。
  */
-it('the engine runtime budget matches the frozen A0 contract', () => {
-  expect(runtimeBudget).toEqual(contract);
+it('enforces the built-in engine runtime deadlines, asset limits, and regression caps', () => {
+  expect(runtimeBudget.schemaVersion).toBe(1);
+  expect(runtimeBudget.deadlinesMs).toMatchObject({
+    assetFetch: 15_000,
+    engineStage: 20_000,
+    paginationStage: 60_000,
+    previewFlowTotal: 90_000,
+    previewA4Total: 120_000,
+  });
+  expect(runtimeBudget.input).toMatchObject({
+    htmlImportBytes: 52_428_800,
+    singleImageBytes: 10_485_760,
+    totalImageBytes: 26_214_400,
+    assets: 128,
+  });
+  expect(runtimeBudget.regression.maxMultiplier).toBe(3);
+  expect(runtimeBudget.memory.sessions).toBe(32);
+  expect(runtimeBudget.memory.cacheEntries).toBe(16);
 });

@@ -1,7 +1,5 @@
 import {expect, it} from 'vitest';
-import {themeSchema, DEFAULT_THEME} from '@marklflow/engine/model';
-
-import paperSizes from '../../docs/contracts/paper-sizes.json';
+import {themeSchema, DEFAULT_THEME, PAPER_SIZE_NAMES} from '@marklflow/engine/model';
 
 /**
  * **文档的主题** ✓ ⇒⇒
@@ -43,9 +41,9 @@ it('INV-THEME-3 takes only the listed fonts and paper themes', () => {
   expect(themeSchema.safeParse({...base, paperTheme: 'sepia'}).success).toBe(false);
 });
 
-it('INV-THEME-4 takes the paper sizes the shared contract lists', () => {
+it('INV-THEME-4 takes the paper sizes defined in PAPER_SIZE_NAMES', () => {
   const base = DEFAULT_THEME;
-  for (const size of Object.keys(paperSizes.sizes))
+  for (const size of PAPER_SIZE_NAMES)
     expect(themeSchema.safeParse({...base, paperSize: size}).success).toBe(true);
   expect(themeSchema.safeParse({...base, paperSize: 'A9'}).success).toBe(false);
 });

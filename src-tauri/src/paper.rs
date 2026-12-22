@@ -1,7 +1,7 @@
 //! 纸张尺寸 ✓：与页面侧各持一份常量 ✓ ⇒ ⇒
 //!
-//! **常量在代码里** ✓（2026-12-19 起契约 JSON 不进交付物 ✓）⇒ ⇒ 页面侧 `engine/src/model/paperSizes.ts` 同样持常量 ✓ ⇒ ⇒ ⇒④
-//! ⇒ ⇒ 契约 `docs/contracts/paper-sizes.json` 是**测试对账基准** ✓ ⇒ ⇒ 两侧常量都被测试盯住 ✓ ⇒ ⇒ ⇒④
+//! **常量在代码里** ✓ ⇒ ⇒ 页面侧 `engine/src/model/paperSizes.ts` 同样持常量 ✓ ⇒ ⇒ ⇒④
+//! ⇒ ⇒ `tests/unit/paper-sizes.test.ts` 直接解析本文件与 TS 常量对账 ✓ ⇒ ⇒ ⇒④
 //!
 //! **为什么原生侧也要有它** ✓ ⇒ ⇒ 打印设置以**英寸**计 ✓ ⇒ ⇒ 换算的**来源**得是同一张纸 ✓ ⇒ ⇒ ⇒④
 
@@ -38,47 +38,18 @@ pub fn inches(mm: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::Value;
-    use std::fs;
-
-    /// **两端常量与契约那一份相等** ✓ ⇒ ⇒ 契约 JSON 是对账基准 ✓ ⇒ ⇒ ⇒④
-    ///
-    /// **为什么要有这条** ⇒⇒ 纸张尺寸决定分页、导出产物与打印设置 ⇒⇒ ⇒④
-    /// ⇒⇒ ⇒④ 三处各写一份 ⇒⇒ 改了一处就漂 ⇒⇒ ⇒④ ⇒⇒ ⇒④
-    /// **出处**：`docs/contracts/paper-sizes.json` ✓ ⇒⇒ ⇒④
-    /// ⇒⇒ 契约 `INV-PAPER-1` ✓ ⇒⇒ ⇒④
+    /// 内置纸张物理尺寸与毫米换英寸校验（`INV-PAPER-1`；与前端 `PAPER_SIZES` 双向对账由 `tests/unit/paper-sizes.test.ts` 守卫）。
     #[test]
     fn inv_paper_1_the_paper_sizes_match_the_shared_contract() {
-        // **交付物不带契约 JSON** ⇒⇒ 这里只为对账读仓库文件 ⇒⇒ 生产路径零 JSON ✓ ⇒⇒ ⇒④
-        let raw = fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../docs/contracts/paper-sizes.json"
-        ))
-        .expect("the shared paper-size contract must be readable");
-        let value: Value =
-            serde_json::from_str(&raw).expect("the shared paper-size contract must be valid json");
         for (name, width, height) in [
             ("A4", 210.0, 297.0),
             ("A3", 297.0, 420.0),
             ("B5", 176.0, 250.0),
         ] {
-            let entry = &value["sizes"][name];
-            assert_eq!(
-                entry["widthMm"].as_f64(),
-                Some(width),
-                "契约里的 {name} 宽与常量不一致"
-            );
-            assert_eq!(
-                entry["heightMm"].as_f64(),
-                Some(height),
-                "契约里的 {name} 高与常量不一致"
-            );
             let size = super::size_mm(name).expect("常量里有那张纸");
             assert_eq!((size.width_mm, size.height_mm), (width, height));
         }
-        // **毫米换英寸** ⇒⇒ 210mm 就是 8.2677 英寸 ✓ ⇒⇒ ⇒④
         assert!((super::inches(210.0) - 8.2677165354).abs() < 1e-9);
-        // **认不出的名字没有那张纸** ⇒⇒ 不猜 ✓ ⇒⇒ ⇒④
         assert!(super::size_mm("A9").is_none());
     }
 }

@@ -12,7 +12,7 @@
  *
  * **用词** ⇒⇒ 叫"版面读数"，不叫"事实" ⇒⇒ "事实"是位置同步的专名（存下来的主人）⇒⇒ 读数正相反 ⇒⇒⇒④
  *
- * **不归它管** ⇒⇒ 位置怎么同步（`viewSync`）⇒⇒ 读数怎么量（各实现）⇒⇒ 换不换来源（M3 的结论，写回契约 `docs/contracts/layout-readings.json`）⇒⇒⇒④
+ * **不归它管** ⇒⇒ 位置怎么同步（`viewSync`）⇒⇒ 读数怎么量（各实现）⇒⇒ 换不换来源（改下方读数清单并与设计 §3 对账）⇒⇒⇒④
  *
  * **标准依据**（按读数）⇒⇒ CSSOM View（盒子、滚动偏移、尺寸观察）⇒⇒ CSSOM（计算值）⇒⇒ CSS Paged Media（打印分页）⇒⇒
  * CSS Inline Layout 4（`text-box`）⇒⇒⇒④
@@ -123,8 +123,8 @@ export const READING_SOURCE_KINDS = [
 export type ReadingSource = (typeof READING_SOURCE_KINDS)[number];
 
 /**
- * **清单里的一条读数** ✓（2026-12-19 起常量在代码 ✓——契约 JSON 不进交付物 ✓）
- * ⇒⇒ `docs/contracts/layout-readings.json` 是**对账基准** ✓ ⇒⇒ `layout-readings.test.ts` 盯住深相等 ✓ ⇒⇒⇒④
+ * **清单里的一条读数** ✓（常量在代码，是唯一出处 ✓）
+ * ⇒⇒ `layout-readings.test.ts` 盯住清单与设计 §3 对齐及实现文件存在 ✓ ⇒⇒⇒④
  */
 export interface ReadingEntry {
   readonly id: string;
@@ -143,9 +143,8 @@ const isSource = (value: string): value is ReadingSource =>
 /**
  * **读数清单（常量）** ✓ ⇒⇒ 来源不是已知取值就当场报错 ✓ ⇒⇒ 不让一条读数带着未登记的来源进来 ✓ ⇒⇒⇒④
  *
- * **设计 §3、代码、测试仍三方对账** ✓ ⇒⇒ 但出处换了：常量在代码 ✓（2026-12-19 起交付物不带契约 JSON ✓）⇒⇒
- * `docs/contracts/layout-readings.json` 只当**对账基准** ✓ ⇒⇒ 单测盯深相等 ✓ ⇒⇒ 同一件事只写一处 ✓ ⇒⇒⇒④
- * ⇒⇒ L2、L3、M3 改来源 ⇒⇒ 改这里、契约与设计 §3 三处一起对 ✓ ⇒⇒ 换来源时上层不动 ✓ ⇒⇒⇒④
+ * **代码常量与设计 §3 直接对账** ✓ ⇒⇒ 同一件事只写一处 ✓ ⇒⇒ `layout-readings.test.ts` 校验 ✓
+ * ⇒⇒ 换来源时改这里并与设计 §3 对齐 ✓ ⇒⇒ 上层不动 ✓ ⇒⇒⇒④
  */
 const LAYOUT_READINGS_CONTRACT = [
   {

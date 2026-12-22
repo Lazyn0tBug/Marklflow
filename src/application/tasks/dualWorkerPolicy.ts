@@ -2,15 +2,13 @@ import {z} from 'zod';
 import {taskBudget} from './budget';
 
 /**
- * **冻结的双 worker 政策** ✓（2026-12-19 起常量在代码 ✓——契约 JSON 不进交付物 ✓）
- * ⇒⇒ `docs/contracts/architecture-dual-worker-budget.json` 是**对账基准** ✓
- * ⇒⇒ `tasks-dual-worker-policy.test.ts` 盯住深相等 ✓ ⇒⇒ 下方 schema 用 `z.literal` 钉死每个值 ✓
- * ⇒⇒ 常量、schema、契约三者互证 ⇒⇒ 漂移无处藏 ✓ ⇒⇒⇒④
+ * **冻结的双 worker 政策** ✓（常量在代码 ✓，由 Zod `z.literal` + 单测直接约束 ✓）
+ * ⇒⇒ `tasks-dual-worker-policy.test.ts` 盯住 schema 与基线不变量 ✓ ⇒⇒ 漂移无处藏 ✓ ⇒⇒⇒④
  */
 const proposed = {
   schemaVersion: 5,
   status: 'R4 preview-only queues; export busy/snapshot/Web feedback handled independently',
-  baseBudget: 'architecture-runtime-budget.json',
+  baseBudget: 'engine/src/model/runtimeBudget.ts',
   workers: {
     foreground: 1,
     background: 1,
@@ -40,7 +38,7 @@ export const dualWorkerPolicySchema = z
   .object({
     schemaVersion: z.literal(5),
     status: z.string(),
-    baseBudget: z.literal('architecture-runtime-budget.json'),
+    baseBudget: z.literal('engine/src/model/runtimeBudget.ts'),
     workers: z
       .object({
         foreground: z.literal(1),

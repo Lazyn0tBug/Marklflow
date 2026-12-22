@@ -34,15 +34,15 @@ export const EXPORT_FORMATS = [
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 // ---- 格式注册表（§3.1 第 6 件 ✓，2026-12-16 立）----
-// **引擎声明"能产什么、各要什么"** ✓：这是**运行期**的注册表（检查期的事实在
-// [export-artifacts.json](../../../docs/contracts/export-artifacts.json) ✓，两份由 `check:export-artifacts` 对账 ✓）。
+// **引擎声明"能产什么、各要什么"** ✓：这是**运行期**的注册表（检查期的不变量清单在
+// `scripts/check-export-artifacts.ts` ✓，与 Rust `export_formats!` 由 `check:export-artifacts` 直接对账 ✓）。
 // **交付要求由产物元数据携带**（纸张走文档 `presentation.page.size` ✓）——注册表只记产物自身的恒常属性 ✓。
 // **不归它管** ✓：可用性（环境里有没有 AVIF 编码器是宿主事实 ✓）、文件名清洗（应用 ✓）、恢复动作 ✓。
 
 import type {MathMode} from './document';
 export type {MathMode};
 
-/** **一格注册项** ✓：恒常属性（后缀/mime 与契约 JSON 逐字一致 ✓）。 */
+/** **一格注册项** ✓：恒常属性（后缀/mime 与 `check:export-artifacts` 逐字一致 ✓）。 */
 export interface ExportFormatSpec {
   /** 交付后缀（与 exportFile 原映射逐字一致 ✓——那份重复映射已删，这里是唯一运行期事实 ✓）。 */
   extension: string;

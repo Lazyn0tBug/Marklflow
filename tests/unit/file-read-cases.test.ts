@@ -1,17 +1,15 @@
-import {it, expect} from 'vitest';
-import contract from '../../docs/contracts/file-read.json';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {expect, it} from 'vitest';
+import fixture from '../fixtures/file-read-cases.json';
 import {readSourceFile} from '@/src/platform/web/sourceImport';
 import {FileFailure} from '@/src/platform/fileFailure';
 import {IMPORT_BYTE_LIMIT, NATIVE_WRITE_BYTE_LIMIT} from '@/src/application/limits';
 
 /**
- * **同一批字节 ⇒ 同一个标识** ✓。
- *
- * **样本是两端共用的那一份** ✓（`docs/contracts/file-read.json` ✓）
- * ⇒⇒ 浏览器侧在这里断言 ✓ ⇒⇒ 原生侧在同一个文件上断言 ✓（`files/io.rs` ✓）
- * ⇒⇒ 两端对同一批字节给出不同的结果时 ⇒⇒ **两边各有一条红** ✓ ⇒⇒ 漂移无处藏 ✓。
- *
- * **应用只认标识、不问来源** ✓ ⇒⇒ 这里断言的就是那个标识 ✓（§9 ✓）。
+ * 跨端文件读取行为与字节上限对账（无 JSON 契约中间层）：
+ * - 共享 UTF-8 / BOM 边界样本放在 `tests/fixtures/file-read-cases.json`，Web 与 Rust 测试同读；
+ * - 字节上限直接比对 TS `limits.ts` 与 Rust `src-tauri/src/files/mod.rs` 常量。
  */
 
 interface ReadCase {
@@ -19,19 +17,26 @@ interface ReadCase {
   bytes: string;
   expect: {kind: 'text'; text: string} | {kind: 'code'; code: string};
 }
-const cases = (contract as {cases: ReadCase[]}).cases;
+const cases = (fixture as {cases: ReadCase[]}).cases;
 const bytesOf = (hex: string) =>
   Uint8Array.from(hex.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+
+function parseRustByteConst(source: string, name: string): number {
+  const match = new RegExp(`pub\\s+const\\s+${name}\\s*:\\s*\\w+\\s*=\\s*([^;]+);`).exec(source);
+  if (!match?.[1]) throw new Error(`Missing Rust constant ${name} in src-tauri/src/files/mod.rs`);
+  return match[1]
+    .split('*')
+    .map((part) => Number(part.trim().replace(/_/g, '')))
+    .reduce((acc, value) => acc * value, 1);
+}
 
 it('gives the same result as the native side for the same bytes', async () => {
   expect(cases.length).toBeGreaterThan(0);
   for (const testCase of cases) {
     const file = new File([bytesOf(testCase.bytes)], 'sample.md');
     if (testCase.expect.kind === 'text') {
-      // **文本就是同一段文本** ✓ ⇒⇒ 两端剥 BOM 的方式不同也不怕 ✓。
       expect(await readSourceFile(file), testCase.id).toBe(testCase.expect.text);
     } else {
-      // **出错就是同一个机器码** ✓ ⇒⇒ 应用只按它分流 ✓ ⇒⇒ 不问哪一端报的 ✓。
       const error = await readSourceFile(file).catch((failure) => failure);
       expect(error, testCase.id).toBeInstanceOf(FileFailure);
       expect((error as FileFailure).code, testCase.id).toBe(testCase.expect.code);
@@ -39,9 +44,13 @@ it('gives the same result as the native side for the same bytes', async () => {
   }
 });
 
-it('the app byte limits match the shared contract', () => {
-  // **应用常量与契约对账** ✓（2026-12-19 起常量在代码、JSON 只当对账基准 ✓）
-  // ⇒⇒ 改契约不改这里 ⇒⇒ 红 ✓ ⇒⇒ 原生侧同一条由 files/mod.rs 盯 ✓ ⇒⇒⇒④
-  expect(IMPORT_BYTE_LIMIT).toBe(contract.limits.importBytes);
-  expect(NATIVE_WRITE_BYTE_LIMIT).toBe(contract.limits.nativeWriteBytes);
+it('keeps app byte limits directly aligned with native Rust constants', () => {
+  const rustFilesMod = readFileSync(resolve(process.cwd(), 'src-tauri/src/files/mod.rs'), 'utf8');
+  const rustReadLimit = parseRustByteConst(rustFilesMod, 'READ_LIMIT');
+  const rustWriteLimit = parseRustByteConst(rustFilesMod, 'WRITE_LIMIT');
+  const rustResourceReadLimit = parseRustByteConst(rustFilesMod, 'RESOURCE_READ_LIMIT');
+
+  expect(IMPORT_BYTE_LIMIT).toBe(rustReadLimit);
+  expect(NATIVE_WRITE_BYTE_LIMIT).toBe(rustWriteLimit);
+  expect(rustResourceReadLimit).toBe(10 * 1024 * 1024);
 });

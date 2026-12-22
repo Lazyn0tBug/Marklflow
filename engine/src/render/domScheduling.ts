@@ -2,7 +2,7 @@
  * **引擎的 DOM 调度** ✓（[引擎抽取方案](../../../docs/design/engine-extraction-plan-2026-12-15.md) R3 ✓）。
  *
  * **模型**：一个共享的 DOM 属主 ✓——一步占住直到结算并清理 ✓；优先级 `export > foreground > background` ✓；
- * 期限来自**冻结的 A0 契约**（`docs/contracts/architecture-runtime-budget.json` ✓，两侧同一份 ✓）。
+ * 期限来自**冻结的 A0 运行预算**（`../model/runtimeBudget.ts` ✓，唯一出处 ✓）。
  * **时钟注入** ✓：`TaskClock` 与应用侧 `application/tasks/contracts.ts` 的同名形状**同形**
  * ⇒⇒ 装配（`platform/web/sharedDom`）用宿主的计时器构造 ✓ ⇒⇒ 引擎不知道宿主 ✓。
  * **依赖方向**：本模块不依赖 application ✓、不依赖平台层 ✓。

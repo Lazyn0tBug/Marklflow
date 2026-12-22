@@ -39,31 +39,16 @@ it('rejects layer violations including re-exports and computed imports', () => {
     ),
   ).toEqual([]);
 });
-it('lets a pure module read a shared contract and still refuses anything else under docs', () => {
-  // **契约是数据，不是层** ✓ ⇒⇒ 两端读的是同一份事实 ✓ ⇒⇒ 纯模块可以读它 ✓。
-  expect(
-    checkModuleSource(
-      'engine/src/model/good.ts',
-      "import contract from '../../../docs/contracts/file-read.json'",
-    ),
-  ).toEqual([]);
-  expect(
-    checkModuleSource(
-      'src/application/tasks/good.ts',
-      "import budget from '../../../docs/contracts/architecture-runtime-budget.json'",
-    ),
-  ).toEqual([]);
-  // **放行的只是契约** ✓ ⇒⇒ docs 下的别的东西仍然越界 ✓ ⇒⇒ 这条豁免不是个洞 ✓。
-  expect(
-    checkModuleSource(
-      'engine/src/model/bad.ts',
-      "import x from '../../../docs/design/workbench-and-document-2026-12-20.md'",
-    ).length,
-  ).toBeGreaterThan(0);
-  expect(
-    checkModuleSource(
-      'engine/src/model/bad.ts',
-      "import x from '../../../docs/contracts/notes.txt'",
-    ).length,
-  ).toBeGreaterThan(0);
+it('refuses any import from docs/ including legacy JSON contracts in pure modules', () => {
+  for (const [file, spec] of [
+    ['engine/src/model/bad.ts', '../../../docs/contracts/file-read.json'],
+    ['src/application/tasks/bad.ts', '../../../docs/contracts/architecture-runtime-budget.json'],
+    ['engine/src/model/bad.ts', '../../../docs/design/workbench-and-document-2026-12-20.md'],
+    ['engine/src/model/bad.ts', '../../../docs/contracts/notes.txt'],
+  ] as const) {
+    expect(
+      checkModuleSource(file, `import x from '${spec}'`).length,
+      `${file} -> ${spec}`,
+    ).toBeGreaterThan(0);
+  }
 });

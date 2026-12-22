@@ -2,8 +2,8 @@
  * 应用的读取与写回上限 ✓（**应用政策，归应用** ✓——2026-12-19 自 engine 迁出 ✓：
  * 引擎管内容与渲染 ✓，I/O 上限是宿主政策 ✓ ⇒⇒ 不从另一个应用读数据 ✓）。
  *
- * **常量在代码里** ✓（契约 JSON 不进交付物 ✓）⇒⇒ `docs/contracts/file-read.json` 是**对账基准** ✓
- * ⇒⇒ 原生侧 `files/mod.rs` 的测试与本侧 `file-read-cases.test.ts` 都盯住与契约相等 ✓ ⇒⇒⇒④
+ * **常量在代码里** ✓ ⇒⇒ `tests/unit/file-read-cases.test.ts` 直接对照原生侧 `src-tauri/src/files/mod.rs` 常量 ✓
+ * ⇒⇒ 共享 UTF-8/BOM 测试向量在 `tests/fixtures/file-read-cases.json` ✓ ⇒⇒⇒④
  */
 
 /**
