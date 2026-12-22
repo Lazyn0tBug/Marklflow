@@ -3,14 +3,22 @@ import {join, relative} from 'node:path';
 import {ranDirectly, walkFiles} from './lib/paths';
 import {DEFAULT_DARK_TOKENS} from '@/src/application/theme/palettes/default';
 import {themeTokensToCssVars, type UiThemeTokens} from '@/src/application/theme/types';
+import {LIGHT_PAPER_THEME_IDS} from '../engine/src/model/paperThemes';
+import {CODE_THEME_IDS} from '../engine/src/model/codeThemes';
+import {
+  DOCUMENT_PAPER_CSS_VARS,
+  DOCUMENT_PAPER_PALETTES,
+} from '../engine/src/render/documentPalettes';
+import {CODE_PALETTE_CSS_VARS, CODE_PALETTES} from '../engine/src/render/codePalettes';
 
 /**
- * **界面层的色板** ✓ ⇒⇒ 四条断言 ✓ ⇒⇒⇒④
+ * **界面层与文档呈现的色板门禁** ✓ ⇒⇒ 五条断言 ✓ ⇒⇒⇒④
  *
  * 1. **角色 token 与 Tailwind 那一档逐值相等** ✓ ⇒⇒ 换过去**不改像素** ✓ ⇒⇒⇒④
  * 2. **默认深色独立色系表（`DEFAULT_DARK_TOKENS`）与 `src/index.css` 首帧兜底及 `@theme inline` 桥接逐项一致** ✓（§8G T4 ✓）
  * 3. **界面层不直写 `teal-N` / `neutral-N` / `slate-N` / `zinc-N` / `gray-N` / `stone-N`** ✓ ⇒⇒ 只用语义色类 ✓ ⇒⇒⇒④
  * 4. **界面层不回流 `dark:` 条件工具类** ✓ ⇒⇒ 深浅切换完全由语义变量驱动 ✓ ⇒⇒⇒④
+ * 5. **文档呈现色板与 `src/styles/document.css` 严守浅色纸面、纯十六进制与工作台隔离** ✓（§8H P5 ✓）
  *
  * **它是规则的执行形态** ✓ ⇒⇒ 没有它 ⇒⇒ 那条规则只是文档里的一句话 ✓ ⇒⇒⇒④
  */
@@ -199,6 +207,101 @@ export function checkRawPaletteClasses(
   return failures;
 }
 
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+const FORBIDDEN_DOC_UI_VARS = [
+  '--mf-canvas',
+  '--mf-surface',
+  '--mf-editor-bg',
+  '--mf-preview-backdrop',
+] as const;
+
+function relativeLuminance(hex: string): number {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+/**
+ * **文档呈现色板与 `src/styles/document.css` 防回流门禁** ✓（§8H P5 ✓）：
+ * - 全部浅色纸面色系表与代码块色系表只使用 `#rrggbb` 十六进制（零 `oklch()`），且纸面底色亮度 > 0.85、正文墨色亮度 < 0.15；
+ * - `src/styles/document.css` 零 `oklch()`、不泄漏工作界面变量、消费全部纸面与代码块 `--mf-*` 变量，且不在 `.mf-document-shell` 写死浅色背景。
+ */
+export function checkDocumentPresentationPalettes(documentCss: string): string[] {
+  const failures: string[] = [];
+
+  for (const id of LIGHT_PAPER_THEME_IDS) {
+    const palette = DOCUMENT_PAPER_PALETTES[id];
+    if (!palette) {
+      failures.push(`浅色纸面色系表缺少 ${id}`);
+      continue;
+    }
+    for (const [key, value] of Object.entries(palette.tokens)) {
+      if (!HEX_COLOR_RE.test(value)) {
+        failures.push(`浅色纸面 ${id}.${key} 不是 #rrggbb 十六进制色值：${value}`);
+      }
+    }
+    if (
+      HEX_COLOR_RE.test(palette.tokens.paper) &&
+      relativeLuminance(palette.tokens.paper) <= 0.85
+    ) {
+      failures.push(`浅色纸面 ${id}.paper 亮度未达到浅色基线（>0.85）：${palette.tokens.paper}`);
+    }
+    if (HEX_COLOR_RE.test(palette.tokens.ink) && relativeLuminance(palette.tokens.ink) >= 0.15) {
+      failures.push(`浅色纸面 ${id}.ink 亮度未达到深墨基线（<0.15）：${palette.tokens.ink}`);
+    }
+  }
+
+  for (const id of CODE_THEME_IDS) {
+    const palette = CODE_PALETTES[id];
+    if (!palette) {
+      failures.push(`代码块色系表缺少 ${id}`);
+      continue;
+    }
+    for (const [key, value] of Object.entries(palette.tokens)) {
+      if (!HEX_COLOR_RE.test(value)) {
+        failures.push(`代码块色系 ${id}.${key} 不是 #rrggbb 十六进制色值：${value}`);
+      }
+    }
+  }
+
+  if (/\boklch\s*\(/i.test(documentCss)) {
+    failures.push(
+      'src/styles/document.css 禁止出现 oklch()，须保持标准十六进制或 CSS 变量兼容导出',
+    );
+  }
+
+  for (const uiVar of FORBIDDEN_DOC_UI_VARS) {
+    if (documentCss.includes(uiVar)) {
+      failures.push(`src/styles/document.css 不得引用工作界面变量 ${uiVar}`);
+    }
+  }
+
+  for (const cssVar of Object.values(DOCUMENT_PAPER_CSS_VARS)) {
+    if (!documentCss.includes(cssVar)) {
+      failures.push(`src/styles/document.css 缺少浅色纸面语义变量引用：${cssVar}`);
+    }
+  }
+
+  for (const cssVar of Object.values(CODE_PALETTE_CSS_VARS)) {
+    if (!documentCss.includes(cssVar)) {
+      failures.push(`src/styles/document.css 缺少代码块语义变量引用：${cssVar}`);
+    }
+  }
+
+  for (const match of documentCss.matchAll(/\.mf-document-shell\s*\{([^}]*)\}/g)) {
+    const body = match[1] ?? '';
+    if (/\bbackground(?:-color)?\s*:\s*(?:#|rgb|hsl|white\b)/i.test(body)) {
+      failures.push(
+        'src/styles/document.css 的 .mf-document-shell 不得写死背景色（应保持 transparent，由 .mf-doc 消费 --mf-paper）',
+      );
+    }
+  }
+
+  return failures;
+}
+
 async function interfaceFiles(root: string): Promise<{path: string; source: string}[]> {
   const files: {path: string; source: string}[] = [];
   for (const target of INTERFACE_ROOTS) {
@@ -216,18 +319,20 @@ async function interfaceFiles(root: string): Promise<{path: string; source: stri
 if (ranDirectly(import.meta.url)) {
   const root = process.cwd();
   const css = await readFile(join(root, 'src/index.css'), 'utf8');
+  const documentCss = await readFile(join(root, 'src/styles/document.css'), 'utf8');
   const theme = await readFile(join(root, 'node_modules/tailwindcss/theme.css'), 'utf8');
   const files = await interfaceFiles(root);
   const failures = [
     ...checkPalette(css, theme),
     ...checkDefaultDarkPaletteSync(css),
     ...checkRawPaletteClasses(files),
+    ...checkDocumentPresentationPalettes(documentCss),
   ];
   if (failures.length) {
-    console.error('界面层的色板不成立：\n' + failures.join('\n'));
+    console.error('界面层与文档呈现色板不成立：\n' + failures.join('\n'));
     process.exitCode = 1;
   } else
     console.log(
-      '界面层色板：角色 token 与默认深色色系表逐值对账 ✓；界面层无直写原始中性色 / teal-N / dark: ✓',
+      '界面层与文档呈现色板：角色 token、默认深色表、界面零硬编码与文档浅色/代码变量全部对账通过 ✓',
     );
 }

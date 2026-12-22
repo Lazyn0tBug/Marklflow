@@ -7,12 +7,25 @@
  */
 import React from 'react';
 import {ArrowUpDown} from 'lucide-react';
+import type {
+  CodeThemeId,
+  MermaidThemeId,
+  PaperThemeId,
+  StoredPaperThemeId,
+} from '@marklflow/engine/model';
+import {PreviewStylePopover} from './PreviewStylePopover';
 
 interface HtmlToolbarProps {
   previewMode: 'flow' | 'a4';
   onPreviewModeChange: (mode: 'flow' | 'a4') => void;
   mathMode: 'mathml' | 'svg';
   onMathModeToggle: (mode: 'mathml' | 'svg') => void;
+  paperTheme: StoredPaperThemeId;
+  codeTheme: CodeThemeId;
+  mermaidTheme: MermaidThemeId;
+  onPaperThemeChange: (theme: PaperThemeId) => void;
+  onCodeThemeChange: (theme: CodeThemeId) => void;
+  onMermaidThemeChange: (theme: MermaidThemeId) => void;
   /** 同步有对象才成立 ✓ ⇒⇒ 编辑器不在场时这一项不出现 ✓（设计 §2 ✓）。 */
   showSync: boolean;
   syncScroll: boolean;
@@ -24,6 +37,12 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
   onPreviewModeChange,
   mathMode,
   onMathModeToggle,
+  paperTheme,
+  codeTheme,
+  mermaidTheme,
+  onPaperThemeChange,
+  onCodeThemeChange,
+  onMermaidThemeChange,
   showSync,
   syncScroll,
   onToggleSyncScroll,
@@ -95,10 +114,19 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
         </div>
       </div>
 
-      {/* 状态 ✓：同步联动 ✓ ⇒⇒ 它是关系，不是操作 ✓。 */}
+      {/* 文档呈现样式与同步状态 ✓：置右避免被左侧横向滚动裁剪弹层 ✓。 */}
       <div className="flex items-center gap-1.5 shrink-0">
+        <PreviewStylePopover
+          paperTheme={paperTheme}
+          codeTheme={codeTheme}
+          mermaidTheme={mermaidTheme}
+          onPaperThemeChange={onPaperThemeChange}
+          onCodeThemeChange={onCodeThemeChange}
+          onMermaidThemeChange={onMermaidThemeChange}
+        />
         {showSync && (
           <>
+            <div className="w-px h-3.5 bg-edge shrink-0" />
             <button
               type="button"
               onClick={onToggleSyncScroll}

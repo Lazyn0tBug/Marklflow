@@ -167,14 +167,16 @@ export class DocumentSessions {
     };
   }
   /** Caller supplies a complete next revision, using the existing DocumentRecord contract. */
-  update(input: DocumentRecord): void {
+  update(input: DocumentRecord, options: {recordUndo?: boolean} = {}): void {
     const entry = this.entry(input.id),
       doc = documentSchema.parse(input);
     if (doc.revision !== entry.document.revision + 1 || !Number.isSafeInteger(doc.revision))
       throw new Error('Expected next document revision');
-    entry.undo.push(entry.document);
-    if (entry.undo.length > 100) entry.undo.shift();
-    entry.redo = [];
+    if (options.recordUndo !== false) {
+      entry.undo.push(entry.document);
+      if (entry.undo.length > 100) entry.undo.shift();
+      entry.redo = [];
+    }
     entry.document = doc;
     this.setPosition(doc.id, entry.position);
     this.bump();
@@ -188,10 +190,17 @@ export class DocumentSessions {
     if (!Number.isSafeInteger(revision)) throw new Error('Document revision exhausted');
     source.pop();
     entry[direction === 'undo' ? 'redo' : 'undo'].push(entry.document);
+    // 文档呈现主题（纸面/代码块/Mermaid）独立于文字撤销栈（§8A D2 / §8H P5），撤销/重做正文不意外回退外观选择。
     entry.document = {
       ...previous,
       revision,
       meta: {...previous.meta, updatedAt: entry.document.meta.updatedAt},
+      theme: {
+        ...previous.theme,
+        paperTheme: entry.document.theme.paperTheme,
+        codeTheme: entry.document.theme.codeTheme,
+        mermaidTheme: entry.document.theme.mermaidTheme,
+      },
     };
     this.setPosition(id, entry.position);
     this.bump();

@@ -1,4 +1,10 @@
-import type {DocumentRecord, PaperSize} from '@marklflow/engine/model';
+import type {
+  CodeThemeId,
+  DocumentRecord,
+  MermaidThemeId,
+  PaperSize,
+  PaperThemeId,
+} from '@marklflow/engine/model';
 
 /**
  * **文档那几个选项的操作** ✓ ⇒⇒ **纯的** ⇒⇒⇒④
@@ -25,6 +31,27 @@ export function withMathMode(doc: DocumentRecord, mode: 'mathml' | 'svg'): Docum
 export function withPaperSize(doc: DocumentRecord, size: PaperSize): DocumentRecord {
   if (doc.theme.paperSize === size) return doc;
   return {...doc, revision: doc.revision + 1, theme: {...doc.theme, paperSize: size}};
+}
+
+/** **文档浅色纸面色系** ✓（§8H P5 ✓）：归属 `doc.theme`，与流式/A4/导出一致 ✓。 */
+export function withPaperTheme(doc: DocumentRecord, paperTheme: PaperThemeId): DocumentRecord {
+  if (doc.theme.paperTheme === paperTheme) return doc;
+  return {...doc, revision: doc.revision + 1, theme: {...doc.theme, paperTheme}};
+}
+
+/** **文档代码块独立主题** ✓（§8H P5 ✓）：与浅色纸面自由组合，同步导出 ✓。 */
+export function withCodeTheme(doc: DocumentRecord, codeTheme: CodeThemeId): DocumentRecord {
+  if (doc.theme.codeTheme === codeTheme) return doc;
+  return {...doc, revision: doc.revision + 1, theme: {...doc.theme, codeTheme}};
+}
+
+/** **文档 Mermaid 图表主题** ✓（§8H P5 ✓）：联动缓存失效并同步导出 ✓。 */
+export function withMermaidTheme(
+  doc: DocumentRecord,
+  mermaidTheme: MermaidThemeId,
+): DocumentRecord {
+  if (doc.theme.mermaidTheme === mermaidTheme) return doc;
+  return {...doc, revision: doc.revision + 1, theme: {...doc.theme, mermaidTheme}};
 }
 
 /**

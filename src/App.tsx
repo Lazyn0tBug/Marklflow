@@ -53,7 +53,7 @@ import {
   insertAtSelection,
 } from '@marklflow/engine/model';
 import {createNewDocument} from '@marklflow/engine';
-import type {PaperSize} from '@marklflow/engine/model';
+import type {CodeThemeId, MermaidThemeId, PaperSize, PaperThemeId} from '@marklflow/engine/model';
 
 import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
@@ -70,9 +70,12 @@ import {DocumentSessions} from './application/sessions/documentSessions';
 import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
 import {
+  withCodeTheme,
   withImageQuality,
   withMathMode,
+  withMermaidTheme,
   withPaperSize,
+  withPaperTheme,
 } from './application/workspace/documentOptions';
 import {createHostPlatform, type HostNativeSelection} from '@/src/platform/host';
 // 引擎端口装配一次（模块求值即装，先于任何渲染/资产调用）：Web 与桌面原生共用同一套引擎端口装配，
@@ -777,8 +780,8 @@ export default function App() {
     }
   }, [currentDocId, currentDoc?.id]);
 
-  const applyDocument = (doc: DocumentRecord) => {
-    sessions.update(doc);
+  const applyDocument = (doc: DocumentRecord, options?: {recordUndo?: boolean}) => {
+    sessions.update(doc, options);
     /** 库里放每份文档"当前那一份"：侧栏因此与今天一致，存盘失败时草稿只剩这一份，它不能丢，已打开的那份由会话派生覆盖，这一写是为关掉之后留的。 */
     workbench.dispatch({type: 'library.stored', doc});
     queueSave(doc);
@@ -1058,6 +1061,28 @@ export default function App() {
     applyDocument(updated);
   };
 
+  /** 文档呈现样式（浅色纸面 / 代码块 / Mermaid）：归属文档且不污染文字撤销栈（§8A D2 / §8H P5）。 */
+  const handlePaperThemeChange = (paperTheme: PaperThemeId) => {
+    if (!currentDoc) return;
+    const updated = withPaperTheme(currentDoc, paperTheme);
+    if (updated === currentDoc) return;
+    applyDocument(updated, {recordUndo: false});
+  };
+
+  const handleCodeThemeChange = (codeTheme: CodeThemeId) => {
+    if (!currentDoc) return;
+    const updated = withCodeTheme(currentDoc, codeTheme);
+    if (updated === currentDoc) return;
+    applyDocument(updated, {recordUndo: false});
+  };
+
+  const handleMermaidThemeChange = (mermaidTheme: MermaidThemeId) => {
+    if (!currentDoc) return;
+    const updated = withMermaidTheme(currentDoc, mermaidTheme);
+    if (updated === currentDoc) return;
+    applyDocument(updated, {recordUndo: false});
+  };
+
   /** 三个开关只发操作：规则在应用层，App 不自己判断（工作台模型 §10.3） */
   const handleToggle = (pane: 'sidebar' | 'editor' | 'preview') => {
     capturePosition();
@@ -1258,6 +1283,12 @@ export default function App() {
                     value: !workbenchState.preferences.syncScroll,
                   })
                 }
+                paperTheme={currentDoc.theme.paperTheme}
+                codeTheme={currentDoc.theme.codeTheme}
+                mermaidTheme={currentDoc.theme.mermaidTheme}
+                onPaperThemeChange={handlePaperThemeChange}
+                onCodeThemeChange={handleCodeThemeChange}
+                onMermaidThemeChange={handleMermaidThemeChange}
               />
               {previewMode === 'flow' ? (
                 <ReadingPreview
