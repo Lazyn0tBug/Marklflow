@@ -37,7 +37,10 @@ export function createEnginePreviewRenderer(
       const result =
         kind === 'preview.a4'
           ? await paginateDocument(doc, signal, {priority}, resources)
-          : await renderDocument(doc.markdown, doc.options.mathMode, signal, {priority});
+          : await renderDocument(doc.markdown, doc.options.mathMode, signal, {
+              priority,
+              mermaidTheme: doc.theme.mermaidTheme,
+            });
       if ('diagnostics' in result) assertArtifact(result);
       const html =
         kind === 'preview.a4'

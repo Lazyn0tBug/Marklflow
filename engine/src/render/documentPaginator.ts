@@ -18,7 +18,10 @@ export async function paginateDocument(
   const doc = documentSchema.parse(input),
     priority = scheduling.priority;
   throwIfAborted(signal);
-  const rendered = await renderDocument(doc.markdown, doc.options.mathMode, signal, scheduling);
+  const rendered = await renderDocument(doc.markdown, doc.options.mathMode, signal, {
+    ...scheduling,
+    mermaidTheme: doc.theme.mermaidTheme,
+  });
   assertArtifact(rendered);
   // **无集合 ⇒ 无绑定的那份** ✓：相对引用记为待处理 ✓（M6-3 ✓）——与有集合时同一语义 ✓。
   // **预览自动抓外链** ✓（2026-12-16 增补 ✓）：`remote: true` ⇒⇒ http 引用进资产（与流式同策 ✓）；

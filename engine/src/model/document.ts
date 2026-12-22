@@ -4,6 +4,7 @@
  */
 import {DOCUMENT_TITLE_MAX, IMAGE_QUALITY_DEFAULT} from './documentSchema';
 import type {CodeThemeId} from './codeThemes';
+import type {MermaidThemeId} from './mermaidThemes';
 import type {PaperSize} from './paperSizes';
 import type {StoredPaperThemeId} from './paperThemes';
 
@@ -22,6 +23,7 @@ export interface ThemeSpec {
   primaryColor: string;
   paperTheme: StoredPaperThemeId;
   codeTheme: CodeThemeId;
+  mermaidTheme: MermaidThemeId;
   paperSize: PaperSize;
   margins: {
     top: number; // mm
@@ -126,6 +128,7 @@ export const DEFAULT_THEME: ThemeSpec = {
   primaryColor: '#0d9488',
   paperTheme: 'clean-white',
   codeTheme: 'light-clean',
+  mermaidTheme: 'default',
   paperSize: 'A4',
   margins: {
     top: 20,

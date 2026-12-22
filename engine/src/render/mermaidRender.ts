@@ -1,12 +1,23 @@
 import mermaid from 'mermaid';
 import type {DomScheduling} from './domScheduling';
 import {enginePorts} from '../export/enginePorts';
+import {
+  DEFAULT_MERMAID_THEME,
+  normalizeMermaidTheme,
+  type MermaidThemeId,
+} from '../model/mermaidThemes';
 import {escapeHtml, sanitizeDocumentHtml} from './htmlPolicy';
 let nextId = 0;
-function initMermaid(_isDark = false) {
+
+function resolveMermaidThemeArg(theme: MermaidThemeId | boolean | undefined): MermaidThemeId {
+  if (typeof theme === 'boolean') return theme ? 'dark' : DEFAULT_MERMAID_THEME;
+  return normalizeMermaidTheme(theme);
+}
+
+function initMermaid(theme: MermaidThemeId = DEFAULT_MERMAID_THEME) {
   mermaid.initialize({
     startOnLoad: false,
-    theme: 'default',
+    theme,
     securityLevel: 'strict',
     htmlLabels: false,
     flowchart: {htmlLabels: false},
@@ -15,18 +26,19 @@ function initMermaid(_isDark = false) {
 }
 export function renderMermaidDiagram(
   code: string,
-  _isDark = false,
+  theme: MermaidThemeId | boolean = DEFAULT_MERMAID_THEME,
   options: DomScheduling = {},
 ): Promise<string> {
+  const resolvedTheme = resolveMermaidThemeArg(theme);
   return enginePorts().scheduler.step(
     options.priority ?? 'foreground',
     'engine',
     options.signal ?? new AbortController().signal,
     async ({resources, signal}) => {
       resources.register('mermaid-config', 'host', 0, () => {
-        initMermaid();
+        initMermaid(DEFAULT_MERMAID_THEME);
       });
-      initMermaid();
+      initMermaid(resolvedTheme);
       // Inline computed SVG presentation before removing generated style rules.
       const host = document.createElement('div');
       host.style.cssText = 'position:fixed;left:-20000px;top:0;width:900px;visibility:hidden';

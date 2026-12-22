@@ -25,6 +25,7 @@ export async function prepareExportContent(
   const rendered = await renderDocument(doc.markdown, mode, undefined, {
     priority: 'export',
     retainMathML: true,
+    mermaidTheme: doc.theme.mermaidTheme,
   });
   assertArtifact(rendered);
   // **导出只消费已组织的资源** ✓（§2 组织修订 ✓）：不自持读取 ✓ ⇒⇒ 不存在第二条导出路径 ✓。

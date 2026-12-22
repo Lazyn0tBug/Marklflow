@@ -6,6 +6,7 @@ import {prepareMath} from './mathRender';
 import type {DomScheduling} from './domScheduling';
 import {renderDotDiagram} from './diagramRender';
 import {renderMermaidDiagram, mermaidError} from './mermaidRender';
+import {normalizeMermaidTheme, type MermaidThemeId} from '../model/mermaidThemes';
 import {sanitizeDocumentHtml, escapeHtml, rewriteFragments} from './htmlPolicy';
 export interface RenderDiagnostic {
   nodeId: string;
@@ -82,10 +83,14 @@ export async function renderDocument(
   markdown: string,
   mode: 'mathml' | 'svg',
   signal?: AbortSignal,
-  scheduling: Omit<DomScheduling, 'signal'> & {retainMathML?: boolean} = {},
+  scheduling: Omit<DomScheduling, 'signal'> & {
+    retainMathML?: boolean;
+    mermaidTheme?: MermaidThemeId;
+  } = {},
 ): Promise<DocumentArtifact> {
   throwIfAborted(signal);
   const options = {...scheduling, ...(signal ? {signal} : {})};
+  const mermaidTheme = normalizeMermaidTheme(scheduling.mermaidTheme);
   // **V2 单次语法解析复用** ✓（§8B V2 / §8H P1 ✓）：同一份 MDAST 既用于提取带源码位置的公式，又直接进入 HTML 转换，省去一次全文解析 ✓。
   const syntaxTree = parseMarkdownSyntax(markdown);
   const preparedMath = await prepareMath(
@@ -111,8 +116,14 @@ export async function renderDocument(
     const source = decodeURIComponent((isMermaid ? mermaidCode : dotCode) ?? '');
     try {
       el.innerHTML = await (isMermaid
-        ? renderMermaidDiagram(source, false, options)
+        ? renderMermaidDiagram(source, mermaidTheme, options)
         : renderDotDiagram(source, options));
+      if (isMermaid && mermaidTheme === 'dark') {
+        const currentClass = el.getAttribute('class') ?? 'mf-diagram';
+        if (!currentClass.split(/\s+/).includes('mf-diagram-dark')) {
+          el.setAttribute('class', currentClass + ' mf-diagram-dark');
+        }
+      }
     } catch (error) {
       throwIfAborted(signal);
       diagnostics.push({
