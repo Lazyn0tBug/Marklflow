@@ -10,7 +10,7 @@ import {checkDocumentPresentationPalettes} from '../../scripts/check-interface-p
 import {DocumentSessions} from '@/src/application/sessions/documentSessions';
 import {
   withCodeTheme,
-  withMermaidTheme,
+  withDiagramTheme,
   withPaperTheme,
 } from '@/src/application/workspace/documentOptions';
 import {resolveUiTheme} from '@/src/application/theme/registry';
@@ -62,17 +62,17 @@ afterEach(() => {
 });
 
 describe('PreviewStylePopover 预览呈现配置弹层', () => {
-  it('支持展开、选择浅色纸面/代码块/Mermaid 主题、Escape 归还焦点与外部点击关闭', () => {
+  it('支持展开、选择浅色纸面/代码块/图示主题、Escape 归还焦点与外部点击关闭', () => {
     const onPaperThemeChange = vi.fn();
     const onCodeThemeChange = vi.fn();
-    const onMermaidThemeChange = vi.fn();
+    const onDiagramThemeChange = vi.fn();
     const baseProps: PreviewStylePopoverProps = {
       paperTheme: 'clean-white',
       codeTheme: 'light-clean',
-      mermaidTheme: 'default',
+      diagramTheme: 'default',
       onPaperThemeChange,
       onCodeThemeChange,
-      onMermaidThemeChange,
+      onDiagramThemeChange,
     };
 
     const container = mountPopover(baseProps);
@@ -90,6 +90,8 @@ describe('PreviewStylePopover 预览呈现配置弹层', () => {
     expect(trigger?.getAttribute('aria-expanded')).toBe('true');
     const dialog = container.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain('图示主题');
+    expect(dialog?.textContent).not.toContain('Mermaid 图表');
 
     const findOption = (label: string) =>
       Array.from(dialog?.querySelectorAll('button') ?? []).find(
@@ -115,14 +117,14 @@ describe('PreviewStylePopover 预览呈现配置弹层', () => {
     act(() => {
       findOption('森林绿')?.click();
     });
-    expect(onMermaidThemeChange).toHaveBeenCalledWith('forest');
+    expect(onDiagramThemeChange).toHaveBeenCalledWith('forest');
 
     // 受控属性更新后高亮态同步切换。
     mountPopover({
       ...baseProps,
       paperTheme: 'warm-paper',
       codeTheme: 'dark-card',
-      mermaidTheme: 'forest',
+      diagramTheme: 'forest',
     });
     const updatedDialog = container.querySelector('[role="dialog"]');
     const findUpdated = (label: string) =>
@@ -155,10 +157,10 @@ describe('PreviewStylePopover 预览呈现配置弹层', () => {
     const container = mountPopover({
       paperTheme: 'dark-slate',
       codeTheme: 'light-clean',
-      mermaidTheme: 'default',
+      diagramTheme: 'default',
       onPaperThemeChange: vi.fn(),
       onCodeThemeChange: vi.fn(),
-      onMermaidThemeChange: vi.fn(),
+      onDiagramThemeChange: vi.fn(),
     });
 
     const trigger = container.querySelector<HTMLButtonElement>(
@@ -176,11 +178,11 @@ describe('PreviewStylePopover 预览呈现配置弹层', () => {
 });
 
 describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5）', () => {
-  it('withPaperTheme / withCodeTheme / withMermaidTheme 仅在实际变更时递增 revision', () => {
+  it('withPaperTheme / withCodeTheme / withDiagramTheme 仅在实际变更时递增 revision', () => {
     const doc = createNewDocument('样式纯函数');
     expect(withPaperTheme(doc, 'clean-white')).toBe(doc);
     expect(withCodeTheme(doc, 'light-clean')).toBe(doc);
-    expect(withMermaidTheme(doc, 'default')).toBe(doc);
+    expect(withDiagramTheme(doc, 'default')).toBe(doc);
 
     const p = withPaperTheme(doc, 'soft-sage');
     expect(p.revision).toBe(doc.revision + 1);
@@ -190,9 +192,9 @@ describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5�
     expect(c.revision).toBe(p.revision + 1);
     expect(c.theme.codeTheme).toBe('dark-card');
 
-    const m = withMermaidTheme(c, 'neutral');
+    const m = withDiagramTheme(c, 'neutral');
     expect(m.revision).toBe(c.revision + 1);
-    expect(m.theme.mermaidTheme).toBe('neutral');
+    expect(m.theme.diagramTheme).toBe('neutral');
   });
 
   it('recordUndo: false 不压入撤销栈、不清空重做栈，且文字撤销/重做保留最新呈现主题', () => {
@@ -212,12 +214,12 @@ describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5�
     expect(beforeTheme.canUndo).toBe(true);
     expect(beforeTheme.canRedo).toBe(true);
 
-    // 切换纸面、代码块与 Mermaid 主题（recordUndo: false）：不污染 undo/redo 栈。
+    // 切换纸面、代码块与图示主题（recordUndo: false）：不污染 undo/redo 栈。
     const themed1 = withPaperTheme(beforeTheme.document, 'warm-paper');
     sessions.update(themed1, {recordUndo: false});
     const themed2 = withCodeTheme(themed1, 'dark-card');
     sessions.update(themed2, {recordUndo: false});
-    const themed3 = withMermaidTheme(themed2, 'forest');
+    const themed3 = withDiagramTheme(themed2, 'forest');
     sessions.update(themed3, {recordUndo: false});
 
     const afterTheme = sessions.read(initial.id);
@@ -225,7 +227,7 @@ describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5�
     expect(afterTheme.canRedo).toBe(true);
     expect(afterTheme.document.theme.paperTheme).toBe('warm-paper');
     expect(afterTheme.document.theme.codeTheme).toBe('dark-card');
-    expect(afterTheme.document.theme.mermaidTheme).toBe('forest');
+    expect(afterTheme.document.theme.diagramTheme).toBe('forest');
 
     // 仅一步撤销即回到初始正文（证明三次样式切换未压入撤销栈），且保留刚选好的呈现主题。
     expect(sessions.undo(initial.id)).toBe(true);
@@ -234,7 +236,7 @@ describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5�
     expect(afterUndo.markdown).toBe(initial.markdown);
     expect(afterUndo.theme.paperTheme).toBe('warm-paper');
     expect(afterUndo.theme.codeTheme).toBe('dark-card');
-    expect(afterUndo.theme.mermaidTheme).toBe('forest');
+    expect(afterUndo.theme.diagramTheme).toBe('forest');
 
     // 重做两次文字即回到第二版（证明样式切换未清空 redo 栈），且仍保留呈现主题。
     expect(sessions.redo(initial.id)).toBe(true);
@@ -244,7 +246,7 @@ describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5�
     expect(afterRedo.markdown).toBe('# 第二版');
     expect(afterRedo.theme.paperTheme).toBe('warm-paper');
     expect(afterRedo.theme.codeTheme).toBe('dark-card');
-    expect(afterRedo.theme.mermaidTheme).toBe('forest');
+    expect(afterRedo.theme.diagramTheme).toBe('forest');
   });
 });
 
@@ -293,7 +295,7 @@ describe('文档呈现色板与 src/styles/document.css 防回流门禁（红测
 describe('工作界面主题与文档呈现主题严格正交验收', () => {
   it('工作界面深/浅切换不改动文档呈现样式，改动文档呈现样式也不改动工作界面根变量', () => {
     const doc0 = createNewDocument('双体系正交性');
-    const docStyled = withMermaidTheme(
+    const docStyled = withDiagramTheme(
       withCodeTheme(withPaperTheme(doc0, 'soft-sage'), 'dark-card'),
       'dark',
     );

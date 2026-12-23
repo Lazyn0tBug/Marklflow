@@ -175,6 +175,7 @@
 .mf-doc math {
   font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', serif;
   font-size: 1.05em;
+  color: var(--mf-formula-ink, inherit);
 }
 .mf-doc math[display='block'] {
   margin: 1em 0;
@@ -187,13 +188,19 @@
   overflow: auto;
   margin: 1em 0;
 }
+.mf-doc .mf-diagram .mf-diagram {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
 .mf-doc .mf-diagram svg {
   display: block;
   margin: auto;
 }
 .mf-doc .mf-diagram-dark {
-  background: #141923;
-  border: 1px solid #263042;
+  background: var(--mf-diagram-dark-bg, #141923);
+  border: 1px solid var(--mf-diagram-dark-border, #263042);
   border-radius: 6px;
   padding: 1em;
 }
@@ -204,6 +211,7 @@
 .mf-doc mjx-container {
   display: inline-block;
   vertical-align: middle;
+  color: var(--mf-formula-ink, inherit);
 }
 .mf-doc mjx-container[display='true'] {
   display: block;

@@ -9,7 +9,7 @@ import React from 'react';
 import {ArrowUpDown} from 'lucide-react';
 import type {
   CodeThemeId,
-  MermaidThemeId,
+  DiagramThemeId,
   PaperThemeId,
   StoredPaperThemeId,
 } from '@marklflow/engine/model';
@@ -22,10 +22,10 @@ interface HtmlToolbarProps {
   onMathModeToggle: (mode: 'mathml' | 'svg') => void;
   paperTheme: StoredPaperThemeId;
   codeTheme: CodeThemeId;
-  mermaidTheme: MermaidThemeId;
+  diagramTheme: DiagramThemeId;
   onPaperThemeChange: (theme: PaperThemeId) => void;
   onCodeThemeChange: (theme: CodeThemeId) => void;
-  onMermaidThemeChange: (theme: MermaidThemeId) => void;
+  onDiagramThemeChange: (theme: DiagramThemeId) => void;
   /** 同步有对象才成立 ✓ ⇒⇒ 编辑器不在场时这一项不出现 ✓（设计 §2 ✓）。 */
   showSync: boolean;
   syncScroll: boolean;
@@ -39,10 +39,10 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
   onMathModeToggle,
   paperTheme,
   codeTheme,
-  mermaidTheme,
+  diagramTheme,
   onPaperThemeChange,
   onCodeThemeChange,
-  onMermaidThemeChange,
+  onDiagramThemeChange,
   showSync,
   syncScroll,
   onToggleSyncScroll,
@@ -119,10 +119,10 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
         <PreviewStylePopover
           paperTheme={paperTheme}
           codeTheme={codeTheme}
-          mermaidTheme={mermaidTheme}
+          diagramTheme={diagramTheme}
           onPaperThemeChange={onPaperThemeChange}
           onCodeThemeChange={onCodeThemeChange}
-          onMermaidThemeChange={onMermaidThemeChange}
+          onDiagramThemeChange={onDiagramThemeChange}
         />
         {showSync && (
           <>

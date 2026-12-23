@@ -1,10 +1,10 @@
 import type {DomScheduling} from './domScheduling';
 import {enginePorts} from '../export/enginePorts';
 import {
-  DEFAULT_MERMAID_THEME,
-  normalizeMermaidTheme,
-  type MermaidThemeId,
-} from '../model/mermaidThemes';
+  DEFAULT_DIAGRAM_THEME,
+  normalizeDiagramTheme,
+  type DiagramThemeId,
+} from '../model/diagramThemes';
 import {escapeHtml, sanitizeDocumentHtml} from './htmlPolicy';
 
 type MermaidApi = (typeof import('mermaid'))['default'];
@@ -19,12 +19,12 @@ async function loadMermaid(): Promise<MermaidApi> {
 
 let nextId = 0;
 
-function resolveMermaidThemeArg(theme: MermaidThemeId | boolean | undefined): MermaidThemeId {
-  if (typeof theme === 'boolean') return theme ? 'dark' : DEFAULT_MERMAID_THEME;
-  return normalizeMermaidTheme(theme);
+function resolveDiagramThemeArg(theme: DiagramThemeId | boolean | undefined): DiagramThemeId {
+  if (typeof theme === 'boolean') return theme ? 'dark' : DEFAULT_DIAGRAM_THEME;
+  return normalizeDiagramTheme(theme);
 }
 
-function initMermaid(mermaid: MermaidApi, theme: MermaidThemeId = DEFAULT_MERMAID_THEME) {
+function initMermaid(mermaid: MermaidApi, theme: DiagramThemeId = DEFAULT_DIAGRAM_THEME) {
   mermaid.initialize({
     startOnLoad: false,
     theme,
@@ -36,10 +36,10 @@ function initMermaid(mermaid: MermaidApi, theme: MermaidThemeId = DEFAULT_MERMAI
 }
 export function renderMermaidDiagram(
   code: string,
-  theme: MermaidThemeId | boolean = DEFAULT_MERMAID_THEME,
+  theme: DiagramThemeId | boolean = DEFAULT_DIAGRAM_THEME,
   options: DomScheduling = {},
 ): Promise<string> {
-  const resolvedTheme = resolveMermaidThemeArg(theme);
+  const resolvedTheme = resolveDiagramThemeArg(theme);
   return enginePorts().scheduler.step(
     options.priority ?? 'foreground',
     'engine',
@@ -48,7 +48,7 @@ export function renderMermaidDiagram(
       const mermaid = await loadMermaid();
       if (signal.aborted) throw new Error('Mermaid 渲染已取消');
       resources.register('mermaid-config', 'host', 0, () => {
-        initMermaid(mermaid, DEFAULT_MERMAID_THEME);
+        initMermaid(mermaid, DEFAULT_DIAGRAM_THEME);
       });
       initMermaid(mermaid, resolvedTheme);
       // Inline computed SVG presentation before removing generated style rules.

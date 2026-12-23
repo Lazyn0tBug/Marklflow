@@ -54,7 +54,7 @@ import {
   insertAtSelection,
 } from '@marklflow/engine/model';
 import {createNewDocument} from '@marklflow/engine';
-import type {CodeThemeId, MermaidThemeId, PaperSize, PaperThemeId} from '@marklflow/engine/model';
+import type {CodeThemeId, DiagramThemeId, PaperSize, PaperThemeId} from '@marklflow/engine/model';
 
 import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
@@ -72,9 +72,9 @@ import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
 import {
   withCodeTheme,
+  withDiagramTheme,
   withImageQuality,
   withMathMode,
-  withMermaidTheme,
   withPaperSize,
   withPaperTheme,
 } from './application/workspace/documentOptions';
@@ -1117,9 +1117,9 @@ export default function App() {
     applyDocument(updated, {recordUndo: false});
   };
 
-  const handleMermaidThemeChange = (mermaidTheme: MermaidThemeId) => {
+  const handleDiagramThemeChange = (diagramTheme: DiagramThemeId) => {
     if (!currentDoc) return;
-    const updated = withMermaidTheme(currentDoc, mermaidTheme);
+    const updated = withDiagramTheme(currentDoc, diagramTheme);
     if (updated === currentDoc) return;
     applyDocument(updated, {recordUndo: false});
   };
@@ -1326,10 +1326,10 @@ export default function App() {
                 }
                 paperTheme={currentDoc.theme.paperTheme}
                 codeTheme={currentDoc.theme.codeTheme}
-                mermaidTheme={currentDoc.theme.mermaidTheme}
+                diagramTheme={currentDoc.theme.diagramTheme}
                 onPaperThemeChange={handlePaperThemeChange}
                 onCodeThemeChange={handleCodeThemeChange}
-                onMermaidThemeChange={handleMermaidThemeChange}
+                onDiagramThemeChange={handleDiagramThemeChange}
               />
               {previewMode === 'flow' ? (
                 <ReadingPreview

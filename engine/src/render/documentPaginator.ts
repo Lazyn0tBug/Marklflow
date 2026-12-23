@@ -22,7 +22,7 @@ export async function paginateDocument(
   throwIfAborted(signal);
   const rendered = await renderDocument(doc.markdown, doc.options.mathMode, signal, {
     ...scheduling,
-    mermaidTheme: doc.theme.mermaidTheme,
+    diagramTheme: doc.theme.diagramTheme,
   });
   // **分页与流式同一口径** ✓：资源级错误不拒整档 ✓（占位与横幅随 html 走 ✓）⇒⇒④。
   // **无集合 ⇒ 无绑定的那份** ✓：相对引用记为待处理 ✓（M6-3 ✓）——与有集合时同一语义 ✓。

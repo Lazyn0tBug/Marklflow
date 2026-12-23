@@ -14,7 +14,7 @@ describe('图片来源被拒：诊断随数据走，html 纯文档', () => {
   it('renderDocument 返回 error 诊断，且 html 不含横幅与占位', async () => {
     const doc = createNewDocument('占位验收');
     const artifact = await renderDocument(DOC_MARKDOWN, doc.options.mathMode, undefined, {
-      mermaidTheme: doc.theme.mermaidTheme,
+      diagramTheme: doc.theme.diagramTheme,
     });
     expect(
       artifact.diagnostics.some(

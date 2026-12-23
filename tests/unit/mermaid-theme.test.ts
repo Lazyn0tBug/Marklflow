@@ -15,18 +15,21 @@ import {
   renderMermaidDiagram,
 } from '@marklflow/engine';
 import {
-  DEFAULT_MERMAID_THEME,
+  DEFAULT_DIAGRAM_THEME,
+  DEFAULT_FORMULA_THEME,
   DEFAULT_THEME,
-  MERMAID_THEME_IDS,
-  MERMAID_THEME_OPTIONS,
-  normalizeMermaidTheme,
+  DIAGRAM_THEME_IDS,
+  DIAGRAM_THEME_OPTIONS,
+  FORMULA_THEME_IDS,
+  normalizeDiagramTheme,
+  normalizeFormulaTheme,
   themeSchema,
 } from '@marklflow/engine/model';
 import {RenderConfigVersion} from '@/src/application/tasks/previewIdentity';
 import {sharedDom} from '@/src/platform/web/sharedDom';
 
 /**
- * Mermaid 图表主题接入与缓存版本联动验收单测（§8H P4）。
+ * 图示主题（Mermaid / Graphviz 共享）与公式角色槽位、历史 mermaidTheme 归一及缓存版本联动验收单测。
  */
 
 const SAMPLE_SVG =
@@ -43,28 +46,67 @@ afterEach(() => {
   expect(sharedDom.snapshot()).toEqual({active: undefined, waiting: [], blocked: false});
 });
 
-describe('Mermaid 图表主题模型与 Schema 兼容性（§8H P4）', () => {
-  it('themeSchema 兼容缺省 mermaidTheme 并自动回落 default，合法枚举放行、非法值拒收', () => {
-    expect(MERMAID_THEME_OPTIONS.map((item) => item.id)).toEqual([...MERMAID_THEME_IDS]);
+describe('图示与公式主题模型、Schema 校验与历史 mermaidTheme 归一', () => {
+  it('themeSchema 放行合法枚举、拒收非法值，并兼容历史 mermaidTheme 迁移与优先级', () => {
+    expect(DIAGRAM_THEME_OPTIONS.map((item) => item.id)).toEqual([...DIAGRAM_THEME_IDS]);
+    expect(FORMULA_THEME_IDS).toEqual(['document-ink']);
 
-    const {mermaidTheme: _omitted, ...legacyTheme} = DEFAULT_THEME;
-    expect(_omitted).toBe(DEFAULT_MERMAID_THEME);
-    const parsedLegacy = themeSchema.safeParse(legacyTheme);
-    expect(parsedLegacy.success).toBe(true);
-    if (parsedLegacy.success) expect(parsedLegacy.data.mermaidTheme).toBe('default');
+    const {
+      diagramTheme: _omittedDiagram,
+      formulaTheme: _omittedFormula,
+      ...bareTheme
+    } = DEFAULT_THEME;
+    expect(_omittedDiagram).toBe(DEFAULT_DIAGRAM_THEME);
+    expect(_omittedFormula).toBe(DEFAULT_FORMULA_THEME);
 
-    for (const id of MERMAID_THEME_IDS) {
-      expect(themeSchema.safeParse({...DEFAULT_THEME, mermaidTheme: id}).success).toBe(true);
+    // 1. 两者均缺省时回落默认
+    const parsedBare = themeSchema.safeParse(bareTheme);
+    expect(parsedBare.success).toBe(true);
+    if (parsedBare.success) {
+      expect(parsedBare.data.diagramTheme).toBe('default');
+      expect(parsedBare.data.formulaTheme).toBe('document-ink');
+      expect('mermaidTheme' in parsedBare.data).toBe(false);
     }
-    expect(themeSchema.safeParse({...DEFAULT_THEME, mermaidTheme: 'neon'}).success).toBe(false);
 
-    expect(normalizeMermaidTheme(undefined)).toBe('default');
-    expect(normalizeMermaidTheme('unknown')).toBe('default');
-    expect(normalizeMermaidTheme('forest')).toBe('forest');
+    // 2. 历史存储仅含 mermaidTheme 时自动迁移到 diagramTheme
+    const parsedLegacy = themeSchema.safeParse({...bareTheme, mermaidTheme: 'forest'});
+    expect(parsedLegacy.success).toBe(true);
+    if (parsedLegacy.success) {
+      expect(parsedLegacy.data.diagramTheme).toBe('forest');
+      expect('mermaidTheme' in parsedLegacy.data).toBe(false);
+    }
+
+    // 3. diagramTheme 与历史 mermaidTheme 同时存在时以 diagramTheme 为准
+    const parsedBoth = themeSchema.safeParse({
+      ...bareTheme,
+      diagramTheme: 'neutral',
+      mermaidTheme: 'forest',
+    });
+    expect(parsedBoth.success).toBe(true);
+    if (parsedBoth.success) {
+      expect(parsedBoth.data.diagramTheme).toBe('neutral');
+      expect('mermaidTheme' in parsedBoth.data).toBe(false);
+    }
+
+    // 4. 合法枚举放行、非法值拒收
+    for (const id of DIAGRAM_THEME_IDS) {
+      expect(themeSchema.safeParse({...DEFAULT_THEME, diagramTheme: id}).success).toBe(true);
+    }
+    expect(themeSchema.safeParse({...DEFAULT_THEME, diagramTheme: 'neon'}).success).toBe(false);
+    expect(themeSchema.safeParse({...bareTheme, mermaidTheme: 'neon'}).success).toBe(false);
+    expect(themeSchema.safeParse({...DEFAULT_THEME, formulaTheme: 'sepia'}).success).toBe(false);
+
+    // 5. 归一化函数安全回落默认
+    expect(normalizeDiagramTheme(undefined)).toBe('default');
+    expect(normalizeDiagramTheme('unknown')).toBe('default');
+    expect(normalizeDiagramTheme('forest')).toBe('forest');
+    expect(normalizeFormulaTheme(undefined)).toBe('document-ink');
+    expect(normalizeFormulaTheme('unknown')).toBe('document-ink');
+    expect(normalizeFormulaTheme('document-ink')).toBe('document-ink');
   });
 });
 
-describe('Mermaid 图表主题透传、清理恢复与自包含 SVG 校验（§8H P4）', () => {
+describe('图示主题透传（Mermaid + Graphviz）、清理恢复与自包含 SVG 校验', () => {
   it('renderMermaidDiagram 按传入主题初始化并在清理阶段恢复默认主题', async () => {
     for (const theme of ['default', 'neutral', 'forest', 'dark'] as const) {
       native.initialize.mockClear();
@@ -95,33 +137,48 @@ describe('Mermaid 图表主题透传、清理恢复与自包含 SVG 校验（§8
     expect(native.initialize.mock.calls[1]?.[0]).toMatchObject({theme: 'default'});
   });
 
-  it('renderDocument 透传 mermaidTheme，dark 主题附带 mf-diagram-dark 卡片类且保持自包含 SVG', async () => {
-    const markdown = '```mermaid\ngraph TD\n  A --> B\n```';
+  it('renderDocument 透传 diagramTheme 至 Mermaid 与 DOT，dark 主题统一附带 mf-diagram-dark', async () => {
+    const markdown = [
+      '```mermaid',
+      'graph TD',
+      '  A --> B',
+      '```',
+      '',
+      '```dot',
+      'A -> B',
+      '```',
+    ].join('\n');
 
-    const forest = await renderDocument(markdown, 'mathml', undefined, {mermaidTheme: 'forest'});
+    const forest = await renderDocument(markdown, 'mathml', undefined, {diagramTheme: 'forest'});
     expect(native.initialize.mock.calls[0]?.[0]).toMatchObject({theme: 'forest'});
     expect(forest.diagnostics).toHaveLength(0);
     expect(forest.html).not.toContain('mf-diagram-dark');
-    expect(forest.html).toContain('<svg');
+    expect(forest.html).toContain('#ecfdf5');
 
     native.initialize.mockClear();
-    const dark = await renderDocument(markdown, 'mathml', undefined, {mermaidTheme: 'dark'});
+    const dark = await renderDocument(markdown, 'mathml', undefined, {diagramTheme: 'dark'});
     expect(native.initialize.mock.calls[0]?.[0]).toMatchObject({theme: 'dark'});
     expect(dark.diagnostics).toHaveLength(0);
-    expect(dark.html).toContain('class="mf-diagram mf-diagram-dark"');
     expect(DOCUMENT_CSS).toContain('.mf-doc .mf-diagram-dark');
+    expect(DOCUMENT_CSS).toContain('--mf-formula-ink');
 
-    // 验证自包含 SVG ID 作用域改写仍正常工作
+    // 验证 Mermaid 与 DOT 的 figure 均携带 mf-diagram-dark 且自包含 SVG ID 作用域改写正常
     const root = document.createElement('div');
     root.innerHTML = dark.html;
+    const figures = [...root.querySelectorAll('figure.mf-diagram')];
+    expect(figures).toHaveLength(2);
+    for (const fig of figures) {
+      expect(fig.classList.contains('mf-diagram-dark')).toBe(true);
+    }
+    expect(dark.html).toContain('#1f2937');
     const href = root.querySelector('use')?.getAttribute('href');
     expect(href).toMatch(/^#mf_svg_/);
     expect(root.querySelector('path')?.id).toBe(href?.slice(1));
   });
 
-  it('prepareExportContent 透传 doc.theme.mermaidTheme 并联动导出与预览缓存版本递增', async () => {
-    const doc = createNewDocument('Mermaid 主题导出');
-    doc.markdown = '# 图表\n\n```mermaid\ngraph LR\n  A --> B\n```\n';
+  it('prepareExportContent 透传 doc.theme.diagramTheme 并联动导出与预览缓存版本递增', async () => {
+    const doc = createNewDocument('图示主题导出');
+    doc.markdown = '# 图表\n\n```mermaid\ngraph LR\n  A --> B\n```\n\n```dot\nA -> B\n```\n';
 
     const version = new RenderConfigVersion({
       theme: doc.theme,
@@ -133,12 +190,13 @@ describe('Mermaid 图表主题透传、清理恢复与自包含 SVG 校验（§8
     expect(native.initialize.mock.calls[0]?.[0]).toMatchObject({theme: 'default'});
 
     native.initialize.mockClear();
-    doc.theme = {...doc.theme, mermaidTheme: 'neutral'};
+    doc.theme = {...doc.theme, diagramTheme: 'neutral'};
     const v2 = version.update({theme: doc.theme, mathMode: doc.options.mathMode});
     expect(v2).toBe(v1 + 1);
 
     const secondExport = await prepareExportContent(doc);
     expect(native.initialize.mock.calls[0]?.[0]).toMatchObject({theme: 'neutral'});
+    expect(secondExport.html).toContain('#f5f5f5');
     expect(secondExport.source.renderConfigVersion).not.toBe(
       firstExport.source.renderConfigVersion,
     );

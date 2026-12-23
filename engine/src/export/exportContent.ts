@@ -25,7 +25,7 @@ export async function prepareExportContent(
   const rendered = await renderDocument(doc.markdown, mode, undefined, {
     priority: 'export',
     retainMathML: true,
-    mermaidTheme: doc.theme.mermaidTheme,
+    diagramTheme: doc.theme.diagramTheme,
   });
   // **导出所见即预览所见** ✓：渲染层已把资源缺失变成原位占位与诊断横幅 ✓
   // ⇒⇒ 冻结那份 html 就是交付那份事实 ✓（§2.1 导出与预览一致 ✓）；

@@ -1,7 +1,7 @@
 import type {
   CodeThemeId,
+  DiagramThemeId,
   DocumentRecord,
-  MermaidThemeId,
   PaperSize,
   PaperThemeId,
 } from '@marklflow/engine/model';
@@ -45,13 +45,13 @@ export function withCodeTheme(doc: DocumentRecord, codeTheme: CodeThemeId): Docu
   return {...doc, revision: doc.revision + 1, theme: {...doc.theme, codeTheme}};
 }
 
-/** **文档 Mermaid 图表主题** ✓（§8H P5 ✓）：联动缓存失效并同步导出 ✓。 */
-export function withMermaidTheme(
+/** **文档图示主题（Mermaid / Graphviz 共享）** ✓：联动缓存失效并同步导出 ✓。 */
+export function withDiagramTheme(
   doc: DocumentRecord,
-  mermaidTheme: MermaidThemeId,
+  diagramTheme: DiagramThemeId,
 ): DocumentRecord {
-  if (doc.theme.mermaidTheme === mermaidTheme) return doc;
-  return {...doc, revision: doc.revision + 1, theme: {...doc.theme, mermaidTheme}};
+  if (doc.theme.diagramTheme === diagramTheme) return doc;
+  return {...doc, revision: doc.revision + 1, theme: {...doc.theme, diagramTheme}};
 }
 
 /**

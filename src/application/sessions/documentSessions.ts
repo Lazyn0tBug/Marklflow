@@ -190,7 +190,7 @@ export class DocumentSessions {
     if (!Number.isSafeInteger(revision)) throw new Error('Document revision exhausted');
     source.pop();
     entry[direction === 'undo' ? 'redo' : 'undo'].push(entry.document);
-    // 文档呈现主题（纸面/代码块/Mermaid）独立于文字撤销栈（§8A D2 / §8H P5），撤销/重做正文不意外回退外观选择。
+    // 文档呈现主题（纸面/代码块/图示/公式）独立于文字撤销栈（§8A D2 / §8H P5），撤销/重做正文不意外回退外观选择。
     entry.document = {
       ...previous,
       revision,
@@ -199,7 +199,8 @@ export class DocumentSessions {
         ...previous.theme,
         paperTheme: entry.document.theme.paperTheme,
         codeTheme: entry.document.theme.codeTheme,
-        mermaidTheme: entry.document.theme.mermaidTheme,
+        diagramTheme: entry.document.theme.diagramTheme,
+        formulaTheme: entry.document.theme.formulaTheme,
       },
     };
     this.setPosition(id, entry.position);

@@ -39,7 +39,7 @@ export function createEnginePreviewRenderer(
           ? await paginateDocument(doc, signal, {priority}, resources)
           : await renderDocument(doc.markdown, doc.options.mathMode, signal, {
               priority,
-              mermaidTheme: doc.theme.mermaidTheme,
+              diagramTheme: doc.theme.diagramTheme,
             });
       // **预览不因资源级错误拒绝整档** ✓：诊断随 html 出（横幅 + 原位占位 ✓）
       // ⇒⇒ 用户看到什么就有什么 ✓；交付边界的判定在导出链路自己手里 ✓ ⇒⇒④。

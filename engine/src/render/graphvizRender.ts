@@ -3,7 +3,14 @@
  * 将 DOT 语言转换为自包含、高保真 SVG 矢量图
  * 无需安装系统级 graphviz dot 工具，纯前端离线解析
  */
+import {
+  normalizeDiagramTheme,
+  resolveDiagramPalette,
+  type DiagramThemeId,
+} from '../model/diagramThemes';
 import {escapeHtml} from '../policy/htmlRules';
+
+let dotMarkerSeq = 0;
 
 export interface DotNode {
   id: string;
@@ -112,11 +119,13 @@ export function parseDotToGraph(dotSource: string): DotGraph {
     }
   }
 
-  // 显式属性优先，其次是默认属性，最后是渲染兜底值。
+  // 显式属性优先，其次是 DOT 默认属性声明；未声明的配色保持 undefined，由渲染阶段按图示观感色组兜底。
   for (const node of graph.nodes.values()) {
     const attrs = nodeAttributes.get(node.id) ?? {};
-    node.fillcolor = attrs.fillcolor ?? defaultNode.fillcolor ?? '#f8fafc';
-    node.color = attrs.color ?? defaultNode.color ?? '#64748b';
+    const fillcolor = attrs.fillcolor ?? defaultNode.fillcolor;
+    const color = attrs.color ?? defaultNode.color;
+    if (fillcolor !== undefined) node.fillcolor = fillcolor;
+    if (color !== undefined) node.color = color;
     node.shape = attrs.shape ?? defaultNode.shape ?? 'box';
   }
   for (const edge of graph.edges) {
@@ -129,8 +138,10 @@ export function parseDotToGraph(dotSource: string): DotGraph {
 /**
  * 将解析后的 DotGraph 布局并输出为美观响应式的 SVG
  */
-export function renderDotToSVG(dotSource: string): string {
+export function renderDotToSVG(dotSource: string, diagramTheme?: DiagramThemeId): string {
   try {
+    const resolvedTheme = normalizeDiagramTheme(diagramTheme);
+    const palette = resolveDiagramPalette(resolvedTheme);
     const graph = parseDotToGraph(dotSource);
     const nodeList = Array.from(graph.nodes.values());
     if (nodeList.length === 0) {
@@ -218,7 +229,8 @@ export function renderDotToSVG(dotSource: string): string {
       }
     }
 
-    // 生成 SVG 内容
+    // 生成 SVG 内容（每张图使用唯一 marker id，避免同页多张 DOT 图箭头定义冲突）
+    const markerId = `mf-dot-arrow-${++dotMarkerSeq}`;
     let edgesSvg = '';
     for (const e of graph.edges) {
       const p1 = nodePositions.get(e.from);
@@ -244,18 +256,18 @@ export function renderDotToSVG(dotSource: string): string {
       const ctrlY2 = isLR ? endY : (startY + endY) / 2;
 
       const pathData = `M ${startX} ${startY} C ${ctrlX1} ${ctrlY1}, ${ctrlX2} ${ctrlY2}, ${endX} ${endY}`;
-      const edgeColor = escapeHtml(e.color || '#0d9488');
+      const edgeColor = escapeHtml(e.color || palette.edgeStroke);
 
       edgesSvg += `
-        <path d="${pathData}" fill="none" stroke="${edgeColor}" stroke-width="2" marker-end="url(#arrowhead)" />
+        <path d="${pathData}" fill="none" stroke="${edgeColor}" stroke-width="2" marker-end="url(#${markerId})" />
       `;
 
       if (e.label) {
         const midX = (startX + endX) / 2;
         const midY = (startY + endY) / 2 - 8;
         edgesSvg += `
-          <rect x="${midX - e.label.length * 4 - 4}" y="${midY - 10}" width="${e.label.length * 8 + 8}" height="16" fill="white" rx="3" opacity="0.9"/>
-          <text x="${midX}" y="${midY + 2}" font-size="11" fill="#475569" text-anchor="middle" font-family="sans-serif">${escapeHtml(e.label)}</text>
+          <rect x="${midX - e.label.length * 4 - 4}" y="${midY - 10}" width="${e.label.length * 8 + 8}" height="16" fill="${palette.labelBg}" rx="3" opacity="0.9"/>
+          <text x="${midX}" y="${midY + 2}" font-size="11" fill="${palette.labelInk}" text-anchor="middle" font-family="sans-serif">${escapeHtml(e.label)}</text>
         `;
       }
     }
@@ -264,8 +276,8 @@ export function renderDotToSVG(dotSource: string): string {
     for (const node of nodeList) {
       const pos = nodePositions.get(node.id);
       if (!pos) throw new Error('DOT 节点布局缺失');
-      const strokeColor = escapeHtml(node.color || '#0d9488');
-      const bgColor = escapeHtml(node.fillcolor || '#f0fdfa');
+      const strokeColor = escapeHtml(node.color || palette.nodeEdge);
+      const bgColor = escapeHtml(node.fillcolor || palette.nodeFill);
       const lines = node.label.split('\n');
 
       nodesSvg += `
@@ -278,19 +290,21 @@ export function renderDotToSVG(dotSource: string): string {
                   ? nodeHeight / 2 + 4
                   : (nodeHeight / (lines.length + 1)) * (idx + 1) + 4;
               const isSub = idx > 0;
-              return `<text x="${nodeWidth / 2}" y="${yOffset}" font-size="${isSub ? 10 : 12}" font-weight="${isSub ? '400' : '600'}" fill="${isSub ? '#64748b' : '#0f172a'}" text-anchor="middle" font-family="sans-serif">${escapeHtml(l)}</text>`;
+              return `<text x="${nodeWidth / 2}" y="${yOffset}" font-size="${isSub ? 10 : 12}" font-weight="${isSub ? '400' : '600'}" fill="${isSub ? palette.nodeSubInk : palette.nodeInk}" text-anchor="middle" font-family="sans-serif">${escapeHtml(l)}</text>`;
             })
             .join('')}
         </g>
       `;
     }
 
+    const containerClass = resolvedTheme === 'dark' ? 'mf-diagram mf-diagram-dark' : 'mf-diagram';
+
     return `
-      <div class="my-4 overflow-x-auto flex justify-center p-2 rounded-lg bg-neutral-50/50 dark:bg-neutral-800/20 border border-neutral-200 dark:border-neutral-700/50">
+      <div class="${containerClass}">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${maxDimX} ${maxDimY}" width="${maxDimX}" height="${maxDimY}" style="max-width:100%; height:auto;">
           <defs>
-            <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-              <polygon points="0 0, 8 3, 0 6" fill="#0d9488" />
+            <marker id="${markerId}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="${palette.edgeStroke}" />
             </marker>
           </defs>
           ${edgesSvg}

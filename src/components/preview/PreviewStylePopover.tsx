@@ -2,12 +2,12 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Check, Palette} from 'lucide-react';
 import {CODE_PALETTE_LIST, DOCUMENT_PAPER_LIST} from '@marklflow/engine';
 import {
-  MERMAID_THEME_OPTIONS,
+  DIAGRAM_THEME_OPTIONS,
   normalizeCodeTheme,
-  normalizeMermaidTheme,
+  normalizeDiagramTheme,
   normalizePaperTheme,
   type CodeThemeId,
-  type MermaidThemeId,
+  type DiagramThemeId,
   type PaperThemeId,
   type StoredPaperThemeId,
 } from '@marklflow/engine/model';
@@ -15,26 +15,26 @@ import {
 /**
  * 预览工具栏「纸面与内容样式」紧凑弹层（§8H P5）。
  *
- * - 与顶栏工作界面主题弹层严格分离：本弹层仅控制当前文档的浅色纸面、代码块色系与 Mermaid 图表主题，
+ * - 与顶栏工作界面主题弹层严格分离：本弹层仅控制当前文档的浅色纸面、代码块色系与图示主题（Mermaid / Graphviz），
  *   实时作用于流式/分页预览并随文档持久化及导出，不污染文字撤销栈，不改动工作界面外观。
  */
 
 export interface PreviewStylePopoverProps {
   paperTheme: StoredPaperThemeId;
   codeTheme: CodeThemeId;
-  mermaidTheme: MermaidThemeId;
+  diagramTheme: DiagramThemeId;
   onPaperThemeChange: (theme: PaperThemeId) => void;
   onCodeThemeChange: (theme: CodeThemeId) => void;
-  onMermaidThemeChange: (theme: MermaidThemeId) => void;
+  onDiagramThemeChange: (theme: DiagramThemeId) => void;
 }
 
 export const PreviewStylePopover: React.FC<PreviewStylePopoverProps> = ({
   paperTheme,
   codeTheme,
-  mermaidTheme,
+  diagramTheme,
   onPaperThemeChange,
   onCodeThemeChange,
-  onMermaidThemeChange,
+  onDiagramThemeChange,
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -42,7 +42,7 @@ export const PreviewStylePopover: React.FC<PreviewStylePopoverProps> = ({
 
   const activePaper = normalizePaperTheme(paperTheme);
   const activeCode = normalizeCodeTheme(codeTheme);
-  const activeMermaid = normalizeMermaidTheme(mermaidTheme);
+  const activeDiagram = normalizeDiagramTheme(diagramTheme);
 
   useEffect(() => {
     if (!open) return;
@@ -163,16 +163,16 @@ export const PreviewStylePopover: React.FC<PreviewStylePopoverProps> = ({
           </section>
 
           <section className="space-y-1.5">
-            <div className="text-[0.6875rem] font-medium text-ink-subtle">Mermaid 图表</div>
+            <div className="text-[0.6875rem] font-medium text-ink-subtle">图示主题</div>
             <div className="grid grid-cols-2 gap-1.5">
-              {MERMAID_THEME_OPTIONS.map((option) => {
-                const active = activeMermaid === option.id;
+              {DIAGRAM_THEME_OPTIONS.map((option) => {
+                const active = activeDiagram === option.id;
                 return (
                   <button
                     key={option.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => onMermaidThemeChange(option.id)}
+                    onClick={() => onDiagramThemeChange(option.id)}
                     className={`mf-button flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-md border text-xs transition-colors cursor-pointer ${
                       active
                         ? 'bg-primary-surface-deep border-primary-deep/70 text-primary-ink-highlight font-medium'
