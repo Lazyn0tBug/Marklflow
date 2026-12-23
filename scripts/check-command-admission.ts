@@ -7,7 +7,8 @@ import {repoRoot} from './lib/paths';
 /**
  * 命令面的准入清单：**没有命令裸奔**。
  *
- * 每个受保护命令都走 `in_command_span` ✓ → 来源守卫判定 ✓ → 放行或拒 ✓。
+ * 每个受保护命令都走 `in_command_span`（或**同守卫的缝** `with_command_identity` ✓）✓
+ * → 来源守卫判定 ✓ → 放行或拒 ✓。
  * 另有两个命令**刻意不受守卫管** ✓，各自的准入方式写在别处 ✓：
  *
  * - `get_platform_info` ✓：只报平台信息与调用方自己的身份 ✓，不碰文件 ✓、不弹框 ✓。
@@ -87,10 +88,11 @@ export function registeredCommands(source: string): string[] {
   return names;
 }
 
-/** 走守卫的命令：从 `in_command_span(WebCommand::X` 里取 ✓。 */
+/** 走守卫的命令 ✓：产品入口 `in_command_span(WebCommand::X` ✓，以及**同守卫的那条缝** ✓
+ * ⇒⇒ `with_command_identity(WebCommand::X`（自带身份 ✓，`ensure_allowed` 在缝里照样判 ✓）⇒⇒④。 */
 function guardedCommands(source: string): string[] {
   const names: string[] = [];
-  const pattern = /in_command_span\(\s*WebCommand::([A-Za-z0-9_]+)/g;
+  const pattern = /(?:in_command_span|with_command_identity)\(\s*WebCommand::([A-Za-z0-9_]+)/g;
   for (const match of source.matchAll(pattern)) names.push(snake(match[1] ?? ''));
   return names;
 }

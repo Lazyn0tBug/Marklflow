@@ -83,7 +83,7 @@ export function FrameEdge() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-50 rounded-lg border-2 border-edge-strong/80 no-print"
+      className="pointer-events-none absolute inset-0 z-50 rounded-lg border-2 border-frame-edge no-print"
     />
   );
 }

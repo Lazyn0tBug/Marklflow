@@ -28,6 +28,9 @@ export const DEFAULT_DARK_TOKENS: UiThemeTokens = {
   inkSubtle: '#737373',
   edge: '#262626',
   edgeStrong: '#404040',
+  // **窗体外框那一圈** ✓：旧视觉的实测混合值 ✓（neutral-300 @50% 叠在 #0a0a0a 上 ≈ #6e6e6e ✓）
+  // ⇒⇒ 压在 canvas 与顶栏两种底色上都读得出 ✓ ⇒⇒④。
+  frameEdge: '#6e6e6e',
   primary: 'oklch(0.6 0.118 184.704)',
   primaryBright: 'oklch(0.704 0.14 182.503)',
   primaryDeep: 'oklch(0.511 0.096 186.391)',
@@ -69,6 +72,8 @@ export const DEFAULT_LIGHT_TOKENS: UiThemeTokens = {
   inkSubtle: '#737373',
   edge: '#e5e5e5',
   edgeStrong: '#d4d4d4',
+  // **窗体外框那一圈** ✓：旧视觉的实测混合值 ✓（neutral-400 @70% 叠在 #f5f5f5 上 ≈ #bbbbbb ✓）。
+  frameEdge: '#bbbbbb',
   primary: 'oklch(0.511 0.096 186.391)',
   primaryBright: 'oklch(0.6 0.118 184.704)',
   primaryDeep: 'oklch(0.437 0.078 188.216)',

@@ -54,6 +54,8 @@ export interface UiThemeTokens {
   readonly inkSubtle: string;
   readonly edge: string;
   readonly edgeStrong: string;
+  /** **窗体外框那一圈** ✓：压在 canvas 与顶栏两种底色上都要读得出 ✓（FrameBar 注释的规格 ✓）。 */
+  readonly frameEdge: string;
   readonly primary: string;
   readonly primaryBright: string;
   readonly primaryDeep: string;
@@ -97,6 +99,7 @@ export const UI_THEME_TOKEN_CSS_VARS: Readonly<Record<UiThemeTokenKey, string>> 
   inkSubtle: '--mf-ink-subtle',
   edge: '--mf-edge',
   edgeStrong: '--mf-edge-strong',
+  frameEdge: '--mf-frame-edge',
   primary: '--color-primary',
   primaryBright: '--color-primary-bright',
   primaryDeep: '--color-primary-deep',
