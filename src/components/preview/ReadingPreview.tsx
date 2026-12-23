@@ -114,6 +114,14 @@ export function ReadingPreview({
           data-render-state={
             view.state === 'ready' ? 'ready' : view.state === 'error' ? 'error' : 'pending'
           }
+          /**
+           * **这份产物依据的是哪份 md** ✓ ⇒⇒ 内容身份出 DOM ✓ ⇒⇒⇒④
+           *
+           * **为什么** ⇒⇒ 正文编辑走尾沿防抖 ⇒⇒ 编辑之后、产物切换之前 state 仍是 ready ✓
+           * ⇒⇒ 只看 state 分不清"当前内容"与"上一份内容" ✓ ⇒⇒ 显示侧要拿内容身份比对 ✓
+           * ⇒⇒（应用内是 `previewContentSynced` ✓；DOM 契约面给测试与外部工具同一把尺 ✓）
+           */
+          data-md-hash={view.mdHash}
           data-preview-reference={view.referenceId}
           style={documentStyle(theme)}
           dangerouslySetInnerHTML={{__html: html}}

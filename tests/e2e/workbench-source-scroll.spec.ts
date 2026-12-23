@@ -3,6 +3,7 @@ import type {Locator} from '@playwright/test';
 import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {sourceEditor, type SourceEditor} from './editor';
+import {previewShows} from './preview';
 test.use({viewport: {width: 1440, height: 960}});
 const source = Array.from({length: 8}, (_, section) =>
   [
@@ -39,7 +40,8 @@ async function boot(page: Page) {
   await page.goto('/');
   await ready(page);
   await sourceEditor(page).fill(source);
-  await ready(page);
+  // **等的是内容身份，不是那个 ready 旗** ✓ ⇒⇒ 尾沿防抖期间旧产物仍标 ready ✓ ⇒⇒⇒④
+  await previewShows(page, source);
   await page.getByRole('button', {name: /^大纲 \(/}).click();
 }
 /**
@@ -73,19 +75,11 @@ async function editorAt(page: Page, line: number) {
   await expect.poll(async () => editorLine(page)).toBeCloseTo(line, 0);
 }
 async function previewAt(page: Page, line: number) {
-  // 前提：预览正在显示当前内容。预览未就绪时它还是旧内容，滚动落在旧内容上，
+  // 前提：预览正在显示**编辑器此刻这份内容**（比内容身份，不只看 ready 旗 ✓）。
+  // 尾沿防抖期间预览还是上一份产物，state 仍标 ready ✓ ⇒⇒ 那时滚动落在旧内容上，
   // 应用无法把它映射成行（那一档的滚动会被丢弃），编辑器也就不会跟过来。
-  // 流式预览就绪时 article 标 ready；A4 预览就绪时才会渲染出页面容器。
-  await expect
-    .poll(
-      async () =>
-        await page
-          .locator(
-            '[data-view=html] [data-render-state="ready"],[data-view=html] [data-page-count]',
-          )
-          .count(),
-    )
-    .toBeGreaterThan(0);
+  // 取编辑器当前全文做身份：调用方填的可能是 `source`，也可能是它的变体 ✓。
+  await previewShows(page, await sourceEditor(page).text());
   const view = page.locator('[data-view=html] > .mf-view');
   await view.dispatchEvent('pointerdown');
   await view.evaluate(async (el: HTMLElement, line) => {

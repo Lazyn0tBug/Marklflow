@@ -211,6 +211,7 @@ export function PagedPreview({
       data-pagination-state={
         view.state === 'ready' ? 'ready' : view.state === 'error' ? 'error' : 'pending'
       }
+      data-md-hash={view.mdHash}
       aria-label="分页预览"
       onScroll={() => {
         placement.wake();
