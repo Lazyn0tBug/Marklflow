@@ -90,6 +90,13 @@ export default defineConfig((): UserConfig => {
                 priority: 24,
               },
               {
+                // **pagedjs 钉死的 css-tree@1.1.3 单独成组** ✓：不与 3.x 同组（同组 maxSize
+                // 合并把两代拷贝拽进首屏 ✓）⇒⇒ 它只跟 pagedjs 的懒加载链走 ✓。
+                name: 'pagedjs-css-tree',
+                test: /css-tree@1\.1\.3\/|pagedjs\/node_modules\/css-tree\//,
+                priority: 24,
+              },
+              {
                 name: 'vendor-css-tree',
                 test: /node_modules\/css-tree\/lib\//,
                 priority: 23,
