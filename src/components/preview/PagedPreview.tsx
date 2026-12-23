@@ -1,4 +1,6 @@
 import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import type {ThemeSpec} from '@marklflow/engine/model';
+import {documentStyle} from '@marklflow/engine';
 import type {PreviewView} from '../../application/rendering';
 import type {PreviewReadings} from '../../application/layout/readings';
 import type {PreviewFact} from './previewRestoration';
@@ -6,6 +8,7 @@ import {usePreviewPlacement} from './usePreviewPlacement';
 import {overflowingPages} from './pageOverflow';
 interface Props {
   view: PreviewView;
+  theme?: ThemeSpec;
   containerRef?: React.RefObject<HTMLDivElement | null>;
   handleRef?: React.RefObject<PreviewReadings | null>;
   /** **视口动了** ✓ ⇒⇒ 只说"我变了"，不带位置 ⇒⇒⇒④（`INV-SYNC-7` ✓） */
@@ -37,6 +40,7 @@ interface Props {
 /** 分页显示消耗与流式显示同一份完整产物缓存 ✓。 */
 export function PagedPreview({
   view,
+  theme,
   containerRef,
   handleRef,
   onScroll,
@@ -206,7 +210,10 @@ export function PagedPreview({
       tabIndex={0}
       className="mf-pagination mf-view flex-1 h-full overflow-auto bg-preview-backdrop select-text"
       /** **锚定写明为开** ✓ ⇒⇒ 与流式预览同一条理由 ⇒⇒⇒④ */
-      style={{overflowAnchor: 'auto'}}
+      style={{
+        overflowAnchor: 'auto',
+        ...(theme ? (documentStyle(theme) as React.CSSProperties) : {}),
+      }}
       aria-busy={view.state === 'pending'}
       data-pagination-state={
         view.state === 'ready' ? 'ready' : view.state === 'error' ? 'error' : 'pending'

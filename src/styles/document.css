@@ -186,6 +186,8 @@
   text-align: center;
 }
 .mf-doc .mf-math {
+  display: block;
+  text-align: center;
   max-width: 100%;
   overflow: auto;
   margin: 1em 0;
@@ -195,6 +197,11 @@
   border: 1px solid var(--mf-formula-block-border, transparent);
   border-radius: 6px;
   padding: var(--mf-formula-block-padding, 0);
+}
+.mf-doc .mf-math math,
+.mf-doc .mf-math mjx-container,
+.mf-doc .mf-math svg {
+  color: inherit;
 }
 .mf-doc .mf-diagram {
   max-width: 100%;
@@ -223,6 +230,14 @@
   display: inline;
   vertical-align: baseline;
   color: var(--mf-formula-inline-ink, var(--mf-formula-ink, inherit));
+  background: var(--mf-formula-inline-bg, transparent);
+  padding: var(--mf-formula-inline-padding, 0);
+  border-radius: 4px;
+}
+.mf-doc .markflow-inline-math math,
+.mf-doc .markflow-inline-math mjx-container,
+.mf-doc .markflow-inline-math svg {
+  color: inherit;
 }
 .mf-doc mjx-container {
   display: inline-block;

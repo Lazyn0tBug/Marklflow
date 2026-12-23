@@ -246,4 +246,42 @@ describe('图示主题透传（Mermaid + Graphviz）、清理恢复与自包含 
     // 同一配置重复更新不递增版本号
     expect(version.update({theme: doc.theme, mathMode: doc.options.mathMode})).toBe(v2);
   });
+
+  it('单行独立 $$...$$ 升级为块级公式以承载公式色板卡片，行内 $...$ 与混排 $$...$$ 保持行内呈现', async () => {
+    const {INITIAL_SAMPLE_MARKDOWN} = await import('@marklflow/engine/model');
+    const {mathExpressions} = await import('@marklflow/engine/parse');
+    const {documentStyle, parseMarkdownToHtml} = await import('@marklflow/engine');
+
+    const sampleExprs = mathExpressions(INITIAL_SAMPLE_MARKDOWN, true);
+    const displayExprs = sampleExprs.filter((item) => item.display);
+    expect(displayExprs.length).toBe(4);
+    expect(displayExprs.map((item) => item.value)).toContain('e^{i\\pi} + 1 = 0');
+
+    const edgeMarkdown = [
+      '\ufeff$$e^{i\\pi} + 1 = 0$$',
+      '',
+      '$x + 1$',
+      '',
+      '文中混排 $$y = 2$$ 不升格。',
+    ].join('\n');
+    const edgeExprs = mathExpressions(edgeMarkdown, true);
+    expect(edgeExprs.map((item) => item.display)).toEqual([true, false, false]);
+
+    const html = parseMarkdownToHtml(edgeMarkdown, {
+      preparedMath: (value, display) =>
+        display
+          ? `<math display="block"><mi>${value}</mi></math>`
+          : `<span class="markflow-inline-math"><math><mi>${value}</mi></math></span>`,
+    });
+    expect(html).toContain('<div class="mf-math"');
+    expect(html).toContain('<span class="markflow-inline-math"');
+
+    const darkChalkVars = documentStyle({...DEFAULT_THEME, formulaTheme: 'dark-chalk'});
+    expect(darkChalkVars['--mf-formula-ink']).toBe('#f8fafc');
+    expect(darkChalkVars['--mf-formula-block-bg']).toBe('#18202c');
+    expect(darkChalkVars['--mf-formula-inline-ink']).toBe('#1e293b');
+    expect(darkChalkVars['--mf-formula-inline-bg']).toBe('#e2e8f0');
+    expect(DOCUMENT_CSS).toContain('--mf-formula-inline-bg');
+    expect(DOCUMENT_CSS).toContain('--mf-formula-inline-padding');
+  });
 });

@@ -24,9 +24,10 @@
   }
 }
 
+.mf-pagination .pagedjs_page,
 .mf-pagination .pagedjs_sheet {
-  background: #fff;
-  color: #1f2937;
+  background: var(--mf-paper, #ffffff);
+  color: var(--mf-doc-ink, #1f2937);
 }
 
 /*

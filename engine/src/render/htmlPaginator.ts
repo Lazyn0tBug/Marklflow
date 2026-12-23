@@ -99,7 +99,7 @@ export function paginatePreparedContent(
       );
       nativeStyle.textContent =
         input.presentation.css +
-        `\n.mf-pagination .mf-doc pre{white-space:pre-wrap;overflow:visible;overflow-wrap:anywhere}.mf-pagination .mf-doc .mf-table-scroll,.mf-pagination .mf-doc .mf-math,.mf-pagination .mf-doc .mf-diagram{overflow:visible}.mf-pagination .pagedjs_sheet{background:${sheetPaper};color:${sheetInk}}`;
+        `\n.mf-pagination .mf-doc pre{white-space:pre-wrap;overflow:visible;overflow-wrap:anywhere}.mf-pagination .mf-doc .mf-table-scroll,.mf-pagination .mf-doc .mf-math,.mf-pagination .mf-doc .mf-diagram{overflow:visible}.mf-pagination .pagedjs_page,.mf-pagination .pagedjs_sheet{background:${sheetPaper};color:${sheetInk}}`;
       const style = nativeStyle;
       paged.beforeParsed(() => {
         document.head.append(style);

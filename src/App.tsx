@@ -1387,6 +1387,7 @@ export default function App() {
               ) : (
                 <PagedPreview
                   view={previewView}
+                  theme={currentDoc.theme}
                   restoreTop={restorePreviewTop}
                   containerRef={previewContainerRef}
                   handleRef={previewHandleRef}

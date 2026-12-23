@@ -20,6 +20,25 @@ export interface SemanticBlock {
   kind: RootContent['type'];
   sourceRange: SourceRange;
 }
+function promoteStandaloneDisplayMath(tree: Root, markdown: string): void {
+  visit(tree, 'paragraph', (node, index, parent) => {
+    if (!parent || index === undefined || node.children.length !== 1) return;
+    const onlyChild = node.children[0];
+    if (!onlyChild || onlyChild.type !== 'inlineMath') return;
+    const startOffset = onlyChild.position?.start.offset;
+    const endOffset = onlyChild.position?.end.offset;
+    if (startOffset === undefined || endOffset === undefined || endOffset - startOffset < 4) return;
+    const raw = markdown.slice(startOffset, endOffset);
+    if (!raw.startsWith('$$') || !raw.endsWith('$$')) return;
+    parent.children[index] = {
+      type: 'math',
+      meta: null,
+      value: onlyChild.value,
+      position: onlyChild.position ?? node.position,
+    } as RootContent;
+  });
+}
+
 export function parseMarkdownSyntax(markdown: string): Root {
   const tree = createMarkdownReader().parse(markdown);
   // remark strips an initial BOM; restore offsets/columns to the original editor text.
@@ -31,6 +50,7 @@ export function parseMarkdownSyntax(markdown: string): Root {
           if (point.line === 1) point.column++;
         }
     });
+  promoteStandaloneDisplayMath(tree, markdown);
   return tree;
 }
 export function analyzeMarkdown(markdown: string) {

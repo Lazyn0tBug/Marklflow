@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
   createNewDocument,
@@ -7,6 +8,7 @@ import {
   DOCUMENT_PAPER_PALETTES,
   documentStyle,
   generateExportHtml,
+  pageCss,
   prepareExportContent,
   resolveDocumentPaperPalette,
 } from '@marklflow/engine';
@@ -124,5 +126,15 @@ describe('文档浅色纸面色系表（§8H P2）', () => {
     } finally {
       document.body.className = prevBodyClass;
     }
+  });
+
+  it('分页样式与预览样式表不强覆写 --mf-paper 为纯白，确保分页预览保留所选纸面色系', () => {
+    const pagedCss = pageCss(DEFAULT_THEME.margins, 'A4', {printHidesUI: false});
+    expect(pagedCss).not.toContain('--mf-paper:#fff');
+    expect(pagedCss).not.toContain('--mf-paper: #fff');
+
+    const previewCss = readFileSync('src/styles/preview.css', 'utf8');
+    expect(previewCss).toMatch(/\.mf-pagination\s+\.pagedjs_sheet\s*\{[^}]*var\(--mf-paper/);
+    expect(previewCss).not.toMatch(/\.mf-pagination\s+\.pagedjs_sheet\s*\{[^}]*background:\s*#fff/);
   });
 });
