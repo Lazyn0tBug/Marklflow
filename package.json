@@ -13,6 +13,7 @@
     "tauri": "tauri",
     "build": "bun --bun node_modules/vite/bin/vite.js build",
     "preview": "vite preview",
+    "start": "bun run build && vite preview --port=4180 --host=0.0.0.0 --strictPort",
     "clean": "bun scripts/clean.ts",
     "lint": "bun run check:source && bun run check:contracts && bun run check:notify-surface && bun run check:native-failures && bun run check:sync-model && bun run check:boundaries && bun run check:character-operations && bun run check:native && bun run check:commands && bun run check:vocabulary && bun run check:export-artifacts && bun run check:palette && bun run check:buttons && bun run check:version && bun run check:css-knowledge && bun run check:layout-readings && bun run check:e2e-editor && bun run check:empty-arrows && bun run check:arrow-style && bun run check:workflow-gates && bun run check:gate-parity && oxlint --deny-warnings .",
     "format:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml",
