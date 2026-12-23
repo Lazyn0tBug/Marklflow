@@ -1,8 +1,20 @@
+// @vitest-environment jsdom
 import {describe, expect, it} from 'vitest';
-import {parseDotToGraph, renderDotToSVG} from '@marklflow/engine';
-import {DIAGRAM_THEME_IDS, DIAGRAM_THEME_PALETTES} from '@marklflow/engine/model';
+import {
+  createDiagramRegistry,
+  parseDotToGraph,
+  renderDocument,
+  renderDotToSVG,
+  type DiagramEngineAdapter,
+} from '@marklflow/engine';
+import {
+  DIAGRAM_ENGINE_IDS,
+  DIAGRAM_THEME_IDS,
+  DIAGRAM_THEME_PALETTES,
+  diagramThemeToPlantUmlSkinparams,
+} from '@marklflow/engine/model';
 
-describe('Graphviz DOT 解析与图示观感色板映射', () => {
+describe('图形渲染（Graphviz / PlantUML / 可扩展引擎）与统一色板映射', () => {
   it('keeps DOT default attribute statements out of the node list', () => {
     const graph = parseDotToGraph(
       'digraph G {\n node [shape=box, fillcolor="#f0fdf4", color="#16a34a"];\n edge [color="#0d9488"];\n A -> B;\n}',
@@ -99,5 +111,69 @@ describe('Graphviz DOT 解析与图示观感色板映射', () => {
     // 未显式声明属性的节点仍跟随 dark 主题兜底
     expect(html).toContain(`fill="${darkPalette.nodeFill}"`);
     expect(html).toContain(`stroke="${darkPalette.nodeEdge}"`);
+  });
+
+  it('projects all four diagram themes to PlantUML skinparams and covers mermaid/graphviz/plantuml engine ids', () => {
+    expect(DIAGRAM_ENGINE_IDS).toEqual(['mermaid', 'graphviz', 'plantuml']);
+
+    for (const theme of DIAGRAM_THEME_IDS) {
+      const palette = DIAGRAM_THEME_PALETTES[theme];
+      const skin = diagramThemeToPlantUmlSkinparams(theme).join('\n');
+      expect(skin).toContain('skinparam backgroundColor transparent');
+      expect(skin).toContain(`skinparam defaultFontColor ${palette.nodeInk}`);
+      expect(skin).toContain(`skinparam arrowColor ${palette.edgeStroke}`);
+      expect(skin).toContain(`skinparam classBackgroundColor ${palette.nodeFill}`);
+      expect(skin).toContain(`skinparam classBorderColor ${palette.nodeEdge}`);
+      expect(skin).toContain(`skinparam noteBackgroundColor ${palette.labelBg}`);
+      expect(skin).toContain(`skinparam noteFontColor ${palette.labelInk}`);
+    }
+  });
+
+  it('resolves built-in and custom PlantUML adapters through createDiagramRegistry and renders with unified diagramTheme', async () => {
+    const receivedThemes: string[] = [];
+    const receivedSkinparams: string[] = [];
+    const plantUmlAdapter: DiagramEngineAdapter = {
+      id: 'plantuml',
+      label: 'PlantUML',
+      fences: ['plantuml', 'puml'],
+      async render(source, context) {
+        receivedThemes.push(context.diagramTheme);
+        receivedSkinparams.push(context.plantUmlSkinparams.join('\n'));
+        return `<svg viewBox="0 0 120 40" data-puml-theme="${context.diagramTheme}"><rect fill="${context.palette.nodeFill}" stroke="${context.palette.nodeEdge}" width="120" height="40" /><text fill="${context.palette.nodeInk}">${source.trim()}</text></svg>`;
+      },
+    };
+
+    const registry = createDiagramRegistry([plantUmlAdapter]);
+    expect(registry.resolveFence('mermaid')?.id).toBe('mermaid');
+    expect(registry.resolveFence('dot')?.id).toBe('graphviz');
+    expect(registry.resolveFence('graphviz')?.id).toBe('graphviz');
+    expect(registry.resolveFence('plantuml')?.id).toBe('plantuml');
+    expect(registry.resolveFence('puml')?.id).toBe('plantuml');
+
+    const md = '# 图形示例\n\n```plantuml\nAlice -> Bob: Hello\n```\n';
+
+    // 1. 注册 PlantUML 适配器时：走统一 .mf-diagram 语义容器、同步 dark 主题与 PlantUML skinparams、清理 data-diagram-code
+    const renderedWithAdapter = await renderDocument(md, 'mathml', undefined, {
+      diagramTheme: 'dark',
+      diagramAdapters: [plantUmlAdapter],
+    });
+    expect(receivedThemes).toEqual(['dark']);
+    expect(receivedSkinparams[0]).toContain(
+      `skinparam arrowColor ${DIAGRAM_THEME_PALETTES.dark.edgeStroke}`,
+    );
+    expect(renderedWithAdapter.diagnostics).toEqual([]);
+    expect(renderedWithAdapter.html).toContain('class="mf-diagram mf-diagram-dark"');
+    expect(renderedWithAdapter.html).toContain(`fill="${DIAGRAM_THEME_PALETTES.dark.nodeFill}"`);
+    expect(renderedWithAdapter.html).toContain('Alice -&gt; Bob: Hello');
+    expect(renderedWithAdapter.html).not.toContain('data-diagram-code');
+
+    // 2. 未注册 PlantUML 适配器时：平滑降级为普通代码块，不报渲染错误
+    const renderedFallback = await renderDocument(md, 'mathml', undefined, {
+      diagramTheme: 'dark',
+    });
+    expect(renderedFallback.diagnostics).toEqual([]);
+    expect(renderedFallback.html).toContain('class="mf-code"');
+    expect(renderedFallback.html).toContain('language-plantuml');
+    expect(renderedFallback.html).not.toContain('data-diagram-code');
   });
 });

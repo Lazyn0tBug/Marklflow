@@ -85,9 +85,15 @@ export default defineConfig((): UserConfig => {
                 priority: 25,
               },
               {
+                name: 'vendor-css-data',
+                test: /(?:css-tree\/dist\/data|node_modules\/mdn-data\/)/,
+                priority: 24,
+              },
+              {
                 name: 'vendor-css-tree',
-                test: /node_modules\/(css-tree|mdn-data)\//,
-                priority: 22,
+                test: /node_modules\/css-tree\/lib\//,
+                priority: 23,
+                maxSize: 350_000,
               },
               {
                 name: 'vendor-markdown',
@@ -95,8 +101,13 @@ export default defineConfig((): UserConfig => {
                 priority: 20,
               },
               {
+                name: 'vendor-utils',
+                test: /node_modules\/(dompurify|file-type|strtok3|token-types|hash\.js|culori|filenamify|yaml|motion|framer-motion)/,
+                priority: 18,
+              },
+              {
                 name: 'vendor-ui',
-                test: /node_modules\/(lucide-react|@radix-ui|zod|clsx|tailwind-merge|class-variance-authority)/,
+                test: /node_modules\/(lucide-react|@radix-ui|radix-ui|zod|clsx|tailwind-merge|class-variance-authority)/,
                 priority: 15,
               },
             ],

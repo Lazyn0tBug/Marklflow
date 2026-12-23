@@ -274,66 +274,99 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/*
        * 操作行：**在页签上方** ✓ ⇒⇒ 切换文档 / 大纲时位置稳定 ✓（设计 §3 ✓）。
        *
-       * 整条动作条一起上移 ✓ ⇒⇒ 新建与打开仍然并排 ✓ ⇒⇒ 不多出一行 ✓。
+       * 桌面端将「新建 / 打开 / 导入」三等分排入同一行，Web 端为「新建文档 / 打开文件」两等分，
+       * 避免新建按钮过宽或导入被挤到单独一行 ✓。
        */}
-      <div className="flex items-center gap-1.5 px-2 py-1 min-h-[2.375rem] border-b border-edge bg-surface-subtle/60">
+      <div
+        className={`grid gap-1.5 px-2 py-1 min-h-[2.375rem] items-center border-b border-edge bg-surface-subtle/60 ${
+          onOpenNative ? 'grid-cols-3' : 'grid-cols-2'
+        }`}
+      >
         <button
+          type="button"
           disabled={importBusy}
           onClick={onCreateDoc}
-          className="mf-button flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-primary/90 hover:bg-primary text-white text-xs font-medium transition-colors"
+          aria-label="新建文档"
+          className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-primary/90 hover:bg-primary text-white text-xs font-medium whitespace-nowrap transition-colors"
           title="创建新空白 Markdown 文档"
         >
-          <Plus className="w-3.5 h-3.5" />
-          新建文档
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span>{onOpenNative ? '新建' : '新建文档'}</span>
         </button>
         {/* 平台没有这个能力时不凭布局新增入口 ✓ ⇒⇒ Web 换成浏览器选择器 ✓（设计 §3 ✓）。 */}
         {onOpenNative ? (
-          <button
-            disabled={importBusy}
-            aria-busy={importBusy}
-            onClick={onOpenNative}
-            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium transition-colors"
-            title="打开本地文件（系统选择器）"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            打开
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={importBusy}
+              aria-busy={importBusy}
+              onClick={onOpenNative}
+              className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
+              title="打开本地文件（系统选择器）"
+            >
+              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+              <span>打开</span>
+            </button>
+            <button
+              type="button"
+              disabled={importBusy}
+              aria-busy={importBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
+              title="导入含自包含载荷的可编辑 .html"
+            >
+              <Upload className="w-3.5 h-3.5 shrink-0" />
+              <span>{importBusy ? '处理中' : '导入'}</span>
+            </button>
+          </>
         ) : (
           <button
+            type="button"
             disabled={importBusy}
             aria-busy={importBusy}
             onClick={() => fileInputRef.current?.click()}
-            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium transition-colors"
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
             title="打开本地文件（浏览器选择器）：载入工作区副本"
           >
-            <Upload className="w-3.5 h-3.5" />
-            {importBusy ? '处理中…' : '打开文件'}
+            <Upload className="w-3.5 h-3.5 shrink-0" />
+            <span>{importBusy ? '处理中…' : '打开文件'}</span>
           </button>
         )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          disabled={importBusy}
+          multiple
+          accept={onOpenNative ? '.html,.htm' : '.md,.markdown,.txt,.html,.htm'}
+          onChange={handleFileChange}
+          className="hidden"
+        />
       </div>
 
       {/* Sidebar Tabs & Collapse Trigger */}
       <div className="flex items-center border-b border-edge bg-surface-subtle/60 p-1.5 gap-1">
         <button
+          type="button"
           onClick={() => setActiveTab('docs')}
-          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
             activeTab === 'docs'
               ? 'bg-surface-elevated text-ink shadow-xs'
               : 'text-ink-muted hover:text-ink hover:bg-surface-hover/40'
           }`}
         >
-          <FileText className="w-3.5 h-3.5" />
+          <FileText className="w-3.5 h-3.5 shrink-0" />
           文档 ({documents.length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('outline')}
-          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
             activeTab === 'outline'
               ? 'bg-surface-elevated text-ink shadow-xs'
               : 'text-ink-muted hover:text-ink hover:bg-surface-hover/40'
           }`}
         >
-          <ListTree className="w-3.5 h-3.5" />
+          <ListTree className="w-3.5 h-3.5 shrink-0" />
           大纲 ({outline.length})
         </button>
       </div>
@@ -341,6 +374,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Right border edge collapse handle */}
       {onToggleCollapse && (
         <button
+          type="button"
           onClick={onToggleCollapse}
           className="mf-button absolute -right-3 top-1/2 -translate-y-1/2 w-3.5 h-10 bg-surface-elevated hover:bg-primary-deep text-ink-muted hover:text-white border border-edge-strong/80 rounded-r flex items-center justify-center opacity-60 hover:opacity-100 transition-all z-20 shadow-md group cursor-pointer"
           title="点击侧边：收起侧边栏"
@@ -353,31 +387,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div ref={listRef} className="flex-1 overflow-y-auto p-2">
         {activeTab === 'docs' ? (
           <div className="space-y-1">
-            {/* 导入入口：**桌面端才有** ✓ ⇒⇒ Web 的打开已在操作行里 ✓ ⇒⇒ 这里不再多出一行 ✓。 */}
-            {onOpenNative && (
-              <div className="flex items-center gap-1.5 mb-2 px-1">
-                <button
-                  disabled={importBusy}
-                  aria-busy={importBusy}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="mf-button flex items-center justify-center gap-1 py-1.5 px-2.5 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs transition-colors"
-                  title="导入含自包含载荷的可编辑 .html"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  {importBusy ? '处理中…' : '导入'}
-                </button>
-              </div>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              disabled={importBusy}
-              multiple
-              accept={onOpenNative ? '.html,.htm' : '.md,.markdown,.txt,.html,.htm'}
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
             {/* Document Items List */}
             {documents.map((doc) => {
               const isActive = doc.id === currentDocId;

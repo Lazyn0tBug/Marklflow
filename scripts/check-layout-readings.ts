@@ -141,6 +141,8 @@ export const appStateNames: readonly string[] = [
   // 渲染诊断的瞬时披露去重签名（2026-12-23 设计：横幅不进 html，消息区报一次头 ✓）
   'reportedDiagnosticsSignature',
   'roadmapModalOpen',
+  // 统一设置弹窗直达分区触发器（工作台 / 文档呈现 / 纸张与导出），纯界面局部态 ✓
+  'settingsRequest',
 ];
 
 /**

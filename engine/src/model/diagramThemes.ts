@@ -1,12 +1,25 @@
 /**
- * 图示（Diagram）观感词表与跨引擎映射色板（三角色文档呈现模型）✓：
+ * 图形（Diagram）观感词表与跨引擎映射色板（三角色文档呈现模型）✓：
  *
  * **独立叶子模块（零外部导入）**：同时被 `themeSchema.ts`、`document.ts`、`mermaidRender.ts`、
- * `graphvizRender.ts`、`documentRenderer.ts` 与预览呈现 UI 消费，
+ * `graphvizRender.ts`、`diagramRender.ts`、`documentRenderer.ts` 与设置面板 UI 消费，
  * 与 `paperSizes.ts` / `paperThemes.ts` / `codeThemes.ts` / `formulaThemes.ts` 同构 ✓。
+ *
+ * 面向 Mermaid、Graphviz、PlantUML 及未来扩展图形引擎提供统一四档观感词表与跨引擎色板映射 ✓。
  */
 
-/** **受支持的图示观感 ID** ✓：与浅色文档纸面自由组合，由 Mermaid / Graphviz 等图示引擎共享映射 ✓。 */
+/** **已知图形引擎标识** ✓：图形呈现模型不绑死于单一引擎，可随渲染适配器扩展 ✓。 */
+export const DIAGRAM_ENGINE_IDS = ['mermaid', 'graphviz', 'plantuml'] as const;
+
+export type DiagramEngineId = (typeof DIAGRAM_ENGINE_IDS)[number];
+
+export const DIAGRAM_ENGINE_LABELS: Readonly<Record<DiagramEngineId, string>> = {
+  mermaid: 'Mermaid',
+  graphviz: 'Graphviz',
+  plantuml: 'PlantUML',
+};
+
+/** **受支持的图形观感 ID** ✓：与文档纸面自由组合，由 Mermaid / Graphviz / PlantUML 等图形引擎共享映射 ✓。 */
 export const DIAGRAM_THEME_IDS = ['default', 'neutral', 'forest', 'dark'] as const;
 
 export type DiagramThemeId = (typeof DIAGRAM_THEME_IDS)[number];
@@ -25,7 +38,7 @@ export const DIAGRAM_THEME_OPTIONS: readonly DiagramThemeOption[] = [
   {id: 'dark', label: '深色'},
 ];
 
-/** **跨图示引擎可映射色组** ✓：含节点主/副文字色，确保深色节点在导出与预览中保持可读对比度 ✓。 */
+/** **跨图形引擎可映射色组** ✓：含节点主/副文字色，确保深色节点在导出与预览中保持可读对比度 ✓。 */
 export interface DiagramThemePalette {
   readonly nodeFill: string;
   readonly nodeEdge: string;
@@ -75,7 +88,7 @@ export const DIAGRAM_THEME_PALETTES: Readonly<Record<DiagramThemeId, DiagramThem
   },
 };
 
-/** **图示观感归一化** ✓：缺省或未识别值安全回落至 `'default'` ✓。 */
+/** **图形观感归一化** ✓：缺省或未识别值安全回落至 `'default'` ✓。 */
 export function normalizeDiagramTheme(theme: string | undefined): DiagramThemeId {
   return (DIAGRAM_THEME_IDS as readonly string[]).includes(theme ?? '')
     ? (theme as DiagramThemeId)
@@ -85,4 +98,33 @@ export function normalizeDiagramTheme(theme: string | undefined): DiagramThemeId
 /** **按观感 ID 解析跨引擎色组** ✓：未识别值回落至 `'default'` 色组 ✓。 */
 export function resolveDiagramPalette(theme: string | undefined): DiagramThemePalette {
   return DIAGRAM_THEME_PALETTES[normalizeDiagramTheme(theme)];
+}
+
+/**
+ * **PlantUML 皮肤参数映射** ✓：将跨引擎色组投影为标准 PlantUML `skinparam` 指令，
+ * 供 PlantUML 渲染适配器离线复用同一套四档图形观感 ✓。
+ */
+export function diagramThemeToPlantUmlSkinparams(theme: string | undefined): readonly string[] {
+  const palette = resolveDiagramPalette(theme);
+  return [
+    'skinparam backgroundColor transparent',
+    `skinparam defaultFontColor ${palette.nodeInk}`,
+    `skinparam arrowColor ${palette.edgeStroke}`,
+    `skinparam arrowFontColor ${palette.labelInk}`,
+    `skinparam classBackgroundColor ${palette.nodeFill}`,
+    `skinparam classBorderColor ${palette.nodeEdge}`,
+    `skinparam classFontColor ${palette.nodeInk}`,
+    `skinparam componentBackgroundColor ${palette.nodeFill}`,
+    `skinparam componentBorderColor ${palette.nodeEdge}`,
+    `skinparam activityBackgroundColor ${palette.nodeFill}`,
+    `skinparam activityBorderColor ${palette.nodeEdge}`,
+    `skinparam stateBackgroundColor ${palette.nodeFill}`,
+    `skinparam stateBorderColor ${palette.nodeEdge}`,
+    `skinparam participantBackgroundColor ${palette.nodeFill}`,
+    `skinparam participantBorderColor ${palette.nodeEdge}`,
+    `skinparam sequenceLifeLineBorderColor ${palette.edgeStroke}`,
+    `skinparam noteBackgroundColor ${palette.labelBg}`,
+    `skinparam noteBorderColor ${palette.nodeEdge}`,
+    `skinparam noteFontColor ${palette.labelInk}`,
+  ];
 }

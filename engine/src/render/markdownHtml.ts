@@ -7,6 +7,7 @@ import type {Root} from 'mdast';
 import type {Element} from 'hast';
 import {unpreparedMath, type PreparedMath} from './mathRender';
 import {highlightCode} from './codeHighlight';
+import type {DiagramEngineAdapter} from './diagramRender';
 import {
   escapeHtml,
   sanitizeDocumentHtml,
@@ -25,6 +26,8 @@ export interface ParseOptions {
    * 传入时本函数直接在其上执行转换并生成 HTML，不再对全文二次解析；调用方不再继续使用该可变树引用 ✓。
    */
   parsedTree?: Root;
+  /** **可扩展图形引擎适配器** ✓：用于识别 PlantUML 等外部注入图形围栏，默认仅内置 Mermaid 与 DOT ✓。 */
+  diagramAdapters?: readonly DiagramEngineAdapter[];
 }
 import {
   createMarkdownReader,
@@ -43,6 +46,12 @@ export function parseMarkdownDocument(
   // `parseMarkdownSyntax` 已将 BOM 偏移归一到原始编辑器文本坐标，无需再次加 1。
   const originalOffset = (value: number | undefined) => value;
   const math = options.preparedMath ?? ((value: string) => unpreparedMath(value));
+  const extraDiagramFences = new Map<string, DiagramEngineAdapter>();
+  for (const adapter of options.diagramAdapters ?? []) {
+    for (const fence of adapter.fences) {
+      extraDiagramFences.set(fence.trim().toLowerCase(), adapter);
+    }
+  }
   const syntaxTree = options.parsedTree ?? parseMarkdownSyntax(markdown);
   const processor = createMarkdownReader()
     .use(() => (tree: Root) => {
@@ -109,6 +118,7 @@ export function parseMarkdownDocument(
             '" data-source-end="' +
             (node.position!.end.line + offset) +
             '"';
+          const customDiagram = extraDiagramFences.get(lang);
           const html =
             lang === 'mermaid'
               ? '<figure class="mf-diagram" ' +
@@ -122,13 +132,23 @@ export function parseMarkdownDocument(
                   ' data-mf-diagram="dot" data-dot-code="' +
                   encodeURIComponent(node.value) +
                   '"><figcaption>DOT 渲染中</figcaption></figure>'
-                : '<pre class="mf-code" ' +
-                  position +
-                  '><code class="language-' +
-                  escapeHtml(lang) +
-                  '">' +
-                  highlightCode(node.value, lang) +
-                  '\n</code></pre>';
+                : customDiagram
+                  ? '<figure class="mf-diagram" ' +
+                    position +
+                    ' data-mf-diagram="' +
+                    escapeHtml(customDiagram.id) +
+                    '" data-diagram-code="' +
+                    encodeURIComponent(node.value) +
+                    '"><figcaption>' +
+                    escapeHtml(customDiagram.label) +
+                    ' 渲染中</figcaption></figure>'
+                  : '<pre class="mf-code" ' +
+                    position +
+                    '><code class="language-' +
+                    escapeHtml(lang) +
+                    '">' +
+                    highlightCode(node.value, lang) +
+                    '\n</code></pre>';
           return {type: 'raw' as const, value: html, position: node.position!};
         },
         math(_state, node) {
@@ -210,6 +230,7 @@ export function parseMarkdownDocument(
                 'dataHeadingId',
                 'dataMermaidCode',
                 'dataDotCode',
+                'dataDiagramCode',
                 'dataMfMathId',
                 'dataMfDiagram',
                 'dataMfTex',

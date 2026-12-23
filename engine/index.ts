@@ -59,7 +59,15 @@ export {parseMarkdownDocument, parseMarkdownToHtml} from './src/render/markdownH
 export {prepareMath} from './src/render/mathRender';
 export {loadMathJaxAdapter} from './src/render/mathJaxAdapter';
 export {parseDotToGraph, renderDotToSVG} from './src/render/graphvizRender';
-export {renderDotDiagram} from './src/render/diagramRender';
+export {
+  renderDotDiagram,
+  createBuiltInDiagramAdapters,
+  createDiagramRenderContext,
+  createDiagramRegistry,
+  type DiagramEngineAdapter,
+  type DiagramRenderContext,
+  type DiagramRendererRegistry,
+} from './src/render/diagramRender';
 export {renderMermaidDiagram} from './src/render/mermaidRender';
 export {paginatePreparedContent, paginationStageStyle} from './src/render/htmlPaginator';
 export {createPagedAdapter, loadPagedAdapter} from './src/render/pagedJsAdapter';

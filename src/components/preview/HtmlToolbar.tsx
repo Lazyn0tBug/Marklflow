@@ -6,26 +6,15 @@
  * 与编辑器工具栏同一行高 ✓ ⇒⇒ 两个视图的内容起点一致 ✓。
  */
 import React from 'react';
-import {ArrowUpDown} from 'lucide-react';
-import type {
-  CodeThemeId,
-  DiagramThemeId,
-  PaperThemeId,
-  StoredPaperThemeId,
-} from '@marklflow/engine/model';
-import {PreviewStylePopover} from './PreviewStylePopover';
+import {ArrowUpDown, Palette} from 'lucide-react';
 
 interface HtmlToolbarProps {
   previewMode: 'flow' | 'a4';
   onPreviewModeChange: (mode: 'flow' | 'a4') => void;
   mathMode: 'mathml' | 'svg';
   onMathModeToggle: (mode: 'mathml' | 'svg') => void;
-  paperTheme: StoredPaperThemeId;
-  codeTheme: CodeThemeId;
-  diagramTheme: DiagramThemeId;
-  onPaperThemeChange: (theme: PaperThemeId) => void;
-  onCodeThemeChange: (theme: CodeThemeId) => void;
-  onDiagramThemeChange: (theme: DiagramThemeId) => void;
+  /** 点击后在统一设置中定位到「文档呈现」（纸面 / 代码块 / 图形）。 */
+  onOpenPresentationSettings?: () => void;
   /** 同步有对象才成立 ✓ ⇒⇒ 编辑器不在场时这一项不出现 ✓（设计 §2 ✓）。 */
   showSync: boolean;
   syncScroll: boolean;
@@ -37,12 +26,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
   onPreviewModeChange,
   mathMode,
   onMathModeToggle,
-  paperTheme,
-  codeTheme,
-  diagramTheme,
-  onPaperThemeChange,
-  onCodeThemeChange,
-  onDiagramThemeChange,
+  onOpenPresentationSettings,
   showSync,
   syncScroll,
   onToggleSyncScroll,
@@ -114,19 +98,23 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
         </div>
       </div>
 
-      {/* 文档呈现样式与同步状态 ✓：置右避免被左侧横向滚动裁剪弹层 ✓。 */}
+      {/* 文档呈现快捷入口与同步状态 ✓：呈现配置统一收口于设置弹窗，不重复维护浮层 ✓。 */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <PreviewStylePopover
-          paperTheme={paperTheme}
-          codeTheme={codeTheme}
-          diagramTheme={diagramTheme}
-          onPaperThemeChange={onPaperThemeChange}
-          onCodeThemeChange={onCodeThemeChange}
-          onDiagramThemeChange={onDiagramThemeChange}
-        />
+        {onOpenPresentationSettings ? (
+          <button
+            type="button"
+            onClick={onOpenPresentationSettings}
+            aria-label="文档呈现样式设置"
+            title="在设置中调整当前文档的纸面、代码块与图形样式"
+            className="mf-button h-7 px-2 flex items-center gap-1.5 rounded-lg border border-edge bg-surface-subtle/80 text-[0.6875rem] text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Palette className="w-3.5 h-3.5 shrink-0" />
+            <span>样式</span>
+          </button>
+        ) : null}
         {showSync && (
           <>
-            <div className="w-px h-3.5 bg-edge shrink-0" />
+            {onOpenPresentationSettings ? <div className="w-px h-3.5 bg-edge shrink-0" /> : null}
             <button
               type="button"
               onClick={onToggleSyncScroll}

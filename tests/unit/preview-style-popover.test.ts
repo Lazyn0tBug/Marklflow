@@ -14,15 +14,18 @@ import {
   withPaperTheme,
 } from '@/src/application/workspace/documentOptions';
 import {resolveUiTheme} from '@/src/application/theme/registry';
-import {DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS} from '@/src/application/theme/palettes/default';
-import {applyThemeToDocument} from '@/src/platform/theme';
 import {
-  PreviewStylePopover,
-  type PreviewStylePopoverProps,
-} from '@/src/components/preview/PreviewStylePopover';
+  DEFAULT_DARK_TOKENS,
+  DEFAULT_LIGHT_TOKENS,
+  DEFAULT_UI_THEME,
+} from '@/src/application/theme/palettes/default';
+import {applyThemeToDocument} from '@/src/platform/theme';
+import {SettingsDialog, type SettingsDialogProps} from '@/src/components/settings/SettingsDialog';
+import {Sidebar} from '@/src/components/workspace/Sidebar';
 
 /**
- * 预览「纸面与内容样式」弹层、非撤销文档呈现更新与文档色板防回流门禁测试（§8H P5）。
+ * 统一设置面板（工作台 / 文档呈现：纸面·代码块·图形·公式 / 纸张与导出）、
+ * 侧栏顶部操作行、非撤销文档呈现更新与文档色板防回流门禁测试。
  */
 
 const DOCUMENT_CSS_SOURCE = readFileSync(join(process.cwd(), 'src/styles/document.css'), 'utf8');
@@ -30,7 +33,7 @@ const DOCUMENT_CSS_SOURCE = readFileSync(join(process.cwd(), 'src/styles/documen
 let mountedRoot: Root | null = null;
 let mountedContainer: HTMLDivElement | null = null;
 
-function mountPopover(props: PreviewStylePopoverProps): HTMLDivElement {
+function mountElement(element: React.ReactElement): HTMLDivElement {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   if (!mountedContainer) {
     mountedContainer = document.createElement('div');
@@ -38,9 +41,34 @@ function mountPopover(props: PreviewStylePopoverProps): HTMLDivElement {
     mountedRoot = createRoot(mountedContainer);
   }
   act(() => {
-    mountedRoot?.render(React.createElement(PreviewStylePopover, props));
+    mountedRoot?.render(element);
   });
   return mountedContainer;
+}
+
+function makeSettingsProps(overrides: Partial<SettingsDialogProps> = {}): SettingsDialogProps {
+  return {
+    open: true,
+    onClose: vi.fn(),
+    softWrap: true,
+    onSoftWrapChange: vi.fn(),
+    maxWidth: 1024,
+    onMaxWidthChange: vi.fn(),
+    themePreference: {mode: 'dark', themeId: 'default'},
+    availableThemes: [DEFAULT_UI_THEME],
+    onThemeChange: vi.fn(),
+    paperTheme: 'clean-white',
+    codeTheme: 'light-clean',
+    diagramTheme: 'default',
+    onPaperThemeChange: vi.fn(),
+    onCodeThemeChange: vi.fn(),
+    onDiagramThemeChange: vi.fn(),
+    paperSize: 'A4',
+    onPaperSizeChange: vi.fn(),
+    imageQuality: 80,
+    onImageQualityChange: vi.fn(),
+    ...overrides,
+  };
 }
 
 afterEach(() => {
@@ -61,37 +89,43 @@ afterEach(() => {
   document.documentElement.classList.remove('dark');
 });
 
-describe('PreviewStylePopover 预览呈现配置弹层', () => {
-  it('支持展开、选择浅色纸面/代码块/图示主题、Escape 归还焦点与外部点击关闭', () => {
+describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张与导出）', () => {
+  it('统一展示工作台、文档呈现（纸面 / 代码块 / 图形 / 公式）与纸张导出，并支持实时切换', () => {
+    // jsdom 原生 dialog.showModal / close polyfill
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open');
+    };
+
     const onPaperThemeChange = vi.fn();
     const onCodeThemeChange = vi.fn();
     const onDiagramThemeChange = vi.fn();
-    const baseProps: PreviewStylePopoverProps = {
-      paperTheme: 'clean-white',
-      codeTheme: 'light-clean',
-      diagramTheme: 'default',
+    const baseProps = makeSettingsProps({
       onPaperThemeChange,
       onCodeThemeChange,
       onDiagramThemeChange,
-    };
-
-    const container = mountPopover(baseProps);
-    const trigger = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="纸面与内容样式"]',
-    );
-    expect(trigger).not.toBeNull();
-    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
-
-    act(() => {
-      trigger?.click();
     });
 
-    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
-    const dialog = container.querySelector('[role="dialog"]');
+    const container = mountElement(React.createElement(SettingsDialog, baseProps));
+    const dialog = container.querySelector('dialog');
     expect(dialog).not.toBeNull();
-    expect(dialog?.textContent).toContain('图示主题');
-    expect(dialog?.textContent).not.toContain('Mermaid 图表');
+    expect(dialog?.hasAttribute('open')).toBe(true);
+
+    // 新术语核对：「纸面」「代码块」「图形」「公式」，不再使用「浅色纸面」「Mermaid 图表」「图示主题」
+    const text = dialog?.textContent ?? '';
+    expect(text).toContain('工作台设置');
+    expect(text).toContain('文档呈现');
+    expect(text).toContain('纸面');
+    expect(text).toContain('代码块');
+    expect(text).toContain('图形');
+    expect(text).toContain('PlantUML');
+    expect(text).toContain('公式');
+    expect(text).toContain('跟随正文墨色');
+    expect(text).not.toContain('浅色纸面');
+    expect(text).not.toContain('Mermaid 图表');
+    expect(text).not.toContain('图示主题');
 
     const findOption = (label: string) =>
       Array.from(dialog?.querySelectorAll('button') ?? []).find(
@@ -102,78 +136,102 @@ describe('PreviewStylePopover 预览呈现配置弹层', () => {
     expect(findOption('浅色清爽')?.getAttribute('aria-pressed')).toBe('true');
     expect(findOption('默认')?.getAttribute('aria-pressed')).toBe('true');
 
-    // 点击选项回调且保持弹层展开，便于快速组合预览。
     act(() => {
       findOption('暖纸')?.click();
-    });
-    expect(onPaperThemeChange).toHaveBeenCalledWith('warm-paper');
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull();
-
-    act(() => {
       findOption('深色卡片')?.click();
-    });
-    expect(onCodeThemeChange).toHaveBeenCalledWith('dark-card');
-
-    act(() => {
       findOption('森林绿')?.click();
     });
+    expect(onPaperThemeChange).toHaveBeenCalledWith('warm-paper');
+    expect(onCodeThemeChange).toHaveBeenCalledWith('dark-card');
     expect(onDiagramThemeChange).toHaveBeenCalledWith('forest');
 
-    // 受控属性更新后高亮态同步切换。
-    mountPopover({
-      ...baseProps,
-      paperTheme: 'warm-paper',
-      codeTheme: 'dark-card',
-      diagramTheme: 'forest',
-    });
-    const updatedDialog = container.querySelector('[role="dialog"]');
+    mountElement(
+      React.createElement(SettingsDialog, {
+        ...baseProps,
+        paperTheme: 'warm-paper',
+        codeTheme: 'dark-card',
+        diagramTheme: 'forest',
+      }),
+    );
     const findUpdated = (label: string) =>
-      Array.from(updatedDialog?.querySelectorAll('button') ?? []).find(
+      Array.from(container.querySelectorAll('dialog button')).find(
         (btn) => btn.textContent?.trim() === label,
       );
     expect(findUpdated('暖纸')?.getAttribute('aria-pressed')).toBe('true');
     expect(findUpdated('纯白')?.getAttribute('aria-pressed')).toBe('false');
     expect(findUpdated('森林绿')?.getAttribute('aria-pressed')).toBe('true');
-
-    // 按 Escape 关闭并归还焦点给触发按钮。
-    act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
-    });
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-
-    // 再次展开后点击弹层外部关闭。
-    act(() => {
-      trigger?.click();
-    });
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull();
-    act(() => {
-      document.body.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
-    });
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('历史 dark-slate 文档纸面在弹层中自动归一化高亮为纯白', () => {
-    const container = mountPopover({
-      paperTheme: 'dark-slate',
-      codeTheme: 'light-clean',
-      diagramTheme: 'default',
-      onPaperThemeChange: vi.fn(),
-      onCodeThemeChange: vi.fn(),
-      onDiagramThemeChange: vi.fn(),
-    });
+  it('历史 dark-slate 文档纸面在设置面板中自动归一化高亮为纯白', () => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open');
+    };
 
-    const trigger = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="纸面与内容样式"]',
+    const container = mountElement(
+      React.createElement(SettingsDialog, makeSettingsProps({paperTheme: 'dark-slate'})),
     );
-    act(() => {
-      trigger?.click();
-    });
-
-    const buttons = Array.from(container.querySelectorAll('[role="dialog"] button'));
+    const buttons = Array.from(container.querySelectorAll('dialog button'));
     const cleanWhite = buttons.find((btn) => btn.textContent?.trim() === '纯白');
     expect(cleanWhite?.getAttribute('aria-pressed')).toBe('true');
     expect(buttons.some((btn) => btn.textContent?.includes('dark-slate'))).toBe(false);
+  });
+});
+
+describe('Sidebar 操作行均衡排布', () => {
+  it('桌面端将新建、打开、导入三等分排在同一操作行，不在文档列表上方多出孤立导入行', () => {
+    const doc = createNewDocument('大纲测试');
+    const container = mountElement(
+      React.createElement(Sidebar, {
+        documents: [doc],
+        currentDocId: doc.id,
+        onSelectDoc: vi.fn(),
+        onCreateDoc: vi.fn(),
+        onDeleteDoc: vi.fn(),
+        onImportFiles: vi.fn(),
+        onOpenNative: vi.fn(),
+        importBusy: false,
+        onScrollToHeading: vi.fn(),
+        currentMarkdown: doc.markdown,
+      }),
+    );
+
+    const actionBar = container.querySelector('aside > div');
+    expect(actionBar?.className).toContain('grid-cols-3');
+    const actionButtons = Array.from(actionBar?.querySelectorAll('button') ?? []);
+    expect(actionButtons.map((b) => b.textContent?.trim())).toEqual(['新建', '打开', '导入']);
+    expect(actionButtons[0]?.getAttribute('aria-label')).toBe('新建文档');
+
+    // 文档列表区不再额外包含第二个「导入」按钮
+    const allImportButtons = Array.from(container.querySelectorAll('button')).filter(
+      (b) => b.textContent?.trim() === '导入',
+    );
+    expect(allImportButtons).toHaveLength(1);
+  });
+
+  it('Web 端在顶部操作行等分排列新建文档与打开文件', () => {
+    const doc = createNewDocument('Web 侧栏测试');
+    const container = mountElement(
+      React.createElement(Sidebar, {
+        documents: [doc],
+        currentDocId: doc.id,
+        onSelectDoc: vi.fn(),
+        onCreateDoc: vi.fn(),
+        onDeleteDoc: vi.fn(),
+        onImportFiles: vi.fn(),
+        importBusy: false,
+        onScrollToHeading: vi.fn(),
+        currentMarkdown: doc.markdown,
+      }),
+    );
+
+    const actionBar = container.querySelector('aside > div');
+    expect(actionBar?.className).toContain('grid-cols-2');
+    const actionButtons = Array.from(actionBar?.querySelectorAll('button') ?? []);
+    expect(actionButtons.map((b) => b.textContent?.trim())).toEqual(['新建文档', '打开文件']);
+    expect(actionButtons[0]?.getAttribute('aria-label')).toBe('新建文档');
   });
 });
 

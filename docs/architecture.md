@@ -17,7 +17,7 @@ engine/                     独立工作区包 @marklflow/engine（纯模型、�
 src/                        Web / 桌面共享前端应用
   application/              用例编排、文档会话、撤销栈、串行命令通道、草稿防抖、版面读数端口、双 Worker 调度
   platform/                 中立平台接口与 Web / Tauri 实现（文件 I/O、通知、窗口外框、本地资源、截图捕获）
-  components/               React 工作台 UI（编辑器、流式/分页预览、大纲、导出弹窗、样式设置浮层）
+  components/               React 工作台 UI（编辑器、流式/分页预览、大纲、统一设置弹窗、导出弹窗）
   styles/                   模组化工作台样式（tokens / workbench / editor / preview）与独立文档纸面样式（document.css）
 
 src-tauri/                  Tauri 2 桌面原生壳（Rust）
@@ -44,18 +44,18 @@ src-tauri/                  Tauri 2 桌面原生壳（Rust）
 - 内建 5 组导出插件（覆盖全部 10 种封闭产物：`editable-html`、`reading-html`、`docx`、`print-pdf`、`markdown`、`markdown-bundle`、`image-png`、`image-avif`、`image-pages-png`、`image-pages-avif`），统一通过 `ExportRegistry` 登记格式元数据、弹窗配置槽位与执行器。
 - `EXPORT_FORMATS` / `EXPORT_FORMAT_SPECS`（TS）与 Rust `export_formats!` 宏由 `scripts/check-export-artifacts.ts` 与 `scripts/check-message-vocabulary.ts` 直接对账。
 
-### 2.2 界面主题、文档呈现三角色模型与 CSS 模组化
+### 2.2 界面主题、文档呈现三角色模型、统一设置与 CSS 模组化
 
 - **工作台界面主题（Workbench Theme）**：独立的语义 CSS Token 体系（唯一出处 `src/styles/tokens.css`），支持默认深色、浅色与跟随系统切换，界面层禁止硬编码颜色值与 `dark:` 工具类（`scripts/check-interface-palette.ts` 强制）。窗口自绘圆角边框与弹窗遮罩共享 `--mf-window-radius` / `--mf-frame-inset` 同心内缩令牌，确保弹窗遮罩期间窗口圆角边框始终清晰。
 - **CSS 分层与模组化**：`src/index.css` 作为薄入口显式声明层序 `@layer theme, base, mf-message, components, utilities;` 并限定 Tailwind v4 仅扫描 `src/` 与 `index.html`，按职责拆分 `tokens.css`、`workbench.css`、`editor.css`、`preview.css`；`src/styles/document.css`（文档纸面）与 `src/presentation/messages/messages.css`（消息区）保持零 Tailwind 依赖、可独立加载与离线导出复用。
-- **文档呈现主题（纸面 + 三角色模型）**：独立于界面主题的浅色纸面（`paperTheme`）与三类内容呈现角色——**代码块**（`codeTheme`，纯 JS 语法高亮，行内代码仍跟随纸面）、**图示**（`diagramTheme`，Mermaid 与 Graphviz DOT 共享同一四档观感词表与色板，并向后兼容读入历史 `mermaidTheme` 字段）、**公式**（`formulaTheme`，v1 保留模型位与 `--mf-formula-ink` 槽位，跟随正文墨色）；图像属于用户内容不参与主题化。全部维度与导出产物（HTML / DOCX / 图片 / PDF）共享同一份主题配置与缓存版本键。
+- **文档呈现主题（纸面 + 三角色模型）与统一设置**：独立于界面主题的**纸面**（`paperTheme`）与三类内容呈现角色——**代码块**（`codeTheme`，纯 JS 语法高亮，行内代码仍跟随纸面）、**图形**（`diagramTheme`，面向 Mermaid、Graphviz、PlantUML 及可扩展图形引擎的统一四档观感词表、跨引擎色板与 `DiagramRendererRegistry` 适配器契约，向后兼容读入历史 `mermaidTheme` 字段）、**公式**（`formulaTheme`，当前跟随正文墨色并保留 `--mf-formula-ink` 槽位）；图像属于用户内容不参与主题化。工作台偏好、文档呈现与纸张导出配置统一收口于 `SettingsDialog` 两栏设置弹窗，预览工具栏仅保留直达「文档呈现」分区的快捷入口。
 
 ### 2.3 预览管线、双 Worker 调度与构建分包
 
 - **输入与防抖**：编辑输入经过 IME 合成态门控与尾随防抖，避免中文输入法组合态触发无效重排。
 - **缓存与失效**：预览缓存以「文档 ID + 预览模式 + Markdown 哈希 + 渲染配置版本」为身份键，按字节 LRU 淘汰。
 - **共享 DOM 属主**：分页与导出捕获通过 `domScheduling.ts` 串行占用共享 DOM 舞台（优先级 `export > foreground > background`），保证宿主清理不留残骸。
-- **按需加载与分包**：`mermaid`、`jszip`、`pagedjs` 等重型运行期依赖均在首次渲染图表、打包 ZIP 或分页时按需动态导入；`vite.config.ts` 通过 Rolldown `codeSplitting` 稳定切分基础依赖，控制入口包体积。
+- **按需加载与分包**：`mermaid`、`jszip`、`pagedjs`、`ExportModal`（含 `docx` 导出链）与 `RoadmapModal` 均按需动态导入；`vite.config.ts` 通过 Rolldown `codeSplitting` 稳定切分 `vendor-react`、`vendor-css-tree`、`vendor-mdn-data`、`vendor-markdown`、`vendor-utils`、`vendor-ui` 与 `vendor-docx`，控制入口包与依赖分包体积。
 
 ### 2.4 原生侧安全边界与 Rust 规范
 

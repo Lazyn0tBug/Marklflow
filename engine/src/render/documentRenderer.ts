@@ -4,7 +4,12 @@ import {mathExpressionsFromTree, parseMarkdownSyntax} from '../parse/markdown';
 import {parseMarkdownDocument} from './markdownHtml';
 import {prepareMath} from './mathRender';
 import type {DomScheduling} from './domScheduling';
-import {renderDotDiagram} from './diagramRender';
+import {
+  createDiagramRenderContext,
+  createDiagramRegistry,
+  renderDotDiagram,
+  type DiagramEngineAdapter,
+} from './diagramRender';
 import {renderMermaidDiagram, mermaidError} from './mermaidRender';
 import {normalizeDiagramTheme, type DiagramThemeId} from '../model/diagramThemes';
 import {sanitizeDocumentHtml, escapeHtml, rewriteFragments} from './htmlPolicy';
@@ -88,11 +93,14 @@ export async function renderDocument(
   scheduling: Omit<DomScheduling, 'signal'> & {
     retainMathML?: boolean;
     diagramTheme?: DiagramThemeId;
+    diagramAdapters?: readonly DiagramEngineAdapter[];
   } = {},
 ): Promise<DocumentArtifact> {
   throwIfAborted(signal);
   const options = {...scheduling, ...(signal ? {signal} : {})};
   const diagramTheme = normalizeDiagramTheme(scheduling.diagramTheme);
+  const diagramRegistry = createDiagramRegistry(scheduling.diagramAdapters);
+  const diagramContext = createDiagramRenderContext(diagramTheme, options);
   // **V2 单次语法解析复用** ✓（§8B V2 / §8H P1 ✓）：同一份 MDAST 既用于提取带源码位置的公式，又直接进入 HTML 转换，省去一次全文解析 ✓。
   const syntaxTree = parseMarkdownSyntax(markdown);
   const preparedMath = await prepareMath(
@@ -107,19 +115,35 @@ export async function renderDocument(
     preparedMath,
     mathSemantics: scheduling.retainMathML ?? false,
     parsedTree: syntaxTree,
+    ...(scheduling.diagramAdapters ? {diagramAdapters: scheduling.diagramAdapters} : {}),
   });
   const stage = enginePorts().dom.parseHtml(parsed.html);
   const diagnostics: RenderDiagnostic[] = [...parsed.diagnostics];
-  for (const el of stage.querySelectorAll('[data-mermaid-code],[data-dot-code]')) {
+  for (const el of stage.querySelectorAll(
+    '[data-mermaid-code],[data-dot-code],[data-diagram-code]',
+  )) {
     throwIfAborted(signal);
     const mermaidCode = el.getAttribute('data-mermaid-code');
     const dotCode = el.getAttribute('data-dot-code');
+    const customCode = el.getAttribute('data-diagram-code');
     const isMermaid = mermaidCode !== null;
-    const source = decodeURIComponent((isMermaid ? mermaidCode : dotCode) ?? '');
+    const isDot = dotCode !== null;
+    const engineId = el.getAttribute('data-mf-diagram') ?? '';
+    const source = decodeURIComponent(
+      (isMermaid ? mermaidCode : isDot ? dotCode : customCode) ?? '',
+    );
     try {
-      el.innerHTML = await (isMermaid
-        ? renderMermaidDiagram(source, diagramTheme, options)
-        : renderDotDiagram(source, {...options, diagramTheme}));
+      if (isMermaid) {
+        el.innerHTML = await renderMermaidDiagram(source, diagramTheme, options);
+      } else if (isDot) {
+        el.innerHTML = await renderDotDiagram(source, {...options, diagramTheme});
+      } else {
+        const adapter = diagramRegistry.resolveEngine(engineId);
+        if (!adapter) {
+          throw new Error('未注册图形渲染适配器：' + (engineId || 'unknown'));
+        }
+        el.innerHTML = sanitizeDocumentHtml(await adapter.render(source, diagramContext));
+      }
       if (diagramTheme === 'dark') {
         const currentClass = el.getAttribute('class') ?? 'mf-diagram';
         if (!currentClass.split(/\s+/).includes('mf-diagram-dark')) {
@@ -136,11 +160,14 @@ export async function renderDocument(
       el.innerHTML = isMermaid
         ? mermaidError(source, error)
         : '<pre class="mf-diagnostic">' +
-          escapeHtml('DOT 无法渲染：' + String(error) + '\n' + source) +
+          escapeHtml(
+            (isDot ? 'DOT' : engineId || '图形') + ' 无法渲染：' + String(error) + '\n' + source,
+          ) +
           '</pre>';
     }
     el.removeAttribute('data-mermaid-code');
     el.removeAttribute('data-dot-code');
+    el.removeAttribute('data-diagram-code');
   }
   throwIfAborted(signal);
   const root = enginePorts().dom.parseHtml(sanitizeDocumentHtml(stage.innerHTML));

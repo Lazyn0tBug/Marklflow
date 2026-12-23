@@ -22,21 +22,21 @@ import type {SaveControlView} from '../../application/workspace/saveControl';
 import type {LayoutView} from '../../application/workbench/layout';
 import type {
   ResolvedColorScheme,
-  ThemeMode,
   ThemePreference,
   UiThemeDefinition,
 } from '@/src/application/theme/types';
-import {Button} from '../controls/Button';
-import {
-  qualityChanged,
-  PAPER_SIZE_NAMES,
-  PAPER_SIZES,
-  type PaperSize,
+import type {
+  CodeThemeId,
+  DiagramThemeId,
+  PaperSize,
+  PaperThemeId,
+  StoredPaperThemeId,
 } from '@marklflow/engine/model';
 
 import {SaveSplitButton} from './SaveSplitButton';
 import {ThemeMenuButton} from './ThemeMenuButton';
 import {FrameBar, FrameBrand} from './FrameBar';
+import {SettingsDialog, type SettingsSection} from '../settings/SettingsDialog';
 import type {ChromeLayout} from '../../application/workbench/windowChrome';
 
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
@@ -66,6 +66,15 @@ export interface TopBarProps {
   /** 图片导出质量 ✓ ⇒⇒ **当前文档的** ✓ ⇒⇒ 与导出的编码用同一份 ✓。 */
   imageQuality: number;
   onImageQualityChange: (quality: number) => void;
+  /** 当前文档呈现（纸面 / 代码块 / 图形），统一收口于设置弹窗。 */
+  paperTheme?: StoredPaperThemeId;
+  codeTheme?: CodeThemeId;
+  diagramTheme?: DiagramThemeId;
+  onPaperThemeChange?: (theme: PaperThemeId) => void;
+  onCodeThemeChange?: (theme: CodeThemeId) => void;
+  onDiagramThemeChange?: (theme: DiagramThemeId) => void;
+  /** 外部快捷打开设置并定位至指定分类（如预览工具栏「样式」按钮）。 */
+  settingsRequest?: {section: SettingsSection; seq: number};
 
   themePreference: ThemePreference;
   resolvedColorScheme: ResolvedColorScheme;
@@ -106,13 +115,7 @@ export interface TopBarProps {
   chrome: ChromeLayout;
 }
 
-const WIDTH_OPTIONS: {label: string; value: number | 'full'; desc: string}[] = [
-  {label: '800px', value: 800, desc: '紧凑聚焦排版'},
-  {label: '1024px', value: 1024, desc: '标准默认 (黄金阅读宽度)'},
-  {label: '1280px', value: 1280, desc: '宽屏排版'},
-  {label: '1440px', value: 1440, desc: '超宽大屏'},
-  {label: '100% 铺满', value: 'full', desc: '自适应全屏铺满'},
-];
+const NOOP = () => {};
 
 export const TopBar: React.FC<TopBarProps> = ({
   layout,
@@ -127,6 +130,13 @@ export const TopBar: React.FC<TopBarProps> = ({
   onPaperSizeChange,
   imageQuality,
   onImageQualityChange,
+  paperTheme = 'clean-white',
+  codeTheme = 'light-clean',
+  diagramTheme = 'default',
+  onPaperThemeChange = NOOP,
+  onCodeThemeChange = NOOP,
+  onDiagramThemeChange = NOOP,
+  settingsRequest,
   themePreference,
   resolvedColorScheme,
   availableThemes,
@@ -145,33 +155,22 @@ export const TopBar: React.FC<TopBarProps> = ({
   syncStatus,
   chrome,
 }) => {
-  const [widthMenuOpen, setWidthMenuOpen] = useState(false);
-  const settingsRef = useRef<HTMLDialogElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('workbench');
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
-  /**
-   * **滑杆拖动中的那份值** ✓ ⇒⇒ 只在**松手**时写进文档 ✓ ⇒⇒
-   *
-   * **为什么不在每一格都写** ✓ ⇒⇒ 每写一次就是一个**撤销点** ✓ ⇒⇒
-   * ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 用户要按几十次撤销才回得去 ⇒⇒
-   */
-  const [qualityDraft, setQualityDraft] = useState(imageQuality);
-  // **提交那条规则只有一处** ⇒⇒ 值没变就不提交 ⇒⇒⇒④
-  const commitQuality = () => {
-    if (qualityChanged(qualityDraft, imageQuality)) onImageQualityChange(qualityDraft);
-  };
-  // **文档里那份变了（别处改的 ✓、撤销回来的 ✓）** ⇒⇒ 跟着它 ✓ ⇒⇒
-  useEffect(() => setQualityDraft(imageQuality), [imageQuality]);
+
+  useEffect(() => {
+    if (!settingsRequest || settingsRequest.seq === 0) return;
+    setSettingsSection(settingsRequest.section);
+    setSettingsOpen(true);
+  }, [settingsRequest?.seq, settingsRequest?.section]);
+
   /**
    * **布局的派生值已经在上层算好了** ✓ ⇒⇒ 这里只读 ⇒⇒⇒④（工作台模型 §10.3 ✓）
    *
    * **"被选中"与"在屏幕上"是两回事** ✓ ⇒⇒ 宽屏两者一样、窄屏不一样 ⇒⇒⇒④
    */
   const {sidebarVisible, editorChosen, previewChosen, editorOn, previewOn, visibleCount} = layout;
-  useEffect(() => {
-    const dialog = settingsRef.current;
-    if (widthMenuOpen && !dialog?.open) dialog?.showModal();
-    else if (!widthMenuOpen && dialog?.open) dialog.close();
-  }, [widthMenuOpen]);
 
   return (
     // **外框条** ✓ ⇒⇒ 拖动、双击、三个窗口按钮在它那儿 ⇒⇒ 顶栏只放自己的内容（《启动与加载》§5 ✓）。
@@ -277,152 +276,39 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           ref={settingsButtonRef}
           type="button"
-          onClick={() => setWidthMenuOpen(true)}
+          onClick={() => {
+            setSettingsSection('workbench');
+            setSettingsOpen(true);
+          }}
           className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink whitespace-nowrap"
           aria-haspopup="dialog"
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           设置
         </button>
-        <dialog
-          ref={settingsRef}
-          aria-labelledby="settings-title"
-          onClose={() => {
-            setWidthMenuOpen(false);
-            settingsButtonRef.current?.focus();
-          }}
-          className="mf-native-dialog m-auto w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-edge-strong bg-surface p-5 text-ink"
-        >
-          <h2 id="settings-title" className="text-base font-semibold mb-4">
-            工作台设置
-          </h2>
-          <label htmlFor="content-width" className="block text-sm mb-2">
-            编辑器与 HTML 内容最大宽度
-          </label>
-          <select
-            id="content-width"
-            value={maxWidth}
-            onChange={(e) =>
-              onMaxWidthChange(e.target.value === 'full' ? 'full' : Number(e.target.value))
-            }
-            className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
-          >
-            {WIDTH_OPTIONS.map((opt) => (
-              <option key={opt.label} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-ink-muted mt-2">默认 1024px。仅影响工作台，不改变导出纸张。</p>
-          <label htmlFor="workbench-theme-mode" className="block text-sm mt-4 mb-2">
-            工作界面外观
-          </label>
-          <select
-            id="workbench-theme-mode"
-            value={themePreference.mode}
-            onChange={(event) =>
-              onThemeChange({
-                mode: event.target.value as ThemeMode,
-                themeId: themePreference.themeId,
-              })
-            }
-            className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
-          >
-            <option value="dark">深色（默认）</option>
-            <option value="light">浅色</option>
-            <option value="system">跟随系统</option>
-          </select>
-          {availableThemes.length > 1 ? (
-            <>
-              <label htmlFor="workbench-theme-palette" className="block text-sm mt-3 mb-2">
-                工作界面色系
-              </label>
-              <select
-                id="workbench-theme-palette"
-                value={themePreference.themeId}
-                onChange={(event) =>
-                  onThemeChange({
-                    mode: themePreference.mode,
-                    themeId: event.target.value,
-                  })
-                }
-                className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
-              >
-                {availableThemes.map((theme) => (
-                  <option key={theme.id} value={theme.id}>
-                    {theme.label}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : null}
-          <p className="text-xs text-ink-muted mt-2">
-            仅影响工作界面，不改变文档预览纸面与导出样式。
-          </p>
-          <h3 className="mt-6 text-sm font-medium text-ink-secondary">当前文档</h3>
-          <label htmlFor="paper-size" className="block text-sm mt-2">
-            纸张大小
-          </label>
-          <select
-            id="paper-size"
-            value={paperSize}
-            onChange={(event) => onPaperSizeChange(event.target.value as PaperSize)}
-            className="w-full rounded border border-edge-strong bg-canvas p-2 text-sm text-ink"
-          >
-            {PAPER_SIZE_NAMES.map((name) => (
-              <option key={name} value={name}>
-                {name}（{PAPER_SIZES[name].widthMm}×{PAPER_SIZES[name].heightMm} mm）
-              </option>
-            ))}
-          </select>
-          <label htmlFor="image-quality" className="block text-sm mt-4">
-            图片导出质量
-          </label>
-          <input
-            id="image-quality"
-            type="range"
-            min={0}
-            max={100}
-            step={1}
-            value={qualityDraft}
-            // **拖动中只改本地那份** ✓ ⇒⇒ 松手才写进文档 ✓ ⇒⇒
-            // ⇒⇒ 每写一次就是一个撤销点 ⇒⇒ 拖一次留一串撤销点 ⇒⇒ 那是坑 ✓ ⇒⇒
-            onChange={(event) => setQualityDraft(Number(event.target.value))}
-            onPointerUp={commitQuality}
-            onKeyUp={commitQuality}
-            onBlur={commitQuality}
-            className="w-full"
-            aria-valuetext={String(qualityDraft)}
-          />
-          <p className="text-xs text-ink-muted mt-1">
-            默认 80。越大越清晰、文件越大；AVIF 的编码时间也随之上来。
-          </p>
-          <p className="text-xs text-ink-muted mt-2">
-            这份文档的纸张尺寸：分页预览、HTML 导出、打印 PDF 与 DOCX 用同一张纸。
-          </p>
-
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={softWrap}
-              onChange={(e) => onSoftWrapChange(e.target.checked)}
-              aria-describedby="soft-wrap-description"
-              className="accent-primary-bright"
-            />
-            自动换行
-          </label>
-          <p id="soft-wrap-description" className="mt-2 text-xs text-ink-muted">
-            仅调整编辑器显示，不改变正文换行。关闭后可水平滚动。
-          </p>
-          <Button
-            variant="secondary"
-            size="md"
-            className="mt-5"
-            onClick={() => setWidthMenuOpen(false)}
-          >
-            完成
-          </Button>
-        </dialog>
+        <SettingsDialog
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          initialSection={settingsSection}
+          returnFocusRef={settingsButtonRef}
+          softWrap={softWrap}
+          onSoftWrapChange={onSoftWrapChange}
+          maxWidth={maxWidth}
+          onMaxWidthChange={onMaxWidthChange}
+          themePreference={themePreference}
+          availableThemes={availableThemes}
+          onThemeChange={onThemeChange}
+          paperTheme={paperTheme}
+          codeTheme={codeTheme}
+          diagramTheme={diagramTheme}
+          onPaperThemeChange={onPaperThemeChange}
+          onCodeThemeChange={onCodeThemeChange}
+          onDiagramThemeChange={onDiagramThemeChange}
+          paperSize={paperSize}
+          onPaperSizeChange={onPaperSizeChange}
+          imageQuality={imageQuality}
+          onImageQualityChange={onImageQualityChange}
+        />
 
         {/* 消息视觉页：把三种形状与四种语气都点出来 ✓（只在开发构建里 ✓）。 */}
         {onOpenMessages ? (

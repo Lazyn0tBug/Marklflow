@@ -5,6 +5,8 @@
  */
 
 import {
+  Suspense,
+  lazy,
   useState,
   useEffect,
   useCallback,
@@ -35,7 +37,6 @@ import {
   syncStatusItem,
   type StatusItem,
 } from './application/status';
-import {ExportModal} from './components/export/ExportModal';
 import {NoticeList} from './components/notice/NoticeList';
 import {DemoMessageView, MessageGallery} from './components/message/MessageGallery';
 import {useDemoMessages} from './components/message/useDemoMessages';
@@ -44,8 +45,15 @@ import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
 import {CONFIRM_TEXTS, LOG_DIRECTORY_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from '@/src/platform/failures';
-import {RoadmapModal} from './components/roadmap/RoadmapModal';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
+import type {SettingsSection} from './components/settings/SettingsDialog';
+
+const ExportModal = lazy(() =>
+  import('./components/export/ExportModal').then((mod) => ({default: mod.ExportModal})),
+);
+const RoadmapModal = lazy(() =>
+  import('./components/roadmap/RoadmapModal').then((mod) => ({default: mod.RoadmapModal})),
+);
 import {
   DocumentRecord,
   IMAGE_QUALITY_DEFAULT,
@@ -374,6 +382,13 @@ export default function App() {
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
+  const [settingsRequest, setSettingsRequest] = useState<{
+    section: SettingsSection;
+    seq: number;
+  }>({section: 'workbench', seq: 0});
+  const openSettingsSection = useCallback((section: SettingsSection) => {
+    setSettingsRequest((prev) => ({section, seq: prev.seq + 1}));
+  }, []);
   /** 消息视觉页：点一个用例，消息出现在真实的右下区域里。 */
   const [messageGalleryOpen, setMessageGalleryOpen] = useState<boolean>(false);
   /**
@@ -1221,6 +1236,13 @@ export default function App() {
       onPaperSizeChange={handlePaperSizeChange}
       imageQuality={currentDoc?.options.imageQuality ?? IMAGE_QUALITY_DEFAULT}
       onImageQualityChange={handleImageQualityChange}
+      paperTheme={currentDoc.theme.paperTheme}
+      codeTheme={currentDoc.theme.codeTheme}
+      diagramTheme={currentDoc.theme.diagramTheme}
+      onPaperThemeChange={handlePaperThemeChange}
+      onCodeThemeChange={handleCodeThemeChange}
+      onDiagramThemeChange={handleDiagramThemeChange}
+      settingsRequest={settingsRequest}
       themePreference={themePreference}
       resolvedColorScheme={resolvedTheme.colorScheme}
       availableThemes={defaultThemeRegistry.list()}
@@ -1316,6 +1338,7 @@ export default function App() {
                 onPreviewModeChange={changePreviewMode}
                 mathMode={mathMode}
                 onMathModeToggle={handleMathModeToggle}
+                onOpenPresentationSettings={() => openSettingsSection('presentation')}
                 showSync={layout.editorShown}
                 syncScroll={syncScroll}
                 onToggleSyncScroll={() =>
@@ -1324,12 +1347,6 @@ export default function App() {
                     value: !workbenchState.preferences.syncScroll,
                   })
                 }
-                paperTheme={currentDoc.theme.paperTheme}
-                codeTheme={currentDoc.theme.codeTheme}
-                diagramTheme={currentDoc.theme.diagramTheme}
-                onPaperThemeChange={handlePaperThemeChange}
-                onCodeThemeChange={handleCodeThemeChange}
-                onDiagramThemeChange={handleDiagramThemeChange}
               />
               {previewMode === 'flow' ? (
                 <ReadingPreview
@@ -1466,16 +1483,20 @@ export default function App() {
         />
       ) : null}
 
-      <ExportModal
-        isOpen={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
-        document={currentDoc}
-        mathMode={mathMode}
-        resources={resourceSets.for(currentDoc.id)}
-        onNotice={pushNotice}
-        messageRegionId={messageRegionId}
-        returnFocusRef={exportButtonRef}
-      />
+      {exportModalOpen ? (
+        <Suspense fallback={null}>
+          <ExportModal
+            isOpen={exportModalOpen}
+            onClose={() => setExportModalOpen(false)}
+            document={currentDoc}
+            mathMode={mathMode}
+            resources={resourceSets.for(currentDoc.id)}
+            onNotice={pushNotice}
+            messageRegionId={messageRegionId}
+            returnFocusRef={exportButtonRef}
+          />
+        </Suspense>
+      ) : null}
 
       {/* 消息区：通知与导入结果都在这里（设计 §3，一个区域）。 */}
       {messageRegion}
@@ -1493,11 +1514,15 @@ export default function App() {
         />
       ) : null}
 
-      <RoadmapModal
-        isOpen={roadmapModalOpen}
-        onClose={() => setRoadmapModalOpen(false)}
-        currentDoc={currentDoc}
-      />
+      {roadmapModalOpen ? (
+        <Suspense fallback={null}>
+          <RoadmapModal
+            isOpen={roadmapModalOpen}
+            onClose={() => setRoadmapModalOpen(false)}
+            currentDoc={currentDoc}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 
