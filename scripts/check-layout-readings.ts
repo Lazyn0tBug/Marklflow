@@ -134,6 +134,8 @@ function code(source: string): string {
  */
 export const appStateNames: readonly string[] = [
   'actionError',
+  // 导出对话框"开过即驻留"的锁存位（格式选择跟对话框走，关闭只管可见 ⇒⇒ 2026-12-23 e2e 复检）
+  'exportModalLatched',
   'exportModalOpen',
   'importResultBatch',
   'messageGalleryOpen',

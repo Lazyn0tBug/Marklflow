@@ -200,6 +200,9 @@ test('INV-QUALITY-2/INV-QUALITY-3/INV-QUALITY-4 commits the quality once per dra
   await page.getByRole('button', {name: '设置', exact: true}).click();
   const slider = page.getByLabel('图片导出质量');
   await expect(slider).toHaveValue('80');
+  // **滑杆随设置统一住进了更高的面板** ✓ ⇒⇒ 开箱时在折叠线以下（实测 y≈1042 > 视口 720 ✓）
+  // ⇒⇒ 裸坐标拖拽会落空（elementFromPoint=null ✓）⇒⇒ 先滚进视口再量 ✓。
+  await slider.scrollIntoViewIfNeeded();
   // **拖一次** ✓ ⇒⇒ 中间会经过很多格 ✓ ⇒⇒ 但那是**一个**意图 ✓ ⇒⇒
   const box = (await slider.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);

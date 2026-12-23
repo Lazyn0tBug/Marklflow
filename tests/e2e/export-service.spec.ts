@@ -12,6 +12,9 @@ test('uses the accepted source when the editor changes immediately after export 
   page,
 }, info) => {
   await open(page, '# ACCEPTED_EXPORT_SOURCE');
+  // **对话框首次打开是懒加载异步挂载** ✓（分包按需拉 chunk）⇒⇒ evaluate 不自动等待
+  // ⇒⇒ 先等按钮在场再进去点它 ✓（下面要"点击后立刻改稿"，必须用原生点击抢时序 ✓）。
+  await expect(page.getByRole('button', {name: '立即导出并保存', exact: true})).toBeVisible();
   const downloaded = page.waitForEvent('download');
   await page.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find(

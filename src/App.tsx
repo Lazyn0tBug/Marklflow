@@ -388,6 +388,11 @@ export default function App() {
 
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
+  /**
+   * **导出对话框一经打开就驻留** ✓：格式选择跟着对话框走（关闭 ≠ 忘掉），只把同意与草稿复位；
+   * chunk 仍按需懒加载（首次打开才拉），之后组件驻留、`isOpen` 只管可见 ⇒⇒ 分包与契约两头都保住 ✓。
+   */
+  const [exportModalLatched, setExportModalLatched] = useState<boolean>(false);
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
   const [settingsRequest, setSettingsRequest] = useState<{
     section: SettingsSection;
@@ -1270,7 +1275,10 @@ export default function App() {
       saveView={saveView}
       onWriteBack={() => reportAsync('save-failed', commands.writeBack())}
       onSaveAs={() => reportAsync('save-failed', commands.saveAs())}
-      onOpenExport={() => setExportModalOpen(true)}
+      onOpenExport={() => {
+        setExportModalLatched(true);
+        setExportModalOpen(true);
+      }}
       exportButtonRef={exportButtonRef}
       onOpenRoadmap={() => setRoadmapModalOpen(true)}
       onOpenMessages={import.meta.env.DEV ? () => setMessageGalleryOpen(true) : undefined}
@@ -1499,7 +1507,7 @@ export default function App() {
         />
       ) : null}
 
-      {exportModalOpen ? (
+      {exportModalLatched ? (
         <Suspense fallback={null}>
           <ExportModal
             isOpen={exportModalOpen}
