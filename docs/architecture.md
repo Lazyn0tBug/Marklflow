@@ -73,4 +73,5 @@ src-tauri/                  Tauri 2 桌面原生壳（Rust）
 以下事项处于路线规划或分阶段验证状态，未在 `CHANGELOG.md` 标注完成前不代表已交付：
 
 - **编辑器引擎升级**：计划迁移至 CodeMirror 6（已先行抽象编辑命令端口与测试替身）。
+- **原生执行器端口演进**：在双端对等与单一事实源原则下，按 [原生执行器端口契约](specs/native-executor-ports.md) 分阶段推进原生窗口圆角与明暗主题同步、流式导出打包执行器及本机 PlantUML/Graphviz 受控适配器。
 - **跨平台桌面验收**：Windows 静默 PDF 导出、Word/WPS 原生 OMML 公式编辑以及 macOS/Linux 桌面安装包需按各自真实平台完成端到端实测验收。
