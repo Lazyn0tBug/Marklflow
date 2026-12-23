@@ -74,12 +74,14 @@ async function editorAt(page: Page, line: number) {
    */
   await expect.poll(async () => editorLine(page)).toBeCloseTo(line, 0);
 }
-async function previewAt(page: Page, line: number) {
-  // 前提：预览正在显示**编辑器此刻这份内容**（比内容身份，不只看 ready 旗 ✓）。
+async function previewAt(page: Page, line: number, markdown?: string) {
+  // 前提：预览正在显示**这份内容**（比内容身份，不只看 ready 旗 ✓）。
   // 尾沿防抖期间预览还是上一份产物，state 仍标 ready ✓ ⇒⇒ 那时滚动落在旧内容上，
   // 应用无法把它映射成行（那一档的滚动会被丢弃），编辑器也就不会跟过来。
-  // 取编辑器当前全文做身份：调用方填的可能是 `source`，也可能是它的变体 ✓。
-  await previewShows(page, await sourceEditor(page).text());
+  // 身份默认取编辑器当前全文 ✓（调用方填的可能是 `source`，也可能是它的变体 ✓）；
+  // 显式给 `markdown` 的那一条路给**编辑器面板不在页上**的形态用
+  // ⇒⇒（七种 A4 组合会把编辑器收起来 ✓ ⇒⇒ 那时读不了编辑器 ✓）⇒⇒④
+  await previewShows(page, markdown ?? (await sourceEditor(page).text()));
   const view = page.locator('[data-view=html] > .mf-view');
   await view.dispatchEvent('pointerdown');
   await view.evaluate(async (el: HTMLElement, line) => {
@@ -229,7 +231,11 @@ test('the keyboard moves the preview viewport and the editor follows', async ({p
    * ⇒⇒ **⇒⇒ 顶不在视口顶之上（视口在文首之前）⇒⇒ 取最早的那一块 ⇒⇒⇒④**
    */
   const top = await view.evaluate((el) => {
-    const viewTop = el.getBoundingClientRect().top;
+    // **从裁剪顶量起** ✓（边框盒顶 + clientTop）⇒⇒ 与应用的锚定点同一点 ✓
+    // ⇒⇒（`previewBlockAtTop` 的阈值是 `scrollTop + clientTop` ✓ ⇒⇒ 固定上沿之下，2026-12-16 ✓）
+    // ⇒⇒ 差这 12px 条带 ⇒⇒ 键盘滚动把块边界落进条带时应用选的块晚一个
+    // ⇒⇒ 这个夹具每块恰好 2 行 ⇒⇒ 恒定差 2 ✓ ⇒⇒④
+    const viewTop = el.getBoundingClientRect().top + el.clientTop;
     let best: {line: number; top: number} | null = null;
     let earliest: {line: number; top: number} | null = null;
     for (const node of el.querySelectorAll<HTMLElement>('[data-line]')) {
@@ -281,7 +287,11 @@ test('the keyboard moves the paged preview viewport and the editor follows', asy
     })
     .toBe(true);
   const top = await view.evaluate((el) => {
-    const viewTop = el.getBoundingClientRect().top;
+    // **从裁剪顶量起** ✓（边框盒顶 + clientTop）⇒⇒ 与应用的锚定点同一点 ✓
+    // ⇒⇒（`previewBlockAtTop` 的阈值是 `scrollTop + clientTop` ✓ ⇒⇒ 固定上沿之下，2026-12-16 ✓）
+    // ⇒⇒ 差这 12px 条带 ⇒⇒ 键盘滚动把块边界落进条带时应用选的块晚一个
+    // ⇒⇒ 这个夹具每块恰好 2 行 ⇒⇒ 恒定差 2 ✓ ⇒⇒④
+    const viewTop = el.getBoundingClientRect().top + el.clientTop;
     let best: {line: number; top: number} | null = null;
     let earliest: {line: number; top: number} | null = null;
     for (const node of el.querySelectorAll<HTMLElement>('[data-line]')) {
@@ -1014,7 +1024,8 @@ test('keeps sync when restoring hidden panes, width dialogs and all seven A4 pan
     )
     .toBeLessThan(3);
   await page.getByRole('button', {name: '编辑器', exact: true}).click();
-  await previewAt(page, lineOf('Paragraph 2_6'));
+  // **编辑器刚被收起** ✓ ⇒⇒ 读不了它的全文做身份 ✓ ⇒⇒ 显式给这份 md ✓ ⇒⇒④
+  await previewAt(page, lineOf('Paragraph 2_6'), source);
   await page.getByRole('button', {name: '编辑器', exact: true}).click();
   await expect
     .poll(async () => Math.abs((await editorLine(page)) - lineOf('Paragraph 2_6')))
