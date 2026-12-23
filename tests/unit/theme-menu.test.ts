@@ -25,8 +25,8 @@ afterEach(() => {
 });
 
 describe('CSS semantic token bridge & TopBar theme popover (T2)', () => {
-  it('declares every --mf-* fallback and @theme inline mapping in src/index.css matching DEFAULT_DARK_TOKENS', async () => {
-    const css = await readFile('src/index.css', 'utf8');
+  it('declares every --mf-* fallback and @theme inline mapping in src/styles/tokens.css matching DEFAULT_DARK_TOKENS', async () => {
+    const css = await readFile('src/styles/tokens.css', 'utf8');
     const declaredVars = new Map<string, string>();
     for (const match of css.matchAll(/(--(?:mf|color)-[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
       declaredVars.set(match[1]!, match[2]!.trim());
@@ -35,7 +35,7 @@ describe('CSS semantic token bridge & TopBar theme popover (T2)', () => {
     for (const key of UI_THEME_TOKEN_KEYS) {
       const cssVar = UI_THEME_TOKEN_CSS_VARS[key];
       const fallback = declaredVars.get(cssVar);
-      expect(fallback, `missing ${cssVar} in src/index.css`).toBeDefined();
+      expect(fallback, `missing ${cssVar} in src/styles/tokens.css`).toBeDefined();
       expect(fallback?.toLowerCase()).toBe(DEFAULT_DARK_TOKENS[key].toLowerCase());
 
       if (cssVar.startsWith('--mf-') && cssVar !== '--mf-app-bg') {

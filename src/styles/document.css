@@ -3,11 +3,14 @@
 :root {
   --mf-content-padding: clamp(1rem, 4cqi, 3.5rem);
 }
+/* The document queries its own content area, never the workbench viewport. */
 .mf-document-shell {
   box-sizing: border-box;
   background: transparent;
   color: inherit;
   min-width: 0;
+  container-name: mf-document;
+  container-type: inline-size;
 }
 .mf-doc {
   box-sizing: border-box;
@@ -187,6 +190,7 @@
   max-width: 100%;
   overflow: auto;
   margin: 1em 0;
+  overscroll-behavior-inline: contain;
 }
 .mf-doc .mf-diagram .mf-diagram {
   margin: 0;
@@ -247,13 +251,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.25em;
-}
-/* The document queries its own content area, never the workbench viewport. */
-.mf-document-shell {
-  container-name: mf-document;
-  container-type: inline-size;
-}
-.mf-doc .mf-columns {
   gap: clamp(0.75rem, 2cqi, 1.5rem);
 }
 @container mf-document (max-width:44rem) {
@@ -282,8 +279,4 @@
 .mf-doc .mf-table-scroll {
   max-width: 100%;
   overflow-x: auto;
-}
-.mf-doc .mf-math,
-.mf-doc .mf-diagram {
-  overscroll-behavior-inline: contain;
 }

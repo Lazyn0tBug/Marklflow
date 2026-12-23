@@ -1,0 +1,160 @@
+/*
+ * 工作台令牌与语义色桥接（唯一事实源）：
+ * - `:root` 首帧默认深色兜底与窗口/面板几何令牌；
+ * - `@theme` 动作/墨/面主色角色；
+ * - `@theme inline` 语义变量直连 Tailwind 工具类。
+ * 文档纸面样式保持独立，位于 `src/styles/document.css`。
+ */
+
+@layer base {
+  :root {
+    --paper-bg: #ffffff;
+    --paper-text: #171717;
+
+    /*
+     * **应用自己的底色** ✓：窗口外框裁掉圆角之后 ⇒⇒ 角上露出的就是它 ✓ ⇒⇒
+     * ⇒⇒ 角读成圆角 ⇒⇒ 而不是"一条线拐了个弯、里面还是方的" ✓ ⇒⇒⇒④
+     *
+     * **由外壳按明暗给** ✓ ⇒⇒ 样式由层叠给出 ✓ ⇒⇒ JS 不抄颜色值 ✓ ⇒⇒
+     * （值只在这一处 ✓ ⇒⇒ 角与面同色 ⇒⇒⇒④）
+     * **例外两处** ⇒⇒ 样式表到之前用不上它 ⇒⇒ `index.html` 的首帧底色与桌面主窗口的 `backgroundColor`
+     * 各抄一份深色 ⇒⇒ `tests/unit/startup-background.test.ts` 钉住三处相等（《启动与加载》§6 ✓）。
+     */
+    --mf-app-bg: #0a0a0a;
+
+    /* 窗口圆角与自绘外框内缩：外框挂载时由 FrameEdge 置为 2px，弹窗遮罩按同心圆角内缩以不压暗边框 */
+    --mf-window-radius: 0.5rem;
+    --mf-frame-inset: 0px;
+
+    /*
+     * 工作界面语义色首帧兜底（默认深色，§8G T2）：
+     * 运行时由 `src/platform/theme.ts` 按解析后的独立色系表覆盖到根元素；
+     * 仅作用于工作台界面，不触碰文档纸面（`src/styles/document.css`）。
+     */
+    --mf-canvas: #0a0a0a;
+    --mf-surface: #171717;
+    --mf-surface-subtle: #121212;
+    --mf-surface-elevated: #262626;
+    --mf-surface-hover: #262626;
+    --mf-surface-active: #404040;
+    --mf-preview-backdrop: #171717;
+    --mf-editor-bg: #0a0a0a;
+    --mf-editor-gutter: #171717;
+    --mf-editor-ink: #f5f5f5;
+    --mf-editor-muted: #737373;
+    --mf-editor-selection: oklch(0.386 0.063 188.416 / 0.6);
+    --mf-ink: #f5f5f5;
+    --mf-ink-secondary: #d4d4d4;
+    --mf-ink-muted: #a3a3a3;
+    --mf-ink-subtle: #737373;
+    --mf-edge: #262626;
+    --mf-edge-strong: #404040;
+    --mf-frame-edge: #6e6e6e;
+    --mf-warning-ink: oklch(0.879 0.169 91.605);
+    --mf-warning-surface: oklch(0.279 0.077 45.635);
+    --mf-warning-edge: oklch(0.473 0.137 46.201);
+    --mf-danger-ink: oklch(0.808 0.114 19.571);
+    --mf-danger-surface: oklch(0.258 0.092 26.042);
+    --mf-danger-edge: oklch(0.444 0.177 26.899);
+    --mf-success-ink: oklch(0.845 0.143 164.978);
+    --mf-success-surface: oklch(0.262 0.051 172.552);
+    --mf-success-edge: oklch(0.432 0.095 166.913);
+
+    /*
+     * 面板几何：**唯一的出处** ✓。
+     *
+     * 纯模块不读 DOM ✓ ⇒⇒ JS 把这两个 token 解析成 px 再注入它 ✓（原则 1.4 ✓）。
+     * 用 rem ⇒⇒ 用户放大系统字号时面板下限与窄屏阈值跟着放大 ✓。
+     */
+    --mf-pane-min: 22.5rem;
+    --mf-split-handle: 0.5rem;
+
+    /*
+     * 代码区字号（text-sm 同值）✓ ⇒⇒ 代码边距 m = 1ch 就在这一档字号下解析 ✓
+     * ⇒⇒ 预览顶部通道的垫片（.mf-reading-document::before）用同一 token ⇒⇒
+     * 两侧通道出自同一字体同一字号 ⇒⇒ 逐像素相等 ✓（间距契约 §0，2026-12-16）。
+     */
+    --mf-code-size: 0.875rem;
+
+    /*
+     * 图标相对文字的光学对齐偏移（首帧兜底 em，运行时由 `src/platform/web/textMetrics.ts` 以 px 覆盖）。
+     */
+    --mf-icon-optical-offset: -0.02em;
+  }
+
+  body {
+    font-family:
+      'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      sans-serif;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /*
+   * **页面底色就是应用底色** ✓ ⇒⇒ 外框裁掉圆角之后 ⇒⇒ 角上露出的与面同色 ✓ ⇒⇒
+   * ⇒⇒ 角读成圆角 ✓ ⇒⇒ 而不是一条线拐了个弯、里面还是方的 ✓ ⇒⇒⇒④
+   */
+  html {
+    background: var(--mf-app-bg);
+  }
+}
+
+/*
+ * 界面层的**色板角色** ✓ ⇒⇒ 青绿是**一个色相** ✓ ⇒⇒ 分三个家族（动作 ✓ 墨 ✓ 面 ✓）⇒⇒⇒④
+ * **每个值都照抄 Tailwind v4 那一档的原文** ✓ ⇒⇒ 换过去**逐像素相同** ✓ ⇒⇒⇒④
+ * **角色 token 只有这一处** ✓ ⇒⇒ 与「面板几何只有一处出处」同一条规矩 ✓ ⇒⇒⇒④
+ */
+@theme {
+  /* **动作**：底色 ✓ 亮一档（悬停 ✓ 焦点 ✓ 选中边 ✓）✓ 深一档（按下 ✓ 强边 ✓）✓ ⇒⇒⇒④ */
+  --color-primary: oklch(0.6 0.118 184.704);
+  --color-primary-bright: oklch(0.704 0.14 182.503);
+  --color-primary-deep: oklch(0.511 0.096 186.391);
+  /* **墨**：深色面上的文字与图标 ✓ ⇒⇒ 常规 ✓ 突出 ✓ 当前项 ✓ 当前标题 ✓ ⇒⇒⇒④ */
+  --color-primary-ink: oklch(0.777 0.152 181.912);
+  --color-primary-ink-highlight: oklch(0.855 0.138 181.071);
+  --color-primary-ink-current: oklch(0.91 0.096 180.426);
+  --color-primary-ink-bright: oklch(0.953 0.051 180.801);
+  /* **面**：强调底 ✓ 更深的底 ✓ 底上的边 ✓ ⇒⇒⇒④ */
+  --color-primary-surface: oklch(0.386 0.063 188.416);
+  --color-primary-surface-deep: oklch(0.277 0.046 192.524);
+  --color-primary-surface-edge: oklch(0.437 0.078 188.216);
+}
+
+/*
+ * 工作界面语义色类桥接（§8G T2）：
+ * 通过 `@theme inline` 直连根元素 `--mf-*` 变量，切换深/浅/多主题色系表时全量工具类（含透明度修饰符）即时响应。
+ */
+@theme inline {
+  --color-canvas: var(--mf-canvas);
+  --color-surface: var(--mf-surface);
+  --color-surface-subtle: var(--mf-surface-subtle);
+  --color-surface-elevated: var(--mf-surface-elevated);
+  --color-surface-hover: var(--mf-surface-hover);
+  --color-surface-active: var(--mf-surface-active);
+  --color-preview-backdrop: var(--mf-preview-backdrop);
+  --color-editor-bg: var(--mf-editor-bg);
+  --color-editor-gutter: var(--mf-editor-gutter);
+  --color-editor-ink: var(--mf-editor-ink);
+  --color-editor-muted: var(--mf-editor-muted);
+  --color-editor-selection: var(--mf-editor-selection);
+  --color-ink: var(--mf-ink);
+  --color-ink-secondary: var(--mf-ink-secondary);
+  --color-ink-muted: var(--mf-ink-muted);
+  --color-ink-subtle: var(--mf-ink-subtle);
+  --color-edge: var(--mf-edge);
+  --color-edge-strong: var(--mf-edge-strong);
+  --color-frame-edge: var(--mf-frame-edge);
+  --color-warning-ink: var(--mf-warning-ink);
+  --color-warning-surface: var(--mf-warning-surface);
+  --color-warning-edge: var(--mf-warning-edge);
+  --color-danger-ink: var(--mf-danger-ink);
+  --color-danger-surface: var(--mf-danger-surface);
+  --color-danger-edge: var(--mf-danger-edge);
+  --color-success-ink: var(--mf-success-ink);
+  --color-success-surface: var(--mf-success-surface);
+  --color-success-edge: var(--mf-success-edge);
+}

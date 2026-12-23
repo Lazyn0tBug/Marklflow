@@ -44,7 +44,7 @@ export const DEFINES_CONTRACT = 'src/components/controls/Button.tsx';
  * **为什么它也要查** ✓ ⇒⇒ 「三态只有一个出处」那句话的后一半 ✓ ⇒⇒ ⇒④
  * ⇒⇒ ⇒④ ⇒⇒ 焦点与禁用那两条 **CSS 里删了也没人知道** ✓ ⇒⇒ ⇒④
  */
-export const STYLE_FILE = 'src/index.css';
+export const STYLE_FILE = 'src/styles/workbench.css';
 
 /**
  * **状态那两条** ✓ ⇒⇒ 焦点与禁用 ✓ ⇒⇒⇒④

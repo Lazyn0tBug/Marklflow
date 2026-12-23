@@ -92,7 +92,7 @@ export const PreviewStylePopover: React.FC<PreviewStylePopoverProps> = ({
         <div
           role="dialog"
           aria-label="纸面与内容样式"
-          className="absolute right-0 top-full mt-1.5 z-40 w-64 rounded-lg border border-edge-strong bg-surface-elevated p-3 text-ink shadow-xl space-y-3"
+          className="mf-popover absolute right-0 top-full mt-1.5 z-40 w-64 p-3 space-y-3"
         >
           <section className="space-y-1.5">
             <div className="text-[0.6875rem] font-medium text-ink-subtle">浅色纸面</div>

@@ -83,10 +83,7 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
         <ChevronDown className="w-3.5 h-3.5" />
       </button>
       {open && view.menuEnabled ? (
-        <div
-          role="menu"
-          className="absolute right-0 top-full mt-1 z-50 min-w-52 rounded-lg border border-edge-strong bg-surface-elevated py-1 shadow-xl"
-        >
+        <div role="menu" className="mf-popover absolute right-0 top-full mt-1 z-50 min-w-52 py-1">
           {/* **写回文件**那一项 ✓ ⇒⇒ 没有同步目标时它也灰 ✓ ⇒⇒ **另存为仍可选** ✓（§8.2 ✓）。 */}
           <button
             type="button"

@@ -1,0 +1,33 @@
+/*
+ * 源码编辑区排版与测量替身契约（测量，不复刻）。
+ * 凡影响断行与行高的声明只写在这里；JS 不抄任何一条，替身靠层叠拿到同样的计算值。
+ */
+
+@layer components {
+  .mf-source-inset {
+    padding: 1ch;
+  }
+
+  .mf-source-text {
+    font-family: var(--font-mono);
+    line-height: 1.5rem;
+    overflow-y: scroll;
+    word-break: normal;
+    /* textarea 的 UA 样式把这几项钉成固定值，div 却从祖先继承：在这里写明，两者才同源。 */
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-indent: 0;
+    text-transform: none;
+    text-align: start;
+  }
+
+  .mf-source-text[data-wrap='soft'] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .mf-source-text[data-wrap='off'] {
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+}

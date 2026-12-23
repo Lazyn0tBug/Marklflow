@@ -52,7 +52,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
       {/* 工具 ✓：分页形态与公式引擎 ✓。 */}
       <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none py-1">
         {/* 模式分段：**两个都是二字，平行** ✓ ⇒⇒ 纯文字，不给一个选项配图标 ✓。 */}
-        <div className="flex items-center p-0.5 rounded-lg bg-surface-subtle/80 border border-edge text-xs shrink-0">
+        <div className="mf-segment text-xs shrink-0">
           <button
             type="button"
             onClick={() => onPreviewModeChange('flow')}
@@ -84,7 +84,7 @@ export const HtmlToolbar: React.FC<HtmlToolbarProps> = ({
         <div className="w-px h-3.5 bg-edge shrink-0" />
 
         {/* 公式引擎分段：**与模式分段同一套形态** ✓ ⇒⇒ 两个选项都看得见 ✓。 */}
-        <div className="flex items-center p-0.5 rounded-lg bg-surface-subtle/80 border border-edge text-xs shrink-0">
+        <div className="mf-segment text-xs shrink-0">
           <button
             type="button"
             onClick={() => onMathModeToggle('mathml')}

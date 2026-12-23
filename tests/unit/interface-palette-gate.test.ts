@@ -21,12 +21,12 @@ import {ReadingPreview} from '@/src/components/preview/ReadingPreview';
 /**
  * 工作界面色板防回流门禁与主题正交性验收测试（§8G T4）：
  *
- * 1. 默认深色独立色系表（`DEFAULT_DARK_TOKENS`）与 `src/index.css` 首帧兜底及 `@theme inline` 桥接逐项对账，并造坏样本断言变红；
+ * 1. 默认深色独立色系表（`DEFAULT_DARK_TOKENS`）与 `src/styles/tokens.css` 首帧兜底及 `@theme inline` 桥接逐项对账，并造坏样本断言变红；
  * 2. 界面层禁止回流原始中性色阶（`neutral`/`slate`/`zinc`/`gray`/`stone`）、`teal-N` 与 `dark:` 工具类，并造坏样本断言变红；
  * 3. 工作界面在 `dark` / `light` / `system` 间切换时根语义变量即时更新，而预览文档纸面（`documentStyle` / `DOCUMENT_CSS` / `.mf-reading-document`）保持严格正交零变化。
  */
 
-const INDEX_CSS = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
+const TOKENS_CSS = readFileSync(join(process.cwd(), 'src/styles/tokens.css'), 'utf8');
 
 class StubResizeObserver {
   observe() {}
@@ -59,9 +59,9 @@ afterEach(() => {
   document.documentElement.classList.remove('dark');
 });
 
-describe('默认深色独立色系表与 src/index.css 首帧兜底对账（红测）', () => {
-  it('真实 src/index.css 与 DEFAULT_DARK_TOKENS 及 @theme inline 桥接完全一致', () => {
-    expect(checkDefaultDarkPaletteSync(INDEX_CSS)).toEqual([]);
+describe('默认深色独立色系表与 src/styles/tokens.css 首帧兜底对账（红测）', () => {
+  it('真实 src/styles/tokens.css 与 DEFAULT_DARK_TOKENS 及 @theme inline 桥接完全一致', () => {
+    expect(checkDefaultDarkPaletteSync(TOKENS_CSS)).toEqual([]);
   });
 
   it('normalizeColor 对含透明度的 oklch 写法归一化一致', () => {
@@ -71,21 +71,21 @@ describe('默认深色独立色系表与 src/index.css 首帧兜底对账（红�
   });
 
   it('篡改首帧兜底颜色值时门禁变红并指明变量名', () => {
-    const drifted = INDEX_CSS.replace('--mf-editor-bg: #0a0a0a;', '--mf-editor-bg: #123456;');
+    const drifted = TOKENS_CSS.replace('--mf-editor-bg: #0a0a0a;', '--mf-editor-bg: #123456;');
     const failures = checkDefaultDarkPaletteSync(drifted);
     expect(failures.length).toBeGreaterThan(0);
     expect(failures.join('\n')).toContain('--mf-editor-bg');
   });
 
   it('遗漏某个首帧兜底声明时门禁变红', () => {
-    const missing = INDEX_CSS.replace('    --mf-preview-backdrop: #171717;\n', '');
+    const missing = TOKENS_CSS.replace('    --mf-preview-backdrop: #171717;\n', '');
     const failures = checkDefaultDarkPaletteSync(missing);
     expect(failures.length).toBeGreaterThan(0);
     expect(failures.join('\n')).toContain('--mf-preview-backdrop');
   });
 
   it('缺失或篡改 @theme inline 语义桥接时门禁变红', () => {
-    const brokenBridge = INDEX_CSS.replace(
+    const brokenBridge = TOKENS_CSS.replace(
       '--color-editor-gutter: var(--mf-editor-gutter);',
       '--color-editor-gutter: #171717;',
     );

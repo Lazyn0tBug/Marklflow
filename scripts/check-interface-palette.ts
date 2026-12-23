@@ -15,7 +15,7 @@ import {CODE_PALETTE_CSS_VARS, CODE_PALETTES} from '../engine/src/render/codePal
  * **界面层与文档呈现的色板门禁** ✓ ⇒⇒ 五条断言 ✓ ⇒⇒⇒④
  *
  * 1. **角色 token 与 Tailwind 那一档逐值相等** ✓ ⇒⇒ 换过去**不改像素** ✓ ⇒⇒⇒④
- * 2. **默认深色独立色系表（`DEFAULT_DARK_TOKENS`）与 `src/index.css` 首帧兜底及 `@theme inline` 桥接逐项一致** ✓（§8G T4 ✓）
+ * 2. **默认深色独立色系表（`DEFAULT_DARK_TOKENS`）与 `src/styles/tokens.css` 首帧兜底及 `@theme inline` 桥接逐项一致** ✓（§8G T4 ✓）
  * 3. **界面层不直写 `teal-N` / `neutral-N` / `slate-N` / `zinc-N` / `gray-N` / `stone-N`** ✓ ⇒⇒ 只用语义色类 ✓ ⇒⇒⇒④
  * 4. **界面层不回流 `dark:` 条件工具类** ✓ ⇒⇒ 深浅切换完全由语义变量驱动 ✓ ⇒⇒⇒④
  * 5. **文档呈现色板与 `src/styles/document.css` 严守浅色纸面、纯十六进制与工作台隔离** ✓（§8H P5 ✓）
@@ -119,7 +119,7 @@ export function checkPalette(css: string, tailwindTheme: string): string[] {
 
 /**
  * **独立色系表对账** ✓（§8G T4 ✓）：
- * - `DEFAULT_DARK_TOKENS` 的每一项都必须在 `src/index.css` 有同值首帧兜底；
+ * - `DEFAULT_DARK_TOKENS` 的每一项都必须在 `src/styles/tokens.css` 有同值首帧兜底；
  * - 每一个语义 `--mf-*`（除 `--mf-app-bg` 外）都必须经 `--color-<name>: var(--mf-<name>)` 桥接到 Tailwind 工具类。
  */
 export function checkDefaultDarkPaletteSync(
@@ -133,12 +133,12 @@ export function checkDefaultDarkPaletteSync(
   for (const [cssVar, expectedValue] of Object.entries(expectedVars)) {
     const actualValue = cssVars.get(cssVar);
     if (!actualValue) {
-      failures.push(`src/index.css 缺少默认深色色系表首帧兜底：${cssVar}`);
+      failures.push(`src/styles/tokens.css 缺少默认深色色系表首帧兜底：${cssVar}`);
       continue;
     }
     if (normalizeColor(actualValue) !== normalizeColor(expectedValue)) {
       failures.push(
-        `${cssVar} 在 src/index.css 与 DEFAULT_DARK_TOKENS 不一致：${actualValue} vs ${expectedValue}`,
+        `${cssVar} 在 src/styles/tokens.css 与 DEFAULT_DARK_TOKENS 不一致：${actualValue} vs ${expectedValue}`,
       );
     }
 
@@ -148,7 +148,7 @@ export function checkDefaultDarkPaletteSync(
       const expectedAlias = `var(${cssVar})`;
       if (aliasValue !== expectedAlias) {
         failures.push(
-          `src/index.css 缺少语义桥接 ${colorAlias}: ${expectedAlias}（实际：${aliasValue ?? '缺失'}）`,
+          `src/styles/tokens.css 缺少语义桥接 ${colorAlias}: ${expectedAlias}（实际：${aliasValue ?? '缺失'}）`,
         );
       }
     }
@@ -318,7 +318,7 @@ async function interfaceFiles(root: string): Promise<{path: string; source: stri
 
 if (ranDirectly(import.meta.url)) {
   const root = process.cwd();
-  const css = await readFile(join(root, 'src/index.css'), 'utf8');
+  const css = await readFile(join(root, 'src/styles/tokens.css'), 'utf8');
   const documentCss = await readFile(join(root, 'src/styles/document.css'), 'utf8');
   const theme = await readFile(join(root, 'node_modules/tailwindcss/theme.css'), 'utf8');
   const files = await interfaceFiles(root);

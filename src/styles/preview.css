@@ -1,0 +1,65 @@
+/*
+ * 仅作用于工作台预览容器的排版辅助规则（不随文档导出）。
+ *
+ * 层叠说明：
+ * - `.mf-pagination-frame` / `.mf-reading-document` 归入 `@layer components`；
+ * - 覆写独立未分层 `src/styles/document.css`（`.mf-doc`）与运行期注入 `Paged.js` 样式（`.pagedjs_*`）
+ *   的预览专属规则必须保持未分层，以免 CSS Cascade Layers 中未分层规则反向压过分层规则。
+ */
+
+@layer components {
+  /* Preview-only paper minimum; exported document styles keep their own geometry. */
+  .mf-reading-document {
+    /* 纸张的最小高度 ✓：随文档的纸张设置走 ✓（--mf-paper-min-height 由主题给出 ✓）。 */
+    min-block-size: var(--mf-paper-min-height, 297mm);
+  }
+
+  /*
+   * 显示级缩放框：裁掉未变换子盒子的布局溢出（不撑大横向 scrollWidth），
+   * 同时借 overflow-clip-margin 留出 6px 绘制余量，不裁掉纸缘 box-shadow。
+   */
+  .mf-pagination-frame {
+    overflow: clip;
+    overflow-clip-margin: 6px;
+  }
+}
+
+.mf-pagination .pagedjs_sheet {
+  background: #fff;
+  color: #1f2937;
+}
+
+/*
+ * 分页预览：页与页的间隔与纸缘（2026-12-20 真机验收反馈）。
+ * 作用域是工作台预览容器：`data-pagination-state` 只有 PagedPreview 的滚动区持有 ✓；
+ * 导出与打印宿主是各自独立生成的文档，不带这个属性 ⇒ 预览的间隔不会跟着进导出 ✓。
+ */
+[data-pagination-state] .pagedjs_page {
+  margin-bottom: 12px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+[data-pagination-state] .pagedjs_page:last-child {
+  margin-bottom: 0;
+}
+
+/*
+ * 流式预览的顶部通道镜像代码边距 m（间距契约 §0"文档内容边距"的预览侧例外，2026-12-16）：
+ * 内容边距是纸的属性、导出继承 ✓ ⇒⇒ 只在 preview-only 的这里覆写顶部 ✓。
+ * 通道的 1ch 在**代码字体**里解析 ⇒⇒ 垫进 ::before 伪元素（等宽字体 + 代码字号）
+ * ⇒⇒ 两侧通道出自同一字体同一 token ⇒⇒ 逐像素相等。
+ * 首子元素的 margin 同步归零 ✓：否则标题的 1.4em 上边距会经折叠把这条通道顶歪。
+ */
+.mf-doc.mf-reading-document {
+  padding-block-start: 0;
+}
+.mf-doc.mf-reading-document::before {
+  content: '';
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--mf-code-size);
+  height: 1ch;
+}
+.mf-doc.mf-reading-document > :first-child {
+  margin-block-start: 0;
+}

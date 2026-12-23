@@ -1,0 +1,143 @@
+/*
+ * 工作台外壳、语义交互原语、面板容器查询、滚动条与打印样式。
+ * 全部工作台组件原语统一收口于 `@layer components`，确保 Tailwind `utilities` 始终可局部微调。
+ */
+
+@layer components {
+  /* 桌面自绘外壳与主工作区共用同一圆角令牌 */
+  .mf-window-shell {
+    border-radius: var(--mf-window-radius);
+  }
+
+  /*
+   * **按钮的共同状态** ✓ ⇒⇒ 焦点环 ✓ 过渡 ✓ 禁用 ✓ ⇒⇒ **只有这一处** ✓ ⇒⇒⇒④
+   *
+   * **为什么是契约而不是组件** ✓ ⇒⇒ 外壳那些按钮**各有一副长相** ✓ ⇒⇒ 收进组件就得让组件
+   * 知道每个面的样子 ✓ ⇒⇒ 那不是原语 ✓ ⇒⇒ 是只口袋 ✓ ⇒⇒⇒④
+   * ⇒⇒ 而**焦点、过渡、禁用**是**同一个事实** ✓ ⇒⇒ 它就该在一处 ✓ ⇒⇒⇒④
+   */
+  .mf-button {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+    transition-duration: 150ms;
+    outline: none;
+  }
+
+  /* **焦点环用强调墨** ✓ ⇒⇒ 与「焦点和当前选中强调」同一条 ✓ ⇒⇒⇒④ */
+  .mf-button:focus-visible {
+    outline: 2px solid var(--color-primary-ink);
+    outline-offset: 2px;
+  }
+
+  /* **禁用** ✓ ⇒⇒ 拿不到焦点 ✓ ⇒⇒ 也不响应指针 ✓ ⇒⇒⇒④ */
+  .mf-button:disabled {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  /* 对话框与原生 <dialog> 遮罩：按自绘外框厚度同心内缩并保持圆角，绝不压暗或模糊 2px 窗口边框 */
+  .mf-dialog-backdrop {
+    inset: var(--mf-frame-inset);
+    border-radius: max(0px, calc(var(--mf-window-radius) - var(--mf-frame-inset)));
+  }
+
+  .mf-native-dialog::backdrop {
+    inset: var(--mf-frame-inset);
+    border-radius: max(0px, calc(var(--mf-window-radius) - var(--mf-frame-inset)));
+    background: rgb(0 0 0 / 0.6);
+    backdrop-filter: blur(4px);
+  }
+
+  /* 跨组件共享的紧凑浮层表面契约（工具栏菜单 / 主题弹层 / 样式弹层） */
+  .mf-popover {
+    border-radius: 0.5rem;
+    border: 1px solid var(--mf-edge-strong);
+    background: var(--mf-surface-elevated);
+    color: var(--mf-ink);
+    box-shadow:
+      0 20px 25px -5px rgb(0 0 0 / 0.25),
+      0 8px 10px -6px rgb(0 0 0 / 0.2);
+  }
+
+  /* 工具栏分段控制槽（流式/分页、MathML/SVG 等平行二选一） */
+  .mf-segment {
+    display: flex;
+    align-items: center;
+    padding: 0.125rem;
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--mf-surface-subtle) 80%, transparent);
+    border: 1px solid var(--mf-edge);
+  }
+
+  /*
+   * 面板下限**由 token 直接驱动** ✓ ⇒⇒ 根字号一变它自己就跟着变 ✓
+   * ⇒⇒ 不依赖 JS 重读几何 ✓（原则 1.6 ✓：派生优于存储 ✓）。
+   */
+  #workbench-document[data-split='true'] {
+    min-width: calc(var(--mf-pane-min) * 2 + var(--mf-split-handle));
+  }
+  .mf-pane[data-split='true'] {
+    min-width: var(--mf-pane-min);
+  }
+
+  /* Workbench spacing contract: view clearance steps with the pane width. */
+  .mf-pane {
+    container-type: inline-size;
+    container-name: mf-pane;
+  }
+
+  .mf-view {
+    --mf-view-padding: 0.75rem;
+    /*
+     * 档位只管水平（阅读列两侧留白 ✓）。块向留白改成透明边框（间距契约 §0，2026-12-16）：
+     * 边框不在滚动区里 ⇒⇒ 滚动不掉 ⇒⇒ 预览内容永远贴不上工具栏；固定 0.75rem 不分档 ⇒⇒
+     * 两栏宽度不同时顶隙仍恒等。
+     */
+    padding: 0 var(--mf-view-padding);
+    border-block: 0.75rem solid transparent;
+  }
+
+  @container mf-pane (min-width: 43.75rem) {
+    .mf-view {
+      --mf-view-padding: 1.125rem;
+    }
+  }
+
+  @container mf-pane (min-width: 68.75rem) {
+    .mf-view {
+      --mf-view-padding: 1.5rem;
+    }
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 0.375rem;
+  height: 0.375rem;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(150, 150, 150, 0.25);
+  border-radius: 0.1875rem;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(150, 150, 150, 0.45);
+}
+
+/* Print CSS */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}

@@ -102,7 +102,7 @@ export const ThemeMenuButton: React.FC<ThemeMenuButtonProps> = ({
         <div
           role="menu"
           aria-label="工作界面主题"
-          className="absolute right-0 top-full mt-1.5 z-50 w-44 rounded-lg border border-edge-strong bg-surface-elevated py-1.5 text-ink shadow-xl"
+          className="mf-popover absolute right-0 top-full mt-1.5 z-50 w-44 py-1.5"
         >
           <div className="px-3 py-1 text-[0.6875rem] font-medium text-ink-subtle">工作界面外观</div>
           {MODE_OPTIONS.map((option) => {

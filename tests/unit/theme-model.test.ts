@@ -128,8 +128,8 @@ describe('workbench UI theme pure model & standalone palette table (T1)', () => 
       }
     }
 
-    // Dark baseline matches index.css startup background and primary tokens.
-    const css = await readFile('src/index.css', 'utf8');
+    // Dark baseline matches tokens.css startup background and primary tokens.
+    const css = await readFile('src/styles/tokens.css', 'utf8');
     const appBg = /--mf-app-bg:\s*(#[0-9a-fA-F]{6})\s*;/.exec(css)?.[1];
     expect(DEFAULT_DARK_TOKENS.appBg.toLowerCase()).toBe(appBg?.toLowerCase());
 

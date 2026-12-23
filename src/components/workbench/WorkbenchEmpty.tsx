@@ -33,7 +33,7 @@ const SKELETON_TOOLBAR = 'w-full min-h-[2.375rem] bg-surface/95 border-b border-
 export function WorkbenchEmpty(props: WorkbenchEmptyProps) {
   const percent = Math.round(props.splitRatio * 1000) / 10;
   return (
-    <div className="h-screen flex flex-col bg-canvas text-ink-secondary relative overflow-hidden rounded-[var(--mf-window-radius)]">
+    <div className="mf-window-shell h-screen flex flex-col bg-canvas text-ink-secondary relative overflow-hidden">
       {props.chrome.border ? <FrameEdge /> : null}
       {props.notices}
       <FrameBar chrome={props.chrome}>
