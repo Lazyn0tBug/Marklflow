@@ -4,6 +4,7 @@
  * 无需安装系统级 graphviz dot 工具，纯前端离线解析
  */
 import {
+  adaptiveNodeInksForFill,
   normalizeDiagramTheme,
   resolveDiagramPalette,
   type DiagramThemeId,
@@ -277,7 +278,9 @@ export function renderDotToSVG(dotSource: string, diagramTheme?: DiagramThemeId)
       const pos = nodePositions.get(node.id);
       if (!pos) throw new Error('DOT 节点布局缺失');
       const strokeColor = escapeHtml(node.color || palette.nodeEdge);
-      const bgColor = escapeHtml(node.fillcolor || palette.nodeFill);
+      const rawBgColor = node.fillcolor || palette.nodeFill;
+      const bgColor = escapeHtml(rawBgColor);
+      const {ink: textInk, subInk: textSubInk} = adaptiveNodeInksForFill(rawBgColor, palette);
       const lines = node.label.split('\n');
 
       nodesSvg += `
@@ -290,7 +293,7 @@ export function renderDotToSVG(dotSource: string, diagramTheme?: DiagramThemeId)
                   ? nodeHeight / 2 + 4
                   : (nodeHeight / (lines.length + 1)) * (idx + 1) + 4;
               const isSub = idx > 0;
-              return `<text x="${nodeWidth / 2}" y="${yOffset}" font-size="${isSub ? 10 : 12}" font-weight="${isSub ? '400' : '600'}" fill="${isSub ? palette.nodeSubInk : palette.nodeInk}" text-anchor="middle" font-family="sans-serif">${escapeHtml(l)}</text>`;
+              return `<text x="${nodeWidth / 2}" y="${yOffset}" font-size="${isSub ? 10 : 12}" font-weight="${isSub ? '400' : '600'}" fill="${isSub ? textSubInk : textInk}" text-anchor="middle" font-family="sans-serif">${escapeHtml(l)}</text>`;
             })
             .join('')}
         </g>

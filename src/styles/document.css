@@ -178,14 +178,24 @@
 .mf-doc math {
   font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', serif;
   font-size: 1.05em;
-  color: var(--mf-formula-ink, inherit);
+  color: inherit;
 }
 .mf-doc math[display='block'] {
-  margin: 1em 0;
+  margin: 0.4em 0;
   overflow: auto;
   text-align: center;
 }
-.mf-doc .mf-math,
+.mf-doc .mf-math {
+  max-width: 100%;
+  overflow: auto;
+  margin: 1em 0;
+  overscroll-behavior-inline: contain;
+  color: var(--mf-formula-ink, inherit);
+  background: var(--mf-formula-block-bg, transparent);
+  border: 1px solid var(--mf-formula-block-border, transparent);
+  border-radius: 6px;
+  padding: var(--mf-formula-block-padding, 0);
+}
 .mf-doc .mf-diagram {
   max-width: 100%;
   overflow: auto;
@@ -205,17 +215,19 @@
 .mf-doc .mf-diagram-dark {
   background: var(--mf-diagram-dark-bg, #141923);
   border: 1px solid var(--mf-diagram-dark-border, #263042);
+  color: var(--mf-diagram-dark-ink, #f8fafc);
   border-radius: 6px;
   padding: 1em;
 }
 .mf-doc .markflow-inline-math {
   display: inline;
   vertical-align: baseline;
+  color: var(--mf-formula-inline-ink, var(--mf-formula-ink, inherit));
 }
 .mf-doc mjx-container {
   display: inline-block;
   vertical-align: middle;
-  color: var(--mf-formula-ink, inherit);
+  color: inherit;
 }
 .mf-doc mjx-container[display='true'] {
   display: block;

@@ -10,6 +10,7 @@ import {
   renderDotDiagram,
   type DiagramEngineAdapter,
 } from './diagramRender';
+import {adaptDarkDiagramSvgContrast} from './diagramContrast';
 import {renderMermaidDiagram, mermaidError} from './mermaidRender';
 import {normalizeDiagramTheme, type DiagramThemeId} from '../model/diagramThemes';
 import {sanitizeDocumentHtml, escapeHtml, rewriteFragments} from './htmlPolicy';
@@ -143,6 +144,11 @@ export async function renderDocument(
           throw new Error('未注册图形渲染适配器：' + (engineId || 'unknown'));
         }
         el.innerHTML = sanitizeDocumentHtml(await adapter.render(source, diagramContext));
+        if (diagramTheme === 'dark') {
+          for (const svg of el.querySelectorAll('svg')) {
+            adaptDarkDiagramSvgContrast(svg, diagramContext.palette);
+          }
+        }
       }
       if (diagramTheme === 'dark') {
         const currentClass = el.getAttribute('class') ?? 'mf-diagram';

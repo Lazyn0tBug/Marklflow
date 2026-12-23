@@ -104,13 +104,15 @@ describe('图形渲染（Graphviz / PlantUML / 可扩展引擎）与统一色板
 
     const html = renderDotToSVG(dot, 'dark');
     const darkPalette = DIAGRAM_THEME_PALETTES.dark;
-    // 作者显式属性保留
+    // 作者显式属性保留，浅黄自定义节点在深色主题下自动翻转文字为深墨色，未自定义节点仍保持浅色字
     expect(html).toContain('fill="#fef3c7"');
     expect(html).toContain('stroke="#d97706"');
     expect(html).toContain('stroke="#ef4444"');
+    expect(html).toContain('fill="#0f172a"');
     // 未显式声明属性的节点仍跟随 dark 主题兜底
     expect(html).toContain(`fill="${darkPalette.nodeFill}"`);
     expect(html).toContain(`stroke="${darkPalette.nodeEdge}"`);
+    expect(html).toContain(`fill="${darkPalette.nodeInk}"`);
   });
 
   it('projects all four diagram themes to PlantUML skinparams and covers mermaid/graphviz/plantuml engine ids', () => {
@@ -129,7 +131,7 @@ describe('图形渲染（Graphviz / PlantUML / 可扩展引擎）与统一色板
     }
   });
 
-  it('resolves built-in and custom PlantUML adapters through createDiagramRegistry and renders with unified diagramTheme', async () => {
+  it('resolves built-in and custom PlantUML adapters through createDiagramRegistry and renders with unified diagramTheme and dark contrast adaptation', async () => {
     const receivedThemes: string[] = [];
     const receivedSkinparams: string[] = [];
     const plantUmlAdapter: DiagramEngineAdapter = {
@@ -139,7 +141,8 @@ describe('图形渲染（Graphviz / PlantUML / 可扩展引擎）与统一色板
       async render(source, context) {
         receivedThemes.push(context.diagramTheme);
         receivedSkinparams.push(context.plantUmlSkinparams.join('\n'));
-        return `<svg viewBox="0 0 120 40" data-puml-theme="${context.diagramTheme}"><rect fill="${context.palette.nodeFill}" stroke="${context.palette.nodeEdge}" width="120" height="40" /><text fill="${context.palette.nodeInk}">${source.trim()}</text></svg>`;
+        // 故意输出落在暗画布上的黑字，验证统一深色文字对比度自适应
+        return `<svg viewBox="0 0 120 40" data-puml-theme="${context.diagramTheme}"><rect fill="${context.palette.nodeFill}" stroke="${context.palette.nodeEdge}" width="120" height="40" /><text fill="#000000">${source.trim()}</text></svg>`;
       },
     };
 
@@ -152,7 +155,7 @@ describe('图形渲染（Graphviz / PlantUML / 可扩展引擎）与统一色板
 
     const md = '# 图形示例\n\n```plantuml\nAlice -> Bob: Hello\n```\n';
 
-    // 1. 注册 PlantUML 适配器时：走统一 .mf-diagram 语义容器、同步 dark 主题与 PlantUML skinparams、清理 data-diagram-code
+    // 1. 注册 PlantUML 适配器时：走统一 .mf-diagram 语义容器、同步 dark 主题与 PlantUML skinparams、自适应黑字为高对比浅色并清理 data-diagram-code
     const renderedWithAdapter = await renderDocument(md, 'mathml', undefined, {
       diagramTheme: 'dark',
       diagramAdapters: [plantUmlAdapter],
@@ -164,6 +167,8 @@ describe('图形渲染（Graphviz / PlantUML / 可扩展引擎）与统一色板
     expect(renderedWithAdapter.diagnostics).toEqual([]);
     expect(renderedWithAdapter.html).toContain('class="mf-diagram mf-diagram-dark"');
     expect(renderedWithAdapter.html).toContain(`fill="${DIAGRAM_THEME_PALETTES.dark.nodeFill}"`);
+    expect(renderedWithAdapter.html).toContain(`fill="${DIAGRAM_THEME_PALETTES.dark.nodeInk}"`);
+    expect(renderedWithAdapter.html).not.toContain('fill="#000000"');
     expect(renderedWithAdapter.html).toContain('Alice -&gt; Bob: Hello');
     expect(renderedWithAdapter.html).not.toContain('data-diagram-code');
 

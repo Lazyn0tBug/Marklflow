@@ -28,6 +28,7 @@ import type {
 import type {
   CodeThemeId,
   DiagramThemeId,
+  FormulaThemeId,
   PaperSize,
   PaperThemeId,
   StoredPaperThemeId,
@@ -66,12 +67,14 @@ export interface TopBarProps {
   /** 图片导出质量 ✓ ⇒⇒ **当前文档的** ✓ ⇒⇒ 与导出的编码用同一份 ✓。 */
   imageQuality: number;
   onImageQualityChange: (quality: number) => void;
-  /** 当前文档呈现（纸面 / 代码块 / 图形），统一收口于设置弹窗。 */
+  /** 当前文档呈现（纸面 + 代码块 / 公式 / 图形），统一收口于设置弹窗。 */
   paperTheme?: StoredPaperThemeId;
   codeTheme?: CodeThemeId;
+  formulaTheme?: FormulaThemeId;
   diagramTheme?: DiagramThemeId;
   onPaperThemeChange?: (theme: PaperThemeId) => void;
   onCodeThemeChange?: (theme: CodeThemeId) => void;
+  onFormulaThemeChange?: (theme: FormulaThemeId) => void;
   onDiagramThemeChange?: (theme: DiagramThemeId) => void;
   /** 外部快捷打开设置并定位至指定分类（如预览工具栏「样式」按钮）。 */
   settingsRequest?: {section: SettingsSection; seq: number};
@@ -132,9 +135,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   onImageQualityChange,
   paperTheme = 'clean-white',
   codeTheme = 'light-clean',
+  formulaTheme = 'document-ink',
   diagramTheme = 'default',
   onPaperThemeChange = NOOP,
   onCodeThemeChange = NOOP,
+  onFormulaThemeChange = NOOP,
   onDiagramThemeChange = NOOP,
   settingsRequest,
   themePreference,
@@ -300,9 +305,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           onThemeChange={onThemeChange}
           paperTheme={paperTheme}
           codeTheme={codeTheme}
+          formulaTheme={formulaTheme}
           diagramTheme={diagramTheme}
           onPaperThemeChange={onPaperThemeChange}
           onCodeThemeChange={onCodeThemeChange}
+          onFormulaThemeChange={onFormulaThemeChange}
           onDiagramThemeChange={onDiagramThemeChange}
           paperSize={paperSize}
           onPaperSizeChange={onPaperSizeChange}

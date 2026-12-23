@@ -21,6 +21,7 @@ import {
   DIAGRAM_THEME_IDS,
   DIAGRAM_THEME_OPTIONS,
   FORMULA_THEME_IDS,
+  FORMULA_THEME_OPTIONS,
   normalizeDiagramTheme,
   normalizeFormulaTheme,
   themeSchema,
@@ -49,7 +50,8 @@ afterEach(() => {
 describe('图示与公式主题模型、Schema 校验与历史 mermaidTheme 归一', () => {
   it('themeSchema 放行合法枚举、拒收非法值，并兼容历史 mermaidTheme 迁移与优先级', () => {
     expect(DIAGRAM_THEME_OPTIONS.map((item) => item.id)).toEqual([...DIAGRAM_THEME_IDS]);
-    expect(FORMULA_THEME_IDS).toEqual(['document-ink']);
+    expect(FORMULA_THEME_IDS).toEqual(['document-ink', 'academic-navy', 'soft-card', 'dark-chalk']);
+    expect(FORMULA_THEME_OPTIONS.map((item) => item.id)).toEqual([...FORMULA_THEME_IDS]);
 
     const {
       diagramTheme: _omittedDiagram,
@@ -92,6 +94,9 @@ describe('图示与公式主题模型、Schema 校验与历史 mermaidTheme 归�
     for (const id of DIAGRAM_THEME_IDS) {
       expect(themeSchema.safeParse({...DEFAULT_THEME, diagramTheme: id}).success).toBe(true);
     }
+    for (const id of FORMULA_THEME_IDS) {
+      expect(themeSchema.safeParse({...DEFAULT_THEME, formulaTheme: id}).success).toBe(true);
+    }
     expect(themeSchema.safeParse({...DEFAULT_THEME, diagramTheme: 'neon'}).success).toBe(false);
     expect(themeSchema.safeParse({...bareTheme, mermaidTheme: 'neon'}).success).toBe(false);
     expect(themeSchema.safeParse({...DEFAULT_THEME, formulaTheme: 'sepia'}).success).toBe(false);
@@ -102,7 +107,7 @@ describe('图示与公式主题模型、Schema 校验与历史 mermaidTheme 归�
     expect(normalizeDiagramTheme('forest')).toBe('forest');
     expect(normalizeFormulaTheme(undefined)).toBe('document-ink');
     expect(normalizeFormulaTheme('unknown')).toBe('document-ink');
-    expect(normalizeFormulaTheme('document-ink')).toBe('document-ink');
+    expect(normalizeFormulaTheme('dark-chalk')).toBe('dark-chalk');
   });
 });
 
@@ -118,11 +123,48 @@ describe('图示主题透传（Mermaid + Graphviz）、清理恢复与自包含 
         securityLevel: 'strict',
         htmlLabels: false,
       });
+      if (theme === 'dark') {
+        expect(native.initialize.mock.calls[0]?.[0]).toMatchObject({
+          theme: 'dark',
+          themeVariables: expect.objectContaining({
+            darkMode: true,
+            primaryTextColor: '#f9fafb',
+            textColor: '#f9fafb',
+            edgeLabelBackground: '#141923',
+          }),
+        });
+      }
       // 清理阶段恢复为 default，防止跨文档/跨任务状态泄漏
       expect(native.initialize.mock.calls[1]?.[0]).toMatchObject({
         theme: 'default',
       });
     }
+  });
+
+  it('深色图形下自动修复黑字沉底、浅色自定义节点白字发虚与暗色连线不可见问题', async () => {
+    const lowContrastSvg = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120">',
+      '  <defs><marker id="arr"><path d="M0 0 L6 3 L0 6" fill="#000000"/></marker></defs>',
+      '  <path id="edge-link" class="flowchart-link" fill="none" stroke="#000000" d="M10 60 L120 60"/>',
+      '  <text id="canvas-title" x="10" y="20" fill="#000000">暗画布黑字</text>',
+      '  <g class="node"><rect fill="#1f2937" width="80" height="30"/><text id="dark-node-text" fill="rgb(0, 0, 0)">暗节点黑字</text></g>',
+      '  <g class="node"><rect fill="#fef3c7" width="80" height="30"/><text id="light-node-text" fill="#f9fafb">浅节点白字</text></g>',
+      '</svg>',
+    ].join('');
+    native.render.mockResolvedValueOnce({svg: lowContrastSvg});
+
+    const html = await renderMermaidDiagram('graph LR; A-->B', 'dark');
+    const wrap = document.createElement('div');
+    wrap.innerHTML = html;
+
+    // 暗画布与暗节点上的黑字自动提亮为高对比浅色
+    expect(wrap.querySelector('#canvas-title')?.getAttribute('fill')).toBe('#f9fafb');
+    expect(wrap.querySelector('#dark-node-text')?.getAttribute('fill')).toBe('#f9fafb');
+    // 作者自定义浅黄节点上的白字自动翻转为深墨色
+    expect(wrap.querySelector('#light-node-text')?.getAttribute('fill')).toBe('#0f172a');
+    // 暗色连线与箭头自动提亮
+    expect(wrap.querySelector('#edge-link')?.getAttribute('stroke')).toBe('#9ca3af');
+    expect(wrap.querySelector('marker path')?.getAttribute('fill')).toBe('#9ca3af');
   });
 
   it('兼容旧布尔入参（true→dark、false→default），失败路径同样恢复默认主题', async () => {

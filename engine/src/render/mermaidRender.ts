@@ -1,10 +1,14 @@
 import type {DomScheduling} from './domScheduling';
 import {enginePorts} from '../export/enginePorts';
 import {
+  DARK_DIAGRAM_CANVAS_BG,
   DEFAULT_DIAGRAM_THEME,
+  diagramThemeToMermaidVariables,
   normalizeDiagramTheme,
+  resolveDiagramPalette,
   type DiagramThemeId,
 } from '../model/diagramThemes';
+import {adaptDarkDiagramSvgContrast} from './diagramContrast';
 import {escapeHtml, sanitizeDocumentHtml} from './htmlPolicy';
 
 type MermaidApi = (typeof import('mermaid'))['default'];
@@ -25,9 +29,11 @@ function resolveDiagramThemeArg(theme: DiagramThemeId | boolean | undefined): Di
 }
 
 function initMermaid(mermaid: MermaidApi, theme: DiagramThemeId = DEFAULT_DIAGRAM_THEME) {
+  const themeVariables = diagramThemeToMermaidVariables(theme);
   mermaid.initialize({
     startOnLoad: false,
     theme,
+    ...(themeVariables ? {themeVariables} : {}),
     securityLevel: 'strict',
     htmlLabels: false,
     flowchart: {htmlLabels: false},
@@ -40,6 +46,7 @@ export function renderMermaidDiagram(
   options: DomScheduling = {},
 ): Promise<string> {
   const resolvedTheme = resolveDiagramThemeArg(theme);
+  const palette = resolveDiagramPalette(resolvedTheme);
   return enginePorts().scheduler.step(
     options.priority ?? 'foreground',
     'engine',
@@ -52,8 +59,10 @@ export function renderMermaidDiagram(
       });
       initMermaid(mermaid, resolvedTheme);
       // Inline computed SVG presentation before removing generated style rules.
+      // 显式隔离离屏宿主的 color/background，防止工作台深浅主题污染 Mermaid SVG 的 currentColor。
       const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-20000px;top:0;width:900px;visibility:hidden';
+      const hostBg = resolvedTheme === 'dark' ? DARK_DIAGRAM_CANVAS_BG : '#ffffff';
+      host.style.cssText = `position:fixed;left:-20000px;top:0;width:900px;visibility:hidden;color:${palette.nodeInk};background:${hostBg}`;
       host.dataset.mermaidHost = 'true';
       resources.register('mermaid-host', 'host', 0, () => {
         host.remove();
@@ -71,9 +80,11 @@ export function renderMermaidDiagram(
         throw new Error('Mermaid SVG 输出结构无效');
       if (host.querySelector('foreignObject'))
         throw new Error('Unsupported HTML labels in generated SVG');
+      const hasEmbeddedStyle = host.querySelector('svg style') !== null;
       for (const el of host.querySelectorAll('svg *')) {
         if (el.tagName.toLowerCase() === 'style') continue;
         const style = getComputedStyle(el);
+        const canOverrideAttr = hasEmbeddedStyle || el.hasAttribute('style');
         for (const property of [
           'fill',
           'stroke',
@@ -86,9 +97,13 @@ export function renderMermaidDiagram(
           'opacity',
           'stroke-dasharray',
         ]) {
+          if (!canOverrideAttr && el.hasAttribute(property)) continue;
           const v = style.getPropertyValue(property);
           if (v && !v.includes('url(')) el.setAttribute(property, v);
         }
+      }
+      if (resolvedTheme === 'dark') {
+        adaptDarkDiagramSvgContrast(root, palette);
       }
       return sanitizeDocumentHtml(host.innerHTML);
     },

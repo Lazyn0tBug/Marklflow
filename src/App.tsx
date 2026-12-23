@@ -62,7 +62,13 @@ import {
   insertAtSelection,
 } from '@marklflow/engine/model';
 import {createNewDocument} from '@marklflow/engine';
-import type {CodeThemeId, DiagramThemeId, PaperSize, PaperThemeId} from '@marklflow/engine/model';
+import type {
+  CodeThemeId,
+  DiagramThemeId,
+  FormulaThemeId,
+  PaperSize,
+  PaperThemeId,
+} from '@marklflow/engine/model';
 
 import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
@@ -81,6 +87,7 @@ import {createWriteBackServices} from './application/workspace/writeBackServices
 import {
   withCodeTheme,
   withDiagramTheme,
+  withFormulaTheme,
   withImageQuality,
   withMathMode,
   withPaperSize,
@@ -1132,6 +1139,13 @@ export default function App() {
     applyDocument(updated, {recordUndo: false});
   };
 
+  const handleFormulaThemeChange = (formulaTheme: FormulaThemeId) => {
+    if (!currentDoc) return;
+    const updated = withFormulaTheme(currentDoc, formulaTheme);
+    if (updated === currentDoc) return;
+    applyDocument(updated, {recordUndo: false});
+  };
+
   const handleDiagramThemeChange = (diagramTheme: DiagramThemeId) => {
     if (!currentDoc) return;
     const updated = withDiagramTheme(currentDoc, diagramTheme);
@@ -1238,9 +1252,11 @@ export default function App() {
       onImageQualityChange={handleImageQualityChange}
       paperTheme={currentDoc.theme.paperTheme}
       codeTheme={currentDoc.theme.codeTheme}
+      formulaTheme={currentDoc.theme.formulaTheme}
       diagramTheme={currentDoc.theme.diagramTheme}
       onPaperThemeChange={handlePaperThemeChange}
       onCodeThemeChange={handleCodeThemeChange}
+      onFormulaThemeChange={handleFormulaThemeChange}
       onDiagramThemeChange={handleDiagramThemeChange}
       settingsRequest={settingsRequest}
       themePreference={themePreference}

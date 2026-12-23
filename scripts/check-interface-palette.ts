@@ -5,11 +5,13 @@ import {DEFAULT_DARK_TOKENS} from '@/src/application/theme/palettes/default';
 import {themeTokensToCssVars, type UiThemeTokens} from '@/src/application/theme/types';
 import {LIGHT_PAPER_THEME_IDS} from '../engine/src/model/paperThemes';
 import {CODE_THEME_IDS} from '../engine/src/model/codeThemes';
+import {FORMULA_THEME_IDS} from '../engine/src/model/formulaThemes';
 import {
   DOCUMENT_PAPER_CSS_VARS,
   DOCUMENT_PAPER_PALETTES,
 } from '../engine/src/render/documentPalettes';
 import {CODE_PALETTE_CSS_VARS, CODE_PALETTES} from '../engine/src/render/codePalettes';
+import {FORMULA_PALETTE_CSS_VARS, FORMULA_PALETTES} from '../engine/src/render/formulaPalettes';
 
 /**
  * **界面层与文档呈现的色板门禁** ✓ ⇒⇒ 五条断言 ✓ ⇒⇒⇒④
@@ -266,6 +268,26 @@ export function checkDocumentPresentationPalettes(documentCss: string): string[]
     }
   }
 
+  for (const id of FORMULA_THEME_IDS) {
+    const palette = FORMULA_PALETTES[id];
+    if (!palette) {
+      failures.push(`公式色系表缺少 ${id}`);
+      continue;
+    }
+    for (const key of ['ink', 'inlineInk'] as const) {
+      const value = palette.tokens[key];
+      if (!HEX_COLOR_RE.test(value)) {
+        failures.push(`公式色系 ${id}.${key} 不是 #rrggbb 十六进制色值：${value}`);
+      }
+    }
+    for (const key of ['blockBg', 'blockBorder'] as const) {
+      const value = palette.tokens[key];
+      if (value !== 'transparent' && !HEX_COLOR_RE.test(value)) {
+        failures.push(`公式色系 ${id}.${key} 必须是 transparent 或 #rrggbb：${value}`);
+      }
+    }
+  }
+
   if (/\boklch\s*\(/i.test(documentCss)) {
     failures.push(
       'src/styles/document.css 禁止出现 oklch()，须保持标准十六进制或 CSS 变量兼容导出',
@@ -287,6 +309,12 @@ export function checkDocumentPresentationPalettes(documentCss: string): string[]
   for (const cssVar of Object.values(CODE_PALETTE_CSS_VARS)) {
     if (!documentCss.includes(cssVar)) {
       failures.push(`src/styles/document.css 缺少代码块语义变量引用：${cssVar}`);
+    }
+  }
+
+  for (const cssVar of Object.values(FORMULA_PALETTE_CSS_VARS)) {
+    if (!documentCss.includes(cssVar)) {
+      failures.push(`src/styles/document.css 缺少公式语义变量引用：${cssVar}`);
     }
   }
 

@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Check, FileText, Monitor, Palette, SlidersHorizontal, X} from 'lucide-react';
-import {CODE_PALETTE_LIST, DOCUMENT_PAPER_LIST} from '@marklflow/engine';
+import {CODE_PALETTE_LIST, DOCUMENT_PAPER_LIST, FORMULA_PALETTE_LIST} from '@marklflow/engine';
 import {
   DIAGRAM_THEME_OPTIONS,
   DIAGRAM_THEME_PALETTES,
@@ -8,10 +8,12 @@ import {
   PAPER_SIZES,
   normalizeCodeTheme,
   normalizeDiagramTheme,
+  normalizeFormulaTheme,
   normalizePaperTheme,
   qualityChanged,
   type CodeThemeId,
   type DiagramThemeId,
+  type FormulaThemeId,
   type PaperSize,
   type PaperThemeId,
   type StoredPaperThemeId,
@@ -46,12 +48,14 @@ export interface SettingsDialogProps {
   availableThemes: readonly UiThemeDefinition[];
   onThemeChange: (next: ThemePreference) => void;
 
-  // 当前文档呈现（纸面 / 代码块 / 图形 / 公式）
+  // 当前文档呈现（纸面 + 三角色：代码块 / 公式 / 图形）
   paperTheme: StoredPaperThemeId;
   codeTheme: CodeThemeId;
+  formulaTheme?: FormulaThemeId;
   diagramTheme: DiagramThemeId;
   onPaperThemeChange: (theme: PaperThemeId) => void;
   onCodeThemeChange: (theme: CodeThemeId) => void;
+  onFormulaThemeChange?: (theme: FormulaThemeId) => void;
   onDiagramThemeChange: (theme: DiagramThemeId) => void;
 
   // 当前文档纸张与导出参数
@@ -93,9 +97,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onThemeChange,
   paperTheme,
   codeTheme,
+  formulaTheme = 'document-ink',
   diagramTheme,
   onPaperThemeChange,
   onCodeThemeChange,
+  onFormulaThemeChange,
   onDiagramThemeChange,
   paperSize,
   onPaperSizeChange,
@@ -146,7 +152,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   const activePaper = normalizePaperTheme(paperTheme);
   const activeCode = normalizeCodeTheme(codeTheme);
+  const activeFormula = normalizeFormulaTheme(formulaTheme);
   const activeDiagram = normalizeDiagramTheme(diagramTheme);
+  const activePaperPalette =
+    DOCUMENT_PAPER_LIST.find((item) => item.id === activePaper) ?? DOCUMENT_PAPER_LIST[0]!;
 
   return (
     <dialog
@@ -421,6 +430,60 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </div>
               </div>
 
+              {/* 公式 */}
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-ink-secondary">公式</span>
+                  <span className="text-[0.6875rem] text-ink-subtle">
+                    MathML · SVG 独立呈现与块级底板
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {FORMULA_PALETTE_LIST.map((palette) => {
+                    const active = activeFormula === palette.id;
+                    const swatchBg = palette.followPaperInk
+                      ? activePaperPalette.tokens.paper
+                      : palette.tokens.blockBg;
+                    const swatchBorder = palette.followPaperInk
+                      ? activePaperPalette.tokens.border
+                      : palette.tokens.blockBorder;
+                    const swatchInk = palette.followPaperInk
+                      ? activePaperPalette.tokens.ink
+                      : palette.tokens.ink;
+                    return (
+                      <button
+                        key={palette.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onFormulaThemeChange?.(palette.id)}
+                        className={`mf-button flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-primary-surface-deep border-primary-deep/70 text-primary-ink-highlight font-medium'
+                            : 'bg-surface-subtle/60 border-edge text-ink-secondary hover:bg-surface-hover hover:text-ink'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-5 h-4 rounded border flex items-center justify-center shrink-0 text-[0.625rem] font-serif italic leading-none"
+                            style={{
+                              backgroundColor: swatchBg,
+                              borderColor: swatchBorder,
+                              color: swatchInk,
+                            }}
+                          >
+                            fx
+                          </span>
+                          <span className="truncate">{palette.label}</span>
+                        </span>
+                        {active ? (
+                          <Check className="w-3.5 h-3.5 text-primary-ink shrink-0" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* 图形 */}
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
@@ -467,17 +530,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     );
                   })}
                 </div>
-              </div>
-
-              {/* 公式 */}
-              <div className="flex items-center justify-between gap-4 pt-1 text-xs">
-                <div>
-                  <div className="font-medium text-ink-secondary">公式</div>
-                  <p className="text-ink-subtle mt-0.5">
-                    自动跟随当前纸面正文墨色，兼容 MathML 与 SVG 渲染。
-                  </p>
-                </div>
-                <span className="text-ink-muted whitespace-nowrap shrink-0">跟随正文墨色</span>
               </div>
             </section>
 

@@ -11,6 +11,7 @@ import {DocumentSessions} from '@/src/application/sessions/documentSessions';
 import {
   withCodeTheme,
   withDiagramTheme,
+  withFormulaTheme,
   withPaperTheme,
 } from '@/src/application/workspace/documentOptions';
 import {resolveUiTheme} from '@/src/application/theme/registry';
@@ -59,9 +60,11 @@ function makeSettingsProps(overrides: Partial<SettingsDialogProps> = {}): Settin
     onThemeChange: vi.fn(),
     paperTheme: 'clean-white',
     codeTheme: 'light-clean',
+    formulaTheme: 'document-ink',
     diagramTheme: 'default',
     onPaperThemeChange: vi.fn(),
     onCodeThemeChange: vi.fn(),
+    onFormulaThemeChange: vi.fn(),
     onDiagramThemeChange: vi.fn(),
     paperSize: 'A4',
     onPaperSizeChange: vi.fn(),
@@ -101,10 +104,12 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
 
     const onPaperThemeChange = vi.fn();
     const onCodeThemeChange = vi.fn();
+    const onFormulaThemeChange = vi.fn();
     const onDiagramThemeChange = vi.fn();
     const baseProps = makeSettingsProps({
       onPaperThemeChange,
       onCodeThemeChange,
+      onFormulaThemeChange,
       onDiagramThemeChange,
     });
 
@@ -113,36 +118,39 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
     expect(dialog).not.toBeNull();
     expect(dialog?.hasAttribute('open')).toBe(true);
 
-    // 新术语核对：「纸面」「代码块」「图形」「公式」，不再使用「浅色纸面」「Mermaid 图表」「图示主题」
+    // 新术语核对：「纸面」「代码块」「公式」「图形」，不再使用「浅色纸面」「Mermaid 图表」「图示主题」
     const text = dialog?.textContent ?? '';
     expect(text).toContain('工作台设置');
     expect(text).toContain('文档呈现');
     expect(text).toContain('纸面');
     expect(text).toContain('代码块');
+    expect(text).toContain('公式');
+    expect(text).toContain('深色板书');
     expect(text).toContain('图形');
     expect(text).toContain('PlantUML');
-    expect(text).toContain('公式');
-    expect(text).toContain('跟随正文墨色');
     expect(text).not.toContain('浅色纸面');
     expect(text).not.toContain('Mermaid 图表');
     expect(text).not.toContain('图示主题');
 
     const findOption = (label: string) =>
-      Array.from(dialog?.querySelectorAll('button') ?? []).find(
-        (btn) => btn.textContent?.trim() === label,
+      Array.from(dialog?.querySelectorAll('button') ?? []).find((btn) =>
+        btn.textContent?.trim().endsWith(label),
       );
 
     expect(findOption('纯白')?.getAttribute('aria-pressed')).toBe('true');
     expect(findOption('浅色清爽')?.getAttribute('aria-pressed')).toBe('true');
+    expect(findOption('跟随正文')?.getAttribute('aria-pressed')).toBe('true');
     expect(findOption('默认')?.getAttribute('aria-pressed')).toBe('true');
 
     act(() => {
       findOption('暖纸')?.click();
       findOption('深色卡片')?.click();
+      findOption('深色板书')?.click();
       findOption('森林绿')?.click();
     });
     expect(onPaperThemeChange).toHaveBeenCalledWith('warm-paper');
     expect(onCodeThemeChange).toHaveBeenCalledWith('dark-card');
+    expect(onFormulaThemeChange).toHaveBeenCalledWith('dark-chalk');
     expect(onDiagramThemeChange).toHaveBeenCalledWith('forest');
 
     mountElement(
@@ -150,15 +158,18 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
         ...baseProps,
         paperTheme: 'warm-paper',
         codeTheme: 'dark-card',
+        formulaTheme: 'dark-chalk',
         diagramTheme: 'forest',
       }),
     );
     const findUpdated = (label: string) =>
-      Array.from(container.querySelectorAll('dialog button')).find(
-        (btn) => btn.textContent?.trim() === label,
+      Array.from(container.querySelectorAll('dialog button')).find((btn) =>
+        btn.textContent?.trim().endsWith(label),
       );
     expect(findUpdated('暖纸')?.getAttribute('aria-pressed')).toBe('true');
     expect(findUpdated('纯白')?.getAttribute('aria-pressed')).toBe('false');
+    expect(findUpdated('深色板书')?.getAttribute('aria-pressed')).toBe('true');
+    expect(findUpdated('跟随正文')?.getAttribute('aria-pressed')).toBe('false');
     expect(findUpdated('森林绿')?.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -236,10 +247,11 @@ describe('Sidebar 操作行均衡排布', () => {
 });
 
 describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5）', () => {
-  it('withPaperTheme / withCodeTheme / withDiagramTheme 仅在实际变更时递增 revision', () => {
+  it('withPaperTheme / withCodeTheme / withFormulaTheme / withDiagramTheme 仅在实际变更时递增 revision', () => {
     const doc = createNewDocument('样式纯函数');
     expect(withPaperTheme(doc, 'clean-white')).toBe(doc);
     expect(withCodeTheme(doc, 'light-clean')).toBe(doc);
+    expect(withFormulaTheme(doc, 'document-ink')).toBe(doc);
     expect(withDiagramTheme(doc, 'default')).toBe(doc);
 
     const p = withPaperTheme(doc, 'soft-sage');
@@ -250,9 +262,19 @@ describe('文档呈现纯更新器与非撤销会话语义（§8A D2 / §8H P5�
     expect(c.revision).toBe(p.revision + 1);
     expect(c.theme.codeTheme).toBe('dark-card');
 
-    const m = withDiagramTheme(c, 'neutral');
-    expect(m.revision).toBe(c.revision + 1);
+    const f = withFormulaTheme(c, 'dark-chalk');
+    expect(f.revision).toBe(c.revision + 1);
+    expect(f.theme.formulaTheme).toBe('dark-chalk');
+
+    const m = withDiagramTheme(f, 'neutral');
+    expect(m.revision).toBe(f.revision + 1);
     expect(m.theme.diagramTheme).toBe('neutral');
+
+    // 验证深色板书公式主题：块级公式为浅字暗板，行内公式在浅色纸面上仍保持深墨可读
+    const vars = documentStyle(m.theme);
+    expect(vars['--mf-formula-ink']).toBe('#f8fafc');
+    expect(vars['--mf-formula-inline-ink']).toBe('#1e293b');
+    expect(vars['--mf-formula-block-bg']).toBe('#18202c');
   });
 
   it('recordUndo: false 不压入撤销栈、不清空重做栈，且文字撤销/重做保留最新呈现主题', () => {

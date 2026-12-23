@@ -48,6 +48,15 @@ export {
   type CodePaletteTokens,
 } from './src/render/codePalettes';
 export {
+  FORMULA_PALETTE_CSS_VARS,
+  FORMULA_PALETTE_LIST,
+  FORMULA_PALETTES,
+  formulaPaletteToCssVars,
+  resolveFormulaPalette,
+  type FormulaPalette,
+  type FormulaPaletteTokens,
+} from './src/render/formulaPalettes';
+export {
   highlightCode,
   normalizeCodeLanguage,
   type CodeTokenKind,

@@ -48,14 +48,14 @@ src-tauri/                  Tauri 2 桌面原生壳（Rust）
 
 - **工作台界面主题（Workbench Theme）**：独立的语义 CSS Token 体系（唯一出处 `src/styles/tokens.css`），支持默认深色、浅色与跟随系统切换，界面层禁止硬编码颜色值与 `dark:` 工具类（`scripts/check-interface-palette.ts` 强制）。窗口自绘圆角边框与弹窗遮罩共享 `--mf-window-radius` / `--mf-frame-inset` 同心内缩令牌，确保弹窗遮罩期间窗口圆角边框始终清晰。
 - **CSS 分层与模组化**：`src/index.css` 作为薄入口显式声明层序 `@layer theme, base, mf-message, components, utilities;` 并限定 Tailwind v4 仅扫描 `src/` 与 `index.html`，按职责拆分 `tokens.css`、`workbench.css`、`editor.css`、`preview.css`；`src/styles/document.css`（文档纸面）与 `src/presentation/messages/messages.css`（消息区）保持零 Tailwind 依赖、可独立加载与离线导出复用。
-- **文档呈现主题（纸面 + 三角色模型）与统一设置**：独立于界面主题的**纸面**（`paperTheme`）与三类内容呈现角色——**代码块**（`codeTheme`，纯 JS 语法高亮，行内代码仍跟随纸面）、**图形**（`diagramTheme`，面向 Mermaid、Graphviz、PlantUML 及可扩展图形引擎的统一四档观感词表、跨引擎色板与 `DiagramRendererRegistry` 适配器契约，向后兼容读入历史 `mermaidTheme` 字段）、**公式**（`formulaTheme`，当前跟随正文墨色并保留 `--mf-formula-ink` 槽位）；图像属于用户内容不参与主题化。工作台偏好、文档呈现与纸张导出配置统一收口于 `SettingsDialog` 两栏设置弹窗，预览工具栏仅保留直达「文档呈现」分区的快捷入口。
+- **文档呈现主题（纸面 + 三角色模型）与统一设置**：独立于界面主题的**纸面**（`paperTheme`）与并列的三类内容呈现角色——**代码块**（`codeTheme`，纯 JS 语法高亮，行内代码仍跟随纸面）、**公式**（`formulaTheme`，提供「跟随正文」「学术蓝墨」「浅灰卡片」「深色板书」四档呈现色板，`--mf-formula-inline-ink` 保障浅色纸面行内公式始终深墨可读，兼顾 MathML 与 SVG 渲染及导出）、**图形**（`diagramTheme`，面向 Mermaid、Graphviz、PlantUML 及可扩展图形引擎的统一四档观感词表、跨引擎色板与 `DiagramRendererRegistry` 适配器契约；深色观感下经 `themeVariables`、宿主色隔离与 WCAG 对比度自适应，保证节点/画布文字与连线在深色底板或作者自定义浅色节点上均清晰可读，并向后兼容读入历史 `mermaidTheme` 字段）；图像属于用户内容不参与主题化。工作台偏好、文档呈现与纸张导出配置统一收口于 `SettingsDialog` 两栏设置弹窗，预览工具栏仅保留直达「文档呈现」分区的快捷入口。
 
 ### 2.3 预览管线、双 Worker 调度与构建分包
 
 - **输入与防抖**：编辑输入经过 IME 合成态门控与尾随防抖，避免中文输入法组合态触发无效重排。
 - **缓存与失效**：预览缓存以「文档 ID + 预览模式 + Markdown 哈希 + 渲染配置版本」为身份键，按字节 LRU 淘汰。
 - **共享 DOM 属主**：分页与导出捕获通过 `domScheduling.ts` 串行占用共享 DOM 舞台（优先级 `export > foreground > background`），保证宿主清理不留残骸。
-- **按需加载与分包**：`mermaid`、`jszip`、`pagedjs`、`ExportModal`（含 `docx` 导出链）与 `RoadmapModal` 均按需动态导入；`vite.config.ts` 通过 Rolldown `codeSplitting` 稳定切分 `vendor-react`、`vendor-css-tree`、`vendor-mdn-data`、`vendor-markdown`、`vendor-utils`、`vendor-ui` 与 `vendor-docx`，控制入口包与依赖分包体积。
+- **按需加载与分包**：`mermaid`、`jszip`、`pagedjs`、`ExportModal`（含 `docx` 导出链）与 `RoadmapModal` 均按需动态导入；`vite.config.ts` 通过 Rolldown `codeSplitting` 稳定切分 `vendor-react`、`vendor-css-data`、`vendor-css-tree`、`vendor-markdown`、`vendor-utils`、`vendor-ui` 与 `vendor-docx`，控制入口包与依赖分包体积。
 
 ### 2.4 原生侧安全边界与 Rust 规范
 
