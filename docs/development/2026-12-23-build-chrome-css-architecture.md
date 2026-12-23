@@ -35,10 +35,9 @@
 - **单一窗口圆角与内缩令牌**（定义在 `tokens.css` / `:root`）：
   - `--mf-window-radius: 0.5rem;`（桌面自绘圆角外壳与所有遮罩共用）；
   - `--mf-frame-inset: 0px;`（无自绘边框时默认 `0px`；挂载 `FrameEdge` 的桌面自绘外壳将其同步为 `2px`）。
-- **`FrameEdge` 提升至独立顶层 Portal**：`FrameEdge` 通过 `createPortal(..., document.body)` 渲染为 `fixed inset-0 z-[90] pointer-events-none rounded-[var(--mf-window-radius)] border-2 border-frame-edge no-print`，且在挂载期间同步根元素 `--mf-frame-inset: 2px`（卸载还原为 `0px`），彻底脱离 `WorkbenchLayout` 的 `isolate`，始终清晰锐利地浮于 `DialogShell`（`z-50`）之上。
-- **`DialogShell` 与原生 `<dialog>` 遮罩统一内缩圆角**：
-  - `DialogShell` 遮罩使用语义类 `.mf-dialog-backdrop`：`inset: var(--mf-frame-inset); border-radius: max(0px, calc(var(--mf-window-radius) - var(--mf-frame-inset))); overflow: hidden;`；
-  - `TopBar.tsx` 原生 `<dialog>` 加上 `.mf-native-dialog`（设置 `::backdrop` 同样使用 `inset: var(--mf-frame-inset); border-radius: max(0px, calc(var(--mf-window-radius) - var(--mf-frame-inset)));`），不改变 `<dialog>` DOM 挂载生命周期。
+- **`FrameEdge` 同步外框内缩**：`FrameEdge` 保留在工作台外壳 DOM 内（兼容既有组件与单测定位），挂载期间同步根元素 `--mf-frame-inset: 2px`（卸载还原为 `0px`），圆角读取 `--mf-window-radius`。
+- **`DialogShell` 与原生 `<dialog>` 遮罩统一同心内缩圆角**：
+  - `DialogShell` 遮罩与 `TopBar.tsx` 原生 `<dialog>::backdrop` 均使用 `inset: var(--mf-frame-inset); border-radius: max(0px, calc(var(--mf-window-radius) - var(--mf-frame-inset)));`，遮罩严格落在 2px 圆角窗口边框以内，即使在浏览器 top-layer 下也不会压暗或模糊窗口外框。
 
 ---
 

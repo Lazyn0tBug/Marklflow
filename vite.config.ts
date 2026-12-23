@@ -70,6 +70,39 @@ export default defineConfig((): UserConfig => {
        */
       cssMinify: 'esbuild',
       cssTarget: ['chrome123', 'safari17.5', 'firefox120'],
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules\/(react|react-dom|scheduler)\//,
+                priority: 30,
+              },
+              {
+                name: 'vendor-docx',
+                test: /node_modules\/docx\//,
+                priority: 25,
+              },
+              {
+                name: 'vendor-css-tree',
+                test: /node_modules\/(css-tree|mdn-data)\//,
+                priority: 22,
+              },
+              {
+                name: 'vendor-markdown',
+                test: /node_modules\/(unified|remark-|rehype-|mdast-|hast-|micromark|unist-|vfile|parse5|decode-named-character-reference)/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-ui',
+                test: /node_modules\/(lucide-react|@radix-ui|zod|clsx|tailwind-merge|class-variance-authority)/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
     },
     resolve: {
       alias: {

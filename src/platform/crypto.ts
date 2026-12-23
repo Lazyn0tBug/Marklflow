@@ -1,3 +1,5 @@
+import hash from 'hash.js';
+
 /** Browser crypto compatibility without weakening nonce entropy or asset hashes. */
 export function createRenderNonce(): string {
   const source = globalThis.crypto;
@@ -16,8 +18,6 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
       (byte) => byte.toString(16).padStart(2, '0'),
     ).join('');
   }
-  // hash.js already ships through docx; declare it directly and load only for this fallback.
-  const {default: hash} = await import('hash.js');
   const digest = hash.sha256();
   for (let offset = 0; offset < copy.length; offset += 65536)
     digest.update(copy.subarray(offset, offset + 65536));

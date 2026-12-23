@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import type {ExportHtmlArtifact} from '@marklflow/engine/model';
 import {AvifUnsupportedError, ImageAssemblyError, ImageEncodeError} from '@marklflow/engine/model';
 
@@ -102,6 +101,7 @@ export async function generateImageWeb(
       type: options.codec === 'png' ? 'image/png' : 'image/avif',
     });
   }
+  const {default: JSZip} = await import('jszip');
   const zip = new JSZip();
   for (const page of captured) {
     const bytes = await encodePage(page.canvas, page.png, options.codec);

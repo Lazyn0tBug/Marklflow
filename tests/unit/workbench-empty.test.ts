@@ -97,8 +97,11 @@ it('按住外框条拖窗口，双击最大化；按在按钮上不拖', async (
   expect(actions.startDragging).toHaveBeenCalledTimes(1);
 });
 
-it('原生外框：不画窗口按钮、不拖、不画四周那条边', async () => {
+it('原生外框：不画窗口按钮、不拖、不画四周那条边，且外框内缩为 0px', async () => {
+  await render(true, 'custom');
+  expect(document.documentElement.style.getPropertyValue('--mf-frame-inset')).toBe('2px');
   await render(true, 'native');
+  expect(document.documentElement.style.getPropertyValue('--mf-frame-inset')).toBe('0px');
   expect(host.querySelector('button[aria-label="关闭"]')).toBeNull();
   expect(host.querySelector('[aria-hidden="true"].pointer-events-none')).toBeNull();
   act(() => {

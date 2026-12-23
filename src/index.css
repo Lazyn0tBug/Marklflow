@@ -1,4 +1,5 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source('./');
+@source '../index.html';
 /*
  * 消息样式：**引进 Tailwind 的 components 层** ✓ ⇒ ⇒ 层序是 Tailwind 定的 ✓
  * ⇒ ⇒ 预检（base）压不过它 ✓ ⇒ ⇒ 工具类仍能微调它 ✓。
@@ -40,6 +41,10 @@
      * 各抄一份深色 ⇒⇒ `tests/unit/startup-background.test.ts` 钉住三处相等（《启动与加载》§6 ✓）。
      */
     --mf-app-bg: #0a0a0a;
+
+    /* 窗口圆角与自绘外框内缩：外框挂载时由 FrameEdge 置为 2px，弹窗遮罩按同心圆角内缩以不压暗边框 */
+    --mf-window-radius: 0.5rem;
+    --mf-frame-inset: 0px;
 
     /*
      * 工作界面语义色首帧兜底（默认深色，§8G T2）：
@@ -172,6 +177,19 @@
 .mf-button:disabled {
   pointer-events: none;
   opacity: 0.5;
+}
+
+/* 对话框与原生 <dialog> 遮罩：按自绘外框厚度同心内缩并保持圆角，绝不压暗或模糊 2px 窗口边框 */
+.mf-dialog-backdrop {
+  inset: var(--mf-frame-inset);
+  border-radius: max(0px, calc(var(--mf-window-radius) - var(--mf-frame-inset)));
+}
+
+.mf-native-dialog::backdrop {
+  inset: var(--mf-frame-inset);
+  border-radius: max(0px, calc(var(--mf-window-radius) - var(--mf-frame-inset)));
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(4px);
 }
 
 /* Custom scrollbars */

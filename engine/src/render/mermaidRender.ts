@@ -1,4 +1,3 @@
-import mermaid from 'mermaid';
 import type {DomScheduling} from './domScheduling';
 import {enginePorts} from '../export/enginePorts';
 import {
@@ -7,6 +6,17 @@ import {
   type MermaidThemeId,
 } from '../model/mermaidThemes';
 import {escapeHtml, sanitizeDocumentHtml} from './htmlPolicy';
+
+type MermaidApi = (typeof import('mermaid'))['default'];
+let mermaidModulePromise: Promise<MermaidApi> | undefined;
+
+async function loadMermaid(): Promise<MermaidApi> {
+  if (!mermaidModulePromise) {
+    mermaidModulePromise = import('mermaid').then((mod) => mod.default);
+  }
+  return mermaidModulePromise;
+}
+
 let nextId = 0;
 
 function resolveMermaidThemeArg(theme: MermaidThemeId | boolean | undefined): MermaidThemeId {
@@ -14,7 +24,7 @@ function resolveMermaidThemeArg(theme: MermaidThemeId | boolean | undefined): Me
   return normalizeMermaidTheme(theme);
 }
 
-function initMermaid(theme: MermaidThemeId = DEFAULT_MERMAID_THEME) {
+function initMermaid(mermaid: MermaidApi, theme: MermaidThemeId = DEFAULT_MERMAID_THEME) {
   mermaid.initialize({
     startOnLoad: false,
     theme,
@@ -35,10 +45,12 @@ export function renderMermaidDiagram(
     'engine',
     options.signal ?? new AbortController().signal,
     async ({resources, signal}) => {
+      const mermaid = await loadMermaid();
+      if (signal.aborted) throw new Error('Mermaid 渲染已取消');
       resources.register('mermaid-config', 'host', 0, () => {
-        initMermaid(DEFAULT_MERMAID_THEME);
+        initMermaid(mermaid, DEFAULT_MERMAID_THEME);
       });
-      initMermaid(resolvedTheme);
+      initMermaid(mermaid, resolvedTheme);
       // Inline computed SVG presentation before removing generated style rules.
       const host = document.createElement('div');
       host.style.cssText = 'position:fixed;left:-20000px;top:0;width:900px;visibility:hidden';

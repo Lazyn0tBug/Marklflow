@@ -291,7 +291,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             setWidthMenuOpen(false);
             settingsButtonRef.current?.focus();
           }}
-          className="m-auto w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-edge-strong bg-surface p-5 text-ink backdrop:bg-black/60"
+          className="mf-native-dialog m-auto w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-edge-strong bg-surface p-5 text-ink"
         >
           <h2 id="settings-title" className="text-base font-semibold mb-4">
             工作台设置

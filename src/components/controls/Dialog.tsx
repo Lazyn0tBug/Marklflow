@@ -105,7 +105,7 @@ export function DialogShell(props: DialogShellProps): React.ReactElement {
   return createPortal(
     <div
       id={props.overlayId}
-      className="fixed inset-0 z-50 overflow-hidden rounded-lg flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print animate-in fade-in duration-200"
+      className="fixed z-50 overflow-hidden mf-dialog-backdrop flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print animate-in fade-in duration-200"
     >
       <div
         ref={panelRef}

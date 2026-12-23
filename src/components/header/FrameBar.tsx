@@ -1,4 +1,4 @@
-import type {MouseEvent, ReactNode} from 'react';
+import {useEffect, type MouseEvent, type ReactNode} from 'react';
 import type {ChromeLayout} from '@/src/application/workbench/windowChrome';
 import {WindowControls} from './WindowControls';
 import {useWindowChromeActions} from './useWindowChrome';
@@ -80,10 +80,18 @@ export function FrameBrand() {
  * ⇒⇒ 父元素要 `relative` ⇒⇒ 三屏的外壳都是 ✓。
  */
 export function FrameEdge() {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--mf-frame-inset', '2px');
+    return () => {
+      root.style.setProperty('--mf-frame-inset', '0px');
+    };
+  }, []);
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-50 rounded-lg border-2 border-frame-edge no-print"
+      className="pointer-events-none absolute inset-0 z-50 rounded-[var(--mf-window-radius)] border-2 border-frame-edge no-print"
     />
   );
 }

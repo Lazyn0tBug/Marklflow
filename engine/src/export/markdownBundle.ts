@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import {parseFragment, type DefaultTreeAdapterTypes} from 'parse5';
 import {visit} from 'unist-util-visit';
 import {parseMarkdownSyntax} from '../parse/markdown';
@@ -91,6 +90,7 @@ export async function buildMarkdownBundle(
   input: DocumentRecord,
   assets: readonly DocumentAsset[] = input.assets ?? [],
 ): Promise<Blob> {
+  const {default: JSZip} = await import('jszip');
   const {assets: _existing, ...source} = input,
     zip = new JSZip();
   void _existing;

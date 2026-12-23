@@ -44,7 +44,7 @@ export function WorkbenchLayout(props: WorkbenchLayoutProps) {
   // `color-scheme` 让原生控件与消息模块的明暗跟着应用的开关走（设计 §5）。
   return (
     <div
-      className={`isolate h-screen w-screen flex flex-col overflow-hidden relative rounded-lg bg-canvas text-ink ${dark ? 'dark' : ''}`}
+      className={`isolate h-screen w-screen flex flex-col overflow-hidden relative rounded-[var(--mf-window-radius)] bg-canvas text-ink ${dark ? 'dark' : ''}`}
       inert={props.inert || undefined}
       style={{colorScheme: dark ? 'dark' : 'light'}}
     >
