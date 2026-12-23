@@ -1,5 +1,9 @@
-import type {ExportHtmlArtifact} from '@marklflow/engine/model';
-import {ImageAssemblyError, ImageEncodeError} from '@marklflow/engine/model';
+import type {ArchiveManifestEntry, ExportHtmlArtifact} from '@marklflow/engine/model';
+import {
+  ImageAssemblyError,
+  ImageEncodeError,
+  validateArchiveManifest,
+} from '@marklflow/engine/model';
 
 import {generateImages} from '@marklflow/engine';
 import {
@@ -36,13 +40,36 @@ async function encodeAvifNative(png: Uint8Array, quality: number): Promise<Uint8
   return Uint8Array.from(value as number[]);
 }
 
+/**
+ * 分页图清单（原生端主路径）：逐页捕获编码后产出中立 `ArchiveManifestEntry[]`，
+ * 交由原生 `write_native_zip_manifest` 流式写盘，运行时不加载 `jszip` ✓。
+ */
+export async function generateImagePageEntriesNative(
+  artifact: ExportHtmlArtifact,
+  options: {title: string; codec: ImageCodec; quality: number},
+): Promise<ArchiveManifestEntry[]> {
+  const captured = await generateImages(artifact, {title: options.title, scope: 'pages'});
+  if (captured.length === 0) throw new ImageAssemblyError('no-pages');
+  const entries: ArchiveManifestEntry[] = [];
+  for (const page of captured) {
+    const bytes =
+      options.codec === 'png' ? page.png : await encodeAvifNative(page.png, options.quality);
+    entries.push({
+      archivePath: imagePageName(options.title, page.page, options.codec),
+      source: {kind: 'bytes', data: bytes},
+    });
+  }
+  validateArchiveManifest(entries);
+  return entries;
+}
+
 /** 导出图片 ✓ ⇒⇒ 整篇一张 / 每页一张打包成 zip ✓ ⇒⇒ */
 export async function generateImageNative(
   artifact: ExportHtmlArtifact,
   options: {title: string; codec: ImageCodec; scope: ImageScope; quality: number},
 ): Promise<Blob> {
-  const captured = await generateImages(artifact, {title: options.title, scope: options.scope});
   if (options.scope === 'whole') {
+    const captured = await generateImages(artifact, {title: options.title, scope: 'whole'});
     const [first] = captured;
     if (!first) throw new ImageAssemblyError('no-pages');
     const bytes =
@@ -51,12 +78,15 @@ export async function generateImageNative(
       type: options.codec === 'png' ? 'image/png' : 'image/avif',
     });
   }
+  const entries = await generateImagePageEntriesNative(artifact, {
+    title: options.title,
+    codec: options.codec,
+    quality: options.quality,
+  });
   const {default: JSZip} = await import('jszip');
   const zip = new JSZip();
-  for (const page of captured) {
-    const bytes =
-      options.codec === 'png' ? page.png : await encodeAvifNative(page.png, options.quality);
-    zip.file(imagePageName(options.title, page.page, options.codec), bytes);
+  for (const entry of entries) {
+    if (entry.source.kind === 'bytes') zip.file(entry.archivePath, entry.source.data);
   }
   try {
     return await zip.generateAsync({type: 'blob'});

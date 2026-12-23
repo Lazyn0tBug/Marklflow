@@ -2,6 +2,7 @@ import {parseFragment, type DefaultTreeAdapterTypes} from 'parse5';
 import {visit} from 'unist-util-visit';
 import {parseMarkdownSyntax} from '../parse/markdown';
 import type {DocumentRecord, DocumentAsset} from '../model/document';
+import {validateArchiveManifest, type ArchiveManifestEntry} from '../model/archiveManifest';
 import {decodeImage, assertNoUnresolvedResources} from './documentAssets';
 import {ResourceSet, type AssetOrganizer} from './resourceSet';
 import {documentSchema} from '../model/documentSchema';
@@ -86,42 +87,111 @@ export function bundleMarkdown(markdown: string, assets: readonly DocumentAsset[
     result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
   return result;
 }
+/** 判断资产来源是否为绑定目录下的相对引用（排除 data:/http:/https:/根路径）。 */
+function isRelativeLocalAssetSource(source: string): boolean {
+  if (!source) return false;
+  if (source.startsWith('/') || source.startsWith('\\')) return false;
+  return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(source);
+}
+
+/**
+ * 唯一产出 `markdown-bundle` 归档条目清单（纯引擎逻辑，不加载 `jszip`）。
+ *
+ * 当桌面原生执行器提供 `authorizedDocumentKey` 且开启 `preferAuthorizedResources` 时，
+ * 来自绑定目录的非 SVG 光栅图片直接生成 `authorized-resource` 条目，字节在 Rust 层直读入包、不跨 IPC；
+ * 其余资产（内嵌、远程、已净化 SVG 或 Web 端）仍以 `bytes` 条目承载。
+ */
+export function prepareMarkdownBundleEntries(
+  input: DocumentRecord,
+  assets: readonly DocumentAsset[] = input.assets ?? [],
+  options?: {
+    authorizedDocumentKey?: string | undefined;
+    preferAuthorizedResources?: boolean | undefined;
+    embeddedAssetSources?: ReadonlySet<string> | undefined;
+  },
+): ArchiveManifestEntry[] {
+  const {assets: _existing, ...source} = input;
+  void _existing;
+  const entries: ArchiveManifestEntry[] = [
+    {
+      archivePath: 'document.md',
+      source: {kind: 'utf8', text: bundleMarkdown(source.markdown, assets)},
+    },
+  ];
+  const emittedPaths = new Set<string>(['document.md', 'manifest.json']);
+  const manifest = assets.map((asset) => {
+    const {data, ...record} = asset;
+    const archivePath = pathFor(asset);
+    if (!emittedPaths.has(archivePath)) {
+      emittedPaths.add(archivePath);
+      const useDirectDiskRead =
+        options?.preferAuthorizedResources === true &&
+        Boolean(options.authorizedDocumentKey) &&
+        asset.mime !== 'image/svg+xml' &&
+        isRelativeLocalAssetSource(asset.source) &&
+        !options.embeddedAssetSources?.has(asset.source);
+      entries.push({
+        archivePath,
+        source:
+          useDirectDiskRead && options?.authorizedDocumentKey
+            ? {
+                kind: 'authorized-resource',
+                documentKey: options.authorizedDocumentKey,
+                relativePath: asset.source,
+              }
+            : {kind: 'bytes', data: decodeImage(data).bytes},
+      });
+    }
+    return {...record, path: archivePath};
+  });
+  entries.push({
+    archivePath: 'manifest.json',
+    source: {
+      kind: 'utf8',
+      // **引擎身份入指纹** ✓（§3.1 第 2 件 ✓）：打包是引擎自家字节产物 ⇒⇒ 版本身份进 manifest ✓。
+      text: JSON.stringify(
+        {schemaVersion: 1, engineVersion: ENGINE_VERSION, document: source, assets: manifest},
+        null,
+        2,
+      ),
+    },
+  });
+  validateArchiveManifest(entries);
+  return entries;
+}
+
 export async function buildMarkdownBundle(
   input: DocumentRecord,
   assets: readonly DocumentAsset[] = input.assets ?? [],
 ): Promise<Blob> {
   const {default: JSZip} = await import('jszip');
-  const {assets: _existing, ...source} = input,
-    zip = new JSZip();
-  void _existing;
-  zip.file('document.md', bundleMarkdown(source.markdown, assets));
-  const manifest = assets.map((asset) => {
-    const {data, ...record} = asset;
-    zip.file(pathFor(asset), decodeImage(data).bytes);
-    return {...record, path: pathFor(asset)};
-  });
-  zip.file(
-    'manifest.json',
-    // **引擎身份入指纹** ✓（§3.1 第 2 件 ✓）：打包是引擎自家字节产物 ⇒⇒ 版本身份进 manifest ✓。
-    JSON.stringify(
-      {schemaVersion: 1, engineVersion: ENGINE_VERSION, document: source, assets: manifest},
-      null,
-      2,
-    ),
-  );
+  const entries = prepareMarkdownBundleEntries(input, assets);
+  const zip = new JSZip();
+  for (const entry of entries) {
+    if (entry.source.kind === 'utf8') {
+      zip.file(entry.archivePath, entry.source.text);
+    } else if (entry.source.kind === 'bytes') {
+      zip.file(entry.archivePath, entry.source.data);
+    } else {
+      throw new Error(`Web 归档器不支持直接读取授权资源：${entry.archivePath}`);
+    }
+  }
   const bytes = await zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
   if (bytes.byteLength > 50 * 1024 * 1024) throw new Error('Markdown资源包超过50MB限制');
   return new Blob([Uint8Array.from(bytes).buffer], {type: 'application/zip'});
 }
-/** Collect only source image references. Formula/diagram rendering never gates saving source. */
-export async function generateMarkdownBundle(
+
+/** 收集并校验源码图片引用，产出与双端无关的归档清单（不触发 `jszip` 动态导入）。 */
+export async function prepareMarkdownBundleManifest(
   input: DocumentRecord,
   options: {
     allowRemoteAssets: boolean;
     /** **组织上下文** ✓（M6c ✓）：接受操作传 `freeze()` 的冻结形态 ✓；缺省用无状态组织 ✓。 */
     assets?: AssetOrganizer;
+    /** 为 true 且资产组织器持有绑定文档句柄时，对相对路径光栅资源输出 `authorized-resource` 条目。 */
+    preferAuthorizedResources?: boolean;
   },
-): Promise<Blob> {
+): Promise<ArchiveManifestEntry[]> {
   const doc = documentSchema.parse(input),
     allowRemote = options.allowRemoteAssets,
     tree = parseMarkdownSyntax(doc.markdown),
@@ -150,11 +220,43 @@ export async function generateMarkdownBundle(
     }
   });
   // **打包只消费已组织的资源** ✓（§2 组织修订 ✓）：组织归上下文，判法仍在 collectAssets ✓。
-  const collected = await (options.assets ?? new ResourceSet(undefined)).organize(
+  const organizer = options.assets ?? new ResourceSet(undefined);
+  const collected = await organizer.organize(
     [...urls].map((url) => '<img src="' + escapeHtml(url) + '">').join(''),
     {remote: allowRemote, docAssets: doc.assets ?? []},
   );
   // **打包对未解析的资源明确失败** ✓ ⇒⇒ 不产出缺图包 ✓（§6 ✓、§2 组织修订 ✓）。
   assertNoUnresolvedResources(collected, 'Markdown打包');
-  return buildMarkdownBundle(doc, collected.assets);
+  const embeddedAssetSources = new Set((doc.assets ?? []).map((asset) => asset.source));
+  return prepareMarkdownBundleEntries(doc, collected.assets, {
+    authorizedDocumentKey: organizer.authorizedDocumentKey,
+    preferAuthorizedResources: options.preferAuthorizedResources,
+    embeddedAssetSources,
+  });
+}
+
+/** Collect only source image references. Formula/diagram rendering never gates saving source. */
+export async function generateMarkdownBundle(
+  input: DocumentRecord,
+  options: {
+    allowRemoteAssets: boolean;
+    /** **组织上下文** ✓（M6c ✓）：接受操作传 `freeze()` 的冻结形态 ✓；缺省用无状态组织 ✓。 */
+    assets?: AssetOrganizer;
+  },
+): Promise<Blob> {
+  const entries = await prepareMarkdownBundleManifest(input, options);
+  const {default: JSZip} = await import('jszip');
+  const zip = new JSZip();
+  for (const entry of entries) {
+    if (entry.source.kind === 'utf8') {
+      zip.file(entry.archivePath, entry.source.text);
+    } else if (entry.source.kind === 'bytes') {
+      zip.file(entry.archivePath, entry.source.data);
+    } else {
+      throw new Error(`Web 归档器不支持直接读取授权资源：${entry.archivePath}`);
+    }
+  }
+  const bytes = await zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
+  if (bytes.byteLength > 50 * 1024 * 1024) throw new Error('Markdown资源包超过50MB限制');
+  return new Blob([Uint8Array.from(bytes).buffer], {type: 'application/zip'});
 }

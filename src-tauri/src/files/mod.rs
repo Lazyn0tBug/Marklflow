@@ -11,6 +11,7 @@ mod resource;
 // **命令模块对 crate 根可见** ✓ ⇒ ⇒ `generate_handler!` 要在**命令自己那一层**
 // **找到宏生成的隐藏符号** ✓ ⇒ ⇒ 那条路径不能藏在门面后面 ✓ ⇒⇒
 // ⇒ ⇒ **这两个模块是 crate 可见的** ✓ ⇒ ⇒ access 与 io 不需要 ✓ ⇒ ⇒ 它们仍是私有的 ✓。
+pub(crate) mod archive;
 pub(crate) mod ipc;
 pub(crate) mod pdf;
 

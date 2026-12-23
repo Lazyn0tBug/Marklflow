@@ -26,6 +26,7 @@ export * from './src/model/paperThemes';
 export * from './src/model/paneSplit';
 export * from './src/model/qualityDraft';
 export * from './src/model/recoveryEncoding';
+export * from './src/model/archiveManifest';
 export * from './src/model/sourceInsert';
 export * from './src/model/sourceLayout';
 export * from './src/model/themeSchema';

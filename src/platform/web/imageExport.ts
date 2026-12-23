@@ -1,5 +1,10 @@
-import type {ExportHtmlArtifact} from '@marklflow/engine/model';
-import {AvifUnsupportedError, ImageAssemblyError, ImageEncodeError} from '@marklflow/engine/model';
+import type {ArchiveManifestEntry, ExportHtmlArtifact} from '@marklflow/engine/model';
+import {
+  AvifUnsupportedError,
+  ImageAssemblyError,
+  ImageEncodeError,
+  validateArchiveManifest,
+} from '@marklflow/engine/model';
 
 import {generateImages} from '@marklflow/engine';
 import {
@@ -7,6 +12,7 @@ import {
   type ImageCodec,
   type ImageScope,
 } from '../../application/exports/exportFile';
+import {packArchiveEntriesWeb} from './archiveWriter';
 
 /**
  * **模型：Web 根的图片导出** ✓ ⇒⇒
@@ -81,6 +87,26 @@ async function encodePage(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+/** 分页图清单（Web 端主路径）：逐页捕获编码后产出中立 `ArchiveManifestEntry[]` ✓。 */
+export async function generateImagePageEntriesWeb(
+  artifact: ExportHtmlArtifact,
+  options: {title: string; codec: ImageCodec; quality: number},
+): Promise<ArchiveManifestEntry[]> {
+  void options.quality; // Web 根的编码质量由浏览器决定 ⇒⇒ 质量参数只作用于原生根 ✓
+  const captured = await generateImages(artifact, {title: options.title, scope: 'pages'});
+  if (captured.length === 0) throw new ImageAssemblyError('no-pages');
+  const entries: ArchiveManifestEntry[] = [];
+  for (const page of captured) {
+    const bytes = await encodePage(page.canvas, page.png, options.codec);
+    entries.push({
+      archivePath: imagePageName(options.title, page.page, options.codec),
+      source: {kind: 'bytes', data: bytes},
+    });
+  }
+  validateArchiveManifest(entries);
+  return entries;
+}
+
 /**
  * **导出图片** ✓ ⇒⇒ 整篇一张 / 每页一张打包成 zip ✓ ⇒⇒⇒④
  *
@@ -92,8 +118,8 @@ export async function generateImageWeb(
   options: {title: string; codec: ImageCodec; scope: ImageScope; quality: number},
 ): Promise<Blob> {
   void options.quality; // Web 根的编码质量由浏览器决定 ⇒⇒ 质量参数只作用于原生根 ✓
-  const captured = await generateImages(artifact, {title: options.title, scope: options.scope});
   if (options.scope === 'whole') {
+    const captured = await generateImages(artifact, {title: options.title, scope: 'whole'});
     const [first] = captured;
     if (!first) throw new ImageAssemblyError('no-pages');
     const bytes = await encodePage(first.canvas, first.png, options.codec);
@@ -101,16 +127,13 @@ export async function generateImageWeb(
       type: options.codec === 'png' ? 'image/png' : 'image/avif',
     });
   }
-  const {default: JSZip} = await import('jszip');
-  const zip = new JSZip();
-  for (const page of captured) {
-    const bytes = await encodePage(page.canvas, page.png, options.codec);
-    zip.file(imagePageName(options.title, page.page, options.codec), bytes);
-  }
-  try {
-    return await zip.generateAsync({type: 'blob'});
-  } catch {
-    // **打包没成** ⇒⇒ 那是组装层的事 ⇒⇒⇒④
-    throw new ImageAssemblyError('pack-failed');
-  }
+  const entries = await generateImagePageEntriesWeb(artifact, {
+    title: options.title,
+    codec: options.codec,
+    quality: options.quality,
+  });
+  return await packArchiveEntriesWeb(entries, {
+    compression: 'STORE',
+    imageAssemblyErrorOnFailure: true,
+  });
 }

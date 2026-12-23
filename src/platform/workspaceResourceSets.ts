@@ -41,7 +41,7 @@ export class WorkspaceResourceSets {
         : grantKey && grants
           ? (source, remainingBytes) => grants.readResource(documentId, source, remainingBytes)
           : undefined;
-      set = new ResourceSet(reader);
+      set = new ResourceSet(reader, file?.handle);
       this.byBinding.set(binding, set);
     }
     return set;

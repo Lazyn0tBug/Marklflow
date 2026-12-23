@@ -8,8 +8,13 @@ import {
   type TargetStatus,
 } from '../../application/workspace/targetStatus';
 import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '../../application/limits';
-import {bytesFromBase64, dataUriFromBase64} from '@marklflow/engine/model';
-import type {LocalResourceProduct, PaperSize} from '@marklflow/engine/model';
+import {
+  base64Bytes,
+  bytesFromBase64,
+  dataUriFromBase64,
+  validateArchiveManifest,
+} from '@marklflow/engine/model';
+import type {ArchiveManifestEntry, LocalResourceProduct, PaperSize} from '@marklflow/engine/model';
 
 /**
  * **选择载荷的形状** ✓ ⇒⇒ 原生给页面的那份 ✓ ⇒⇒ 字段两边要一致 ✓ ⇒⇒⇒④
@@ -265,6 +270,50 @@ export async function writeNativeBytes(handle: string, bytes: Uint8Array): Promi
   if (bytes.byteLength > NATIVE_WRITE_BYTE_LIMIT)
     throw new Error(`写入超过 ${formatBytes(NATIVE_WRITE_BYTE_LIMIT)} 原生写入限制`);
   await invoke('write_native_bytes', {key: handle, bytes: Array.from(bytes)});
+}
+
+/**
+ * **原生流式 ZIP 清单写入** ✓（《原生执行器端口与双端演进契约》§3 ✓）。
+ *
+ * **模型**：先用引擎同一份规则预校验归档清单，再把 `bytes` 条目经单一 `base64Bytes` 编码、
+ * `authorized-resource` 条目仅传句柄与相对引用交由 Rust 直读入包并原子落盘，前端不加载 `jszip` ✓。
+ */
+export async function writeNativeZipManifest(
+  targetKey: string,
+  entries: readonly ArchiveManifestEntry[],
+): Promise<number> {
+  validateArchiveManifest(entries);
+  let inlineBytes = 0;
+  const payload = entries.map((entry) => {
+    if (entry.source.kind === 'utf8') {
+      inlineBytes += entry.source.text.length;
+      return {
+        archivePath: entry.archivePath,
+        source: {kind: 'utf8' as const, text: entry.source.text},
+      };
+    }
+    if (entry.source.kind === 'bytes') {
+      inlineBytes += entry.source.data.byteLength;
+      return {
+        archivePath: entry.archivePath,
+        source: {kind: 'bytes' as const, dataBase64: base64Bytes(entry.source.data)},
+      };
+    }
+    return {
+      archivePath: entry.archivePath,
+      source: {
+        kind: 'authorized-resource' as const,
+        documentKey: entry.source.documentKey,
+        relativePath: entry.source.relativePath,
+      },
+    };
+  });
+  if (inlineBytes > NATIVE_WRITE_BYTE_LIMIT) {
+    throw new Error(`导出文件超过 ${formatBytes(NATIVE_WRITE_BYTE_LIMIT)} 原生写入限制`);
+  }
+  return invoke('write_native_zip_manifest', {targetKey, entries: payload}, (value) =>
+    z.number().int().nonnegative().safe().parse(value),
+  );
 }
 export async function selectNativeSave(name: string): Promise<NativeSaveTarget | undefined> {
   const file = await invoke('select_native_save', {name}, (value) =>

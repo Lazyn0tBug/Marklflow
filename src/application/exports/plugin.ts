@@ -1,4 +1,9 @@
-import type {DocumentRecord, ExportHtmlArtifact, OutputIssue} from '@marklflow/engine/model';
+import type {
+  ArchiveManifestEntry,
+  DocumentRecord,
+  ExportHtmlArtifact,
+  OutputIssue,
+} from '@marklflow/engine/model';
 import type {AssetOrganizer, ResourceSet} from '@marklflow/engine';
 
 import type {MessageCategory} from '../messageCategories';
@@ -120,6 +125,12 @@ export interface ExportKernelHost {
     },
   ): Promise<ExportHtmlArtifact>;
   selectSave(file: ExportFile): Promise<ByteSaveTarget | undefined>;
+  /** 可选流式归档交付通路：按中立 `ArchiveManifestEntry[]` 清单直接打包并落盘（原生端零 `jszip`）✓。 */
+  deliverArchive?(
+    entries: readonly ArchiveManifestEntry[],
+    file: ExportFile,
+    format: ExportFormat,
+  ): Promise<SaveReceipt | 'cancelled'>;
   countPages?(artifact: ExportHtmlArtifact): Promise<number>;
   inspectDocx?(artifact: ExportHtmlArtifact): readonly OutputIssue[];
 }
@@ -138,6 +149,8 @@ export interface ExportPluginContext {
   readonly review?: ExportReview;
   /** 统一字节落盘通路 ✓：先产字节再选址写盘，归类四态回执 ✓。 */
   deliverBytes(blob: Blob): Promise<ExportResult>;
+  /** 统一归档清单落盘通路 ✓：按中立条目清单交付 ZIP（桌面走原生流式写入，Web 走懒加载 `jszip`）✓。 */
+  deliverArchive?(entries: readonly ArchiveManifestEntry[]): Promise<ExportResult>;
   /** 按内核统一口径构造带来源标识的 `ExportResult` ✓。 */
   result(
     status: ExportOutcomeStatus,

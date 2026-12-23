@@ -27,6 +27,8 @@ export interface PreparedResources {
  * **两种实现**：会话集合本身（预告与预览共享缓存和刷新 ✓）与 `freeze()` 的冻结形态（接受操作后 ✓）。
  */
 export interface AssetOrganizer {
+  /** 可选桌面绑定文档授权句柄：供桌面原生归档执行器直接读盘装包（Web 端恒为 undefined）。 */
+  readonly authorizedDocumentKey?: string | undefined;
   organize(
     html: string,
     options?: {remote?: boolean; docAssets?: DocumentAsset[]},
@@ -68,7 +70,10 @@ export class ResourceSet implements AssetOrganizer {
   /** **最近一次准备的结论** ✓：失败项计数是**派生量** ✓ ⇒⇒ 界面直接读它 ✓（§9 ✓），不另存副本 ✓。 */
   latest: PreparedResources | undefined;
 
-  constructor(private readonly local: LocalResourceReader | undefined) {}
+  constructor(
+    private readonly local: LocalResourceReader | undefined,
+    readonly authorizedDocumentKey?: string | undefined,
+  ) {}
 
   /**
    * **唯一的读取入口** ✓：文档自带资产与缓存合并后交给判法 ✓ ⇒⇒ 命中即复用、不重读 ✓。
@@ -129,8 +134,10 @@ export class ResourceSet implements AssetOrganizer {
     const cached = this.cached,
       inFlight = this.inFlight,
       local = this.local,
+      authorizedDocumentKey = this.authorizedDocumentKey,
       verifyBoundary = (docAssets: DocumentAsset[]) => this.verifyBoundary(docAssets);
     return {
+      ...(authorizedDocumentKey ? {authorizedDocumentKey} : {}),
       async organize(html, options = {}) {
         // **锚定的那次在途准备** ✓：等它、共用它的读取 ✓；意外失败就退回拷贝的缓存 ✓。
         const settled = await inFlight?.then(

@@ -1,4 +1,5 @@
 import type {
+  ArchiveManifestEntry,
   ExportHtmlArtifact,
   ImageAssemblyFailure,
   ImageCaptureFailure,
@@ -41,6 +42,15 @@ export interface ImagePluginPorts {
       quality: number;
     },
   ): Promise<Blob>;
+  /** 可选分页图归档清单端口：与 `context.deliverArchive` 联用时实现原生零 `jszip` 流式装包 ✓。 */
+  generateImagePageEntries?(
+    artifact: ExportHtmlArtifact,
+    options: {
+      title: string;
+      codec: ImageCodec;
+      quality: number;
+    },
+  ): Promise<readonly ArchiveManifestEntry[]>;
   /** **这份文档有几页** ✓ ⇒⇒ 分页是**平台能力**（要 DOM ✓）⇒⇒ 经预检钩子供界面提前禁用超限整篇图 ✓。 */
   countPages?(artifact: ExportHtmlArtifact): Promise<number>;
 }
@@ -130,18 +140,26 @@ export function createImageExportPlugin(ports: ImagePluginPorts): ExportFormatPl
       // ⇒⇒ 页数超限 ⇒⇒ 告诉用户改用分页图 ✓ ⇒⇒ AVIF 编不出来 ⇒⇒
       // ⇒⇒ 告诉用户改选 PNG ✓ ⇒⇒ **都不自动退回** ✓ ⇒⇒
       try {
+        // **编码与范围由产物自己说** ✓ ⇒⇒ 那张卡上的单选才不会被丢掉 ✓ ⇒⇒
+        const codec: ImageCodec =
+          context.format === 'image-avif' || context.format === 'image-pages-avif' ? 'avif' : 'png';
+        const scope: ImageScope =
+          context.format === 'image-pages-png' || context.format === 'image-pages-avif'
+            ? 'pages'
+            : 'whole';
+        if (scope === 'pages' && ports.generateImagePageEntries && context.deliverArchive) {
+          const entries = await ports.generateImagePageEntries(artifact, {
+            title: context.file.baseName,
+            codec,
+            quality: context.document.options.imageQuality,
+          });
+          return await context.deliverArchive(entries);
+        }
         return await context.deliverBytes(
           await ports.generateImage(artifact, {
             title: context.file.baseName,
-            // **编码与范围由产物自己说** ✓ ⇒⇒ 那张卡上的单选才不会被丢掉 ✓ ⇒⇒
-            codec:
-              context.format === 'image-avif' || context.format === 'image-pages-avif'
-                ? 'avif'
-                : 'png',
-            scope:
-              context.format === 'image-pages-png' || context.format === 'image-pages-avif'
-                ? 'pages'
-                : 'whole',
+            codec,
+            scope,
             quality: context.document.options.imageQuality,
           }),
         );

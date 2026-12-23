@@ -115,6 +115,8 @@ export {
   generateMarkdownBundle,
   bundleMarkdown,
   buildMarkdownBundle,
+  prepareMarkdownBundleEntries,
+  prepareMarkdownBundleManifest,
 } from './src/export/markdownBundle';
 export {encodeEditableSource} from './src/export/sourceAttachment';
 export {editableHtmlSource} from './src/export/editableSource';

@@ -1,4 +1,9 @@
-import type {DocumentRecord, ExportHtmlArtifact, OutputIssue} from '@marklflow/engine/model';
+import type {
+  ArchiveManifestEntry,
+  DocumentRecord,
+  ExportHtmlArtifact,
+  OutputIssue,
+} from '@marklflow/engine/model';
 import {documentSchema} from '@marklflow/engine/model';
 import type {ResourceSet} from '@marklflow/engine';
 
@@ -16,6 +21,7 @@ import {
   type ExportRegistry,
   type ExportResult,
   type ExportReview,
+  type SaveReceipt,
 } from './plugin';
 import {createBuiltInExportRegistry, type BuiltInExportPluginPorts} from './plugins/builtInPlugins';
 
@@ -224,16 +230,8 @@ export class ExportService {
         ...(issues ? {issues} : {}),
         ...(category ? {category} : {}),
       });
-      /**
-       * The bytes are produced before a destination is chosen, so the picker and the write happen in one
-       * gesture, and a refused or unsupported output never asks the user for a location.
-       */
-      const deliverBytes = async (blob: Blob): Promise<ExportResult> => {
-        const target = await this.host.selectSave(file);
-        if (!target) return result('cancelled', '已取消保存');
-        const receipt = await target.save(blob);
-        // The receipt states where the bytes are, never that a call merely resolved.
-        return result(
+      const receiptToResult = (receipt: SaveReceipt): ExportResult =>
+        result(
           'completed',
           receipt === 'saved'
             ? '已保存文件'
@@ -243,7 +241,25 @@ export class ExportService {
                 ? '未能唤起保存位置选择框，已改为浏览器下载'
                 : '已生成并发起下载',
         );
+      /**
+       * The bytes are produced before a destination is chosen, so the picker and the write happen in one
+       * gesture, and a refused or unsupported output never asks the user for a location.
+       */
+      const deliverBytes = async (blob: Blob): Promise<ExportResult> => {
+        const target = await this.host.selectSave(file);
+        if (!target) return result('cancelled', '已取消保存');
+        const receipt = await target.save(blob);
+        // The receipt states where the bytes are, never that a call merely resolved.
+        return receiptToResult(receipt);
       };
+      const hostDeliverArchive = this.host.deliverArchive;
+      const deliverArchive = hostDeliverArchive
+        ? async (entries: readonly ArchiveManifestEntry[]): Promise<ExportResult> => {
+            const receipt = await hostDeliverArchive(entries, file, format);
+            if (receipt === 'cancelled') return result('cancelled', '已取消保存');
+            return receiptToResult(receipt);
+          }
+        : undefined;
 
       const resolvedMathMode = plugin.resolveMathMode?.(mathMode, format) ?? mathMode;
       const artifact =
@@ -266,6 +282,7 @@ export class ExportService {
         ...(artifact ? {artifact} : {}),
         ...(review ? {review} : {}),
         deliverBytes,
+        ...(deliverArchive ? {deliverArchive} : {}),
         result,
       };
       return await plugin.execute(context);

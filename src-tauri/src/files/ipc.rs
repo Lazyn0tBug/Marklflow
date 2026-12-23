@@ -125,7 +125,9 @@ fn limit_for(command: WebCommand) -> Option<u64> {
     match command {
         WebCommand::ReadNativeText => Some(READ_LIMIT),
         WebCommand::ReadNativeResource => Some(RESOURCE_READ_LIMIT),
-        WebCommand::WriteNativeBytes | WebCommand::WriteNativeSync => Some(WRITE_LIMIT as u64),
+        WebCommand::WriteNativeBytes
+        | WebCommand::WriteNativeSync
+        | WebCommand::WriteNativeZipManifest => Some(WRITE_LIMIT as u64),
         _ => None,
     }
 }

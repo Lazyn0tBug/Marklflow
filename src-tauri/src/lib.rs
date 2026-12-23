@@ -47,6 +47,7 @@ mod pdf_print;
 #[cfg(feature = "pdf-probe")]
 mod probe;
 mod source_guard;
+mod zip_writer;
 use serde::Serialize;
 use tauri::{Emitter, Manager};
 
@@ -152,6 +153,7 @@ pub fn run() {
             files::ipc::is_native_same_directory,
             files::ipc::is_native_target_present,
             files::ipc::release_native_file,
+            files::archive::write_native_zip_manifest,
             chrome::sync_window_theme
         ]);
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。

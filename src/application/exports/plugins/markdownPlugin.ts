@@ -1,4 +1,4 @@
-import type {DocumentRecord} from '@marklflow/engine/model';
+import type {ArchiveManifestEntry, DocumentRecord} from '@marklflow/engine/model';
 import type {AssetOrganizer} from '@marklflow/engine';
 
 import type {ExportFormatPlugin} from '../plugin';
@@ -17,6 +17,11 @@ export interface MarkdownPluginPorts {
     doc: DocumentRecord,
     options: {allowRemoteAssets: boolean; assets: AssetOrganizer},
   ): Promise<Blob>;
+  /** 可选中立归档清单生成端口：与 `context.deliverArchive` 联用时实现原生零 `jszip` 流式装包 ✓。 */
+  prepareMarkdownBundleManifest?(
+    doc: DocumentRecord,
+    options: {allowRemoteAssets: boolean; assets: AssetOrganizer},
+  ): Promise<readonly ArchiveManifestEntry[]>;
 }
 
 export function createMarkdownExportPlugin(ports: MarkdownPluginPorts): ExportFormatPlugin {
@@ -31,6 +36,13 @@ export function createMarkdownExportPlugin(ports: MarkdownPluginPorts): ExportFo
         return await context.deliverBytes(
           new Blob([context.document.markdown], {type: 'text/markdown;charset=utf-8'}),
         );
+      }
+      if (ports.prepareMarkdownBundleManifest && context.deliverArchive) {
+        const entries = await ports.prepareMarkdownBundleManifest(context.document, {
+          allowRemoteAssets: context.allowRemoteAssets,
+          assets: context.frozenAssets,
+        });
+        return await context.deliverArchive(entries);
       }
       return await context.deliverBytes(
         await ports.generateMarkdownBundle(context.document, {

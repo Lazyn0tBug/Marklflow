@@ -4,17 +4,19 @@ import {it, expect, vi, beforeEach} from 'vitest';
 const mocks = vi.hoisted(() => ({
   selectNativeSave: vi.fn(),
   printNativePdf: vi.fn(),
+  writeNativeZipManifest: vi.fn(),
   readRuntimePrefs: vi.fn(),
 }));
 vi.mock('@/src/platform/tauri/files', () => ({
   selectNativeSave: mocks.selectNativeSave,
   printNativePdf: mocks.printNativePdf,
+  writeNativeZipManifest: mocks.writeNativeZipManifest,
 }));
 vi.mock('@/src/platform/tauri/runtime', () => ({
   readRuntimePrefs: mocks.readRuntimePrefs,
 }));
 
-import {deliverPdfNative} from '@/src/platform/tauri/exportService';
+import {deliverArchiveNative, deliverPdfNative} from '@/src/platform/tauri/exportService';
 import {resolveExportRoot} from '@/src/platform/exportRoot';
 
 const target = (key: string, release: () => Promise<void>) => ({
@@ -25,10 +27,17 @@ const target = (key: string, release: () => Promise<void>) => ({
   release,
 });
 const file = {name: 'a.pdf', baseName: 'a', extension: '.pdf', mime: 'application/pdf'};
+const zipFile = {
+  name: 'bundle.zip',
+  baseName: 'bundle',
+  extension: '.zip',
+  mime: 'application/zip',
+};
 
 beforeEach(() => {
   mocks.selectNativeSave.mockReset();
   mocks.printNativePdf.mockReset();
+  mocks.writeNativeZipManifest.mockReset();
   mocks.readRuntimePrefs.mockReset();
 });
 
@@ -74,6 +83,26 @@ it('INV-PAPER-2 hands the chosen paper to the native print', async () => {
   mocks.printNativePdf.mockClear();
   expect(await deliverPdfNative('<html>x</html>', file)).toBe('saved');
   expect(mocks.printNativePdf).toHaveBeenCalledExactlyOnceWith('k4', '<html>x</html>', 'A4');
+});
+
+it('deliverArchiveNative cancels cleanly, writes via native manifest, and always releases the grant', async () => {
+  const entries = [{archivePath: 'document.md', source: {kind: 'utf8' as const, text: '# Hi'}}];
+  mocks.selectNativeSave.mockResolvedValueOnce(undefined);
+  expect(await deliverArchiveNative(entries, zipFile)).toBe('cancelled');
+  expect(mocks.writeNativeZipManifest).not.toHaveBeenCalled();
+
+  const releaseOk = vi.fn(async () => {});
+  mocks.selectNativeSave.mockResolvedValueOnce(target('k-zip-1', releaseOk));
+  mocks.writeNativeZipManifest.mockResolvedValueOnce(128);
+  expect(await deliverArchiveNative(entries, zipFile)).toBe('saved');
+  expect(mocks.writeNativeZipManifest).toHaveBeenCalledExactlyOnceWith('k-zip-1', entries);
+  expect(releaseOk).toHaveBeenCalledOnce();
+
+  const releaseErr = vi.fn(async () => {});
+  mocks.selectNativeSave.mockResolvedValueOnce(target('k-zip-2', releaseErr));
+  mocks.writeNativeZipManifest.mockRejectedValueOnce(new Error('disk full'));
+  await expect(deliverArchiveNative(entries, zipFile)).rejects.toThrow('disk full');
+  expect(releaseErr).toHaveBeenCalledOnce();
 });
 
 it('the root comes from the configuration and never falls back to the web root', async () => {
