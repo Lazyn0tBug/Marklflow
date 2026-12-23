@@ -1,12 +1,7 @@
 import {diagnosticArtifact} from './export-fixtures';
 import {expect, it} from 'vitest';
-import {
-  printCss,
-  withDeadline,
-  inspectDocx,
-  exportDocumentToDocx,
-  createNewDocument,
-} from '@marklflow/engine';
+import {printCss, withDeadline, createNewDocument} from '@marklflow/engine';
+import {inspectDocx, exportDocumentToDocx} from '@marklflow/engine/docx';
 
 it('uses validated paper margins without clipping content', () => {
   const doc = createNewDocument('纸张');

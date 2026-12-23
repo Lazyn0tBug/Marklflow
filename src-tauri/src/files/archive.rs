@@ -132,7 +132,9 @@ pub(super) fn write_manifest_to_target(
         writer.finish().map_err(map_zip_error)?
     };
 
-    temp.as_file().sync_all().map_err(|error| io_error(&error))?;
+    temp.as_file()
+        .sync_all()
+        .map_err(|error| io_error(&error))?;
     temp.persist(&target_path)
         .map_err(|error| io_error(&error.error))?;
     crate::platform::fs_permissions::sync_dir(parent);
@@ -233,7 +235,9 @@ mod tests {
         assert_eq!(total, u64::try_from(written.len()).unwrap());
         assert_eq!(&written[0..4], b"PK\x03\x04");
         let expected_png = b"\x89PNG\r\n\x1a\ncover";
-        assert!(written.windows(expected_png.len()).any(|w| w == expected_png));
+        assert!(written
+            .windows(expected_png.len())
+            .any(|w| w == expected_png));
         // 确认目录内没有遗留临时文件。
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 3);
     }

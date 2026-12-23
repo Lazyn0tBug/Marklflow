@@ -1,14 +1,14 @@
 import {
   countPages as countPagesFromCapture,
   encodeEditableSource,
-  exportDocumentToDocx,
   generateExportHtml,
   generateMarkdownBundle,
   generatePdfHtml,
-  inspectDocx,
   prepareExportContent,
   prepareMarkdownBundleManifest,
 } from '@marklflow/engine';
+// **docx 只住在子路径** ✓：barrel 是启动静态面，带着 docx 就把 vendor-docx 拖进首屏 ✓（engine/docx.ts ✓）。
+import {exportDocumentToDocx, inspectDocx} from '@marklflow/engine/docx';
 
 import {
   ExportService,

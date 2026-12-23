@@ -10,8 +10,8 @@ import {
   docxFormulaSource,
   exportDocumentToDocx,
   inspectDocx,
-  DOCX_FORMULA_IMAGE_MESSAGE,
-} from '@marklflow/engine';
+} from '@marklflow/engine/docx';
+import {DOCX_FORMULA_IMAGE_MESSAGE} from '@marklflow/engine';
 
 import {diagnosticArtifact, nativeFormulaArtifact} from './export-fixtures';
 import corpus from '../fixtures/mathml-corpus.json' with {type: 'json'};

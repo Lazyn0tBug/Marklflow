@@ -129,7 +129,10 @@ mod tests {
             (WebCommand::PrintNativePdf, "print_native_pdf"),
             (WebCommand::ReadNativeResource, "read_native_resource"),
             (WebCommand::SyncWindowTheme, "sync_window_theme"),
-            (WebCommand::WriteNativeZipManifest, "write_native_zip_manifest"),
+            (
+                WebCommand::WriteNativeZipManifest,
+                "write_native_zip_manifest",
+            ),
         ];
         for (command, name) in cases {
             assert_eq!(command_name(command), name, "日志名与页面发的名字不一致");

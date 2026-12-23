@@ -3,7 +3,6 @@ import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
 installWebEnginePorts();
 import JSZip from 'jszip';
 import {
-  exportDocumentToDocx,
   generateExportHtml,
   generatePdfHtml,
   prepareExportContent,
@@ -11,6 +10,7 @@ import {
   apiObject,
   apiPromise,
 } from '@marklflow/engine';
+import {exportDocumentToDocx} from '@marklflow/engine/docx';
 import {exportHtmlSchema} from '@marklflow/engine/model';
 
 import {sharedDom} from '@/src/platform/web/sharedDom';

@@ -4,7 +4,8 @@ vi.mock('../../engine/src/export/documentPrint', async (original) => ({
   ...(await original<typeof import('@marklflow/engine')>()),
   waitForLayout: vi.fn(async () => {}),
 }));
-import {exportDocumentToDocx, waitForLayout} from '@marklflow/engine';
+import {waitForLayout} from '@marklflow/engine';
+import {exportDocumentToDocx} from '@marklflow/engine/docx';
 
 import {sharedDom} from '@/src/platform/web/sharedDom';
 import {htmlArtifact} from './export-fixtures';

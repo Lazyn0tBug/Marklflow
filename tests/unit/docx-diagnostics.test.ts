@@ -1,11 +1,10 @@
 import {
   prepareExportContent,
   groupDocxIssues,
-  inspectDocx,
   DOCX_FORMULA_IMAGE_MESSAGE,
-  exportDocumentToDocx,
   createNewDocument,
 } from '@marklflow/engine';
+import {inspectDocx, exportDocumentToDocx} from '@marklflow/engine/docx';
 
 import {diagnosticArtifact} from './export-fixtures';
 import {it, expect} from 'vitest';

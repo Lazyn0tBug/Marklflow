@@ -1,6 +1,6 @@
 import {it, expect} from 'vitest';
 import JSZip from 'jszip';
-import {exportDocumentToDocx} from '@marklflow/engine';
+import {exportDocumentToDocx} from '@marklflow/engine/docx';
 
 import {htmlArtifact} from './export-fixtures';
 

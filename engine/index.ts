@@ -122,8 +122,6 @@ export {encodeEditableSource} from './src/export/sourceAttachment';
 export {editableHtmlSource} from './src/export/editableSource';
 export {generatePdfHtml} from './src/export/pdfExporter';
 export {generateExportHtml} from './src/export/htmlExporter';
-export {exportDocumentToDocx} from './src/export/docxExporter';
-export {planDocxFormula, docxFormulaSource} from './src/export/mathmlToOoml';
 export {generateImages, countPages, IMAGE_WHOLE_PAGE_LIMIT} from './src/export/imageCapture';
 export {
   withDeadline,
@@ -140,13 +138,12 @@ export {
   encodeSourcePayload,
 } from './src/storage/storage';
 
-// ---- 产物检查（诊断的引擎侧形状） ----
+// ---- 产物检查（诊断的引擎侧形状 ✓；不携带 docx ✓ ⇒⇒ 携带 docx 的三件走 `./docx` 子路径 ✓） ----
 export {
-  inspectDocx,
   groupDocxIssues,
   DOCX_FORMULA_IMAGE_MESSAGE,
   type OutputIssue,
-} from './src/export/outputCapabilities';
+} from './src/model/exportDiagnostics';
 
 // ---- 格式注册表（§3.1 第 6 件 ✓）：引擎声明"能产什么、各要什么"（后缀/mime/捕获/数学约束 ✓）----
 export {
