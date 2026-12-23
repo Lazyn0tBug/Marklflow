@@ -1,12 +1,14 @@
 import {documentSchema} from '../model/documentSchema';
 import type {DocumentRecord} from '../model/document';
-import {renderDocument, throwIfAborted} from './documentRenderer';
+import {renderDocument, throwIfAborted, type RenderDiagnostic} from './documentRenderer';
 import {ResourceSet} from '../export/resourceSet';
 import {DOCUMENT_CSS, documentStyle} from './documentPresentation';
-import {paginatePreparedContent, type PaginatedDocument} from './htmlPaginator';
+import {paginatePreparedContent} from './htmlPaginator';
 import type {LayoutReadiness} from '../export/documentPrint';
 import type {DomScheduling} from './domScheduling';
-export type {PaginatedDocument} from './htmlPaginator';
+import type {PaginatedDocument as PaginatedContent} from './htmlPaginator';
+/** 分页产物 ✓：附渲染诊断 ✓（**横幅不进 html** ✓ ⇒⇒ 应用面消费 ✓）⇒⇒④。 */
+export type PaginatedDocument = PaginatedContent & {diagnostics?: RenderDiagnostic[]};
 /** Preview alone owns source parsing; export layout enters htmlPaginator directly. */
 export async function paginateDocument(
   input: DocumentRecord,
@@ -35,7 +37,7 @@ export async function paginateDocument(
   // **预览分页的图片就绪口径 = 降级** ✓：资产管线对未解析引用故意保留原 src（§2/§6：单条失败不整档失败 ✓）
   // ⇒⇒ 分页预览与流式同尺（裂图照排 ✓），不因一条坏引用整场判负 ✓；导出直入 htmlPaginator，仍按 `required` 门禁 ✓。
   const readiness: LayoutReadiness = {images: 'degraded'};
-  return paginatePreparedContent(
+  const paginated = await paginatePreparedContent(
     {
       html,
       presentation: {
@@ -48,4 +50,6 @@ export async function paginateDocument(
     priority ? {priority} : {},
     readiness,
   );
+  // **分页与流式同一口径** ✓：诊断随数据出 ✓（横幅不进 html ✓ ⇒⇒ 状态台/消息区消费 ✓）⇒⇒④。
+  return {...paginated, diagnostics: rendered.diagnostics};
 }

@@ -18,11 +18,13 @@ export {
 export {
   documentStatusItems,
   draftStatusItem,
+  diagnosticsStatusItem,
   environmentStatusItems,
   formatResourceDetail,
   paginationStatusItem,
   resourcesStatusItem,
   syncStatusItem,
+  type DiagnosticsStatusInput,
   type PaginationStatusInput,
   type StatusBarResources,
 } from './contributors';

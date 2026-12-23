@@ -59,24 +59,26 @@ export function uniqueSvgIds(root: SvgScopeRoot): void {
       }
   }
 }
-function renderDiagnosticNotice(diagnostics: readonly RenderDiagnostic[]): string {
-  if (!diagnostics.length) return '';
+/** **作者 MathML 的记录载体** ✓：孤儿片段会被净化抹掉 ✓ ⇒⇒ 事实以数据属性留在 canonical html ✓
+ * ⇒⇒ DOCX 审读据此按行报告 ✓（`hidden` ✓ ⇒⇒ 不进视口、不影响导出观感 ✓）⇒⇒④。
+ * **其余诊断不在此** ✓：聚合披露住应用面（状态台/消息区 ✓）⇒⇒ 视口与导出保持纯文档 ✓（2026-12-23 设计 ✓）。
+ */
+function renderAuthorMathmlCarrier(diagnostics: readonly RenderDiagnostic[]): string {
+  const entries = diagnostics.filter((d) => d.contentKind === 'author-mathml');
+  if (!entries.length) return '';
   return (
-    '<aside class="mf-diagnostic" role="note">' +
-    '<strong>内容兼容性提示</strong><ul>' +
-    diagnostics
+    '<div hidden data-mf-author-mathml-registry="true" role="presentation">' +
+    entries
       .map(
         (d) =>
-          '<li' +
-          (d.contentKind === 'author-mathml'
-            ? ' data-mf-author-mathml="true" data-line="' + escapeHtml(d.nodeId.slice(5)) + '"'
-            : '') +
-          '>' +
+          '<li data-mf-author-mathml="true" data-line="' +
+          escapeHtml(d.nodeId.slice(5)) +
+          '">' +
           escapeHtml(d.nodeId + '：' + d.message) +
           '</li>',
       )
       .join('') +
-    '</ul></aside>'
+    '</div>'
   );
 }
 export async function renderDocument(
@@ -160,22 +162,21 @@ export async function renderDocument(
         severity: 'error',
       });
   }
-  for (const image of root.querySelectorAll('img:not([src])')) {
-    // **原位占位** ✓：无 src 且 alt 为空的 img 会塌缩成不可见 ✓ ⇒⇒ 那是"数据不丢失"的反面 ✓
-    // ⇒⇒ 给 alt 与类名 ✓ ⇒⇒ 读到的是"这里缺了一张图与原因" ✓（与公式的行内错误同一待遇 ✓）
-    // ⇒⇒ 预览与导出同一份 html ✓ ⇒⇒ **看到什么就导出什么** ✓ ⇒⇒④
-    const line = image.getAttribute('data-line') || 'image';
-    image.setAttribute('alt', '图片来源被拒绝或缺失');
-    image.setAttribute('class', 'mf-image-missing');
-    diagnostics.push({nodeId: line, message: '图片来源被拒绝或缺失', severity: 'error'});
-  }
+  // **诊断不进文档 html** ✓（2026-12-23 设计 ✓）：横幅与占位都由应用面承担 ✓
+  // ⇒⇒ 视口与导出保持纯文档 ✓；引擎只交出**结构化诊断** ✓ ⇒⇒ 状态台与消息区消费 ✓ ⇒⇒④。
+  for (const image of root.querySelectorAll('img:not([src])'))
+    diagnostics.push({
+      nodeId: image.getAttribute('data-line') || 'image',
+      message: '图片来源被拒绝或缺失',
+      severity: 'error',
+    });
   for (const el of root.querySelectorAll('.markflow-dot-error,[data-mjx-error],merror'))
     diagnostics.push({
       nodeId: el.closest('[data-line]')?.getAttribute('data-line') || 'unknown',
       message: el.textContent || '渲染失败',
       severity: 'error',
     });
-  return {html: renderDiagnosticNotice(diagnostics) + root.innerHTML, diagnostics};
+  return {html: renderAuthorMathmlCarrier(diagnostics) + root.innerHTML, diagnostics};
 }
 export function assertArtifact(artifact: DocumentArtifact): void {
   if (artifact.diagnostics.some((d) => d.severity === 'error'))

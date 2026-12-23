@@ -28,6 +28,29 @@ export interface PaginationStatusInput {
   readonly overflow?: readonly number[] | undefined;
 }
 
+/** **渲染诊断那一行的输入** ✓：与缓存工件里那份诊断同形 ✓（横幅不进 html ✓ ⇒⇒ 应用面聚合 ✓）。 */
+export interface DiagnosticsStatusInput {
+  readonly diagnostics?: readonly {readonly message: string}[] | undefined;
+}
+
+/** 渲染诊断状态（2026-12-23 设计）：聚合披露只住状态台与消息区 ✓，不进视口与导出 ✓。 */
+export function diagnosticsStatusItem(
+  diagnostics: DiagnosticsStatusInput['diagnostics'],
+): StatusItem | null {
+  if (!diagnostics?.length) return null;
+  const count = diagnostics.length;
+  const head = count === 1 ? (diagnostics[0]?.message ?? '') : `内容兼容性提示 ${count} 处`;
+  return {
+    id: 'preview.diagnostics',
+    zone: 'right',
+    order: 9,
+    priority: 'essential',
+    role: 'status',
+    title: head,
+    segments: [{text: head, tone: 'warning', truncate: true}],
+  };
+}
+
 /** 哪一处、为什么（§9 提示文案）：悬停给逐条明细，最多列八条。 */
 export function formatResourceDetail(resources: StatusBarResources): string {
   const lines = [

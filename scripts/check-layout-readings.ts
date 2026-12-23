@@ -138,6 +138,8 @@ export const appStateNames: readonly string[] = [
   'importResultBatch',
   'messageGalleryOpen',
   'previewUnavailable',
+  // 渲染诊断的瞬时披露去重签名（2026-12-23 设计：横幅不进 html，消息区报一次头 ✓）
+  'reportedDiagnosticsSignature',
   'roadmapModalOpen',
 ];
 

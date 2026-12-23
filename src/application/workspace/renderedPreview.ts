@@ -11,6 +11,18 @@ export const renderedPreviewSchema = z
     css: z.string(),
     total: z.number().int().nonnegative(),
     parse: markdownSummarySchema,
+    /** **渲染诊断随工件走** ✓：**横幅不进 html** ✓ ⇒⇒ 缓存恢复后状态台仍有数据 ✓；
+     * 可选 ⇒⇒ 旧缓存工件照常解析 ✓（2026-12-23 设计 ✓）。 */
+    diagnostics: z
+      .array(
+        z.object({
+          nodeId: z.string(),
+          message: z.string(),
+          severity: z.enum(['error', 'warning']),
+          contentKind: z.enum(['author-mathml']).optional(),
+        }),
+      )
+      .optional(),
   })
   .strict()
   .superRefine((value, context) => {

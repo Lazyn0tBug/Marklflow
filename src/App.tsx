@@ -26,6 +26,7 @@ import {StatusBar} from './components/footer/StatusBar';
 import {StatusBoardProvider} from './components/footer/StatusBoardContext';
 import {
   StatusBoard,
+  diagnosticsStatusItem,
   documentStatusItems,
   draftStatusItem,
   environmentStatusItems,
@@ -345,6 +346,31 @@ export default function App() {
     });
   }, [statusBoard, runtime, workbench, sessions, previewUnavailable]);
 
+  /** **渲染诊断的聚合披露** ✓：只住状态台（持久 ✓）与消息区（瞬时 ✓）⇒⇒ 视口与导出保持纯文档 ✓（2026-12-23 设计 ✓）。 */
+  useEffect(() => {
+    const read = () => {
+      const docId = sessions.activeDocumentId ?? '';
+      if (!docId) return null;
+      const mode = workbench.getState().previewModes.get(docId) ?? 'flow';
+      const view = derivePreviewView(
+        runtime.view,
+        {documentId: docId, kind: mode === 'a4' ? 'preview.a4' : 'preview.flow'},
+        previewUnavailable,
+      );
+      return diagnosticsStatusItem(view.rendered?.diagnostics);
+    };
+    return statusBoard.register('preview.diagnostics', read, (notify) => {
+      const offRuntime = runtime.subscribe(notify);
+      const offWorkbench = workbench.subscribe(notify);
+      const offSessions = sessions.subscribe(notify);
+      return () => {
+        offRuntime();
+        offWorkbench();
+        offSessions();
+      };
+    });
+  }, [statusBoard, runtime, workbench, sessions, previewUnavailable]);
+
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
@@ -602,6 +628,21 @@ export default function App() {
    */
   const previewContentSynced = () =>
     previewView.state === 'ready' && previewView.mdHash === editorContentHash;
+
+  /**
+   * **渲染时的瞬时披露** ✓：横幅不进文档 html ✓ ⇒⇒ 消息区报一次头 ✓（2026-12-23 设计 ✓）。
+   * **签名去重** ✓：同一批诊断只报一次 ✓（打字连发不刷屏 ✓——与 resourceSignatures 同一口径 ✓）。
+   */
+  const diagnosticsSignature = (previewView.rendered?.diagnostics ?? [])
+    .map((d) => d.nodeId + ':' + d.message)
+    .join('|');
+  const [reportedDiagnosticsSignature, setReportedDiagnosticsSignature] = useState('');
+  useEffect(() => {
+    if (!diagnosticsSignature || diagnosticsSignature === reportedDiagnosticsSignature) return;
+    setReportedDiagnosticsSignature(diagnosticsSignature);
+    const count = previewView.rendered?.diagnostics?.length ?? 0;
+    pushNotice({tone: 'warning', message: `本文档有 ${count} 处内容兼容性提示，详见状态栏`});
+  }, [diagnosticsSignature, reportedDiagnosticsSignature, previewView, pushNotice]);
 
   // 草稿落盘那一个入口：它自己自动发生，与写回不接成一个流程（§6.1）。
   // 主人是落盘器，计时与快照都在它那儿（工作台模型 §13.1）

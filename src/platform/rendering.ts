@@ -57,6 +57,7 @@ export function createEnginePreviewRenderer(
         css: 'css' in result ? result.css : '',
         total: 'total' in result ? result.total : 0,
         diagnosticCount: 'diagnostics' in result ? result.diagnostics.length : 0,
+        diagnostics: 'diagnostics' in result ? result.diagnostics : [],
         resourceReport: resources?.latest,
       };
     },

@@ -78,10 +78,11 @@ describe('S6 engine DOM-bound domain narrowing', () => {
     }
   });
 
-  it('renders diagnostic notices through pure HTML and EnginePorts.dom without document globals', async () => {
+  it('reports diagnostics through pure data and EnginePorts.dom without document globals', async () => {
     const result = await renderDocument('<svg><use href="#missing-glyph"/></svg>', 'mathml');
     expect(result.diagnostics).toHaveLength(1);
-    expect(result.html.startsWith('<aside class="mf-diagnostic" role="note">')).toBe(true);
-    expect(result.html).toContain('SVG字形引用缺失或不是自包含引用');
+    expect(result.diagnostics[0]?.message).toBe('SVG字形引用缺失或不是自包含引用');
+    // **横幅不进 html** ✓：聚合披露住应用面 ✓（2026-12-23 设计 ✓）。
+    expect(result.html).not.toContain('mf-diagnostic');
   });
 });

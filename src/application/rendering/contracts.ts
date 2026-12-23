@@ -64,12 +64,21 @@ export interface PreviewRenderRequest {
   readonly signal: AbortSignal;
 }
 
-/** **一次预览渲染产出** ✓：流式或 A4 产物 + 可选的诊断计数与资源状态结论 ✓。 */
+/** **一条渲染诊断的视图形态** ✓（与引擎 `RenderDiagnostic` 结构兼容 ✓）：应用面（状态台/消息区 ✓）消费 ✓。 */
+export interface PreviewDiagnosticView {
+  readonly nodeId: string;
+  readonly message: string;
+  readonly severity: string;
+}
+
+/** **一次预览渲染产出** ✓：流式或 A4 产物 + 可选的诊断与资源状态结论 ✓。 */
 export interface PreviewRenderOutput {
   readonly html: string;
   readonly css: string;
   readonly total: number;
   readonly diagnosticCount?: number | undefined;
+  /** **诊断列表** ✓：**横幅不进 html** ✓ ⇒⇒ 聚合披露由应用面（状态台/消息区 ✓）承担 ✓ ⇒⇒④。 */
+  readonly diagnostics?: readonly PreviewDiagnosticView[] | undefined;
   readonly resourceReport?: PreviewResourceReport | undefined;
 }
 

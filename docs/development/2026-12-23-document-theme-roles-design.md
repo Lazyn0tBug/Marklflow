@@ -40,12 +40,12 @@
 
 初值（真机验收可再调）：
 
-| id | nodeFill | nodeEdge | edgeStroke | labelInk | labelBg | 说明 |
-|---|---|---|---|---|---|---|
-| default | #f0fdfa | #0d9488 | #0d9488 | #475569 | #ffffff | 即现状（Graphviz 现写死值） |
-| neutral | #f5f5f5 | #737373 | #737373 | #404040 | #ffffff | 中性灰系 |
-| forest | #ecfdf5 | #047857 | #047857 | #064e3b | #ffffff | 森林绿系 |
-| dark | #1f2937 | #9ca3af | #9ca3af | #e5e7eb | #111827 | 深底浅墨（修掉现状写死白底标签在暗纸下的问题） |
+| id      | nodeFill | nodeEdge | edgeStroke | labelInk | labelBg | 说明                                           |
+| ------- | -------- | -------- | ---------- | -------- | ------- | ---------------------------------------------- |
+| default | #f0fdfa  | #0d9488  | #0d9488    | #475569  | #ffffff | 即现状（Graphviz 现写死值）                    |
+| neutral | #f5f5f5  | #737373  | #737373    | #404040  | #ffffff | 中性灰系                                       |
+| forest  | #ecfdf5  | #047857  | #047857    | #064e3b  | #ffffff | 森林绿系                                       |
+| dark    | #1f2937  | #9ca3af  | #9ca3af    | #e5e7eb  | #111827 | 深底浅墨（修掉现状写死白底标签在暗纸下的问题） |
 
 ### 3.2 引擎映射
 

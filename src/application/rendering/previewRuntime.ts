@@ -157,6 +157,7 @@ export class PreviewRuntime {
             css: output.css,
             total: output.total,
             parse,
+            diagnostics: output.diagnostics ?? [],
           });
           return {...artifact, content: JSON.stringify(rendered)};
         },
