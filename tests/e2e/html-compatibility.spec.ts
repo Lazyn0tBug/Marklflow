@@ -3,6 +3,7 @@ import {test, expect, recordDialogs, type Page} from './fixtures';
 import {readFile, copyFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {sourceEditor} from './editor';
+import {previewShows} from './preview';
 const pixel =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=';
 const fence = String.fromCharCode(96).repeat(3);
@@ -32,9 +33,7 @@ async function source(page: Page, text: string) {
   const editor = sourceEditor(page);
   await editor.expectVisible();
   await editor.fill(text);
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
-    timeout: 30000,
-  });
+  await previewShows(page, text);
 }
 async function download(page: Page) {
   await page.getByRole('button', {name: '导出', exact: true}).click();
@@ -52,7 +51,8 @@ test('isolates document palette and rejects executable content', async ({page}) 
   await expect(page.locator('.mf-doc figcaption')).toHaveText('说明');
   await expect(page.locator('.mf-doc a')).not.toHaveAttribute('href');
   const color = await page.locator('.mf-doc').evaluate((n) => getComputedStyle(n).color);
-  await page.getByRole('button', {name: /切换.*模式/}).click();
+  await page.getByRole('button', {name: '界面主题'}).click();
+  await page.getByRole('menuitemradio', {name: '浅色'}).click();
   expect(await page.locator('.mf-doc').evaluate((n) => getComputedStyle(n).color)).toBe(color);
 });
 test('queries its own container in wide and narrow layouts', async ({page}) => {
@@ -110,7 +110,7 @@ test('opens HTML offline and restores editable source and assets', async ({
   await page.getByRole('button', {name: '关闭', exact: true}).click();
   await page.locator('input[type=file]').setInputFiles(file);
   await sourceEditor(page).expectText(sourceFixture);
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await previewShows(page, sourceFixture);
 });
 test('paginates long content without losing final text or source mappings', async ({
   page,

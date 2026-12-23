@@ -1,5 +1,6 @@
 import {test, expect, recordDialogs, type Page} from './fixtures';
 import {sourceEditor} from './editor';
+import {previewShows} from './preview';
 interface Probe {
   starts: {id: string; docId: string; kind: string; source: string}[];
   results: string[];
@@ -74,10 +75,8 @@ const source = (name: string) =>
     '## End',
     'END_' + name,
   ].join(String.fromCharCode(10));
-async function ready(page: Page, name: string) {
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
-    timeout: 30000,
-  });
+async function ready(page: Page, name: string, markdown: string = source(name)) {
+  await previewShows(page, markdown);
   await expect(page.locator('.mf-doc')).toContainText('END_' + name);
 }
 async function boot(page: Page, name = 'Alpha') {
@@ -86,8 +85,9 @@ async function boot(page: Page, name = 'Alpha') {
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
     timeout: 30000,
   });
-  await sourceEditor(page).fill(source(name));
-  await ready(page, name);
+  const initial = source(name);
+  await sourceEditor(page).fill(initial);
+  await ready(page, name, initial);
 }
 async function create(page: Page, name: string) {
   const tabs = page.getByRole('tab'),
@@ -97,8 +97,9 @@ async function create(page: Page, name: string) {
   await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
   const editor = sourceEditor(page);
   await editor.expectText('# 新建 Markdown 文档\n\n在此开始撰写您的 Markdown 内容...\n');
-  await editor.fill(source(name));
-  await ready(page, name);
+  const initial = source(name);
+  await editor.fill(initial);
+  await ready(page, name, initial);
 }
 const tab = (page: Page, name: string) => page.getByRole('tab', {name: new RegExp('^' + name)});
 
@@ -128,7 +129,8 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
   await editor.press('End');
   await editor.press('Enter');
   await editor.input.pressSequentially('ADRAFT_ALPHA');
-  await ready(page, 'Alpha');
+  const alphaDraft = await editor.text();
+  await ready(page, 'Alpha', alphaDraft);
   /*
    * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
    *
@@ -154,7 +156,7 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
   await create(page, 'Beta');
   const before = await page.evaluate(() => window.__u6e.starts.length);
   await tab(page, 'Alpha').click();
-  await ready(page, 'Alpha');
+  await ready(page, 'Alpha', alphaDraft);
   expect(
     await page.locator('[data-preview-reference]').getAttribute('data-preview-reference'),
   ).toBe(reference);
@@ -186,7 +188,7 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
   await page.getByRole('button', {name: '编辑器', exact: true}).click();
   await expect(page.getByRole('tablist')).toBeVisible();
   await tab(page, 'Alpha').click();
-  await ready(page, 'Alpha');
+  await ready(page, 'Alpha', alphaDraft);
   await tab(page, 'Alpha').focus();
   await tab(page, 'Alpha').press('ArrowRight');
   await expect(tab(page, 'Beta')).toHaveAttribute('aria-selected', 'true');
@@ -271,7 +273,7 @@ test('discards unfinished foreground computation, caches background completion a
 });
 
 // Known failure: the math-mode switch does not invalidate the flow preview reference.
-// Tracked in docs/contracts/known-failures.md; the case runs again once the defect is fixed.
+// Tracked in docs/specs/runtime-and-ui.md; the case runs again once the defect is fixed.
 test.fixme('keeps flow/A4 cache entries independent and invalidates a changed math configuration', async ({
   page,
 }) => {
@@ -440,7 +442,7 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
       Array.from({length: 120}, (_, i) => 'tail ' + i).join('\n'),
     target = value.split('\n').findIndex((line) => line === '## End') + 1;
   await editor.fill(value);
-  await ready(page, 'Wrap');
+  await ready(page, 'Wrap', value);
   await page.getByRole('button', {name: /^大纲 \(/}).click();
   await page.locator('button[title^="End (第"]').click();
   const logicalLine = async () =>

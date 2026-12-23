@@ -36,7 +36,9 @@ export async function previewShows(
     .poll(
       async () =>
         await page.evaluate((mdHash) => {
-          const element = document.querySelector('[data-view=html] [data-md-hash="' + mdHash + '"]');
+          const element = document.querySelector(
+            '[data-view=html] [data-md-hash="' + mdHash + '"]',
+          );
           if (!element) return false;
           const state =
             element.getAttribute('data-render-state') ??

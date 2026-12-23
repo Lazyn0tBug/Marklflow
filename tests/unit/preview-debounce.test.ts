@@ -419,6 +419,131 @@ describe('V1 PreviewRuntime 集成：防抖合并与配置/Tab 立即刷出', ()
       runtime.stop();
     }
   });
+
+  it('正文防抖落定后切 Tab 再切回命中同一缓存引用，零额外前景计算', async () => {
+    const clock = new FakeClock();
+    const sessions = new DocumentSessions();
+    const doc1 = createNewDocument('文档一');
+    const doc2 = createNewDocument('文档二');
+    sessions.open(doc1);
+    sessions.open(doc2);
+    sessions.activate(doc1.id);
+
+    let workerSeq = 0;
+    const foregroundRenders: Array<{documentId: string; markdown: string}> = [];
+    const createWorker = (generation: number): PreviewWorkerHandle => {
+      const id = `stub-cache-${++workerSeq}-${generation}`;
+      let isStopped = false;
+      let run: {execution: ExecutionIdentity; send: (message: unknown) => void} | undefined;
+      const halt = () => {
+        isStopped = true;
+        if (run) {
+          run.send({
+            protocolVersion: 1,
+            execution: run.execution,
+            type: 'stop-ack',
+            proof: 'terminated',
+          });
+        }
+      };
+      return {
+        id,
+        generation,
+        cancellation: 'external',
+        supportedKinds: ['preview.flow', 'preview.a4'],
+        get stopped() {
+          return isStopped;
+        },
+        start(
+          task: TaskRequest,
+          execution: ExecutionIdentity,
+          receive: (message: unknown) => void,
+          resources: ExecutionResources,
+        ) {
+          run = {execution, send: receive};
+          resources.register('stub-job', 'port', 0, () => {
+            run = undefined;
+          });
+          queueMicrotask(() => {
+            if (!isStopped) {
+              runMarkdownWorkerTask(
+                {protocolVersion: 1, type: 'start', request: task, execution},
+                receive,
+              );
+            }
+          });
+        },
+        stop() {
+          halt();
+        },
+        dispose() {
+          halt();
+        },
+      };
+    };
+
+    const runtime = new PreviewRuntime(sessions, {
+      clock,
+      debounceMs: 300,
+      createWorker,
+      renderer: {
+        async render({document: doc, priority}) {
+          if (priority === 'foreground') {
+            foregroundRenders.push({documentId: doc.id, markdown: doc.markdown});
+          }
+          return {html: `<p>${doc.markdown}</p>`, css: '', total: 0};
+        },
+      },
+    });
+    runtime.start();
+
+    try {
+      // 首次激活 doc1
+      runtime.scheduleActivation(doc1.id, 'preview.flow');
+      await flushMicrotasks();
+      const initialRef = runtime.view.referenceId;
+      const initialHash = runtime.view.mdHash;
+      expect(foregroundRenders).toHaveLength(1);
+
+      // 编辑 doc1 并等待 300ms 尾沿防抖落定
+      const current = sessions.read(doc1.id).document;
+      sessions.update({
+        ...current,
+        markdown: `${current.markdown}\nADRAFT_ALPHA`,
+        revision: current.revision + 1,
+      });
+      runtime.scheduleActivation(doc1.id, 'preview.flow');
+      await flushMicrotasks();
+      // 防抖窗口内视图仍停在旧缓存（与 stale-ready 根因一致）
+      expect(runtime.view.referenceId).toBe(initialRef);
+      expect(runtime.view.mdHash).toBe(initialHash);
+
+      clock.advance(300);
+      await flushMicrotasks();
+      expect(foregroundRenders).toHaveLength(2);
+      const editedRef = runtime.view.referenceId;
+      const editedHash = runtime.view.mdHash;
+      expect(editedRef).not.toBe(initialRef);
+      expect(editedHash).not.toBe(initialHash);
+
+      // 切到 doc2 渲染
+      sessions.activate(doc2.id);
+      runtime.scheduleActivation(doc2.id, 'preview.flow');
+      await flushMicrotasks();
+      expect(foregroundRenders).toHaveLength(3);
+
+      // 切回 doc1：直接命中 editedRef 缓存，零额外前景计算
+      sessions.activate(doc1.id);
+      runtime.scheduleActivation(doc1.id, 'preview.flow');
+      await flushMicrotasks();
+      expect(runtime.view.state).toBe('ready');
+      expect(runtime.view.referenceId).toBe(editedRef);
+      expect(runtime.view.mdHash).toBe(editedHash);
+      expect(foregroundRenders).toHaveLength(3);
+    } finally {
+      runtime.stop();
+    }
+  });
 });
 
 describe('V2 引擎单次语法解析复用：等价性与解析次数验证', () => {

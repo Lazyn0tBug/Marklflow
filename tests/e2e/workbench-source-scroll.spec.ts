@@ -428,7 +428,7 @@ test('INV-PREVIEW-2 does not sync the position while the content is not synced, 
   }, target);
   // **内容没同步完 ⇒⇒ 不做位置同步** ✓ ⇒⇒ 编辑器不动 ⇒⇒⇒④
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
-  await ready(page);
+  await previewShows(page, source + '\nPENDING_END');
   // **就绪后按当前状态重新对齐** ✓ ⇒⇒ 不追认 pending 那一下 ⇒⇒⇒④
   await expect.poll(async () => await editorLine(page)).toBeCloseTo(before, 1);
 });
@@ -467,7 +467,7 @@ test('keeps an explicit wheel scroll made before a wrapped geometry refresh', as
     (_, i) => 'line ' + i + ' ' + '中文🙂 unbroken'.repeat(32),
   ).join('\n');
   await sourceEditor(page).fill(value);
-  await ready(page);
+  await previewShows(page, value);
   const editor = sourceEditor(page),
     target = await editor.input.evaluate((el: HTMLTextAreaElement) => {
       el.scrollTop = 0;
@@ -586,7 +586,7 @@ test('records the large-document layer measurement without imposing a timing thr
     };
   });
   await editor.fill(large);
-  await ready(page);
+  await previewShows(page, large);
   expect(await editor.text()).toBe(large);
   const metrics = await page.evaluate(() => ({
     ...(window as unknown as {__e1MirrorMeasure: {rows: number; start: number; end: number}})
@@ -783,8 +783,9 @@ test('the preview keeps its own place while the sync is off', async ({page}) => 
    *
    * **同步关着 ⇒⇒ 预览保留自己的滚动位置** ⇒⇒ 不回旧存档 ⇒⇒⇒④
    */
-  await sourceEditor(page).fill(source + '\n改动');
-  await ready(page);
+  const edited = source + '\n改动';
+  await sourceEditor(page).fill(edited);
+  await previewShows(page, edited);
   await expect
     .poll(async () => await view.evaluate((el: HTMLElement) => el.scrollTop))
     .toBeCloseTo(before, 1);
@@ -802,8 +803,9 @@ test('the outline does not point at the first heading while the reader is above 
    *
    * **中心也在文首** ⇒⇒ 它之前没有标题 ⇒⇒ 没有章节 ⇒⇒⇒④（设计 §4.3.8 ✓）
    */
-  await sourceEditor(page).fill('引言段落。\n'.repeat(200) + source);
-  await ready(page);
+  const prefixed = '引言段落。\n'.repeat(200) + source;
+  await sourceEditor(page).fill(prefixed);
+  await previewShows(page, prefixed);
   /**
    * **回到文首** ⇒⇒ 读者的中心也在文首 ⇒⇒⇒④
    *
@@ -1104,7 +1106,7 @@ test('applies an outline jump selected while the replacement artifact is pending
   await sourceEditor(page).fill(source + '\nPENDING_END');
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'pending');
   await page.locator('button[title^="Section 4 (第"]').click();
-  await ready(page);
+  await previewShows(page, source + '\nPENDING_END');
   const line = lineOf('## Section 4');
   await expect
     .poll(() =>
@@ -1120,10 +1122,12 @@ test('applies an outline jump selected while the replacement artifact is pending
         ),
     )
     .toBeLessThan(3);
-  await sourceEditor(page).fill(
-    Array.from({length: 80}, (_, i) => 'No heading paragraph ' + i + ' 内容\n').join('\n'),
-  );
-  await ready(page);
+  const noHeadings = Array.from(
+    {length: 80},
+    (_, i) => 'No heading paragraph ' + i + ' 内容\n',
+  ).join('\n');
+  await sourceEditor(page).fill(noHeadings);
+  await previewShows(page, noHeadings);
   await expect(page.locator('[aria-current=location]')).toHaveCount(0);
   await editorAt(page, 70);
   await expect

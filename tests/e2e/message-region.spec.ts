@@ -335,6 +335,7 @@ test('the message region follows the workbench theme switch', async ({page}) => 
   const region = page.locator('.mf-message');
   // 应用默认深色 ✓ ⇒⇒ 区域跟着深色 ✓。
   expect(await region.evaluate((node) => getComputedStyle(node).colorScheme)).toBe('dark');
-  await page.getByRole('button', {name: '切换浅色模式'}).click();
+  await page.getByRole('button', {name: '界面主题'}).click();
+  await page.getByRole('menuitemradio', {name: '浅色'}).click();
   expect(await region.evaluate((node) => getComputedStyle(node).colorScheme)).toBe('light');
 });

@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import {readFile} from 'node:fs/promises';
 import corpus from '../fixtures/export-source/image-corpus.json' with {type: 'json'};
 import {sourceEditor} from './editor';
+import {previewShows} from './preview';
 
 /**
  * **图片导出** ✓ ⇒⇒ 两张卡各走**字节类**那条交付路 ✓ ⇒⇒
@@ -69,6 +70,8 @@ function pngSize(bytes: Buffer): {width: number; height: number} {
  *
  * **为什么这样量** ✓ ⇒⇒ "有没有样式"这件事 ⇒⇒ **看像素**才看得出来 ✓ ⇒⇒
  * ⇒⇒ 样式丢了 ⇒⇒ 页面没有页边距 ⇒⇒ 内容贴着左上角 ⇒⇒ 且只有字是不透明的 ✓ ⇒⇒
+ * ⇒⇒ A4 纸面本身带不透明纸色底（`.mf-pagination .pagedjs_sheet` ✓）时，
+ * 墨迹按相对左上角纸面底色的像素色差判定（透明底则仍按 alpha > 0）✓ ⇒⇒
  */
 async function measurePng(
   page: Page,
@@ -77,6 +80,7 @@ async function measurePng(
   width: number;
   height: number;
   opaqueRatio: number;
+  inkPixels: number;
   inkBox: {minX: number; maxX: number; minY: number; maxY: number};
 }> {
   return await page.evaluate(async (data) => {
@@ -89,7 +93,12 @@ async function measurePng(
     const ctx = canvas.getContext('2d')!;
     ctx.drawImage(image, 0, 0);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const bgR = pixels[0] ?? 0;
+    const bgG = pixels[1] ?? 0;
+    const bgB = pixels[2] ?? 0;
+    const bgA = pixels[3] ?? 0;
     let opaque = 0,
+      inkPixels = 0,
       minX = canvas.width,
       maxX = -1,
       minY = canvas.height,
@@ -97,8 +106,18 @@ async function measurePng(
     for (let y = 0; y < canvas.height; y++)
       for (let x = 0; x < canvas.width; x++) {
         const index = (y * canvas.width + x) * 4;
-        if ((pixels[index + 3] ?? 0) > 0) {
-          opaque++;
+        const a = pixels[index + 3] ?? 0;
+        if (a > 0) opaque++;
+        const isInk =
+          bgA === 0
+            ? a > 0
+            : a > 0 &&
+              Math.abs((pixels[index] ?? 0) - bgR) +
+                Math.abs((pixels[index + 1] ?? 0) - bgG) +
+                Math.abs((pixels[index + 2] ?? 0) - bgB) >
+                24;
+        if (isInk) {
+          inkPixels++;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -109,6 +128,7 @@ async function measurePng(
       width: canvas.width,
       height: canvas.height,
       opaqueRatio: opaque / (canvas.width * canvas.height),
+      inkPixels,
       inkBox: {minX, maxX, minY, maxY},
     };
   }, bytes.toString('base64'));
@@ -125,22 +145,23 @@ test('INV-ART-PNG-1 exports the whole document as one PNG through the common wor
   page,
 }, info) => {
   await page.goto('/');
-  await sourceEditor(page).fill('# IMAGE_SOURCE\n\n' + '中文正文。\n\n'.repeat(60));
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const doc = '# IMAGE_SOURCE\n\n' + '中文正文。\n\n'.repeat(60);
+  await sourceEditor(page).fill(doc);
+  await previewShows(page, doc);
   const download = await exportWith(page, '导出图', 'whole');
   const path = info.outputPath('whole.png');
   await (await download).saveAs(path);
   const bytes = await readFile(path);
   // **后缀是 .png 而内容不是 PNG 即违约** ⇒⇒ 契约 `INV-ART-PNG-1` ✓ ⇒⇒
-  // ⇒⇒ 出处：`docs/contracts/export-artifacts.json` ✓ ⇒⇒
   expect(bytes.subarray(0, 8)).toEqual(pngMagic);
   expect(bytes.length).toBeGreaterThan(1000);
   // **整篇一张是合成的那张** ⇒⇒ 高度超过一页（A4 在 96dpi 下约 1123px ✓）⇒⇒
   expect(pngSize(bytes).height).toBeGreaterThan(1300);
   // **图上是那一页，不是随手截的一团** ✓ ⇒⇒ 样式带进去了 ⇒⇒ 才有页边距与纸面 ✓ ⇒⇒
-  // 实测（带样式）：不透明约 0.59 ✓、墨迹 76→717 ✓；不带样式：0.01 ✓、墨迹 0→159 ✓ ⇒⇒
+  // 实测（带样式）：不透明纸面覆盖整页、正文墨迹位于左右页边距内；不带样式：无纸面底且墨迹贴边 ✓ ⇒⇒
   const measured = await measurePng(page, bytes);
   expect(measured.opaqueRatio).toBeGreaterThan(0.2);
+  expect(measured.inkPixels).toBeGreaterThan(0);
   expect(measured.inkBox.minX).toBeGreaterThanOrEqual(40);
   expect(measured.inkBox.maxX).toBeLessThanOrEqual(measured.width - 40);
 });
@@ -149,8 +170,9 @@ test('INV-ART-ZIP-1/INV-ART-ZIP-2 exports one PNG per page in a ZIP with page-or
   page,
 }, info) => {
   await page.goto('/');
-  await sourceEditor(page).fill('# IMAGE_PAGES\n\n' + '中文正文。\n\n'.repeat(400));
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const doc = '# IMAGE_PAGES\n\n' + '中文正文。\n\n'.repeat(400);
+  await sourceEditor(page).fill(doc);
+  await previewShows(page, doc);
   const download = await exportWith(page, '导出图', 'pages');
   const path = info.outputPath('pages.zip');
   await (await download).saveAs(path);
@@ -172,8 +194,9 @@ test('INV-QUALITY-2/INV-QUALITY-3/INV-QUALITY-4 commits the quality once per dra
   page,
 }) => {
   await page.goto('/');
-  await sourceEditor(page).fill('# QUALITY\n\n正文');
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const doc = '# QUALITY\n\n正文';
+  await sourceEditor(page).fill(doc);
+  await previewShows(page, doc);
   await page.getByRole('button', {name: '设置', exact: true}).click();
   const slider = page.getByLabel('图片导出质量');
   await expect(slider).toHaveValue('80');
@@ -195,8 +218,9 @@ test('INV-QUALITY-3 the keyboard path commits once per press, so one undo takes 
   page,
 }) => {
   await page.goto('/');
-  await sourceEditor(page).fill('# QUALITY\n\n正文');
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const doc = '# QUALITY\n\n正文';
+  await sourceEditor(page).fill(doc);
+  await previewShows(page, doc);
   await page.getByRole('button', {name: '设置', exact: true}).click();
   const slider = page.getByLabel('图片导出质量');
   await expect(slider).toHaveValue('80');
@@ -219,10 +243,10 @@ test('disables the whole-image scope option and names the limit when the documen
   page,
 }) => {
   await page.goto('/');
-  await sourceEditor(page).fill(
-    '# LONG_DOCUMENT\n\n' + '这一段足够长，长到一页放不下，于是会有很多页。\n\n'.repeat(400),
-  );
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const doc =
+    '# LONG_DOCUMENT\n\n' + '这一段足够长，长到一页放不下，于是会有很多页。\n\n'.repeat(400);
+  await sourceEditor(page).fill(doc);
+  await previewShows(page, doc);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   // **导出图那张卡恒可选** ✓（2026-12-17 合并 ✓）⇒⇒ 超限灰的是"整篇一张"那个**范围选项** ✓。
   await page.getByRole('radio', {name: '导出图', exact: true}).check();
@@ -252,12 +276,12 @@ test('exports a document whose pages carry void elements', async ({page}, info) 
   // ⇒⇒⇒④ 少了这个用例 ⇒⇒ 文档里一有图就炸 ⇒⇒ 而纯段落的文档一直好着 ⇒⇒⇒④
   // ⇒⇒⇒④ 出处：`docs/reviews/image-export-capture-xml-2026-12-13.md` ⇒⇒⇒④
   await page.goto('/');
-  await sourceEditor(page).fill(
+  const doc =
     '# VOID_ELEMENTS\n\n第一行  \n第二行\n\n---\n\n![图](data:image/png;base64,' +
-      RED_PNG +
-      ')\n\n正文。\n',
-  );
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+    RED_PNG +
+    ')\n\n正文。\n';
+  await sourceEditor(page).fill(doc);
+  await previewShows(page, doc);
   const download = await exportWith(page, '导出图', 'whole');
   const path = info.outputPath('void-elements.png');
   await (await download).saveAs(path);
@@ -266,6 +290,7 @@ test('exports a document whose pages carry void elements', async ({page}, info) 
   // **不是白图** ⇒⇒ 真的有内容 ⇒⇒⇒④
   const measured = await measurePng(page, bytes);
   expect(measured.opaqueRatio).toBeGreaterThan(0.02);
+  expect(measured.inkPixels).toBeGreaterThan(0);
   // **文档里那张图真的进了这张图** ⇒⇒ SVG 那一层不能把 `<img>` 丢掉 ⇒⇒⇒④
   expect(await countRedPixels(page, bytes)).toBeGreaterThan(0);
 });
@@ -279,7 +304,7 @@ test('exporting AVIF either yields real AVIF bytes or says plainly that it canno
   // **契约是二选一** ⇒⇒ 浏览器能不能编 AVIF 是环境事实 ⇒⇒⇒④（D4 ✓）⇒⇒⇒④
   await page.goto('/');
   await sourceEditor(page).fill(corpus.markdown);
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  await previewShows(page, corpus.markdown);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: '导出图', exact: true}).check();
   await page.locator('input[name="export-image-scope"][value="whole"]').check();
@@ -324,8 +349,9 @@ test('exporting AVIF either yields real AVIF bytes or says plainly that it canno
 test('shows the selected target description and options, and only those', async ({page}) => {
   // **一次只显示一套** ✓ ⇒⇒ 选哪个 ⇒⇒ 下面就是哪个的说明与选项 ✓ ⇒⇒
   await page.goto('/');
-  await sourceEditor(page).fill('# DETAIL\n\n正文');
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+  const doc = '# DETAIL\n\n正文';
+  await sourceEditor(page).fill(doc);
+  await previewShows(page, doc);
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
   // HTML 目标 ⇒⇒ 它的开关在 ⇒⇒ 别的开关不在 ⇒⇒

@@ -34,7 +34,7 @@ test('Web 端那个分裂按钮在，但整组灰掉', async ({page}) => {
   // **主区灰掉** ✓ ⇒⇒ 那里永远没有同步目标 ✓。
   await expect(writeBack).toBeDisabled();
   // **箭头也灰掉** ✓ ⇒⇒ 菜单里没有能点的那一项 ✓ ⇒⇒ **另存为也不在** ✓。
-  await expect(page.locator('button[aria-haspopup="menu"]')).toBeDisabled();
+  await expect(page.getByRole('button', {name: '写回文件'})).toBeDisabled();
 });
 
 test('Ctrl/Cmd+S 立即落盘，不等去抖', async ({page}) => {
