@@ -31,70 +31,66 @@
 
 ## 3. 模型设计
 
-### 3.1 词表叶子模块 `engine/src/model/diagramThemes.ts`（与 mermaidThemes.ts 同构）
+### 3.1 词表叶子模块 `engine/src/model/diagramThemes.ts`（替代 `mermaidThemes.ts`）
 
 - `DIAGRAM_THEME_IDS = ['default', 'neutral', 'forest', 'dark']`——**与现有 Mermaid 四值同名同义**；
 - `DIAGRAM_THEME_OPTIONS`（浮层文案：默认 / 中性灰 / 森林绿 / 深色）；
 - `normalizeDiagramTheme`（未识别回落 `default`，与既有口径一致）；
-- 每个观感定义**可映射的三色组**：`{nodeFill, nodeEdge, edgeStroke, labelInk, labelBg}`。
+- 每个观感定义**可映射的完整色组**：`{nodeFill, nodeEdge, nodeInk, nodeSubInk, edgeStroke, labelInk, labelBg}`（必须包含节点主副文字色，否则深色节点配硬编码 `#0f172a` 不可读）。
 
 初值（真机验收可再调）：
 
-| id      | nodeFill | nodeEdge | edgeStroke | labelInk | labelBg | 说明                                           |
-| ------- | -------- | -------- | ---------- | -------- | ------- | ---------------------------------------------- |
-| default | #f0fdfa  | #0d9488  | #0d9488    | #475569  | #ffffff | 即现状（Graphviz 现写死值）                    |
-| neutral | #f5f5f5  | #737373  | #737373    | #404040  | #ffffff | 中性灰系                                       |
-| forest  | #ecfdf5  | #047857  | #047857    | #064e3b  | #ffffff | 森林绿系                                       |
-| dark    | #1f2937  | #9ca3af  | #9ca3af    | #e5e7eb  | #111827 | 深底浅墨（修掉现状写死白底标签在暗纸下的问题） |
+| id      | nodeFill | nodeEdge | nodeInk | nodeSubInk | edgeStroke | labelInk | labelBg | 说明                                           |
+| ------- | -------- | -------- | ------- | ---------- | ---------- | -------- | ------- | ---------------------------------------------- |
+| default | #f0fdfa  | #0d9488  | #0f172a | #475569    | #0d9488    | #475569  | #ffffff | 沿用既有青绿观感                               |
+| neutral | #f5f5f5  | #737373  | #171717 | #525252    | #737373    | #404040  | #ffffff | 中性灰系                                       |
+| forest  | #ecfdf5  | #047857  | #064e3b | #065f46    | #047857    | #064e3b  | #ffffff | 森林绿系                                       |
+| dark    | #1f2937  | #9ca3af  | #f9fafb | #d1d5db    | #9ca3af    | #e5e7eb  | #111827 | 深底浅墨（修掉现状写死深字与白底标签的对比度） |
 
-### 3.2 引擎映射
+### 3.2 引擎映射与导出同源约束
 
-- **Mermaid**：观感 id 与 `MERMAID_THEME_IDS` 同名 → 映射是恒等，
-  `mermaidRender` 收到的仍是这四个词 ⇒ **Mermaid 行为零变化**；
-- **Graphviz**：`graphvizRender.ts` 的写死默认值改从观感三色组取；
-  **作者 DOT 属性显式声明仍优先**（`fillcolor` / `color` 保真规则）；
-- **公式**：`formulaTheme: 'document-ink'` 唯一档，`mathRender` 不变。
+- **Mermaid**：观感 id 与既有四值同名 → 映射是恒等，`mermaidRender` 收到的仍是这四个词 ⇒ **Mermaid 行为零变化**；`dark` 观感继续给外层 `.mf-diagram` 附带 `.mf-diagram-dark`。
+- **Graphviz**（修复现有三处代码缺口）：
+  1. `parseDotToGraph` 不再在解析阶段把未声明的 `fillcolor` / `color` 预填为硬编码默认值，保持 `undefined`，由 `renderDotToSVG(dotSource, diagramTheme)` 在渲染阶段按色组兜底，确保**作者 DOT 属性（含 `node [...]` / `edge [...]`）显式声明绝对优先**；
+  2. `<marker>` 箭头色跟随 `edgeStroke` 并使用唯一 `id`（避免同页多张 DOT 图 ID 冲突），节点主/副文本跟随 `nodeInk` / `nodeSubInk`；
+  3. 外层容器移除残留的 Tailwind 工具类（`bg-neutral-50/50 dark:bg-neutral-800/20 ...`），统一改为语义类 `<div class="mf-diagram">`（`dark` 观感附带 `mf-diagram-dark`），确保离线 HTML / PDF / 图片导出与预览完全一致，且工作台深色模式不穿透文档纸面。
+- **代码**：明确分工——**围栏代码块（`.mf-doc pre`）遵循 `codeTheme`**（`--mf-code-*`）；**行内代码（`.mf-doc code`）继续遵循 `paperTheme`**（`--mf-doc-inline-code-bg`），避免浅色纸面配深色代码块时行内代码突兀。
+- **公式**：模型新增叶子词表 `engine/src/model/formulaThemes.ts`（`FORMULA_THEME_IDS = ['document-ink']`、`normalizeFormulaTheme`），文档样式预留 `--mf-formula-ink`（默认继承正文墨色），`mathRender` 行为不变。
 
 ### 3.3 ThemeSpec 与存量归一
 
-- `mermaidTheme: MermaidThemeId` → `diagramTheme: DiagramThemeId`；
-  新增 `formulaTheme: FormulaThemeId`（默认 `'document-ink'`）；
-- Stored 形态放行旧 `mermaidTheme` 字段，读入归一到 `diagramTheme`
-  （模式照抄 `StoredPaperThemeId` / `normalizePaperTheme`）；
+- `mermaidTheme: MermaidThemeId` → `diagramTheme: DiagramThemeId`；新增 `formulaTheme: FormulaThemeId`（默认 `'document-ink'`）；
+- Stored 形态放行旧 `mermaidTheme` 字段，读入自动归一到 `diagramTheme`（若两者同时存在以 `diagramTheme` 为准，模式同 `StoredPaperThemeId` / `normalizePaperTheme`）；
 - 未识别值一律回落默认（既有口径）。
 
 ## 4. 缓存与失效
 
 `configVersionOf` 把**整个 theme 对象**纳入 `RenderConfigVersion` 指纹（canonical JSON）
 ⇒ 字段更名 / 新增自动换代，旧缓存自然失效，**无需额外代码**；
-补一条单测钉住"diagramTheme 变化 → configVersion 递增"。
+补一条单测钉住 `diagramTheme` / `formulaTheme` 变化 → `configVersion` 递增。
 
 ## 5. UI（PreviewStylePopover）
 
-- 节次：纸面 / 代码 / 图示（/ 公式——见 §8①）；
-- "Mermaid 主题"文案改"图示主题"；
-- 涉及全部 `mermaidTheme` 消费点改名（清单已核：`App.tsx`、`platform/rendering.ts`、
-  `HtmlToolbar.tsx`、`PreviewStylePopover.tsx`、`documentOptions.ts`、`documentSessions.ts`，
-  engine 侧 `themeSchema` / `document` / `mermaidRender` / `documentRenderer` / `documentPaginator` / `model.ts`）。
+- 节次：浅色纸面 / 代码块 / 图示主题（**v1 不在紧凑弹层中渲染不可操作的单档“公式”分区**，遵循概念裁剪原则；待未来引入第二个真实公式样式预设时再进入弹层）；
+- “Mermaid 图表”文案改为“图示主题”；
+- 涉及全部 `mermaidTheme` 消费点改名（`App.tsx`、`platform/rendering.ts`、`HtmlToolbar.tsx`、`PreviewStylePopover.tsx`、`documentOptions.ts`、`documentSessions.ts`，engine 侧 `themeSchema` / `document` / `mermaidRender` / `graphvizRender` / `documentRenderer` / `documentPaginator` / `exportContent` / `model.ts`）。
 
 ## 6. 契约面与测试
 
-- themeSchema：新 enum + Stored 归一单测（旧值迁移、未识别回落）；
-- graphvizRender：四观感各自产出断言（fill / stroke / label 色）+ 作者 DOT 覆盖优先断言；
-- 缓存联动断言（diagramTheme 变化 → configVersion 递增）；
-- preview-style-popover.test 文案与选项更新；
-- 既有 Mermaid 主题 e2e 因恒等映射**行为不变**。
+- `themeSchema`：新枚举 + Stored 归一单测（旧 `mermaidTheme` 迁移、同时存在时优先级、未识别回落）；
+- `graphvizRender`：四观感各自产出断言（`nodeFill` / `nodeEdge` / `nodeInk` / `edgeStroke` / `labelBg` / 唯一箭头 `marker` + `.mf-diagram` 语义容器无 Tailwind 类）+ 作者 DOT 覆盖优先断言；
+- 缓存联动断言（`diagramTheme` 变化 → `configVersion` 递增）；
+- `preview-style-popover.test` 文案与选项更新；
+- 既有 Mermaid 主题测试改名对齐，行为零回归。
 
 ## 7. 触点清单（实施范围）
 
-- `engine`：themeSchema / document / diagramThemes.ts（新）/ mermaidRender /
-  documentRenderer / documentPaginator / graphvizRender；
-- `src`：App / platform/rendering / HtmlToolbar / PreviewStylePopover /
-  documentOptions / documentSessions；
-- 测试：themeSchema 归一、graphviz 观感、缓存联动、popover、既有 mermaid-theme 测试改名对齐。
+- `engine`：`diagramThemes.ts`（新）、`formulaThemes.ts`（新）、`themeSchema`、`document`、`mermaidRender`、`graphvizRender`、`documentRenderer`、`documentPaginator`、`exportContent`、`model.ts`、`index.ts`；
+- `src`：`App.tsx`、`platform/rendering.ts`、`HtmlToolbar.tsx`、`PreviewStylePopover.tsx`、`documentOptions.ts`、`documentSessions.ts`、`styles/document.css`；
+- 测试：`themeSchema` 归一、Graphviz 四观感与作者覆盖优先、缓存联动、`preview-style-popover`、既有 `mermaid-theme` 与 `image-missing-placeholder` 测试对齐。
 
 ## 8. 设计内建议值（实施时可微调）
 
-1. **公式**：进模型做空档（v1 单档"跟随正文"，如实标注当前无操作）；
-2. **命名**：图示（diagram），避免与图像混淆；
-3. **Graphviz 四观感色值**：按 §3.1 初值，真机验收再调。
+1. **公式**：先落模型位与 CSS 变量 `--mf-formula-ink`，不往浮层塞无操作假选项；
+2. **命名**：图示（diagram），避免与用户内容图像（image）混淆；
+3. **Graphviz 四观感色值**：按 §3.1 完整色组落地，真机验收再微调。
