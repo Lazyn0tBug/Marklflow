@@ -157,7 +157,7 @@ it('runs the same everyday nodes in CI as the everyday tier runs locally', () =>
 it('has a Rust job that covers both feature shapes', () => {
   // **默认关闭的 feature 必须有人编** ✓ ⇒⇒ 没人编的 feature 会静悄悄腐烂 ✓ ⇒⇒
   // 两种形状各跑一遍 lint 与测试 ✓ ⇒⇒ **命令写在 lane 里** ✓ ⇒⇒ CI 调的是那条 lane ✓。
-  expect(scripts['lane:native'] ?? '').toContain('cargo fmt --check');
+  expect(scripts['lane:native'] ?? '').toContain('format:check:rust');
   expect(scripts['lane:native'] ?? '').toContain(
     'cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings',
   );
@@ -171,8 +171,26 @@ it('keeps the native tier on the same gates CI runs', () => {
   // **本地那一档与 CI 必须是同一道门** ✓ ⇒⇒ 工具链、格式、两种 feature 形状 ✓。
   const native = scripts['lane:native'] ?? '';
   expect(native).toContain('check:toolchain');
-  expect(native).toContain('cargo fmt --check');
+  expect(native).toContain('format:check:rust');
   expect(native).toContain('--all-features');
+});
+
+it('formats and checks the same set on both sides of the language line', () => {
+  // **"格式"这一项此前只有 TS 那一半** ✓ ⇒⇒ `format` 只跑 oxfmt ✓ ⇒⇒
+  // Rust 的排版藏在 `check:rust` 里 ✓ ⇒⇒⇒⇒ **日常档够不到它** ✓ ⇒⇒
+  // ⇒⇒ 那是"子集冒充整档"（CI-27 那一族 ✓）⇒⇒ ⇒④
+  //
+  // **写的那一套与查的那一套必须一样** ✓ ⇒⇒ 否则"格式过了"又是一句各说各话 ✓ ⇒⇒⇒④
+  // **命令只写一处** ✓ ⇒⇒ `format:check:rust` 是那份事实 ✓ ⇒⇒
+  // **日常档与原生档都调它** ✓ ⇒⇒⇒⇒ 日常档（`lane:static` 经 `format:check` ✓）
+  // 与 CI 的三个原生 job（经 `lane:native` ✓）⇒⇒ 两边都在查 ✓ ⇒⇒⇒④
+  expect(scripts['format'] ?? '').toContain('format:rust');
+  expect(scripts['format:check'] ?? '').toContain('format:check:rust');
+  expect(scripts['format:check:rust'] ?? '').toContain('cargo fmt --check');
+  expect(scripts['format:rust'] ?? '').toContain('cargo fmt');
+  // **原生档自己也要查排版** ✓ ⇒⇒ CI 的三个原生 job 只跑它 ✓ ⇒⇒
+  // ⇒⇒ 少了这一条，CI 就不再查 Rust 的排版了 ✓ ⇒⇒⇒④
+  expect(scripts['lane:native'] ?? '').toContain('format:check:rust');
 });
 
 it('pins the same Rust toolchain locally and in CI', async () => {
