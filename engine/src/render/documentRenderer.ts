@@ -160,12 +160,15 @@ export async function renderDocument(
         severity: 'error',
       });
   }
-  for (const image of root.querySelectorAll('img:not([src])'))
-    diagnostics.push({
-      nodeId: image.getAttribute('data-line') || 'image',
-      message: '图片来源被拒绝或缺失',
-      severity: 'error',
-    });
+  for (const image of root.querySelectorAll('img:not([src])')) {
+    // **原位占位** ✓：无 src 且 alt 为空的 img 会塌缩成不可见 ✓ ⇒⇒ 那是"数据不丢失"的反面 ✓
+    // ⇒⇒ 给 alt 与类名 ✓ ⇒⇒ 读到的是"这里缺了一张图与原因" ✓（与公式的行内错误同一待遇 ✓）
+    // ⇒⇒ 预览与导出同一份 html ✓ ⇒⇒ **看到什么就导出什么** ✓ ⇒⇒④
+    const line = image.getAttribute('data-line') || 'image';
+    image.setAttribute('alt', '图片来源被拒绝或缺失');
+    image.setAttribute('class', 'mf-image-missing');
+    diagnostics.push({nodeId: line, message: '图片来源被拒绝或缺失', severity: 'error'});
+  }
   for (const el of root.querySelectorAll('.markflow-dot-error,[data-mjx-error],merror'))
     diagnostics.push({
       nodeId: el.closest('[data-line]')?.getAttribute('data-line') || 'unknown',

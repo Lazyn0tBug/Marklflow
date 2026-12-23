@@ -1,6 +1,6 @@
 import {documentSchema} from '../model/documentSchema';
 import type {DocumentRecord} from '../model/document';
-import {renderDocument, assertArtifact, throwIfAborted} from './documentRenderer';
+import {renderDocument, throwIfAborted} from './documentRenderer';
 import {ResourceSet} from '../export/resourceSet';
 import {DOCUMENT_CSS, documentStyle} from './documentPresentation';
 import {paginatePreparedContent, type PaginatedDocument} from './htmlPaginator';
@@ -22,7 +22,7 @@ export async function paginateDocument(
     ...scheduling,
     mermaidTheme: doc.theme.mermaidTheme,
   });
-  assertArtifact(rendered);
+  // **分页与流式同一口径** ✓：资源级错误不拒整档 ✓（占位与横幅随 html 走 ✓）⇒⇒④。
   // **无集合 ⇒ 无绑定的那份** ✓：相对引用记为待处理 ✓（M6-3 ✓）——与有集合时同一语义 ✓。
   // **预览自动抓外链** ✓（2026-12-16 增补 ✓）：`remote: true` ⇒⇒ http 引用进资产（与流式同策 ✓）；
   // 导出仍按 `allowRemoteAssets` 选项冻结 ✓。

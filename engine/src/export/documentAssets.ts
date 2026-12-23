@@ -362,7 +362,10 @@ export async function collectAssets(
         ? 'href'
         : 'xlink:href';
     const source = el.getAttribute(attribute);
-    if (!source || source.startsWith('#')) throw new Error('图片来源缺失或不支持');
+    // **缺失的来源不在此拒绝** ✓：净化层剥掉坏 src 的 img 已在渲染层变成原位占位与诊断 ✓
+    // ⇒⇒ 这里没有来源可组织 ✓ ⇒⇒ 跳过即可 ✓（片段引用经 `INV-HTML-4` 改写成同文档引用 ✓）
+    // ⇒⇒ **伪资产的拒绝在解码校验** ✓——那是欺骗，这是缺失 ✓ ⇒⇒④。
+    if (!source || source.startsWith('#')) continue;
     if (found.has(source)) {
       el.setAttribute(attribute, found.get(source)!.data);
       continue;

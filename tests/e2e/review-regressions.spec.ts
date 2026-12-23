@@ -35,7 +35,8 @@ test('shows unsupported content diagnostics and keeps static task state', async 
   await ready(page, '# 任务\n\n- [x] 已做\n- [ ] 待做');
   await expect(page.locator('.mf-doc')).toContainText('未完成');
   await sourceEditor(page).fill('# 静态边界\n\n<canvas>替代说明</canvas>');
-  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'error');
+  // **资源级错误不拒整档** ✓：文档保持 ready ✓，诊断横幅照常列出 ✓（预览宽、交付随 html ✓）。
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await expect(page.locator('.mf-diagnostic')).toContainText('canvas');
 });
 

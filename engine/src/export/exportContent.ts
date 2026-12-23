@@ -2,7 +2,7 @@ import type {DocumentRecord} from '../model/document';
 import {documentSchema} from '../model/documentSchema';
 import {ENGINE_VERSION} from '../model/engineVersion';
 import {exportHtmlSchema, type ExportHtmlArtifact} from '../model/exportHtml';
-import {renderDocument, assertArtifact} from '../render/documentRenderer';
+import {renderDocument} from '../render/documentRenderer';
 import {DOCUMENT_CSS, documentStyle} from '../render/documentPresentation';
 import {enginePorts} from './enginePorts';
 import {assertSelfContainedCss, assertNoUnresolvedResources} from './documentAssets';
@@ -27,7 +27,9 @@ export async function prepareExportContent(
     retainMathML: true,
     mermaidTheme: doc.theme.mermaidTheme,
   });
-  assertArtifact(rendered);
+  // **导出所见即预览所见** ✓：渲染层已把资源缺失变成原位占位与诊断横幅 ✓
+  // ⇒⇒ 冻结那份 html 就是交付那份事实 ✓（§2.1 导出与预览一致 ✓）；
+  // **伪资产仍在组织层拒绝** ✓（`assertNoUnresolvedResources` 与解码校验 ✓）⇒⇒④。
   // **导出只消费已组织的资源** ✓（§2 组织修订 ✓）：不自持读取 ✓ ⇒⇒ 不存在第二条导出路径 ✓。
   const collected = await (options.assets ?? new ResourceSet(undefined)).organize(rendered.html, {
     remote,

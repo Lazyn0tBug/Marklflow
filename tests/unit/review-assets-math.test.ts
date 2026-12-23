@@ -16,14 +16,17 @@ it('preserves license and SVG image assets on re-export', async () => {
   expect(result.assets[0]?.license).toBe('CC-BY 4.0');
   expect(applyDocumentAssets('<svg><image href="picture.png"/></svg>', [asset])).toContain(data);
 });
-it('rejects excessive/invalid asset sources and missing SVG image sources', async () => {
+it('rejects excessive/invalid asset sources and skips missing SVG image sources', async () => {
   const a = (await collectAssets('<img src="' + data + '">')).assets[0];
   if (!a) throw new Error('Expected embedded asset');
   await expect(
     verifyAssets(Array.from({length: 129}, (_, i) => ({...a, source: 'image' + i}))),
   ).rejects.toThrow();
   await expect(verifyAssets([{...a, source: 'javascript:bad()'}])).rejects.toThrow();
-  await expect(collectAssets('<svg><image/></svg>')).rejects.toThrow();
+  // **缺失的来源跳过** ✓：渲染层已用原位占位披露 ✓（那是缺失 ✓）；上面两条是预算与欺骗 ✓ 仍拒 ✓。
+  const skipped = await collectAssets('<svg><image/></svg>');
+  expect(skipped.assets).toEqual([]);
+  expect(skipped.html).toContain('<image');
 });
 it('rebuilds TeX input state once for each document render', async () => {
   const getInputJax = vi.fn(() => [{name: 'TeX', compile: () => {}}]),
