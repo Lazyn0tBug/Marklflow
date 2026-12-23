@@ -151,7 +151,8 @@ pub fn run() {
             files::ipc::detect_native_target,
             files::ipc::is_native_same_directory,
             files::ipc::is_native_target_present,
-            files::ipc::release_native_file
+            files::ipc::release_native_file,
+            chrome::sync_window_theme
         ]);
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。
@@ -184,23 +185,29 @@ pub fn run() {
     });
     // 拖放进来的文件：与选择器同一套授权与身份 ✓（§5.4）。
     // 事件只带授权与身份，不带路径 ✓；页面不能凭它反推路径 ✓。
+    // 主窗口尺寸变更时同步更新 Win11 DWM 圆角偏好（常规态圆角、最大化态直角）✓。
     let builder = builder.on_window_event(|window, event| {
-        let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event else {
-            return;
-        };
         // 只认主窗口：探针的输出宿主不是落文档的地方 ✓。
         if window.label() != chrome::MAIN_WINDOW_LABEL {
             return;
         }
-        let access = window.state::<files::FileAccess>();
-        let dropped = files::grant_dropped(paths.clone(), &access);
-        if dropped.is_empty() {
-            return;
+        match event {
+            tauri::WindowEvent::Resized(_) => {
+                chrome::refresh_window_corners(window);
+            }
+            tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
+                let access = window.state::<files::FileAccess>();
+                let dropped = files::grant_dropped(paths.clone(), &access);
+                if dropped.is_empty() {
+                    return;
+                }
+                let _ = window.emit(
+                    "native-files-dropped",
+                    files::DroppedFiles { files: dropped },
+                );
+            }
+            _ => {}
         }
-        let _ = window.emit(
-            "native-files-dropped",
-            files::DroppedFiles { files: dropped },
-        );
     });
     builder
         .build(tauri::generate_context!())

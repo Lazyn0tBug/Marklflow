@@ -1,10 +1,14 @@
 import {
   DEFAULT_WINDOW_CHROME,
   chromeLayout,
+  parseWindowAppearanceSpec,
   parseWindowChromeConfig,
+  windowAppearanceSpecSchema,
   windowChromeModeSchema,
   windowStyleSchema,
   type ChromeLayout,
+  type WindowAppearancePort,
+  type WindowAppearanceSpec,
   type WindowChromeActions,
   type WindowChromeConfig,
   type WindowChromeMode,
@@ -23,9 +27,13 @@ import {readTauriPlatformInfo} from './runtime';
 export {
   DEFAULT_WINDOW_CHROME,
   chromeLayout,
+  parseWindowAppearanceSpec,
+  windowAppearanceSpecSchema,
   windowChromeModeSchema,
   windowStyleSchema,
   type ChromeLayout,
+  type WindowAppearancePort,
+  type WindowAppearanceSpec,
   type WindowChromeActions,
   type WindowChromeConfig,
   type WindowChromeMode,
@@ -87,4 +95,30 @@ export async function windowChromeActions(): Promise<WindowChromeActions> {
     },
     onResized: async (work) => window.onResized(work),
   };
+}
+
+/**
+ * **将工作台明暗主题、背景色与圆角偏好同步至桌面原生外壳** ✓ ⇒⇒
+ *
+ * 非桌面环境静默跳过；原生命令失败时记录诊断并吞错，不阻断页面渲染 ✓。
+ */
+export async function syncTauriWindowAppearance(spec: WindowAppearanceSpec): Promise<void> {
+  const validated = windowAppearanceSpecSchema.parse(spec);
+  if (typeof window === 'undefined') return;
+  const {isTauri, invoke} = await import('@tauri-apps/api/core');
+  if (!isTauri()) return;
+  try {
+    await invoke('sync_window_theme', {
+      scheme: validated.scheme,
+      backgroundHex: validated.backgroundHex,
+      roundedCorners: validated.roundedCorners,
+    });
+  } catch (error) {
+    await reportFailure({
+      category: 'app-internal-failed',
+      detail: String(error),
+      cause: error,
+      source: 'window-chrome/sync-appearance',
+    });
+  }
 }

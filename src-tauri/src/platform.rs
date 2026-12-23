@@ -9,6 +9,7 @@
 //! - [`fs_permissions`]：文件权限与目录落盘 ✓（Unix 有 mode ✓，Windows 靠目录的 ACL ✓）。
 //! - [`silent_print`]：静默 PDF 输出这个能力 ✓（Windows 有 ✓，别的平台明确说没有 ✓）。
 //! - [`open_directory`]：打开一个目录 ✓（让文件管理器替用户打开 ✓）。
+//! - [`window_appearance`]：窗口外观的平台机制 ✓（Windows 11 同步 DWM 圆角与深浅色 ✓，其它平台空操作 ✓）。
 //!
 //! **为什么现在收** ✓：此前平台差异散在业务文件里（`files.rs`、`pdf_print.rs`）⇒ ⇒
 //! 业务文件读起来要懂平台 ⇒ ⇒ 而"平台机制"是**可以整体换掉**的东西 ✓ ⇒ ⇒
@@ -190,6 +191,125 @@ pub mod fs_permissions {
         #[cfg(not(unix))]
         {
             let _ = options;
+        }
+    }
+}
+
+/// 窗口外观的平台机制（Windows 11 DWM 圆角与深浅色模式）✓。
+///
+/// **契约**（每个平台都成立 ✓，机制不同 ✓）：
+/// - Windows：通过 `DwmSetWindowAttribute` 同步 `DWMWA_USE_IMMERSIVE_DARK_MODE` 与
+///   `DWMWA_WINDOW_CORNER_PREFERENCE`（常规态圆角、最大化态直角）；旧版 Windows 不支持时
+///   只记调试日志，不阻断启动或命令 ✓。
+/// - 非 Windows：空操作（macOS / Linux 依靠系统原生外框与 Tauri 主题/背景色接口）✓。
+pub mod window_appearance {
+    /// 同步 `tauri::Window` 的平台外观属性（深浅色标志 + 圆角偏好）✓。
+    pub fn apply_to_window<R: tauri::Runtime>(
+        window: &tauri::Window<R>,
+        is_dark: bool,
+        rounded_corners: bool,
+    ) {
+        #[cfg(target_os = "windows")]
+        {
+            let Ok(hwnd) = window.hwnd() else {
+                return;
+            };
+            apply_hwnd_dwm(hwnd, is_dark, rounded_corners);
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = (window, is_dark, rounded_corners);
+        }
+    }
+
+    /// 同步 `tauri::WebviewWindow` 的平台外观属性（主窗口出生时调用）✓。
+    pub fn apply_to_webview_window<R: tauri::Runtime>(
+        window: &tauri::WebviewWindow<R>,
+        is_dark: bool,
+        rounded_corners: bool,
+    ) {
+        #[cfg(target_os = "windows")]
+        {
+            let Ok(hwnd) = window.hwnd() else {
+                return;
+            };
+            apply_hwnd_dwm(hwnd, is_dark, rounded_corners);
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = (window, is_dark, rounded_corners);
+        }
+    }
+
+    /// 仅刷新 `tauri::Window` 的圆角偏好（用于最大化 / 还原等尺寸变更事件）✓。
+    pub fn apply_corners_to_window<R: tauri::Runtime>(
+        window: &tauri::Window<R>,
+        rounded_corners: bool,
+    ) {
+        #[cfg(target_os = "windows")]
+        {
+            let Ok(hwnd) = window.hwnd() else {
+                return;
+            };
+            apply_hwnd_corners(hwnd, rounded_corners);
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = (window, rounded_corners);
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn apply_hwnd_dwm(
+        hwnd: windows::Win32::Foundation::HWND,
+        is_dark: bool,
+        rounded_corners: bool,
+    ) {
+        use std::ffi::c_void;
+        use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+
+        let dark_flag = i32::from(is_dark);
+        // SAFETY: `hwnd` 来自 Tauri 活窗口；`dark_flag` 为栈上 4 字节 Win32 BOOL 值，
+        // 指针与字节长度严格匹配 `DWMWA_USE_IMMERSIVE_DARK_MODE` 的 ABI 要求。
+        let dark_result = unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                std::ptr::from_ref(&dark_flag).cast::<c_void>(),
+                u32::try_from(std::mem::size_of::<i32>()).unwrap_or(4),
+            )
+        };
+        if let Err(error) = dark_result {
+            tracing::debug!(target: "chrome", ?error, "DWM 深浅色属性未生效（旧版 Windows 上可忽略）");
+        }
+        apply_hwnd_corners(hwnd, rounded_corners);
+    }
+
+    #[cfg(target_os = "windows")]
+    fn apply_hwnd_corners(hwnd: windows::Win32::Foundation::HWND, rounded_corners: bool) {
+        use std::ffi::c_void;
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
+            DWM_WINDOW_CORNER_PREFERENCE,
+        };
+
+        let preference: DWM_WINDOW_CORNER_PREFERENCE = if rounded_corners {
+            DWMWCP_ROUND
+        } else {
+            DWMWCP_DONOTROUND
+        };
+        // SAFETY: `hwnd` 来自 Tauri 活窗口；`preference` 为栈上 4 字节枚举值，
+        // 指针与字节长度严格匹配 `DWMWA_WINDOW_CORNER_PREFERENCE` 的 ABI 要求。
+        let corner_result = unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                std::ptr::from_ref(&preference).cast::<c_void>(),
+                u32::try_from(std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>()).unwrap_or(4),
+            )
+        };
+        if let Err(error) = corner_result {
+            tracing::debug!(target: "chrome", ?error, "DWM 圆角属性未生效（Windows 10 上可忽略）");
         }
     }
 }

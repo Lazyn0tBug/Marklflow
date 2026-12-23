@@ -2,7 +2,15 @@
 //! ⇒ ⇒ 页面侧只读结果 ✓ ⇒ ⇒ 页面不复制平台规则 ✓ ⇒ ⇒
 //! **它管什么** ✓：边框 ✓、阴影 ✓、标题栏样式 ✓ ⇒ ⇒
 //! **不归它管** ✓：拖拽区与窗口按钮长什么样 ✓ ⇒ ⇒ 那是页面侧的事 ✓ ⇒ ⇒
-//! （`INV-CHROME-1` ✓ ⇒ ⇒ 《自绘窗口外框》§3 ✓）
+//! （`INV-CHROME-1` ✓ ⇒ ⇒ 《自绘窗口外框》§3 ✓、《原生执行器端口与双端演进契约》§2 ✓）
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crate::commands::WebCommand;
+use crate::files::ipc::{in_command_span, NativeFailure};
+
+/// 非最大化状态下是否请求 OS 级圆角外框（默认开启，随 `sync_window_theme` 更新）✓。
+static ROUNDED_CORNERS_DESIRED: AtomicBool = AtomicBool::new(true);
 
 /// **外框有三种样子** ✓ ⇒ ⇒ 一个地方列全 ✓ ⇒ ⇒ 页面按名字认它 ✓ ⇒ ⇒
 ///
@@ -93,7 +101,20 @@ pub fn build_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(
     )
     .initialization_script(page_script(chosen, style));
     match shaped.build() {
-        Ok(window) => Ok(window),
+        Ok(window) => {
+            if chosen == ChromeMode::Custom {
+                let maximized = window.is_maximized().unwrap_or(false);
+                let rounded = effective_rounded_corners(
+                    chosen,
+                    ROUNDED_CORNERS_DESIRED.load(Ordering::Relaxed),
+                    maximized,
+                );
+                // 模板底色为深色 `#0a0a0a`，启动时先同步深色与圆角偏好；
+                // 首帧前端挂载后再由 `sync_window_theme` 对齐用户真实主题。
+                crate::platform::window_appearance::apply_to_webview_window(&window, true, rounded);
+            }
+            Ok(window)
+        }
         Err(error) => {
             tracing::warn!(target: "chrome", ?error, "窗口外框没能改成应用自己的样子");
             tauri::WebviewWindowBuilder::from_config(manager, template)?
@@ -101,6 +122,120 @@ pub fn build_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(
                 .build()
         }
     }
+}
+
+/// 窗口尺寸变化时刷新圆角偏好：常规态圆角、最大化态直角 ✓。
+pub(crate) fn refresh_window_corners<R: tauri::Runtime>(window: &tauri::Window<R>) {
+    let chosen = mode();
+    if chosen != ChromeMode::Custom {
+        return;
+    }
+    let maximized = window.is_maximized().unwrap_or(false);
+    let rounded = effective_rounded_corners(
+        chosen,
+        ROUNDED_CORNERS_DESIRED.load(Ordering::Relaxed),
+        maximized,
+    );
+    crate::platform::window_appearance::apply_corners_to_window(window, rounded);
+}
+
+/// 决定当前外框模式与窗口状态下是否启用 DWM 圆角（仅 `Custom` 且非最大化时生效）✓。
+pub(crate) fn effective_rounded_corners(
+    chosen: ChromeMode,
+    desired: bool,
+    maximized: bool,
+) -> bool {
+    chosen == ChromeMode::Custom && desired && !maximized
+}
+
+/// 校验并解析明暗主题名（仅接受 `"light"` 或 `"dark"`）✓。
+pub(crate) fn parse_theme_scheme(scheme: &str) -> Result<tauri::Theme, &'static str> {
+    match scheme {
+        "light" => Ok(tauri::Theme::Light),
+        "dark" => Ok(tauri::Theme::Dark),
+        _ => Err("invalid-theme-scheme"),
+    }
+}
+
+/// 校验并解析标准 `#rrggbb` 十六进制色值（拒绝缩写、透明通道、非十六进制字符）✓。
+pub(crate) fn parse_rgb_hex(hex: &str) -> Result<(u8, u8, u8), &'static str> {
+    let bytes = hex.as_bytes();
+    if bytes.len() != 7 || bytes[0] != b'#' || !bytes[1..].iter().all(u8::is_ascii_hexdigit) {
+        return Err("invalid-background-hex");
+    }
+    let r = u8::from_str_radix(&hex[1..3], 16).map_err(|_| "invalid-background-hex")?;
+    let g = u8::from_str_radix(&hex[3..5], 16).map_err(|_| "invalid-background-hex")?;
+    let b = u8::from_str_radix(&hex[5..7], 16).map_err(|_| "invalid-background-hex")?;
+    Ok((r, g, b))
+}
+
+/// 同步原生窗口外观：明暗主题、窗口/WebView 底色与非最大化态 DWM 圆角偏好 ✓
+/// （《原生执行器端口与双端演进契约》§2 ✓）。
+#[tauri::command]
+pub(crate) fn sync_window_theme(
+    webview: tauri::Webview,
+    scheme: String,
+    background_hex: String,
+    rounded_corners: bool,
+    call_id: Option<String>,
+) -> Result<(), NativeFailure> {
+    in_command_span(
+        WebCommand::SyncWindowTheme,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let theme = parse_theme_scheme(&scheme).map_err(|reason| {
+                tracing::warn!(
+                    event = "operation_result",
+                    result = "error",
+                    command = command,
+                    reason_code = reason,
+                    elapsed_ms = started.elapsed().as_millis(),
+                );
+                "app-internal-failed".to_owned()
+            })?;
+            let (r, g, b) = parse_rgb_hex(&background_hex).map_err(|reason| {
+                tracing::warn!(
+                    event = "operation_result",
+                    result = "error",
+                    command = command,
+                    reason_code = reason,
+                    elapsed_ms = started.elapsed().as_millis(),
+                );
+                "app-internal-failed".to_owned()
+            })?;
+
+            ROUNDED_CORNERS_DESIRED.store(rounded_corners, Ordering::Relaxed);
+            let window = webview.window();
+            let color = tauri::window::Color(r, g, b, 255);
+            if let Err(error) = window.set_theme(Some(theme)) {
+                tracing::debug!(target: "chrome", ?error, "原生窗口主题同步失败");
+            }
+            if let Err(error) = window.set_background_color(Some(color)) {
+                tracing::debug!(target: "chrome", ?error, "原生窗口背景色同步失败");
+            }
+            if let Err(error) = webview.set_background_color(Some(color)) {
+                tracing::debug!(target: "chrome", ?error, "WebView 背景色同步失败");
+            }
+            let maximized = window.is_maximized().unwrap_or(false);
+            let rounded = effective_rounded_corners(mode(), rounded_corners, maximized);
+            crate::platform::window_appearance::apply_to_window(
+                &window,
+                matches!(theme, tauri::Theme::Dark),
+                rounded,
+            );
+
+            tracing::info!(
+                event = "operation_result",
+                result = "ok",
+                command = command,
+                scheme = scheme.as_str(),
+                rounded_corners = rounded,
+                elapsed_ms = started.elapsed().as_millis(),
+            );
+            Ok(())
+        },
+    )
 }
 
 /// **外框设置挂到建窗口的那一步上** ✓ ⇒⇒ 三种模式各一个样子 ✓ ⇒⇒
@@ -180,5 +315,35 @@ mod tests {
             .collect();
         assert_eq!(main.len(), 1, "主窗口应恰好一个");
         assert_eq!(main[0]["create"], serde_json::Value::Bool(false));
+    }
+
+    #[test]
+    fn parse_theme_scheme_accepts_only_light_and_dark() {
+        assert_eq!(parse_theme_scheme("light"), Ok(tauri::Theme::Light));
+        assert_eq!(parse_theme_scheme("dark"), Ok(tauri::Theme::Dark));
+        assert!(parse_theme_scheme("system").is_err());
+        assert!(parse_theme_scheme("Dark").is_err());
+        assert!(parse_theme_scheme("").is_err());
+    }
+
+    #[test]
+    fn parse_rgb_hex_accepts_six_digit_hex_and_rejects_invalid_inputs() {
+        assert_eq!(parse_rgb_hex("#0a0a0a"), Ok((0x0a, 0x0a, 0x0a)));
+        assert_eq!(parse_rgb_hex("#F5F5F5"), Ok((0xf5, 0xf5, 0xf5)));
+        assert_eq!(parse_rgb_hex("#12abEF"), Ok((0x12, 0xab, 0xef)));
+        assert!(parse_rgb_hex("0a0a0a").is_err());
+        assert!(parse_rgb_hex("#fff").is_err());
+        assert!(parse_rgb_hex("#0a0a0aff").is_err());
+        assert!(parse_rgb_hex("#zzzzzz").is_err());
+        assert!(parse_rgb_hex("#0a0a0a ").is_err());
+    }
+
+    #[test]
+    fn effective_rounded_corners_only_applies_to_non_maximized_custom_chrome() {
+        assert!(effective_rounded_corners(ChromeMode::Custom, true, false));
+        assert!(!effective_rounded_corners(ChromeMode::Custom, true, true));
+        assert!(!effective_rounded_corners(ChromeMode::Custom, false, false));
+        assert!(!effective_rounded_corners(ChromeMode::Overlay, true, false));
+        assert!(!effective_rounded_corners(ChromeMode::Native, true, false));
     }
 }

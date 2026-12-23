@@ -90,3 +90,31 @@ export interface WindowChromePort {
   readConfig(): Promise<WindowChromeConfig>;
   loadActions(): Promise<WindowChromeActions>;
 }
+
+/** 标准 #rrggbb 十六进制色值校验（与原生侧 `chrome::parse_rgb_hex` 同口径）。 */
+export const windowAppearanceSpecSchema = z.object({
+  scheme: z.enum(['light', 'dark']),
+  backgroundHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  roundedCorners: z.boolean(),
+});
+
+/** 窗口外观同步规约（《原生执行器端口与双端演进契约》§2.2）。 */
+export interface WindowAppearanceSpec {
+  readonly scheme: 'light' | 'dark';
+  /** 与当前工作台画布底色一致的标准 #rrggbb 十六进制色值。 */
+  readonly backgroundHex: string;
+  /** 非最大化状态下请求 OS 级圆角外框（仅在支持的桌面平台生效）。 */
+  readonly roundedCorners: boolean;
+}
+
+/** 校验并解析窗口外观同步规约；不合法时返回 undefined。 */
+export function parseWindowAppearanceSpec(value: unknown): WindowAppearanceSpec | undefined {
+  if (value === undefined) return undefined;
+  const parsed = windowAppearanceSpecSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** 窗口外观与主题同步端口（Web 端更新 theme-color，桌面端转发至原生 `sync_window_theme`）。 */
+export interface WindowAppearancePort {
+  syncAppearance(spec: WindowAppearanceSpec): Promise<void>;
+}

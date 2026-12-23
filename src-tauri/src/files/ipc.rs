@@ -62,7 +62,7 @@ fn ensure_allowed(command: &str, identity: &source_guard::Identity) -> Result<()
 /// 于是"受保护的命令"与"页面可回传的命令"**不可能各说各话** ✓：
 /// 新加一个受保护命令而忘了进枚举 ✓，**编译不过** ✓。
 /// 命令体拿到的是同一个名字 ✓，所以日志里的命令名与页面回传的名字必然一致 ✓。
-pub(super) fn in_command_span<T>(
+pub(crate) fn in_command_span<T>(
     command: WebCommand,
     webview: &tauri::Webview,
     call_id: Option<&str>,

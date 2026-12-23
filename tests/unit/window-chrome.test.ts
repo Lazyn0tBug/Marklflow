@@ -3,13 +3,16 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {
   DEFAULT_WINDOW_CHROME,
   chromeLayout,
+  parseWindowAppearanceSpec,
   parseWindowChromeConfig,
 } from '@/src/application/workbench/windowChrome';
 import {
+  createWebWindowAppearancePort,
   createWebWindowChromePort,
   readInjectedWindowChrome,
   readWindowChrome,
   readonlyWindowChromeActions,
+  syncWindowAppearance,
 } from '@/src/platform/windowChrome';
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
 
@@ -163,4 +166,112 @@ it('keeps windowChrome contract pure and blocks UI components from importing pla
       ),
     ).not.toEqual([]);
   }
+});
+
+it('validates window appearance specs strictly with #rrggbb hex and light/dark scheme', () => {
+  expect(
+    parseWindowAppearanceSpec({
+      scheme: 'dark',
+      backgroundHex: '#0a0a0a',
+      roundedCorners: true,
+    }),
+  ).toEqual({
+    scheme: 'dark',
+    backgroundHex: '#0a0a0a',
+    roundedCorners: true,
+  });
+  expect(
+    parseWindowAppearanceSpec({
+      scheme: 'light',
+      backgroundHex: '#F5F5F5',
+      roundedCorners: false,
+    }),
+  ).toEqual({
+    scheme: 'light',
+    backgroundHex: '#F5F5F5',
+    roundedCorners: false,
+  });
+  expect(
+    parseWindowAppearanceSpec({scheme: 'system', backgroundHex: '#0a0a0a', roundedCorners: true}),
+  ).toBeUndefined();
+  expect(
+    parseWindowAppearanceSpec({scheme: 'dark', backgroundHex: '#fff', roundedCorners: true}),
+  ).toBeUndefined();
+  expect(
+    parseWindowAppearanceSpec({scheme: 'dark', backgroundHex: '#0a0a0aff', roundedCorners: true}),
+  ).toBeUndefined();
+  expect(
+    parseWindowAppearanceSpec({scheme: 'dark', backgroundHex: '0a0a0a', roundedCorners: true}),
+  ).toBeUndefined();
+});
+
+it('updates meta[name="theme-color"] on Web without invoking native sync_window_theme', async () => {
+  native.isTauri.mockReturnValue(false);
+  const head = document.createElement('head');
+  const fakeDoc = {
+    head,
+    createElement: (tag: string) => document.createElement(tag),
+  } as unknown as Document;
+
+  const webPort = createWebWindowAppearancePort(fakeDoc);
+  await webPort.syncAppearance({
+    scheme: 'dark',
+    backgroundHex: '#0a0a0a',
+    roundedCorners: true,
+  });
+  expect(head.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#0a0a0a');
+
+  await syncWindowAppearance(
+    {
+      scheme: 'light',
+      backgroundHex: '#f5f5f5',
+      roundedCorners: true,
+    },
+    fakeDoc,
+  );
+  expect(head.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1);
+  expect(head.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#f5f5f5');
+  expect(native.invoke).not.toHaveBeenCalled();
+});
+
+it('forwards appearance spec to native sync_window_theme on Tauri desktop and reports errors quietly', async () => {
+  native.isTauri.mockReturnValue(true);
+  native.invoke.mockResolvedValue(undefined);
+  const head = document.createElement('head');
+  const fakeDoc = {
+    head,
+    createElement: (tag: string) => document.createElement(tag),
+  } as unknown as Document;
+
+  await syncWindowAppearance(
+    {
+      scheme: 'light',
+      backgroundHex: '#f5f5f5',
+      roundedCorners: true,
+    },
+    fakeDoc,
+  );
+  expect(head.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#f5f5f5');
+  expect(native.invoke).toHaveBeenCalledExactlyOnceWith('sync_window_theme', {
+    scheme: 'light',
+    backgroundHex: '#f5f5f5',
+    roundedCorners: true,
+  });
+
+  native.invoke.mockRejectedValueOnce(new Error('dwm unavailable'));
+  await expect(
+    syncWindowAppearance(
+      {
+        scheme: 'dark',
+        backgroundHex: '#0a0a0a',
+        roundedCorners: false,
+      },
+      fakeDoc,
+    ),
+  ).resolves.toBeUndefined();
+  expect(failures.reportFailure).toHaveBeenCalledTimes(1);
+  expect(failures.reportFailure.mock.calls[0]?.[0]).toMatchObject({
+    category: 'app-internal-failed',
+    source: 'window-chrome/sync-appearance',
+  });
 });

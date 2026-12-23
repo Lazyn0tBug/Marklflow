@@ -409,6 +409,13 @@ export default function App() {
    * ⇒⇒ 这里只读不算 ✓ ⇒⇒ 算的那处在平台层 ✓ ⇒⇒（《自绘窗口外框》§4 ✓）
    */
   const windowChrome = useWindowChromeLayout();
+  useEffect(() => {
+    void host.windowAppearance.syncAppearance({
+      scheme: resolvedTheme.colorScheme,
+      backgroundHex: resolvedTheme.tokens.appBg,
+      roundedCorners: windowChrome.border,
+    });
+  }, [host, resolvedTheme.colorScheme, resolvedTheme.tokens.appBg, windowChrome.border]);
   const demoMessages = useDemoMessages();
 
   /** 通知面的一条：不带类别的那种，那是成功或提示，失败走 `reportFailure`（那里带类别与诊断 id），不混。 */

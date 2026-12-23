@@ -8,7 +8,9 @@ import {
 import {createImportServices, type ImportServices} from '../application/workspace/importServices';
 import type {LogDirectoryPort} from '../application/workspace/logDirectoryEntry';
 import type {OpenResult} from '../application/workspace/sourceImport';
+import type {WindowAppearancePort} from '../application/workbench/windowChrome';
 import {logDirectory as defaultLogDirectory} from './logDirectory';
+import {defaultWindowAppearancePort} from './windowChrome';
 import {nativeDiskPorts} from './tauri/filePorts';
 import {
   detectNativeTarget,
@@ -74,6 +76,8 @@ export interface HostPlatform {
   adoptDroppedDirectory(drop: DropLike, documentId: string): Promise<boolean>;
   /** 桌面日志目录打开端口。 */
   readonly logDirectory: LogDirectoryPort;
+  /** 窗口外观与主题同步端口（Web 端更新 theme-color，桌面端转发原生 `sync_window_theme`）。 */
+  readonly windowAppearance: WindowAppearancePort;
 }
 
 export interface HostPlatformDependencies {
@@ -83,6 +87,7 @@ export interface HostPlatformDependencies {
   readonly directoryGrants?: DirectoryGrants;
   readonly adoptDirectory?: typeof defaultAdoptDroppedDirectory;
   readonly logDirectory?: LogDirectoryPort;
+  readonly windowAppearance?: WindowAppearancePort;
   readonly selectNativeOpen?: () => Promise<HostNativeSelection[] | undefined>;
   readonly listenNativeDrop?: (
     handler: (files: HostNativeSelection[]) => void,
@@ -100,6 +105,7 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
   const directoryGrants = deps.directoryGrants ?? createDirectoryGrants();
   const adoptDirectory = deps.adoptDirectory ?? defaultAdoptDroppedDirectory;
   const logDir = deps.logDirectory ?? defaultLogDirectory;
+  const windowAppearance = deps.windowAppearance ?? defaultWindowAppearancePort;
   const selectOpen = deps.selectNativeOpen ?? defaultSelectNativeOpen;
   const listenDrop = deps.listenNativeDrop ?? defaultListenNativeDrop;
   const releaseFile = deps.releaseNativeFile ?? defaultReleaseNativeFile;
@@ -141,5 +147,6 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
     pickDirectoryGrant: (documentId) => directoryGrants.pick(documentId),
     adoptDroppedDirectory: (drop, documentId) => adoptDirectory(drop, directoryGrants, documentId),
     logDirectory: logDir,
+    windowAppearance,
   };
 }
