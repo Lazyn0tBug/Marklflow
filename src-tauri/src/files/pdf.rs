@@ -8,10 +8,13 @@
 
 use std::path::Path;
 
+use tauri::Manager;
+
 use crate::commands::WebCommand;
+use crate::source_guard;
 
 use super::access::FileAccess;
-use super::ipc::{in_command_span, NativeFailure};
+use super::ipc::{with_command_identity, NativeFailure};
 
 /// 产品形态打印的回执与留证读数。
 ///
@@ -81,68 +84,92 @@ pub async fn print_native_pdf(
     webview: tauri::Webview,
     call_id: Option<String>,
     app: tauri::AppHandle,
-    access: tauri::State<'_, FileAccess>,
     html: String,
     key: String,
     // **那张纸** ✓ ⇒⇒ 名字要认得 ✓ ⇒⇒ 认不得就不打 ✓ ⇒⇒ 契约 `INV-PAPER-2` ✓ ⇒⇒ ⇒④
     paper_size: Option<String>,
 ) -> Result<String, NativeFailure> {
     // **走来源守卫** ✓：这个命令写文件 ✓，守卫是本项目唯一的隔离层 ✓。
-    in_command_span(
-        WebCommand::PrintNativePdf,
-        &webview,
-        call_id.as_deref(),
-        |started, cmd| {
-            let outcome = print_native_pdf_impl(&app, &access, &html, &key, paper_size.as_deref());
-            let elapsed = started.elapsed().as_millis();
-            match outcome {
-                Ok(receipt) => {
-                    if receipt.committed {
-                        tracing::info!(
-                            event = "operation_result",
-                            result = "ok",
-                            command = cmd,
-                            bytes = receipt.bytes,
-                            elapsed_ms = elapsed,
-                            committed = receipt.committed,
-                            pdf_temp_removed = receipt.pdf_temp_removed,
-                        );
-                    } else {
-                        // 印出来了但没提交成功：原文件还在，**不是 saved** ✓。
-                        // 稳定码给证据看 ✓（人读的原因在返回值里 ✓）。
+    // **身份在命令线程取好** ✓（`Webview` 不进阻塞任务 ✓）⇒⇒
+    // ⇒⇒ **打印那段分钟级的轮询进阻塞池** ✓（`spawn_blocking` ✓）
+    // ⇒⇒ 异步运行时的工作线程不被占住 ✓ ⇒⇒ 其余命令照常进 ✓ ⇒⇒④
+    let identity = source_guard::Identity::from_labels(webview.window().label(), webview.label());
+    let joined = tauri::async_runtime::spawn_blocking(move || {
+        with_command_identity(
+            WebCommand::PrintNativePdf,
+            &identity,
+            call_id.as_deref(),
+            |started, cmd| {
+                let access = app.state::<FileAccess>();
+                let outcome =
+                    print_native_pdf_impl(&app, &access, &html, &key, paper_size.as_deref());
+                let elapsed = started.elapsed().as_millis();
+                match outcome {
+                    Ok(receipt) => {
+                        if receipt.committed {
+                            tracing::info!(
+                                event = "operation_result",
+                                result = "ok",
+                                command = cmd,
+                                bytes = receipt.bytes,
+                                elapsed_ms = elapsed,
+                                committed = receipt.committed,
+                                pdf_temp_removed = receipt.pdf_temp_removed,
+                            );
+                        } else {
+                            // 印出来了但没提交成功：原文件还在，**不是 saved** ✓。
+                            // 稳定码给证据看 ✓（人读的原因在返回值里 ✓）。
+                            tracing::warn!(
+                                event = "operation_result",
+                                result = "error",
+                                command = cmd,
+                                reason_code = "print-not-committed",
+                                bytes = receipt.bytes,
+                                elapsed_ms = elapsed,
+                                committed = receipt.committed,
+                                pdf_temp_removed = receipt.pdf_temp_removed,
+                            );
+                        }
+                        Ok(receipt.receipt.to_owned())
+                    }
+                    Err(failure) => {
                         tracing::warn!(
                             event = "operation_result",
                             result = "error",
                             command = cmd,
-                            reason_code = "print-not-committed",
-                            bytes = receipt.bytes,
+                            reason_code = "print-failed",
+                            reason = %failure.reason,
                             elapsed_ms = elapsed,
-                            committed = receipt.committed,
-                            pdf_temp_removed = receipt.pdf_temp_removed,
+                            committed = false,
+                            // 清理的结果也留证 ✓：失败路径上的临时文件同样可能删不掉 ✓。
+                            pdf_temp_removed = failure.pdf_temp_removed,
                         );
+                        // 打印路径的失败原因是**诊断句**（"打印宿主创建失败"）✓，不是机器码 ✓：
+                        // 命令边界只给稳定的码 ✓（§3.1：打印路径不在 M4a 的范围 ✓）。
+                        // 诊断句留在原生侧 ✓：探针按它取证 ✓（它直接读 impl 的回执 ✓）。
+                        Err("print-failed".to_owned())
                     }
-                    Ok(receipt.receipt.to_owned())
                 }
-                Err(failure) => {
-                    tracing::warn!(
-                        event = "operation_result",
-                        result = "error",
-                        command = cmd,
-                        reason_code = "print-failed",
-                        reason = %failure.reason,
-                        elapsed_ms = elapsed,
-                        committed = false,
-                        // 清理的结果也留证 ✓：失败路径上的临时文件同样可能删不掉 ✓。
-                        pdf_temp_removed = failure.pdf_temp_removed,
-                    );
-                    // 打印路径的失败原因是**诊断句**（"打印宿主创建失败"）✓，不是机器码 ✓：
-                    // 命令边界只给稳定的码 ✓（§3.1：打印路径不在 M4a 的范围 ✓）。
-                    // 诊断句留在原生侧 ✓：探针按它取证 ✓（它直接读 impl 的回执 ✓）。
-                    Err("print-failed".to_owned())
-                }
-            }
-        },
-    )
+            },
+        )
+    })
+    .await;
+    match joined {
+        Ok(result) => result,
+        Err(join) => {
+            // **这一支只在阻塞任务崩了才走** ✓：按该命令的失败族给稳定码 ✓，原因留在日志 ✓
+            // （span 上下文在阻塞线程身上 ✓，这条平面记录没有它 ✓——按理不可达 ✓）。
+            tracing::error!(
+                event = "operation_result",
+                result = "error",
+                command = "print_native_pdf",
+                reason_code = "print-failed",
+                reason = %join,
+                committed = false,
+            );
+            Err(NativeFailure::from_code("print-failed".to_owned()))
+        }
+    }
 }
 
 /// 取授权里的目标路径。

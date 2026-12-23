@@ -300,6 +300,10 @@ impl Visit for FieldCollector<'_> {
 }
 
 /// JSON 形态的记录：必填字段 + span 上下文（无 span 时为 null）+ 事件字段。
+///
+/// **组装与转义都归 serde** ✓：加字段 = 加结构体字段 ✓ ⇒⇒ 逗号/引号/嵌套没有手写的机会 ✓ ⇒⇒④。
+/// 字段顺序即声明顺序 ✓；扩展字段按 `BTreeMap` 序平铺 ✓（与既有输出一致 ✓）；
+/// `event` 已是声明字段 ✓ ⇒⇒ 平铺时跳过它 ✓（重复键不是合法记录 ✓）。
 fn json_record(
     run_id: &str,
     timestamp: SystemTime,
@@ -308,40 +312,51 @@ fn json_record(
     fields: &BTreeMap<String, String>,
     span: Option<(String, Option<u64>, Option<u64>)>,
 ) -> String {
-    let mut line = String::from("{\"schema_version\":");
-    line.push_str(&SCHEMA_VERSION.to_string());
-    line.push_str(",\"run_id\":");
-    line.push_str(&json_string(run_id));
-    line.push_str(",\"timestamp\":");
-    line.push_str(&json_string(&iso_timestamp(timestamp)));
-    line.push_str(",\"level\":");
-    line.push_str(&json_string(level));
-    line.push_str(",\"event\":");
-    line.push_str(&json_string(
-        fields.get("event").map_or(fallback_event, String::as_str),
-    ));
-    line.push_str(",\"span\":");
-    match &span {
-        Some((name, id, parent)) => {
-            line.push_str(&format!(
-                "{{\"name\":{},\"id\":{},\"parent_id\":{}}}",
-                json_string(name),
-                json_number(*id),
-                json_number(*parent)
-            ));
-        }
-        None => line.push_str("null"),
+    #[derive(serde::Serialize)]
+    struct SpanLine {
+        name: String,
+        id: Option<u64>,
+        parent_id: Option<u64>,
     }
-    for (key, value) in fields {
-        if key == "event" {
-            continue;
+
+    /// 扩展字段平铺 ✓：`event` 是声明字段 ✓ ⇒⇒ 这里跳过它 ✓。
+    struct ExtraFields<'a>(&'a BTreeMap<String, String>);
+
+    impl serde::Serialize for ExtraFields<'_> {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.collect_map(self.0.iter().filter(|(key, _)| key.as_str() != "event"))
         }
-        line.push(',');
-        line.push_str(&json_string(key));
-        line.push(':');
-        line.push_str(&json_string(value));
     }
-    line.push_str("}\n");
+
+    #[derive(serde::Serialize)]
+    struct RecordLine<'a> {
+        schema_version: u32,
+        run_id: &'a str,
+        timestamp: &'a str,
+        level: &'a str,
+        event: &'a str,
+        span: Option<SpanLine>,
+        #[serde(flatten)]
+        extra: ExtraFields<'a>,
+    }
+
+    let span = span.map(|(name, id, parent_id)| SpanLine {
+        name,
+        id,
+        parent_id,
+    });
+    let record = RecordLine {
+        schema_version: SCHEMA_VERSION,
+        run_id,
+        timestamp: &iso_timestamp(timestamp),
+        level,
+        event: fields.get("event").map_or(fallback_event, String::as_str),
+        span,
+        extra: ExtraFields(fields),
+    };
+    // 序列化写进 `String` 不会失败 ✓（I/O 不在此处 ✓）⇒⇒ `expect` 带依据 ✓。
+    let mut line = serde_json::to_string(&record).expect("记录序列化写进 String 不会失败");
+    line.push('\n');
     line
 }
 
@@ -385,25 +400,6 @@ fn json_number(value: Option<u64>) -> String {
         Some(value) => value.to_string(),
         None => "null".to_owned(),
     }
-}
-
-/// JSON 字符串转义。
-fn json_string(value: &str) -> String {
-    let mut out = String::with_capacity(value.len() + 2);
-    out.push('"');
-    for c in value.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
 }
 
 /// UTC 时间戳（毫秒精度，ISO 8601）。
@@ -514,9 +510,21 @@ mod tests {
     }
 
     #[test]
-    fn escapes_json_strings() {
-        assert_eq!(json_string("a\"b\\c"), "\"a\\\"b\\\\c\"");
-        assert_eq!(json_string("line\nbreak"), "\"line\\nbreak\"");
+    fn json_record_escapes_quotes_and_control_characters_in_field_values() {
+        let mut fields = sample_fields();
+        fields.insert("body".to_owned(), "a\"b\\c\nd".to_owned());
+        let line = json_record(
+            "run-1",
+            UNIX_EPOCH,
+            "INFO",
+            "source_decision",
+            &fields,
+            None,
+        );
+        let value: serde_json::Value = serde_json::from_str(line.trim()).unwrap();
+        assert_eq!(value["body"], "a\"b\\c\nd");
+        // 字节级：引号、反斜杠与换行都以两字符转义进文 ✓（不是裸字符 ✓）。
+        assert!(line.contains("a\\\"b\\\\c\\nd"));
     }
 
     fn sample_fields() -> BTreeMap<String, String> {

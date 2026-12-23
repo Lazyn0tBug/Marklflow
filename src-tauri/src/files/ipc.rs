@@ -74,7 +74,7 @@ pub(super) fn in_command_span<T>(
 
 // The production entry supplies the owned native identity; this seam also lets tests
 // exercise the same guard and command body without constructing a WebView.
-fn with_command_identity<T>(
+pub(super) fn with_command_identity<T>(
     command: WebCommand,
     identity: &source_guard::Identity,
     call_id: Option<&str>,
@@ -146,7 +146,7 @@ pub struct NativeFailure {
 }
 
 impl NativeFailure {
-    fn from_code(code: String) -> Self {
+    pub(super) fn from_code(code: String) -> Self {
         NativeFailure {
             code,
             limit_bytes: None,
