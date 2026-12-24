@@ -4,9 +4,13 @@
 
 ---
 
-## 1. 运行期配置（`conf/markflow.toml`）
+## 1. 运行期配置（`conf/markflow.toml` 与用户覆写）
 
-桌面端启动时读取 `<当前工作目录>/conf/markflow.toml`（开发期向上查找包含 `conf/` 的仓库根），日志目录固定为 `<当前工作目录>/log/`。配置缺失或损坏时自动回退默认值，并将配置来源写入启动日志 `run_start`。
+桌面端采用只读基线 + 可选用户覆写的两层 TOML 配置模型，并将发布版运行日志收敛到用户级可写数据目录（详见 [数据、存储与配置汇聚规格](data-and-storage.md) §4.4）：
+
+- **基线配置（只读）**：`<app_root>/conf/markflow.toml`（开发期向上查找包含 `conf/` 的仓库根；发布期为可执行文件所在目录）。
+- **用户覆写配置（可选、手写）**：`<app_local_data_dir>/markflow.toml`，存在时按表级字段覆写基线，程序绝不自动回写；任一层缺失或损坏均不阻断启动（有效层保留，均无效时回退默认值），最终来源写入启动日志 `run_start` 的 `config_source`。
+- **日志目录路由**：开发构建保持 `<仓库根>/log/`（`log_directory_source = "current_directory"`）；发布构建落于 `<app_local_data_dir>/log/`（`log_directory_source = "app_local_data_dir"`，不可用时回退 `<app_root>/log/`）。
 
 | 字段                               | 类型   | 默认值                                          | 说明                                                                            |
 | ---------------------------------- | ------ | ----------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -138,3 +142,4 @@
   - **关闭标签页（`closeTab`）**：照旧释放前端内存上下文与原生运行期句柄（`INV-SYNC-7`），**不删除**持久化账本条目；随后从侧栏重新打开该文档或重启应用时按 `documentId` 自动恢复绑定并对账。
   - **删除文档（`deleteDocument`）**：永久调用 `remove_native_binding` 从账本中移除对应条目。
 - **启动与重开对账**：与 §6.2 聚焦巡检共用同一套裁决，但以「是否存在未同步草稿」（`session.dirty || lastSyncedRevision === null || lastSyncedRevision !== doc.revision`）替代单纯的会话 `dirty`：若上次退出前改动已落 IndexedDB 但未写回磁盘，启动对账视为有本地草稿，绝不静默拉入外部内容覆盖；干净且外部已改时走 `reloadDocument` 拉入并同步排队落盘 IndexedDB，外部文件缺失时置 `targetPresent = false` 并提示一次。
+- **后续存储汇聚演进**：文档库、偏好、会话快照、日志与文件关联账本的整体存储治理路线见 [数据、存储与配置汇聚规格](data-and-storage.md)。

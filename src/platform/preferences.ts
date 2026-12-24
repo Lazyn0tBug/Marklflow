@@ -1,28 +1,45 @@
 import type {
+  ContentMaxWidth,
   PreferencesPort,
   SplitPreferencePort,
   ThemePreferencePort,
+  WorkbenchPreferencesSnapshot,
 } from '@/src/application/workbench/preferencesPort';
-import {readSoftWrapPreference, writeSoftWrapPreference} from './web/editorPreferences';
-import {readSplitPreference, writeSplitPreference} from './web/splitPreferences';
-import {readThemePreference, writeThemePreference} from './web/themePreferences';
+import {desktopPreferencesPort, hasNativeWorkspaceBootstrap} from './tauri/workspaceStore';
+import {webWorkbenchPreferencesPort} from './web/workbenchPreferences';
 
 /**
  * **共享平台层的用户偏好入口** ✓ ⇒⇒
  *
- * Web 端由 `localStorage` 适配承接；后续桌面端若切换为本地配置文件或原生偏好存储，
- * 仅需在此入口装配替代实现，UI 与应用层零改动 ✓。
+ * - 桌面端（存在原生首帧引导快照）：由 `desktopPreferencesPort` 承接，首帧同步读取
+ *   `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__.preferences`，写入双写原生 `preferences.json`；
+ * - Web 端：由 `webWorkbenchPreferencesPort`（`markflow_preferences_v1` + 旧键只读兼容）承接 ✓。
  */
 
-export type {PreferencesPort, SplitPreferencePort, ThemePreferencePort};
-
-export const webPreferencesPort: PreferencesPort = {
-  readSoftWrap: readSoftWrapPreference,
-  writeSoftWrap: writeSoftWrapPreference,
-  readSplitRatio: readSplitPreference,
-  writeSplitRatio: writeSplitPreference,
-  readTheme: readThemePreference,
-  writeTheme: writeThemePreference,
+export type {
+  ContentMaxWidth,
+  PreferencesPort,
+  SplitPreferencePort,
+  ThemePreferencePort,
+  WorkbenchPreferencesSnapshot,
 };
 
-export const defaultPreferencesPort: PreferencesPort = webPreferencesPort;
+export const webPreferencesPort: PreferencesPort = webWorkbenchPreferencesPort;
+
+function activePreferencesPort(): PreferencesPort {
+  return hasNativeWorkspaceBootstrap() ? desktopPreferencesPort : webPreferencesPort;
+}
+
+export const defaultPreferencesPort: PreferencesPort = {
+  readAll: () => activePreferencesPort().readAll(),
+  readSoftWrap: () => activePreferencesPort().readSoftWrap(),
+  writeSoftWrap: (softWrap) => activePreferencesPort().writeSoftWrap(softWrap),
+  readContentMaxWidth: () => activePreferencesPort().readContentMaxWidth(),
+  writeContentMaxWidth: (width) => activePreferencesPort().writeContentMaxWidth(width),
+  readSyncScroll: () => activePreferencesPort().readSyncScroll(),
+  writeSyncScroll: (syncScroll) => activePreferencesPort().writeSyncScroll(syncScroll),
+  readSplitRatio: () => activePreferencesPort().readSplitRatio(),
+  writeSplitRatio: (ratio) => activePreferencesPort().writeSplitRatio(ratio),
+  readTheme: () => activePreferencesPort().readTheme(),
+  writeTheme: (theme) => activePreferencesPort().writeTheme(theme),
+};

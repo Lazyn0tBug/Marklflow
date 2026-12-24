@@ -132,8 +132,8 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   await expect(handle).toHaveAttribute('aria-valuenow', '50');
   await handle.evaluate((el) => el.dispatchEvent(new MouseEvent('dblclick', {bubbles: true})));
   await expect(handle).toHaveAttribute('aria-valuenow', '50');
-  const saved = await page.evaluate(() => localStorage.getItem('markflow_split_preferences_v1'));
-  expect(saved).toContain('"ratio":0.5');
+  const saved = await page.evaluate(() => localStorage.getItem('markflow_preferences_v1'));
+  expect(saved).toContain('"splitRatio":0.5');
   const start = await handle.boundingBox();
   await watchCapture(page);
   await page.mouse.move(start!.x + 4, start!.y + start!.height / 2);
@@ -153,9 +153,7 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   await twoFrames(page);
   await expect(handle).toHaveAttribute('aria-valuenow', '50');
   expect(await handle.evaluate((el, id) => el.hasPointerCapture(id!), pointerId)).toBe(false);
-  expect(await page.evaluate(() => localStorage.getItem('markflow_split_preferences_v1'))).toBe(
-    saved,
-  );
+  expect(await page.evaluate(() => localStorage.getItem('markflow_preferences_v1'))).toBe(saved);
   await page.mouse.up();
   const current = await handle.boundingBox();
   await watchCapture(page);
@@ -172,9 +170,7 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   );
   expect(blurPointer).toBeDefined();
   expect(await handle.evaluate((el, id) => el.hasPointerCapture(id!), blurPointer)).toBe(false);
-  expect(await page.evaluate(() => localStorage.getItem('markflow_split_preferences_v1'))).toBe(
-    saved,
-  );
+  expect(await page.evaluate(() => localStorage.getItem('markflow_preferences_v1'))).toBe(saved);
   await page.mouse.up();
   const lostStart = await handle.boundingBox();
   await watchCapture(page);
@@ -200,9 +196,7 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   await twoFrames(page);
   await expect(handle).toHaveAttribute('aria-valuenow', '50');
   expect(await handle.evaluate((el, id) => el.hasPointerCapture(id!), lostPointer)).toBe(false);
-  expect(await page.evaluate(() => localStorage.getItem('markflow_split_preferences_v1'))).toBe(
-    saved,
-  );
+  expect(await page.evaluate(() => localStorage.getItem('markflow_preferences_v1'))).toBe(saved);
   await page.mouse.up();
   const hiddenStart = await handle.boundingBox();
   await watchCapture(page);
@@ -230,9 +224,7 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
       return target?.hasPointerCapture(id!);
     }, hiddenPointer),
   ).toBe(false);
-  expect(await page.evaluate(() => localStorage.getItem('markflow_split_preferences_v1'))).toBe(
-    saved,
-  );
+  expect(await page.evaluate(() => localStorage.getItem('markflow_preferences_v1'))).toBe(saved);
   await page.mouse.up();
   await page.screenshot({path: info.outputPath('split-desktop.png')});
 });

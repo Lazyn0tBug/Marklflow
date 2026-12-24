@@ -1,0 +1,704 @@
+//! 桌面端原生工作区存储（`<app_local_data_dir>/workspace/`，`docs/specs/data-and-storage.md` §3.1、§4.5）。
+//!
+//! 职责：
+//! - 将文档库（按文档 ID 的 sha256 映射独立原子 JSON 文件）、损坏恢复槽、偏好快照、工作区会话与迁移标记
+//!   统一收敛于 `<app_local_data_dir>/workspace/`，脱离易失的 WebView IndexedDB 与 origin 绑定；
+//! - 每次写盘走同目录临时文件 + `sync_all` + `persist` + `sync_dir` 原子替换；
+//! - `delete_native_document` 在同一受保护命令内联动清理文档文件与 `FileAccess` 持久化绑定账本，消除孤儿绑定；
+//! - 启动建窗时通过初始化脚本向首帧注入只读 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__`，消除主题/分栏/会话异步闪烁；
+//! - 零新增第三方 crate 与 C 依赖，同时以窄端口与原生命令边界为后续平滑切换 SQLite 留口。
+
+use serde::Serialize;
+use std::collections::HashSet;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use crate::commands::WebCommand;
+use crate::files::FileAccess;
+use crate::files::ipc::{in_command_span, NativeFailure};
+use crate::hash::sha256_hex;
+
+/// 注入到主窗口首帧的只读引导全局名（仅含偏好与会话快照文本，不含本地文件路径与摘要）。
+pub const PAGE_GLOBAL: &str = "__MARKFLOW_WORKSPACE_BOOTSTRAP__";
+
+const DOCUMENTS_DIR_NAME: &str = "documents";
+const RECOVERIES_FILE_NAME: &str = "recoveries.json";
+const PREFERENCES_FILE_NAME: &str = "preferences.json";
+const SESSION_FILE_NAME: &str = "session.json";
+const MIGRATION_FILE_NAME: &str = "migration.json";
+const MAX_DOCUMENT_ID_LEN: usize = 128;
+const MAX_DOCUMENT_BYTES: usize = 64 * 1024 * 1024;
+const MAX_KV_BYTES: usize = 16 * 1024;
+const MIGRATION_SCHEMA_VERSION: u32 = 1;
+
+/// 建窗前同步读取的工作台轻量引导快照，经 `initialization_script` 注入首帧以防闪烁。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkspaceBootstrap {
+    pub preferences: Option<String>,
+    pub session: Option<String>,
+}
+
+impl WorkspaceBootstrap {
+    /// 生成冻结只读的引导脚本，值经 JSON 序列化，绝不手拼字符串。
+    pub fn page_script(&self) -> String {
+        let value = serde_json::json!({
+            "preferences": self.preferences,
+            "session": self.session,
+        });
+        format!(
+            "Object.defineProperty(window, {name}, {{ value: Object.freeze({value}) }});",
+            name = serde_json::Value::from(PAGE_GLOBAL),
+        )
+    }
+}
+
+/// 启动加载工作区时返回给前端的结构（不含任何真实路径与磁盘基线摘要）。
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceLoadPayload {
+    pub documents: Vec<serde_json::Value>,
+    pub migrated: bool,
+    pub warnings: Vec<String>,
+}
+
+fn is_valid_document_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= MAX_DOCUMENT_ID_LEN
+}
+
+fn document_path(root: &Path, document_id: &str) -> PathBuf {
+    let hash = sha256_hex(document_id.as_bytes());
+    root.join(DOCUMENTS_DIR_NAME).join(format!("{hash}.json"))
+}
+
+fn kv_file_name(key: &str) -> Option<&'static str> {
+    match key {
+        "preferences" => Some(PREFERENCES_FILE_NAME),
+        "session" => Some(SESSION_FILE_NAME),
+        _ => None,
+    }
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let Some(parent) = path.parent() else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "missing parent directory",
+        ));
+    };
+    std::fs::create_dir_all(parent)?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    temp.persist(path).map_err(|error| error.error)?;
+    crate::platform::fs_permissions::sync_dir(parent);
+    Ok(())
+}
+
+fn read_bounded_json_string(path: &Path, max_bytes: usize) -> Option<String> {
+    let raw = std::fs::read_to_string(path).ok()?;
+    if raw.len() > max_bytes {
+        return None;
+    }
+    serde_json::from_str::<serde_json::Value>(&raw).ok()?;
+    Some(raw)
+}
+
+fn read_recoveries_from_disk(root: &Path) -> Result<Vec<serde_json::Value>, String> {
+    let path = root.join(RECOVERIES_FILE_NAME);
+    let raw = match std::fs::read_to_string(&path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err("storage-unreadable".to_owned()),
+    };
+    let parsed: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|_| "storage-corrupted".to_owned())?;
+    let Some(items) = parsed.as_array() else {
+        return Err("storage-corrupted".to_owned());
+    };
+    Ok(items.clone())
+}
+
+fn append_recoveries_to_disk(root: &Path, incoming: &[serde_json::Value]) -> Result<usize, String> {
+    if incoming.is_empty() {
+        return Ok(0);
+    }
+    let mut existing = read_recoveries_from_disk(root).unwrap_or_default();
+    let mut seen_keys: HashSet<String> = existing
+        .iter()
+        .filter_map(|entry| entry.get("key").and_then(serde_json::Value::as_str))
+        .map(str::to_owned)
+        .collect();
+    let mut added = 0;
+    for item in incoming {
+        let Some(key) = item.get("key").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        if seen_keys.insert(key.to_owned()) {
+            existing.push(item.clone());
+            added += 1;
+        }
+    }
+    if added > 0 {
+        let bytes =
+            serde_json::to_vec_pretty(&existing).map_err(|_| "native-internal-failed".to_owned())?;
+        write_atomic(&root.join(RECOVERIES_FILE_NAME), &bytes)
+            .map_err(|_| "storage-write-failed".to_owned())?;
+    }
+    Ok(added)
+}
+
+fn clear_recoveries_on_disk(root: &Path) -> Result<(), String> {
+    let path = root.join(RECOVERIES_FILE_NAME);
+    match std::fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(_) => Err("storage-write-failed".to_owned()),
+    }
+}
+
+fn extract_document_meta(document: &serde_json::Value) -> Option<(&str, u64)> {
+    let obj = document.as_object()?;
+    let id = obj.get("id")?.as_str()?;
+    if !is_valid_document_id(id) {
+        return None;
+    }
+    let revision = obj.get("revision")?.as_u64()?;
+    Some((id, revision))
+}
+
+fn load_workspace_from_disk(root: &Path) -> Result<WorkspaceLoadPayload, String> {
+    let migrated = root.join(MIGRATION_FILE_NAME).is_file();
+    let docs_dir = root.join(DOCUMENTS_DIR_NAME);
+    let entries = match std::fs::read_dir(&docs_dir) {
+        Ok(dir) => dir,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(WorkspaceLoadPayload {
+                documents: Vec::new(),
+                migrated,
+                warnings: Vec::new(),
+            });
+        }
+        Err(_) => return Err("storage-unreadable".to_owned()),
+    };
+
+    let mut files: Vec<PathBuf> = Vec::new();
+    for entry in entries {
+        let Ok(entry) = entry else {
+            continue;
+        };
+        let path = entry.path();
+        if path.extension().and_then(std::ffi::OsStr::to_str) == Some("json") && path.is_file() {
+            files.push(path);
+        }
+    }
+    files.sort();
+
+    let mut documents = Vec::new();
+    let mut warnings = Vec::new();
+    let mut corrupted_entries = Vec::new();
+    let mut seen_ids = HashSet::new();
+
+    for path in files {
+        let file_name = path
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .unwrap_or("unknown.json");
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(content) => content,
+            Err(_) => {
+                warnings.push(format!("原生文档记录不可读取，已跳过：{file_name}"));
+                continue;
+            }
+        };
+        let parsed: serde_json::Value = match serde_json::from_str(&raw) {
+            Ok(value) => value,
+            Err(_) => {
+                corrupted_entries.push(serde_json::json!({
+                    "key": format!("markflow-recovery:native:{file_name}"),
+                    "source": format!("native:{file_name}"),
+                    "capturedAt": "",
+                    "reason": "原生文档 JSON 损坏，原件未覆盖",
+                    "raw": raw,
+                    "persistence": "persisted",
+                }));
+                warnings.push(format!("检测到损坏的原生文档记录，已保留备份：{file_name}"));
+                continue;
+            }
+        };
+        let Some((id, _)) = extract_document_meta(&parsed) else {
+            corrupted_entries.push(serde_json::json!({
+                "key": format!("markflow-recovery:native:{file_name}"),
+                "source": format!("native:{file_name}"),
+                "capturedAt": "",
+                "reason": "原生文档缺少有效标识或修订号，原件未覆盖",
+                "raw": parsed,
+                "persistence": "persisted",
+            }));
+            warnings.push(format!("检测到结构异常的原生文档记录，已保留备份：{file_name}"));
+            continue;
+        };
+        if !seen_ids.insert(id.to_owned()) {
+            warnings.push(format!("跳过重复文档标识记录：{file_name}"));
+            continue;
+        }
+        documents.push(parsed);
+    }
+
+    if !corrupted_entries.is_empty() {
+        let _ = append_recoveries_to_disk(root, &corrupted_entries);
+    }
+
+    Ok(WorkspaceLoadPayload {
+        documents,
+        migrated,
+        warnings,
+    })
+}
+
+fn save_document_to_disk(root: &Path, document: &serde_json::Value) -> Result<(), String> {
+    let Some((id, next_revision)) = extract_document_meta(document) else {
+        return Err("app-internal-failed".to_owned());
+    };
+    let bytes = serde_json::to_vec(document).map_err(|_| "native-internal-failed".to_owned())?;
+    if bytes.len() > MAX_DOCUMENT_BYTES {
+        return Err("input-too-large".to_owned());
+    }
+    let path = document_path(root, id);
+    if path.exists() {
+        let existing_raw =
+            std::fs::read_to_string(&path).map_err(|_| "storage-unreadable".to_owned())?;
+        let existing_val: serde_json::Value =
+            serde_json::from_str(&existing_raw).map_err(|_| "storage-corrupted".to_owned())?;
+        let Some((existing_id, existing_rev)) = extract_document_meta(&existing_val) else {
+            return Err("storage-corrupted".to_owned());
+        };
+        if existing_id != id {
+            return Err("storage-corrupted".to_owned());
+        }
+        if existing_rev > next_revision {
+            return Err("storage-write-failed".to_owned());
+        }
+    }
+    write_atomic(&path, &bytes).map_err(|_| "storage-write-failed".to_owned())
+}
+
+fn delete_document_from_disk(root: &Path, document_id: &str) -> Result<(), String> {
+    if !is_valid_document_id(document_id) {
+        return Err("app-internal-failed".to_owned());
+    }
+    let path = document_path(root, document_id);
+    match std::fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(_) => Err("storage-write-failed".to_owned()),
+    }
+}
+
+fn write_kv_to_disk(root: &Path, key: &str, value_json: &str) -> Result<(), String> {
+    let Some(file_name) = kv_file_name(key) else {
+        return Err("app-internal-failed".to_owned());
+    };
+    if value_json.len() > MAX_KV_BYTES {
+        return Err("input-too-large".to_owned());
+    }
+    serde_json::from_str::<serde_json::Value>(value_json)
+        .map_err(|_| "app-internal-failed".to_owned())?;
+    write_atomic(&root.join(file_name), value_json.as_bytes())
+        .map_err(|_| "storage-write-failed".to_owned())
+}
+
+fn import_workspace_to_disk(
+    root: &Path,
+    documents: &[serde_json::Value],
+    recoveries: &[serde_json::Value],
+    preferences_json: Option<&str>,
+    session_json: Option<&str>,
+) -> Result<bool, String> {
+    let marker_path = root.join(MIGRATION_FILE_NAME);
+    if marker_path.is_file() {
+        return Ok(false);
+    }
+
+    let mut migrated_documents: usize = 0;
+    for document in documents {
+        let Some((id, _)) = extract_document_meta(document) else {
+            continue;
+        };
+        let path = document_path(root, id);
+        if path.exists() {
+            continue;
+        }
+        let bytes = serde_json::to_vec(document).map_err(|_| "native-internal-failed".to_owned())?;
+        if bytes.len() > MAX_DOCUMENT_BYTES {
+            continue;
+        }
+        write_atomic(&path, &bytes).map_err(|_| "storage-write-failed".to_owned())?;
+        migrated_documents += 1;
+    }
+
+    let migrated_recoveries = append_recoveries_to_disk(root, recoveries)?;
+
+    if let Some(prefs) = preferences_json {
+        let path = root.join(PREFERENCES_FILE_NAME);
+        if !path.exists() {
+            let _ = write_kv_to_disk(root, "preferences", prefs);
+        }
+    }
+    if let Some(session) = session_json {
+        let path = root.join(SESSION_FILE_NAME);
+        if !path.exists() {
+            let _ = write_kv_to_disk(root, "session", session);
+        }
+    }
+
+    let marker = serde_json::json!({
+        "version": MIGRATION_SCHEMA_VERSION,
+        "migratedDocuments": migrated_documents,
+        "migratedRecoveries": migrated_recoveries,
+    });
+    let marker_bytes =
+        serde_json::to_vec_pretty(&marker).map_err(|_| "native-internal-failed".to_owned())?;
+    write_atomic(&marker_path, &marker_bytes).map_err(|_| "storage-write-failed".to_owned())?;
+    Ok(true)
+}
+
+#[derive(Default)]
+struct WorkspaceInner {
+    root: Option<PathBuf>,
+}
+
+/// Tauri 托管态的桌面原生工作区存储。
+#[derive(Default)]
+pub struct WorkspaceStore {
+    inner: Mutex<WorkspaceInner>,
+}
+
+impl WorkspaceStore {
+    /// 挂载 `<app_local_data_dir>/workspace/` 并同步读取首帧引导快照（偏好与会话）。
+    pub fn attach_store(&self, root: PathBuf) -> WorkspaceBootstrap {
+        let bootstrap = WorkspaceBootstrap {
+            preferences: read_bounded_json_string(&root.join(PREFERENCES_FILE_NAME), MAX_KV_BYTES),
+            session: read_bounded_json_string(&root.join(SESSION_FILE_NAME), MAX_KV_BYTES),
+        };
+        if let Ok(mut guard) = self.inner.lock() {
+            guard.root = Some(root);
+        }
+        bootstrap
+    }
+
+    fn with_root<T>(&self, f: impl FnOnce(&Path) -> Result<T, String>) -> Result<T, String> {
+        let guard = self.inner.lock().map_err(|_| "native-internal-failed".to_owned())?;
+        let Some(root) = guard.root.as_deref() else {
+            return Err("storage-unreadable".to_owned());
+        };
+        f(root)
+    }
+}
+
+#[tauri::command]
+pub(crate) fn load_native_workspace(
+    webview: tauri::Webview,
+    store: tauri::State<'_, WorkspaceStore>,
+    call_id: Option<String>,
+) -> Result<WorkspaceLoadPayload, NativeFailure> {
+    in_command_span(
+        WebCommand::LoadNativeWorkspace,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let result = store.with_root(load_workspace_from_disk);
+            log_command_result(command, started, &result);
+            result
+        },
+    )
+}
+
+#[tauri::command]
+pub(crate) fn save_native_document(
+    webview: tauri::Webview,
+    store: tauri::State<'_, WorkspaceStore>,
+    document: serde_json::Value,
+    call_id: Option<String>,
+) -> Result<(), NativeFailure> {
+    in_command_span(
+        WebCommand::SaveNativeDocument,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let result = store.with_root(|root| save_document_to_disk(root, &document));
+            log_command_result(command, started, &result);
+            result
+        },
+    )
+}
+
+/// 永久删除原生文档并联动移除对应的本地文件绑定账本条目，避免双存储裂脑。
+#[tauri::command]
+pub(crate) fn delete_native_document(
+    webview: tauri::Webview,
+    store: tauri::State<'_, WorkspaceStore>,
+    access: tauri::State<'_, FileAccess>,
+    document_id: String,
+    call_id: Option<String>,
+) -> Result<(), NativeFailure> {
+    in_command_span(
+        WebCommand::DeleteNativeDocument,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let result = store.with_root(|root| {
+                delete_document_from_disk(root, &document_id)?;
+                access.remove_binding(&document_id)
+            });
+            log_command_result(command, started, &result);
+            result
+        },
+    )
+}
+
+#[tauri::command]
+pub(crate) fn list_native_recoveries(
+    webview: tauri::Webview,
+    store: tauri::State<'_, WorkspaceStore>,
+    call_id: Option<String>,
+) -> Result<Vec<serde_json::Value>, NativeFailure> {
+    in_command_span(
+        WebCommand::ListNativeRecoveries,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let result = store.with_root(read_recoveries_from_disk);
+            log_command_result(command, started, &result);
+            result
+        },
+    )
+}
+
+#[tauri::command]
+pub(crate) fn clear_native_recoveries(
+    webview: tauri::Webview,
+    store: tauri::State<'_, WorkspaceStore>,
+    call_id: Option<String>,
+) -> Result<(), NativeFailure> {
+    in_command_span(
+        WebCommand::ClearNativeRecoveries,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let result = store.with_root(clear_recoveries_on_disk);
+            log_command_result(command, started, &result);
+            result
+        },
+    )
+}
+
+#[tauri::command]
+pub(crate) fn import_native_workspace(
+    webview: tauri::Webview,
+    store: tauri::State<'_, WorkspaceStore>,
+    documents: Vec<serde_json::Value>,
+    recoveries: Vec<serde_json::Value>,
+    preferences_json: Option<String>,
+    session_json: Option<String>,
+    call_id: Option<String>,
+) -> Result<bool, NativeFailure> {
+    in_command_span(
+        WebCommand::ImportNativeWorkspace,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let result = store.with_root(|root| {
+                import_workspace_to_disk(
+                    root,
+                    &documents,
+                    &recoveries,
+                    preferences_json.as_deref(),
+                    session_json.as_deref(),
+                )
+            });
+            log_command_result(command, started, &result);
+            result
+        },
+    )
+}
+
+#[tauri::command]
+pub(crate) fn write_native_workspace_kv(
+    webview: tauri::Webview,
+    store: tauri::State<'_, WorkspaceStore>,
+    key: String,
+    value_json: String,
+    call_id: Option<String>,
+) -> Result<(), NativeFailure> {
+    in_command_span(
+        WebCommand::WriteNativeWorkspaceKv,
+        &webview,
+        call_id.as_deref(),
+        |started, command| {
+            let result = store.with_root(|root| write_kv_to_disk(root, &key, &value_json));
+            log_command_result(command, started, &result);
+            result
+        },
+    )
+}
+
+fn log_command_result<T>(command: &str, started: std::time::Instant, result: &Result<T, String>) {
+    match result {
+        Ok(_) => tracing::info!(
+            event = "operation_result",
+            result = "ok",
+            command = command,
+            elapsed_ms = started.elapsed().as_millis(),
+        ),
+        Err(code) => tracing::warn!(
+            event = "operation_result",
+            result = "error",
+            command = command,
+            reason_code = code.as_str(),
+            elapsed_ms = started.elapsed().as_millis(),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_doc(id: &str, revision: u64, markdown: &str) -> serde_json::Value {
+        serde_json::json!({
+            "schemaVersion": 1,
+            "id": id,
+            "revision": revision,
+            "markdown": markdown,
+        })
+    }
+
+    #[test]
+    fn save_load_revision_guard_and_delete_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+
+        let v1 = sample_doc("doc_alpha", 1, "# Alpha");
+        save_document_to_disk(&root, &v1).unwrap();
+        let loaded = load_workspace_from_disk(&root).unwrap();
+        assert_eq!(loaded.documents, vec![v1.clone()]);
+        assert!(!loaded.migrated);
+        assert!(loaded.warnings.is_empty());
+
+        // Newer revision succeeds; stale revision is rejected while preserving v2.
+        let v2 = sample_doc("doc_alpha", 2, "# Alpha v2");
+        save_document_to_disk(&root, &v2).unwrap();
+        assert_eq!(save_document_to_disk(&root, &v1), Err("storage-write-failed".to_owned()));
+        assert_eq!(load_workspace_from_disk(&root).unwrap().documents, vec![v2]);
+
+        // Delete removes document cleanly and is idempotent on missing IDs.
+        delete_document_from_disk(&root, "doc_alpha").unwrap();
+        delete_document_from_disk(&root, "doc_alpha").unwrap();
+        assert!(load_workspace_from_disk(&root).unwrap().documents.is_empty());
+    }
+
+    #[test]
+    fn corrupted_document_is_quarantined_into_recoveries_without_blocking_valid_siblings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+
+        let valid = sample_doc("doc_good", 1, "# Good");
+        save_document_to_disk(&root, &valid).unwrap();
+        std::fs::write(root.join(DOCUMENTS_DIR_NAME).join("broken.json"), b"{bad").unwrap();
+
+        let loaded = load_workspace_from_disk(&root).unwrap();
+        assert_eq!(loaded.documents, vec![valid]);
+        assert_eq!(loaded.warnings.len(), 1);
+
+        let recoveries = read_recoveries_from_disk(&root).unwrap();
+        assert_eq!(recoveries.len(), 1);
+        assert_eq!(recoveries[0]["key"], "markflow-recovery:native:broken.json");
+
+        clear_recoveries_on_disk(&root).unwrap();
+        assert!(read_recoveries_from_disk(&root).unwrap().is_empty());
+    }
+
+    #[test]
+    fn idempotent_first_run_migration_imports_once_and_preserves_existing_native_docs() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+
+        // Pre-existing native document must not be overwritten during migration.
+        let native_doc = sample_doc("doc_1", 5, "# Native newer");
+        save_document_to_disk(&root, &native_doc).unwrap();
+
+        let legacy_docs = vec![
+            sample_doc("doc_1", 1, "# Legacy older"),
+            sample_doc("doc_2", 3, "# Legacy second"),
+        ];
+        let legacy_recoveries = vec![serde_json::json!({
+            "key": "markflow-recovery:legacy:1",
+            "source": "indexedDB:1",
+            "capturedAt": "2026-12-20T00:00:00.000Z",
+            "reason": "legacy corrupted",
+            "raw": {"broken": true},
+            "persistence": "persisted",
+        })];
+        let prefs = r#"{"version":1,"softWrap":false}"#;
+        let session = r#"{"version":1,"openDocumentIds":["doc_2"]}"#;
+
+        let first_imported = import_workspace_to_disk(
+            &root,
+            &legacy_docs,
+            &legacy_recoveries,
+            Some(prefs),
+            Some(session),
+        )
+        .unwrap();
+        assert!(first_imported);
+
+        // Second call is an idempotent no-op.
+        let second_imported = import_workspace_to_disk(
+            &root,
+            &[sample_doc("doc_3", 1, "# Should not import")],
+            &[],
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(!second_imported);
+
+        let loaded = load_workspace_from_disk(&root).unwrap();
+        assert!(loaded.migrated);
+        assert_eq!(loaded.documents.len(), 2);
+        let doc1 = loaded.documents.iter().find(|doc| doc["id"] == "doc_1").unwrap();
+        assert_eq!(doc1["revision"], 5);
+        assert_eq!(read_recoveries_from_disk(&root).unwrap().len(), 1);
+
+        let store = WorkspaceStore::default();
+        let bootstrap = store.attach_store(root);
+        assert_eq!(bootstrap.preferences.as_deref(), Some(prefs));
+        assert_eq!(bootstrap.session.as_deref(), Some(session));
+    }
+
+    #[test]
+    fn kv_allowlist_and_bootstrap_page_script_work_safely() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+
+        assert!(write_kv_to_disk(&root, "preferences", r#"{"version":1}"#).is_ok());
+        assert!(write_kv_to_disk(&root, "session", r#"{"version":1}"#).is_ok());
+        assert_eq!(
+            write_kv_to_disk(&root, "../evil", r#"{"version":1}"#),
+            Err("app-internal-failed".to_owned())
+        );
+        assert_eq!(
+            write_kv_to_disk(&root, "preferences", "{not json"),
+            Err("app-internal-failed".to_owned())
+        );
+
+        let script = WorkspaceBootstrap {
+            preferences: Some(r#"{"version":1}"#.to_owned()),
+            session: None,
+        }
+        .page_script();
+        assert!(script.contains("__MARKFLOW_WORKSPACE_BOOTSTRAP__"));
+        assert!(script.contains("Object.freeze("));
+    }
+}

@@ -37,6 +37,13 @@ export interface DirectoryGrantSource {
   ): Promise<LocalResourceProduct>;
 }
 
+/** 目录授权持久化适配器：默认走浏览器 IndexedDB，单测可注入内存实现以验证删文档清理与孤儿裁剪。 */
+export interface DirectoryGrantPersistence {
+  put(docId: string, handle: GrantedDirectoryHandle): Promise<void>;
+  loadAll(): Promise<Map<string, GrantedDirectoryHandle>>;
+  removeMany(docIds: readonly string[]): Promise<void>;
+}
+
 const STORE = 'dirs';
 let connection: Promise<IDBDatabase> | undefined;
 
@@ -91,6 +98,27 @@ async function loadPersisted(): Promise<Map<string, GrantedDirectoryHandle>> {
   }
   return out;
 }
+async function removePersisted(docIds: readonly string[]): Promise<void> {
+  if (docIds.length === 0) return;
+  try {
+    const db = await openGrants();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      for (const docId of docIds) store.delete(docId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    /* 内存会话清理已完成 ✓ */
+  }
+}
+
+const idbPersistence: DirectoryGrantPersistence = {
+  put: persist,
+  loadAll: loadPersisted,
+  removeMany: removePersisted,
+};
 
 export class DirectoryGrants implements DirectoryGrantSource {
   /** 已确认权限的授权 ✓：`for()` 是同步的 ⇒⇒ 只看这份表 ✓。 */
@@ -100,6 +128,7 @@ export class DirectoryGrants implements DirectoryGrantSource {
     /** **选目录的原语** ✓：注入 ⇒⇒ 测试与生产同链 ✓；生产是 `showDirectoryPicker` ✓。 */
     private readonly picker: DirectoryPicker,
     readonly available: boolean,
+    private readonly persistence: DirectoryGrantPersistence = idbPersistence,
   ) {}
 
   /** **授权在 ⇒⇒ 绑定在** ✓：与文件绑定同一键语义 ⇒⇒ 换键即换集 ✓（M6-11 ✓）。 */
@@ -112,7 +141,7 @@ export class DirectoryGrants implements DirectoryGrantSource {
    * 'prompt' / 'denied' 留存不激活 ⇒⇒ 状态栏入口再次出现 ⇒⇒ 一次手势恢复 ✓（会话权限模型 ✓）。
    */
   async restore(): Promise<void> {
-    for (const [docId, handle] of await loadPersisted())
+    for (const [docId, handle] of await this.persistence.loadAll())
       try {
         if ((await handle.queryPermission({mode: 'read'})) === 'granted')
           this.active.set(docId, handle);
@@ -122,11 +151,39 @@ export class DirectoryGrants implements DirectoryGrantSource {
   }
 
   /**
+   * **删除文档时清理授权** ✓：同时移除内存激活态与 IndexedDB 持久化记录，避免孤儿句柄堆积。
+   */
+  async remove(documentId: string): Promise<void> {
+    this.active.delete(documentId);
+    await this.persistence.removeMany([documentId]);
+  }
+
+  /**
+   * **启动孤儿裁剪** ✓：移除不再属于当前文档库的过期目录授权（含内存激活态与持久化记录）。
+   */
+  async prune(liveDocumentIds: Iterable<string>): Promise<number> {
+    const live = new Set(liveDocumentIds);
+    const stale = new Set<string>();
+    for (const docId of this.active.keys()) {
+      if (!live.has(docId)) {
+        this.active.delete(docId);
+        stale.add(docId);
+      }
+    }
+    for (const docId of (await this.persistence.loadAll()).keys()) {
+      if (!live.has(docId)) stale.add(docId);
+    }
+    const staleIds = [...stale];
+    if (staleIds.length > 0) await this.persistence.removeMany(staleIds);
+    return staleIds.length;
+  }
+
+  /**
    * **入口的动作** ✓（按钮点击链内，有手势 ✓）：优先恢复既有授权（`requestPermission`），
    * 不行再选新目录 ✓；成功 ⇒⇒ 持久化 + 激活 ⇒⇒ 调用方换集重跑预览 ✓。
    */
   async pick(documentId: string): Promise<boolean> {
-    const stored = (await loadPersisted()).get(documentId);
+    const stored = (await this.persistence.loadAll()).get(documentId);
     if (stored) {
       try {
         if ((await stored.requestPermission({mode: 'read'})) === 'granted') {
@@ -140,7 +197,7 @@ export class DirectoryGrants implements DirectoryGrantSource {
     const picked = await this.picker().catch(() => undefined);
     if (!picked) return false;
     this.active.set(documentId, picked);
-    await persist(documentId, picked);
+    await this.persistence.put(documentId, picked);
     return true;
   }
 
@@ -150,7 +207,7 @@ export class DirectoryGrants implements DirectoryGrantSource {
    */
   async adopt(documentId: string, handle: GrantedDirectoryHandle): Promise<boolean> {
     this.active.set(documentId, handle);
-    await persist(documentId, handle);
+    await this.persistence.put(documentId, handle);
     return true;
   }
 

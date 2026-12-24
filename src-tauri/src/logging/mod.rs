@@ -19,7 +19,7 @@
 //! **重启条件**：日志要外送或结构化查询（技术栈 ✓）；出现具体用户需求如导出诊断包（新功能 ✓）。
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -58,6 +58,8 @@ pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// 应用用的健康状态。测试各建各的实例，互不干扰。
 static RUN_ID: OnceLock<String> = OnceLock::new();
+/// 本次运行解析出的日志目录（`open_log_directory` 与写线程共用同一答案）。
+static LOG_DIRECTORY: OnceLock<PathBuf> = OnceLock::new();
 
 /// 已登记的探针输出实例（仅 pdf-probe 构建）。
 ///
@@ -131,22 +133,28 @@ fn build_time() -> &'static str {
 ///
 /// 级别与形态来自**运行期配置** ✓（不再是环境变量 ✓）：配置是显式输入 ✓，
 /// 环境是隐式输入 ✓ —— 它跨进程继承 ✓，单测会因它而红 ✓。
-pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
+pub fn init(
+    config: &LogConfig,
+    source: ConfigSource,
+    feature: &str,
+    local_data_dir: Option<&Path>,
+) {
     let run_id = uuid::Uuid::new_v4().to_string();
     let _ = RUN_ID.set(run_id.clone());
     // 健康状态先建好并登记：目录不可用、写失败、丢弃都要落到它上面。
     let health = Arc::new(Health::new());
     let _ = HEALTH.set(health.clone());
-    // 日志目录：**当前目录下的 log 子目录** ✓。
-    //
-    // **这是小工具的定位** ✓ ⇒ ⇒ 应用带在哪儿 ✓ 配置与日志就在哪儿 ✓ ⇒ ⇒
-    // ⇒ ⇒ 不换地方 ✓ ⇒ ⇒ 不走平台约定的 app_log_dir() ✓ ⇒ ⇒ 那把日志埋进
-    // ⇒ ⇒ 用户配置目录里 ✓ ⇒ ⇒ 与配置分家 ✓ ⇒ ⇒ ⇒④
-    // 现在它与配置同一个根 ✓：当前目录下 `conf\` 是配置 ✓、`log\` 是日志 ✓。
-    //
-    // **目录不可用时应用照常运行** ✓：只把文件 sink 标为不可用 ✓，
-    // stdout 按配置显式开启 ✓ —— 日志落不下去不该让应用起不来 ✓。
-    let path = if let Some(directory) = log_directory() {
+    // 日志目录路由（`docs/specs/data-and-storage.md` §4.4）：
+    // - 开发构建保持 `<仓库根>/log/`（与前端开发日志同目录）；
+    // - 发布构建迁至 `<app_local_data_dir>/log/`（安装包所在 `<app_root>` 保持只读）；
+    // - 目录不可用时应用照常运行，仅将文件 sink 标为不可用。
+    let app_root = crate::app_root::app_root();
+    let (resolved_dir, directory_source) =
+        resolve_log_directory(cfg!(debug_assertions), app_root.as_deref(), local_data_dir);
+    if let Some(ref directory) = resolved_dir {
+        let _ = LOG_DIRECTORY.set(directory.clone());
+    }
+    let path = if let Some(directory) = resolved_dir {
         if fs::create_dir_all(&directory).is_err() {
             health.file_unavailable.store(true, Ordering::Relaxed);
             None
@@ -236,31 +244,48 @@ pub fn init(config: &LogConfig, source: ConfigSource, feature: &str) {
             log_call_timeout_ms = config.call_timeout_ms,
             log_retention_days = retention_days,
             log_rotation = "daily_utc",
-            // **目录来源** ✓ ⇒ ⇒ 只有一处答案 ✓ ⇒⇒ 换地方就换应用所在目录 ✓ ⇒⇒ ⇒④
-            log_directory_source = crate::app_root::app_root_source(),
+            // **目录来源** ✓：开发期 `current_directory`，发布期 `app_local_data_dir`（取不到时回退 `application_directory`）。
+            log_directory_source = directory_source,
+            app_root_source = crate::app_root::app_root_source(),
         );
     });
 }
 
 /// **日志目录的路径** ✓ ⇒ ⇒ 只给本机入口用 ✓ ⇒ ⇒ 实际路径不进记录 ✓ ⇒ ⇒ ⇒④
 ///
-/// **它在应用根下面** ✓ ⇒ ⇒ 小工具的定位 ✓ ⇒ ⇒ 换地方就换应用所在目录 ✓ ⇒ ⇒ ⇒④
-/// **发布构建 ⇒⇒ 应用自己所在的目录** ✓ ⇒ ⇒ Windows 上从开始菜单启动时
-/// cwd 不是应用目录 ✓ ⇒ ⇒ 那条路靠不住 ✓ ⇒ ⇒⇒④
+/// 优先返回本次启动 `init` 解析并固化的日志目录，保证「打开日志目录」与写线程使用同一目录。
 ///
 /// **给的是 PathBuf** ✓ ⇒ ⇒ 不是 String ✓ ⇒ ⇒ 绕一次 String ⇒ ⇒ 不是合法 UTF-8 的
 /// 路径会被改写成**另一个**路径 ✓ ⇒ ⇒ 打开的就不是日志落地的那个 ✓ ⇒ ⇒⇒④
 pub fn log_directory_path() -> Option<PathBuf> {
-    log_directory()
+    if let Some(directory) = LOG_DIRECTORY.get() {
+        return Some(directory.clone());
+    }
+    let root = crate::app_root::app_root();
+    resolve_log_directory(cfg!(debug_assertions), root.as_deref(), None).0
 }
 
-/// 日志目录：当前目录下的 `log` 子目录。
-///
-/// 取不到当前目录就没有文件 sink ✓ —— 那是一条降级路径 ✓，
-/// 不是应用的启动条件 ✓。
-fn log_directory() -> Option<PathBuf> {
-    let root = crate::app_root::app_root()?;
-    Some(root.join(LOG_DIR_NAME))
+/// 解析日志目录及其来源标识：
+/// - 开发构建保持 `<仓库根>/log/`（与前端开发日志对齐）；
+/// - 发布构建优先落于 `<app_local_data_dir>/log/`，不可用时回退 `<app_root>/log/`。
+fn resolve_log_directory(
+    is_debug: bool,
+    app_root: Option<&Path>,
+    local_data_dir: Option<&Path>,
+) -> (Option<PathBuf>, &'static str) {
+    if is_debug {
+        return (
+            app_root.map(|root| root.join(LOG_DIR_NAME)),
+            crate::app_root::app_root_source_for(true),
+        );
+    }
+    if let Some(local_data) = local_data_dir {
+        return (Some(local_data.join(LOG_DIR_NAME)), "app_local_data_dir");
+    }
+    (
+        app_root.map(|root| root.join(LOG_DIR_NAME)),
+        crate::app_root::app_root_source_for(false),
+    )
 }
 
 /// 级别的记法：与契约里的枚举风格一致（小写）✓。
@@ -353,16 +378,35 @@ mod tests {
     }
 
     #[test]
-    fn the_log_directory_is_the_log_subdirectory_of_the_application_root() {
-        // 日志落在**应用根**底下 ✓：不是用户配置目录 ✓，是应用根下的 log ✓。
-        let directory = log_directory().expect("应用根可取");
-        assert_eq!(
-            directory.file_name().and_then(|name| name.to_str()),
-            Some(LOG_DIR_NAME)
-        );
-        // **它就在应用根下面** ✓ ⇒ ⇒ 记进日志的那一句与实际是同一个地方 ✓ ⇒ ⇒⇒④
+    fn the_log_directory_routes_by_build_profile() {
+        let app_root = Path::new("/opt/markflow");
+        let local_data = Path::new("/home/user/.local/share/markflow");
+
+        // Debug builds always keep <repo_root>/log/ even when app_local_data_dir is available.
+        let (debug_dir, debug_source) =
+            resolve_log_directory(true, Some(app_root), Some(local_data));
+        assert_eq!(debug_dir, Some(app_root.join(LOG_DIR_NAME)));
+        assert_eq!(debug_source, "current_directory");
+
+        // Release builds route logs into <app_local_data_dir>/log/ so installation root stays read-only.
+        let (release_dir, release_source) =
+            resolve_log_directory(false, Some(app_root), Some(local_data));
+        assert_eq!(release_dir, Some(local_data.join(LOG_DIR_NAME)));
+        assert_eq!(release_source, "app_local_data_dir");
+
+        // Release builds fall back to <app_root>/log/ if app_local_data_dir is unavailable.
+        let (fallback_dir, fallback_source) = resolve_log_directory(false, Some(app_root), None);
+        assert_eq!(fallback_dir, Some(app_root.join(LOG_DIR_NAME)));
+        assert_eq!(fallback_source, "application_directory");
+
+        // Missing both roots yields None without panicking.
+        let (missing_dir, _) = resolve_log_directory(false, None, None);
+        assert_eq!(missing_dir, None);
+
+        // Default uninitialized path in debug test builds resolves under app_root/log.
+        let default_dir = log_directory_path().expect("应用根可取");
         let root = crate::app_root::app_root().expect("应用根可取");
-        assert_eq!(directory.parent(), Some(root.as_path()));
+        assert_eq!(default_dir, root.join(LOG_DIR_NAME));
     }
 
     #[test]

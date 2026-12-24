@@ -6,13 +6,18 @@ import {createNewDocument} from '@marklflow/engine';
 import type {DocumentLoadResult, RecoveryEntry} from '@marklflow/engine/model';
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
 import {
+  DEFAULT_CONTENT_MAX_WIDTH,
   DEFAULT_SOFT_WRAP,
   DEFAULT_SPLIT_RATIO,
+  DEFAULT_SYNC_SCROLL,
   createMemoryPreferencesPort,
   parseSoftWrapPreference,
   parseSplitPreference,
+  parseWorkbenchPreferences,
   serializeSoftWrapPreference,
   serializeSplitPreference,
+  serializeThemePreference,
+  serializeWorkbenchPreferences,
 } from '../../src/application/workbench/preferencesPort';
 import {createMemoryDocumentStore} from '../../src/application/workspace/documentStorePort';
 import {ResizablePanes} from '../../src/components/workspace/ResizablePanes';
@@ -34,8 +39,7 @@ describe('document store & preferences pure ports (S3)', () => {
       [],
     );
     for (const forbidden of [
-      '@/src/platform/web/splitPreferences',
-      '@/src/platform/web/editorPreferences',
+      '@/src/platform/web/workbenchPreferences',
       '@/src/platform/web/documentStore',
       '@/src/platform/web/documentRepository',
     ]) {
@@ -81,6 +85,8 @@ describe('document store & preferences pure ports (S3)', () => {
       version: 1,
       entries: [recovery],
     });
+    await store.clearStorageRecoveries();
+    expect(await store.getStorageRecoveries()).toEqual([]);
 
     await store.deleteDocument(seeded.id);
     // Deleting the last doc returns to empty -> re-initializes on next load.
@@ -119,14 +125,82 @@ describe('document store & preferences pure ports (S3)', () => {
     expect(parseSplitPreference(serializeSplitPreference(0.35), '0.68')).toBe(0.35);
     expect(() => serializeSplitPreference(0.95)).toThrow();
 
-    const prefs = createMemoryPreferencesPort({softWrap: false, splitRatio: 0.4});
+    // Unified snapshot round-trip, legacy migration, and per-field fallback.
+    expect(
+      parseWorkbenchPreferences(null, {
+        softWrap: serializeSoftWrapPreference(false),
+        legacySplit: '0.66',
+        theme: serializeThemePreference({mode: 'light', themeId: 'default'}),
+      }),
+    ).toEqual({
+      version: 1,
+      softWrap: false,
+      contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
+      syncScroll: DEFAULT_SYNC_SCROLL,
+      splitRatio: 0.66,
+      theme: {mode: 'light', themeId: 'default'},
+    });
+    const encoded = serializeWorkbenchPreferences({
+      version: 1,
+      softWrap: false,
+      contentMaxWidth: 1440,
+      syncScroll: false,
+      splitRatio: 0.42,
+      theme: {mode: 'system', themeId: 'default'},
+    });
+    expect(parseWorkbenchPreferences(encoded)).toEqual({
+      version: 1,
+      softWrap: false,
+      contentMaxWidth: 1440,
+      syncScroll: false,
+      splitRatio: 0.42,
+      theme: {mode: 'system', themeId: 'default'},
+    });
+    // Single corrupted field falls back independently without discarding valid siblings.
+    expect(
+      parseWorkbenchPreferences(
+        JSON.stringify({
+          version: 1,
+          softWrap: false,
+          contentMaxWidth: 'invalid',
+          syncScroll: false,
+          splitRatio: 0.42,
+          theme: {mode: 'light', themeId: 'default'},
+        }),
+      ),
+    ).toEqual({
+      version: 1,
+      softWrap: false,
+      contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
+      syncScroll: false,
+      splitRatio: 0.42,
+      theme: {mode: 'light', themeId: 'default'},
+    });
+
+    const prefs = createMemoryPreferencesPort({
+      softWrap: false,
+      contentMaxWidth: 1280,
+      syncScroll: false,
+      splitRatio: 0.4,
+    });
     expect(prefs.readSoftWrap()).toBe(false);
+    expect(prefs.readContentMaxWidth()).toBe(1280);
+    expect(prefs.readSyncScroll()).toBe(false);
     expect(prefs.readSplitRatio()).toBe(0.4);
     prefs.writeSoftWrap(true);
+    prefs.writeContentMaxWidth('full');
+    prefs.writeSyncScroll(true);
     prefs.writeSplitRatio(0.62);
-    expect(prefs.readSoftWrap()).toBe(true);
-    expect(prefs.readSplitRatio()).toBe(0.62);
+    expect(prefs.readAll()).toEqual({
+      version: 1,
+      softWrap: true,
+      contentMaxWidth: 'full',
+      syncScroll: true,
+      splitRatio: 0.62,
+      theme: {mode: 'dark', themeId: 'default'},
+    });
     expect(() => prefs.writeSplitRatio(0.05)).toThrow();
+    expect(() => prefs.writeContentMaxWidth(0)).toThrow();
   });
 
   it('lets ResizablePanes read and persist split ratio through an injected memory port without touching localStorage', async () => {

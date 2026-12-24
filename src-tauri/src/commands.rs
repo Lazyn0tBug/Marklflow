@@ -81,6 +81,20 @@ pub enum WebCommand {
     RemoveNativeBinding,
     /// **恢复已持久化的本地文件关联**（仅向前端返回不透明句柄与引用）。
     RestoreNativeBindings,
+    /// **加载桌面端原生工作区文档与迁移状态**（`<app_local_data_dir>/workspace/`）。
+    LoadNativeWorkspace,
+    /// **原子写入或更新单篇原生工作区文档**（带修订号防旧写覆盖）。
+    SaveNativeDocument,
+    /// **永久删除原生工作区文档并联动清理持久化文件绑定**。
+    DeleteNativeDocument,
+    /// **读取原生工作区损坏恢复槽列表**。
+    ListNativeRecoveries,
+    /// **清空原生工作区损坏恢复槽**。
+    ClearNativeRecoveries,
+    /// **幂等执行 WebView 存量数据一次性导入至原生工作区**。
+    ImportNativeWorkspace,
+    /// **写入原生工作区偏好或会话快照**（供下次启动首帧注入）。
+    WriteNativeWorkspaceKv,
 }
 
 /// 命令枚举的日志名。
@@ -110,6 +124,13 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::PersistNativeBinding => "persist_native_binding",
         WebCommand::RemoveNativeBinding => "remove_native_binding",
         WebCommand::RestoreNativeBindings => "restore_native_bindings",
+        WebCommand::LoadNativeWorkspace => "load_native_workspace",
+        WebCommand::SaveNativeDocument => "save_native_document",
+        WebCommand::DeleteNativeDocument => "delete_native_document",
+        WebCommand::ListNativeRecoveries => "list_native_recoveries",
+        WebCommand::ClearNativeRecoveries => "clear_native_recoveries",
+        WebCommand::ImportNativeWorkspace => "import_native_workspace",
+        WebCommand::WriteNativeWorkspaceKv => "write_native_workspace_kv",
         WebCommand::PageExport => "page_export",
     }
 }
@@ -123,7 +144,7 @@ mod tests {
         // 页面回传的命令名（serde 的 snake_case ✓）与日志里的命令名（`command_name` ✓）
         // 必须是**同一个字符串** ✓：不然跨侧配对就配不上 ✓，
         // 而配对不上时两侧各说各话 ✓，没人看得出来 ✓。
-        let cases: [(WebCommand, &str); 18] = [
+        let cases: [(WebCommand, &str); 25] = [
             (WebCommand::GetPlatformInfo, "get_platform_info"),
             (WebCommand::SelectNativeOpen, "select_native_open"),
             (WebCommand::SelectNativeSave, "select_native_save"),
@@ -151,6 +172,16 @@ mod tests {
             (WebCommand::PersistNativeBinding, "persist_native_binding"),
             (WebCommand::RemoveNativeBinding, "remove_native_binding"),
             (WebCommand::RestoreNativeBindings, "restore_native_bindings"),
+            (WebCommand::LoadNativeWorkspace, "load_native_workspace"),
+            (WebCommand::SaveNativeDocument, "save_native_document"),
+            (WebCommand::DeleteNativeDocument, "delete_native_document"),
+            (WebCommand::ListNativeRecoveries, "list_native_recoveries"),
+            (WebCommand::ClearNativeRecoveries, "clear_native_recoveries"),
+            (WebCommand::ImportNativeWorkspace, "import_native_workspace"),
+            (
+                WebCommand::WriteNativeWorkspaceKv,
+                "write_native_workspace_kv",
+            ),
         ];
         for (command, name) in cases {
             assert_eq!(command_name(command), name, "日志名与页面发的名字不一致");

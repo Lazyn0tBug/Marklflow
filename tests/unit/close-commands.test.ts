@@ -114,6 +114,9 @@ function setup(options: {answer?: boolean; bound?: boolean; saveFails?: boolean}
     removeNativeBinding: async (id) => {
       order.push('remove-binding:' + id);
     },
+    removeDirectoryGrant: async (id) => {
+      order.push('remove-grant:' + id);
+    },
     writeBackDocument: vi.fn(async (d: DocumentRecord) => {
       order.push('write-back:' + d.id);
       return undefined;
@@ -193,12 +196,19 @@ describe('关闭标签页', () => {
 });
 
 describe('删除文档', () => {
-  it('问一句、答应了 ⇒⇒ 撤掉去抖、删存储、移出工作台、删持久化绑定、库里去掉', async () => {
+  it('问一句、答应了 ⇒⇒ 撤掉去抖、删存储、移出工作台、删持久化绑定与目录授权、库里去掉', async () => {
     const t = setup();
     t.sessions.activeDocumentId = 'B';
     await t.commands.deleteDocument('A');
     expect(t.asked).toHaveLength(1);
-    expect(t.order).toEqual(['drop:A', 'remove:A', 'close:A', 'forget:A', 'remove-binding:A']);
+    expect(t.order).toEqual([
+      'drop:A',
+      'remove:A',
+      'close:A',
+      'forget:A',
+      'remove-binding:A',
+      'remove-grant:A',
+    ]);
     expect(t.dispatched.map((action) => action.type)).toEqual(['mode.dropped', 'library.removed']);
     expect(t.errors).toEqual(['']);
   });

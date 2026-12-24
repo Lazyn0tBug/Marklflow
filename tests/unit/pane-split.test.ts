@@ -1,7 +1,13 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {constrainSplit, splitBounds, type PaneGeometry} from '@marklflow/engine/model';
 
-import {readSplitPreference, writeSplitPreference} from '@/src/platform/web/splitPreferences';
+import {
+  LEGACY_SPLIT_PREFERENCES_KEY,
+  LEGACY_SPLIT_RATIO_KEY,
+  WORKBENCH_PREFERENCES_KEY,
+  readSplitPreference,
+  writeSplitPreference,
+} from '@/src/platform/web/workbenchPreferences';
 
 afterEach(() => {
   localStorage.clear();
@@ -51,29 +57,37 @@ it('follows the geometry it is given instead of a fixed pane width', () => {
   expect(constrainSplit(0.9, 1200, scaled)).toBeCloseTo(splitBounds(1200, scaled).maximum);
 });
 
-it('imports only a valid same-origin legacy value without rewriting it', () => {
-  localStorage.setItem('markflow_split_ratio', '0.7200');
+it('imports valid same-origin legacy split keys read-only without rewriting them', () => {
+  localStorage.setItem(LEGACY_SPLIT_RATIO_KEY, '0.7200');
   expect(readSplitPreference()).toBe(0.72);
-  expect(localStorage.getItem('markflow_split_ratio')).toBe('0.7200');
-  expect(localStorage.getItem('markflow_split_preferences_v1')).toBeNull();
+  expect(localStorage.getItem(LEGACY_SPLIT_RATIO_KEY)).toBe('0.7200');
+  expect(localStorage.getItem(WORKBENCH_PREFERENCES_KEY)).toBeNull();
+
+  // Legacy v1 split key takes precedence over older markflow_split_ratio key.
+  localStorage.setItem(LEGACY_SPLIT_PREFERENCES_KEY, JSON.stringify({version: 1, ratio: 0.64}));
+  expect(readSplitPreference()).toBe(0.64);
+  expect(localStorage.getItem(WORKBENCH_PREFERENCES_KEY)).toBeNull();
+
   for (const value of ['0.1499', '0.8501', '0.5garbage', '1e-1', '0.'.padEnd(40, '1')]) {
     localStorage.clear();
-    localStorage.setItem('markflow_split_ratio', value);
+    localStorage.setItem(LEGACY_SPLIT_RATIO_KEY, value);
     expect(readSplitPreference()).toBe(0.5);
   }
 });
 
-it('prefers the bounded v1 value and safely defaults malformed or unavailable storage', () => {
-  localStorage.setItem('markflow_split_ratio', '0.8');
+it('writes to unified markflow_preferences_v1 and safely defaults malformed or unavailable storage', () => {
+  localStorage.setItem(LEGACY_SPLIT_RATIO_KEY, '0.8');
   writeSplitPreference(0.63);
   expect(readSplitPreference()).toBe(0.63);
-  localStorage.setItem('markflow_split_preferences_v1', 'x'.repeat(257));
+  expect(localStorage.getItem(WORKBENCH_PREFERENCES_KEY)).toContain('"splitRatio":0.63');
+  // Legacy key untouched.
+  expect(localStorage.getItem(LEGACY_SPLIT_RATIO_KEY)).toBe('0.8');
+
+  localStorage.setItem(WORKBENCH_PREFERENCES_KEY, 'x'.repeat(1025));
   expect(readSplitPreference()).toBe(0.5);
-  localStorage.setItem(
-    'markflow_split_preferences_v1',
-    JSON.stringify({version: 1, ratio: 0.5, extra: true}),
-  );
+  localStorage.setItem(WORKBENCH_PREFERENCES_KEY, JSON.stringify({version: 1, splitRatio: 0.99}));
   expect(readSplitPreference()).toBe(0.5);
+
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new Error('blocked');
   });

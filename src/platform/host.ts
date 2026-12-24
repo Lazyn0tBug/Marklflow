@@ -77,6 +77,10 @@ export interface HostPlatform {
   readonly bindings: NativeBindingStorePort;
   /** 启动时恢复已持久化的 Web 目录授权。 */
   restoreDirectoryGrants(): Promise<void>;
+  /** 永久删除文档时同步清理对应的 Web 目录授权。 */
+  removeDirectoryGrant(documentId: string): Promise<void>;
+  /** 启动就绪后裁剪不再属于当前文档库的孤儿目录授权。 */
+  pruneDirectoryGrants(liveDocumentIds: readonly string[]): Promise<number>;
   /** 触发用户选择目录授权。 */
   pickDirectoryGrant(documentId: string): Promise<boolean>;
   /** 接收拖放到预览区的文件夹作为目录授权。 */
@@ -162,6 +166,8 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
     releaseNativeFile: (key) => releaseFile(key),
     bindings,
     restoreDirectoryGrants: () => directoryGrants.restore(),
+    removeDirectoryGrant: (documentId) => directoryGrants.remove(documentId),
+    pruneDirectoryGrants: (liveDocumentIds) => directoryGrants.prune(liveDocumentIds),
     pickDirectoryGrant: (documentId) => directoryGrants.pick(documentId),
     adoptDroppedDirectory: (drop, documentId) => adoptDirectory(drop, directoryGrants, documentId),
     logDirectory: logDir,

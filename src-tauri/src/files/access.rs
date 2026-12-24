@@ -382,7 +382,7 @@ impl FileAccess {
     }
 
     /// 永久移除指定文档的持久化文件关联（删除文档时调用；关闭标签不删账本）。
-    pub(super) fn remove_binding(&self, document_id: &str) -> Result<(), String> {
+    pub(crate) fn remove_binding(&self, document_id: &str) -> Result<(), String> {
         {
             let mut grants = self.grants.lock().map_err(internal_error)?;
             for grant in grants.values_mut() {

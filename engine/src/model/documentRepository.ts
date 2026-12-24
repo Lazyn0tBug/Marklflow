@@ -19,6 +19,7 @@ export interface DocumentRepository {
   save(document: DocumentRecord): Promise<void>;
   delete(id: string): Promise<void>;
   recoveries(): Promise<RecoveryEntry[]>;
+  clearRecoveries(): Promise<void>;
 }
 const envelope = z
   .object({storageVersion: z.literal(1), documents: z.array(z.unknown())})

@@ -283,6 +283,11 @@ export const CONFIRM_TEXTS = {
     description: '将放弃草稿中的改动，载入磁盘上的最新内容。想保留这些编辑，请先「另存为」。',
     confirm: '放弃草稿并同步',
   },
+  clearRecoveries: {
+    title: '清除恢复提示',
+    description: '将清除已保存的损坏恢复副本并隐藏当前提示。建议先点击「下载恢复备份」保存副本。',
+    confirm: '已备份并清除',
+  },
   cancel: '取消',
 };
 

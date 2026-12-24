@@ -1,17 +1,21 @@
 import type {DocumentRecord} from '@marklflow/engine/model';
 
+import {planStartupSessionRestore, type WorkspaceSessionSnapshot} from './sessionPort';
 import type {WorkbenchOperation} from './state';
 
 /**
- * 启动流程：加载文档、进库、打开第一份、查可恢复备份、一次性结算（工作台模型 §15.9、§14.1）。
+ * 启动流程：加载文档、进库、按会话快照恢复多标签与预览档位（无有效会话时回退第一份）、
+ * 查可恢复备份、一次性结算（工作台模型 §15.9、§14.1；数据与存储规格 §4.2）。
  * 只有流程；引擎起停与落盘器释放是生命周期，留在 App。
  * 端口都是窄的，不收容器与会话本身，单测用假端口比对调用序列（`INV-WB-21`）。
  */
 
-/** 启动只发这两个操作。 */
+/** 启动只发这三类操作。 */
 export type StartupOperation = Extract<
   WorkbenchOperation,
-  {readonly type: 'library.loaded'} | {readonly type: 'startup.settled'}
+  | {readonly type: 'library.loaded'}
+  | {readonly type: 'mode.set'}
+  | {readonly type: 'startup.settled'}
 >;
 
 export interface StartupPorts {
@@ -22,8 +26,12 @@ export interface StartupPorts {
   /** 可恢复备份有几份。 */
   recoveries(): Promise<number>;
   dispatch(operation: StartupOperation): void;
-  /** 把第一份放进会话。 */
+  /** 把文档放进会话。 */
   open(record: DocumentRecord): void;
+  /** 多标签恢复后切换回上次激活的文档。 */
+  activate?(id: string): void;
+  /** 上次退出前保存的工作区会话快照；缺省或全部失效时平滑回退打开第一份文档。 */
+  readonly session?: WorkspaceSessionSnapshot;
   report(failure: {
     readonly category: 'storage-unreadable';
     readonly detail: string;
@@ -54,8 +62,18 @@ export function startWorkbench(ports: StartupPorts): StartupRun {
       if (!active) return;
       warnings = loaded;
       ports.dispatch({type: 'library.loaded', documents});
-      const first = documents[0];
-      if (first) ports.open(first);
+      const plan = planStartupSessionRestore(documents, ports.session);
+      for (const record of plan.documentsToOpen) ports.open(record);
+      if (
+        plan.activeDocumentId !== undefined &&
+        plan.documentsToOpen.length > 1 &&
+        plan.documentsToOpen.at(-1)?.id !== plan.activeDocumentId
+      ) {
+        ports.activate?.(plan.activeDocumentId);
+      }
+      for (const entry of plan.previewModes) {
+        ports.dispatch({type: 'mode.set', id: entry.id, mode: entry.mode});
+      }
     })
     .catch((cause: unknown) => {
       error = String(cause);
