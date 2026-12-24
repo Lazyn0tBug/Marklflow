@@ -110,3 +110,23 @@
 ### 6.4 机制复用清单（实现不得另起炉灶）
 
 `syncer.save`（守卫与冲突兜底）、`reloadDocument`（拉入与恢复共用）、`applyPulledToDraft`/`markPulled`（回填与基线）、读即认版（`read_native_text` 读时记 digest）、关闭标签脏检查、冲突对话框（退居兜底，日常路径不出现）。
+
+### 6.5 文档模型账本：解耦现状与唯一的合账（2026-12-24 评估）
+
+**五本账分立，各有其家** ✓——同步设计不需要为文档模型动刀：
+
+| 账本               | 住处                    | 内容                                                                                        |
+| ------------------ | ----------------------- | ------------------------------------------------------------------------------------------- |
+| 文档本体           | engine `DocumentRecord` | markdown、revision、meta、theme、options、lineEnding——纯数据，不含绑定/同步/UI              |
+| 绑定与同步基线     | `DocumentFileContexts`  | file.reference/handle/sourceFormat、`sync.lastSyncedRevision`；会话内状态，不进文档、不落盘 |
+| 会话事实           | `DocumentSessions`      | document + position + savedRevision；`dirty` 是派生（revision ≠ savedRevision）             |
+| 草稿落盘           | `DraftPersister`        | 独立持久化通道                                                                              |
+| 草稿模式/布局/显隐 | workbench 容器          | draftModes 引用快照、previewModes、layout                                                   |
+
+**唯一的合账**：`revision` 单一账本——内容编辑与呈现改动（mathMode/纸张/三主题/图片质量，`documentOptions.ts`）共用同一个 `revision + 1`。三个后果：
+
+1. **自动同步空写**：纯呈现改动也排程写回，markdown 格式的绑定文档编出的字节与上次相同，摸一次磁盘（mtime 变、内容不变）；html 格式则本来就该写。
+2. **"未同步"闪现**：纯呈现改动让状态台亮 3 秒"未同步"。
+3. **撤销栈已分开**：呈现变更有意不压文字撤销栈（`recordUndo: false`），只有 revision 维度合账。
+
+**决定：不拆账本**。拆成内容/呈现两本会让 html 绑定文档的写回字节依赖两账合并，复杂度上升，收益只有省一次空写与状态台不闪。**替代**：原生侧 `commit_bytes` 写前比对新字节 digest 与 expected digest，相同直接返回 ready、不碰磁盘——空写消失，模型不动（待实施）。
