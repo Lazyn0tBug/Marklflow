@@ -113,6 +113,17 @@ pub fn commit_bytes(
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io_error(&e)),
         _ => {}
     }
+    // **无变更跳过物理落盘** ✓（runtime-and-ui.md §6.5 ✓）：
+    // 待写字节摘要与期望摘要一致时，复核磁盘现态仍等于期望摘要则直接返回 `Ok(())`——
+    // 不建临时文件、不触碰磁盘 mtime；外部已改写或目标缺失仍照常由守卫拦住。
+    if let Some(expected) = expected.filter(|exp| crate::hash::sha256_hex(bytes) == *exp) {
+        match std::fs::read(path) {
+            Ok(current) if crate::hash::sha256_hex(&current) == expected => return Ok(()),
+            Ok(_) => return Err("write-target-changed".into()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && allow_missing => {}
+            Err(e) => return Err(io_error(&e)),
+        }
+    }
     let parent = path.parent().ok_or("invalid-target")?;
     // The temporary file is created 0600; the target keeps its own permission bits.
     // **平台机制在 `platform` 里** ✓ ⇒ ⇒ 这里只说"要什么" ✓ ⇒ ⇒ 不说"怎么做" ✓。
@@ -337,5 +348,52 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"original bytes");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
         drop(locked);
+    }
+
+    #[test]
+    fn commit_bytes_skips_physical_write_when_digest_matches_expected_and_keeps_guards() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("unchanged.md");
+        std::fs::write(&path, b"# Same content").unwrap();
+        let expected = crate::hash::sha256_hex(b"# Same content");
+
+        let mtime_before = std::fs::metadata(&path).unwrap().modified().unwrap();
+        #[cfg(unix)]
+        let ino_before = {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::metadata(&path).unwrap().ino()
+        };
+        std::thread::sleep(std::time::Duration::from_millis(25));
+
+        // 1. 待写字节与磁盘现态均等于 expected：跳过物理落盘，mtime 与 inode 均不变。
+        commit_bytes(&path, b"# Same content", Some(&expected), false).unwrap();
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            mtime_before
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().ino(), ino_before);
+        }
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        // 2. 磁盘被外部改写：即便新字节等于 expected，仍必须报 write-target-changed。
+        std::fs::write(&path, b"# Edited externally").unwrap();
+        assert_eq!(
+            commit_bytes(&path, b"# Same content", Some(&expected), false).unwrap_err(),
+            "write-target-changed"
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"# Edited externally");
+
+        // 3. 磁盘目标被删：allow_missing = false 必须报缺失；allow_missing = true 允许重建。
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            commit_bytes(&path, b"# Same content", Some(&expected), false).unwrap_err(),
+            "native-target-missing"
+        );
+        assert!(!path.exists());
+        commit_bytes(&path, b"# Same content", Some(&expected), true).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"# Same content");
     }
 }

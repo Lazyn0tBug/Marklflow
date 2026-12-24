@@ -129,4 +129,4 @@
 2. **"未同步"闪现**：纯呈现改动让状态台亮 3 秒"未同步"。
 3. **撤销栈已分开**：呈现变更有意不压文字撤销栈（`recordUndo: false`），只有 revision 维度合账。
 
-**决定：不拆账本**。拆成内容/呈现两本会让 html 绑定文档的写回字节依赖两账合并，复杂度上升，收益只有省一次空写与状态台不闪。**替代**：原生侧 `commit_bytes` 在存在 `expected` 且待写字节 digest 与 `expected` 相同时，先校验目标仍为常规文件且磁盘当前内容 digest 亦等于 `expected`，全匹配则直接返回 `Ok(())`（不建临时文件、不碰磁盘 `mtime`）；若磁盘已被外部改写或删除，则仍照常返回 `write-target-changed` / `native-target-missing`（或按 `allow_missing` 重建），守卫一丝不松——空写消失，模型不动（待实施，对应 [native-executor-ports.md](native-executor-ports.md) §6 Phase 2a）。
+**决定：不拆账本**。拆成内容/呈现两本会让 html 绑定文档的写回字节依赖两账合并，复杂度上升，收益只有省一次空写与状态台不闪。**替代**：原生侧 `commit_bytes` 在存在 `expected` 且待写字节 digest 与 `expected` 相同时，先校验目标仍为常规文件且磁盘当前内容 digest 亦等于 `expected`，全匹配则直接返回 `Ok(())`（不建临时文件、不碰磁盘 `mtime`）；若磁盘已被外部改写或删除，则仍照常返回 `write-target-changed` / `native-target-missing`（或按 `allow_missing` 重建），守卫一丝不松——空写消失，模型不动（已实施，对应 [native-executor-ports.md](native-executor-ports.md) §6 Phase 2a）。
