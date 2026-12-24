@@ -15,6 +15,7 @@
 | 查阅版面读数端口与测量实现清单         | [版面读数规格](specs/layout-readings.md)                  |
 | 查阅运行期配置、间距、文件名与同步规则 | [运行期与 UI 规格](specs/runtime-and-ui.md)               |
 | 查阅原生执行器端口与双端演进契约       | [原生执行器端口契约](specs/native-executor-ports.md)      |
+| 查阅数据、存储与配置汇聚规格           | [数据、存储与配置规格](specs/data-and-storage.md)         |
 | 查看版本发布记录                       | [CHANGELOG.md](../CHANGELOG.md)                           |
 
 ## 目录结构
@@ -29,6 +30,7 @@ docs/
     layout-readings.md      layout-readings.test.ts 对账的版面读数清单
     runtime-and-ui.md       conf/markflow.toml 配置、工作台间距、导出文件名、文件同步与草稿模式、HTML 边界与已知 E2E 限制
     native-executor-ports.md 双端对等下的原生窗口同步、流式导出执行器与本机图形桥接端口契约
+    data-and-storage.md     全系统数据落点盘点、存储汇聚拓扑、偏好/会话/配置契约与分步迁移路线
 ```
 
 ## 验证与支持边界

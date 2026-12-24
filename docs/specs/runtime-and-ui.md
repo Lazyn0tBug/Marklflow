@@ -138,3 +138,4 @@
   - **关闭标签页（`closeTab`）**：照旧释放前端内存上下文与原生运行期句柄（`INV-SYNC-7`），**不删除**持久化账本条目；随后从侧栏重新打开该文档或重启应用时按 `documentId` 自动恢复绑定并对账。
   - **删除文档（`deleteDocument`）**：永久调用 `remove_native_binding` 从账本中移除对应条目。
 - **启动与重开对账**：与 §6.2 聚焦巡检共用同一套裁决，但以「是否存在未同步草稿」（`session.dirty || lastSyncedRevision === null || lastSyncedRevision !== doc.revision`）替代单纯的会话 `dirty`：若上次退出前改动已落 IndexedDB 但未写回磁盘，启动对账视为有本地草稿，绝不静默拉入外部内容覆盖；干净且外部已改时走 `reloadDocument` 拉入并同步排队落盘 IndexedDB，外部文件缺失时置 `targetPresent = false` 并提示一次。
+- **后续存储汇聚演进**：文档库、偏好、会话快照、日志与文件关联账本的整体存储治理路线见 [数据、存储与配置汇聚规格](data-and-storage.md)。
