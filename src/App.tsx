@@ -346,9 +346,14 @@ export default function App() {
       if (!docId) return null;
       const mode = workbench.getState().previewModes.get(docId) ?? 'flow';
       if (mode !== 'a4') return null;
+      const doc = sessions.documentIds.includes(docId) ? sessions.read(docId).document : undefined;
       const view = derivePreviewView(
         runtime.view,
-        {documentId: docId, kind: 'preview.a4'},
+        {
+          documentId: docId,
+          kind: 'preview.a4',
+          configStale: doc !== undefined && !runtime.isConfigCurrent(doc),
+        },
         previewUnavailable,
       );
       return paginationStatusItem({
@@ -762,7 +767,11 @@ export default function App() {
   const kind = previewMode === 'a4' ? 'preview.a4' : 'preview.flow';
   const previewView: PreviewView = derivePreviewView(
     preview,
-    {documentId: currentDocId, kind},
+    {
+      documentId: currentDocId,
+      kind,
+      configStale: currentDoc !== undefined && !runtime.isConfigCurrent(currentDoc),
+    },
     previewUnavailable,
   );
   /** 编辑器当前 md 的内容身份：全文 SHA-256。 为什么 memo：全文哈希不便宜，md 变了才算一次，滚动时命中缓存。 */

@@ -96,19 +96,35 @@ export class PreviewRuntime {
     return this.engine !== undefined;
   }
 
-  private configVersionOf(doc: DocumentRecord): number {
-    const config = {
+  private renderConfigOf(doc: DocumentRecord) {
+    return {
       renderer: 1,
       theme: doc.theme,
       options: doc.options,
       assets: doc.assets ?? [],
     };
+  }
+
+  private configVersionOf(doc: DocumentRecord): number {
+    const config = this.renderConfigOf(doc);
     let value = this.configs.get(doc.id);
     if (!value) {
       value = new RenderConfigVersion(config);
       this.configs.set(doc.id, value);
     }
     return value.update(config);
+  }
+
+  /**
+   * **纯只读配置一致性查询** ✓：判断当前视图是否已按 `doc` 的最新渲染配置（主题/纸张/公式模式/资产集）产出 ✓。
+   * 仅正文变更时仍返回 `true`（保持 V1 尾沿防抖期间无闪烁）；配置变更首帧即返回 `false` ✓。
+   */
+  isConfigCurrent(doc: DocumentRecord): boolean {
+    const tracked = this.configs.get(doc.id);
+    if (!tracked) return false;
+    return (
+      tracked.matches(this.renderConfigOf(doc)) && this.view.renderConfigVersion === tracked.value
+    );
   }
 
   private readActivationTarget(
@@ -211,6 +227,7 @@ export class PreviewRuntime {
         state: 'ready',
         referenceId: reference.id,
         mdHash: reference.key.mdHash,
+        renderConfigVersion: reference.key.renderConfigVersion,
         rendered: renderedPreviewSchema.parse(JSON.parse(cached.artifact.content)),
       };
     } else {
@@ -271,6 +288,7 @@ export class PreviewRuntime {
             rendered: this.view.rendered,
             referenceId: this.view.referenceId,
             mdHash: this.view.mdHash,
+            renderConfigVersion: this.view.renderConfigVersion,
           }
         : {}),
     };

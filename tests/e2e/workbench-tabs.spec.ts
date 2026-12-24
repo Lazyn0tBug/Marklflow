@@ -272,9 +272,7 @@ test('discards unfinished foreground computation, caches background completion a
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(count);
 });
 
-// Known failure: the math-mode switch does not invalidate the flow preview reference.
-// Tracked in docs/specs/runtime-and-ui.md; the case runs again once the defect is fixed.
-test.fixme('keeps flow/A4 cache entries independent and invalidates a changed math configuration', async ({
+test('keeps flow/A4 cache entries independent and invalidates a changed math configuration', async ({
   page,
 }) => {
   await boot(page);
@@ -302,11 +300,13 @@ test.fixme('keeps flow/A4 cache entries independent and invalidates a changed ma
   expect(await page.locator('[data-page-count]').getAttribute('data-preview-reference')).toBe(a4);
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(count);
   await page.getByRole('button', {name: '流式', exact: true}).click();
-  await page.getByTitle(/当前公式输出模式/).click();
+  await ready(page, 'Alpha');
+  await page.getByRole('button', {name: 'SVG', exact: true}).click();
   await ready(page, 'Alpha');
   expect(
     await page.locator('[data-preview-reference]').getAttribute('data-preview-reference'),
   ).not.toBe(flow);
+  expect(await page.evaluate(() => window.__u6e.starts.length)).toBeGreaterThan(count);
 });
 
 test('INV-CLOSE-2/INV-CLOSE-5/INV-CLOSE-6 closing saved tabs preserves workspace files including when the last tab is closed', async ({

@@ -63,13 +63,7 @@
 
 ## 5. 已知端到端限制（Known Failures）
 
-端到端测试中当前标记 `test.fixme()` 的已知缺陷：
-
-| 用例                                                                                                                          | 现象                                                                                 | 首次记录   | 状态 |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------- | ---- |
-| `tests/e2e/workbench-tabs.spec.ts` → 「keeps flow/A4 cache entries independent and invalidates a changed math configuration」 | 切换公式输出模式后，流式预览的 `data-preview-reference` 未失效，导致缓存失效断言失败 | 2026-11-01 | 待修 |
-
-修复后需移除对应 `test.fixme()` 与本表条目。
+当前无标记 `test.fixme()` 的已知端到端缺陷（2026-12-24 已清零 `workbench-tabs.spec.ts` 中 `mathMode` 切换流式预览缓存失效条目：补齐 `PreviewView.renderConfigVersion` 同步失配判定与工具栏 `SVG` 分段按钮选择器，待具备 Chromium 环境补跑对应 E2E 用例复核）。
 
 ---
 

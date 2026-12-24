@@ -24,6 +24,11 @@ export interface PreviewView {
    * 显示侧据此判断编辑区与预览区是否对应同一份内容 ✓。
    */
   mdHash?: string;
+  /**
+   * **这份产物对应的渲染配置版本** ✓（主题 / 纸张 / 公式模式 / 资产集）⇒⇒
+   * 配置切换但 `mdHash` 未变时，视图层据此在首帧同步进入 `pending`，不向测试或同步层误报旧产物为就绪 ✓。
+   */
+  renderConfigVersion?: number;
   rendered?: RenderedPreview;
   error?: string;
   /**
@@ -40,13 +45,18 @@ export interface PreviewView {
  */
 export function derivePreviewView(
   view: PreviewView,
-  target: {readonly documentId: string; readonly kind: PreviewView['kind']},
+  target: {
+    readonly documentId: string;
+    readonly kind: PreviewView['kind'];
+    readonly configStale?: boolean;
+  },
   unavailable?: string | undefined,
 ): PreviewView {
   if (unavailable !== undefined)
     return {documentId: target.documentId, kind: target.kind, state: 'error', error: unavailable};
   if (view.documentId !== target.documentId || view.kind !== target.kind)
     return {documentId: target.documentId, kind: target.kind, state: 'pending'};
+  if (target.configStale && view.state === 'ready') return {...view, state: 'pending'};
   return view;
 }
 

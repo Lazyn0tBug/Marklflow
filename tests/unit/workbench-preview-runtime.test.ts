@@ -269,6 +269,60 @@ describe('界面上那一份预览视图', () => {
       error: '预览引擎未就绪，请保存文档后重新加载。',
     });
   });
+  it('渲染配置已变更（如切换 mathMode）但尚未重算完成 ⇒⇒ 首帧同步进入 pending 且保留旧内容不闪白', () => {
+    const view: PreviewView = {
+      documentId: 'A',
+      kind: 'preview.flow',
+      state: 'ready',
+      referenceId: 'ref-1',
+      mdHash: 'h1',
+      renderConfigVersion: 1,
+    };
+    const derived = derivePreviewView(view, {...target, configStale: true});
+    expect(derived.state).toBe('pending');
+    expect(derived.referenceId).toBe('ref-1');
+    expect(derived.mdHash).toBe('h1');
+  });
+});
+
+describe('渲染配置变更的同步失配判定（Phase 2b）', () => {
+  it('切换 mathMode 后在 scheduleActivation 执行前即判为配置失配；纯正文改动保持防抖不误报', async () => {
+    const {runtime, sessions} = setup();
+    runtime.scheduleActivation('A', 'preview.flow');
+    await flush();
+    const initialDoc = sessions.read('A').document;
+    const initialRef = runtime.view.referenceId;
+    expect(runtime.view.state).toBe('ready');
+    expect(runtime.view.renderConfigVersion).toBe(1);
+    expect(runtime.isConfigCurrent(initialDoc)).toBe(true);
+
+    // 纯正文改动：配置未变，防抖期间仍判为当前配置，避免每次击键闪 pending。
+    const editedDoc = {...initialDoc, revision: initialDoc.revision + 1, markdown: '# A edited'};
+    expect(runtime.isConfigCurrent(editedDoc)).toBe(true);
+
+    // 切换 mathMode（mdHash 不变）：尚未调 scheduleActivation 前即同步失配，派生视图立转 pending。
+    const svgDoc = {
+      ...initialDoc,
+      revision: initialDoc.revision + 1,
+      options: {...initialDoc.options, mathMode: 'svg' as const},
+    };
+    sessions.update(svgDoc);
+    expect(runtime.isConfigCurrent(svgDoc)).toBe(false);
+    const derivedBeforeEffect = derivePreviewView(runtime.view, {
+      documentId: 'A',
+      kind: 'preview.flow',
+      configStale: !runtime.isConfigCurrent(svgDoc),
+    });
+    expect(derivedBeforeEffect.state).toBe('pending');
+
+    // 调度激活并完成后恢复 ready，且 referenceId 与 renderConfigVersion 同步失效推进。
+    runtime.scheduleActivation('A', 'preview.flow');
+    await flush();
+    expect(runtime.view.state).toBe('ready');
+    expect(runtime.view.referenceId).not.toBe(initialRef);
+    expect(runtime.view.renderConfigVersion).toBe(2);
+    expect(runtime.isConfigCurrent(svgDoc)).toBe(true);
+  });
 });
 
 describe('分页溢出读数归预览运行时持有', () => {

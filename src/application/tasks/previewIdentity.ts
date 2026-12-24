@@ -101,6 +101,9 @@ export class RenderConfigVersion {
   get value(): number {
     return this.current;
   }
+  matches(configuration: unknown): boolean {
+    return canonical(configSchema.parse(configuration)) === this.fingerprint;
+  }
   update(configuration: unknown): number {
     const next = canonical(configSchema.parse(configuration));
     if (next === this.fingerprint) return this.current;
