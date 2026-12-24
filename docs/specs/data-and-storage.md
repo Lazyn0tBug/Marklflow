@@ -48,13 +48,19 @@
   conf/markflow.toml                 # 运维/部署默认配置与开发探针夹具（纯只读）
 
 <app_local_data_dir>/                # 唯一可写用户数据根（方便备份、迁移与重置）
-  workspace.db                       # SQLite 单库（WAL）：文档库 + 恢复槽 + 文件关联 + 会话快照
-  preferences.json                   # 用户偏好与可视化工具设置（原子写盘）
+  workspace/                         # 纯 Rust 原生工作区存储（零 C 依赖，单文件原子写盘）
+    documents/<sha256(id)>.json      # 文档本体（每篇独立原子 JSON，带修订号防旧写覆盖）
+    recoveries.json                  # 损坏文档恢复槽（原件保留，显式清空）
+    preferences.json                 # 用户偏好快照（建窗前同步读取并首帧注入）
+    session.json                     # 工作区会话快照（建窗前同步读取并首帧注入）
+    migration.json                   # 首次升级 WebView 存量导入完成标记（幂等）
+  file-bindings.json                 # 本地文件关联账本（路径与摘要仅驻留原生层，删文档联动清理）
+  window-state.json                  # 桌面窗口几何状态（多显示器护栏）
   markflow.toml                      # 可选：用户级运行期配置覆写层（手写，程序不自动回写）
   log/                               # 发布版运行日志目录（开发期仍落仓库根 log/ 便于排查）
 ```
 
-> 说明：桌面端仍可在 WebView `localStorage` 保留一份精简只读启动镜像（仅含 `theme` 与 `splitRatio`），用于首帧绘制防闪烁，不作为事实源。
+> 说明：桌面端主窗口建窗前同步读取 `workspace/preferences.json` 与 `workspace/session.json`，通过 Tauri 初始化脚本注入只读 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__`，确保首帧同步渲染零闪烁；WebView `localStorage` 仅保留写回镜像，不再作为桌面端事实源。
 
 ### 3.2 Web 端
 
@@ -113,31 +119,32 @@ export interface WorkspaceSessionSnapshot {
 - **日志目录路由**：开发构建（`cfg!(debug_assertions)`）保持 `<仓库根>/log/` 以对齐前端开发日志；发布构建迁至 `<app_local_data_dir>/log/`，并在启动日志 `run_start` 中如实记录 `log_directory_source = "app_local_data_dir"`。
 - **两层 TOML 配置**：先加载 `<app_root>/conf/markflow.toml`（基线），若存在 `<app_local_data_dir>/markflow.toml` 则按表级字段覆写；两层缺失或损坏均降级为默认值并写入 `config_source` 证据。
 
-### 4.5 桌面端 `workspace.db` 原生汇聚（Phase 4）
+### 4.5 桌面端原生工作区汇聚（Phase 4）
 
-- **单库四表（SQLite WAL 模式，原子事务）**：
-  - `documents(id TEXT PRIMARY KEY, schema_version INTEGER, revision INTEGER, updated_at TEXT, payload_json TEXT)`
-  - `recoveries(key TEXT PRIMARY KEY, payload_json TEXT)`
-  - `file_bindings(document_id TEXT PRIMARY KEY, path TEXT UNIQUE, source_format TEXT, digest TEXT, last_synced_revision INTEGER)`（路径与摘要仅驻留此表，绝不随文档表或 IPC 暴露）
-  - `workspace_kv(key TEXT PRIMARY KEY, value_json TEXT)`（承载会话快照、窗口几何与迁移标记）
-- **事务一致性**：桌面端 `deleteDocument(id)` 在同一 SQLite 事务中原子删除 `documents` 与 `file_bindings` 对应行，彻底消灭孤儿绑定与双存储裂脑。
-- **首次启动无损迁移**：若 `workspace.db` 尚无文档且未写入迁移完成标记，桌面前端启动时一次性读取 WebView IndexedDB 既有文档与恢复槽导入原生库，同时自动导入既有 `file-bindings.json`；迁移全程幂等，原 IndexedDB 保留作只读退路直至迁移提交完成。
-- **大资产扩展预留**：后续可在 `workspace.db` 旁增加按 `sha256` 寻址的 `blobs/` 目录或 `assets` 表，将大体积图片字节从 `documents.payload_json` 拆离，不改变前端 `DocumentRecord` 契约。
+- **纯 Rust 零 C 依赖原子工作区（`<app_local_data_dir>/workspace/`）**：
+  - 为遵守桌面端“纯 Rust、零 C 工具链依赖”以及 `Cargo.lock` 锁定构建约束，Phase 4 以原生 Rust `workspace_store.rs` 落地独立原子文件工作区（复用既有 `serde_json` / `tempfile` / `sha2` 依赖，不引入 `libsqlite3-sys`）：
+    - `documents/<sha256(id)>.json`：按文档 ID 的 SHA-256 寻址，每次写入走同目录临时文件 + `sync_all` + `persist` + `sync_dir` 原子替换，并在落盘前校验修订号非回退；单篇损坏文件在加载时自动隔离进 `recoveries.json` 而不阻断其余有效文档。
+    - `recoveries.json`：统一承载损坏文档与迁移恢复条目，支持只读列出与显式清空。
+    - `preferences.json` / `session.json`：受白名单（`preferences` / `session`）与体积上限（16 KiB）约束的原子键值快照；建窗前由 `WorkspaceStore::attach_store` 同步读取并通过 `initialization_script` 注入冻结对象 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__`，实现与 Web 端同构的同步首帧读取与零闪烁渲染。
+    - `migration.json`：记录首次 WebView 存量导入完成标记（含迁移文档与恢复条目计数）。
+- **受保护命令联动删绑**：全部 7 个原生工作区命令（`load_native_workspace`、`save_native_document`、`delete_native_document`、`list_native_recoveries`、`clear_native_recoveries`、`import_native_workspace`、`write_native_workspace_kv`）均受 `in_command_span` 来源守卫保护；其中 `delete_native_document` 在同一命令内先删文档文件再调用 `FileAccess::remove_binding` 清理 `file-bindings.json`，消除双存储裂脑与孤儿绑定。
+- **首次启动无损幂等迁移**：桌面端首次启动检测到 `migrated === false` 时，前端原生仓储适配一次性读取旧 WebView IndexedDB（`webDocumentRepository`）的存量文档与恢复槽，以及旧 `localStorage` 偏好与会话快照，通过 `import_native_workspace` 幂等导入原生目录（绝不覆盖原生目录中已存在的同 ID 文档），落盘 `migration.json` 后后续启动完全跳过迁移与 WebView IndexedDB 启动预读。
+- **后续引擎替换与大资产扩展预留**：前端与业务层只消费 `DocumentStorePort`、`PreferencesPort`、`WorkspaceSessionPort` 与上述 7 个窄 IPC 命令；未来若需升级为 SQLite WAL 或增加按 `sha256` 寻址的 `blobs/` 大资产拆离目录，只需替换 `src-tauri/src/workspace_store.rs` 内部实现，前端与契约零改动。
 
 ---
 
 ## 5. 分步实施路线（每步独立补丁）
 
-| 阶段        | 范围                           | 核心交付                                                                                                                                                                                                 | 验证重点                                                        |
-| :---------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- |
-| **Phase 1** | 偏好收口与清理闭环             | `PreferencesPort` 纳入 `contentMaxWidth` / `syncScroll` / `splitRatio` 并汇聚为 `markflow_preferences_v1`（兼容只读旧键）；补齐 Web `DirectoryGrants` 删文档清理与启动裁剪；补齐恢复槽显式清理端口与入口 | 偏好迁移与边界单测、删文档清理单测、`bun run check` 全绿        |
-| **Phase 2** | 工作区会话恢复                 | 引入 `WorkspaceSessionPort` 持久化多标签、激活文档、每篇 `flow/a4` 档位与侧栏折叠；桌面原生侧记录并带多屏护栏恢复窗口几何                                                                                | 会话恢复/回退单测、桌面窗口几何越界保护 Rust 单测               |
-| **Phase 3** | 桌面写入根统一与两层配置       | 发布版日志迁至 `<app_local_data_dir>/log/`；支持 `<app_local_data_dir>/markflow.toml` 覆写 `<app_root>/conf/markflow.toml`；日志证据与文档同步                                                           | 配置覆写与日志目录 Rust 单测、全量静态门禁                      |
-| **Phase 4** | 桌面端 `workspace.db` 原生汇聚 | 新增桌面原生 `DocumentStorePort` + `PreferencesPort` 与 SQLite 后端（合并文档库、恢复槽与 `file_bindings`）；实现首次启动 IndexedDB 幂等迁移与同事务删除                                                 | SQLite 事务/迁移/权限/路径零泄露 Rust+TS 单测、桌面真机重启验收 |
+| 阶段        | 范围                     | 核心交付                                                                                                                                                                                                 | 验证重点                                                          |
+| :---------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
+| **Phase 1** | 偏好收口与清理闭环       | `PreferencesPort` 纳入 `contentMaxWidth` / `syncScroll` / `splitRatio` 并汇聚为 `markflow_preferences_v1`（兼容只读旧键）；补齐 Web `DirectoryGrants` 删文档清理与启动裁剪；补齐恢复槽显式清理端口与入口 | 偏好迁移与边界单测、删文档清理单测、`bun run check` 全绿          |
+| **Phase 2** | 工作区会话恢复           | 引入 `WorkspaceSessionPort` 持久化多标签、激活文档、每篇 `flow/a4` 档位与侧栏折叠；桌面原生侧记录并带多屏护栏恢复窗口几何                                                                                | 会话恢复/回退单测、桌面窗口几何越界保护 Rust 单测                 |
+| **Phase 3** | 桌面写入根统一与两层配置 | 发布版日志迁至 `<app_local_data_dir>/log/`；支持 `<app_local_data_dir>/markflow.toml` 覆写 `<app_root>/conf/markflow.toml`；日志证据与文档同步                                                           | 配置覆写与日志目录 Rust 单测、全量静态门禁                        |
+| **Phase 4** | 桌面端原生工作区汇聚     | 落地纯 Rust `<app_local_data_dir>/workspace/` 原子文档/恢复/偏好/会话存储、首帧 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__` 注入、首次启动 WebView 存量幂等迁移与删文档联动清绑                            | 原生工作区 Rust+TS 单测、命令准入与模块边界门禁、桌面真机重启验收 |
 
 ---
 
 ## 6. 验证与支持边界
 
-- **自动化覆盖**：纯应用层偏好编解码与旧键迁移、会话快照恢复与越界回退、Web 目录授权清理、Rust 配置覆写与 SQLite 事务/不透明绑定载荷单测、以及全量静态边界与命令准入门禁。
-- **真实平台实测验收**：Windows 安装到只读目录（`Program Files`）后的日志与数据写入、多显示器拔出后的窗口几何安全复位、桌面端 IndexedDB → `workspace.db` 真实升级迁移与强制断电恢复。
+- **自动化覆盖**：纯应用层偏好编解码与旧键迁移、会话快照恢复与越界回退、Web 目录授权清理、桌面原生工作区适配与首帧引导切换单测、Rust 配置覆写 / 窗口几何 / 原生工作区原子读写与损坏隔离单测、以及全量静态边界与命令准入门禁。
+- **真实平台实测验收**：Windows 安装到只读目录（`Program Files`）后的日志与数据写入、多显示器拔出后的窗口几何安全复位、桌面端旧 WebView IndexedDB → `<app_local_data_dir>/workspace/` 真实升级迁移与强制断电恢复。

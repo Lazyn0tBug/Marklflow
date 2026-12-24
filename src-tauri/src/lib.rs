@@ -49,6 +49,7 @@ mod pdf_print;
 mod probe;
 mod source_guard;
 mod window_state;
+mod workspace_store;
 mod zip_writer;
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -156,6 +157,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(files::FileAccess::default())
         .manage(window_state::WindowStateStore::default())
+        .manage(workspace_store::WorkspaceStore::default())
         .invoke_handler(tauri::generate_handler![
             get_platform_info,
             log_event,
@@ -178,7 +180,14 @@ pub fn run() {
             files::ipc::restore_native_bindings,
             files::archive::write_native_zip_manifest,
             chrome::sync_window_theme,
-            diagrams::render_native_diagram
+            diagrams::render_native_diagram,
+            workspace_store::load_native_workspace,
+            workspace_store::save_native_document,
+            workspace_store::delete_native_document,
+            workspace_store::list_native_recoveries,
+            workspace_store::clear_native_recoveries,
+            workspace_store::import_native_workspace,
+            workspace_store::write_native_workspace_kv
         ]);
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。
@@ -193,14 +202,18 @@ pub fn run() {
         config::set_config(loaded);
         let config = config::config();
         logging::init(&config.log, source, feature_name(), local_data);
-        // 本地文件关联账本与窗口几何落于用户级应用数据目录（安装版恒可写）。
+        // 本地文件关联账本、窗口几何与原生工作区统一落于用户级应用数据目录（安装版恒可写）。
         let mut saved_bounds = None;
+        let mut workspace_bootstrap = workspace_store::WorkspaceBootstrap::default();
         if let Some(ref local_data_dir) = local_data_dir {
             app.state::<files::FileAccess>()
                 .attach_binding_store(local_data_dir.join("file-bindings.json"));
             saved_bounds = app
                 .state::<window_state::WindowStateStore>()
                 .attach_store(local_data_dir.join("window-state.json"));
+            workspace_bootstrap = app
+                .state::<workspace_store::WorkspaceStore>()
+                .attach_store(local_data_dir.join("workspace"));
         }
         // **主窗口** ✓：按这一台机器该有的外框建 ⇒⇒ 出生时就是那个样子 ⇒⇒
         // ⇒⇒ 不再先带着系统标题栏显示、再把它去掉 ⇒⇒（`INV-CHROME-1` ✓ ⇒⇒ 《自绘窗口外框》§3 ✓）
@@ -218,6 +231,7 @@ pub fn run() {
             &template,
             config.window.effective_style(),
             saved_bounds,
+            &workspace_bootstrap,
         )?;
         // 探针要用应用句柄 ✓；默认构建里没有探针 ✓，句柄也就没人要 ✓。
         #[cfg(feature = "pdf-probe")]

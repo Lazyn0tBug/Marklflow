@@ -94,14 +94,17 @@ pub fn build_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(
     template: &tauri::utils::config::WindowConfig,
     style: &str,
     saved_bounds: Option<crate::window_state::WindowBounds>,
+    workspace_bootstrap: &crate::workspace_store::WorkspaceBootstrap,
 ) -> Result<tauri::WebviewWindow<R>, tauri::Error> {
     let chosen = mode();
     let restore_pending = saved_bounds.is_some();
+    let workspace_script = workspace_bootstrap.page_script();
     let mut shaped = shape(
         tauri::WebviewWindowBuilder::from_config(manager, template)?,
         chosen,
     )
-    .initialization_script(page_script(chosen, style));
+    .initialization_script(page_script(chosen, style))
+    .initialization_script(workspace_script.clone());
     if restore_pending {
         shaped = shaped.visible(false);
     }
@@ -129,7 +132,8 @@ pub fn build_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(
         Err(error) => {
             tracing::warn!(target: "chrome", ?error, "窗口外框没能改成应用自己的样子");
             let mut fallback = tauri::WebviewWindowBuilder::from_config(manager, template)?
-                .initialization_script(page_script(ChromeMode::Native, style));
+                .initialization_script(page_script(ChromeMode::Native, style))
+                .initialization_script(workspace_script);
             if restore_pending {
                 fallback = fallback.visible(false);
             }
