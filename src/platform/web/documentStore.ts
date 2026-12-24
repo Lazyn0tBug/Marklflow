@@ -36,3 +36,6 @@ export async function deleteDocument(id: string): Promise<void> {
 export function getStorageRecoveries() {
   return webDocumentStore.getStorageRecoveries();
 }
+export function clearStorageRecoveries(): Promise<void> {
+  return webDocumentStore.clearStorageRecoveries();
+}

@@ -443,5 +443,27 @@ export class WebDocumentRepository implements DocumentRepository {
       ).values(),
     ];
   }
+  async clearRecoveries(): Promise<void> {
+    const work = this.writes.then(() => this.clearRecoveriesNow());
+    this.writes = work.catch(() => undefined);
+    return work;
+  }
+  private async clearRecoveriesNow(): Promise<void> {
+    const db = await this.database();
+    if (db) {
+      await this.transaction<void>(db, RECOVERY, 'readwrite', (store, accept) => {
+        const request = store.getAllKeys();
+        request.onsuccess = () => {
+          for (const key of request.result) {
+            if (typeof key === 'string' && key.startsWith(PREFIX)) store.delete(key);
+          }
+          accept();
+        };
+      });
+    } else {
+      localStorage.removeItem(BACKUP);
+    }
+    this.transient.clear();
+  }
 }
 export const webDocumentRepository = new WebDocumentRepository();

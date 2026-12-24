@@ -23,6 +23,7 @@ export interface DocumentStorePort {
   saveDocument(doc: DocumentRecord): Promise<void>;
   deleteDocument(id: string): Promise<void>;
   getStorageRecoveries(): Promise<RecoveryEntry[]>;
+  clearStorageRecoveries(): Promise<void>;
   serializeRecoveries(payload: unknown): string;
 }
 
@@ -69,6 +70,7 @@ export function createDocumentStore(
     saveDocument,
     deleteDocument: (id) => repository.delete(id),
     getStorageRecoveries: () => repository.recoveries(),
+    clearStorageRecoveries: () => repository.clearRecoveries(),
     serializeRecoveries: (payload) => recoveryJson(payload),
   };
 }
@@ -107,6 +109,9 @@ export function createMemoryDocumentRepository(
     },
     async recoveries(): Promise<RecoveryEntry[]> {
       return [...recoveries];
+    },
+    async clearRecoveries(): Promise<void> {
+      recoveries.length = 0;
     },
   };
 }

@@ -12,7 +12,12 @@ import {
   readSystemColorScheme,
   subscribeSystemColorScheme,
 } from '@/src/platform/theme';
-import {readThemePreference, writeThemePreference} from '@/src/platform/web/themePreferences';
+import {
+  LEGACY_THEME_PREFERENCES_KEY,
+  WORKBENCH_PREFERENCES_KEY,
+  readThemePreference,
+  writeThemePreference,
+} from '@/src/platform/web/workbenchPreferences';
 
 afterEach(() => {
   localStorage.clear();
@@ -47,15 +52,21 @@ describe('theme preference persistence and platform theme host adapter (T1)', ()
     expect(() => mem.writeTheme({mode: 'dark', themeId: 'INVALID'})).toThrow();
   });
 
-  it('persists ThemePreference in Web localStorage and falls back safely when storage fails', () => {
+  it('persists ThemePreference in unified markflow_preferences_v1, migrates legacy key read-only, and falls back safely', () => {
     expect(readThemePreference()).toEqual({mode: 'dark', themeId: 'default'});
-    writeThemePreference({mode: 'light', themeId: 'default'});
+
+    // Read-only legacy migration when unified key is absent.
+    const legacy = JSON.stringify({version: 1, mode: 'light', themeId: 'default'});
+    localStorage.setItem(LEGACY_THEME_PREFERENCES_KEY, legacy);
     expect(readThemePreference()).toEqual({mode: 'light', themeId: 'default'});
+    expect(localStorage.getItem(LEGACY_THEME_PREFERENCES_KEY)).toBe(legacy);
+    expect(localStorage.getItem(WORKBENCH_PREFERENCES_KEY)).toBeNull();
 
     writeThemePreference({mode: 'system', themeId: 'default'});
     expect(readThemePreference()).toEqual({mode: 'system', themeId: 'default'});
+    expect(localStorage.getItem(WORKBENCH_PREFERENCES_KEY)).toContain('"mode":"system"');
 
-    localStorage.setItem('markflow_theme_preferences_v1', '{corrupted');
+    localStorage.setItem(WORKBENCH_PREFERENCES_KEY, '{corrupted');
     expect(readThemePreference()).toEqual({mode: 'dark', themeId: 'default'});
 
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {

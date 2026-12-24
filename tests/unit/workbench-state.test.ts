@@ -226,4 +226,13 @@ it('启动那一档：起好了、起砸了、运行环境各是一步', () => {
   const before = state;
   state = apply(state, {type: 'startup.environment', desktop: true});
   expect(state).toBe(before);
+
+  // **清空恢复槽后更新条数** ⇒⇒ 同值保持引用恒等
+  state = apply(state, {type: 'startup.recoveriesUpdated', recoveryCount: 3});
+  expect(state.startup.recoveryCount).toBe(3);
+  const sameCount = state;
+  state = apply(state, {type: 'startup.recoveriesUpdated', recoveryCount: 3});
+  expect(state).toBe(sameCount);
+  state = apply(state, {type: 'startup.recoveriesUpdated', recoveryCount: 0});
+  expect(state.startup.recoveryCount).toBe(0);
 });

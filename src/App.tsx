@@ -248,15 +248,20 @@ export default function App() {
   const flowState = useSyncExternalStore(flowRunner.subscribe, flowRunner.state);
   /** 导入忙不忙：有导入在跑或在排队（§13.6） 为什么是派生的：那是通道的状态，不是 App 自己的。 */
   const importBusy = isImportBusy(flowState);
-  /** 工作台容器：文档库、档位表、布局、偏好的主人。 初值从外面给：存着的软换行偏好是存储的事，容器不碰存储。 */
+  /** 工作台容器：文档库、档位表、布局、偏好的主人。 初值从外面给：存着的偏好是存储的事，容器不碰存储。 */
   const workbench = useRef(
-    createWorkbenchStore({
-      opened: () => sessions.documentIds,
-      initialPreferences: {
-        softWrap: defaultPreferencesPort.readSoftWrap(),
-        theme: defaultPreferencesPort.readTheme(),
-      },
-    }),
+    (() => {
+      const initial = defaultPreferencesPort.readAll();
+      return createWorkbenchStore({
+        opened: () => sessions.documentIds,
+        initialPreferences: {
+          softWrap: initial.softWrap,
+          contentMaxWidth: initial.contentMaxWidth,
+          syncScroll: initial.syncScroll,
+          theme: initial.theme,
+        },
+      });
+    })(),
   ).current;
 
   /** 反向同步回填：把文件的当前内容放进草稿，交回落定后的修订（§6.5）。 本地改动不保留：那是用户选的那一次，修订照样往前，基线跟着它。 */
@@ -549,6 +554,10 @@ export default function App() {
       releaseNativeFile: (key) => host.releaseNativeFile(key),
       removeNativeBinding: (id) =>
         workbench.getState().startup.desktop ? host.bindings.remove(id) : Promise.resolve(),
+      removeDirectoryGrant: (id) =>
+        host.capabilities(workbench.getState().startup.desktop).supportsDirectoryGrants
+          ? host.removeDirectoryGrant(id)
+          : Promise.resolve(),
       onDocumentSelected: (id) => {
         void bindingCoordinator.ensureDocument(id);
       },
@@ -735,6 +744,29 @@ export default function App() {
       void reportFailure({category: 'storage-unreadable', detail: String(error), cause: error});
     }
   };
+  const clearRecoveries = async () => {
+    const confirmed = await confirmPrompt.ask({
+      title: CONFIRM_TEXTS.clearRecoveries.title,
+      description: CONFIRM_TEXTS.clearRecoveries.description,
+      subject: undefined,
+      confirmLabel: CONFIRM_TEXTS.clearRecoveries.confirm,
+      cancelLabel: CONFIRM_TEXTS.cancel,
+    });
+    if (!confirmed) return;
+    try {
+      await defaultDocumentStore.clearStorageRecoveries();
+      const remaining = (await defaultDocumentStore.getStorageRecoveries()).length;
+      workbench.dispatch({type: 'startup.recoveriesUpdated', recoveryCount: remaining});
+      pushNotice({
+        tone: 'info',
+        message:
+          remaining === 0 ? '已清除恢复提示' : '已清除恢复副本，但仍有独立旧版存储记录保留未动',
+      });
+    } catch (error) {
+      setActionError('清除恢复提示失败，原始数据未改写：' + String(error));
+      void reportFailure({category: 'storage-write-failed', detail: String(error), cause: error});
+    }
+  };
   // 通知面：多条并存，后一条不盖掉前一条，各自可关。
   // 三个状态各走各的，不再是"谁先来谁显示"，后来的不盖掉前面的，一个状态顶掉另一个这件事没了（那正是那条 `||` 短路的病）。
   /** 等待中的那些：队列里排着的，显示成"等待中：另存为"（§13.2） 它不是错误：单独的 status，不进那个 alert。 */
@@ -758,8 +790,9 @@ export default function App() {
           </p>
         )}
         {(recoveryCount > 0 || loadError) && (
-          <p className="px-4 pb-2">
+          <p className="px-4 pb-2 flex flex-wrap items-center gap-4">
             <button
+              type="button"
               className="mf-button underline"
               onClick={() => {
                 reportAsync('storage-unreadable', downloadRecovery());
@@ -767,6 +800,17 @@ export default function App() {
             >
               下载恢复备份
             </button>
+            {recoveryCount > 0 && (
+              <button
+                type="button"
+                className="mf-button underline"
+                onClick={() => {
+                  reportAsync('storage-write-failed', clearRecoveries());
+                }}
+              >
+                已备份并清除提示
+              </button>
+            )}
           </p>
         )}
       </aside>
@@ -1192,6 +1236,12 @@ export default function App() {
     if (!hostCapabilities.supportsDirectoryGrants) return;
     reportAsync('app-internal-failed', host.restoreDirectoryGrants());
   }, [hostCapabilities.supportsDirectoryGrants, host]);
+  /** 启动就绪后裁剪不再属于当前文档库的 Web 目录授权孤儿记录，避免 IndexedDB 持续堆积。 */
+  useEffect(() => {
+    if (!hostCapabilities.supportsDirectoryGrants || startup.status !== 'ready') return;
+    const ids = workbench.getState().library.map((doc) => doc.id);
+    reportAsync('app-internal-failed', host.pruneDirectoryGrants(ids));
+  }, [hostCapabilities.supportsDirectoryGrants, startup.status, host, workbench]);
   /**
    * **授权后的换集重跑** ✓（增补"Web 端目录授权" ✓，2026-12-16）：授权成功 ⇒⇒ 资产集换键换集
    * ⇒⇒ forget 删渲染配置版本 ⇒⇒ cacheKey 变 ⇒⇒ 不命中缓存 ⇒⇒ finalize 现取新集合重解析 ✓。
@@ -1483,6 +1533,7 @@ export default function App() {
       onMaxWidthChange={(value) => {
         capturePosition();
         workbench.dispatch({type: 'preference.contentMaxWidth', value});
+        defaultPreferencesPort.writeContentMaxWidth(value);
       }}
       paperSize={currentDoc.theme.paperSize}
       onPaperSizeChange={handlePaperSizeChange}
@@ -1602,12 +1653,14 @@ export default function App() {
                 onOpenPresentationSettings={() => openSettingsSection('presentation')}
                 showSync={layout.editorShown}
                 syncScroll={syncScroll}
-                onToggleSyncScroll={() =>
+                onToggleSyncScroll={() => {
+                  const next = !workbench.getState().preferences.syncScroll;
                   workbench.dispatch({
                     type: 'preference.syncScroll',
-                    value: !workbenchState.preferences.syncScroll,
-                  })
-                }
+                    value: next,
+                  });
+                  defaultPreferencesPort.writeSyncScroll(next);
+                }}
               />
               {previewMode === 'flow' ? (
                 <ReadingPreview

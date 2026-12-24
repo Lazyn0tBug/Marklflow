@@ -112,3 +112,20 @@ it('INV-STORE-3 rejects stale revisions without poisoning the next valid write r
   await repo.save({...doc, revision: 4});
   expect((await repo.load()).documents[0]?.revision).toBe(4);
 });
+
+it('clears persisted and transient recovery backups on explicit request without modifying raw document source', async () => {
+  const good = createNewDocument('good');
+  const bad = {id: 'bad', schemaVersion: 99, markdown: 'KEEP_RAW'};
+  const raw = JSON.stringify([good, bad]);
+  localStorage.setItem('markflow_docs', raw);
+  const repo = new WebDocumentRepository();
+  await repo.load();
+  expect(await repo.recoveries()).toHaveLength(1);
+  expect(localStorage.getItem('markflow_recovery_v1')).not.toBeNull();
+
+  await repo.clearRecoveries();
+  expect(await repo.recoveries()).toEqual([]);
+  expect(localStorage.getItem('markflow_recovery_v1')).toBeNull();
+  // Raw source bytes in markflow_docs remain untouched.
+  expect(localStorage.getItem('markflow_docs')).toBe(raw);
+});

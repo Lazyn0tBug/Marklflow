@@ -8,22 +8,69 @@ import {
 /**
  * **用户偏好持久化纯契约与编解码** ✓ ⇒⇒
  *
- * **模型**：软换行、双栏分栏比例与工作界面主题偏好的校验规则、缺省值、旧格式只读兼容解析与
- * `PreferencesPort` 端口契约全部收口在此纯层；Web 端 `localStorage` 与未来原生偏好存储只负责底层键值存取 ✓。
+ * **模型**：工作台全部跨文档偏好（软换行、正文最大宽度、同步滚动、双栏分栏比例、工作界面主题）
+ * 的校验规则、缺省值、单键收敛编解码、旧键只读兼容迁移与 `PreferencesPort` 端口契约全部收口在此纯层；
+ * Web 端 `localStorage` 与后续桌面原生偏好存储只负责底层键值存取 ✓。
  * **边界**：纯层，不引 React、不碰 DOM、不访问 `localStorage` ✓。
  */
 
+export type ContentMaxWidth = number | 'full';
+
 export const DEFAULT_SOFT_WRAP = true;
+export const DEFAULT_CONTENT_MAX_WIDTH: ContentMaxWidth = 1024;
+export const CONTENT_MAX_WIDTH_MIN = 320;
+export const CONTENT_MAX_WIDTH_MAX = 4096;
+export const DEFAULT_SYNC_SCROLL = true;
 export const DEFAULT_SPLIT_RATIO = 0.5;
 export const SPLIT_RATIO_MIN = 0.15;
 export const SPLIT_RATIO_MAX = 0.85;
 export const PREFERENCE_RAW_MAX_LEN = 256;
+export const WORKBENCH_PREFERENCES_RAW_MAX_LEN = 1024;
 export const LEGACY_SPLIT_RAW_MAX_LEN = 32;
 export const THEME_ID_PATTERN = /^[a-z0-9-]+$/;
 export const THEME_ID_MAX_LEN = 64;
 
 export {DEFAULT_THEME_PREFERENCE};
 export type {ThemePreference};
+
+export interface WorkbenchPreferencesSnapshot {
+  readonly version: 1;
+  readonly softWrap: boolean;
+  readonly contentMaxWidth: ContentMaxWidth;
+  readonly syncScroll: boolean;
+  readonly splitRatio: number;
+  readonly theme: ThemePreference;
+}
+
+export interface LegacyPreferenceRawInputs {
+  readonly softWrap?: string | null;
+  readonly split?: string | null;
+  readonly legacySplit?: string | null;
+  readonly theme?: string | null;
+}
+
+export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferencesSnapshot = {
+  version: 1,
+  softWrap: DEFAULT_SOFT_WRAP,
+  contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
+  syncScroll: DEFAULT_SYNC_SCROLL,
+  splitRatio: DEFAULT_SPLIT_RATIO,
+  theme: DEFAULT_THEME_PREFERENCE,
+};
+
+export const contentMaxWidthSchema = z.union([
+  z.literal('full'),
+  z.number().finite().min(CONTENT_MAX_WIDTH_MIN).max(CONTENT_MAX_WIDTH_MAX),
+]);
+
+const splitRatioSchema = z.number().finite().min(SPLIT_RATIO_MIN).max(SPLIT_RATIO_MAX);
+
+const themeValueSchema = z
+  .object({
+    mode: z.enum(THEME_MODES),
+    themeId: z.string().min(1).max(THEME_ID_MAX_LEN).regex(THEME_ID_PATTERN),
+  })
+  .strict();
 
 export const softWrapPreferenceSchema = z
   .object({
@@ -35,7 +82,7 @@ export const softWrapPreferenceSchema = z
 export const splitPreferenceSchema = z
   .object({
     version: z.literal(1),
-    ratio: z.number().min(SPLIT_RATIO_MIN).max(SPLIT_RATIO_MAX),
+    ratio: splitRatioSchema,
   })
   .strict();
 
@@ -44,6 +91,17 @@ export const themePreferenceSchema = z
     version: z.literal(1),
     mode: z.enum(THEME_MODES),
     themeId: z.string().min(1).max(THEME_ID_MAX_LEN).regex(THEME_ID_PATTERN),
+  })
+  .strict();
+
+export const workbenchPreferencesSchema = z
+  .object({
+    version: z.literal(1),
+    softWrap: z.boolean(),
+    contentMaxWidth: contentMaxWidthSchema,
+    syncScroll: z.boolean(),
+    splitRatio: splitRatioSchema,
+    theme: themeValueSchema,
   })
   .strict();
 
@@ -110,6 +168,71 @@ export function serializeSplitPreference(ratio: number): string {
   return JSON.stringify(value);
 }
 
+/**
+ * 解析统一工作台偏好快照：
+ * - `raw === null` 时按优先级只读迁移既有分散旧键（不改写旧键）；
+ * - `raw !== null` 时逐字段受界解析，单字段损坏仅回退该字段缺省值，不牵连其余有效偏好。
+ */
+export function parseWorkbenchPreferences(
+  raw: string | null,
+  legacy?: LegacyPreferenceRawInputs,
+): WorkbenchPreferencesSnapshot {
+  if (raw === null) {
+    return {
+      version: 1,
+      softWrap: parseSoftWrapPreference(legacy?.softWrap ?? null),
+      contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
+      syncScroll: DEFAULT_SYNC_SCROLL,
+      splitRatio: parseSplitPreference(legacy?.split ?? null, legacy?.legacySplit ?? null),
+      theme: parseThemePreference(legacy?.theme ?? null),
+    };
+  }
+  if (!raw || raw.length > WORKBENCH_PREFERENCES_RAW_MAX_LEN) return DEFAULT_WORKBENCH_PREFERENCES;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return DEFAULT_WORKBENCH_PREFERENCES;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return DEFAULT_WORKBENCH_PREFERENCES;
+  }
+  const record = parsed as Record<string, unknown>;
+  if (record.version !== 1) return DEFAULT_WORKBENCH_PREFERENCES;
+
+  const softWrap = z.boolean().safeParse(record.softWrap);
+  const contentMaxWidth = contentMaxWidthSchema.safeParse(record.contentMaxWidth);
+  const syncScroll = z.boolean().safeParse(record.syncScroll);
+  const splitRatio = splitRatioSchema.safeParse(record.splitRatio);
+  const theme = themeValueSchema.safeParse(record.theme);
+
+  return {
+    version: 1,
+    softWrap: softWrap.success ? softWrap.data : DEFAULT_SOFT_WRAP,
+    contentMaxWidth: contentMaxWidth.success ? contentMaxWidth.data : DEFAULT_CONTENT_MAX_WIDTH,
+    syncScroll: syncScroll.success ? syncScroll.data : DEFAULT_SYNC_SCROLL,
+    splitRatio: splitRatio.success ? splitRatio.data : DEFAULT_SPLIT_RATIO,
+    theme: theme.success
+      ? {mode: theme.data.mode, themeId: theme.data.themeId}
+      : DEFAULT_THEME_PREFERENCE,
+  };
+}
+
+export function serializeWorkbenchPreferences(snapshot: WorkbenchPreferencesSnapshot): string {
+  const value = workbenchPreferencesSchema.parse({
+    version: snapshot.version,
+    softWrap: snapshot.softWrap,
+    contentMaxWidth: snapshot.contentMaxWidth,
+    syncScroll: snapshot.syncScroll,
+    splitRatio: snapshot.splitRatio,
+    theme: {
+      mode: snapshot.theme.mode,
+      themeId: snapshot.theme.themeId,
+    },
+  });
+  return JSON.stringify(value);
+}
+
 /** 分栏偏好窄端口（供 `ResizablePanes` 等布局组件消费，无需感知编辑器偏好）。 */
 export interface SplitPreferencePort {
   readSplitRatio(): number;
@@ -122,52 +245,52 @@ export interface ThemePreferencePort {
   writeTheme(theme: ThemePreference): void;
 }
 
-/** 工作台持久化用户偏好端口（软换行 + 分栏比例 + 界面主题）。 */
+/** 工作台持久化用户偏好端口（软换行 + 内容最大宽度 + 同步滚动 + 分栏比例 + 界面主题）。 */
 export interface PreferencesPort extends SplitPreferencePort, ThemePreferencePort {
+  readAll(): WorkbenchPreferencesSnapshot;
   readSoftWrap(): boolean;
   writeSoftWrap(softWrap: boolean): void;
+  readContentMaxWidth(): ContentMaxWidth;
+  writeContentMaxWidth(width: ContentMaxWidth): void;
+  readSyncScroll(): boolean;
+  writeSyncScroll(syncScroll: boolean): void;
 }
 
 /** 纯内存用户偏好桩：用于单测或无持久化环境，写入时遵守同样边界校验。 */
-export function createMemoryPreferencesPort(initial?: {
-  softWrap?: boolean;
-  splitRatio?: number;
-  theme?: ThemePreference;
-}): PreferencesPort {
-  let softWrap = initial?.softWrap ?? DEFAULT_SOFT_WRAP;
-  let splitRatio =
-    initial?.splitRatio !== undefined
-      ? splitPreferenceSchema.parse({version: 1, ratio: initial.splitRatio}).ratio
-      : DEFAULT_SPLIT_RATIO;
-  let theme: ThemePreference =
-    initial?.theme !== undefined
-      ? (() => {
-          const parsed = themePreferenceSchema.parse({
-            version: 1,
-            mode: initial.theme.mode,
-            themeId: initial.theme.themeId,
-          });
-          return {mode: parsed.mode, themeId: parsed.themeId};
-        })()
-      : DEFAULT_THEME_PREFERENCE;
+export function createMemoryPreferencesPort(
+  initial?: Partial<Omit<WorkbenchPreferencesSnapshot, 'version'>>,
+): PreferencesPort {
+  let snapshot: WorkbenchPreferencesSnapshot = workbenchPreferencesSchema.parse({
+    version: 1,
+    softWrap: initial?.softWrap ?? DEFAULT_SOFT_WRAP,
+    contentMaxWidth: initial?.contentMaxWidth ?? DEFAULT_CONTENT_MAX_WIDTH,
+    syncScroll: initial?.syncScroll ?? DEFAULT_SYNC_SCROLL,
+    splitRatio: initial?.splitRatio ?? DEFAULT_SPLIT_RATIO,
+    theme: initial?.theme
+      ? {mode: initial.theme.mode, themeId: initial.theme.themeId}
+      : DEFAULT_THEME_PREFERENCE,
+  });
+
+  const update = (patch: Partial<Omit<WorkbenchPreferencesSnapshot, 'version'>>) => {
+    snapshot = workbenchPreferencesSchema.parse({
+      ...snapshot,
+      ...patch,
+      version: 1,
+      theme: patch.theme ? {mode: patch.theme.mode, themeId: patch.theme.themeId} : snapshot.theme,
+    });
+  };
 
   return {
-    readSoftWrap: () => softWrap,
-    writeSoftWrap: (value) => {
-      softWrap = softWrapPreferenceSchema.parse({version: 1, softWrap: value}).softWrap;
-    },
-    readSplitRatio: () => splitRatio,
-    writeSplitRatio: (ratio) => {
-      splitRatio = splitPreferenceSchema.parse({version: 1, ratio}).ratio;
-    },
-    readTheme: () => theme,
-    writeTheme: (value) => {
-      const parsed = themePreferenceSchema.parse({
-        version: 1,
-        mode: value.mode,
-        themeId: value.themeId,
-      });
-      theme = {mode: parsed.mode, themeId: parsed.themeId};
-    },
+    readAll: () => ({...snapshot, theme: {...snapshot.theme}}),
+    readSoftWrap: () => snapshot.softWrap,
+    writeSoftWrap: (softWrap) => update({softWrap}),
+    readContentMaxWidth: () => snapshot.contentMaxWidth,
+    writeContentMaxWidth: (contentMaxWidth) => update({contentMaxWidth}),
+    readSyncScroll: () => snapshot.syncScroll,
+    writeSyncScroll: (syncScroll) => update({syncScroll}),
+    readSplitRatio: () => snapshot.splitRatio,
+    writeSplitRatio: (splitRatio) => update({splitRatio}),
+    readTheme: () => ({...snapshot.theme}),
+    writeTheme: (theme) => update({theme}),
   };
 }

@@ -62,6 +62,8 @@ describe('S4 宿主能力抽象与模块边界', () => {
     const nativeDisk = {kind: 'native'} as unknown as DiskPorts;
     const grants = new DirectoryGrants(async () => undefined, true);
     const restoreSpy = vi.spyOn(grants, 'restore').mockResolvedValue(undefined);
+    const removeSpy = vi.spyOn(grants, 'remove').mockResolvedValue(undefined);
+    const pruneSpy = vi.spyOn(grants, 'prune').mockResolvedValue(2);
     const pickSpy = vi.spyOn(grants, 'pick').mockResolvedValue(true);
     const adoptDirectory = vi.fn(async () => true);
     const selectNativeOpen = vi.fn(async () => undefined);
@@ -97,6 +99,12 @@ describe('S4 宿主能力抽象与模块边界', () => {
 
     await host.restoreDirectoryGrants();
     expect(restoreSpy).toHaveBeenCalledTimes(1);
+
+    await host.removeDirectoryGrant('doc-1');
+    expect(removeSpy).toHaveBeenCalledWith('doc-1');
+
+    expect(await host.pruneDirectoryGrants(['doc-1'])).toBe(2);
+    expect(pruneSpy).toHaveBeenCalledWith(['doc-1']);
 
     expect(await host.pickDirectoryGrant('doc-1')).toBe(true);
     expect(pickSpy).toHaveBeenCalledWith('doc-1');

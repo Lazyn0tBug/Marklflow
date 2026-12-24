@@ -140,3 +140,42 @@ it('a drop without directory entries adopts nothing but still prevents the defau
   ).toBe(false);
   expect(grants.activeBinding('doc1')).toBeUndefined();
 });
+
+it('removes a document grant and prunes orphan grants from both memory and persistence', async () => {
+  const stored = new Map<string, ReturnType<typeof fakeDirectory>>();
+  const persistence = {
+    async put(docId: string, handle: ReturnType<typeof fakeDirectory>) {
+      stored.set(docId, handle);
+    },
+    async loadAll() {
+      return new Map(stored);
+    },
+    async removeMany(docIds: readonly string[]) {
+      for (const id of docIds) stored.delete(id);
+    },
+  };
+  const grants = new DirectoryGrants(
+    async () => fakeDirectory({'pic.png': PNG_BYTES}),
+    true,
+    persistence,
+  );
+  await grants.pick('doc-live');
+  await grants.pick('doc-delete');
+  // Simulate a persisted orphan handle from an earlier session that was never activated.
+  stored.set('doc-orphan', fakeDirectory({'old.png': PNG_BYTES}));
+
+  await grants.remove('doc-delete');
+  expect(grants.activeBinding('doc-delete')).toBeUndefined();
+  expect(stored.has('doc-delete')).toBe(false);
+  expect(grants.activeBinding('doc-live')).toBe('webdir:doc-live');
+
+  const pruned = await grants.prune(['doc-live']);
+  expect(pruned).toBe(1);
+  expect([...stored.keys()]).toEqual(['doc-live']);
+  expect(grants.activeBinding('doc-live')).toBe('webdir:doc-live');
+
+  // Pruning when an active grant is no longer in liveDocumentIds clears both memory and storage.
+  expect(await grants.prune([])).toBe(1);
+  expect(grants.activeBinding('doc-live')).toBeUndefined();
+  expect(stored.size).toBe(0);
+});

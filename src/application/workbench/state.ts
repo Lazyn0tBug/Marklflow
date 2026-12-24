@@ -112,6 +112,8 @@ export type WorkbenchOperation =
       readonly warnings: readonly string[];
       readonly recoveryCount: number;
     }
+  /** **可恢复条数变了**（用户显式清空恢复槽后刷新提示计数）⇒⇒⇒④ */
+  | {readonly type: 'startup.recoveriesUpdated'; readonly recoveryCount: number}
   /** **运行环境测到了** ⇒⇒⇒④ */
   | {readonly type: 'startup.environment'; readonly desktop: boolean};
 
@@ -216,6 +218,9 @@ export function reduceWorkbench(
           desktop: state.startup.desktop,
         },
       };
+    case 'startup.recoveriesUpdated':
+      if (state.startup.recoveryCount === operation.recoveryCount) return state;
+      return {...state, startup: {...state.startup, recoveryCount: operation.recoveryCount}};
     case 'startup.environment':
       if (state.startup.desktop === operation.desktop) return state;
       return {...state, startup: {...state.startup, desktop: operation.desktop}};
