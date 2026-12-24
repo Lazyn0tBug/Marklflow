@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use crate::commands::WebCommand;
-use crate::files::FileAccess;
 use crate::files::ipc::{in_command_span, NativeFailure};
+use crate::files::FileAccess;
 use crate::hash::sha256_hex;
 
 /// 注入到主窗口首帧的只读引导全局名（仅含偏好与会话快照文本，不含本地文件路径与摘要）。
@@ -140,8 +140,8 @@ fn append_recoveries_to_disk(root: &Path, incoming: &[serde_json::Value]) -> Res
         }
     }
     if added > 0 {
-        let bytes =
-            serde_json::to_vec_pretty(&existing).map_err(|_| "native-internal-failed".to_owned())?;
+        let bytes = serde_json::to_vec_pretty(&existing)
+            .map_err(|_| "native-internal-failed".to_owned())?;
         write_atomic(&root.join(RECOVERIES_FILE_NAME), &bytes)
             .map_err(|_| "storage-write-failed".to_owned())?;
     }
@@ -235,7 +235,9 @@ fn load_workspace_from_disk(root: &Path) -> Result<WorkspaceLoadPayload, String>
                 "raw": parsed,
                 "persistence": "persisted",
             }));
-            warnings.push(format!("检测到结构异常的原生文档记录，已保留备份：{file_name}"));
+            warnings.push(format!(
+                "检测到结构异常的原生文档记录，已保留备份：{file_name}"
+            ));
             continue;
         };
         if !seen_ids.insert(id.to_owned()) {
@@ -329,7 +331,8 @@ fn import_workspace_to_disk(
         if path.exists() {
             continue;
         }
-        let bytes = serde_json::to_vec(document).map_err(|_| "native-internal-failed".to_owned())?;
+        let bytes =
+            serde_json::to_vec(document).map_err(|_| "native-internal-failed".to_owned())?;
         if bytes.len() > MAX_DOCUMENT_BYTES {
             continue;
         }
@@ -388,7 +391,10 @@ impl WorkspaceStore {
     }
 
     fn with_root<T>(&self, f: impl FnOnce(&Path) -> Result<T, String>) -> Result<T, String> {
-        let guard = self.inner.lock().map_err(|_| "native-internal-failed".to_owned())?;
+        let guard = self
+            .inner
+            .lock()
+            .map_err(|_| "native-internal-failed".to_owned())?;
         let Some(root) = guard.root.as_deref() else {
             return Err("storage-unreadable".to_owned());
         };
@@ -589,13 +595,19 @@ mod tests {
         // Newer revision succeeds; stale revision is rejected while preserving v2.
         let v2 = sample_doc("doc_alpha", 2, "# Alpha v2");
         save_document_to_disk(&root, &v2).unwrap();
-        assert_eq!(save_document_to_disk(&root, &v1), Err("storage-write-failed".to_owned()));
+        assert_eq!(
+            save_document_to_disk(&root, &v1),
+            Err("storage-write-failed".to_owned())
+        );
         assert_eq!(load_workspace_from_disk(&root).unwrap().documents, vec![v2]);
 
         // Delete removes document cleanly and is idempotent on missing IDs.
         delete_document_from_disk(&root, "doc_alpha").unwrap();
         delete_document_from_disk(&root, "doc_alpha").unwrap();
-        assert!(load_workspace_from_disk(&root).unwrap().documents.is_empty());
+        assert!(load_workspace_from_disk(&root)
+            .unwrap()
+            .documents
+            .is_empty());
     }
 
     #[test]
@@ -667,7 +679,11 @@ mod tests {
         let loaded = load_workspace_from_disk(&root).unwrap();
         assert!(loaded.migrated);
         assert_eq!(loaded.documents.len(), 2);
-        let doc1 = loaded.documents.iter().find(|doc| doc["id"] == "doc_1").unwrap();
+        let doc1 = loaded
+            .documents
+            .iter()
+            .find(|doc| doc["id"] == "doc_1")
+            .unwrap();
         assert_eq!(doc1["revision"], 5);
         assert_eq!(read_recoveries_from_disk(&root).unwrap().len(), 1);
 

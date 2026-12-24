@@ -397,9 +397,7 @@ pub fn load(root: &Path, user_dir: Option<&Path>) -> (Config, Source) {
             merge_tables(&mut base_table, overlay_table);
             finish_load(base_table, Source::FileWithUserOverride)
         }
-        (LayerLoad::Valid(base_table), LayerLoad::Missing) => {
-            finish_load(base_table, Source::File)
-        }
+        (LayerLoad::Valid(base_table), LayerLoad::Missing) => finish_load(base_table, Source::File),
         (LayerLoad::Valid(base_table), LayerLoad::Invalid) => {
             finish_load(base_table, Source::FileWithInvalidUserOverride)
         }
