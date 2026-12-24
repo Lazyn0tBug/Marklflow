@@ -59,9 +59,9 @@
 ### 3.2 Web 端
 
 ```text
-IndexedDB: markflow_db               # 文档库（documents）+ 损坏恢复槽（metadata）
-localStorage: markflow_preferences_v1 # 统一工作台偏好 + 轻量工作区会话快照（只读兼容旧键）
-IndexedDB: markflow_dir_grants       # 目录授权句柄（保持独立库，补齐删文档删除与启动孤儿裁剪）
+IndexedDB: markflow_db                                      # 文档库（documents）+ 损坏恢复槽（metadata）
+localStorage: markflow_preferences_v1 / markflow_session_v1 # 统一工作台偏好（只读兼容旧键）+ 轻量工作区会话快照
+IndexedDB: markflow_dir_grants                              # 目录授权句柄（保持独立库，补齐删文档删除与启动孤儿裁剪）
 ```
 
 ---

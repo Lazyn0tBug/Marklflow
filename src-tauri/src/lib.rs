@@ -48,6 +48,7 @@ mod pdf_print;
 #[cfg(feature = "pdf-probe")]
 mod probe;
 mod source_guard;
+mod window_state;
 mod zip_writer;
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -154,6 +155,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(files::FileAccess::default())
+        .manage(window_state::WindowStateStore::default())
         .invoke_handler(tauri::generate_handler![
             get_platform_info,
             log_event,
@@ -190,10 +192,14 @@ pub fn run() {
         config::set_config(loaded);
         let config = config::config();
         logging::init(&config.log, source, feature_name());
-        // 本地文件关联账本落于用户级应用数据目录（与 WebView IndexedDB 同生命周期、安装版恒可写）。
+        // 本地文件关联账本与窗口几何落于用户级应用数据目录（安装版恒可写）。
+        let mut saved_bounds = None;
         if let Ok(local_data_dir) = app.path().app_local_data_dir() {
             app.state::<files::FileAccess>()
                 .attach_binding_store(local_data_dir.join("file-bindings.json"));
+            saved_bounds = app
+                .state::<window_state::WindowStateStore>()
+                .attach_store(local_data_dir.join("window-state.json"));
         }
         // **主窗口** ✓：按这一台机器该有的外框建 ⇒⇒ 出生时就是那个样子 ⇒⇒
         // ⇒⇒ 不再先带着系统标题栏显示、再把它去掉 ⇒⇒（`INV-CHROME-1` ✓ ⇒⇒ 《自绘窗口外框》§3 ✓）
@@ -206,7 +212,12 @@ pub fn run() {
             .find(|window| window.label == chrome::MAIN_WINDOW_LABEL)
             .cloned()
             .ok_or("tauri.conf.json 里没有主窗口")?;
-        chrome::build_main_window(app, &template, config.window.effective_style())?;
+        chrome::build_main_window(
+            app,
+            &template,
+            config.window.effective_style(),
+            saved_bounds,
+        )?;
         // 探针要用应用句柄 ✓；默认构建里没有探针 ✓，句柄也就没人要 ✓。
         #[cfg(feature = "pdf-probe")]
         probe::run(app.handle(), config, &root)?;
@@ -223,6 +234,19 @@ pub fn run() {
         match event {
             tauri::WindowEvent::Resized(_) => {
                 chrome::refresh_window_corners(window);
+                window
+                    .state::<window_state::WindowStateStore>()
+                    .record_window(window);
+            }
+            tauri::WindowEvent::Moved(_) => {
+                window
+                    .state::<window_state::WindowStateStore>()
+                    .record_window(window);
+            }
+            tauri::WindowEvent::CloseRequested { .. } => {
+                let store = window.state::<window_state::WindowStateStore>();
+                store.record_window(window);
+                store.flush();
             }
             tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
                 let access = window.state::<files::FileAccess>();
@@ -241,10 +265,11 @@ pub fn run() {
     builder
         .build(tauri::generate_context!())
         .expect("error while building MarkFlow application")
-        .run(|_app, event| {
+        .run(|app, event| {
             // Tauri exits the process after the event loop; code after run is not reached.
             // Exit is final, unlike ExitRequested which may still be cancelled.
             if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<window_state::WindowStateStore>().flush();
                 logging::shutdown(feature_name());
             }
         });

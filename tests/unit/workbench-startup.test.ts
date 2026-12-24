@@ -28,18 +28,23 @@ function deferred<T>(): Deferred<T> {
 function harness(options: {
   load?: () => ReturnType<StartupPorts['load']>;
   recoveries?: () => Promise<number>;
+  session?: StartupPorts['session'];
 }) {
   const calls: unknown[] = [];
   const ports: StartupPorts = {
     load: options.load ?? (async () => ({documents: [], warnings: []})),
     recoveries: options.recoveries ?? (async () => 0),
+    ...(options.session ? {session: options.session} : {}),
     dispatch: (operation) =>
       calls.push(
         operation.type === 'library.loaded'
           ? ['loaded', operation.documents.map((d) => d.id)]
-          : ['settled', {...operation, type: undefined}],
+          : operation.type === 'mode.set'
+            ? ['mode', operation.id, operation.mode]
+            : ['settled', {...operation, type: undefined}],
       ),
     open: (record) => calls.push(['open', record.id]),
+    activate: (id) => calls.push(['activate', id]),
     report: (failure) => calls.push(['report', failure.category, failure.detail]),
     warn: (warning) => calls.push(['warn', warning]),
   };
@@ -64,6 +69,44 @@ describe('startWorkbench', () => {
       ['warn', 'w'],
       settled('ready', {warnings: ['w'], recoveryCount: 2}),
     ]);
+  });
+
+  it('带工作区会话快照：按序恢复多标签、切回上次激活文档并恢复各篇预览档位', async () => {
+    const t = harness({
+      load: async () => ({documents: [doc('a'), doc('b'), doc('c')], warnings: []}),
+      session: {
+        version: 1,
+        openDocumentIds: ['deleted', 'c', 'a'],
+        activeDocumentId: 'c',
+        previewModes: {c: 'a4', a: 'flow', deleted: 'a4'},
+        sidebarOpen: false,
+      },
+    });
+    await startWorkbench(t.ports).settled;
+    expect(t.calls).toEqual([
+      ['loaded', ['a', 'b', 'c']],
+      ['open', 'c'],
+      ['open', 'a'],
+      ['activate', 'c'],
+      ['mode', 'c', 'a4'],
+      ['mode', 'a', 'flow'],
+      settled('ready'),
+    ]);
+  });
+
+  it('会话记录的标签均已从文档库删除时，平滑回退打开第一份文档', async () => {
+    const t = harness({
+      load: async () => ({documents: [doc('a'), doc('b')], warnings: []}),
+      session: {
+        version: 1,
+        openDocumentIds: ['gone-1', 'gone-2'],
+        activeDocumentId: 'gone-1',
+        previewModes: {'gone-1': 'a4'},
+        sidebarOpen: true,
+      },
+    });
+    await startWorkbench(t.ports).settled;
+    expect(t.calls).toEqual([['loaded', ['a', 'b']], ['open', 'a'], settled('ready')]);
   });
 
   // 2026-12-16 审计 ✓：降级警告只在横幅上 ⇒⇒ 每条补一次上报 ⇒⇒ 日志里有对应条目 ✓。

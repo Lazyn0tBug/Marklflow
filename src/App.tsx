@@ -83,6 +83,7 @@ import type {
 
 import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
+import {defaultWorkspaceSessionPort} from '@/src/platform/workspaceSession';
 import {defaultThemeHost} from '@/src/platform/theme';
 import {defaultThemeRegistry, resolveUiTheme} from '@/src/application/theme/registry';
 import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
@@ -248,12 +249,16 @@ export default function App() {
   const flowState = useSyncExternalStore(flowRunner.subscribe, flowRunner.state);
   /** 导入忙不忙：有导入在跑或在排队（§13.6） 为什么是派生的：那是通道的状态，不是 App 自己的。 */
   const importBusy = isImportBusy(flowState);
-  /** 工作台容器：文档库、档位表、布局、偏好的主人。 初值从外面给：存着的偏好是存储的事，容器不碰存储。 */
+  /** 工作台容器：文档库、档位表、布局、偏好的主人。 初值从外面给：存着的偏好与会话是存储的事，容器不碰存储。 */
   const workbench = useRef(
     (() => {
       const initial = defaultPreferencesPort.readAll();
+      const initialSession = defaultWorkspaceSessionPort.read();
       return createWorkbenchStore({
         opened: () => sessions.documentIds,
+        initialLayout: {
+          sidebarOpen: initialSession.sidebarOpen,
+        },
         initialPreferences: {
           softWrap: initial.softWrap,
           contentMaxWidth: initial.contentMaxWidth,
@@ -715,6 +720,8 @@ export default function App() {
       recoveries: async () => (await defaultDocumentStore.getStorageRecoveries()).length,
       dispatch: (operation) => workbench.dispatch(operation),
       open: (record) => sessions.open(record),
+      activate: (id) => sessions.activate(id),
+      session: defaultWorkspaceSessionPort.read(),
       report: (failure) => void reportFailure(failure),
       // 启动降级警告：横幅之外日志补一条（端口注释 ✓）⇒⇒ 不进通知面 ⇒⇒ 不双报。
       warn: (warning) =>
@@ -726,6 +733,28 @@ export default function App() {
       drafts.dispose();
     };
   }, []);
+  /** 启动就绪后持续保存轻量工作区会话快照（多标签、激活文档、各篇预览档位与侧栏展开状态）。 */
+  useEffect(() => {
+    if (startup.status !== 'ready') return;
+    const previewModes: Record<string, 'flow' | 'a4'> = {};
+    for (const id of tabs) {
+      const mode = workbenchState.previewModes.get(id);
+      if (mode === 'flow' || mode === 'a4') previewModes[id] = mode;
+    }
+    defaultWorkspaceSessionPort.write({
+      version: 1,
+      openDocumentIds: tabs,
+      activeDocumentId: currentDocId || null,
+      previewModes,
+      sidebarOpen: workbenchState.layout.sidebarOpen,
+    });
+  }, [
+    startup.status,
+    tabs,
+    currentDocId,
+    workbenchState.previewModes,
+    workbenchState.layout.sidebarOpen,
+  ]);
   const downloadRecovery = async () => {
     try {
       const entries = await defaultDocumentStore.getStorageRecoveries();

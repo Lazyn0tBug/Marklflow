@@ -93,15 +93,23 @@ pub fn build_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(
     manager: &M,
     template: &tauri::utils::config::WindowConfig,
     style: &str,
+    saved_bounds: Option<crate::window_state::WindowBounds>,
 ) -> Result<tauri::WebviewWindow<R>, tauri::Error> {
     let chosen = mode();
-    let shaped = shape(
+    let restore_pending = saved_bounds.is_some();
+    let mut shaped = shape(
         tauri::WebviewWindowBuilder::from_config(manager, template)?,
         chosen,
     )
     .initialization_script(page_script(chosen, style));
+    if restore_pending {
+        shaped = shaped.visible(false);
+    }
     match shaped.build() {
         Ok(window) => {
+            if let Some(bounds) = saved_bounds {
+                crate::window_state::apply_restored_bounds(&window, bounds);
+            }
             if chosen == ChromeMode::Custom {
                 let maximized = window.is_maximized().unwrap_or(false);
                 let rounded = effective_rounded_corners(
@@ -113,13 +121,24 @@ pub fn build_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(
                 // 首帧前端挂载后再由 `sync_window_theme` 对齐用户真实主题。
                 crate::platform::window_appearance::apply_to_webview_window(&window, true, rounded);
             }
+            if restore_pending {
+                let _ = window.show();
+            }
             Ok(window)
         }
         Err(error) => {
             tracing::warn!(target: "chrome", ?error, "窗口外框没能改成应用自己的样子");
-            tauri::WebviewWindowBuilder::from_config(manager, template)?
-                .initialization_script(page_script(ChromeMode::Native, style))
-                .build()
+            let mut fallback = tauri::WebviewWindowBuilder::from_config(manager, template)?
+                .initialization_script(page_script(ChromeMode::Native, style));
+            if restore_pending {
+                fallback = fallback.visible(false);
+            }
+            let window = fallback.build()?;
+            if let Some(bounds) = saved_bounds {
+                crate::window_state::apply_restored_bounds(&window, bounds);
+                let _ = window.show();
+            }
+            Ok(window)
         }
     }
 }
