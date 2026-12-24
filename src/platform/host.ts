@@ -1,4 +1,5 @@
 import type {DocumentRecord} from '@marklflow/engine/model';
+import type {NativeBindingStorePort} from '../application/workspace/bindingPersistence';
 import type {DiskPorts} from '../application/workspace/diskPorts';
 import type {DocumentFileContexts} from '../application/workspace/documentFileContext';
 import {
@@ -15,7 +16,10 @@ import {nativeDiskPorts} from './tauri/filePorts';
 import {
   detectNativeTarget,
   listenNativeDrop as defaultListenNativeDrop,
+  persistNativeBinding as defaultPersistNativeBinding,
   releaseNativeFile as defaultReleaseNativeFile,
+  removeNativeBinding as defaultRemoveNativeBinding,
+  restoreNativeBindings as defaultRestoreNativeBindings,
   selectNativeOpen as defaultSelectNativeOpen,
   type NativeSelection,
 } from './tauri/files';
@@ -69,6 +73,8 @@ export interface HostPlatform {
   listenNativeDrop(handler: (files: HostNativeSelection[]) => void): Promise<() => void>;
   /** 释放不再使用的原生文件授权句柄。 */
   releaseNativeFile(key: string): Promise<void>;
+  /** 桌面端本地文件关联持久化账本端口（Web 端由调用方按桌面能力跳过）。 */
+  readonly bindings: NativeBindingStorePort;
   /** 启动时恢复已持久化的 Web 目录授权。 */
   restoreDirectoryGrants(): Promise<void>;
   /** 触发用户选择目录授权。 */
@@ -96,6 +102,7 @@ export interface HostPlatformDependencies {
     handler: (files: HostNativeSelection[]) => void,
   ) => Promise<() => void>;
   readonly releaseNativeFile?: (key: string) => Promise<void>;
+  readonly bindings?: NativeBindingStorePort;
   readonly installNativeDiagrams?: () => Promise<boolean>;
 }
 
@@ -113,6 +120,11 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
   const selectOpen = deps.selectNativeOpen ?? defaultSelectNativeOpen;
   const listenDrop = deps.listenNativeDrop ?? defaultListenNativeDrop;
   const releaseFile = deps.releaseNativeFile ?? defaultReleaseNativeFile;
+  const bindings: NativeBindingStorePort = deps.bindings ?? {
+    persist: defaultPersistNativeBinding,
+    remove: defaultRemoveNativeBinding,
+    restore: defaultRestoreNativeBindings,
+  };
   const installNativeDiagrams = deps.installNativeDiagrams ?? defaultInstallNativeDiagrams;
 
   return {
@@ -148,6 +160,7 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
     selectNativeOpen: () => selectOpen(),
     listenNativeDrop: (handler) => listenDrop(handler),
     releaseNativeFile: (key) => releaseFile(key),
+    bindings,
     restoreDirectoryGrants: () => directoryGrants.restore(),
     pickDirectoryGrant: (documentId) => directoryGrants.pick(documentId),
     adoptDroppedDirectory: (drop, documentId) => adoptDirectory(drop, directoryGrants, documentId),

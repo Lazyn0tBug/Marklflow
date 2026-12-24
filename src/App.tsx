@@ -52,8 +52,10 @@ import {
 } from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from '@/src/platform/failures';
 import {createAutoSync} from './application/workspace/autoSync';
-import {auditBinding} from './application/workspace/bindingAudit';
-import type {TargetStatus} from './application/workspace/targetStatus';
+import {
+  createBindingCoordinator,
+  type BindingCoordinator,
+} from './application/workspace/bindingPersistence';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
 import type {SettingsSection} from './components/settings/SettingsDialog';
 
@@ -165,6 +167,11 @@ export default function App() {
     setImportResultBatch((previous) => ({id: previous.id + 1, items, leaving: false}));
   }, []);
   const contexts = useRef(new DocumentFileContexts()).current;
+  /** 文件关联上下文变化即重渲染：异步启动恢复、侧栏重开恢复与目标在场刷新都经它反映到顶栏与底栏。 */
+  useSyncExternalStore(
+    useCallback((listener: () => void) => contexts.subscribe(listener), [contexts]),
+    () => contexts.version(),
+  );
   /** 冲突那一次提问：问的那一方持有它，上下文里不留"待用户决定"（§4.1）。 */
   const conflict = useConflictPrompt();
   /** 删除那一次提问：同样由问的那一方持有它，走应用内的对话框。 */
@@ -260,6 +267,7 @@ export default function App() {
     if (title) doc.meta = {...doc.meta, title};
     sessions.update(doc);
     workbench.dispatch({type: 'library.stored', doc});
+    drafts.queue(doc);
     return doc.revision;
   };
   /** 写回族：一次装配，同步、另存为、写到新目标都在那儿。 运行环境调用时读：`desktop` 启动后才测得（§13.4） */
@@ -539,6 +547,11 @@ export default function App() {
       },
       imports: {web: importServices.web, native: importServices.native},
       releaseNativeFile: (key) => host.releaseNativeFile(key),
+      removeNativeBinding: (id) =>
+        workbench.getState().startup.desktop ? host.bindings.remove(id) : Promise.resolve(),
+      onDocumentSelected: (id) => {
+        void bindingCoordinator.ensureDocument(id);
+      },
       // **草稿模式里另存的收尾** ✓（`runtime-and-ui.md` §6.3 ✓）：沙盒作废、原文档回退磁盘基线 ✓。
       exitDraftSandbox: async (id) => {
         if (!workbench.getState().draftModes.has(id)) return;
@@ -554,8 +567,6 @@ export default function App() {
 
   /** **自动同步的失败去重** ✓：连败只报头一次 ✓（规格 §6.1 ✓）。 */
   const autoSyncFailures = useRef(new Set<string>());
-  /** **巡检的提示去重** ✓：kept/missing 同一文档只说一次 ✓（拉入即清 ✓）。 */
-  const autoSyncReported = useRef(new Set<string>());
   /**
    * **自动同步的排程器** ✓（`runtime-and-ui.md` §6.1 ✓）：编辑落定 3s 防抖写回 ✓。
    *
@@ -601,51 +612,72 @@ export default function App() {
     ),
   ).current;
 
-  /**
-   * **聚焦回归巡检** ✓（`runtime-and-ui.md` §6.2 ✓）：先冲刷尾笔 ✓ ⇒⇒ 每个绑定文档
-   * `detect` ✓ ⇒⇒ 干净拉入（`reloadDocument` 同一扇门 ✓）/ 脏保留提示 ✓ / 丢失提示 ✓。
-   *
-   * **草稿模式跳过** ✓：沙盒冻结 ✓（§6.3 ✓）。
-   */
-  const focusAuditRef = useRef<() => Promise<void>>(async () => {});
-  focusAuditRef.current = async () => {
-    await autoSync.flushPending();
-    if (!workbench.getState().startup.desktop) return;
-    const disk = host.diskPorts(true);
-    for (const id of [...sessions.documentIds]) {
-      const context = contexts.read(id);
-      if (context === undefined) continue;
-      const entry = workbench.getState().draftModes.get(id);
-      if (entry !== undefined && entry === context.file.reference) continue;
-      let target: TargetStatus;
-      try {
-        target = await disk.sync.detect(context.file.handle);
-      } catch {
-        continue;
-      }
-      const action = auditBinding({documentId: id, target, dirty: sessions.read(id).dirty});
-      if (action === 'none') continue;
-      if (action === 'reload') {
-        const outcome = await writeBack.syncer.reloadDocument(id);
-        if (outcome.kind === 'reloaded') {
-          pushNotice({tone: 'info', message: AUTO_SYNC_TEXTS.pulled});
-          autoSyncReported.current.delete(id);
+  /** 本地文件绑定持久化、启动/侧栏恢复与聚焦巡检协作对象（`runtime-and-ui.md` §6.2 / §6.6）。 */
+  const bindingCoordinator = useRef<BindingCoordinator>(
+    createBindingCoordinator({
+      isDesktop: () => workbench.getState().startup.desktop,
+      contexts,
+      store: host.bindings,
+      openDocumentIds: () => sessions.documentIds,
+      activeDocumentId: () => sessions.activeDocumentId,
+      readSession: (id) => {
+        if (!sessions.documentIds.includes(id)) return undefined;
+        const value = sessions.read(id);
+        return {revision: value.document.revision, dirty: value.dirty};
+      },
+      draftModeReference: (id) => workbench.getState().draftModes.get(id),
+      detect: (handle) => host.diskPorts(true).sync.detect(handle),
+      reloadDocument: (docId) => writeBack.syncer.reloadDocument(docId),
+      flushPendingAutoSync: () => autoSync.flushPending(),
+      refreshPreview: (id, active) => {
+        runtime.forget(id);
+        if (active) {
+          const mode = workbench.getState().previewModes.get(id) ?? 'flow';
+          runtime.activate(id, mode === 'a4' ? 'preview.a4' : 'preview.flow');
         }
-      } else if (!autoSyncReported.current.has(id)) {
-        autoSyncReported.current.add(id);
-        pushNotice({
-          tone: 'warning',
-          message: action === 'keep' ? AUTO_SYNC_TEXTS.kept : AUTO_SYNC_TEXTS.missing,
+      },
+      onNotice: (outcome) => {
+        if (outcome === 'reloaded') {
+          pushNotice({tone: 'info', message: AUTO_SYNC_TEXTS.pulled});
+        } else {
+          pushNotice({
+            tone: 'warning',
+            message: outcome === 'kept' ? AUTO_SYNC_TEXTS.kept : AUTO_SYNC_TEXTS.missing,
+          });
+        }
+      },
+      onError: (error) => {
+        void reportFailure({
+          category: 'native-internal-failed',
+          detail: String(error),
+          cause: error,
         });
-      }
-    }
-  };
+      },
+    }),
+  ).current;
+
+  /** 桌面端绑定与同步基线落原生账本（路径与摘要不出 Rust，恢复本身不触发回写）。 */
+  useEffect(
+    () =>
+      contexts.onPersist(({context}) => {
+        void bindingCoordinator.persistContext(context);
+      }),
+    [bindingCoordinator, contexts],
+  );
+
+  /** 启动就绪且确认桌面宿主后恢复库内全部持久化本地文件关联并清理孤立条目。 */
+  useEffect(() => {
+    if (!startup.desktop || startup.status !== 'ready') return;
+    const ids = workbench.getState().library.map((doc) => doc.id);
+    void bindingCoordinator.restoreStartup(ids);
+  }, [bindingCoordinator, startup.desktop, startup.status, workbench]);
+
   useEffect(() => {
     if (!hostCapabilities.supportsNativeOpen) return;
-    const onFocus = () => void focusAuditRef.current();
+    const onFocus = () => void bindingCoordinator.auditAllOpen();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [hostCapabilities.supportsNativeOpen]);
+  }, [bindingCoordinator, hostCapabilities.supportsNativeOpen]);
 
   /**
    * 输入门限：顶层只有一个，冲突在这里打断用户（总体设计 §4.3.1）

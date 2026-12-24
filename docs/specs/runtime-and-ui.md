@@ -113,13 +113,13 @@
 
 **五本账分立，各有其家** ✓——同步设计不需要为文档模型动刀：
 
-| 账本               | 住处                    | 内容                                                                                        |
-| ------------------ | ----------------------- | ------------------------------------------------------------------------------------------- |
-| 文档本体           | engine `DocumentRecord` | markdown、revision、meta、theme、options、lineEnding——纯数据，不含绑定/同步/UI              |
-| 绑定与同步基线     | `DocumentFileContexts`  | file.reference/handle/sourceFormat、`sync.lastSyncedRevision`；会话内状态，不进文档、不落盘 |
-| 会话事实           | `DocumentSessions`      | document + position + savedRevision；`dirty` 是派生（revision ≠ savedRevision）             |
-| 草稿落盘           | `DraftPersister`        | 独立持久化通道                                                                              |
-| 草稿模式/布局/显隐 | workbench 容器          | draftModes 引用快照、previewModes、layout                                                   |
+| 账本               | 住处                              | 内容                                                                                                                  |
+| ------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 文档本体           | engine `DocumentRecord`           | markdown、revision、meta、theme、options、lineEnding——纯数据，不含绑定/同步/UI                                        |
+| 绑定与同步基线     | `DocumentFileContexts` + 原生账本 | file.reference/handle/sourceFormat、`sync.lastSyncedRevision`；不进文档、不落 IndexedDB，桌面端经原生账本跨重启持久化 |
+| 会话事实           | `DocumentSessions`                | document + position + savedRevision；`dirty` 是派生（revision ≠ savedRevision）                                       |
+| 草稿落盘           | `DraftPersister`                  | 独立持久化通道                                                                                                        |
+| 草稿模式/布局/显隐 | workbench 容器                    | draftModes 引用快照、previewModes、layout                                                                             |
 
 **唯一的合账**：`revision` 单一账本——内容编辑与呈现改动（mathMode/纸张/三主题/图片质量，`documentOptions.ts`）共用同一个 `revision + 1`。三个后果：
 
@@ -128,3 +128,13 @@
 3. **撤销栈已分开**：呈现变更有意不压文字撤销栈（`recordUndo: false`），只有 revision 维度合账。
 
 **决定：不拆账本**。拆成内容/呈现两本会让 html 绑定文档的写回字节依赖两账合并，复杂度上升，收益只有省一次空写与状态台不闪。**替代**：原生侧 `commit_bytes` 在存在 `expected` 且待写字节 digest 与 `expected` 相同时，先校验目标仍为常规文件且磁盘当前内容 digest 亦等于 `expected`，全匹配则直接返回 `Ok(())`（不建临时文件、不碰磁盘 `mtime`）；若磁盘已被外部改写或删除，则仍照常返回 `write-target-changed` / `native-target-missing`（或按 `allow_missing` 重建），守卫一丝不松——空写消失，模型不动（已实施，对应 [native-executor-ports.md](native-executor-ports.md) §6 Phase 2a）。
+
+### 6.6 持久化本地文件关联（桌面端）
+
+- **原生账本单一事实源**：桌面端在系统用户应用数据目录（`app_local_data_dir()/file-bindings.json`）原子落盘版本化绑定账本（`documentId`、本机路径、`sourceFormat`、磁盘基线摘要、`lastSyncedRevision`）。路径与摘要始终留在 Rust，前端、IndexedDB 与 `DocumentRecord` 仅接收不透明 `key` / `reference`、`name`、`size`、`sourceFormat`、`lastSyncedRevision` 与 `targetPresent`（不破 `INV-SYNC-8` / `INV-SELECT-1`）。账本缺失、损坏或版本不兼容时记警告并安全降级为空，不阻塞启动。
+- **建立与推进**：桌面端每次打开、另存为、写到新目标、写回成功或反向拉入成功后同步更新账本；原生侧读写刷新摘要时同步更新账本基线，确保重启后的写前冲突守卫连续有效。
+- **生命周期边界**：
+  - **重启恢复**：启动就绪且确认为桌面宿主后，对文档库全部 `documentId` 执行 `restore_native_bindings(..., pruneMissing: true)`，重新铸造不透明句柄并清理已不存在文档的孤立条目；当前已打开会话立即刷新本地资源预览并执行磁盘对账。
+  - **关闭标签页（`closeTab`）**：照旧释放前端内存上下文与原生运行期句柄（`INV-SYNC-7`），**不删除**持久化账本条目；随后从侧栏重新打开该文档或重启应用时按 `documentId` 自动恢复绑定并对账。
+  - **删除文档（`deleteDocument`）**：永久调用 `remove_native_binding` 从账本中移除对应条目。
+- **启动与重开对账**：与 §6.2 聚焦巡检共用同一套裁决，但以「是否存在未同步草稿」（`session.dirty || lastSyncedRevision === null || lastSyncedRevision !== doc.revision`）替代单纯的会话 `dirty`：若上次退出前改动已落 IndexedDB 但未写回磁盘，启动对账视为有本地草稿，绝不静默拉入外部内容覆盖；干净且外部已改时走 `reloadDocument` 拉入并同步排队落盘 IndexedDB，外部文件缺失时置 `targetPresent = false` 并提示一次。

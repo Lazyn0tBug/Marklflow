@@ -15,7 +15,7 @@ use crate::logging;
 use crate::source_guard;
 
 use super::access::status_of;
-use super::access::{FileAccess, SelectedFile, TargetStatus};
+use super::access::{FileAccess, RestoredBinding, SelectedFile, TargetStatus};
 use super::io::{commit_bytes, read_content, FILE_TOO_LARGE};
 use super::resource;
 use super::{READ_LIMIT, RESOURCE_READ_LIMIT, WRITE_LIMIT};
@@ -752,6 +752,129 @@ pub fn release_native_file(
                         elapsed_ms = elapsed,
                     );
                     Ok(())
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code.as_str(),
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
+            }
+        },
+    )
+}
+
+#[tauri::command]
+pub fn persist_native_binding(
+    webview: tauri::Webview,
+    call_id: Option<String>,
+    access: tauri::State<'_, FileAccess>,
+    key: String,
+    document_id: String,
+    source_format: String,
+    last_synced_revision: Option<u64>,
+) -> Result<(), NativeFailure> {
+    in_command_span(
+        WebCommand::PersistNativeBinding,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome =
+                access.persist_binding(&key, &document_id, &source_format, last_synced_revision);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(()) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(())
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code.as_str(),
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
+            }
+        },
+    )
+}
+
+#[tauri::command]
+pub fn remove_native_binding(
+    webview: tauri::Webview,
+    call_id: Option<String>,
+    access: tauri::State<'_, FileAccess>,
+    document_id: String,
+) -> Result<(), NativeFailure> {
+    in_command_span(
+        WebCommand::RemoveNativeBinding,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.remove_binding(&document_id);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(()) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(())
+                }
+                Err(code) => {
+                    tracing::warn!(
+                        event = "operation_result",
+                        result = "error",
+                        command = cmd,
+                        reason_code = code.as_str(),
+                        elapsed_ms = elapsed,
+                    );
+                    Err(code)
+                }
+            }
+        },
+    )
+}
+
+#[tauri::command]
+pub fn restore_native_bindings(
+    webview: tauri::Webview,
+    call_id: Option<String>,
+    access: tauri::State<'_, FileAccess>,
+    document_ids: Vec<String>,
+    prune_missing: bool,
+) -> Result<Vec<RestoredBinding>, NativeFailure> {
+    in_command_span(
+        WebCommand::RestoreNativeBindings,
+        &webview,
+        call_id.as_deref(),
+        |started, cmd| {
+            let outcome = access.restore_bindings(&document_ids, prune_missing);
+            let elapsed = started.elapsed().as_millis();
+            match outcome {
+                Ok(bindings) => {
+                    tracing::info!(
+                        event = "operation_result",
+                        result = "ok",
+                        command = cmd,
+                        count = bindings.len(),
+                        elapsed_ms = elapsed,
+                    );
+                    Ok(bindings)
                 }
                 Err(code) => {
                     tracing::warn!(

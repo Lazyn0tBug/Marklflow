@@ -13,10 +13,11 @@
 //! 出现共享同一批文件的第二进程，如后台同步守护（锁 ✓）。
 
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use super::bindings::{self, PersistedBinding};
 use super::io::{commit_bytes, io_error};
 use super::READ_LIMIT;
 
@@ -25,7 +26,7 @@ use super::READ_LIMIT;
 /// **文件还不存在时**（另存为选中的目标 ✓）⇒ ⇒ canonicalize 整个路径会失败 ✓
 /// ⇒ ⇒ 那就**规范化它的父目录**再接上文件名 ✓ ⇒ ⇒ 与它稍后存在时得到的是同一个名字 ✓
 /// ⇒ ⇒ **同一个文件始终是同一个引用** ✓ ⇒ ⇒ 再次打开它聚焦那个文档 ✓（M5-5 ✓）。
-fn canonical_name(path: &Path) -> PathBuf {
+pub(super) fn canonical_name(path: &Path) -> PathBuf {
     match std::fs::canonicalize(path) {
         Ok(canonical) => canonical,
         Err(_) => match (path.parent(), path.file_name()) {
@@ -50,11 +51,13 @@ pub(super) fn directory_of(path: &Path) -> PathBuf {
 }
 
 #[derive(Default)]
-pub struct FileAccess(
-    Mutex<HashMap<String, Grant>>,
+pub struct FileAccess {
+    grants: Mutex<HashMap<String, Grant>>,
     /// 规范名 → 随机 token（§3.3）：同一文件在本次进程内被多次选中，token 相同 ✓。
-    Mutex<HashMap<PathBuf, String>>,
-);
+    references: Mutex<HashMap<PathBuf, String>>,
+    /// 持久化绑定账本路径（桌面运行期在 setup 装配；默认 None 为纯内存，不触碰用户目录）。
+    ledger_path: Mutex<Option<PathBuf>>,
+}
 struct Grant {
     path: PathBuf,
     writable: bool,
@@ -70,6 +73,8 @@ struct Grant {
     /// **这不是令牌** ✓ ⇒ ⇒ 没有签发、消费、失效 ✓ ⇒ ⇒ 只是"上次看到的那一版"这一条事实 ✓
     /// ⇒ ⇒ 下次报告冲突就把它覆盖掉 ✓ ⇒ ⇒ 用户取消与重新关联都不必单独撤销 ✓。
     seen_digest: Option<String>,
+    /// 已持久化的工作区文档 id：读写刷新摘要时同步落盘，不让摘要与账本漂移。
+    document_id: Option<String>,
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,6 +91,23 @@ pub struct SelectedFile {
     /// 文件引用（会话内）✓：同一文件在本次进程内被多次选中，token 相同 ✓（§3.3）。
     /// 只用于**归属与聚焦** ✓；同步永远按授权里的实际路径执行 ✓。
     pub(crate) reference: String,
+}
+
+/// 启动或重开侧栏文档时恢复出的本地文件关联。
+///
+/// 仅包含不透明句柄、文件引用与展示元数据；**绝不暴露真实路径与磁盘摘要**。
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoredBinding {
+    pub document_id: String,
+    pub key: String,
+    pub name: String,
+    pub size: u64,
+    pub reference: String,
+    pub source_format: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_synced_revision: Option<u64>,
+    pub target_present: bool,
 }
 
 /// **目标现在是什么状态** ✓：**一个封闭的小集合** ✓（§6.1 ✓）。
@@ -152,7 +174,23 @@ pub(super) fn internal_error(_: impl std::fmt::Display) -> String {
 }
 
 impl FileAccess {
-    /// 签发授权。生产入口只经由五个受保护命令；探针在受控初始化里直接调用它铸造受控授权。
+    /// 装配持久化绑定账本路径（桌面端在 `setup` 中调用一次）。
+    pub(crate) fn attach_binding_store(&self, path: PathBuf) {
+        if let Ok(mut ledger) = self.ledger_path.lock() {
+            *ledger = Some(path);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_binding_store(path: PathBuf) -> Self {
+        Self {
+            grants: Mutex::new(HashMap::new()),
+            references: Mutex::new(HashMap::new()),
+            ledger_path: Mutex::new(Some(path)),
+        }
+    }
+
+    /// 签发授权。生产入口只经由受保护命令；探针在受控初始化里直接调用它铸造受控授权。
     pub(crate) fn grant(&self, path: PathBuf, writable: bool) -> Result<SelectedFile, String> {
         // A name that is not valid UTF-8 is still a usable path: show it lossily
         // instead of failing the whole selection.
@@ -168,13 +206,14 @@ impl FileAccess {
         };
         let key = uuid::Uuid::new_v4().to_string();
         let reference = self.reference_of(&path)?;
-        self.0.lock().map_err(internal_error)?.insert(
+        self.grants.lock().map_err(internal_error)?.insert(
             key.clone(),
             Grant {
                 path,
                 writable,
                 digest: None,
                 seen_digest: None,
+                document_id: None,
             },
         );
         Ok(SelectedFile {
@@ -188,7 +227,7 @@ impl FileAccess {
     /// 打开用户选中的文件时签发的授权读、写都有 ✓，写回原文件走同一次打开的 key ✓；
     /// 反过来，只读授权不能被当写授权用 ✓（"用错了"不是"没碰它" ✓）。
     pub(super) fn path(&self, key: &str, writable: bool) -> Result<PathBuf, String> {
-        let grants = self.0.lock().map_err(internal_error)?;
+        let grants = self.grants.lock().map_err(internal_error)?;
         let grant = grants.get(key).ok_or("unknown-file-key")?;
         if writable && !grant.writable {
             return Err("file-capability-mismatch".into());
@@ -229,7 +268,7 @@ impl FileAccess {
     /// 而跨平台的字符串规范化规则本设计明确拒绝制定 ✓。
     fn reference_of(&self, path: &Path) -> Result<String, String> {
         let canonical = canonical_name(path);
-        let mut references = self.1.lock().map_err(internal_error)?;
+        let mut references = self.references.lock().map_err(internal_error)?;
         if let Some(token) = references.get(&canonical) {
             return Ok(token.clone());
         }
@@ -262,7 +301,7 @@ impl FileAccess {
     /// 撤销授权。探针用它在受控初始化结束时回收自己的授权；
     /// 正常的 release_native_file 业务清理不受影响。
     pub(crate) fn revoke(&self, key: &str) {
-        if let Ok(mut grants) = self.0.lock() {
+        if let Ok(mut grants) = self.grants.lock() {
             grants.remove(key);
         }
     }
@@ -281,7 +320,7 @@ impl FileAccess {
     }
     /// **收掉这些授权** ✓：**一处实现** ✓ ⇒ ⇒ 一次锁 ✓ ⇒ ⇒ 锁的范围不因批数而变 ✓。
     fn release_keys<'a>(&self, keys: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
-        let mut grants = self.0.lock().map_err(internal_error)?;
+        let mut grants = self.grants.lock().map_err(internal_error)?;
         for key in keys {
             grants.remove(key);
         }
@@ -294,10 +333,188 @@ impl FileAccess {
     /// **它不动"用户看到的那一版"** ✓ ⇒ ⇒ 那一份只在**报告冲突**时记 ✓
     /// ⇒ ⇒ 没有冲突 ⇒ ⇒ 没有可比的基准 ⇒ ⇒ 覆盖写回复核不了 ⇒ ⇒ 那是内部状态不可用 ✓。
     pub(super) fn record_digest(&self, key: &str, digest: &str) -> Result<(), String> {
-        let mut grants = self.0.lock().map_err(internal_error)?;
-        let grant = grants.get_mut(key).ok_or("unknown-file-key")?;
-        grant.digest = Some(digest.to_owned());
+        let document_id = {
+            let mut grants = self.grants.lock().map_err(internal_error)?;
+            let grant = grants.get_mut(key).ok_or("unknown-file-key")?;
+            grant.digest = Some(digest.to_owned());
+            grant.document_id.clone()
+        };
+        if let Some(doc_id) = document_id {
+            self.sync_persisted_digest(&doc_id, digest);
+        }
         Ok(())
+    }
+
+    /// 持久化一条文档-本地文件关联（路径与摘要从原生授权取，前端不传路径与摘要）。
+    pub(super) fn persist_binding(
+        &self,
+        key: &str,
+        document_id: &str,
+        source_format: &str,
+        last_synced_revision: Option<u64>,
+    ) -> Result<(), String> {
+        if document_id.is_empty() || !bindings::is_valid_source_format(source_format) {
+            return Err("native-internal-failed".into());
+        }
+        let (path, digest) = {
+            let mut grants = self.grants.lock().map_err(internal_error)?;
+            let grant = grants.get_mut(key).ok_or("unknown-file-key")?;
+            grant.document_id = Some(document_id.to_owned());
+            (grant.path.clone(), grant.digest.clone())
+        };
+        let ledger_guard = self.ledger_path.lock().map_err(internal_error)?;
+        let Some(ledger) = ledger_guard.as_ref() else {
+            return Ok(());
+        };
+        let target_canonical = canonical_name(&path);
+        let mut entries = bindings::load_bindings(ledger);
+        entries.retain(|entry| {
+            entry.document_id != document_id && canonical_name(&entry.path) != target_canonical
+        });
+        entries.push(PersistedBinding {
+            document_id: document_id.to_owned(),
+            path,
+            source_format: source_format.to_owned(),
+            digest,
+            last_synced_revision,
+        });
+        bindings::save_bindings(ledger, &entries)
+    }
+
+    /// 永久移除指定文档的持久化文件关联（删除文档时调用；关闭标签不删账本）。
+    pub(super) fn remove_binding(&self, document_id: &str) -> Result<(), String> {
+        {
+            let mut grants = self.grants.lock().map_err(internal_error)?;
+            for grant in grants.values_mut() {
+                if grant.document_id.as_deref() == Some(document_id) {
+                    grant.document_id = None;
+                }
+            }
+        }
+        let ledger_guard = self.ledger_path.lock().map_err(internal_error)?;
+        let Some(ledger) = ledger_guard.as_ref() else {
+            return Ok(());
+        };
+        let mut entries = bindings::load_bindings(ledger);
+        let before = entries.len();
+        entries.retain(|entry| entry.document_id != document_id);
+        if entries.len() != before {
+            bindings::save_bindings(ledger, &entries)?;
+        }
+        Ok(())
+    }
+
+    /// 读/写刷新授权摘要时，同步刷新持久化账本中的基线摘要（尽力而为，不阻断用户读写）。
+    fn sync_persisted_digest(&self, document_id: &str, digest: &str) {
+        let Ok(ledger_guard) = self.ledger_path.lock() else {
+            return;
+        };
+        let Some(ledger) = ledger_guard.as_ref() else {
+            return;
+        };
+        let mut entries = bindings::load_bindings(ledger);
+        let mut changed = false;
+        for entry in &mut entries {
+            if entry.document_id == document_id && entry.digest.as_deref() != Some(digest) {
+                entry.digest = Some(digest.to_owned());
+                changed = true;
+            }
+        }
+        if !changed {
+            return;
+        }
+        if let Err(code) = bindings::save_bindings(ledger, &entries) {
+            tracing::warn!(
+                event = "binding_ledger_sync_failed",
+                reason_code = code.as_str(),
+            );
+        }
+    }
+
+    /// 启动或重开侧栏文档时，从原生账本恢复匹配文档的文件授权（仅返回不透明句柄与引用）。
+    pub(super) fn restore_bindings(
+        &self,
+        document_ids: &[String],
+        prune_missing: bool,
+    ) -> Result<Vec<RestoredBinding>, String> {
+        let requested: HashSet<&str> = document_ids.iter().map(String::as_str).collect();
+        let matched = {
+            let ledger_guard = self.ledger_path.lock().map_err(internal_error)?;
+            let Some(ledger) = ledger_guard.as_ref() else {
+                return Ok(Vec::new());
+            };
+            let mut entries = bindings::load_bindings(ledger);
+            if prune_missing {
+                let before = entries.len();
+                entries.retain(|entry| requested.contains(entry.document_id.as_str()));
+                if entries.len() != before {
+                    let saved = bindings::save_bindings(ledger, &entries);
+                    if let Err(code) = saved {
+                        tracing::warn!(
+                            event = "binding_ledger_prune_failed",
+                            reason_code = code.as_str(),
+                        );
+                    }
+                }
+                entries
+            } else {
+                entries
+                    .into_iter()
+                    .filter(|entry| requested.contains(entry.document_id.as_str()))
+                    .collect()
+            }
+        };
+
+        let mut restored = Vec::with_capacity(matched.len());
+        for entry in matched {
+            let Some(file_name) = entry.path.file_name() else {
+                continue;
+            };
+            let name = file_name.to_string_lossy().into_owned();
+            let (target_present, size) = match entry.path.metadata() {
+                Ok(meta) if meta.is_file() => (true, meta.len()),
+                _ => (false, 0),
+            };
+            let reference = self.reference_of(&entry.path)?;
+            let canonical = canonical_name(&entry.path);
+            let key = {
+                let mut grants = self.grants.lock().map_err(internal_error)?;
+                let existing_key = grants
+                    .iter()
+                    .find(|(_, grant)| {
+                        grant.document_id.as_deref() == Some(entry.document_id.as_str())
+                            && canonical_name(&grant.path) == canonical
+                    })
+                    .map(|(k, _)| k.clone());
+                if let Some(existing) = existing_key {
+                    existing
+                } else {
+                    let key = uuid::Uuid::new_v4().to_string();
+                    grants.insert(
+                        key.clone(),
+                        Grant {
+                            path: entry.path,
+                            writable: true,
+                            digest: entry.digest,
+                            seen_digest: None,
+                            document_id: Some(entry.document_id.clone()),
+                        },
+                    );
+                    key
+                }
+            };
+            restored.push(RestoredBinding {
+                document_id: entry.document_id,
+                key,
+                name,
+                size,
+                reference,
+                source_format: entry.source_format,
+                last_synced_revision: entry.last_synced_revision,
+                target_present,
+            });
+        }
+        Ok(restored)
     }
     /// **写回去** ✓：**命令体的那一半** ✓ ⇒ ⇒ **能被单测盯住** ✓ ⇒ ⇒
     /// **"写回落到磁盘"这一条因此有自动证据** ✓ ⇒ ⇒ 真机那一次只补剩下的那半 ✓（M5-b4 ✓）。
@@ -372,7 +589,7 @@ impl FileAccess {
     /// **检测的那一半** ✓：**只回答事实** ✓ ⇒ ⇒ **归类在外面那一层** ✓。
     fn detect_target(&self, key: &str) -> Result<TargetStatus, String> {
         let (path, digest) = {
-            let grants = self.0.lock().map_err(internal_error)?;
+            let grants = self.grants.lock().map_err(internal_error)?;
             let grant = grants.get(key).ok_or("unknown-file-key")?;
             let digest = grant
                 .digest
@@ -414,14 +631,14 @@ impl FileAccess {
     }
     /// **记下"用户看到的那一版"** ✓：报告冲突时看到的那份 ✓（§6.1 ✓）。
     fn remember_seen(&self, key: &str, digest: &str) -> Result<(), String> {
-        let mut grants = self.0.lock().map_err(internal_error)?;
+        let mut grants = self.grants.lock().map_err(internal_error)?;
         let grant = grants.get_mut(key).ok_or("unknown-file-key")?;
         grant.seen_digest = Some(digest.to_owned());
         Ok(())
     }
     /// **丢掉"上次看到的那一版"** ✓：冲突已经不存在了 ✓（§6.1 ✓）。
     fn forget_seen(&self, key: &str) -> Result<(), String> {
-        let mut grants = self.0.lock().map_err(internal_error)?;
+        let mut grants = self.grants.lock().map_err(internal_error)?;
         let grant = grants.get_mut(key).ok_or("unknown-file-key")?;
         grant.seen_digest = None;
         Ok(())
@@ -435,7 +652,7 @@ impl FileAccess {
     /// **前端只说"这次是覆盖"** ✓ ⇒ ⇒ **不能选择不复核** ✓ ⇒ ⇒ 两条路都复核 ✓。
     /// **没有记过版本 ⇒ ⇒ 复核不了** ✓ ⇒ ⇒ 那是内部状态不可用 ✓ ⇒ ⇒ 不是"变了" ✓。
     fn expected_digest(&self, key: &str, overwrite: bool) -> Result<String, String> {
-        let grants = self.0.lock().map_err(internal_error)?;
+        let grants = self.grants.lock().map_err(internal_error)?;
         let grant = grants.get(key).ok_or("unknown-file-key")?;
         let digest = if overwrite {
             // **覆盖写回比"用户看到的那一版"** ✓ ⇒ ⇒ 那是报告冲突时记下的那一份 ✓。
@@ -525,7 +742,7 @@ mod tests {
         let write = access.grant(write_path.clone(), true).unwrap();
         assert_eq!(access.path(&write.key, true).unwrap(), write_path);
         assert_eq!(access.path(&write.key, false).unwrap(), write_path);
-        access.0.lock().unwrap().remove(&read.key);
+        access.grants.lock().unwrap().remove(&read.key);
         assert_eq!(
             access.path(&read.key, false).unwrap_err(),
             "unknown-file-key"
@@ -1069,5 +1286,113 @@ mod tests {
         let access = FileAccess::default();
         let granted = access.grant(path.clone(), true).unwrap();
         assert_eq!(access.path_for_write(&granted.key).unwrap(), path);
+    }
+
+    #[test]
+    fn persisted_bindings_survive_restart_with_digest_guard_and_opaque_payload() {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = dir.path().join("file-bindings.json");
+        let note = dir.path().join("note.md");
+        std::fs::write(&note, b"# v1").unwrap();
+
+        // 首次会话：打开、读入摘要、持久化关联。
+        let first = FileAccess::with_binding_store(ledger.clone());
+        let selected = first.grant(note.clone(), true).unwrap();
+        let content = read_content(&note).unwrap();
+        first.record_digest(&selected.key, &content.digest).unwrap();
+        first
+            .persist_binding(&selected.key, "doc-1", "markdown", Some(7))
+            .unwrap();
+
+        // 模拟应用重启：全新的 FileAccess 仅凭原生账本恢复。
+        let second = FileAccess::with_binding_store(ledger.clone());
+        let restored = second.restore_bindings(&["doc-1".to_owned()], true).unwrap();
+        assert_eq!(restored.len(), 1);
+        let item = &restored[0];
+        assert_eq!(item.document_id, "doc-1");
+        assert_eq!(item.name, "note.md");
+        assert_eq!(item.source_format, "markdown");
+        assert_eq!(item.last_synced_revision, Some(7));
+        assert!(item.target_present);
+        // 载荷严格不泄露路径与摘要。
+        let json = serde_json::to_value(item).unwrap();
+        assert!(json.get("path").is_none());
+        assert!(json.get("digest").is_none());
+
+        // 恢复后的句柄具备完整摘要基线：未改时 Ready，外部修改后 Changed 且普通写回被守卫拦住。
+        assert_eq!(second.detect(&item.key).unwrap(), TargetStatus::Ready);
+        std::fs::write(&note, b"# external").unwrap();
+        assert_eq!(second.detect(&item.key).unwrap(), TargetStatus::Changed);
+        assert_eq!(
+            second.write(&item.key, b"# local", false, false).unwrap(),
+            TargetStatus::Changed
+        );
+        // 写回（覆盖）后账本摘要自动同步，再次重启仍能准确识别。
+        assert_eq!(
+            second.write(&item.key, b"# local", true, false).unwrap(),
+            TargetStatus::Ready
+        );
+        let third = FileAccess::with_binding_store(ledger);
+        let after_write = third.restore_bindings(&["doc-1".to_owned()], true).unwrap();
+        assert_eq!(
+            third.detect(&after_write[0].key).unwrap(),
+            TargetStatus::Ready
+        );
+    }
+
+    #[test]
+    fn restore_marks_deleted_file_missing_and_prunes_only_when_requested() {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = dir.path().join("file-bindings.json");
+        let a = dir.path().join("a.md");
+        let b = dir.path().join("b.md");
+        std::fs::write(&a, b"a").unwrap();
+        std::fs::write(&b, b"b").unwrap();
+
+        let first = FileAccess::with_binding_store(ledger.clone());
+        let ga = first.grant(a.clone(), true).unwrap();
+        first
+            .record_digest(&ga.key, &crate::hash::sha256_hex(b"a"))
+            .unwrap();
+        first
+            .persist_binding(&ga.key, "doc-a", "markdown", Some(1))
+            .unwrap();
+        let gb = first.grant(b.clone(), true).unwrap();
+        first
+            .record_digest(&gb.key, &crate::hash::sha256_hex(b"b"))
+            .unwrap();
+        first
+            .persist_binding(&gb.key, "doc-b", "markdown", Some(2))
+            .unwrap();
+
+        // 模拟关闭期间 a.md 被删。
+        std::fs::remove_file(&a).unwrap();
+
+        // 按需恢复单个文档（prune_missing = false）不清除其它文档的持久化关联。
+        let second = FileAccess::with_binding_store(ledger.clone());
+        let only_a = second.restore_bindings(&["doc-a".to_owned()], false).unwrap();
+        assert_eq!(only_a.len(), 1);
+        assert!(!only_a[0].target_present);
+        assert_eq!(second.detect(&only_a[0].key).unwrap(), TargetStatus::Missing);
+
+        // 重复恢复同一文档复用现存授权，不泄漏重复 key。
+        let again_a = second.restore_bindings(&["doc-a".to_owned()], false).unwrap();
+        assert_eq!(again_a[0].key, only_a[0].key);
+
+        // 另一个文档仍在账本里，可恢复。
+        let only_b = second.restore_bindings(&["doc-b".to_owned()], false).unwrap();
+        assert_eq!(only_b.len(), 1);
+        assert!(only_b[0].target_present);
+
+        // 启动裁剪（prune_missing = true）清理工作区已删除的孤儿文档，remove_binding 移除指定项。
+        let third = FileAccess::with_binding_store(ledger);
+        let kept = third.restore_bindings(&["doc-b".to_owned()], true).unwrap();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].document_id, "doc-b");
+        third.remove_binding("doc-b").unwrap();
+        let remaining = third
+            .restore_bindings(&["doc-a".to_owned(), "doc-b".to_owned()], false)
+            .unwrap();
+        assert!(remaining.is_empty());
     }
 }

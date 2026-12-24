@@ -7,6 +7,10 @@ import {
   targetStatusSchema as applicationTargetStatusSchema,
   type TargetStatus,
 } from '../../application/workspace/targetStatus';
+import type {
+  PersistBindingRequest,
+  RestoredNativeBinding,
+} from '../../application/workspace/bindingPersistence';
 import {NATIVE_WRITE_BYTE_LIMIT, formatBytes} from '../../application/limits';
 import {
   base64Bytes,
@@ -28,6 +32,20 @@ export const selectedSchema = z
     size: z.number().int().nonnegative().safe(),
     /** 文件引用（会话内）✓：同一文件被多次选中时相同 ✓，只用于归属与聚焦 ✓（§3.3）。 */
     reference: z.string().uuid(),
+  })
+  .strict();
+
+/** 原生侧恢复出的持久化本地文件关联：严格校验，确保路径与摘要不会泄露到前端。 */
+export const restoredBindingSchema = z
+  .object({
+    documentId: z.string().min(1),
+    key: z.string().uuid(),
+    name: z.string().min(1),
+    size: z.number().int().nonnegative().safe(),
+    reference: z.string().uuid(),
+    sourceFormat: z.enum(['markdown', 'editable-html']),
+    lastSyncedRevision: z.number().int().nonnegative().safe().nullable().optional(),
+    targetPresent: z.boolean(),
   })
   .strict();
 /** 原生失败的形态：稳定的机器码 ✓（与 Rust 侧 files/ 一一对应 ✓）+ **可展示的上限** ✓。 */
@@ -119,6 +137,37 @@ export async function selectNativeOpen(): Promise<NativeSelection[] | undefined>
 }
 export async function releaseNativeFile(key: string): Promise<void> {
   await invoke('release_native_file', {key});
+}
+export async function persistNativeBinding(request: PersistBindingRequest): Promise<void> {
+  await invoke('persist_native_binding', {
+    key: request.key,
+    documentId: request.documentId,
+    sourceFormat: request.sourceFormat,
+    lastSyncedRevision: request.lastSyncedRevision,
+  });
+}
+export async function removeNativeBinding(documentId: string): Promise<void> {
+  await invoke('remove_native_binding', {documentId});
+}
+export async function restoreNativeBindings(
+  documentIds: readonly string[],
+  pruneMissing: boolean,
+): Promise<RestoredNativeBinding[]> {
+  return invoke('restore_native_bindings', {documentIds: [...documentIds], pruneMissing}, (value) =>
+    z
+      .array(restoredBindingSchema)
+      .parse(value)
+      .map((item) => ({
+        documentId: item.documentId,
+        key: item.key,
+        name: item.name,
+        size: item.size,
+        reference: item.reference,
+        sourceFormat: item.sourceFormat,
+        lastSyncedRevision: item.lastSyncedRevision ?? null,
+        targetPresent: item.targetPresent,
+      })),
+  );
 }
 export async function readNativeText(file: NativeSelection): Promise<string> {
   return invoke('read_native_text', {key: file.key}, (value) => z.string().parse(value));

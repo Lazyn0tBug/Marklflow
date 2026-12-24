@@ -5,8 +5,11 @@ import {
   isNativeSynced,
   isNativeTargetPresent,
   listenNativeDrop,
+  persistNativeBinding,
   readNativeText,
   releaseNativeFile,
+  removeNativeBinding,
+  restoreNativeBindings,
   selectNativeOpen,
   selectNativeSave,
   writeNativeBytes,
@@ -304,4 +307,55 @@ it('does not wait for a hung logging bridge before returning the file result', a
   await vi.advanceTimersByTimeAsync(50);
   expect(native.logs).toHaveBeenCalledTimes(2);
   vi.useRealTimers();
+});
+
+it('persists, removes, and restores native bindings with strict opaque schema validation', async () => {
+  const restoredItem = {
+    documentId: 'doc-1',
+    key: selected.key,
+    name: selected.name,
+    size: selected.size,
+    reference: selected.reference,
+    sourceFormat: 'markdown',
+    lastSyncedRevision: 4,
+    targetPresent: true,
+  };
+  native.invoke
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce([restoredItem]);
+
+  await persistNativeBinding({
+    key: selected.key,
+    documentId: 'doc-1',
+    sourceFormat: 'markdown',
+    lastSyncedRevision: 4,
+  });
+  await removeNativeBinding('doc-1');
+  expect(await restoreNativeBindings(['doc-1'], true)).toEqual([restoredItem]);
+
+  expect(native.invoke).toHaveBeenNthCalledWith(1, 'persist_native_binding', {
+    key: selected.key,
+    documentId: 'doc-1',
+    sourceFormat: 'markdown',
+    lastSyncedRevision: 4,
+  });
+  expect(native.invoke).toHaveBeenNthCalledWith(2, 'remove_native_binding', {
+    documentId: 'doc-1',
+  });
+  expect(native.invoke).toHaveBeenNthCalledWith(3, 'restore_native_bindings', {
+    documentIds: ['doc-1'],
+    pruneMissing: true,
+  });
+
+  // 严守 INV-SYNC-8 / INV-SELECT-1：响应中若夹带路径或摘要，strict schema 必须拒绝
+  for (const invalid of [
+    [{...restoredItem, path: '/secret/notes.md'}],
+    [{...restoredItem, digest: 'abc123'}],
+    [{...restoredItem, key: 'not-a-uuid'}],
+    [{...restoredItem, sourceFormat: 'pdf'}],
+  ]) {
+    native.invoke.mockResolvedValueOnce(invalid);
+    await expect(restoreNativeBindings(['doc-1'], false)).rejects.toThrow();
+  }
 });

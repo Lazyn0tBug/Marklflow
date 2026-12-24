@@ -7,7 +7,8 @@
  * ⇒⇒ M6 实施时再加进来 ✓ ⇒⇒ 那时它的规则在《本地资源支持设计》里 ✓。
  *
  * **它不进文档** ✓ ⇒⇒ 文档记录会作为载荷外传 ✓ ⇒⇒ 本机路径不跟着走 ✓（§4.2 ✓）。
- * **它不落盘** ✓ ⇒⇒ 重启后绑定不恢复 ✓ ⇒⇒ 文件引用也随之作废 ✓（§3.3 ✓）。
+ * **前端上下文不落盘** ✓ ⇒⇒ 桌面端的持久化归原生侧账本持有（路径与摘要不出 Rust），
+ * 启动或重开侧栏文档时由原生侧重新铸造不透明句柄与引用并水合回本上下文 ✓。
  *
  * **上下文里没有摘要** ✓ ⇒⇒ 磁盘上是什么由原生侧回答 ✓（§3.4 ✓）
  * ⇒⇒ 少一份会漂的副本 ✓ ⇒⇒ 少一次误判 ✓。
@@ -87,16 +88,54 @@ export type OpenOutcome =
   | {kind: 'bound'; context: DocumentFileContext}
   | {kind: 'already-bound'; documentId: string};
 
+/** 绑定持久化事件：仅在建立关联或推进同步基线时触发，恢复与临时状态不回写账本。 */
+export type ContextPersistenceEvent =
+  | {readonly kind: 'bound'; readonly context: DocumentFileContext}
+  | {readonly kind: 'synced'; readonly context: DocumentFileContext};
+
 /**
  * 上下文与它的转移 ✓（设计 §4.1、§4.3 ✓）。
  *
- * **它是会话内状态** ✓ ⇒⇒ 不进文档 ✓ ⇒⇒ 不落盘 ✓。
+ * **前端内存态不进文档、不落 IndexedDB** ✓；桌面端的跨重启持久化由原生侧账本持有。
  * **一个事实一处存放** ✓ ⇒⇒ 文件引用到文档的索引也在这里 ✓ ⇒⇒ 别处不再存一份 ✓。
  */
 export class DocumentFileContexts {
   private readonly byDocument = new Map<string, DocumentFileContext>();
   /** 文件引用 → 文档 ✓：聚焦靠它 ✓（§5.2 ✓、§5.3 归属按引用 ✓）。 */
   private readonly byReference = new Map<string, string>();
+  private revision = 0;
+  private readonly listeners = new Set<() => void>();
+  private readonly persistenceListeners = new Set<(event: ContextPersistenceEvent) => void>();
+
+  /** 变更版本号（供外部订阅与 `useSyncExternalStore` 同步视图）。 */
+  version(): number {
+    return this.revision;
+  }
+
+  /** 订阅上下文变更（绑定、恢复、状态刷新、释放均递增版本并通知）。 */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** 订阅需要落盘的绑定与同步基线变更（恢复本身不触发回写）。 */
+  onPersist(listener: (event: ContextPersistenceEvent) => void): () => void {
+    this.persistenceListeners.add(listener);
+    return () => {
+      this.persistenceListeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    this.revision += 1;
+    for (const listener of this.listeners) listener();
+  }
+
+  private emitPersist(event: ContextPersistenceEvent): void {
+    for (const listener of this.persistenceListeners) listener(event);
+  }
 
   /** 这个上下文 ✓。 */
   read(documentId: string): DocumentFileContext | undefined {
@@ -141,6 +180,33 @@ export class DocumentFileContexts {
     };
     this.byDocument.set(documentId, context);
     this.byReference.set(file.reference, documentId);
+    this.notify();
+    this.emitPersist({kind: 'bound', context});
+    return {kind: 'bound', context};
+  }
+
+  /**
+   * **启动/重开恢复**（由原生持久化账本水合，不触发回写账本）。
+   *
+   * 若该文件引用已归属其它文档则不抢；若已归属本文档则保持幂等并更新不透明句柄与在场状态。
+   */
+  restore(
+    documentId: string,
+    file: FileReference,
+    revision: number | null,
+    present: boolean,
+  ): OpenOutcome {
+    const existing = this.byReference.get(file.reference);
+    if (existing !== undefined && existing !== documentId)
+      return {kind: 'already-bound', documentId: existing};
+    const context: DocumentFileContext = {
+      documentId,
+      file: {...file, targetPresent: present},
+      sync: {lastSyncedRevision: revision, failure: null},
+    };
+    this.byDocument.set(documentId, context);
+    this.byReference.set(file.reference, documentId);
+    this.notify();
     return {kind: 'bound', context};
   }
 
@@ -202,6 +268,8 @@ export class DocumentFileContexts {
     };
     this.byDocument.set(documentId, context);
     this.byReference.set(file.reference, documentId);
+    this.notify();
+    this.emitPersist({kind: 'bound', context});
     return context;
   }
 
@@ -216,6 +284,8 @@ export class DocumentFileContexts {
     const context = this.byDocument.get(documentId);
     if (context === undefined) return;
     context.sync = {lastSyncedRevision: revision, failure: null};
+    this.notify();
+    this.emitPersist({kind: 'synced', context});
   }
 
   /**
@@ -228,6 +298,8 @@ export class DocumentFileContexts {
     const context = this.byDocument.get(documentId);
     if (context === undefined) return;
     context.sync = {lastSyncedRevision: revision, failure: null};
+    this.notify();
+    this.emitPersist({kind: 'synced', context});
   }
 
   /**
@@ -240,6 +312,7 @@ export class DocumentFileContexts {
     const context = this.byDocument.get(documentId);
     if (context === undefined) return;
     context.sync = {...context.sync, failure: {kind: 'write-failed'}};
+    this.notify();
   }
 
   /**
@@ -253,7 +326,9 @@ export class DocumentFileContexts {
   markTargetPresent(documentId: string, present: boolean): void {
     const context = this.byDocument.get(documentId);
     if (context === undefined) return;
+    if (context.file.targetPresent === present) return;
     context.file = {...context.file, targetPresent: present};
+    this.notify();
   }
 
   /**
@@ -266,6 +341,7 @@ export class DocumentFileContexts {
     if (context === undefined) return undefined;
     this.byDocument.delete(documentId);
     this.byReference.delete(context.file.reference);
+    this.notify();
     return context.file;
   }
 }

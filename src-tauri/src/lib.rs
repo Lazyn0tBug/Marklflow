@@ -171,6 +171,9 @@ pub fn run() {
             files::ipc::is_native_same_directory,
             files::ipc::is_native_target_present,
             files::ipc::release_native_file,
+            files::ipc::persist_native_binding,
+            files::ipc::remove_native_binding,
+            files::ipc::restore_native_bindings,
             files::archive::write_native_zip_manifest,
             chrome::sync_window_theme,
             diagrams::render_native_diagram
@@ -187,6 +190,11 @@ pub fn run() {
         config::set_config(loaded);
         let config = config::config();
         logging::init(&config.log, source, feature_name());
+        // 本地文件关联账本落于用户级应用数据目录（与 WebView IndexedDB 同生命周期、安装版恒可写）。
+        if let Ok(local_data_dir) = app.path().app_local_data_dir() {
+            app.state::<files::FileAccess>()
+                .attach_binding_store(local_data_dir.join("file-bindings.json"));
+        }
         // **主窗口** ✓：按这一台机器该有的外框建 ⇒⇒ 出生时就是那个样子 ⇒⇒
         // ⇒⇒ 不再先带着系统标题栏显示、再把它去掉 ⇒⇒（`INV-CHROME-1` ✓ ⇒⇒ 《自绘窗口外框》§3 ✓）
         // ⇒⇒ 外框设置失败不阻断启动 ⇒⇒ 那一层自己退回系统外框 ✓ ⇒⇒

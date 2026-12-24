@@ -74,6 +74,7 @@ function setup(options: {library?: DocumentRecord[]; native?: boolean} = {}) {
     })),
   };
   const released: string[] = [];
+  const selectedHook: string[] = [];
   let created = 0;
   const runner = createFlowRunner<FlowDialogRequest, boolean>({ask: async () => true});
   const commands = createOpenCommands({
@@ -94,6 +95,9 @@ function setup(options: {library?: DocumentRecord[]; native?: boolean} = {}) {
     releaseNativeFile: async (key) => {
       released.push(key);
     },
+    onDocumentSelected: (id) => {
+      selectedHook.push(id);
+    },
   });
   return {
     commands,
@@ -107,6 +111,7 @@ function setup(options: {library?: DocumentRecord[]; native?: boolean} = {}) {
     web,
     native,
     released,
+    selectedHook,
     runner,
     holdImport: () => (webGate = deferred<void>()),
     releaseImport: () => webGate?.resolve(),
@@ -114,10 +119,14 @@ function setup(options: {library?: DocumentRecord[]; native?: boolean} = {}) {
 }
 
 describe('切到某文档、打开进工作台：第一步都是记下位置（视图端口）', () => {
-  it('切到某文档 ⇒⇒ 先记位置、再打开那一份', () => {
+  it('切到某文档 ⇒⇒ 先记位置、再打开那一份；仅从未在会话中重开时触发绑定恢复回调', () => {
     const t = setup({library: [doc('A')]});
     t.commands.selectDocument('A');
     expect(t.order).toEqual(['capture', 'open:A']);
+    expect(t.selectedHook).toEqual(['A']);
+    // 已在会话中切换标签页不再重复触发重开恢复
+    t.commands.selectDocument('A');
+    expect(t.selectedHook).toEqual(['A']);
   });
   it('库里也没有 ⇒⇒ 只记位置、什么也不开', () => {
     const t = setup();

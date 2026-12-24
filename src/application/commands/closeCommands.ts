@@ -36,6 +36,8 @@ export interface CloseCommandDeps {
   readonly preview: CommandPreview;
   readonly library: CommandLibrary;
   readonly releaseNativeFile: (key: string) => Promise<void>;
+  /** 永久删除文档时同步移除原生侧持久化的本地文件关联（关闭标签页不调它，便于重开或重启恢复）。 */
+  readonly removeNativeBinding?: (documentId: string) => Promise<void>;
   /** 写回这一份：写回族的步骤，在 `createCommands` 里接上。 */
   readonly writeBackDocument: WriteBackCommands['writeBackDocument'];
   /** 切到某文档：打开族的步骤，删掉当前那一份之后切到下一个。 */
@@ -151,6 +153,7 @@ export function createCloseCommands(deps: CloseCommandDeps): CloseCommands {
         drafts.drop(id);
         await library.remove(id);
         removeSession(id);
+        void deps.removeNativeBinding?.(id).catch(() => {});
         workbench.dispatch({type: 'library.removed', id});
         // 删掉的正是当前那一份：工作区不能空着，打开列表里的下一个，还有别的会话开着，落点已经切过去了。
         if (sessions.activeDocumentId) return;

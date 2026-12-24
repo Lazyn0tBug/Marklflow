@@ -68,6 +68,11 @@ describe('S4 宿主能力抽象与模块边界', () => {
     const unlisten = vi.fn();
     const listenNativeDrop = vi.fn(async () => unlisten);
     const releaseNativeFile = vi.fn(async () => undefined);
+    const bindings = {
+      persist: vi.fn(async () => undefined),
+      remove: vi.fn(async () => undefined),
+      restore: vi.fn(async () => []),
+    };
     const openLog = vi.fn(async () => '/tmp/logs');
 
     const host = createHostPlatform({
@@ -80,6 +85,7 @@ describe('S4 宿主能力抽象与模块边界', () => {
       selectNativeOpen,
       listenNativeDrop,
       releaseNativeFile,
+      bindings,
     });
 
     expect(await host.detectDesktop()).toBe(true);
@@ -109,6 +115,23 @@ describe('S4 宿主能力抽象与模块边界', () => {
 
     await host.releaseNativeFile('key-1');
     expect(releaseNativeFile).toHaveBeenCalledWith('key-1');
+
+    await host.bindings.persist({
+      key: 'key-1',
+      documentId: 'doc-1',
+      sourceFormat: 'markdown',
+      lastSyncedRevision: 2,
+    });
+    expect(bindings.persist).toHaveBeenCalledWith({
+      key: 'key-1',
+      documentId: 'doc-1',
+      sourceFormat: 'markdown',
+      lastSyncedRevision: 2,
+    });
+    await host.bindings.remove('doc-1');
+    expect(bindings.remove).toHaveBeenCalledWith('doc-1');
+    expect(await host.bindings.restore(['doc-1'], true)).toEqual([]);
+    expect(bindings.restore).toHaveBeenCalledWith(['doc-1'], true);
 
     expect(await host.logDirectory.open()).toBe('/tmp/logs');
 

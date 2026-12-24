@@ -48,6 +48,8 @@ export interface OpenCommandDeps {
   };
   /** 本机文件没人接手时放掉凭据（原 `releaseNativeFile`，平台层），原生侧不留无主的凭据（§5.1） */
   readonly releaseNativeFile: (key: string) => Promise<void>;
+  /** 从侧栏重新打开未在会话中的文档后通知宿主恢复/巡检其持久化本地文件关联。 */
+  readonly onDocumentSelected?: (documentId: string) => void;
 }
 
 export interface OpenCommands {
@@ -76,12 +78,14 @@ export function createOpenCommands(deps: OpenCommandDeps): OpenCommands {
 
   const selectDocument: OpenCommands['selectDocument'] = (id) => {
     view.capturePosition();
-    const doc = sessions.documentIds.includes(id)
+    const alreadyOpen = sessions.documentIds.includes(id);
+    const doc = alreadyOpen
       ? sessions.read(id).document
       : workbench.getState().library.find((value) => value.id === id);
     if (!doc) return;
     try {
       sessions.open(doc);
+      if (!alreadyOpen) deps.onDocumentSelected?.(id);
     } catch (error) {
       results.actionError('这个文档没能打开：' + String(error));
       void results.failure({category: 'document-open-failed', detail: String(error), cause: error});

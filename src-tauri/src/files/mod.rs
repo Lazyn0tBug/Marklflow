@@ -6,6 +6,7 @@
 //! **不归它管**：授权怎么记 ✓、字节怎么读写 ✓、命令怎么接线 ✓ ⇒ ⇒ 那些在子模块里 ✓。
 
 mod access;
+mod bindings;
 mod io;
 mod resource;
 // **命令模块对 crate 根可见** ✓ ⇒ ⇒ `generate_handler!` 要在**命令自己那一层**
