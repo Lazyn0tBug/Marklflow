@@ -93,6 +93,11 @@ export interface EnginePorts {
    * ⇒⇒ 装配方接到宿主的 failures 通道 ✓（类别字符串由装配方收窄 ✓）。
    */
   reportFailure(input: {category: string; detail: string; cause?: unknown}): void;
+  /**
+   * **宿主注入的扩展图形引擎适配器（可选）** ✓（如桌面端受控 PlantUML / Graphviz 适配器 ✓）：
+   * 流式预览、分页预览与全部导出格式共享同一份适配器集合 ✓，未提供时仅使用引擎内置 Mermaid 与轻量 DOT ✓。
+   */
+  diagramAdapters?: () => readonly import('../render/diagramRender').DiagramEngineAdapter[];
 }
 
 let installed: EnginePorts | undefined;

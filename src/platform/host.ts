@@ -19,6 +19,7 @@ import {
   selectNativeOpen as defaultSelectNativeOpen,
   type NativeSelection,
 } from './tauri/files';
+import {installNativeDiagramAdapters as defaultInstallNativeDiagrams} from './tauri/diagrams';
 import {isDesktopRuntime} from './tauri/runtime';
 import {createNativeSourceImport, nativeFileReference} from './tauri/sourceImport';
 import {
@@ -78,6 +79,8 @@ export interface HostPlatform {
   readonly logDirectory: LogDirectoryPort;
   /** 窗口外观与主题同步端口（Web 端更新 theme-color，桌面端转发原生 `sync_window_theme`）。 */
   readonly windowAppearance: WindowAppearancePort;
+  /** 按运行期配置装配受控本机图形引擎（PlantUML / Graphviz）；未启用或 Web 端返回 `false`。 */
+  installNativeDiagrams(): Promise<boolean>;
 }
 
 export interface HostPlatformDependencies {
@@ -93,6 +96,7 @@ export interface HostPlatformDependencies {
     handler: (files: HostNativeSelection[]) => void,
   ) => Promise<() => void>;
   readonly releaseNativeFile?: (key: string) => Promise<void>;
+  readonly installNativeDiagrams?: () => Promise<boolean>;
 }
 
 /**
@@ -109,6 +113,7 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
   const selectOpen = deps.selectNativeOpen ?? defaultSelectNativeOpen;
   const listenDrop = deps.listenNativeDrop ?? defaultListenNativeDrop;
   const releaseFile = deps.releaseNativeFile ?? defaultReleaseNativeFile;
+  const installNativeDiagrams = deps.installNativeDiagrams ?? defaultInstallNativeDiagrams;
 
   return {
     detectDesktop,
@@ -148,5 +153,6 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
     adoptDroppedDirectory: (drop, documentId) => adoptDirectory(drop, directoryGrants, documentId),
     logDirectory: logDir,
     windowAppearance,
+    installNativeDiagrams: () => installNativeDiagrams(),
   };
 }

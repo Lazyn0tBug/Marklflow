@@ -71,6 +71,10 @@ pub enum WebCommand {
     ///
     /// **它在枚举里** ✓ ⇒⇒ 命令名有一处事实 ✓ ⇒⇒ 日志与页面回传的名字必然一致 ✓。
     WriteNativeZipManifest,
+    /// **受控本机图形渲染（PlantUML / Graphviz）** ✓（《原生执行器端口与双端演进契约》§4 ✓）。
+    ///
+    /// **它在枚举里** ✓ ⇒⇒ 命令名有一处事实 ✓ ⇒⇒ 日志与页面回传的名字必然一致 ✓。
+    RenderNativeDiagram,
 }
 
 /// 命令枚举的日志名。
@@ -96,6 +100,7 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::ReadNativeResource => "read_native_resource",
         WebCommand::SyncWindowTheme => "sync_window_theme",
         WebCommand::WriteNativeZipManifest => "write_native_zip_manifest",
+        WebCommand::RenderNativeDiagram => "render_native_diagram",
         WebCommand::PageExport => "page_export",
     }
 }
@@ -109,7 +114,7 @@ mod tests {
         // 页面回传的命令名（serde 的 snake_case ✓）与日志里的命令名（`command_name` ✓）
         // 必须是**同一个字符串** ✓：不然跨侧配对就配不上 ✓，
         // 而配对不上时两侧各说各话 ✓，没人看得出来 ✓。
-        let cases: [(WebCommand, &str); 14] = [
+        let cases: [(WebCommand, &str); 15] = [
             (WebCommand::GetPlatformInfo, "get_platform_info"),
             (WebCommand::SelectNativeOpen, "select_native_open"),
             (WebCommand::SelectNativeSave, "select_native_save"),
@@ -133,6 +138,7 @@ mod tests {
                 WebCommand::WriteNativeZipManifest,
                 "write_native_zip_manifest",
             ),
+            (WebCommand::RenderNativeDiagram, "render_native_diagram"),
         ];
         for (command, name) in cases {
             assert_eq!(command_name(command), name, "日志名与页面发的名字不一致");

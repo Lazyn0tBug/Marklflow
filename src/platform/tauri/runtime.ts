@@ -23,11 +23,25 @@ const platformInfoSchema = z
   .strict();
 export type TauriPlatformInfo = z.infer<typeof platformInfoSchema>;
 
+const nativeDiagramPrefsSchema = z
+  .object({
+    enabled: z.boolean(),
+    plantuml: z.boolean(),
+    graphviz: z.boolean(),
+  })
+  .strict();
+export type NativeDiagramPrefs = z.infer<typeof nativeDiagramPrefsSchema>;
+
 const runtimePrefsSchema = z
   .object({
     exportRoot: z.enum(['web', 'native']),
     nativePdfAvailable: z.boolean(),
     logCallTimeoutMs: z.number().int().min(10).max(2000).default(200),
+    nativeDiagrams: nativeDiagramPrefsSchema.default({
+      enabled: false,
+      plantuml: false,
+      graphviz: false,
+    }),
   })
   .strict();
 export type RuntimePrefs = z.infer<typeof runtimePrefsSchema>;

@@ -4,6 +4,7 @@ mod app_root;
 mod chrome;
 mod commands;
 mod config;
+mod diagrams;
 mod files;
 mod hash;
 mod image_encode;
@@ -85,6 +86,15 @@ fn get_platform_info(webview: tauri::Webview) -> PlatformInfo {
     }
 }
 
+/// 本机图形工具可用性摘要（只暴露布尔能力，不泄露任何本机路径 ✓）。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeDiagramPrefs {
+    enabled: bool,
+    plantuml: bool,
+    graphviz: bool,
+}
+
 /// 运行期配置里前端要知道的那些 ✓。
 ///
 /// **只报应用自己的配置** ✓（不碰文件 ✓、不碰授权 ✓）✓，所以不受来源守卫管 ✓ ——
@@ -97,15 +107,23 @@ pub struct RuntimePrefs {
     /// 这个平台有没有静默 PDF 的能力 ✓（Windows 之外没有 ✓）。
     native_pdf_available: bool,
     log_call_timeout_ms: u64,
+    /// 本机图形工具可用性摘要（布尔，不含路径 ✓）。
+    native_diagrams: NativeDiagramPrefs,
 }
 
 /// 取运行期配置里前端要知道的那些 ✓。
 #[tauri::command]
 fn get_runtime_prefs() -> RuntimePrefs {
+    let cfg = config::config();
     RuntimePrefs {
-        export_root: config::config().export.effective_root(),
+        export_root: cfg.export.effective_root(),
         native_pdf_available: cfg!(target_os = "windows"),
-        log_call_timeout_ms: config::config().log.call_timeout_ms,
+        log_call_timeout_ms: cfg.log.call_timeout_ms,
+        native_diagrams: NativeDiagramPrefs {
+            enabled: cfg.diagrams.enabled,
+            plantuml: cfg.diagrams.has_plantuml(),
+            graphviz: cfg.diagrams.has_graphviz(),
+        },
     }
 }
 
@@ -154,7 +172,8 @@ pub fn run() {
             files::ipc::is_native_target_present,
             files::ipc::release_native_file,
             files::archive::write_native_zip_manifest,
-            chrome::sync_window_theme
+            chrome::sync_window_theme,
+            diagrams::render_native_diagram
         ]);
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。

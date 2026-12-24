@@ -195,6 +195,43 @@ impl WindowConfig {
     }
 }
 
+/// 本机图形工具配置（`[diagrams]` 段，默认关闭且显式配置绝对路径 ✓）。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct DiagramsConfig {
+    /// 显式总开关；为 `false` 时原生命令直接拒绝，零进程探测开销 ✓。
+    pub enabled: bool,
+    /// 可选本机 PlantUML 可执行文件绝对路径（需真实存在且为常规文件）。
+    pub plantuml_bin: String,
+    /// 可选本机 Graphviz `dot` 可执行文件绝对路径（需真实存在且为常规文件）。
+    pub graphviz_bin: String,
+    /// 单次渲染进程超时上限（毫秒，范围 `1000..=30000`；默认 `10000`）。
+    pub timeout_ms: u64,
+}
+
+impl Default for DiagramsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            plantuml_bin: String::new(),
+            graphviz_bin: String::new(),
+            timeout_ms: 10_000,
+        }
+    }
+}
+
+impl DiagramsConfig {
+    /// 是否显式启用并配置了本机 PlantUML 可执行文件路径。
+    pub fn has_plantuml(&self) -> bool {
+        self.enabled && !self.plantuml_bin.trim().is_empty()
+    }
+
+    /// 是否显式启用并配置了本机 Graphviz 可执行文件路径。
+    pub fn has_graphviz(&self) -> bool {
+        self.enabled && !self.graphviz_bin.trim().is_empty()
+    }
+}
+
 /// 整份配置。
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -209,6 +246,8 @@ pub struct Config {
     pub resources: ResourceConfig,
     /// 窗口配置。
     pub window: WindowConfig,
+    /// 本机图形工具配置。
+    pub diagrams: DiagramsConfig,
 }
 
 impl Config {
@@ -236,6 +275,9 @@ impl Config {
         }
         if self.probe.pdf_output.trim().is_empty() {
             self.probe.pdf_output = defaults.pdf_output;
+        }
+        if !(1_000..=30_000).contains(&self.diagrams.timeout_ms) {
+            self.diagrams.timeout_ms = DiagramsConfig::default().timeout_ms;
         }
     }
 }
@@ -463,6 +505,35 @@ mod tests {
         assert!(!off.resources.native_facts);
         // 布尔只认真假 ✓：给字符串是配置错误 ⇒ 解析红（与 stdout 同形 ✓）。
         assert!(parse("[resources]\nnative_facts = \"false\"").is_err());
+    }
+
+    #[test]
+    fn diagrams_defaults_to_disabled_and_bounds_timeout_ms() {
+        let default_cfg = parse("").expect("应解析成功");
+        assert!(!default_cfg.diagrams.enabled);
+        assert!(!default_cfg.diagrams.has_plantuml());
+        assert!(!default_cfg.diagrams.has_graphviz());
+        assert_eq!(default_cfg.diagrams.timeout_ms, 10_000);
+
+        for value in [1_000, 10_000, 30_000] {
+            let parsed = parse(&format!("[diagrams]\ntimeout_ms = {value}")).unwrap();
+            assert_eq!(parsed.diagrams.timeout_ms, value);
+        }
+        for value in [0, 999, 30_001] {
+            let parsed = parse(&format!("[diagrams]\ntimeout_ms = {value}")).unwrap();
+            assert_eq!(parsed.diagrams.timeout_ms, 10_000);
+        }
+        let configured = parse(
+            r#"
+            [diagrams]
+            enabled = true
+            plantuml_bin = "/usr/bin/plantuml"
+            "#,
+        )
+        .expect("应解析成功");
+        assert!(configured.diagrams.has_plantuml());
+        assert!(!configured.diagrams.has_graphviz());
+        assert!(parse("[diagrams]\nenabled = \"true\"").is_err());
     }
 
     #[test]

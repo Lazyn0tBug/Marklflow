@@ -8,21 +8,25 @@
 
 桌面端启动时读取 `<当前工作目录>/conf/markflow.toml`（开发期向上查找包含 `conf/` 的仓库根），日志目录固定为 `<当前工作目录>/log/`。配置缺失或损坏时自动回退默认值，并将配置来源写入启动日志 `run_start`。
 
-| 字段                               | 类型   | 默认值                                          | 说明                                                                           |
-| ---------------------------------- | ------ | ----------------------------------------------- | ------------------------------------------------------------------------------ |
-| `log.level`                        | string | `info`                                          | 全局级别：`error` / `warn` / `info` / `debug` / `trace` / `off`                |
-| `log.format`                       | string | `text`（`conf/markflow.toml` 示例用 `json`）    | 日志格式：`json` 或 `text`                                                     |
-| `log.stdout`                       | bool   | `false`                                         | 是否将桌面日志同步镜像到 stdout                                                |
-| `log.call_timeout_ms`              | int    | `200`（范围 `10..2000`）                        | 前端向原生发送独立日志的接收等待上限（毫秒）                                   |
-| `log.retention_days`               | int    | `14`（范围 `1..365`）                           | UTC 按日轮转归档的保留天数                                                     |
-| `export.root`                      | string | `web`                                           | 导出路径：`web`（浏览器打印对话框）或 `native`（Windows 静默打印，缺失不回落） |
-| `window.style`                     | string | `app`                                           | 桌面窗体标题栏配色：`app`（应用角色色）或 `windows`（Windows 系统风格）        |
-| `resources.native_facts`           | bool   | `true`                                          | `true` 由原生同遍计算资源哈希/数据 URI；`false` 仅传字节由引擎计算             |
-| `probe.sample`                     | string | `tests/fixtures/pdf-probe/frozen-sample.html`   | 仅 `pdf-probe` 开发特性使用的固化样本路径                                      |
-| `probe.pdf_output`                 | string | `tests/fixtures/pdf-probe/probe-pdf-output.pdf` | 仅 `pdf-probe` 开发特性使用的 PDF 输出路径                                     |
-| `probe.product_print`              | bool   | `false`                                         | 探针模式是否触发产品形态打印对话框                                             |
-| `probe.page_ready_timeout_seconds` | int    | `60`                                            | 探针页就绪护栏（秒）                                                           |
-| `probe.report_timeout_seconds`     | int    | `600`                                           | 探针报告总超时护栏（秒）                                                       |
+| 字段                               | 类型   | 默认值                                          | 说明                                                                            |
+| ---------------------------------- | ------ | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `log.level`                        | string | `info`                                          | 全局级别：`error` / `warn` / `info` / `debug` / `trace` / `off`                 |
+| `log.format`                       | string | `text`（`conf/markflow.toml` 示例用 `json`）    | 日志格式：`json` 或 `text`                                                      |
+| `log.stdout`                       | bool   | `false`                                         | 是否将桌面日志同步镜像到 stdout                                                 |
+| `log.call_timeout_ms`              | int    | `200`（范围 `10..2000`）                        | 前端向原生发送独立日志的接收等待上限（毫秒）                                    |
+| `log.retention_days`               | int    | `14`（范围 `1..365`）                           | UTC 按日轮转归档的保留天数                                                      |
+| `export.root`                      | string | `web`                                           | 导出路径：`web`（浏览器打印对话框）或 `native`（Windows 静默打印，缺失不回落）  |
+| `window.style`                     | string | `app`                                           | 桌面窗体标题栏配色：`app`（应用角色色）或 `windows`（Windows 系统风格）         |
+| `resources.native_facts`           | bool   | `true`                                          | `true` 由原生同遍计算资源哈希/数据 URI；`false` 仅传字节由引擎计算              |
+| `diagrams.enabled`                 | bool   | `false`                                         | 受控本机图形工具总开关；`false` 时 `render_native_diagram` 直接拒绝，零进程探测 |
+| `diagrams.plantuml_bin`            | string | `""`                                            | 可选本机 PlantUML 可执行文件绝对路径（需真实存在且为常规文件）                  |
+| `diagrams.graphviz_bin`            | string | `""`                                            | 可选本机 Graphviz `dot` 可执行文件绝对路径（需真实存在且为常规文件）            |
+| `diagrams.timeout_ms`              | int    | `10000`（范围 `1000..30000`）                   | 单次本机图形渲染进程超时上限（毫秒），超时立即终止子进程                        |
+| `probe.sample`                     | string | `tests/fixtures/pdf-probe/frozen-sample.html`   | 仅 `pdf-probe` 开发特性使用的固化样本路径                                       |
+| `probe.pdf_output`                 | string | `tests/fixtures/pdf-probe/probe-pdf-output.pdf` | 仅 `pdf-probe` 开发特性使用的 PDF 输出路径                                      |
+| `probe.product_print`              | bool   | `false`                                         | 探针模式是否触发产品形态打印对话框                                              |
+| `probe.page_ready_timeout_seconds` | int    | `60`                                            | 探针页就绪护栏（秒）                                                            |
+| `probe.report_timeout_seconds`     | int    | `600`                                           | 探针报告总超时护栏（秒）                                                        |
 
 ---
 

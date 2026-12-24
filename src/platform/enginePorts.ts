@@ -6,6 +6,7 @@ import {
 } from '@marklflow/engine/ports';
 import DOMPurify from 'dompurify';
 import {createRenderNonce, sha256Hex} from './crypto';
+import {getHostDiagramAdapters} from './diagrams';
 import {reportFailure as reportToChannel, type FailureInput} from './failures';
 import {loadMathJaxRuntime} from './web/mathJaxRuntime';
 import {sharedDom} from './web/sharedDom';
@@ -93,6 +94,7 @@ export function createSharedEnginePorts(overrides: Partial<EnginePorts> = {}): E
     reportFailure: (input) => {
       void reportToChannel(input as FailureInput);
     },
+    diagramAdapters: () => getHostDiagramAdapters(),
     ...overrides,
   };
 }

@@ -100,7 +100,15 @@ export async function renderDocument(
   throwIfAborted(signal);
   const options = {...scheduling, ...(signal ? {signal} : {})};
   const diagramTheme = normalizeDiagramTheme(scheduling.diagramTheme);
-  const diagramRegistry = createDiagramRegistry(scheduling.diagramAdapters);
+  const hostAdapters = enginePorts().diagramAdapters?.() ?? [];
+  const mergedAdapters =
+    scheduling.diagramAdapters && scheduling.diagramAdapters.length > 0
+      ? [...hostAdapters, ...scheduling.diagramAdapters]
+      : hostAdapters;
+  const diagramRegistry = createDiagramRegistry(mergedAdapters);
+  const hasCustomGraphviz = mergedAdapters.some(
+    (adapter) => adapter.id.trim().toLowerCase() === 'graphviz',
+  );
   const diagramContext = createDiagramRenderContext(diagramTheme, options);
   // **V2 单次语法解析复用** ✓（§8B V2 / §8H P1 ✓）：同一份 MDAST 既用于提取带源码位置的公式，又直接进入 HTML 转换，省去一次全文解析 ✓。
   const syntaxTree = parseMarkdownSyntax(markdown);
@@ -116,7 +124,7 @@ export async function renderDocument(
     preparedMath,
     mathSemantics: scheduling.retainMathML ?? false,
     parsedTree: syntaxTree,
-    ...(scheduling.diagramAdapters ? {diagramAdapters: scheduling.diagramAdapters} : {}),
+    ...(mergedAdapters.length > 0 ? {diagramAdapters: mergedAdapters} : {}),
   });
   const stage = enginePorts().dom.parseHtml(parsed.html);
   const diagnostics: RenderDiagnostic[] = [...parsed.diagnostics];
@@ -137,7 +145,19 @@ export async function renderDocument(
       if (isMermaid) {
         el.innerHTML = await renderMermaidDiagram(source, diagramTheme, options);
       } else if (isDot) {
-        el.innerHTML = await renderDotDiagram(source, {...options, diagramTheme});
+        const customGraphviz = hasCustomGraphviz
+          ? diagramRegistry.resolveEngine('graphviz')
+          : undefined;
+        if (customGraphviz) {
+          el.innerHTML = sanitizeDocumentHtml(await customGraphviz.render(source, diagramContext));
+          if (diagramTheme === 'dark') {
+            for (const svg of el.querySelectorAll('svg')) {
+              adaptDarkDiagramSvgContrast(svg, diagramContext.palette);
+            }
+          }
+        } else {
+          el.innerHTML = await renderDotDiagram(source, {...options, diagramTheme});
+        }
       } else {
         const adapter = diagramRegistry.resolveEngine(engineId);
         if (!adapter) {

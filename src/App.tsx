@@ -1107,15 +1107,23 @@ export default function App() {
     if (!files || !files.length) return;
     await commands.openNative(files);
   };
-  /** 宿主运行形态探测：由 HostPlatform 统一承接，结果入工作台容器。 */
+  /** 宿主运行形态探测与桌面本机图形适配器装配：由 HostPlatform 统一承接，结果入工作台容器。 */
   useEffect(() => {
     reportAsync(
       'app-internal-failed',
-      host
-        .detectDesktop()
-        .then((value) => workbench.dispatch({type: 'startup.environment', desktop: value})),
+      host.detectDesktop().then(async (value) => {
+        workbench.dispatch({type: 'startup.environment', desktop: value});
+        if (!value) return;
+        const installed = await host.installNativeDiagrams();
+        if (!installed) return;
+        const activeId = sessions.activeDocumentId;
+        if (!activeId) return;
+        runtime.forget(activeId);
+        const mode = workbench.getState().previewModes.get(activeId) ?? 'flow';
+        runtime.activate(activeId, mode === 'a4' ? 'preview.a4' : 'preview.flow');
+      }),
     );
-  }, [host]);
+  }, [host, runtime, sessions, workbench]);
   /**
    * Web 端目录授权的启动恢复 ✓（增补"Web 端目录授权" ✓，2026-12-16）：历史授权里权限仍在的
    * 直接激活 ⇒⇒ 免一次手势 ✓；权限回落的留存不激活 ⇒⇒ 状态栏入口再现 ✓。

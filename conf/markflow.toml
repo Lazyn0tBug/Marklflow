@@ -56,3 +56,12 @@ product_print = false
 page_ready_timeout_seconds = 60
 # 读报告的总数上限（秒）：探针请了人来选目标，得容得下人的时间。
 report_timeout_seconds = 600
+
+[diagrams]
+# 受控本机图形工具（PlantUML / Graphviz，默认关闭，零 PATH 探测 ✓）。
+# 开启时须显式配置真实存在的绝对可执行文件路径（修改后重启生效）。
+enabled = false
+plantuml_bin = ""
+graphviz_bin = ""
+# 单次图形渲染进程超时上限（毫秒，范围 1000..30000）。
+timeout_ms = 10000
