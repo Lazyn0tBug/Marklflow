@@ -204,27 +204,21 @@ fn load_workspace_from_disk(root: &Path) -> Result<WorkspaceLoadPayload, String>
             .file_name()
             .and_then(std::ffi::OsStr::to_str)
             .unwrap_or("unknown.json");
-        let raw = match std::fs::read_to_string(&path) {
-            Ok(content) => content,
-            Err(_) => {
-                warnings.push(format!("原生文档记录不可读取，已跳过：{file_name}"));
-                continue;
-            }
+        let Ok(raw) = std::fs::read_to_string(&path) else {
+            warnings.push(format!("原生文档记录不可读取，已跳过：{file_name}"));
+            continue;
         };
-        let parsed: serde_json::Value = match serde_json::from_str(&raw) {
-            Ok(value) => value,
-            Err(_) => {
-                corrupted_entries.push(serde_json::json!({
-                    "key": format!("markflow-recovery:native:{file_name}"),
-                    "source": format!("native:{file_name}"),
-                    "capturedAt": "",
-                    "reason": "原生文档 JSON 损坏，原件未覆盖",
-                    "raw": raw,
-                    "persistence": "persisted",
-                }));
-                warnings.push(format!("检测到损坏的原生文档记录，已保留备份：{file_name}"));
-                continue;
-            }
+        let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            corrupted_entries.push(serde_json::json!({
+                "key": format!("markflow-recovery:native:{file_name}"),
+                "source": format!("native:{file_name}"),
+                "capturedAt": "",
+                "reason": "原生文档 JSON 损坏，原件未覆盖",
+                "raw": raw,
+                "persistence": "persisted",
+            }));
+            warnings.push(format!("检测到损坏的原生文档记录，已保留备份：{file_name}"));
+            continue;
         };
         let Some((id, _)) = extract_document_meta(&parsed) else {
             corrupted_entries.push(serde_json::json!({
