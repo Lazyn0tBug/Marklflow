@@ -1,4 +1,4 @@
-//! 运行期配置：`<应用根>\conf\markflow.toml`。
+//! 运行期配置：基线 `<应用根>\conf\markflow.toml` + 可选用户覆写 `<app_local_data_dir>\markflow.toml`。
 //!
 //! ## 配置是唯一的输入面 ✓
 //!
@@ -7,23 +7,23 @@
 //! `MARKFLOW_PROBE_PRODUCT_PRINT=1` ✓，一条本该固定的断言当场失配 ✓）。
 //! **配置是显式的** ✓：它在一个文件里 ✓、能被读进来看 ✓、能被单测直接构造 ✓。
 //!
-//! ## 位置 ✓
+//! ## 两层位置与职责 ✓（`docs/specs/data-and-storage.md` §4.4）
 //!
-//! - 读的位置：**应用根下的 `conf\markflow.toml`** ✓（不是仓库根 ✓ ——
+//! - **基线层（只读）**：**应用根下的 `conf\markflow.toml`** ✓（不是仓库根 ✓ ——
 //!   编译期的仓库路径在别的机器上不存在 ✓）。
 //!   **发布构建的应用根 = 应用自己所在的目录** ✓ ⇒⇒ Windows 上从开始菜单启动时
 //!   cwd 不是应用目录 ✓ ⇒⇒ 那条路靠不住 ✓ ⇒⇒ 开发构建的应用根 = 当前目录 ✓ ⇒⇒⇒④
-//! - 开发期当前目录恒为仓库根 ✓，故这份文件就在 `<仓库>\conf\markflow.toml` ✓，
+//! - **用户覆写层（可选、手写）**：**`<app_local_data_dir>\markflow.toml`** ✓。
+//!   存在时按表级字段覆写基线，程序绝不自动回写该文件（避免破坏人工注释与格式）。
+//! - 开发期当前目录恒为仓库根 ✓，故基线文件就在 `<仓库>\conf\markflow.toml` ✓，
 //!   **随仓库管理** ✓（改用例就是改文件 ✓，改动看得见 ✓）。
 //! - 发布时仓库里那份**改名成 `markflow.toml.example`** ✓（见 runtime-config 文档 ✓）：
 //!   发布出去的是**形状** ✓，不是某台机器上的取值 ✓。
 //!
 //! ## 缺失与损坏 ✓
 //!
-//! 文件缺失 → 全部默认值 ✓；文件存在但解析不了 → **同样走默认值** ✓
-//! （应用不因配置坏掉而起不来 ✓ —— 配置是输入 ✓，不是启动条件 ✓）。
-//! 两种情况都要在日志里留痕 ✓（`config_source` ✓）：不然"配置没生效"和
-//! "配置生效了但值不对"分不开 ✓。
+//! 两层各自独立校验：文件缺失或解析失败均不阻断启动；任一层损坏时保留另一有效层，
+//! 两层均无有效配置时走默认值。最终来源记入日志 `config_source` ✓。
 //!
 //! ## 相对路径 ✓
 //!
@@ -288,11 +288,19 @@ impl Config {
 /// 而日志里若只有配置的值、没有来源 ✓，就分不开 ✓ —— 所以来源也要记 ✓。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
-    /// 读到了文件并解析成功。
+    /// 仅读到基线配置（`<app_root>/conf/markflow.toml`）并解析成功。
     File,
-    /// 应用根下没有这个文件。
+    /// 基线与用户覆写（`<app_local_data_dir>/markflow.toml`）均解析成功并完成字段级合并。
+    FileWithUserOverride,
+    /// 基线缺失，仅用户覆写解析成功。
+    UserOverride,
+    /// 基线解析成功，但用户覆写损坏（已忽略损坏覆写，保留基线生效）。
+    FileWithInvalidUserOverride,
+    /// 基线损坏，但用户覆写解析成功（已忽略损坏基线，使用默认值 + 用户覆写）。
+    InvalidBaseWithUserOverride,
+    /// 两层配置文件均不存在（全部默认值）。
     Missing,
-    /// 文件在，但解析不了（走的默认值）。
+    /// 存在的配置文件均无法解析（全部默认值）。
     Invalid,
 }
 
@@ -301,15 +309,24 @@ impl Source {
     pub fn as_str(self) -> &'static str {
         match self {
             Source::File => "file",
+            Source::FileWithUserOverride => "file+user_override",
+            Source::UserOverride => "user_override",
+            Source::FileWithInvalidUserOverride => "file+user_override_invalid",
+            Source::InvalidBaseWithUserOverride => "base_invalid+user_override",
             Source::Missing => "missing",
             Source::Invalid => "invalid",
         }
     }
 }
 
-/// 配置文件的位置：`<应用根>\conf\markflow.toml`。
+/// 基线配置文件的位置：`<应用根>\conf\markflow.toml`。
 pub fn config_path(root: &Path) -> PathBuf {
     root.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME)
+}
+
+/// 可选用户级配置覆写文件的位置：`<app_local_data_dir>\markflow.toml`。
+pub fn user_config_path(local_data_dir: &Path) -> PathBuf {
+    local_data_dir.join(CONFIG_FILE_NAME)
 }
 
 /// 解析一份配置文本。
@@ -322,18 +339,80 @@ pub fn parse(text: &str) -> Result<Config, toml::de::Error> {
     Ok(config)
 }
 
-/// 读应用根下的配置。
-///
-/// 返回配置与来源 ✓：缺失与损坏都走默认值 ✓，但来源不同 ✓，
-/// 调用方据此在日志里留痕 ✓。
-pub fn load(root: &Path) -> (Config, Source) {
-    let path = config_path(root);
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return (Config::default(), Source::Missing);
+fn parse_layer(text: &str) -> Result<toml::Table, toml::de::Error> {
+    let _ = parse(text)?;
+    toml::from_str(text)
+}
+
+fn merge_tables(base: &mut toml::Table, overlay: toml::Table) {
+    for (key, value) in overlay {
+        match (base.get_mut(&key), value) {
+            (Some(toml::Value::Table(base_sub)), toml::Value::Table(overlay_sub)) => {
+                merge_tables(base_sub, overlay_sub);
+            }
+            (_, next) => {
+                base.insert(key, next);
+            }
+        }
+    }
+}
+
+fn materialize_table(table: toml::Table) -> Result<Config, toml::de::Error> {
+    let mut config: Config = toml::Value::Table(table).try_into()?;
+    config.normalize();
+    Ok(config)
+}
+
+fn finish_load(table: toml::Table, source: Source) -> (Config, Source) {
+    let Ok(config) = materialize_table(table) else {
+        return (Config::default(), Source::Invalid);
     };
-    match parse(&text) {
-        Ok(config) => (config, Source::File),
-        Err(_) => (Config::default(), Source::Invalid),
+    (config, source)
+}
+
+enum LayerLoad {
+    Missing,
+    Valid(toml::Table),
+    Invalid,
+}
+
+fn load_layer(path: &Path) -> LayerLoad {
+    let text = match std::fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return LayerLoad::Missing,
+        Err(_) => return LayerLoad::Invalid,
+    };
+    parse_layer(&text).map_or(LayerLoad::Invalid, LayerLoad::Valid)
+}
+
+/// 读应用根下的基线配置，并可选加载 `<app_local_data_dir>/markflow.toml` 做表级字段覆写。
+///
+/// 返回配置与来源 ✓：缺失与损坏均不阻断启动，但来源各不相同 ✓，
+/// 调用方据此在日志里留痕 ✓。
+pub fn load(root: &Path, user_dir: Option<&Path>) -> (Config, Source) {
+    let base = load_layer(&config_path(root));
+    let overlay = user_dir.map_or(LayerLoad::Missing, |dir| load_layer(&user_config_path(dir)));
+    match (base, overlay) {
+        (LayerLoad::Valid(mut base_table), LayerLoad::Valid(overlay_table)) => {
+            merge_tables(&mut base_table, overlay_table);
+            finish_load(base_table, Source::FileWithUserOverride)
+        }
+        (LayerLoad::Valid(base_table), LayerLoad::Missing) => {
+            finish_load(base_table, Source::File)
+        }
+        (LayerLoad::Valid(base_table), LayerLoad::Invalid) => {
+            finish_load(base_table, Source::FileWithInvalidUserOverride)
+        }
+        (LayerLoad::Missing, LayerLoad::Valid(overlay_table)) => {
+            finish_load(overlay_table, Source::UserOverride)
+        }
+        (LayerLoad::Invalid, LayerLoad::Valid(overlay_table)) => {
+            finish_load(overlay_table, Source::InvalidBaseWithUserOverride)
+        }
+        (LayerLoad::Missing, LayerLoad::Missing) => (Config::default(), Source::Missing),
+        (LayerLoad::Missing, LayerLoad::Invalid)
+        | (LayerLoad::Invalid, LayerLoad::Missing)
+        | (LayerLoad::Invalid, LayerLoad::Invalid) => (Config::default(), Source::Invalid),
     }
 }
 
@@ -548,13 +627,13 @@ mod tests {
     #[test]
     fn a_missing_file_and_a_broken_file_are_told_apart() {
         let dir = tempfile::tempdir().expect("临时目录");
-        let (config, source) = load(dir.path());
+        let (config, source) = load(dir.path(), None);
         assert_eq!(source, Source::Missing);
         assert!(!config.probe.product_print);
 
         std::fs::create_dir_all(dir.path().join(CONFIG_DIR_NAME)).expect("建目录");
         std::fs::write(config_path(dir.path()), "[log").expect("写文件");
-        let (config, source) = load(dir.path());
+        let (config, source) = load(dir.path(), None);
         assert_eq!(source, Source::Invalid);
         // 损坏也走默认值：配置坏掉不该让应用起不来。
         assert_eq!(config.log.format, "text");
@@ -566,9 +645,101 @@ mod tests {
         let dir = tempfile::tempdir().expect("临时目录");
         std::fs::create_dir_all(dir.path().join(CONFIG_DIR_NAME)).expect("建目录");
         std::fs::write(config_path(dir.path()), "[probe]\nproduct_print = true\n").expect("写文件");
-        let (config, source) = load(dir.path());
+        let (config, source) = load(dir.path(), None);
         assert_eq!(source, Source::File);
         assert!(config.probe.product_print);
+    }
+
+    #[test]
+    fn user_override_merges_fields_within_tables_and_preserves_unmentioned_baseline_values() {
+        let root = tempfile::tempdir().expect("基线目录");
+        let user = tempfile::tempdir().expect("用户数据目录");
+        std::fs::create_dir_all(root.path().join(CONFIG_DIR_NAME)).expect("建目录");
+        std::fs::write(
+            config_path(root.path()),
+            r#"
+            [log]
+            level = "debug"
+            format = "json"
+            stdout = true
+            retention_days = 30
+
+            [export]
+            root = "native"
+
+            [window]
+            style = "app"
+            "#,
+        )
+        .expect("写基线");
+        std::fs::write(
+            user_config_path(user.path()),
+            r#"
+            [log]
+            level = "warn"
+            stdout = false
+
+            [window]
+            style = "windows"
+
+            [diagrams]
+            enabled = true
+            graphviz_bin = "/usr/bin/dot"
+            "#,
+        )
+        .expect("写覆写");
+
+        let (config, source) = load(root.path(), Some(user.path()));
+        assert_eq!(source, Source::FileWithUserOverride);
+        assert_eq!(source.as_str(), "file+user_override");
+        // Overridden fields take user value (including explicit false overriding true).
+        assert_eq!(config.log.level, "warn");
+        assert!(!config.log.stdout);
+        assert_eq!(config.window.effective_style(), WINDOW_STYLE_WINDOWS);
+        assert!(config.diagrams.has_graphviz());
+        // Sibling fields inside [log] and untouched tables keep baseline values.
+        assert_eq!(config.log.format, "json");
+        assert_eq!(config.log.retention_days, 30);
+        assert_eq!(config.export.effective_root(), EXPORT_ROOT_NATIVE);
+    }
+
+    #[test]
+    fn user_override_works_alone_and_broken_layers_degrade_independently() {
+        let root = tempfile::tempdir().expect("基线目录");
+        let user = tempfile::tempdir().expect("用户数据目录");
+
+        // Missing baseline + valid user override -> UserOverride.
+        std::fs::write(
+            user_config_path(user.path()),
+            "[window]\nstyle = \"windows\"\n",
+        )
+        .expect("写覆写");
+        let (config, source) = load(root.path(), Some(user.path()));
+        assert_eq!(source, Source::UserOverride);
+        assert_eq!(source.as_str(), "user_override");
+        assert_eq!(config.window.effective_style(), WINDOW_STYLE_WINDOWS);
+
+        // Invalid baseline + valid user override -> InvalidBaseWithUserOverride.
+        std::fs::create_dir_all(root.path().join(CONFIG_DIR_NAME)).expect("建目录");
+        std::fs::write(config_path(root.path()), "[log\nbroken").expect("写损坏基线");
+        let (config, source) = load(root.path(), Some(user.path()));
+        assert_eq!(source, Source::InvalidBaseWithUserOverride);
+        assert_eq!(source.as_str(), "base_invalid+user_override");
+        assert_eq!(config.window.effective_style(), WINDOW_STYLE_WINDOWS);
+
+        // Valid baseline + invalid user override -> baseline preserved, FileWithInvalidUserOverride.
+        std::fs::write(config_path(root.path()), "[export]\nroot = \"native\"\n").expect("写基线");
+        std::fs::write(user_config_path(user.path()), "[log]\nlevel = 123\n").expect("写损坏覆写");
+        let (config, source) = load(root.path(), Some(user.path()));
+        assert_eq!(source, Source::FileWithInvalidUserOverride);
+        assert_eq!(source.as_str(), "file+user_override_invalid");
+        assert_eq!(config.export.effective_root(), EXPORT_ROOT_NATIVE);
+
+        // Invalid baseline + invalid user override -> defaults + Invalid.
+        std::fs::write(config_path(root.path()), "[export").expect("写损坏基线");
+        let (config, source) = load(root.path(), Some(user.path()));
+        assert_eq!(source, Source::Invalid);
+        assert_eq!(config.export.effective_root(), EXPORT_ROOT_WEB);
     }
 
     #[test]

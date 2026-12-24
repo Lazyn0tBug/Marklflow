@@ -183,18 +183,19 @@ pub fn run() {
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。
     let builder = builder.setup(|app| {
-        // **应用根是运行期的根** ✓：配置从这儿读 ✓，日志落在这儿 ✓，
-        // 配置里的相对路径也按这儿解析 ✓ —— 一个根 ✓，不留第二个答案 ✓。
-        // **发布构建 ⇒⇒ 应用自己所在的目录** ✓ ⇒⇒ Windows 上从开始菜单启动时
-        // cwd 不是应用目录 ✓ ⇒⇒ 那条路靠不住 ✓ ⇒⇒⇒④
+        // **应用根是只读部署根** ✓：基线配置从 `<app_root>/conf/markflow.toml` 读取，
+        // 配置里的相对路径也按它解析；用户级覆写配置、发布版日志、文件关联与窗口几何统一落于
+        // `<app_local_data_dir>/`（安装版恒可写，`docs/specs/data-and-storage.md` §3.1）。
         let root = app_root::app_root().unwrap_or_else(|| std::path::PathBuf::from("."));
-        let (loaded, source) = config::load(&root);
+        let local_data_dir = app.path().app_local_data_dir().ok();
+        let local_data = local_data_dir.as_deref();
+        let (loaded, source) = config::load(&root, local_data);
         config::set_config(loaded);
         let config = config::config();
-        logging::init(&config.log, source, feature_name());
+        logging::init(&config.log, source, feature_name(), local_data);
         // 本地文件关联账本与窗口几何落于用户级应用数据目录（安装版恒可写）。
         let mut saved_bounds = None;
-        if let Ok(local_data_dir) = app.path().app_local_data_dir() {
+        if let Some(ref local_data_dir) = local_data_dir {
             app.state::<files::FileAccess>()
                 .attach_binding_store(local_data_dir.join("file-bindings.json"));
             saved_bounds = app

@@ -1,10 +1,10 @@
-//! **应用根** ✓ ⇒⇒ 日志与配置都按它找 ✓ ⇒⇒ 一个根 ✓ ⇒⇒ 不留第二个答案 ✓ ⇒⇒⇒④
+//! **应用根** ✓ ⇒⇒ 只读基线配置（`conf/markflow.toml`）与开发期日志都按它找 ✓ ⇒⇒⇒④
 //!
-//! ## 发布构建 ⇒⇒ 应用自己所在的目录 ✓
+//! ## 发布构建 ⇒⇒ 应用自己所在的目录 ✓（只读部署根；运行日志迁至 `<app_local_data_dir>/log/`）
 //!
 //! **为什么不用当前目录** ✓ ⇒⇒ **Windows 的 GUI 进程从开始菜单启动时 cwd 不是应用目录** ✓
-//! ⇒⇒ 那是安装目录（常常不可写 ✓）或者 `System32` ✓ ⇒⇒ 配置找不到 ✓ 日志落不下去 ✓
-//! ⇒⇒ **"打开日志目录"打开的是一个不存在的路径** ✓ ⇒⇒ 全程只记一句 `config_source=missing` ✓ ⇒⇒⇒④
+//! ⇒⇒ 那是安装目录（只读 ✓）或者 `System32` ✓ ⇒⇒ 基线配置找不到 ✓
+//! ⇒⇒ 全程只记一句 `config_source=missing` ✓ ⇒⇒⇒④
 //!
 //! ## 开发构建 ⇒⇒ **有 `conf/` 的那一层祖先** ✓
 //!
@@ -53,9 +53,14 @@ pub fn app_root() -> Option<PathBuf> {
     }
 }
 
-/// **根的来源叫什么** ✓ ⇒⇒ 记进日志 ✓ ⇒⇒ 读的人知道日志落在哪儿算的 ✓ ⇒⇒⇒④
+/// **根的来源叫什么** ✓ ⇒⇒ 记进日志 ✓ ⇒⇒ 读的人知道应用根从哪儿算的 ✓ ⇒⇒⇒④
 pub fn app_root_source() -> &'static str {
-    if cfg!(debug_assertions) {
+    app_root_source_for(cfg!(debug_assertions))
+}
+
+/// 按给定构建形态返回应用根来源标识（供日志目录路由与单测复用）。
+pub fn app_root_source_for(is_debug: bool) -> &'static str {
+    if is_debug {
         "current_directory"
     } else {
         "application_directory"

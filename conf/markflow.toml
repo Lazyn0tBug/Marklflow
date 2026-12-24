@@ -1,13 +1,15 @@
-# MarkFlow 运行期配置。
+# MarkFlow 运行期配置（只读基线层）。
 #
-# 位置：<当前目录>\conf\markflow.toml —— 当前目录是运行期的根 ✓：
-# 日志落在 <当前目录>\log\ ✓，这里的相对路径也按当前目录解析 ✓。
+# 两层位置（docs/specs/data-and-storage.md §4.4）：
+# 1. 基线层：<app_root>\conf\markflow.toml（开发期为仓库根，发布期为安装目录，只读）；
+# 2. 用户覆写层（可选、手写）：<app_local_data_dir>\markflow.toml，按表级字段覆写本文件，
+#    程序绝不自动回写该文件，适合在只读安装目录下自定义配置。
 #
-# 开发期当前目录恒为仓库根，故这份文件随仓库管理 ✓（改用例就是改文件 ✓）。
-# 发布时这份文件改名成 markflow.toml.example ✓ —— 发布出去的是形状 ✓，
-# 不是某台机器上的取值 ✓。
+# 日志目录：开发期落于 <仓库根>\log\，发布期落于 <app_local_data_dir>\log\。
+# 相对路径（如探针夹具）按 <app_root> 解析。
 #
-# 缺失或写坏了都走默认值 ✓，应用照常启动 ✓；来源记进 run_start 的 config_source ✓。
+# 任一层缺失或写坏均不阻断启动（保留有效层或回退默认值）；
+# 最终来源记进 run_start 的 config_source / log_directory_source ✓。
 
 [log]
 # 全局级别：error / warn / info / debug / trace / off。
