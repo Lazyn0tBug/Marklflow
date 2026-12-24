@@ -485,7 +485,11 @@ mod tests {
 
         let missing_bin = DiagramsConfig {
             enabled: true,
-            graphviz_bin: dir.path().join("missing-dot").to_string_lossy().into_owned(),
+            graphviz_bin: dir
+                .path()
+                .join("missing-dot")
+                .to_string_lossy()
+                .into_owned(),
             ..DiagramsConfig::default()
         };
         let res = render_diagram_with_config(&req, &missing_bin);
