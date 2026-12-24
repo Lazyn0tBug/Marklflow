@@ -132,12 +132,13 @@ export interface ArchiveWriteRequest {
 
 ### 4.3 原生命令与进程沙箱契约（Rust）
 
-- **命令注册**：`WebCommand::RenderNativeDiagram`（日志名 `"render_native_diagram"`），走 `source_guard` 准入与独立日志 span。
+- **命令注册**：`WebCommand::RenderNativeDiagram`（日志名 `"render_native_diagram"`），走 `in_command_span` 来源守卫与独立日志 span。
+- **非阻塞与自动同步隔离**：Rust 侧通过异步阻塞池（`spawn_blocking` / 独立后台线程）拉起外部进程并严格执行超时强杀，避免慢渲染阻塞事件循环；前端挂载于既有渲染取消/版本号门控链路，绝不拖滞编辑输入与 3 秒自动写回（见 [runtime-and-ui.md](runtime-and-ui.md) §6）。
 - **调用方式**：
-  - 仅通过 `stdin` 写入图形源码、`stdout` 读回 UTF-8 SVG 文本（PlantUML 使用 `-tsvg -pipe`，Graphviz 使用 `-Tsvg`），**不创建临时源码文件**。
-  - 强制禁用外部文件包含与网络访问（例如限制工作目录与安全运行参数），设置输入上限（建议 `<= 256 KiB`）与输出上限（建议 `<= 4 MiB`），超时立即终止子进程树。
+  - 仅通过 `stdin` 写入图形源码、`stdout` 读回 UTF-8 SVG 文本（PlantUML 使用 `-tsvg -pipe`，Graphviz 使用 `-Tsvg`），**不经 Shell 拼接参数、不创建临时源码文件**。
+  - 校验配置路径为真实存在的绝对常规文件（拒绝相对路径、目录或仅靠 `PATH` 隐式解析），设置输入上限（`<= 256 KiB`）与输出上限（`<= 4 MiB`），超时立即终止子进程。
 - **渲染后处理单一事实源**：
-  - 原生命令只返回原始 SVG 文本，**不在 Rust 重复实现主题色板或深色对比度逻辑**。
+  - 原生命令只返回原始 SVG 文本（非致命配置/执行失败以结构化诊断载荷返回，不冒充文件 I/O 失败码），**不在 Rust 重复实现主题色板或深色对比度逻辑**。
   - 前端适配器收到 SVG 后，统一流经 `sanitizeDocumentHtml` 安全净化与 `adaptDarkDiagramSvgContrast` 深色 WCAG 对比度自适应，确保与内置 Mermaid/DOT 及所有导出格式完全一致。
 - **降级契约**：未启用、未配置或执行失败时返回明确诊断信息，前端沿用 `DiagramRendererRegistry` 现有降级机制（状态板/消息区提示 + 原码保留），不阻断预览与导出。
 
@@ -153,9 +154,11 @@ export interface ArchiveWriteRequest {
 
 ## 6. 渐进实施阶段与验收门禁
 
-| 阶段        | 交付范围                                                     | 必过本地门禁                                                                                  | 需实机验收项                                                                        |
-| :---------- | :----------------------------------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
-| **Phase 1** | 原生窗口圆角与浅/深主题同步（`sync_window_theme`）           | `bun run check` + `bun run check:rust` + `check:command-admission` + `check:native-isolation` | Windows 11 无边框圆角与无 1px 白边、弹窗遮罩、浅/深切换；macOS 标题栏与右键菜单明暗 |
-| **Phase 2** | 流式 ZIP 清单执行器（`write_native_zip_manifest`）           | 同上 + 导出产物单测与归档路径穿越/回滚单测                                                    | Windows/macOS 大图 `markdown-bundle` 与多页图片包导出内存与产物完整性               |
-| **Phase 3** | 本机 PlantUML/Graphviz 受控适配器（`render_native_diagram`） | 同上 + 超时/大小上限/禁用态单测                                                               | 实机本机 `plantuml` / `dot` 渲染、深色主题文字自适应与离线 HTML/PDF 导出一致性      |
-| **Phase 4** | macOS/Linux 静默 PDF 齐平与 `crates/markflow-core` 演进评估  | 对应平台 `bun run check:full`                                                                 | 各桌面平台真实 PDF 输出与实体打印验收                                               |
+| 阶段         | 状态               | 交付范围                                                                                      | 必过本地门禁                                                                                  | 需实机验收项                                                                        |
+| :----------- | :----------------- | :-------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
+| **Phase 1**  | 已入库，待实机验收 | 原生窗口圆角与浅/深主题同步（`sync_window_theme`）                                            | `bun run check` + `bun run check:rust` + `check:command-admission` + `check:native-isolation` | Windows 11 无边框圆角与无 1px 白边、弹窗遮罩、浅/深切换；macOS 标题栏与右键菜单明暗 |
+| **Phase 2**  | 已入库，待实机验收 | 流式 ZIP 清单执行器（`write_native_zip_manifest`）                                            | 同上 + 导出产物单测与归档路径穿越/回滚单测                                                    | Windows/macOS 大图 `markdown-bundle` 与多页图片包导出内存与产物完整性               |
+| **Phase 2a** | 下一阶段（收口）   | 原生 `commit_bytes` 无变更跳过物理落盘（对齐 [runtime-and-ui.md](runtime-and-ui.md) §6.5）    | `bun run check:rust`（含 `mtime` 不变与冲突/缺失守卫单测）                                    | 桌面端切换 Markdown 纸面/三主题后自动同步不触发磁盘 `mtime` 变更                    |
+| **Phase 2b** | 下一阶段（收口）   | 修复切换 `mathMode` 后流式预览 `data-preview-reference` 未失效（清零 `runtime-and-ui.md` §5） | `bun run check` + `bun run test:e2e:scroll`（或对应 E2E 用例）                                | 切换 MathML/SVG 后流式与分页缓存独立失效验证                                        |
+| **Phase 3**  | 待实施             | 本机 PlantUML/Graphviz 受控适配器（`render_native_diagram`）                                  | `bun run check` + `bun run check:rust` + 超时/大小上限/禁用态单测                             | 实机本机 `plantuml` / `dot` 渲染、深色主题文字自适应与离线 HTML/PDF 导出一致性      |
+| **Phase 4**  | 远期（按需触发）   | macOS/Linux 静默 PDF 齐平与 `crates/markflow-core` 演进评估                                   | 对应平台 `bun run check:full`                                                                 | 各桌面平台真实 PDF 输出与实体打印验收                                               |
