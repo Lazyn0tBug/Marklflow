@@ -235,6 +235,24 @@ export class DocumentSyncer {
   }
 
   /**
+   * **聚焦巡检的那一次拉入** ✓（2026-12-24 自动同步 ✓）：文档干净而外部已改 ✓
+   * ⇒⇒ 草稿取文件的版本 ✓，**与冲突对话框里选"载入外部"走同一扇门** ✓（`reload` ✓）
+   * ⇒⇒ 读即认版 ✓（原生侧读时记 digest ✓）⇒⇒ 拉完基线就对齐 ✓ ⇒⇒ 下一发自动写回照常 ✓。
+   *
+   * **没有绑定** ✓ ⇒⇒ 不适用 ✓（Web 草稿那套照旧 ✓）。
+   */
+  async reloadDocument(documentId: string): Promise<WriteBackResult> {
+    const context = this.contexts.read(documentId);
+    if (context === undefined) return {kind: 'not-applicable'};
+    const binding: Binding = {
+      reference: context.file.reference,
+      handle: context.file.handle,
+      format: context.file.sourceFormat,
+    };
+    return this.reload(documentId, binding);
+  }
+
+  /**
    * **写回的那一步** ✓ ⇒⇒ **五种结果从这里出** ✓。
    *
    * **问原生侧一句** ✓ ⇒⇒ 是 ⇒⇒ 正向写回 ✓；否 ⇒⇒ 文件被外部改过 ✓ ⇒⇒ 再看草稿改没改 ✓。

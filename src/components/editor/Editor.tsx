@@ -317,6 +317,7 @@ export const Editor: React.FC<EditorProps> = ({
         textarea.focus();
         textarea.setSelectionRange(offset, offset);
       },
+      isComposing: () => composing.current,
     }),
     [activeTextareaRef],
   );

@@ -124,6 +124,8 @@ function setup(options: {bound?: boolean; confirm?: boolean; onlyA?: boolean} = 
       },
     },
     releaseNativeFile: async () => {},
+    // **草稿模式收尾** ✓：这些用例不在草稿模式里 ✓ ⇒⇒ 空实现即可 ✓。
+    exitDraftSandbox: async () => {},
     flows: {state: () => ({current: undefined, waiting: undefined})},
     imports: {web: undefined, native: undefined},
   });

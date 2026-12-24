@@ -9,6 +9,7 @@
 import React, {useState, useRef, useEffect} from 'react';
 import {
   FileDown,
+  FilePen,
   BookOpen,
   Edit3,
   ShieldCheck,
@@ -92,6 +93,13 @@ export interface TopBarProps {
   onWriteBack: () => void;
   /** 菜单里另存为 ✓（§6.2 ✓）。 */
   onSaveAs: () => void;
+  /**
+   * **草稿模式** ✓（`runtime-and-ui.md` §6.3 ✓）：**有绑定才有得关** ✓ ⇒⇒
+   * 无绑定的文档不给这个入口 ✓（与写回按钮灰掉的规则同一条 ✓）。
+   */
+  draftModeAvailable: boolean;
+  draftModeActive: boolean;
+  onToggleDraftMode: () => void;
   onOpenExport: () => void;
   exportButtonRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenRoadmap: () => void;
@@ -150,6 +158,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   saveView,
   onWriteBack,
   onSaveAs,
+  draftModeAvailable,
+  draftModeActive,
+  onToggleDraftMode,
   onOpenExport,
   exportButtonRef,
   onOpenRoadmap,
@@ -351,6 +362,30 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* **分裂按钮** ✓ ⇒⇒ 主区 = 写回文件 ✓ ⇒⇒ 箭头 = 菜单 ✓（§8.2 ✓）。 */}
         <SaveSplitButton view={saveView} onWriteBack={onWriteBack} onSaveAs={onSaveAs} />
+
+        {/* **草稿模式的 toggle** ✓（`runtime-and-ui.md` §6.3 ✓）：次级样式 ✓、无快捷键 ✓——
+         * 入口"不困难，但也不便利" ✓；破坏只发生在恢复那一刻 ✓，由确认兜住 ✓。
+         */}
+        {draftModeAvailable ? (
+          <button
+            type="button"
+            onClick={onToggleDraftMode}
+            aria-pressed={draftModeActive}
+            className={`mf-button flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              draftModeActive
+                ? 'border-primary-ink bg-primary-surface text-primary-ink'
+                : 'border-edge bg-surface text-ink-muted hover:bg-surface-hover hover:text-ink'
+            }`}
+            title={
+              draftModeActive
+                ? '草稿模式：改动不写入文件。点击恢复同步（将放弃草稿，载入磁盘最新内容）'
+                : '进入草稿模式：可以编辑，但改动不写入文件'
+            }
+          >
+            <FilePen className="w-4 h-4" />
+            <span>{draftModeActive ? '草稿中' : '草稿'}</span>
+          </button>
+        ) : null}
 
         <button
           onClick={onOpenExport}

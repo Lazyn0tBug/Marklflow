@@ -46,6 +46,13 @@ export interface WorkbenchState {
   readonly library: readonly DocumentRecord[];
   /** **档位表** ⇒⇒ 每份已打开文档的预览档位 ⇒⇒ 缺省 `flow` ⇒⇒⇒④ */
   readonly previewModes: ReadonlyMap<string, PreviewMode>;
+  /**
+   * **草稿模式表** ✓（`runtime-and-ui.md` §6.3 ✓）：文档 id ⇒ **进入时快照的绑定引用** ✓。
+   *
+   * **为什么存引用不存布尔** ✓ ⇒⇒ "是否仍在草稿模式"派生为**引用未变** ✓ ⇒⇒
+   * **另存换绑即自动失效** ✓（写入已发生、基线已新 ✓）⇒⇒ 不需要清除代码路径 ✓。
+   */
+  readonly draftModes: ReadonlyMap<string, string>;
   /** **布局** ⇒⇒ 用户的显隐意图 ⇒⇒⇒④ */
   readonly layout: LayoutState;
   /** **偏好** ⇒⇒ 跨文档的界面选择 ⇒⇒⇒④ */
@@ -72,6 +79,10 @@ export type WorkbenchOperation =
   | {readonly type: 'mode.set'; readonly id: string; readonly mode: PreviewMode}
   /** **关掉了** ⇒⇒ 去掉档位表[docId] ⇒⇒⇒④ */
   | {readonly type: 'mode.dropped'; readonly id: string}
+  /** **进了草稿模式** ✓ ⇒⇒ 快照当下的绑定引用 ✓（离开靠"引用变了"自失效 ✓）。 */
+  | {readonly type: 'draft.entered'; readonly id: string; readonly reference: string}
+  /** **出了草稿模式** ✓ ⇒⇒ 用户显式恢复同步 ✓（换绑的自失效走派生 ✓，不经这里 ✓）。 */
+  | {readonly type: 'draft.exited'; readonly id: string}
   /**
    * **点了一个开关** ⇒⇒ 规则算新的显隐 ⇒⇒⇒④
    *
@@ -109,6 +120,7 @@ export function initialWorkbenchState(): WorkbenchState {
   return {
     library: [],
     previewModes: new Map(),
+    draftModes: new Map(),
     layout: initialLayoutState(),
     preferences: initialPreferences(),
     startup: {
@@ -158,6 +170,17 @@ export function reduceWorkbench(
       const modes = new Map(state.previewModes);
       modes.delete(operation.id);
       return {...state, previewModes: modes};
+    }
+    case 'draft.entered': {
+      const draftModes = new Map(state.draftModes);
+      draftModes.set(operation.id, operation.reference);
+      return {...state, draftModes};
+    }
+    case 'draft.exited': {
+      if (!state.draftModes.has(operation.id)) return state;
+      const draftModes = new Map(state.draftModes);
+      draftModes.delete(operation.id);
+      return {...state, draftModes};
     }
     case 'layout.toggled': {
       const layout = togglePane(state.layout, operation.pane, operation.narrow);

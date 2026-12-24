@@ -30,6 +30,12 @@ export interface WriteBackCommandDeps {
   readonly results: CommandResults;
   /** 打开进工作台：另存为成功后切到新文档，命令层"打开"那一步（U14b） */
   readonly openIntoWorkbench: (doc: DocumentRecord) => void;
+  /**
+   * **草稿模式里另存成功的收尾** ✓（`runtime-and-ui.md` §6.3 ✓）：草稿已落进新文件 ✓
+   * ⇒⇒ 原文档的沙盒随之作废 ✓ ⇒⇒ 回退到绑定文件的磁盘基线 ✓。
+   * 组合根自己查"是否在草稿模式" ✓：非草稿模式什么都不做 ✓ ⇒⇒ 今天的另存行为保持不变 ✓。
+   */
+  readonly exitDraftSandbox: (documentId: string) => Promise<void>;
 }
 
 export interface WriteBackCommands {
@@ -37,6 +43,13 @@ export interface WriteBackCommands {
   writeBack(): Promise<void>;
   /** 入口：另存为。 */
   saveAs(): Promise<void>;
+  /**
+   * **自动同步的那一发** ✓（2026-12-24 ✓）：编辑落定后防抖到期的静默写回 ✓。
+   *
+   * **静默** ✓：状态台说话（"未同步"→"已同步" ✓）⇒⇒ 消息区不报成功 ✓ ⇒⇒
+   * 失败才由调用方去重提示（连败只报头一次 ✓）。没有绑定就无事可做 ✓（Web 草稿那套照旧 ✓）。
+   */
+  autoSyncDocument(doc: DocumentRecord): Promise<'ok' | 'failed'>;
   /** 入口：Ctrl+S，桌面端写回、网页端立即落盘（§6.3、§8.2） */
   shortcutSave(): Promise<void>;
   /** 步骤：写回这一份，关闭标签那条流程也用，没有同步目标返回 undefined。 */
@@ -111,6 +124,26 @@ export function createWriteBackCommands(deps: WriteBackCommandDeps): WriteBackCo
     else results.notice({tone: 'success', message: SAVE_TO_TEXTS.saved});
   };
 
+  /**
+   * **自动同步的那一发** ✓：与手动写回同一条 `syncer.save` ✓ ⇒⇒ 守卫、冲突、簿记一字不差 ✓；
+   * 差别只有反馈的音量 ✓（成功不说话 ✓，失败只回答案 ✓）。
+   */
+  const autoSyncDocument: WriteBackCommands['autoSyncDocument'] = async (doc) => {
+    const context = contexts.read(doc.id);
+    // 没有同步目标：自动同步不适用（排程器也不会为它排程 ✓）
+    if (context === undefined) return 'ok';
+    let bytes: Uint8Array;
+    try {
+      bytes = await sourceBytes.bytesFor(doc, context.file.sourceFormat);
+    } catch {
+      // 编不出字节：静默失败 ✓ ⇒⇒ 状态台那一行会亮 ✓（连败去重由调用方管 ✓）。
+      return 'failed';
+    }
+    const outcome = await syncer.save({document: doc, bytes});
+    // 'cancelled' 是冲突对话框里用户选了保留 ⇒⇒ 不是失败 ✓ ⇒⇒ 守卫已在那一刻兜底 ✓。
+    return outcome.writeBack.kind === 'failed' ? 'failed' : 'ok';
+  };
+
   const writeBack: WriteBackCommands['writeBack'] = async () => {
     const id = sessions.activeDocumentId;
     if (id === undefined) return;
@@ -157,8 +190,11 @@ export function createWriteBackCommands(deps: WriteBackCommandDeps): WriteBackCo
           cause: result.error,
         });
       else {
-        // 成功：新文档初始即已同步，切过去，旧文档一个字不动（§6.2）
+        // 成功：新文档初始即已同步，切过去（§6.2）
         deps.openIntoWorkbench(result.document);
+        // **草稿模式里另存** ✓：草稿已落进新文件 ✓ ⇒⇒ 原文档沙盒作废、回退磁盘基线 ✓；
+        // 非草稿模式那一次收尾什么都不做 ✓ ⇒⇒ "旧文档一个字不动"照旧成立 ✓。
+        await deps.exitDraftSandbox(id);
         results.notice({tone: 'success', message: SAVE_AS_TEXTS.saved});
       }
     });
@@ -179,5 +215,5 @@ export function createWriteBackCommands(deps: WriteBackCommandDeps): WriteBackCo
     });
   };
 
-  return {writeBack, saveAs, shortcutSave, writeBackDocument};
+  return {writeBack, saveAs, shortcutSave, writeBackDocument, autoSyncDocument};
 }

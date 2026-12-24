@@ -29,4 +29,6 @@ export interface EditorCommands {
   restoreSelection(selection: EditorSelection): void;
   /** **把光标放到 offset 并聚焦** ⇒⇒ 插入之后接着打字用 ⇒⇒ 编辑器不在场就不放 ⇒⇒⇒④ */
   caretAt(offset: number): void;
+  /** **此刻在输入法组合中吗** ⇒⇒ 自动同步据此推迟落盘（半截拼音不是内容）⇒⇒ 编辑器不在场答 false ⇒⇒⇒④ */
+  isComposing(): boolean;
 }

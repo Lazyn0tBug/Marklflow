@@ -30,6 +30,7 @@ import {
   StatusBoard,
   diagnosticsStatusItem,
   documentStatusItems,
+  draftModeStatusItem,
   draftStatusItem,
   environmentStatusItems,
   paginationStatusItem,
@@ -43,8 +44,16 @@ import {useDemoMessages} from './components/message/useDemoMessages';
 import {MessageCard, MessageViewport} from './presentation/messages';
 import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
-import {CONFIRM_TEXTS, LOG_DIRECTORY_TEXTS, messageText} from './application/messages';
+import {
+  AUTO_SYNC_TEXTS,
+  CONFIRM_TEXTS,
+  LOG_DIRECTORY_TEXTS,
+  messageText,
+} from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from '@/src/platform/failures';
+import {createAutoSync} from './application/workspace/autoSync';
+import {auditBinding} from './application/workspace/bindingAudit';
+import type {TargetStatus} from './application/workspace/targetStatus';
 import {WorkbenchToolbar} from './components/toolbar/WorkbenchToolbar';
 import type {SettingsSection} from './components/settings/SettingsDialog';
 
@@ -387,6 +396,11 @@ export default function App() {
   }, [statusBoard, runtime, workbench, sessions, previewUnavailable]);
 
   const previewMode = workbenchState.previewModes.get(currentDocId) ?? 'flow';
+  /**
+   * **草稿模式这一位** ✓（`runtime-and-ui.md` §6.3 ✓）：**进入时快照的绑定引用还在** ✓
+   * ⇒⇒ 模式还在 ✓ ⇒⇒ 另存换绑即自失效 ✓。
+   */
+  const draftModeReference = workbenchState.draftModes.get(currentDocId);
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   /**
    * **导出对话框一经打开就驻留** ✓：格式选择跟着对话框走（关闭 ≠ 忘掉），只把同意与草稿复位；
@@ -519,10 +533,105 @@ export default function App() {
       },
       imports: {web: importServices.web, native: importServices.native},
       releaseNativeFile: (key) => host.releaseNativeFile(key),
+      // **草稿模式里另存的收尾** ✓（`runtime-and-ui.md` §6.3 ✓）：沙盒作废、原文档回退磁盘基线 ✓。
+      exitDraftSandbox: async (id) => {
+        if (!workbench.getState().draftModes.has(id)) return;
+        workbench.dispatch({type: 'draft.exited', id});
+        const outcome = await writeBack.syncer.reloadDocument(id);
+        if (outcome.kind === 'reloaded')
+          pushNotice({tone: 'info', message: AUTO_SYNC_TEXTS.reverted});
+      },
       // 预览的窄端口：移出工作台时要它忘掉那一份（§15.3）
       preview: {forget: (id) => runtime.forget(id), clear: () => runtime.clear()},
     }),
   ).current;
+
+  /** **自动同步的失败去重** ✓：连败只报头一次 ✓（规格 §6.1 ✓）。 */
+  const autoSyncFailures = useRef(new Set<string>());
+  /** **巡检的提示去重** ✓：kept/missing 同一文档只说一次 ✓（拉入即清 ✓）。 */
+  const autoSyncReported = useRef(new Set<string>());
+  /**
+   * **自动同步的排程器** ✓（`runtime-and-ui.md` §6.1 ✓）：编辑落定 3s 防抖写回 ✓。
+   *
+   * **草稿模式不排程** ✓：沙盒冻结 ✓（引用快照还在 ⇒⇒ 模式还在 ✓）。
+   * **组合中推迟** ✓：编辑器把手答 ✓。**失败静默** ✓：连败只报头一次 ✓。
+   */
+  const autoSync = useRef(
+    createAutoSync(
+      {
+        isBound: (id) => {
+          const context = contexts.read(id);
+          if (context === undefined) return false;
+          const entry = workbench.getState().draftModes.get(id);
+          return entry === undefined || entry !== context.file.reference;
+        },
+        isComposing: () => editorHandleRef.current?.isComposing() ?? false,
+        arm: (ms, fire) => {
+          const timer = setTimeout(fire, ms);
+          return () => clearTimeout(timer);
+        },
+      },
+      async (id) => {
+        if (!sessions.documentIds.includes(id)) return;
+        const outcome = await commands.autoSyncDocument(sessions.read(id).document);
+        if (outcome === 'failed') {
+          if (!autoSyncFailures.current.has(id)) {
+            autoSyncFailures.current.add(id);
+            pushNotice({tone: 'warning', message: AUTO_SYNC_TEXTS.failed});
+            void reportFailure({category: 'save-failed', detail: 'auto-sync failed: ' + id});
+          }
+        } else {
+          autoSyncFailures.current.delete(id);
+        }
+      },
+    ),
+  ).current;
+
+  /**
+   * **聚焦回归巡检** ✓（`runtime-and-ui.md` §6.2 ✓）：先冲刷尾笔 ✓ ⇒⇒ 每个绑定文档
+   * `detect` ✓ ⇒⇒ 干净拉入（`reloadDocument` 同一扇门 ✓）/ 脏保留提示 ✓ / 丢失提示 ✓。
+   *
+   * **草稿模式跳过** ✓：沙盒冻结 ✓（§6.3 ✓）。
+   */
+  const focusAuditRef = useRef<() => Promise<void>>(async () => {});
+  focusAuditRef.current = async () => {
+    await autoSync.flushPending();
+    if (!workbench.getState().startup.desktop) return;
+    const disk = host.diskPorts(true);
+    for (const id of [...sessions.documentIds]) {
+      const context = contexts.read(id);
+      if (context === undefined) continue;
+      const entry = workbench.getState().draftModes.get(id);
+      if (entry !== undefined && entry === context.file.reference) continue;
+      let target: TargetStatus;
+      try {
+        target = await disk.sync.detect(context.file.handle);
+      } catch {
+        continue;
+      }
+      const action = auditBinding({documentId: id, target, dirty: sessions.read(id).dirty});
+      if (action === 'none') continue;
+      if (action === 'reload') {
+        const outcome = await writeBack.syncer.reloadDocument(id);
+        if (outcome.kind === 'reloaded') {
+          pushNotice({tone: 'info', message: AUTO_SYNC_TEXTS.pulled});
+          autoSyncReported.current.delete(id);
+        }
+      } else if (!autoSyncReported.current.has(id)) {
+        autoSyncReported.current.add(id);
+        pushNotice({
+          tone: 'warning',
+          message: action === 'keep' ? AUTO_SYNC_TEXTS.kept : AUTO_SYNC_TEXTS.missing,
+        });
+      }
+    }
+  };
+  useEffect(() => {
+    if (!hostCapabilities.supportsNativeOpen) return;
+    const onFocus = () => void focusAuditRef.current();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [hostCapabilities.supportsNativeOpen]);
 
   /**
    * 输入门限：顶层只有一个，冲突在这里打断用户（总体设计 §4.3.1）
@@ -626,6 +735,12 @@ export default function App() {
   const isDirty = currentSession?.dirty ?? false;
   /** 这个文档与磁盘的关系：界面读它派生出来的那一个状态（§8.6），界面不自己判断，各处不各判一遍。 */
   const currentContext = currentDoc ? contexts.read(currentDoc.id) : undefined;
+  /**
+   * **草稿模式这一位** ✓（`runtime-and-ui.md` §6.3 ✓）：**进入时快照的绑定引用还在** ✓
+   * ⇒⇒ 模式还在 ✓ ⇒⇒ 另存换绑即自失效 ✓。
+   */
+  const draftModeActive =
+    draftModeReference !== undefined && draftModeReference === currentContext?.file.reference;
   /**
    * **启动结束的那一刻** ✓ ⇒⇒ 有文档可显示 ⇒⇒ 或者加载结束了（空库、出错都算）⇒⇒ 打 `main_ui` 并报一次 ✓。
    * 量的是**提交** ⇒⇒ 不是像素上屏 ⇒⇒ 两者差一帧左右 ✓；之后再变不再报（钟自己只报一次）✓。
@@ -860,6 +975,40 @@ export default function App() {
     /** 库里放每份文档"当前那一份"：侧栏因此与今天一致，存盘失败时草稿只剩这一份，它不能丢，已打开的那份由会话派生覆盖，这一写是为关掉之后留的。 */
     workbench.dispatch({type: 'library.stored', doc});
     queueSave(doc);
+    /** **自动同步的排程点只有这一个** ✓：打字、撤销、样式改动都从这里过 ✓（§6.1 ✓）。 */
+    autoSync.schedule(doc.id);
+  };
+
+  /**
+   * **草稿模式的 toggle** ✓（`runtime-and-ui.md` §6.3 ✓）：
+   * 进入无确认（非破坏 ✓）；恢复时干净直接取磁盘 ✓，有草稿先一次确认 ✓（丢弃是破坏性的 ✓）⇒⇒
+   * 取磁盘走 `reloadDocument`（与聚焦拉入同一扇门 ✓）。
+   */
+  const handleToggleDraftMode = async () => {
+    if (!currentDoc) return;
+    const context = contexts.read(currentDoc.id);
+    if (context === undefined) return;
+    if (!draftModeActive) {
+      workbench.dispatch({
+        type: 'draft.entered',
+        id: currentDoc.id,
+        reference: context.file.reference,
+      });
+      return;
+    }
+    if (sessions.read(currentDoc.id).dirty) {
+      const proceed = await confirmPrompt.ask({
+        title: CONFIRM_TEXTS.draftRestore.title,
+        description: CONFIRM_TEXTS.draftRestore.description,
+        subject: undefined,
+        confirmLabel: CONFIRM_TEXTS.draftRestore.confirm,
+        cancelLabel: CONFIRM_TEXTS.cancel,
+      });
+      if (!proceed) return;
+    }
+    workbench.dispatch({type: 'draft.exited', id: currentDoc.id});
+    const outcome = await writeBack.syncer.reloadDocument(currentDoc.id);
+    if (outcome.kind === 'reloaded') pushNotice({tone: 'info', message: AUTO_SYNC_TEXTS.pulled});
   };
   const handleMarkdownChange = useCallback(
     (markdown: string) => {
@@ -1282,6 +1431,10 @@ export default function App() {
       saveView={saveView}
       onWriteBack={() => reportAsync('save-failed', commands.writeBack())}
       onSaveAs={() => reportAsync('save-failed', commands.saveAs())}
+      /** **草稿模式三件** ✓（`runtime-and-ui.md` §6.3 ✓）：有绑定才有得关 ✓。 */
+      draftModeAvailable={currentContext !== undefined}
+      draftModeActive={draftModeActive}
+      onToggleDraftMode={() => void handleToggleDraftMode()}
       onOpenExport={() => {
         setExportModalLatched(true);
         setExportModalOpen(true);
@@ -1456,6 +1609,7 @@ export default function App() {
           ? () => void grantDirectory()
           : undefined,
       }),
+      draftModeStatusItem(draftModeActive),
       syncStatusItem({
         syncStatus,
         onRetrySync: () => reportAsync('save-failed', commands.writeBack()),

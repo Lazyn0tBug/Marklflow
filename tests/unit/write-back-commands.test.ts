@@ -87,6 +87,8 @@ function setup(options: {bound?: boolean; supportsDiskWriteBack?: boolean} = {})
     runFlow: createFlowEntry(runner, {alert: async () => true}),
     results,
     openIntoWorkbench: (d) => opened.push(d.id),
+    // **草稿模式收尾** ✓：这些用例不在草稿模式里 ✓ ⇒⇒ 空实现即可 ✓。
+    exitDraftSandbox: async () => {},
   });
   return {
     commands,

@@ -5,6 +5,7 @@
  */
 
 import {
+  AUTO_SYNC_TEXTS,
   DRAFT_STATUS_TEXTS,
   SYNC_STATUS_TEXTS,
   SYNC_FAILURE_HINT,
@@ -169,6 +170,18 @@ export function resourcesStatusItem(input: {
     title: formatResourceDetail(resources),
     segments,
     ...(actions.length ? {actions} : {}),
+  };
+}
+
+/** **草稿模式常驻项** ✓（`runtime-and-ui.md` §6.3 ✓）：沙盒里的人必须一直看得见 ✓。 */
+export function draftModeStatusItem(active: boolean): StatusItem | null {
+  if (!active) return null;
+  return {
+    id: 'workspace.draft-mode',
+    zone: 'left',
+    order: 49,
+    priority: 'essential',
+    segments: [{text: AUTO_SYNC_TEXTS.draftMode, tone: 'warning', icon: 'clock'}],
   };
 }
 

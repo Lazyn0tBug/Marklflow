@@ -192,7 +192,7 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
 });
 
 describe('Sidebar 操作行均衡排布', () => {
-  it('桌面端将新建、打开、导入三等分排在同一操作行，不在文档列表上方多出孤立导入行', () => {
+  it('桌面端与 Web 同构：新建 + 打开两等分（统一的打开语义，导入入口已并门，2026-12-24）', () => {
     const doc = createNewDocument('大纲测试');
     const container = mountElement(
       React.createElement(Sidebar, {
@@ -210,16 +210,18 @@ describe('Sidebar 操作行均衡排布', () => {
     );
 
     const actionBar = container.querySelector('aside > div');
-    expect(actionBar?.className).toContain('grid-cols-3');
+    expect(actionBar?.className).toContain('grid-cols-2');
     const actionButtons = Array.from(actionBar?.querySelectorAll('button') ?? []);
-    expect(actionButtons.map((b) => b.textContent?.trim())).toEqual(['新建', '打开', '导入']);
+    expect(actionButtons.map((b) => b.textContent?.trim())).toEqual(['新建', '打开']);
     expect(actionButtons[0]?.getAttribute('aria-label')).toBe('新建文档');
 
-    // 文档列表区不再额外包含第二个「导入」按钮
+    // **导入入口已并门** ✓：html 载荷走打开的绑定管线 ✓（拖放本就走它 ✓ ⇒⇒ 同一文件一个行为 ✓）。
     const allImportButtons = Array.from(container.querySelectorAll('button')).filter(
       (b) => b.textContent?.trim() === '导入',
     );
-    expect(allImportButtons).toHaveLength(1);
+    expect(allImportButtons).toHaveLength(0);
+    // 桌面端不再渲染浏览器 file input（那是 Web 打开文件的入口 ✓）。
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(0);
   });
 
   it('Web 端在顶部操作行等分排列新建文档与打开文件', () => {

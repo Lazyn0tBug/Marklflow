@@ -159,6 +159,11 @@ export const appRefNames: readonly string[] = [
   'contexts',
   'drafts',
   'flowRunner',
+  // **自动同步** ✓（`runtime-and-ui.md` §6 ✓）：排程器与两处去重、聚焦巡检的把手 ✓
+  'autoSync',
+  'autoSyncFailures',
+  'autoSyncReported',
+  'focusAuditRef',
   // 统一宿主平台协作对象（封装磁盘端口、原生文件/拖放、Web 目录授权与日志目录入口，S4）
   'host',
   'importServices',

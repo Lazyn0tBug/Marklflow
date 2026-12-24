@@ -17,6 +17,7 @@ export {
 } from './statusBoard';
 export {
   documentStatusItems,
+  draftModeStatusItem,
   draftStatusItem,
   diagnosticsStatusItem,
   environmentStatusItems,

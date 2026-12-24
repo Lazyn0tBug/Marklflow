@@ -22,7 +22,7 @@ it('names the commands apart from the DOM methods they replace', () => {
       'setSelectionRange',
       'setRangeText',
     ]);
-  expect(methods).toEqual(['selection', 'restoreSelection', 'caretAt']);
+  expect(methods).toEqual(['selection', 'restoreSelection', 'caretAt', 'isComposing']);
   expect(methods.filter((name) => banned.has(name))).toEqual([]);
 });
 
