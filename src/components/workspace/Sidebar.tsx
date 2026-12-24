@@ -382,6 +382,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div
                   key={doc.id}
                   onClick={() => onSelectDoc(doc.id)}
+                  /** **双击文档名 ⇒⇒ 切到大纲页** ✓（2026-12-24 ✓）：单击开文档 ✓，
+                   * 双击顺手看它的骨架 ✓——两页并列，同在侧栏内部完成 ✓，不出组件 ✓。 */
+                  onDoubleClick={() => setActiveTab('outline')}
+                  title="单击打开文档；双击查看大纲"
                   className={`group relative flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors ${
                     isActive
                       ? 'bg-primary-surface-deep/60 text-primary-ink-current border border-primary-deep/60'

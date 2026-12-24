@@ -123,7 +123,8 @@ import {
 } from './application/workspace/documentFileContext';
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
-import {isSaveShortcut} from './application/workspace/saveShortcut';
+import {isQuitShortcut, isSaveShortcut} from './application/workspace/saveShortcut';
+import {windowChromeActions} from '@/src/platform/windowChrome';
 import {
   importResultsAutoHide,
   type ImportItemResult,
@@ -578,7 +579,15 @@ export default function App() {
       },
       async (id) => {
         if (!sessions.documentIds.includes(id)) return;
-        const outcome = await commands.autoSyncDocument(sessions.read(id).document);
+        // **静默是禁止的** ✓：那一发有任何意外掷出 ⇒⇒ 也按失败走 ✓（连败只报头一次 ✓）——
+        // 不然用户看到的就是"不同步、也没提示" ✓。
+        let outcome: 'ok' | 'failed';
+        try {
+          outcome = await commands.autoSyncDocument(sessions.read(id).document);
+        } catch (error) {
+          outcome = 'failed';
+          void reportFailure({category: 'save-failed', detail: String(error), cause: error});
+        }
         if (outcome === 'failed') {
           if (!autoSyncFailures.current.has(id)) {
             autoSyncFailures.current.add(id);
@@ -1082,6 +1091,25 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [commands, exportModalOpen]);
+
+  /**
+   * **`Ctrl/Cmd+Q`** ✓（2026-12-24 ✓）：桌面端退出 ✓ ⇒⇒ **与窗口 X 同一扇门** ✓
+   * （`windowChromeActions().close()` ✓ ⇒⇒ 脏检查与守卫不因快捷键变松 ✓）。
+   * **Web 不拦** ✓：退出的语义不属于页面 ✓；平台判定调用时读 ✓（`INV-WB-20` ✓）。
+   */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isQuitShortcut(event)) return;
+      event.preventDefault();
+      if (!workbench.getState().startup.desktop) return;
+      reportAsync(
+        'app-internal-failed',
+        windowChromeActions().then((actions) => actions.close()),
+      );
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   /**
    * 打开（本机）的对话框：选文件是平台的事，留在 App，选完交给命令层（工作台模型 §15.5），与原生拖放汇到同一个入口 `commands.openNative`，命令层不知道文件是选来的还是拖进来的。

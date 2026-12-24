@@ -8,3 +8,12 @@ export function isSaveShortcut(event: {key: string; metaKey: boolean; ctrlKey: b
   if (!event.metaKey && !event.ctrlKey) return false;
   return event.key === 's' || event.key === 'S';
 }
+
+/**
+ * **`Ctrl/Cmd+Q`** ✓（2026-12-24 ✓）：桌面端退出 ✓ ⇒⇒ **与窗口 X 同一扇门** ✓
+ * ⇒⇒ 脏检查与守卫不因快捷键变松 ✓。Web 端不拦（退出的语义不属于页面 ✓）。
+ */
+export function isQuitShortcut(event: {key: string; metaKey: boolean; ctrlKey: boolean}): boolean {
+  if (!event.metaKey && !event.ctrlKey) return false;
+  return event.key === 'q' || event.key === 'Q';
+}

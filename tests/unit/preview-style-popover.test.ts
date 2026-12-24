@@ -224,6 +224,37 @@ describe('Sidebar 操作行均衡排布', () => {
     expect(container.querySelectorAll('input[type=file]')).toHaveLength(0);
   });
 
+  it('双击文档名切换到大纲页（2026-12-24）', () => {
+    const doc = createNewDocument('双击大纲测试');
+    const container = mountElement(
+      React.createElement(Sidebar, {
+        documents: [doc],
+        currentDocId: doc.id,
+        onSelectDoc: vi.fn(),
+        onCreateDoc: vi.fn(),
+        onDeleteDoc: vi.fn(),
+        onImportFiles: vi.fn(),
+        importBusy: false,
+        onScrollToHeading: vi.fn(),
+        currentMarkdown: doc.markdown,
+      }),
+    );
+
+    const outlineTab = Array.from(container.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.trim().startsWith('大纲'),
+    );
+    expect(outlineTab?.className).not.toContain('bg-surface-elevated');
+
+    const row = container.querySelector<HTMLElement>(
+      'aside div[title="单击打开文档；双击查看大纲"]',
+    );
+    expect(row).not.toBeNull();
+    act(() => {
+      row!.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+    });
+    expect(outlineTab?.className).toContain('bg-surface-elevated');
+  });
+
   it('Web 端在顶部操作行等分排列新建文档与打开文件', () => {
     const doc = createNewDocument('Web 侧栏测试');
     const container = mountElement(
