@@ -1,6 +1,6 @@
 /**
  * MarkFlow (墨流) 左栏工作区与大纲组件
- * 对应设计方案第 4.5.2 节：多文档列表、批量导入、可编辑 HTML 还原与实时大纲树
+ * 对应设计方案第 4.5.2 节：多文档列表、统一"打开"入口（html 载荷同门）与实时大纲树
  */
 
 import React, {useState, useRef, useMemo, useReducer} from 'react';
@@ -36,6 +36,7 @@ interface SidebarProps {
   onSelectDoc: (id: string) => void;
   onCreateDoc: () => void;
   onDeleteDoc: (id: string) => void;
+  /** **Web 文件选择器的入口** ✓（浏览器 input ⇒⇒ 无绑定副本 ✓）；桌面走 `onOpenNative` ✓ 不用它 ✓。 */
   onImportFiles: (files: File[]) => void;
   /** 桌面端的"打开"入口 ✓（§8.1 ✓）⇒⇒ Web 端没有这个入口 ✓ ⇒⇒ 不给就不渲染 ✓。 */
   onOpenNative?: () => void;
@@ -274,14 +275,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/*
        * 操作行：**在页签上方** ✓ ⇒⇒ 切换文档 / 大纲时位置稳定 ✓（设计 §3 ✓）。
        *
-       * 桌面端将「新建 / 打开 / 导入」三等分排入同一行，Web 端为「新建文档 / 打开文件」两等分，
-       * 避免新建按钮过宽或导入被挤到单独一行 ✓。
+       * **两等分：新建 + 打开** ✓ ⇐⇒ 桌面与 Web 同一个"打开"语义 ✓。原桌面第三个按钮"导入"
+       * （无绑定的 .html 载荷还原）已删（2026-12-24 ✓）：唯一独占语义是"不绑定" ✓ ⇒⇒
+       * 而绑定无害（写回按 sourceFormat 写回 html ✓、外改检测与另存为照常 ✓）⇒⇒
+       * 拖放本就走绑定的 openNative ✓ ⇒⇒ 同一个文件点按钮与拖进来必须一个样 ✓。
        */}
-      <div
-        className={`grid gap-1.5 px-2 py-1 min-h-[2.375rem] items-center border-b border-edge bg-surface-subtle/60 ${
-          onOpenNative ? 'grid-cols-3' : 'grid-cols-2'
-        }`}
-      >
+      <div className="grid grid-cols-2 gap-1.5 px-2 py-1 min-h-[2.375rem] items-center border-b border-edge bg-surface-subtle/60">
         <button
           type="button"
           disabled={importBusy}
@@ -295,30 +294,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
         {/* 平台没有这个能力时不凭布局新增入口 ✓ ⇒⇒ Web 换成浏览器选择器 ✓（设计 §3 ✓）。 */}
         {onOpenNative ? (
-          <>
-            <button
-              type="button"
-              disabled={importBusy}
-              aria-busy={importBusy}
-              onClick={onOpenNative}
-              className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
-              title="打开本地文件（系统选择器）"
-            >
-              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-              <span>打开</span>
-            </button>
-            <button
-              type="button"
-              disabled={importBusy}
-              aria-busy={importBusy}
-              onClick={() => fileInputRef.current?.click()}
-              className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
-              title="导入含自包含载荷的可编辑 .html"
-            >
-              <Upload className="w-3.5 h-3.5 shrink-0" />
-              <span>{importBusy ? '处理中' : '导入'}</span>
-            </button>
-          </>
+          <button
+            type="button"
+            disabled={importBusy}
+            aria-busy={importBusy}
+            onClick={onOpenNative}
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
+            title="打开本地文件（系统选择器）"
+          >
+            <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+            <span>打开</span>
+          </button>
         ) : (
           <button
             type="button"
@@ -332,15 +318,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>{importBusy ? '处理中…' : '打开文件'}</span>
           </button>
         )}
-        <input
-          ref={fileInputRef}
-          type="file"
-          disabled={importBusy}
-          multiple
-          accept={onOpenNative ? '.html,.htm' : '.md,.markdown,.txt,.html,.htm'}
-          onChange={handleFileChange}
-          className="hidden"
-        />
+        {!onOpenNative ? (
+          <input
+            ref={fileInputRef}
+            type="file"
+            disabled={importBusy}
+            multiple
+            accept=".md,.markdown,.txt,.html,.htm"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+        ) : null}
       </div>
 
       {/* Sidebar Tabs & Collapse Trigger */}
