@@ -365,7 +365,10 @@ mod tests {
 
         // Window slightly inset (-8px top) from Windows borderless/maximized restoration is allowed.
         let borderless_top = WindowBounds::new(0, -8, 1920, 1040, true);
-        assert_eq!(validate_bounds(&borderless_top, &[primary]), Some(borderless_top));
+        assert_eq!(
+            validate_bounds(&borderless_top, &[primary]),
+            Some(borderless_top)
+        );
     }
 
     #[test]
@@ -401,17 +404,26 @@ mod tests {
     fn store_preserves_normal_bounds_when_maximized_and_ignores_minimized() {
         let mut inner = WindowStateInner::default();
         inner.update_snapshot(Some((120, 90)), Some((1280, 840)), false, false);
-        assert_eq!(inner.current, Some(WindowBounds::new(120, 90, 1280, 840, false)));
+        assert_eq!(
+            inner.current,
+            Some(WindowBounds::new(120, 90, 1280, 840, false))
+        );
         assert!(inner.dirty);
 
         // Maximizing preserves the normal-state geometry while flipping maximized=true.
         inner.update_snapshot(Some((-8, -8)), Some((1920, 1040)), true, false);
-        assert_eq!(inner.current, Some(WindowBounds::new(120, 90, 1280, 840, true)));
+        assert_eq!(
+            inner.current,
+            Some(WindowBounds::new(120, 90, 1280, 840, true))
+        );
 
         // Minimizing (Windows -32000 sentinel) must not overwrite anything.
         inner.dirty = false;
         inner.update_snapshot(Some((-32000, -32000)), Some((0, 0)), false, true);
-        assert_eq!(inner.current, Some(WindowBounds::new(120, 90, 1280, 840, true)));
+        assert_eq!(
+            inner.current,
+            Some(WindowBounds::new(120, 90, 1280, 840, true))
+        );
         assert!(!inner.dirty);
     }
 }

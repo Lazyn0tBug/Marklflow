@@ -1306,7 +1306,9 @@ mod tests {
 
         // 模拟应用重启：全新的 FileAccess 仅凭原生账本恢复。
         let second = FileAccess::with_binding_store(ledger.clone());
-        let restored = second.restore_bindings(&["doc-1".to_owned()], true).unwrap();
+        let restored = second
+            .restore_bindings(&["doc-1".to_owned()], true)
+            .unwrap();
         assert_eq!(restored.len(), 1);
         let item = &restored[0];
         assert_eq!(item.document_id, "doc-1");
@@ -1370,17 +1372,26 @@ mod tests {
 
         // 按需恢复单个文档（prune_missing = false）不清除其它文档的持久化关联。
         let second = FileAccess::with_binding_store(ledger.clone());
-        let only_a = second.restore_bindings(&["doc-a".to_owned()], false).unwrap();
+        let only_a = second
+            .restore_bindings(&["doc-a".to_owned()], false)
+            .unwrap();
         assert_eq!(only_a.len(), 1);
         assert!(!only_a[0].target_present);
-        assert_eq!(second.detect(&only_a[0].key).unwrap(), TargetStatus::Missing);
+        assert_eq!(
+            second.detect(&only_a[0].key).unwrap(),
+            TargetStatus::Missing
+        );
 
         // 重复恢复同一文档复用现存授权，不泄漏重复 key。
-        let again_a = second.restore_bindings(&["doc-a".to_owned()], false).unwrap();
+        let again_a = second
+            .restore_bindings(&["doc-a".to_owned()], false)
+            .unwrap();
         assert_eq!(again_a[0].key, only_a[0].key);
 
         // 另一个文档仍在账本里，可恢复。
-        let only_b = second.restore_bindings(&["doc-b".to_owned()], false).unwrap();
+        let only_b = second
+            .restore_bindings(&["doc-b".to_owned()], false)
+            .unwrap();
         assert_eq!(only_b.len(), 1);
         assert!(only_b[0].target_present);
 
