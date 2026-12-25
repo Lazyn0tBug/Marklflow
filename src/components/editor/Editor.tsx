@@ -1,36 +1,51 @@
 /**
- * MarkFlow (墨流) 核心编辑器组件
- * 对应设计方案第 4 章：行号、编辑工具栏、格式快捷指令、分页断点插入与中文 IME 保护
- * 支持与 HTML 渲染视窗双向精准同步滚动与联动锁保护
+ * MarkFlow (墨流) 核心编辑器组件（CodeMirror 6 内核）
+ *
+ * - 完整 Markdown（CommonMark + GFM）+ 围栏代码块 + MarkFlow 扩展（公式、YAML Frontmatter、分页指令）语法高亮；
+ * - 撤销/重做仍归 `DocumentSessions` 独占（禁用 CM6 内置 `history()`，快捷键桥接 `onUndo` / `onRedo`）；
+ * - 中文 IME 合成期隔离（合成中暂不提交修订，切会话或卸载时主动释放合成态）；
+ * - 几何读数与滚动落位经 `cm6Measure.ts` 直接读取 `EditorView` 行块，零替身 DOM，保持 `EditorHandle` 契约 100% 不变。
  */
 
-import React, {useRef, useLayoutEffect, useImperativeHandle, useState} from 'react';
-import {editorAlignedLineAt, type EditorGeometry} from '../workspace/sourceScroll';
-import type {EditorReadings} from '../../application/layout/readings';
+import React, {useEffect, useImperativeHandle, useLayoutEffect, useRef} from 'react';
+import {defaultKeymap} from '@codemirror/commands';
+import {bracketMatching} from '@codemirror/language';
+import {Compartment, EditorState} from '@codemirror/state';
 import {
-  alignLayer,
-  measureSourceLayer,
-  sameMeasurement,
-  SOURCE_PROBE,
-  SOURCE_ROWS,
-  type MeasuredSource,
-} from './sourceMeasure';
-import {measureAt, placementTop, insertAtSelection} from '@marklflow/engine/model';
+  drawSelection,
+  dropCursor,
+  EditorView,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  keymap,
+  lineNumbers,
+  placeholder,
+} from '@codemirror/view';
+import {insertAtSelection} from '@marklflow/engine/model';
 import {generateMarkdownTable} from '@marklflow/engine/parse';
-
-import {editorShortcut} from '../../application/workspace/editorShortcuts';
+import type {EditorReadings} from '../../application/layout/readings';
 import type {EditorCommands} from '../../application/workspace/editorCommands';
+import {editorShortcut} from '../../application/workspace/editorShortcuts';
+import {markflowMarkdownExtension} from './cm6Markdown';
+import {measureEditorView, placeEditorView} from './cm6Measure';
+import {markflowThemeExtension} from './cm6Theme';
 
 /**
  * **编辑器对外的把手** ✓ ⇒⇒ 应用要挪编辑器时用它 ✓ ⇒⇒⇒④
  *
- * **滚动位置归编辑器所有** ✓ ⇒⇒ 它自己写 ✓ ⇒⇒⇒④
- * ⇒⇒ 应用不再直接写 DOM 的滚动位置 ✓ ⇒⇒⇒④
- *
- * **形状出自两个端口** ⇒⇒ 编辑器读数（`application/layout/readings.ts`）＋ 编辑命令（`application/workspace/editorCommands.ts`）⇒⇒
- * 这里是它们的实现 ⇒⇒ 应用不拿 textarea ⇒⇒⇒④
+ * 形状出自两个端口：编辑器读数（`application/layout/readings.ts`）＋ 编辑命令（`application/workspace/editorCommands.ts`）。
  */
 export type EditorHandle = EditorReadings & EditorCommands;
+
+/** 供端到端编辑器测试对象（`tests/e2e/editor.ts`）经 DOM 桥接读写的最小契约。 */
+export const MARKFLOW_EDITOR_BRIDGE_SYMBOL = Symbol.for('markflow.editorBridge');
+
+export interface MarkflowEditorBridge {
+  read(): string;
+  write(text: string): void;
+  select(from: number, to: number): void;
+  selection(): [number, number];
+}
 
 interface EditorProps {
   sessionId?: string;
@@ -42,32 +57,39 @@ interface EditorProps {
   canUndo?: boolean;
   canRedo?: boolean;
   handleRef?: React.RefObject<EditorHandle | null>;
-  /**
-   * **视口动了** ✓ ⇒⇒ 只说"我变了"，不带位置 ⇒⇒⇒④
-   *
-   * **为什么不再报来源** ✓ ⇒⇒ 位置同步只认输入视图上的视口变化 ⇒⇒⇒④（`INV-SYNC-7` ✓）
-   * ⇒⇒ 来源由门限判断 ⇒⇒ 面板不必再记账 ⇒⇒⇒④
-   */
+  /** 视口动了：只报"我变了"，不带位置（`INV-SYNC-7`、`INV-SYNC-15`）。 */
   onScroll?: () => void;
-  /**
-   * **事实里的位置** ✓ ⇒⇒ 几何变了按它重新放置自己 ✓ ⇒⇒⇒④（`INV-SYNC-13` ✓）
-   *
-   * **要的是当下的那份** ✓ ⇒⇒ 事实随时在变 ⇒⇒⇒④
-   */
+  /** 事实里的位置：几何变了或切换会话时按它重新放置自己（`INV-SYNC-13`）。 */
   fact?: () => {line: number; pixel: number} | undefined;
-  /**
-   * **自己的几何变了** ✓ ⇒⇒ 事实要重新量一次章节 ⇒⇒⇒④（`INV-SYNC-9` ✓）
-   */
+  /** 自己的几何变了：事实要重新量一次章节（`INV-SYNC-9`）。 */
   onGeometryChange?: () => void;
-  /**
-   * **合成开始/结束** ✓ ⇒⇒ 应用据此判断输入与滚动是否撞上 ✓ ⇒⇒⇒④
-   *
-   * **为什么由编辑器说** ✓ ⇒⇒ 只有它知道合成期 ✓ ⇒⇒⇒④
-   */
+  /** 合成开始/结束：应用据此判断输入与滚动是否撞上。 */
   onComposition?: (active: boolean) => void;
   maxWidth?: number | 'full';
-  /** 编辑区排版指纹（字体、字号或行高变化时立即触发替身重测与行号同步）。 */
+  /** 编辑区排版指纹（字体、字号或行高变化时立即触发 CM6 重测）。 */
   typographyKey?: string;
+}
+
+function normalizeLineEndings(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
+}
+
+function wrapExtensions(softWrap: boolean) {
+  return [
+    softWrap ? EditorView.lineWrapping : [],
+    EditorView.contentAttributes.of({
+      'data-wrap': softWrap ? 'soft' : 'off',
+    }),
+  ];
+}
+
+function syncSemanticDomAttributes(view: EditorView): void {
+  view.dom.classList.add('bg-editor-bg', 'text-editor-ink');
+  const gutters = view.dom.querySelector<HTMLElement>('.cm-gutters');
+  if (gutters) {
+    gutters.setAttribute('data-line-numbers', '');
+    gutters.classList.add('bg-editor-gutter', 'text-editor-muted');
+  }
 }
 
 export const Editor: React.FC<EditorProps> = ({
@@ -85,419 +107,409 @@ export const Editor: React.FC<EditorProps> = ({
   maxWidth = 1024,
   typographyKey,
 }) => {
-  const activeTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const lineNumbersRef = useRef<HTMLDivElement>(null);
-  /**
-   * **替身** ⇒⇒ 与 textarea 共用样式类、由浏览器排版的那一层 ⇒⇒ 几何从它量 ⇒⇒⇒④（`sourceMeasure.ts`）
-   */
-  const layerRef = useRef<HTMLDivElement>(null);
-  /** **上一次量到的** ⇒⇒ 数不变就沿用同一个对象 ⇒⇒ */
-  const measured = useRef<MeasuredSource | undefined>(undefined);
-  /** **观察器叫醒过** ⇒⇒ 下一次取几何时重量 ⇒⇒ 没叫醒就沿用 ⇒⇒ */
-  const stale = useRef(true);
-
-  const composing = useRef(false);
-  const onCompositionRef = useRef(onComposition);
-  onCompositionRef.current = onComposition;
-  const [composition, setComposition] = useState<string | null>(null);
-  const refreshLayout = useRef<() => void>(() => {});
-  useLayoutEffect(() => {
-    setComposition(null);
-    return () => {
-      if (composing.current) {
-        composing.current = false;
-        onCompositionRef.current?.(false);
-      }
-    };
-  }, [sessionId, activeTextareaRef]);
-  /**
-   * **当下的几何** ⇒⇒ 每次都先对齐真身 ⇒⇒ 盒子变了就重量 ⇒⇒ 合成期间沿用（合成中的文本不是提交的文本）⇒⇒⇒④
-   *
-   * **为什么每次都对齐** ⇒⇒ 观察器是"叫醒" ⇒⇒ 它下一帧才响 ⇒⇒⇒④
-   * ⇒⇒ 而这一帧里应用可能已经在用**旧几何**量位置 ⇒⇒ 量出来的行与像素是错的 ⇒⇒⇒④
-   * ⇒⇒ 实测：视口变窄 ⇒⇒ 浏览器把视口锚到读者那一行（23000）⇒⇒ 那一刻替身还是旧宽度 ⇒⇒⇒④
-   * ⇒⇒ 量出"末行 + 夹到行内"⇒⇒ 事实被改写 ⇒⇒ 编辑器按错的事实放回 ⇒⇒ 读者位置丢失 ⇒⇒⇒④
-   * ⇒⇒ 对齐本身就是"真身盒子变了"的证据 ⇒⇒ 每问一次几何就对一次 ⇒⇒⇒④
-   *
-   * **量不到返回 undefined** ⇒⇒ 不拿行高去估 ⇒⇒ 仍记着"要重量" ⇒⇒ 下一次再试 ⇒⇒⇒④
-   */
-  const currentLayout = (): MeasuredSource | undefined => {
-    const textarea = activeTextareaRef.current,
-      layer = layerRef.current;
-    if (composing.current && measured.current) return measured.current;
-    if (!textarea || !layer) return undefined;
-    /** **真身的盒子变了 ⇒⇒ 几何可能变了 ⇒⇒ 这次要重量** ⇒⇒⇒④ */
-    if (alignLayer(layer, textarea)) stale.current = true;
-    if (!stale.current && measured.current) return measured.current;
-    const next = measureSourceLayer(layer);
-    if (!next) return undefined;
-    stale.current = false;
-    if (!sameMeasurement(measured.current, next)) measured.current = next;
-    return measured.current;
-  };
-  const currentGeometry = (): EditorGeometry | undefined => currentLayout()?.geometry;
-  const lastLayout = useRef<
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const wrapCompartmentRef = useRef<Compartment | null>(null);
+  const composingRef = useRef(false);
+  const applyingExternalRef = useRef(false);
+  const lastGeometryRef = useRef<
     | {
-        value: string;
-        geometry: EditorGeometry;
         sessionId: string | undefined;
-        /** **视口高度** ✓ ⇒⇒ 高度变了中心就变了 ⇒⇒⇒④（`INV-SYNC-9` ✓） */
-        height: number;
+        value: string;
+        contentHeight: number;
+        clientWidth: number;
+        clientHeight: number;
       }
     | undefined
   >(undefined);
+
+  // 最新回调引用，避免因闭包陈旧而重建 EditorView 实例
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const onUndoRef = useRef(onUndo);
+  onUndoRef.current = onUndo;
+  const onRedoRef = useRef(onRedo);
+  onRedoRef.current = onRedo;
+  const onScrollRef = useRef(onScroll);
+  onScrollRef.current = onScroll;
+  const onCompositionRef = useRef(onComposition);
+  onCompositionRef.current = onComposition;
+  const factRef = useRef(fact);
+  factRef.current = fact;
+  const onGeometryChangeRef = useRef(onGeometryChange);
+  onGeometryChangeRef.current = onGeometryChange;
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  // 在切换会话或卸载时确保释放残留的 IME 合成态
   useLayoutEffect(() => {
-    const textarea = activeTextareaRef.current,
-      gutter = lineNumbersRef.current;
-    if (!textarea || !gutter) return;
-    let frame: number | undefined;
-    const update = () => {
-      frame = undefined;
-      if (composing.current) return;
-      const layout = currentLayout();
-      gutter.style.height = textarea.clientHeight + 'px';
-      if (!layout) return;
-      const previous = lastLayout.current,
-        geometry = layout.geometry;
-      // **行号列的留白也是量出来的** ⇒⇒ 首行行首、末行之后到内容底 ⇒⇒ 不读 textarea 的 CSS ⇒⇒⇒④
-      gutter.style.paddingTop = geometry.paddingTop + 'px';
-      gutter.style.paddingBottom = layout.paddingBottom + 'px';
-      /**
-       * **视口高度变了 ⇒⇒ 中心就变了 ⇒⇒ 章节要重算** ✓ ⇒⇒⇒④（`INV-SYNC-9` ✓）
-       *
-       * **高度不在几何里** ⇒⇒ 排布没变 ⇒⇒ 只是中心挪了 ⇒⇒⇒④
-       */
-      const heightChanged =
-        previous !== undefined &&
-        previous.sessionId === sessionId &&
-        previous.height !== textarea.clientHeight;
-      if (previous?.sessionId === sessionId && previous?.geometry === geometry && !heightChanged)
-        return;
-      /**
-       * **内容没变 ⇒⇒ 按事实放回** ✓ ⇒⇒ 几何变了 ⇒⇒ 逻辑行不变 ⇒⇒⇒④（`INV-SYNC-13` ✓）
-       *
-       * **刚挂上来也要放** ✓ ⇒⇒ 面板重新显示 ⇒⇒ 按当前状态对齐 ⇒⇒⇒④（设计 §4.3.9 ✓）
-       * ⇒⇒ 没有上一份排布 ⇒⇒ 没有可还原的位置 ⇒⇒ 由事实给 ⇒⇒⇒④
-       *
-       * **内容变了不放** ✓ ⇒⇒ 光标在哪就是哪 ⇒⇒⇒④
-       * ⇒⇒ **⇒⇒ 除非换了一份文档 ⇒⇒** 那不是读者改的 ⇒⇒⇒④
-       * ⇒⇒ 读者刚离开这份文档时它在哪儿 ⇒⇒ 事实记着 ⇒⇒⇒④（`INV-SYNC-1` ✓）
-       * ⇒⇒ **⇒⇒ 放回要当拍 ⇒⇒** 不等帧末的结算 ⇒⇒ 换文档那一刻摆在旧位置 ⇒⇒⇒④
-       * ⇒⇒ **⇒⇒ 预览自己放自己（`createPreviewRestoration`）⇒⇒ 两栏一个规矩 ⇒⇒⇒④**
-       */
-      const switched = previous !== undefined && previous.sessionId !== sessionId;
-      if (previous === undefined || previous.value === value || switched) {
-        /*
-         * **按事实还原** ✓ ⇒⇒ 还原的是逻辑位置 ✓ ⇒⇒ 换算成新几何下的像素 ✓ ⇒⇒⇒④
-         *
-         * **事实是上层给的** ✓ ⇒⇒ 编辑器只管自己的滚动位置 ✓ ⇒⇒⇒④（`INV-SYNC-13` ✓）
-         */
-        const position = fact?.();
-        if (position) {
-          const restored = placementTop(position.line, position.pixel, geometry);
-          textarea.scrollTop = restored;
-          // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒⇒④
-          gutter.scrollTop = textarea.scrollTop;
-        }
-      }
-      /**
-       * **几何变了 ⇒⇒ 事实要重新量一次** ✓ ⇒⇒ 视口高度变了中心就变 ⇒⇒ 章节会跟着变 ⇒⇒⇒④
-       *
-       * **报的是"我变了"，不是位置** ✓ ⇒⇒ 位置由事实自己量 ⇒⇒⇒④（`INV-SYNC-15` ✓）
-       */
-      onGeometryChange?.();
-      lastLayout.current = {
-        value,
-        geometry,
-        sessionId,
-        height: textarea.clientHeight,
-      };
-      Array.from(gutter.children).forEach((row, index) => {
-        if (row instanceof HTMLElement) {
-          row.style.height =
-            (geometry.lineTops[index + 1] ?? 0) - (geometry.lineTops[index] ?? 0) + 'px';
-          row.style.lineHeight = geometry.lineHeight + 'px';
-        }
-      });
-      gutter.scrollTop = textarea.scrollTop;
-    };
-    const schedule = () => {
-      if (frame === undefined) frame = requestAnimationFrame(update);
-    };
-    /**
-     * **叫醒** ⇒⇒ 只说"可能变了" ⇒⇒ 变没变由下一次测量回答（`sameMeasurement`）⇒⇒⇒④
-     *
-     * **谁会叫醒** ⇒⇒ textarea 的尺寸、替身行区的尺寸（任何一行折行变了，它的高度就变）、
-     * textarea 的属性、字体加载、以及这个效果本身重跑（内容、换行、宽度、会话变了）⇒⇒⇒④
-     */
-    const wake = () => {
-      stale.current = true;
-      schedule();
-    };
-    refreshLayout.current = schedule;
-    stale.current = true;
-    update();
-    const observer = new ResizeObserver(wake);
-    observer.observe(textarea);
-    const rows = layerRef.current?.querySelector('[' + SOURCE_ROWS + ']');
-    if (rows) observer.observe(rows);
-    const attributes = new MutationObserver(wake);
-    attributes.observe(textarea, {attributes: true, attributeFilter: ['style', 'class']});
-    const fontsChanged = wake;
-    document.fonts?.addEventListener('loadingdone', fontsChanged);
     return () => {
-      refreshLayout.current = () => {};
-      observer.disconnect();
-      attributes.disconnect();
-      document.fonts?.removeEventListener('loadingdone', fontsChanged);
-      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (composingRef.current) {
+        composingRef.current = false;
+        onCompositionRef.current?.(false);
+      }
     };
-  }, [value, maxWidth, activeTextareaRef, sessionId, softWrap, typographyKey]);
+  }, [sessionId]);
 
-  // **不留行尾那个 `\r`** ✓ ⇒⇒ 文本框给的是 LF ✓ ⇒⇒ 镜像层量的与用户看到的不是同一份 ✓
-  // ⇒⇒ **CRLF 文档的折行位置会偏** ✓ ⇒⇒ ⇒④
-  const lines = value.replace(/\r\n/g, '\n').split('\n');
-  const lineCount = lines.length;
-  /** **替身显示的就是 textarea 显示的** ⇒⇒ 合成期间是合成中的文本（几何在合成期沿用，不重量）⇒⇒ */
-  const shownLines = (composition ?? value).replace(/\r\n/g, '\n').split('\n');
+  // 挂载 CodeMirror 6 实例
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
 
-  /** **量一次排布** ✓ ⇒⇒ 输入之后按最新的一行量 ⇒⇒⇒④ */
-  const measureLayout = () => {
-    refreshLayout.current();
-  };
+    const wrapCompartment = new Compartment();
+    wrapCompartmentRef.current = wrapCompartment;
+
+    const insertAtViewCursor = (
+      view: EditorView,
+      before: string,
+      after: string = '',
+      defaultText: string = '',
+    ) => {
+      const currentText = view.state.doc.toString();
+      const selection = view.state.selection.main;
+      const insertion = insertAtSelection(
+        currentText,
+        selection.from,
+        selection.to,
+        before,
+        after,
+        defaultText,
+      );
+      view.dispatch({
+        changes: {from: 0, to: view.state.doc.length, insert: insertion.text},
+        selection: {anchor: insertion.cursor},
+      });
+      view.focus();
+    };
+
+    const state = EditorState.create({
+      doc: normalizeLineEndings(valueRef.current),
+      extensions: [
+        lineNumbers(),
+        highlightActiveLineGutter(),
+        highlightActiveLine(),
+        bracketMatching(),
+        drawSelection(),
+        dropCursor(),
+        placeholder('在此键入 Markdown 正文...'),
+        markflowThemeExtension,
+        markflowMarkdownExtension,
+        wrapCompartment.of(wrapExtensions(softWrap)),
+        EditorView.contentAttributes.of({
+          'aria-label': 'Markdown 编辑器',
+          spellcheck: 'false',
+          autocapitalize: 'off',
+          autocomplete: 'off',
+          autocorrect: 'off',
+          class: 'mf-source-text mf-source-inset text-editor-ink selection:bg-editor-selection',
+        }),
+        EditorView.domEventHandlers({
+          compositionstart() {
+            if (!composingRef.current) {
+              composingRef.current = true;
+              onCompositionRef.current?.(true);
+            }
+            return false;
+          },
+          compositionend(_event, view) {
+            if (composingRef.current) {
+              composingRef.current = false;
+              onCompositionRef.current?.(false);
+              onChangeRef.current(view.state.doc.toString());
+              view.requestMeasure();
+            }
+            return false;
+          },
+          keydown(event, view) {
+            if (composingRef.current || event.isComposing) return false;
+            const shortcut = editorShortcut(event);
+            if (shortcut === 'undo') {
+              event.preventDefault();
+              onUndoRef.current?.();
+              return true;
+            }
+            if (shortcut === 'redo') {
+              event.preventDefault();
+              onRedoRef.current?.();
+              return true;
+            }
+            if (shortcut === 'bold') {
+              event.preventDefault();
+              insertAtViewCursor(view, '**', '**', '粗体文本');
+              return true;
+            }
+            if (shortcut === 'italic') {
+              event.preventDefault();
+              insertAtViewCursor(view, '*', '*', '斜体文本');
+              return true;
+            }
+            if (shortcut === 'link') {
+              event.preventDefault();
+              insertAtViewCursor(view, '[', '](https://example.com)', '链接描述');
+              return true;
+            }
+            if (shortcut === 'table') {
+              event.preventDefault();
+              insertAtViewCursor(view, generateMarkdownTable(3, 3));
+              return true;
+            }
+            if ((event.ctrlKey || event.metaKey) && (event.key === 'Home' || event.key === 'End')) {
+              event.preventDefault();
+              const end = event.key === 'End';
+              const position = end ? view.state.doc.length : 0;
+              view.dispatch({selection: {anchor: position}});
+              view.scrollDOM.scrollTo({
+                top: end ? view.scrollDOM.scrollHeight : 0,
+                behavior: 'instant',
+              });
+              return true;
+            }
+            if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+              event.preventDefault();
+              insertAtViewCursor(view, '  ');
+              return true;
+            }
+            return false;
+          },
+        }),
+        keymap.of(defaultKeymap),
+        EditorView.updateListener.of((update) => {
+          syncSemanticDomAttributes(update.view);
+          if (update.docChanged && !applyingExternalRef.current && !composingRef.current) {
+            onChangeRef.current(update.state.doc.toString());
+          }
+          if (update.geometryChanged && !composingRef.current) {
+            const scroller = update.view.scrollDOM;
+            const prev = lastGeometryRef.current;
+            const next = {
+              sessionId: sessionIdRef.current,
+              value: valueRef.current,
+              contentHeight: update.view.contentHeight,
+              clientWidth: scroller.clientWidth,
+              clientHeight: scroller.clientHeight,
+            };
+            if (
+              !prev ||
+              prev.contentHeight !== next.contentHeight ||
+              prev.clientWidth !== next.clientWidth ||
+              prev.clientHeight !== next.clientHeight
+            ) {
+              const switched = prev !== undefined && prev.sessionId !== next.sessionId;
+              if (prev === undefined || prev.value === next.value || switched) {
+                const position = factRef.current?.();
+                if (position) {
+                  placeEditorView(update.view, position.line, position.pixel);
+                }
+              }
+              lastGeometryRef.current = next;
+              onGeometryChangeRef.current?.();
+            }
+          }
+        }),
+      ],
+    });
+
+    const view = new EditorView({state, parent: host});
+    viewRef.current = view;
+    syncSemanticDomAttributes(view);
+
+    // 挂载给 E2E 测试对象（`tests/e2e/editor.ts`）的最小只读/写/选区桥接
+    const bridge: MarkflowEditorBridge = {
+      read: () => view.state.doc.toString(),
+      write: (text: string) => {
+        const normalized = normalizeLineEndings(text);
+        view.dispatch({
+          changes: {from: 0, to: view.state.doc.length, insert: normalized},
+        });
+      },
+      select: (from: number, to: number) => {
+        const len = view.state.doc.length;
+        const anchor = Math.max(0, Math.min(from, len));
+        const head = Math.max(0, Math.min(to, len));
+        view.dispatch({selection: {anchor, head}});
+      },
+      selection: () => {
+        const main = view.state.selection.main;
+        return [main.from, main.to];
+      },
+    };
+    Reflect.set(view.contentDOM, MARKFLOW_EDITOR_BRIDGE_SYMBOL, bridge);
+
+    const handleScroll = () => {
+      if (composingRef.current) return;
+      onScrollRef.current?.();
+    };
+    view.scrollDOM.addEventListener('scroll', handleScroll, {passive: true});
+
+    const restoreAndNotifyGeometry = () => {
+      if (composingRef.current) return;
+      view.requestMeasure();
+      const position = factRef.current?.();
+      if (position) {
+        placeEditorView(view, position.line, position.pixel);
+      }
+      lastGeometryRef.current = {
+        sessionId: sessionIdRef.current,
+        value: valueRef.current,
+        contentHeight: view.contentHeight,
+        clientWidth: view.scrollDOM.clientWidth,
+        clientHeight: view.scrollDOM.clientHeight,
+      };
+      onGeometryChangeRef.current?.();
+    };
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (!composingRef.current) view.requestMeasure();
+          })
+        : null;
+    resizeObserver?.observe(host);
+
+    const onFontsLoaded = () => {
+      if (!composingRef.current) view.requestMeasure();
+    };
+    document.fonts?.addEventListener('loadingdone', onFontsLoaded);
+
+    // 首次挂起按事实落位并上报几何（`INV-SYNC-13` / `INV-SYNC-9`）
+    restoreAndNotifyGeometry();
+
+    return () => {
+      view.scrollDOM.removeEventListener('scroll', handleScroll);
+      resizeObserver?.disconnect();
+      document.fonts?.removeEventListener('loadingdone', onFontsLoaded);
+      Reflect.deleteProperty(view.contentDOM, MARKFLOW_EDITOR_BRIDGE_SYMBOL);
+      view.destroy();
+      viewRef.current = null;
+      wrapCompartmentRef.current = null;
+      lastGeometryRef.current = undefined;
+    };
+    // 仅在挂载/卸载时创建/销毁 CM6 实例；软换行、内容、排版与会话切换均由下方效果增量同步
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 同步外部 value 或 sessionId 变更到 CM6 文档
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!view || composingRef.current) return;
+    const normalized = normalizeLineEndings(value);
+    const current = view.state.doc.toString();
+    const switched =
+      lastGeometryRef.current !== undefined && lastGeometryRef.current.sessionId !== sessionId;
+
+    if (normalized !== current) {
+      const prevSelection = view.state.selection.main;
+      const nextLen = normalized.length;
+      const anchor = switched ? 0 : Math.max(0, Math.min(prevSelection.anchor, nextLen));
+      const head = switched ? 0 : Math.max(0, Math.min(prevSelection.head, nextLen));
+      applyingExternalRef.current = true;
+      try {
+        view.dispatch({
+          changes: {from: 0, to: view.state.doc.length, insert: normalized},
+          selection: {anchor, head},
+        });
+      } finally {
+        applyingExternalRef.current = false;
+      }
+    }
+
+    if (switched) {
+      const position = factRef.current?.();
+      if (position) {
+        placeEditorView(view, position.line, position.pixel);
+      }
+      lastGeometryRef.current = {
+        sessionId,
+        value,
+        contentHeight: view.contentHeight,
+        clientWidth: view.scrollDOM.clientWidth,
+        clientHeight: view.scrollDOM.clientHeight,
+      };
+      onGeometryChangeRef.current?.();
+    }
+  }, [value, sessionId]);
+
+  // 动态切换软换行（无需重建 EditorView）
+  useEffect(() => {
+    const view = viewRef.current;
+    const compartment = wrapCompartmentRef.current;
+    if (!view || !compartment) return;
+    view.dispatch({
+      effects: compartment.reconfigure(wrapExtensions(softWrap)),
+    });
+    view.requestMeasure();
+  }, [softWrap]);
+
+  // 排版或容器最大宽度变化时通知 CM6 重新测量行高与折行
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!view || composingRef.current) return;
+    view.requestMeasure();
+    const position = factRef.current?.();
+    if (position) {
+      placeEditorView(view, position.line, position.pixel);
+    }
+    onGeometryChangeRef.current?.();
+  }, [maxWidth, typographyKey]);
 
   useImperativeHandle(
     handleRef,
     () => ({
-      /**
-       * **量编辑器** ✓ ⇒⇒ 行、行内偏移、中心行 ⇒⇒⇒④
-       *
-       * **行内偏移取自实际排布** ✓ ⇒⇒ 不用几何模型推算 ⇒⇒⇒④（`INV-SYNC-4` ✓）
-       */
       measure() {
-        const textarea = activeTextareaRef.current,
-          geometry = currentGeometry();
-        if (!textarea || !geometry) return null;
-        const top = measureAt(textarea.scrollTop, geometry);
-        return {
-          line: top.line,
-          pixel: top.pixel,
-          center: editorAlignedLineAt(textarea.scrollTop + textarea.clientHeight / 2, geometry),
-        };
+        const view = viewRef.current;
+        return view ? measureEditorView(view) : null;
       },
-      /**
-       * **按事实放编辑器** ✓ ⇒⇒ 第 line 行的行首加上 pixel ⇒⇒⇒④（`INV-SYNC-13` ✓）
-       *
-       * **pixel 由事实给、夹在当前行高以内** ✓ ⇒⇒ 几何是编辑器自己的 ⇒⇒⇒④
-       */
       place(line: number, pixel: number) {
-        const textarea = activeTextareaRef.current,
-          geometry = currentGeometry();
-        // **量不到就不放** ⇒⇒ 不按行高估一个位置 ⇒⇒ 编辑器回到场上、几何量得到时按事实自己放回 ⇒⇒⇒④（`INV-SYNC-13` ✓）
-        if (!textarea || !geometry) return;
-        textarea.scrollTop = placementTop(line, pixel, geometry);
-        const landed = textarea.scrollTop;
-        // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒⇒④
-        if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = landed;
+        const view = viewRef.current;
+        if (!view) return;
+        placeEditorView(view, line, pixel);
       },
-      /** **横向滚动** ⇒⇒ 会话快照的读数与放回 ⇒⇒ 经端口，App 不碰 textarea 的滚动 ⇒⇒⇒④（L4） */
-      scrollLeft: () => activeTextareaRef.current?.scrollLeft ?? null,
+      scrollLeft: () => viewRef.current?.scrollDOM.scrollLeft ?? null,
       placeScrollLeft(left: number) {
-        const textarea = activeTextareaRef.current;
-        if (textarea) textarea.scrollLeft = left;
+        const view = viewRef.current;
+        if (view) view.scrollDOM.scrollLeft = left;
       },
-      /** **编辑命令** ⇒⇒ 选区与光标 ⇒⇒ App 经它们碰编辑器，不拿 textarea ⇒⇒⇒④（`editorCommands.ts`） */
       selection() {
-        const textarea = activeTextareaRef.current;
-        return textarea ? {start: textarea.selectionStart, end: textarea.selectionEnd} : null;
+        const view = viewRef.current;
+        if (!view) return null;
+        const main = view.state.selection.main;
+        return {start: main.from, end: main.to};
       },
       restoreSelection({start, end}) {
-        activeTextareaRef.current?.setSelectionRange(start, end);
+        const view = viewRef.current;
+        if (!view) return;
+        const len = view.state.doc.length;
+        const anchor = Math.max(0, Math.min(start, len));
+        const head = Math.max(0, Math.min(end, len));
+        view.dispatch({selection: {anchor, head}});
       },
       caretAt(offset: number) {
-        const textarea = activeTextareaRef.current;
-        if (!textarea) return;
-        textarea.focus();
-        textarea.setSelectionRange(offset, offset);
+        const view = viewRef.current;
+        if (!view) return;
+        const pos = Math.max(0, Math.min(offset, view.state.doc.length));
+        view.focus();
+        view.dispatch({selection: {anchor: pos}, scrollIntoView: true});
       },
-      isComposing: () => composing.current,
+      isComposing: () => composingRef.current,
     }),
-    [activeTextareaRef],
+    [],
   );
-
-  // 同步行号及向外通知编辑器滚动进度
-  const handleScroll = () => {
-    const textarea = activeTextareaRef.current;
-    if (textarea && lineNumbersRef.current) {
-      if (composing.current) return;
-      const geometry = currentGeometry(),
-        layout = lastLayout.current;
-      if (layout && geometry && layout.geometry !== geometry) {
-        /**
-         * **几何变了 ⇒⇒ 排布要重算** ✓ ⇒⇒⇒④
-         *
-         * **为什么还要往下报** ⇒⇒ 这一次滚动可能是读者的 ⇒⇒ 几何重算会把位置还回去 ⇒⇒⇒④
-         * ⇒⇒ 不报 ⇒⇒ 事实停在旧位置 ⇒⇒ 还原按旧位置走 ⇒⇒ 读者的滚动被撤掉 ⇒⇒⇒④
-         */
-        refreshLayout.current();
-      }
-      // **行号列照着实际位置挪** ✓ ⇒⇒ 它是滚动位置的镜子 ⇒⇒ 不许停在上一帧 ✓ ⇒⇒⇒④
-      lineNumbersRef.current.scrollTop = textarea.scrollTop;
-      /**
-       * **视口动了就说一声** ✓ ⇒⇒ 不带位置 ⇒⇒⇒④（`INV-SYNC-15` ✓）
-       *
-       * **报不报算数由上层定** ⇒⇒ 上层按输入视图判断 ⇒⇒ 这里不猜 ⇒⇒⇒④
-       */
-      onScroll?.();
-    }
-  };
-
-  const insertTextAtCursor = (before: string, after: string = '', defaultText: string = '') => {
-    const textarea = activeTextareaRef.current;
-    if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    // **插入的规则只有一处** ✓ ⇒⇒ 工具栏与快捷键共用它 ✓ ⇒⇒⇒④
-    const insertion = insertAtSelection(value, start, end, before, after, defaultText);
-    onChange(insertion.text);
-
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(insertion.cursor, insertion.cursor);
-    }, 0);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (composing.current || e.nativeEvent.isComposing) return;
-    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key))
-      measureLayout();
-    // **那几个快捷键的判法在应用层** ✓ ⇒⇒ 界面不自己判 ✓ ⇒⇒ 组件只照着做 ✓ ⇒⇒⇒④
-    const shortcut = editorShortcut(e);
-    if (shortcut === 'undo') {
-      e.preventDefault();
-      if (onUndo) onUndo();
-    } else if (shortcut === 'redo') {
-      e.preventDefault();
-      if (onRedo) onRedo();
-    } else if (shortcut === 'bold') {
-      e.preventDefault();
-      insertTextAtCursor('**', '**', '粗体文本');
-    } else if (shortcut === 'italic') {
-      e.preventDefault();
-      insertTextAtCursor('*', '*', '斜体文本');
-    } else if (shortcut === 'link') {
-      e.preventDefault();
-      insertTextAtCursor('[', '](https://example.com)', '链接描述');
-    } else if (shortcut === 'table') {
-      e.preventDefault();
-      insertTextAtCursor(generateMarkdownTable(3, 3));
-    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'Home' || e.key === 'End')) {
-      e.preventDefault();
-      const textarea = activeTextareaRef.current;
-      if (!textarea) return;
-      const end = e.key === 'End',
-        position = end ? value.length : 0;
-      textarea.setSelectionRange(position, position);
-      textarea.scrollTo({top: end ? textarea.scrollHeight : 0, behavior: 'instant'});
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      insertTextAtCursor('  ');
-    }
-  };
 
   return (
     <div className="flex-1 h-full flex flex-col bg-editor-bg border-r border-edge text-editor-ink overflow-hidden no-print">
       {/* Editor Centered Container respecting maxWidth; the view clearance comes from mf-view. */}
       <div className="mf-view flex-1 flex justify-center overflow-hidden bg-editor-bg">
         <div
-          className="w-full h-full flex overflow-hidden relative text-(length:--mf-code-size) border-x bg-editor-bg"
+          ref={hostRef}
+          className="mf-editor-host w-full h-full flex overflow-hidden relative text-(length:--mf-code-size) border-x bg-editor-bg"
           style={{
             maxWidth: maxWidth === 'full' ? '100%' : `${maxWidth}px`,
             fontFamily: 'var(--mf-editor-font, var(--font-mono))',
             borderColor: 'var(--mf-editor-border, var(--mf-edge))',
           }}
-        >
-          {/* Line Numbers Bar: the width follows the digit count, not the window. */}
-          <div
-            ref={lineNumbersRef}
-            data-line-numbers
-            className="text-right select-none bg-editor-gutter text-editor-muted text-xs border-r overflow-hidden shrink-0"
-            style={{
-              width: `calc(${String(lineCount).length}ch + 0.5rem)`,
-              fontFamily: 'var(--mf-editor-font, var(--font-mono))',
-              borderColor: 'var(--mf-editor-border, var(--mf-edge))',
-            }}
-          >
-            {Array.from({length: lineCount}).map((_, i) => (
-              <div key={i}>{i + 1}</div>
-            ))}
-          </div>
-
-          {/* Text Area */}
-          <textarea
-            ref={activeTextareaRef as React.RefObject<HTMLTextAreaElement>}
-            value={composition ?? value}
-            onChange={(e) => {
-              // 合成中的文本先留在本地，合成结束才提交：否则一次输入会变成多次修订。
-              if (composing.current) {
-                setComposition(e.target.value);
-                return;
-              }
-              onChange(e.target.value);
-            }}
-            onKeyDown={handleKeyDown}
-            onScroll={handleScroll}
-            onWheel={measureLayout}
-            onPointerDown={measureLayout}
-            onPointerMove={(event) => {
-              if (event.buttons === 1) measureLayout();
-            }}
-            wrap={softWrap ? 'soft' : 'off'}
-            data-wrap={softWrap ? 'soft' : 'off'}
-            style={{minWidth: 0}}
-            onCompositionStart={() => {
-              composing.current = true;
-              onComposition?.(true);
-            }}
-            onCompositionEnd={(e) => {
-              composing.current = false;
-              setComposition(null);
-              onComposition?.(false);
-              onChange(e.currentTarget.value);
-              stale.current = true;
-              refreshLayout.current();
-            }}
-            aria-label="Markdown 编辑器"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            placeholder="在此键入 Markdown 正文..."
-            className="mf-source-text mf-source-inset flex-1 h-full resize-none bg-transparent text-editor-ink placeholder:text-editor-muted outline-none selection:bg-editor-selection selection:text-ink"
-          />
-          {/*
-           * **替身** ⇒⇒ 与 textarea 共用 mf-source-text / mf-source-inset ⇒⇒ 样式由层叠给出 ⇒⇒ 盒子按 textarea 量出来的摆 ⇒⇒
-           * 每个逻辑行一行 ⇒⇒ 几何从这里量（sourceMeasure.ts）⇒⇒ 看不见、不接收指针、读屏跳过 ⇒⇒
-           */}
-          <div
-            ref={layerRef}
-            aria-hidden="true"
-            data-source-layer
-            data-wrap={softWrap ? 'soft' : 'off'}
-            className="mf-source-text mf-source-inset"
-            style={{position: 'absolute', visibility: 'hidden', pointerEvents: 'none'}}
-          >
-            <div {...{[SOURCE_PROBE]: ''}} style={{position: 'absolute', top: 0, left: 0}}>
-              {'\u200b'}
-            </div>
-            <div {...{[SOURCE_ROWS]: ''}} aria-hidden="true">
-              {shownLines.map((line, index) => (
-                <div key={index}>{line || '\u200b'}</div>
-              ))}
-            </div>
-          </div>
-        </div>
+        />
       </div>
     </div>
   );

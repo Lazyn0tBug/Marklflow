@@ -223,14 +223,16 @@ describe('工作界面主题切换与预览文档纸面正交性验收', () => {
     });
 
     const gutter = mountedContainer.querySelector('[data-line-numbers]');
-    const textarea = mountedContainer.querySelector('textarea');
+    const editorSurface = mountedContainer.querySelector(
+      '[role="textbox"][aria-label="Markdown 编辑器"]',
+    );
     const previewContainer = mountedContainer.querySelector('[aria-label="预览"]');
     const paperArticle = mountedContainer.querySelector('article.mf-reading-document');
 
     expect(gutter?.className).toContain('bg-editor-gutter');
     expect(gutter?.className).toContain('text-editor-muted');
-    expect(textarea?.className).toContain('text-editor-ink');
-    expect(textarea?.className).toContain('selection:bg-editor-selection');
+    expect(editorSurface?.className).toContain('text-editor-ink');
+    expect(editorSurface?.className).toContain('selection:bg-editor-selection');
 
     expect(previewContainer?.className).toContain('bg-preview-backdrop');
     expect(previewContainer?.className).not.toContain('dark:');

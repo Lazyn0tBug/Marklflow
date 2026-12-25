@@ -103,6 +103,11 @@ export default defineConfig((): UserConfig => {
                 maxSize: 350_000,
               },
               {
+                name: 'vendor-editor',
+                test: /node_modules\/(@codemirror\/(state|view|language|commands|lang-markdown)|@lezer\/(common|highlight|lr|markdown)|style-mod|w3c-keyname|crelt)\//,
+                priority: 22,
+              },
+              {
                 name: 'vendor-markdown',
                 test: /node_modules\/(unified|remark-|rehype-|mdast-|hast-|micromark|unist-|vfile|parse5|decode-named-character-reference)/,
                 priority: 20,

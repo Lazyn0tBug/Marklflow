@@ -236,9 +236,11 @@ describe('V1 PreviewActivationScheduler：尾沿合并防抖与 IME 组合门控
           }),
         );
       });
-      const textarea = container.querySelector('textarea')!;
+      const editorSurface = container.querySelector(
+        '[role="textbox"][aria-label="Markdown 编辑器"]',
+      )!;
       act(() => {
-        textarea.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+        editorSurface.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
       });
       expect(calls).toEqual([true]);
 
@@ -256,9 +258,11 @@ describe('V1 PreviewActivationScheduler：尾沿合并防抖与 IME 组合门控
       expect(calls).toEqual([true, false]);
 
       // 再次进入组合态后直接卸载组件，也应释放组合态
-      const nextTextarea = container.querySelector('textarea')!;
+      const nextEditorSurface = container.querySelector(
+        '[role="textbox"][aria-label="Markdown 编辑器"]',
+      )!;
       act(() => {
-        nextTextarea.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+        nextEditorSurface.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
       });
       expect(calls).toEqual([true, false, true]);
 

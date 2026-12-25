@@ -1,6 +1,7 @@
 /*
- * 源码编辑区排版与测量替身契约（测量，不复刻）。
- * 凡影响断行与行高的声明只写在这里；JS 不抄任何一条，替身靠层叠拿到同样的计算值。
+ * 源码编辑区排版与 CodeMirror 6 视窗契约。
+ * 顶部留白（1ch）与预览区 `.mf-doc.mf-reading-document::before` 保持同源对齐，
+ * 全部色值仅消费 `--mf-editor-*` 与 `--mf-syntax-*` 语义变量。
  */
 
 @layer components {
@@ -12,9 +13,7 @@
     font-family: var(--mf-editor-font, var(--font-mono));
     line-height: var(--mf-editor-line-height, 1.65);
     caret-color: var(--mf-editor-caret, var(--mf-editor-ink));
-    overflow-y: scroll;
     word-break: normal;
-    /* textarea 的 UA 样式把这几项钉成固定值，div 却从祖先继承：在这里写明，两者才同源。 */
     letter-spacing: normal;
     word-spacing: normal;
     text-indent: 0;
@@ -30,5 +29,16 @@
   .mf-source-text[data-wrap='off'] {
     white-space: pre;
     overflow-wrap: normal;
+  }
+
+  .mf-editor-host .cm-editor {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .mf-editor-host .cm-scroller {
+    overflow-y: scroll;
+    overflow-x: auto;
   }
 }

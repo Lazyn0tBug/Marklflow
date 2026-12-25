@@ -1,20 +1,22 @@
 import {expect, type Locator, type Page} from '@playwright/test';
 
 /**
- * 端到端的**编辑器测试对象** ✓（CM6 迁移第 0 步，见《CM6 可行性》§0.4）。
+ * 端到端的**编辑器测试对象** ✓（CodeMirror 6 内核）。
  *
- * ⇒⇒ 用例只经这里碰编辑器 ⇒⇒ 不写 `locator('textarea')`、不写 `HTMLTextAreaElement` ⇒⇒ 换编辑器时只改这一个文件 ⇒⇒⇒④
- * ⇒⇒ 定位靠**无障碍名** ⇒⇒ textarea 与 CM6 的 `.cm-content` 都是 `role=textbox` ⇒⇒ 名字同为「Markdown 编辑器」⇒⇒⇒④
- * ⇒⇒ 页内脚本（`page.evaluate` 里）经 `window.__markflowEditor` 读写 ⇒⇒ 由 fixtures 的初始化脚本装上 ⇒⇒⇒④
- *
- * **例外**：几处量几何、滚动、选区像素的用例（源码滚动、边距、Tab 记位置、分栏保选区）
- * ⇒⇒ 它们量的就是 textarea 与替身本身 ⇒⇒ 经 `input` 拿到元素后仍按 textarea 读 ⇒⇒
- * 换编辑器时随测量层一起重写 ⇒⇒ 名单见 `tests/unit/e2e-editor-object.test.ts` ⇒⇒⇒④
+ * ⇒⇒ 用例只经这里碰编辑器 ⇒⇒ 定位靠无障碍名 `role=textbox`（`aria-label="Markdown 编辑器"`）；
+ * ⇒⇒ 页内脚本（`page.evaluate` 里）经 `window.__markflowEditor` 读写 ⇒⇒ 底层走 CM6 DOM 桥接（`Symbol.for('markflow.editorBridge')`）。
  */
 export const EDITOR_LABEL = 'Markdown 编辑器';
 
 /** 编辑面的 CSS 选择器 ⇒⇒ 只给按选择器量样式的辅助函数用（如边距用例）⇒⇒ 别处一律用 `sourceEditor` ✓ */
 export const EDITOR_SELECTOR = `[aria-label="${EDITOR_LABEL}"]`;
+
+interface EditorDomBridge {
+  read(): string;
+  write(text: string): void;
+  select(from: number, to: number): void;
+  selection(): [number, number];
+}
 
 /** 页内脚本用的编辑器读写口 ✓（只读写文字，不碰几何）。 */
 export interface EditorProbe {
@@ -34,24 +36,24 @@ declare global {
 
 /**
  * 装到每个页面上的初始化脚本 ✓ ⇒⇒ 必须自包含（会被序列化进页面）⇒⇒⇒④
- * ⇒⇒ 今天按 textarea 实现 ⇒⇒ 换 CM6 时改成经 `EditorView` 读写 ⇒⇒⇒④
+ * 经 CM6 挂在 `.cm-content` 上的 `Symbol.for('markflow.editorBridge')` 读写文档。
  */
 export function installEditorProbe(label: string): void {
-  const surface = (): HTMLTextAreaElement => {
-    const element = document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`);
+  const bridgeSymbol = Symbol.for('markflow.editorBridge');
+  const surface = (): HTMLElement => {
+    const element = document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
     if (!element) throw new Error('Missing editor: ' + label);
     return element;
   };
+  const bridge = (): EditorDomBridge => {
+    const element = surface();
+    const attached = Reflect.get(element, bridgeSymbol) as EditorDomBridge | undefined;
+    if (!attached) throw new Error('Missing editor bridge on: ' + label);
+    return attached;
+  };
   window.__markflowEditor = {
-    read: () => surface().value,
-    write: (text) => {
-      const element = surface();
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-        element,
-        text,
-      );
-      element.dispatchEvent(new Event('input', {bubbles: true}));
-    },
+    read: () => bridge().read(),
+    write: (text) => bridge().write(text),
     box: () => surface().getBoundingClientRect(),
   };
 }
@@ -81,22 +83,42 @@ export class SourceEditor {
 
   /** 把全文换成 `text` ✓（一次替换，不是逐键）。 */
   async fill(text: string): Promise<void> {
-    await this.input.fill(text);
+    await this.input.evaluate((element, next) => {
+      const attached = Reflect.get(element, Symbol.for('markflow.editorBridge')) as
+        | EditorDomBridge
+        | undefined;
+      if (!attached) throw new Error('Missing editor bridge');
+      attached.write(next);
+    }, text);
   }
 
   /** 编辑器里此刻的全文。 */
   async text(): Promise<string> {
-    return this.input.inputValue();
+    return this.input.evaluate((element) => {
+      const attached = Reflect.get(element, Symbol.for('markflow.editorBridge')) as
+        | EditorDomBridge
+        | undefined;
+      if (!attached) throw new Error('Missing editor bridge');
+      return attached.read();
+    });
   }
 
   /** 断言全文（会重试到超时）。 */
   async expectText(text: string | RegExp, options?: {timeout?: number}): Promise<void> {
-    await expect(this.input).toHaveValue(text, options);
+    if (text instanceof RegExp) {
+      await expect.poll(() => this.text(), options).toMatch(text);
+      return;
+    }
+    await expect.poll(() => this.text(), options).toBe(text);
   }
 
   /** 断言全文**不是**某个值（会重试到超时）。 */
   async expectNotText(text: string | RegExp): Promise<void> {
-    await expect(this.input).not.toHaveValue(text);
+    if (text instanceof RegExp) {
+      await expect.poll(() => this.text()).not.toMatch(text);
+      return;
+    }
+    await expect.poll(() => this.text()).not.toBe(text);
   }
 
   async focus(): Promise<void> {
@@ -120,7 +142,13 @@ export class SourceEditor {
   /** 选中 `[start, end)`（按字符偏移）。 */
   async select(start: number, end: number = start): Promise<void> {
     await this.input.evaluate(
-      (element, [from, to]) => (element as HTMLTextAreaElement).setSelectionRange(from!, to!),
+      (element, [from, to]) => {
+        const attached = Reflect.get(element, Symbol.for('markflow.editorBridge')) as
+          | EditorDomBridge
+          | undefined;
+        if (!attached) throw new Error('Missing editor bridge');
+        attached.select(from!, to!);
+      },
       [start, end],
     );
   }
@@ -128,8 +156,11 @@ export class SourceEditor {
   /** 此刻的选区 `[start, end]`（按字符偏移）。 */
   async selection(): Promise<[number, number]> {
     return this.input.evaluate((element) => {
-      const area = element as HTMLTextAreaElement;
-      return [area.selectionStart, area.selectionEnd] as [number, number];
+      const attached = Reflect.get(element, Symbol.for('markflow.editorBridge')) as
+        | EditorDomBridge
+        | undefined;
+      if (!attached) throw new Error('Missing editor bridge');
+      return attached.selection();
     });
   }
 

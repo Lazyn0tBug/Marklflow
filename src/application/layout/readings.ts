@@ -33,8 +33,8 @@ export interface EditorReading {
 /**
  * **编辑器读数**（第 1 条）⇒⇒ 行 ↔ 像素 ⇒⇒⇒④
  *
- * **今天由谁定** ⇒⇒ 浏览器排版的替身（`src/components/editor/sourceMeasure.ts`）⇒⇒ 替身要由 React 渲染 ⇒⇒
- * 所以实现住在编辑器组件里，不在平台层 ⇒⇒⇒④
+ * **今天由谁定** ⇒⇒ CodeMirror 6 视图行块度量（`src/components/editor/cm6Measure.ts`）⇒⇒
+ * 实现住在编辑器组件内，直接读取 `EditorView.lineBlockAt` / `lineBlockAtHeight` ⇒⇒⇒④
  */
 export interface EditorReadings {
   /**
@@ -101,19 +101,16 @@ export interface PaneReadings {
  * **来源的取值**（每条读数今天由谁定）⇒⇒⇒④
  *
  * - `browser-box` ⇒⇒ 读浏览器排好的盒子（CSSOM View）⇒⇒
- * - `browser-stand-in` ⇒⇒ 浏览器排版的替身（真身不暴露几何时）⇒⇒
  * - `browser-probe` ⇒⇒ 探针元素，表达式交给浏览器解析 ⇒⇒
  * - `browser-print` ⇒⇒ 打印引擎（CSS Paged Media 的 `@page`）定纸张，屏幕上的打印框写 CSS 毫米、由浏览器换算 ⇒⇒
  * - `canvas` ⇒⇒ canvas 的字形度量 ⇒⇒
- * - `library` ⇒⇒ 第三方库（如 paged.js）⇒⇒
+ * - `library` ⇒⇒ 第三方库（如 CodeMirror 6、paged.js）⇒⇒
  * - `own-rerender` ⇒⇒ **我们自己再渲染一遍**（生成而非感知）⇒⇒ 待评估 ⇒⇒
  *
- * **只收有读数在用的取值** ⇒⇒ 打印引擎在 L2 收回打印框时加入，同一步撤掉"自己换算"（再无读数用它）⇒⇒ 平台接口（M3 若选平台截图时加）等到有读数用它的那一步 ⇒⇒⇒④
- * ⇒⇒ 单测核"每个取值至少一条读数在用" ⇒⇒⇒④
+ * **只收有读数在用的取值** ⇒⇒ 换来源后无读数再用的取值同步撤掉 ⇒⇒ 单测核"每个取值至少一条读数在用" ⇒⇒⇒④
  */
 export const READING_SOURCE_KINDS = [
   'browser-box',
-  'browser-stand-in',
   'browser-probe',
   'browser-print',
   'canvas',
@@ -151,9 +148,9 @@ const LAYOUT_READINGS_CONTRACT = [
     id: 'editor-lines',
     item: '1',
     reading: '编辑器的行 ↔ 像素（量、放）',
-    source: 'browser-stand-in',
+    source: 'library',
     standard: null,
-    implementation: ['src/components/editor/sourceMeasure.ts'],
+    implementation: ['src/components/editor/cm6Measure.ts'],
   },
   {
     id: 'preview-blocks',
