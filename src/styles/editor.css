@@ -9,8 +9,9 @@
   }
 
   .mf-source-text {
-    font-family: var(--font-mono);
-    line-height: 1.5rem;
+    font-family: var(--mf-editor-font, var(--font-mono));
+    line-height: var(--mf-editor-line-height, 1.65);
+    caret-color: var(--mf-editor-caret, var(--mf-editor-ink));
     overflow-y: scroll;
     word-break: normal;
     /* textarea 的 UA 样式把这几项钉成固定值，div 却从祖先继承：在这里写明，两者才同源。 */

@@ -57,7 +57,7 @@
 .mf-doc.mf-reading-document::before {
   content: '';
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--mf-editor-font, var(--font-mono));
   font-size: var(--mf-code-size);
   height: 1ch;
 }

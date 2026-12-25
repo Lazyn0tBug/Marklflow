@@ -1,5 +1,10 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {
+  DEFAULT_EDITOR_THEME_PREFERENCE,
+  DEFAULT_TYPOGRAPHY_PREFERENCES,
+  WORKBENCH_PREFERENCES_RAW_MAX_LEN,
+} from '@/src/application/workbench/preferencesPort';
+import {
   LEGACY_EDITOR_PREFERENCES_KEY,
   WORKBENCH_PREFERENCES_KEY,
   readContentMaxWidthPreference,
@@ -49,9 +54,14 @@ it('persists softWrap, contentMaxWidth, and syncScroll in unified markflow_prefe
     syncScroll: false,
     splitRatio: 0.62,
     theme: {mode: 'light', themeId: 'default'},
+    editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+    typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
   });
 
-  localStorage.setItem(WORKBENCH_PREFERENCES_KEY, 'x'.repeat(1025));
+  localStorage.setItem(
+    WORKBENCH_PREFERENCES_KEY,
+    'x'.repeat(WORKBENCH_PREFERENCES_RAW_MAX_LEN + 1),
+  );
   expect(readSoftWrapPreference()).toBe(true);
   localStorage.setItem(WORKBENCH_PREFERENCES_KEY, '{');
   expect(readSoftWrapPreference()).toBe(true);

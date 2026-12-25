@@ -1,16 +1,30 @@
 import {z} from 'zod';
 import {
+  DEFAULT_EDITOR_THEME_PREFERENCE,
+  EDITOR_THEME_ID_MAX_LEN,
+  EDITOR_THEME_ID_PATTERN,
+  type EditorThemePreference,
+} from '@/src/application/theme/editorTypes';
+import {
   DEFAULT_THEME_PREFERENCE,
   THEME_MODES,
   type ThemePreference,
 } from '@/src/application/theme/types';
+import {
+  DEFAULT_TYPOGRAPHY_PREFERENCES,
+  normalizeTypographyPreferences,
+  typographyPreferencesSchema,
+  type FontSelection,
+  type TypographyPreferences,
+} from '@/src/application/theme/typography';
 
 /**
  * **用户偏好持久化纯契约与编解码** ✓ ⇒⇒
  *
- * **模型**：工作台全部跨文档偏好（软换行、正文最大宽度、同步滚动、双栏分栏比例、工作界面主题）
- * 的校验规则、缺省值、单键收敛编解码、旧键只读兼容迁移与 `PreferencesPort` 端口契约全部收口在此纯层；
- * Web 端 `localStorage` 与后续桌面原生偏好存储只负责底层键值存取 ✓。
+ * **模型**：工作台全部跨文档偏好（软换行、正文最大宽度、同步滚动、双栏分栏比例、工作界面主题、
+ * 编辑区主题、三域字体配置）的校验规则、缺省值、单键收敛编解码、旧键只读兼容迁移与
+ * `PreferencesPort` 端口契约全部收口在此纯层；Web 端 `localStorage` 与桌面原生偏好存储
+ * 只负责底层键值存取 ✓。
  * **边界**：纯层，不引 React、不碰 DOM、不访问 `localStorage` ✓。
  */
 
@@ -25,13 +39,13 @@ export const DEFAULT_SPLIT_RATIO = 0.5;
 export const SPLIT_RATIO_MIN = 0.15;
 export const SPLIT_RATIO_MAX = 0.85;
 export const PREFERENCE_RAW_MAX_LEN = 256;
-export const WORKBENCH_PREFERENCES_RAW_MAX_LEN = 1024;
+export const WORKBENCH_PREFERENCES_RAW_MAX_LEN = 4096;
 export const LEGACY_SPLIT_RAW_MAX_LEN = 32;
 export const THEME_ID_PATTERN = /^[a-z0-9-]+$/;
 export const THEME_ID_MAX_LEN = 64;
 
-export {DEFAULT_THEME_PREFERENCE};
-export type {ThemePreference};
+export {DEFAULT_EDITOR_THEME_PREFERENCE, DEFAULT_THEME_PREFERENCE, DEFAULT_TYPOGRAPHY_PREFERENCES};
+export type {EditorThemePreference, ThemePreference, TypographyPreferences};
 
 export interface WorkbenchPreferencesSnapshot {
   readonly version: 1;
@@ -40,6 +54,8 @@ export interface WorkbenchPreferencesSnapshot {
   readonly syncScroll: boolean;
   readonly splitRatio: number;
   readonly theme: ThemePreference;
+  readonly editorTheme: EditorThemePreference;
+  readonly typography: TypographyPreferences;
 }
 
 export interface LegacyPreferenceRawInputs {
@@ -56,6 +72,8 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferencesSnapshot = {
   syncScroll: DEFAULT_SYNC_SCROLL,
   splitRatio: DEFAULT_SPLIT_RATIO,
   theme: DEFAULT_THEME_PREFERENCE,
+  editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+  typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
 };
 
 export const contentMaxWidthSchema = z.union([
@@ -69,6 +87,12 @@ const themeValueSchema = z
   .object({
     mode: z.enum(THEME_MODES),
     themeId: z.string().min(1).max(THEME_ID_MAX_LEN).regex(THEME_ID_PATTERN),
+  })
+  .strict();
+
+const editorThemeValueSchema = z
+  .object({
+    themeId: z.string().min(1).max(EDITOR_THEME_ID_MAX_LEN).regex(EDITOR_THEME_ID_PATTERN),
   })
   .strict();
 
@@ -102,8 +126,38 @@ export const workbenchPreferencesSchema = z
     syncScroll: z.boolean(),
     splitRatio: splitRatioSchema,
     theme: themeValueSchema,
+    editorTheme: editorThemeValueSchema,
+    typography: typographyPreferencesSchema,
   })
   .strict();
+
+function cloneFontSelection(selection: FontSelection): FontSelection {
+  return selection.customFamily !== undefined
+    ? {presetId: selection.presetId, customFamily: selection.customFamily}
+    : {presetId: selection.presetId};
+}
+
+function cloneTypographyPreferences(typography: TypographyPreferences): TypographyPreferences {
+  return {
+    ui: {
+      font: cloneFontSelection(typography.ui.font),
+      scale: typography.ui.scale,
+    },
+    editor: {
+      font: cloneFontSelection(typography.editor.font),
+      fontSize: typography.editor.fontSize,
+      lineHeight: typography.editor.lineHeight,
+    },
+    document: {
+      defaultFamily: typography.document.defaultFamily,
+      sans: cloneFontSelection(typography.document.sans),
+      serif: cloneFontSelection(typography.document.serif),
+      mono: cloneFontSelection(typography.document.mono),
+      defaultFontSize: typography.document.defaultFontSize,
+      defaultLineHeight: typography.document.defaultLineHeight,
+    },
+  };
+}
 
 export function parseSoftWrapPreference(raw: string | null): boolean {
   if (!raw || raw.length > PREFERENCE_RAW_MAX_LEN) return DEFAULT_SOFT_WRAP;
@@ -171,7 +225,8 @@ export function serializeSplitPreference(ratio: number): string {
 /**
  * 解析统一工作台偏好快照：
  * - `raw === null` 时按优先级只读迁移既有分散旧键（不改写旧键）；
- * - `raw !== null` 时逐字段受界解析，单字段损坏仅回退该字段缺省值，不牵连其余有效偏好。
+ * - `raw !== null` 时逐字段受界解析，旧 v1 缺少 `editorTheme` / `typography` 时平滑补齐缺省值，
+ *   单字段损坏仅回退该字段缺省值，不牵连其余有效偏好。
  */
 export function parseWorkbenchPreferences(
   raw: string | null,
@@ -185,6 +240,8 @@ export function parseWorkbenchPreferences(
       syncScroll: DEFAULT_SYNC_SCROLL,
       splitRatio: parseSplitPreference(legacy?.split ?? null, legacy?.legacySplit ?? null),
       theme: parseThemePreference(legacy?.theme ?? null),
+      editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+      typography: cloneTypographyPreferences(DEFAULT_TYPOGRAPHY_PREFERENCES),
     };
   }
   if (!raw || raw.length > WORKBENCH_PREFERENCES_RAW_MAX_LEN) return DEFAULT_WORKBENCH_PREFERENCES;
@@ -205,6 +262,8 @@ export function parseWorkbenchPreferences(
   const syncScroll = z.boolean().safeParse(record.syncScroll);
   const splitRatio = splitRatioSchema.safeParse(record.splitRatio);
   const theme = themeValueSchema.safeParse(record.theme);
+  const editorTheme = editorThemeValueSchema.safeParse(record.editorTheme);
+  const typography = normalizeTypographyPreferences(record.typography);
 
   return {
     version: 1,
@@ -215,6 +274,10 @@ export function parseWorkbenchPreferences(
     theme: theme.success
       ? {mode: theme.data.mode, themeId: theme.data.themeId}
       : DEFAULT_THEME_PREFERENCE,
+    editorTheme: editorTheme.success
+      ? {themeId: editorTheme.data.themeId}
+      : DEFAULT_EDITOR_THEME_PREFERENCE,
+    typography,
   };
 }
 
@@ -229,6 +292,10 @@ export function serializeWorkbenchPreferences(snapshot: WorkbenchPreferencesSnap
       mode: snapshot.theme.mode,
       themeId: snapshot.theme.themeId,
     },
+    editorTheme: {
+      themeId: snapshot.editorTheme.themeId,
+    },
+    typography: cloneTypographyPreferences(snapshot.typography),
   });
   return JSON.stringify(value);
 }
@@ -239,14 +306,31 @@ export interface SplitPreferencePort {
   writeSplitRatio(ratio: number): void;
 }
 
-/** 主题偏好窄端口。 */
+/** 工作界面主题偏好窄端口。 */
 export interface ThemePreferencePort {
   readTheme(): ThemePreference;
   writeTheme(theme: ThemePreference): void;
 }
 
-/** 工作台持久化用户偏好端口（软换行 + 内容最大宽度 + 同步滚动 + 分栏比例 + 界面主题）。 */
-export interface PreferencesPort extends SplitPreferencePort, ThemePreferencePort {
+/** 编辑区主题偏好窄端口。 */
+export interface EditorThemePreferencePort {
+  readEditorTheme(): EditorThemePreference;
+  writeEditorTheme(editorTheme: EditorThemePreference): void;
+}
+
+/** 三域字体偏好窄端口。 */
+export interface TypographyPreferencePort {
+  readTypography(): TypographyPreferences;
+  writeTypography(typography: TypographyPreferences): void;
+}
+
+/** 工作台持久化用户偏好端口（软换行 + 内容最大宽度 + 同步滚动 + 分栏比例 + 界面主题 + 编辑区主题 + 字体）。 */
+export interface PreferencesPort
+  extends
+    SplitPreferencePort,
+    ThemePreferencePort,
+    EditorThemePreferencePort,
+    TypographyPreferencePort {
   readAll(): WorkbenchPreferencesSnapshot;
   readSoftWrap(): boolean;
   writeSoftWrap(softWrap: boolean): void;
@@ -269,6 +353,12 @@ export function createMemoryPreferencesPort(
     theme: initial?.theme
       ? {mode: initial.theme.mode, themeId: initial.theme.themeId}
       : DEFAULT_THEME_PREFERENCE,
+    editorTheme: initial?.editorTheme
+      ? {themeId: initial.editorTheme.themeId}
+      : DEFAULT_EDITOR_THEME_PREFERENCE,
+    typography: initial?.typography
+      ? cloneTypographyPreferences(initial.typography)
+      : cloneTypographyPreferences(DEFAULT_TYPOGRAPHY_PREFERENCES),
   });
 
   const update = (patch: Partial<Omit<WorkbenchPreferencesSnapshot, 'version'>>) => {
@@ -277,11 +367,20 @@ export function createMemoryPreferencesPort(
       ...patch,
       version: 1,
       theme: patch.theme ? {mode: patch.theme.mode, themeId: patch.theme.themeId} : snapshot.theme,
+      editorTheme: patch.editorTheme ? {themeId: patch.editorTheme.themeId} : snapshot.editorTheme,
+      typography: patch.typography
+        ? cloneTypographyPreferences(patch.typography)
+        : cloneTypographyPreferences(snapshot.typography),
     });
   };
 
   return {
-    readAll: () => ({...snapshot, theme: {...snapshot.theme}}),
+    readAll: () => ({
+      ...snapshot,
+      theme: {...snapshot.theme},
+      editorTheme: {...snapshot.editorTheme},
+      typography: cloneTypographyPreferences(snapshot.typography),
+    }),
     readSoftWrap: () => snapshot.softWrap,
     writeSoftWrap: (softWrap) => update({softWrap}),
     readContentMaxWidth: () => snapshot.contentMaxWidth,
@@ -292,5 +391,9 @@ export function createMemoryPreferencesPort(
     writeSplitRatio: (splitRatio) => update({splitRatio}),
     readTheme: () => ({...snapshot.theme}),
     writeTheme: (theme) => update({theme}),
+    readEditorTheme: () => ({...snapshot.editorTheme}),
+    writeEditorTheme: (editorTheme) => update({editorTheme}),
+    readTypography: () => cloneTypographyPreferences(snapshot.typography),
+    writeTypography: (typography) => update({typography}),
   };
 }

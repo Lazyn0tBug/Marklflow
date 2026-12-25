@@ -1,5 +1,11 @@
 import type {DocumentRecord} from '@marklflow/engine/model';
+import type {EditorThemePreference} from '@/src/application/theme/editorTypes';
 import {THEME_MODES, type ThemePreference} from '@/src/application/theme/types';
+import {
+  typographyPreferencesSchema,
+  typographyRevisionKey,
+  type TypographyPreferences,
+} from '@/src/application/theme/typography';
 
 import {initialLayoutState, togglePane, type LayoutState, type Pane} from './layout';
 import {initialPreferences, type PreferenceState} from './preferences';
@@ -98,6 +104,10 @@ export type WorkbenchOperation =
   | {readonly type: 'preference.contentMaxWidth'; readonly value: number | 'full'}
   /** **工作界面主题** ⇒⇒⇒④ */
   | {readonly type: 'preference.theme'; readonly value: ThemePreference}
+  /** **编辑区主题** */
+  | {readonly type: 'preference.editorTheme'; readonly value: EditorThemePreference}
+  /** **全应用三域字体配置** */
+  | {readonly type: 'preference.typography'; readonly value: TypographyPreferences}
   /** **同步滚动** ⇒⇒⇒④ */
   | {readonly type: 'preference.syncScroll'; readonly value: boolean}
   /**
@@ -204,6 +214,16 @@ export function reduceWorkbench(
       )
         return state;
       return {...state, preferences: {...state.preferences, theme: operation.value}};
+    case 'preference.editorTheme':
+      if (state.preferences.editorTheme.themeId === operation.value.themeId) return state;
+      return {...state, preferences: {...state.preferences, editorTheme: operation.value}};
+    case 'preference.typography':
+      if (
+        typographyRevisionKey(state.preferences.typography) ===
+        typographyRevisionKey(operation.value)
+      )
+        return state;
+      return {...state, preferences: {...state.preferences, typography: operation.value}};
     case 'preference.syncScroll':
       if (state.preferences.syncScroll === operation.value) return state;
       return {...state, preferences: {...state.preferences, syncScroll: operation.value}};
@@ -275,5 +295,8 @@ export function checkWorkbenchInvariants(
   const {mode, themeId} = state.preferences.theme;
   if (!THEME_MODES.includes(mode)) failures.push(`工作界面主题模式不对：${String(mode)}`);
   if (!themeId.trim()) failures.push('工作界面主题色系 ID 为空');
+  if (!state.preferences.editorTheme.themeId.trim()) failures.push('编辑区主题 ID 为空');
+  if (!typographyPreferencesSchema.safeParse(state.preferences.typography).success)
+    failures.push('三域字体偏好结构或边界不合法');
   return failures;
 }

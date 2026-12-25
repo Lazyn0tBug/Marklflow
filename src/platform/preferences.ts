@@ -1,8 +1,10 @@
 import type {
   ContentMaxWidth,
+  EditorThemePreferencePort,
   PreferencesPort,
   SplitPreferencePort,
   ThemePreferencePort,
+  TypographyPreferencePort,
   WorkbenchPreferencesSnapshot,
 } from '@/src/application/workbench/preferencesPort';
 import {desktopPreferencesPort, hasNativeWorkspaceBootstrap} from './tauri/workspaceStore';
@@ -18,9 +20,11 @@ import {webWorkbenchPreferencesPort} from './web/workbenchPreferences';
 
 export type {
   ContentMaxWidth,
+  EditorThemePreferencePort,
   PreferencesPort,
   SplitPreferencePort,
   ThemePreferencePort,
+  TypographyPreferencePort,
   WorkbenchPreferencesSnapshot,
 };
 
@@ -42,4 +46,8 @@ export const defaultPreferencesPort: PreferencesPort = {
   writeSplitRatio: (ratio) => activePreferencesPort().writeSplitRatio(ratio),
   readTheme: () => activePreferencesPort().readTheme(),
   writeTheme: (theme) => activePreferencesPort().writeTheme(theme),
+  readEditorTheme: () => activePreferencesPort().readEditorTheme(),
+  writeEditorTheme: (editorTheme) => activePreferencesPort().writeEditorTheme(editorTheme),
+  readTypography: () => activePreferencesPort().readTypography(),
+  writeTypography: (typography) => activePreferencesPort().writeTypography(typography),
 };

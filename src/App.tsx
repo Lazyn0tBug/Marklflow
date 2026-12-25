@@ -85,6 +85,10 @@ import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
 import {defaultWorkspaceSessionPort} from '@/src/platform/workspaceSession';
 import {defaultThemeHost} from '@/src/platform/theme';
+import {
+  defaultEditorThemeRegistry,
+  resolveEditorTheme,
+} from '@/src/application/theme/editorPalettes/builtInEditorThemes';
 import {defaultThemeRegistry, resolveUiTheme} from '@/src/application/theme/registry';
 import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
 import {startupClock} from '@/src/platform/startupTiming';
@@ -264,10 +268,27 @@ export default function App() {
           contentMaxWidth: initial.contentMaxWidth,
           syncScroll: initial.syncScroll,
           theme: initial.theme,
+          editorTheme: initial.editorTheme,
+          typography: initial.typography,
         },
       });
     })(),
   ).current;
+
+  /** 按当前文档字体默认偏好构造新文档（不改写既有文档的自定义排版）。 */
+  const createDefaultNewDocument = (title?: string): DocumentRecord => {
+    const doc = createNewDocument(title);
+    const docPrefs = workbench.getState().preferences.typography.document;
+    return {
+      ...doc,
+      theme: {
+        ...doc.theme,
+        fontFamily: docPrefs.defaultFamily,
+        fontSize: docPrefs.defaultFontSize,
+        lineHeight: docPrefs.defaultLineHeight,
+      },
+    };
+  };
 
   /** 反向同步回填：把文件的当前内容放进草稿，交回落定后的修订（§6.5）。 本地改动不保留：那是用户选的那一次，修订照样往前，基线跟着它。 */
   const applyPulledToDraft = (documentId: string, markdown: string): number => {
@@ -305,7 +326,7 @@ export default function App() {
         }),
       applyPulled: applyPulledToDraft,
       sourceBytes,
-      createDocument: (title) => createNewDocument(title),
+      createDocument: (title) => createDefaultNewDocument(title),
       saveDocument: defaultDocumentStore.saveDocument,
       currentDocumentId: () => sessions.activeDocumentId,
       suggestName: (title, format) => exportFile(title, format).name,
@@ -330,7 +351,13 @@ export default function App() {
   /** 屏幕上的布局：派生式，规则在应用层、这里是接线（工作台模型 §10.3） 窄不窄是读数：它只当参数进来，不存（测量层 §2.1） */
   const layout = layoutView(workbenchState.layout, paneReading.narrow);
   /** 偏好：容器的那一片。 */
-  const {softWrap, contentMaxWidth, theme: themePreference} = workbenchState.preferences;
+  const {
+    softWrap,
+    contentMaxWidth,
+    theme: themePreference,
+    editorTheme: editorThemePreference,
+    typography,
+  } = workbenchState.preferences;
   const systemColorScheme = useSyncExternalStore(
     defaultThemeHost.subscribeSystemColorScheme,
     defaultThemeHost.readSystemColorScheme,
@@ -339,10 +366,20 @@ export default function App() {
     () => resolveUiTheme(themePreference, systemColorScheme),
     [themePreference, systemColorScheme],
   );
+  const resolvedEditorTheme = useMemo(
+    () => resolveEditorTheme(editorThemePreference, resolvedTheme.colorScheme),
+    [editorThemePreference, resolvedTheme.colorScheme],
+  );
+  const editorTypographyKey = useMemo(() => JSON.stringify(typography.editor), [typography.editor]);
+  const uiTypographyKey = useMemo(() => JSON.stringify(typography.ui), [typography.ui]);
   const isDark = resolvedTheme.colorScheme === 'dark';
   useEffect(() => {
     defaultThemeHost.applyTheme(resolvedTheme);
-  }, [resolvedTheme]);
+    defaultThemeHost.applyEditorTheme(resolvedEditorTheme);
+  }, [resolvedTheme, resolvedEditorTheme]);
+  useEffect(() => {
+    defaultThemeHost.applyTypography(typography);
+  }, [typography]);
   /**
    * 侧栏的文档列表：派生式（工作台模型 §7）
    * 库是存储的镜像（容器的），已打开的那份取会话（草稿），App 不再自己存一份列表，列表只有一个主人。
@@ -552,7 +589,7 @@ export default function App() {
       // 文档库的窄端口：存储层不是纯的（§15.4）
       library: {
         save: defaultDocumentStore.saveDocument,
-        create: createNewDocument,
+        create: (title) => createDefaultNewDocument(title),
         remove: defaultDocumentStore.deleteDocument,
       },
       imports: {web: importServices.web, native: importServices.native},
@@ -1508,6 +1545,7 @@ export default function App() {
       currentMarkdown={currentDoc?.markdown ?? ''}
       {...(currentDoc ? {activeHeadingId} : {})}
       {...(currentDoc && layout.visibleCount > 1 ? {onToggleCollapse: handleToggleSidebar} : {})}
+      uiTypographyKey={uiTypographyKey}
     />
   );
 
@@ -1583,6 +1621,21 @@ export default function App() {
       onThemeChange={(nextTheme) => {
         workbench.dispatch({type: 'preference.theme', value: nextTheme});
         defaultPreferencesPort.writeTheme(nextTheme);
+      }}
+      editorThemePreference={editorThemePreference}
+      availableEditorThemes={defaultEditorThemeRegistry.list()}
+      resolvedEditorTheme={resolvedEditorTheme}
+      onEditorThemeChange={(nextEditorTheme) => {
+        workbench.dispatch({type: 'preference.editorTheme', value: nextEditorTheme});
+        defaultPreferencesPort.writeEditorTheme(nextEditorTheme);
+      }}
+      typography={typography}
+      onTypographyChange={(nextTypography) => {
+        if (JSON.stringify(nextTypography.editor) !== editorTypographyKey) {
+          capturePosition();
+        }
+        workbench.dispatch({type: 'preference.typography', value: nextTypography});
+        defaultPreferencesPort.writeTypography(nextTypography);
       }}
       isDirty={isDirty}
       saveView={saveView}
@@ -1665,6 +1718,7 @@ export default function App() {
                 }}
                 onGeometryChange={handleEditorGeometryChange}
                 maxWidth={contentMaxWidth}
+                typographyKey={editorTypographyKey}
               />
               {tabBar}
             </>

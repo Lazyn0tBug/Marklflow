@@ -66,6 +66,8 @@ interface EditorProps {
    */
   onComposition?: (active: boolean) => void;
   maxWidth?: number | 'full';
+  /** 编辑区排版指纹（字体、字号或行高变化时立即触发替身重测与行号同步）。 */
+  typographyKey?: string;
 }
 
 export const Editor: React.FC<EditorProps> = ({
@@ -81,6 +83,7 @@ export const Editor: React.FC<EditorProps> = ({
   fact,
   onGeometryChange,
   maxWidth = 1024,
+  typographyKey,
 }) => {
   const activeTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
@@ -249,7 +252,7 @@ export const Editor: React.FC<EditorProps> = ({
       document.fonts?.removeEventListener('loadingdone', fontsChanged);
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [value, maxWidth, activeTextareaRef, sessionId, softWrap]);
+  }, [value, maxWidth, activeTextareaRef, sessionId, softWrap, typographyKey]);
 
   // **不留行尾那个 `\r`** ✓ ⇒⇒ 文本框给的是 LF ✓ ⇒⇒ 镜像层量的与用户看到的不是同一份 ✓
   // ⇒⇒ **CRLF 文档的折行位置会偏** ✓ ⇒⇒ ⇒④
@@ -408,17 +411,23 @@ export const Editor: React.FC<EditorProps> = ({
       {/* Editor Centered Container respecting maxWidth; the view clearance comes from mf-view. */}
       <div className="mf-view flex-1 flex justify-center overflow-hidden bg-editor-bg">
         <div
-          className="w-full h-full flex overflow-hidden relative font-mono text-(length:--mf-code-size) border-x border-edge/50 bg-editor-bg"
+          className="w-full h-full flex overflow-hidden relative text-(length:--mf-code-size) border-x bg-editor-bg"
           style={{
             maxWidth: maxWidth === 'full' ? '100%' : `${maxWidth}px`,
+            fontFamily: 'var(--mf-editor-font, var(--font-mono))',
+            borderColor: 'var(--mf-editor-border, var(--mf-edge))',
           }}
         >
           {/* Line Numbers Bar: the width follows the digit count, not the window. */}
           <div
             ref={lineNumbersRef}
             data-line-numbers
-            className="text-right select-none bg-editor-gutter text-editor-muted font-mono text-xs border-r border-edge overflow-hidden leading-6 shrink-0"
-            style={{width: `calc(${String(lineCount).length}ch + 0.5rem)`}}
+            className="text-right select-none bg-editor-gutter text-editor-muted text-xs border-r overflow-hidden shrink-0"
+            style={{
+              width: `calc(${String(lineCount).length}ch + 0.5rem)`,
+              fontFamily: 'var(--mf-editor-font, var(--font-mono))',
+              borderColor: 'var(--mf-editor-border, var(--mf-edge))',
+            }}
           >
             {Array.from({length: lineCount}).map((_, i) => (
               <div key={i}>{i + 1}</div>

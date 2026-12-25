@@ -1,6 +1,10 @@
 // @vitest-environment node
 import {it, expect} from 'vitest';
 import {
+  DEFAULT_EDITOR_THEME_PREFERENCE,
+  DEFAULT_TYPOGRAPHY_PREFERENCES,
+} from '../../src/application/workbench/preferencesPort';
+import {
   checkWorkbenchInvariants,
   initialWorkbenchState,
   reduceWorkbench,
@@ -159,6 +163,8 @@ it('偏好：四样各有一个写入点', () => {
     softWrap: false,
     contentMaxWidth: 'full',
     theme: {mode: 'light', themeId: 'default'},
+    editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+    typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     syncScroll: false,
   });
   // 同值主题派发保持快照引用恒等

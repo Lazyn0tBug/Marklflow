@@ -45,6 +45,8 @@ interface SidebarProps {
   currentMarkdown: string;
   activeHeadingId?: string | null;
   onToggleCollapse?: () => void;
+  /** 工作台界面字体与缩放指纹（变化时重新测量大纲图标光学对齐偏移）。 */
+  uiTypographyKey?: string;
 }
 
 interface OutlinePanelProps {
@@ -195,6 +197,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentMarkdown,
   activeHeadingId,
   onToggleCollapse,
+  uiTypographyKey,
 }) => {
   const [activeTab, setActiveTab] = useState<'docs' | 'outline'>('docs');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -248,7 +251,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (activeTab !== 'outline') return;
     applyInkOffset();
     void document.fonts?.ready.then(applyInkOffset);
-  }, [activeTab, outlineSample, applyInkOffset]);
+  }, [activeTab, outlineSample, uiTypographyKey, applyInkOffset]);
 
   // Only scroll the outline list; highlighting must never move the horizontal workbench.
   // 高亮可见就滚到高亮行；高亮被收起的分支挡住，就滚到那个分支的入口行（§6.1）。

@@ -7,9 +7,11 @@ import type {DocumentLoadResult, RecoveryEntry} from '@marklflow/engine/model';
 import {checkModuleSource} from '../../scripts/check-module-boundaries';
 import {
   DEFAULT_CONTENT_MAX_WIDTH,
+  DEFAULT_EDITOR_THEME_PREFERENCE,
   DEFAULT_SOFT_WRAP,
   DEFAULT_SPLIT_RATIO,
   DEFAULT_SYNC_SCROLL,
+  DEFAULT_TYPOGRAPHY_PREFERENCES,
   createMemoryPreferencesPort,
   parseSoftWrapPreference,
   parseSplitPreference,
@@ -139,6 +141,8 @@ describe('document store & preferences pure ports (S3)', () => {
       syncScroll: DEFAULT_SYNC_SCROLL,
       splitRatio: 0.66,
       theme: {mode: 'light', themeId: 'default'},
+      editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+      typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     });
     const encoded = serializeWorkbenchPreferences({
       version: 1,
@@ -147,6 +151,8 @@ describe('document store & preferences pure ports (S3)', () => {
       syncScroll: false,
       splitRatio: 0.42,
       theme: {mode: 'system', themeId: 'default'},
+      editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+      typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     });
     expect(parseWorkbenchPreferences(encoded)).toEqual({
       version: 1,
@@ -155,6 +161,8 @@ describe('document store & preferences pure ports (S3)', () => {
       syncScroll: false,
       splitRatio: 0.42,
       theme: {mode: 'system', themeId: 'default'},
+      editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+      typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     });
     // Single corrupted field falls back independently without discarding valid siblings.
     expect(
@@ -175,6 +183,8 @@ describe('document store & preferences pure ports (S3)', () => {
       syncScroll: false,
       splitRatio: 0.42,
       theme: {mode: 'light', themeId: 'default'},
+      editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+      typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     });
 
     const prefs = createMemoryPreferencesPort({
@@ -198,6 +208,8 @@ describe('document store & preferences pure ports (S3)', () => {
       syncScroll: true,
       splitRatio: 0.62,
       theme: {mode: 'dark', themeId: 'default'},
+      editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
+      typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     });
     expect(() => prefs.writeSplitRatio(0.05)).toThrow();
     expect(() => prefs.writeContentMaxWidth(0)).toThrow();

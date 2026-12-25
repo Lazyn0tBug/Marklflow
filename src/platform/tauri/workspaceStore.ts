@@ -13,8 +13,10 @@ import {
   parseWorkbenchPreferences,
   serializeWorkbenchPreferences,
   type ContentMaxWidth,
+  type EditorThemePreference,
   type PreferencesPort,
   type ThemePreference,
+  type TypographyPreferences,
   type WorkbenchPreferencesSnapshot,
 } from '@/src/application/workbench/preferencesPort';
 import {
@@ -395,6 +397,8 @@ export function createDesktopPreferencesPort(
       syncScroll: patch.syncScroll ?? current.syncScroll,
       splitRatio: patch.splitRatio ?? current.splitRatio,
       theme: patch.theme ?? current.theme,
+      editorTheme: patch.editorTheme ?? current.editorTheme,
+      typography: patch.typography ?? current.typography,
     };
     const serialized = serializeWorkbenchPreferences(next);
     cached = parseWorkbenchPreferences(serialized);
@@ -414,6 +418,10 @@ export function createDesktopPreferencesPort(
     writeSplitRatio: (splitRatio: number) => writePatch({splitRatio}),
     readTheme: () => readAll().theme,
     writeTheme: (theme: ThemePreference) => writePatch({theme}),
+    readEditorTheme: () => readAll().editorTheme,
+    writeEditorTheme: (editorTheme: EditorThemePreference) => writePatch({editorTheme}),
+    readTypography: () => readAll().typography,
+    writeTypography: (typography: TypographyPreferences) => writePatch({typography}),
   };
 }
 

@@ -245,6 +245,10 @@ describe('Frame-0 workspace bootstrap and desktop KV ports', () => {
       writeSplitRatio: vi.fn(),
       readTheme: () => DEFAULT_WORKBENCH_PREFERENCES.theme,
       writeTheme: vi.fn(),
+      readEditorTheme: () => DEFAULT_WORKBENCH_PREFERENCES.editorTheme,
+      writeEditorTheme: vi.fn(),
+      readTypography: () => DEFAULT_WORKBENCH_PREFERENCES.typography,
+      writeTypography: vi.fn(),
     };
 
     const bootPrefs = serializeWorkbenchPreferences({

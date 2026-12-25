@@ -3,8 +3,10 @@ import {
   parseWorkbenchPreferences,
   serializeWorkbenchPreferences,
   type ContentMaxWidth,
+  type EditorThemePreference,
   type PreferencesPort,
   type ThemePreference,
+  type TypographyPreferences,
   type WorkbenchPreferencesSnapshot,
 } from '@/src/application/workbench/preferencesPort';
 
@@ -45,6 +47,8 @@ function writeWorkbenchPatch(patch: Partial<Omit<WorkbenchPreferencesSnapshot, '
     syncScroll: patch.syncScroll ?? current.syncScroll,
     splitRatio: patch.splitRatio ?? current.splitRatio,
     theme: patch.theme ?? current.theme,
+    editorTheme: patch.editorTheme ?? current.editorTheme,
+    typography: patch.typography ?? current.typography,
   };
   const serialized = serializeWorkbenchPreferences(next);
   try {
@@ -94,6 +98,22 @@ export function writeThemePreference(theme: ThemePreference): void {
   writeWorkbenchPatch({theme});
 }
 
+export function readEditorThemePreference(): EditorThemePreference {
+  return readWorkbenchPreferences().editorTheme;
+}
+
+export function writeEditorThemePreference(editorTheme: EditorThemePreference): void {
+  writeWorkbenchPatch({editorTheme});
+}
+
+export function readTypographyPreference(): TypographyPreferences {
+  return readWorkbenchPreferences().typography;
+}
+
+export function writeTypographyPreference(typography: TypographyPreferences): void {
+  writeWorkbenchPatch({typography});
+}
+
 export const webWorkbenchPreferencesPort: PreferencesPort = {
   readAll: readWorkbenchPreferences,
   readSoftWrap: readSoftWrapPreference,
@@ -106,4 +126,8 @@ export const webWorkbenchPreferencesPort: PreferencesPort = {
   writeSplitRatio: writeSplitPreference,
   readTheme: readThemePreference,
   writeTheme: writeThemePreference,
+  readEditorTheme: readEditorThemePreference,
+  writeEditorTheme: writeEditorThemePreference,
+  readTypography: readTypographyPreference,
+  writeTypography: writeTypographyPreference,
 };

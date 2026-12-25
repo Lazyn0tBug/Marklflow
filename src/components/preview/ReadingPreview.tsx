@@ -123,7 +123,19 @@ export function ReadingPreview({
            */
           data-md-hash={view.mdHash}
           data-preview-reference={view.referenceId}
-          style={documentStyle(theme)}
+          style={(() => {
+            const base = documentStyle(theme);
+            const slotVar =
+              theme.fontFamily === 'serif'
+                ? '--mf-doc-serif-font'
+                : theme.fontFamily === 'mono'
+                  ? '--mf-doc-mono-font'
+                  : '--mf-doc-sans-font';
+            return {
+              ...base,
+              '--mf-font': `var(${slotVar}, ${base['--mf-font']})`,
+            } as React.CSSProperties;
+          })()}
           dangerouslySetInnerHTML={{__html: html}}
         />
       </div>

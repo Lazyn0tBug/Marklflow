@@ -22,10 +22,16 @@ import type {SyncStatus} from '../../application/workspace/documentFileContext';
 import type {SaveControlView} from '../../application/workspace/saveControl';
 import type {LayoutView} from '../../application/workbench/layout';
 import type {
+  EditorThemeDefinition,
+  EditorThemePreference,
+  ResolvedEditorTheme,
+} from '@/src/application/theme/editorTypes';
+import type {
   ResolvedColorScheme,
   ThemePreference,
   UiThemeDefinition,
 } from '@/src/application/theme/types';
+import type {TypographyPreferences} from '@/src/application/theme/typography';
 import type {
   CodeThemeId,
   DiagramThemeId,
@@ -84,6 +90,12 @@ export interface TopBarProps {
   resolvedColorScheme: ResolvedColorScheme;
   availableThemes: readonly UiThemeDefinition[];
   onThemeChange: (next: ThemePreference) => void;
+  editorThemePreference?: EditorThemePreference;
+  availableEditorThemes?: readonly EditorThemeDefinition[];
+  resolvedEditorTheme?: ResolvedEditorTheme;
+  onEditorThemeChange?: (next: EditorThemePreference) => void;
+  typography?: TypographyPreferences;
+  onTypographyChange?: (next: TypographyPreferences) => void;
   isDirty: boolean;
   /**
    * **那个分裂按钮的形状** ✓ ⇒⇒ **界面不自己判** ✓（§8.6 ✓）。
@@ -154,6 +166,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   resolvedColorScheme,
   availableThemes,
   onThemeChange,
+  editorThemePreference,
+  availableEditorThemes,
+  resolvedEditorTheme,
+  onEditorThemeChange,
+  typography,
+  onTypographyChange,
   isDirty,
   saveView,
   onWriteBack,
@@ -314,6 +332,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           themePreference={themePreference}
           availableThemes={availableThemes}
           onThemeChange={onThemeChange}
+          {...(editorThemePreference ? {editorThemePreference} : {})}
+          {...(availableEditorThemes ? {availableEditorThemes} : {})}
+          {...(resolvedEditorTheme ? {resolvedEditorTheme} : {})}
+          {...(onEditorThemeChange ? {onEditorThemeChange} : {})}
+          {...(typography ? {typography} : {})}
+          {...(onTypographyChange ? {onTypographyChange} : {})}
           paperTheme={paperTheme}
           codeTheme={codeTheme}
           formulaTheme={formulaTheme}

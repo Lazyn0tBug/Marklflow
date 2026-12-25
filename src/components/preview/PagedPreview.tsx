@@ -210,10 +210,21 @@ export function PagedPreview({
       tabIndex={0}
       className="mf-pagination mf-view flex-1 h-full overflow-auto bg-preview-backdrop select-text"
       /** **锚定写明为开** ✓ ⇒⇒ 与流式预览同一条理由 ⇒⇒⇒④ */
-      style={{
-        overflowAnchor: 'auto',
-        ...(theme ? (documentStyle(theme) as React.CSSProperties) : {}),
-      }}
+      style={(() => {
+        if (!theme) return {overflowAnchor: 'auto'} as React.CSSProperties;
+        const base = documentStyle(theme);
+        const slotVar =
+          theme.fontFamily === 'serif'
+            ? '--mf-doc-serif-font'
+            : theme.fontFamily === 'mono'
+              ? '--mf-doc-mono-font'
+              : '--mf-doc-sans-font';
+        return {
+          overflowAnchor: 'auto',
+          ...base,
+          '--mf-font': `var(${slotVar}, ${base['--mf-font']})`,
+        } as React.CSSProperties;
+      })()}
       aria-busy={view.state === 'pending'}
       data-pagination-state={
         view.state === 'ready' ? 'ready' : view.state === 'error' ? 'error' : 'pending'
