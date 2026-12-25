@@ -134,6 +134,7 @@ export function ReadingPreview({
             return {
               ...base,
               '--mf-font': `var(${slotVar}, ${base['--mf-font']})`,
+              '--mf-doc-code-font': `var(--mf-doc-mono-font, ${base['--mf-doc-code-font']})`,
             } as React.CSSProperties;
           })()}
           dangerouslySetInnerHTML={{__html: html}}

@@ -90,6 +90,7 @@ import {
   resolveEditorTheme,
 } from '@/src/application/theme/editorPalettes/builtInEditorThemes';
 import {defaultThemeRegistry, resolveUiTheme} from '@/src/application/theme/registry';
+import {toDocumentFontOverrides} from '@/src/application/theme/typography';
 import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
 import {startupClock} from '@/src/platform/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
@@ -372,6 +373,7 @@ export default function App() {
   );
   const editorTypographyKey = useMemo(() => JSON.stringify(typography.editor), [typography.editor]);
   const uiTypographyKey = useMemo(() => JSON.stringify(typography.ui), [typography.ui]);
+  const documentFontOverrides = useMemo(() => toDocumentFontOverrides(typography), [typography]);
   const isDark = resolvedTheme.colorScheme === 'dark';
   useEffect(() => {
     defaultThemeHost.applyTheme(resolvedTheme);
@@ -1637,6 +1639,7 @@ export default function App() {
         workbench.dispatch({type: 'preference.typography', value: nextTypography});
         defaultPreferencesPort.writeTypography(nextTypography);
       }}
+      loadSystemFonts={host.listSystemFonts}
       isDirty={isDirty}
       saveView={saveView}
       onWriteBack={() => reportAsync('save-failed', commands.writeBack())}
@@ -1890,6 +1893,7 @@ export default function App() {
             document={currentDoc}
             mathMode={mathMode}
             resources={resourceSets.for(currentDoc.id)}
+            documentFonts={documentFontOverrides}
             onNotice={pushNotice}
             messageRegionId={messageRegionId}
             returnFocusRef={exportButtonRef}

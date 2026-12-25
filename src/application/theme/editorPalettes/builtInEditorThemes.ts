@@ -1,5 +1,6 @@
 import {
   FOLLOW_WORKBENCH_EDITOR_THEME_ID,
+  sanitizeEditorColorOverrides,
   type EditorThemeDefinition,
   type EditorThemePreference,
   type ResolvedEditorTheme,
@@ -219,7 +220,7 @@ export const SOLARIZED_LIGHT_EDITOR_THEME: EditorThemeDefinition = {
     caret: '#268bd2',
     activeLine: '#f4edd9',
     border: '#e2dbc6',
-    heading: '#268bd2',
+    heading: '#1a659e',
     strong: '#cb4b16',
     emphasis: '#6c71c4',
     quote: '#586e75',
@@ -227,7 +228,7 @@ export const SOLARIZED_LIGHT_EDITOR_THEME: EditorThemeDefinition = {
     url: '#268bd2',
     listMarker: '#b58900',
     codeBg: '#eee8d5',
-    codeInk: '#859900',
+    codeInk: '#4c6b00',
     math: '#d33682',
     directive: '#cb4b16',
     comment: '#7a8a8e',
@@ -289,6 +290,10 @@ export function createEditorThemeRegistry(
     has: (themeId) => byId.has(themeId),
     resolve(preference, workbenchColorScheme) {
       const followFallback = workbenchColorScheme === 'dark' ? darkFallback : lightFallback;
+      const overrides = sanitizeEditorColorOverrides(preference.customOverrides);
+      const mergeTokens = (base: EditorThemeDefinition['tokens']) =>
+        overrides ? {...base, ...overrides} : base;
+
       if (preference.themeId === FOLLOW_WORKBENCH_EDITOR_THEME_ID) {
         return {
           preferenceId: FOLLOW_WORKBENCH_EDITOR_THEME_ID,
@@ -296,7 +301,8 @@ export function createEditorThemeRegistry(
           label: followFallback.label,
           colorScheme: followFallback.colorScheme,
           followsWorkbench: true,
-          tokens: followFallback.tokens,
+          hasCustomOverrides: overrides !== undefined,
+          tokens: mergeTokens(followFallback.tokens),
         };
       }
       const explicit = byId.get(preference.themeId);
@@ -307,7 +313,8 @@ export function createEditorThemeRegistry(
           label: followFallback.label,
           colorScheme: followFallback.colorScheme,
           followsWorkbench: true,
-          tokens: followFallback.tokens,
+          hasCustomOverrides: overrides !== undefined,
+          tokens: mergeTokens(followFallback.tokens),
         };
       }
       return {
@@ -316,7 +323,8 @@ export function createEditorThemeRegistry(
         label: explicit.label,
         colorScheme: explicit.colorScheme,
         followsWorkbench: false,
-        tokens: explicit.tokens,
+        hasCustomOverrides: overrides !== undefined,
+        tokens: mergeTokens(explicit.tokens),
       };
     },
   };

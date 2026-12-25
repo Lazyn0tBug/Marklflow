@@ -21,8 +21,12 @@ import {
 import {
   DEFAULT_EDITOR_THEME_PREFERENCE,
   FOLLOW_WORKBENCH_EDITOR_THEME_ID,
+  WCAG_AA_CONTRAST_MIN,
+  evaluateEditorContrast,
+  isValidEditorHexColor,
   type EditorThemeDefinition,
   type EditorThemePreference,
+  type EditorThemeTokenKey,
   type ResolvedEditorTheme,
 } from '@/src/application/theme/editorTypes';
 import {
@@ -90,6 +94,8 @@ export interface SettingsDialogProps {
   onEditorThemeChange?: (next: EditorThemePreference) => void;
   typography?: TypographyPreferences;
   onTypographyChange?: (next: TypographyPreferences) => void;
+  /** 可选的桌面端系统已安装字体枚举入口（仅返回净化后的字体家族名列表）。 */
+  loadSystemFonts?: () => Promise<readonly string[]>;
 
   // 当前文档呈现（纸面 + 三角色：代码块 / 公式 / 图形）
   paperTheme: StoredPaperThemeId;
@@ -138,6 +144,20 @@ const NAV_ITEMS: readonly {
   {id: 'export', label: '纸张与导出', Icon: FileText},
 ];
 
+const EDITOR_OVERRIDE_FIELDS: readonly {
+  key: EditorThemeTokenKey;
+  label: string;
+}[] = [
+  {key: 'bg', label: '画布底色'},
+  {key: 'ink', label: '正文墨色'},
+  {key: 'heading', label: '标题色'},
+  {key: 'codeBg', label: '代码底色'},
+  {key: 'codeInk', label: '代码文字'},
+  {key: 'keyword', label: '关键词'},
+  {key: 'string', label: '字符串'},
+  {key: 'math', label: '数学公式'},
+];
+
 const NOOP = () => {};
 
 interface FontPickerRowProps {
@@ -146,6 +166,7 @@ interface FontPickerRowProps {
   selection: FontSelection;
   presets: readonly FontPreset[];
   placeholder: string;
+  systemFonts?: readonly string[];
   onChange: (next: FontSelection) => void;
 }
 
@@ -155,6 +176,7 @@ const FontPickerRow: React.FC<FontPickerRowProps> = ({
   selection,
   presets,
   placeholder,
+  systemFonts = [],
   onChange,
 }) => {
   const [customOpen, setCustomOpen] = useState(selection.presetId === CUSTOM_FONT_PRESET_ID);
@@ -205,6 +227,7 @@ const FontPickerRow: React.FC<FontPickerRowProps> = ({
           <input
             id={`${id}-custom`}
             type="text"
+            list={systemFonts.length > 0 ? `${id}-system-fonts` : undefined}
             value={draftCustom}
             placeholder={placeholder}
             aria-label={`${label}自定义名称`}
@@ -219,13 +242,22 @@ const FontPickerRow: React.FC<FontPickerRowProps> = ({
             }}
             className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-subtle"
           />
+          {systemFonts.length > 0 ? (
+            <datalist id={`${id}-system-fonts`}>
+              {systemFonts.map((family) => (
+                <option key={family} value={family} />
+              ))}
+            </datalist>
+          ) : null}
           {customInvalid ? (
             <p className="text-[0.6875rem] text-warning-ink">
               仅支持中英文、数字、空格与 . _ -，不支持引号或分号等特殊符号。
             </p>
           ) : (
             <p className="text-[0.6875rem] text-ink-subtle">
-              输入本机已安装的单个字体家族名，将自动包裹安全引号并附加中文与通用回退栈。
+              {systemFonts.length > 0
+                ? `已检测 ${systemFonts.length} 个本机字体，可直接输入或从下拉候选选择。`
+                : '输入本机已安装的单个字体家族名，将自动包裹安全引号并附加中文与通用回退栈。'}
             </p>
           )}
         </div>
@@ -252,6 +284,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onEditorThemeChange = NOOP,
   typography = DEFAULT_TYPOGRAPHY_PREFERENCES,
   onTypographyChange = NOOP,
+  loadSystemFonts,
   paperTheme,
   codeTheme,
   formulaTheme = 'document-ink',
@@ -268,6 +301,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollPaneRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
+  const [overridePanelOpen, setOverridePanelOpen] = useState(() =>
+    Boolean(editorThemePreference.customOverrides),
+  );
+  const [systemFonts, setSystemFonts] = useState<readonly string[]>([]);
+  const systemFontsLoadedRef = useRef(false);
 
   /**
    * 滑杆拖动中的本地草稿值：仅在松手/按键松开/失焦时写回文档，
@@ -301,6 +339,23 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     target?.scrollIntoView?.({block: 'start'});
   }, [open, initialSection]);
 
+  useEffect(() => {
+    if (!open || !loadSystemFonts || systemFontsLoadedRef.current) return;
+    let cancelled = false;
+    loadSystemFonts()
+      .then((fonts) => {
+        if (cancelled) return;
+        systemFontsLoadedRef.current = true;
+        setSystemFonts(fonts);
+      })
+      .catch(() => {
+        /* 枚举失败时保持静默，用户仍可手输字体家族名 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, loadSystemFonts]);
+
   const jumpToSection = (section: SettingsSection) => {
     setActiveSection(section);
     const target = dialogRef.current?.querySelector<HTMLElement>(`#settings-section-${section}`);
@@ -317,11 +372,28 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const previewEditorTheme =
     resolvedEditorTheme ??
     resolveEditorTheme(editorThemePreference, themePreference.mode === 'light' ? 'light' : 'dark');
+  const editorContrastReport = evaluateEditorContrast(previewEditorTheme.tokens);
   const editorPreviewFontStack = resolveFontStack(
     typography.editor.font,
     EDITOR_FONT_PRESETS,
     'monospace',
   );
+
+  const updateEditorColorOverride = (key: EditorThemeTokenKey, hex: string) => {
+    const normalized = hex.trim().toLowerCase();
+    if (!isValidEditorHexColor(normalized)) return;
+    onEditorThemeChange({
+      themeId: editorThemePreference.themeId,
+      customOverrides: {
+        ...editorThemePreference.customOverrides,
+        [key]: normalized,
+      },
+    });
+  };
+
+  const resetEditorColorOverrides = () => {
+    onEditorThemeChange({themeId: editorThemePreference.themeId});
+  };
 
   const updateUiTypography = (patch: Partial<TypographyPreferences['ui']>) => {
     onTypographyChange({
@@ -682,6 +754,90 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* WCAG AA 对比度状态 + 自定义配色微调面板 */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[0.6875rem] text-ink-muted">
+                      {editorContrastReport.inkRatio !== null
+                        ? `正文对比度 ${editorContrastReport.inkRatio.toFixed(1)}:1 · ${
+                            editorContrastReport.passesAa
+                              ? '满足 WCAG AA'
+                              : `低于 WCAG AA (${WCAG_AA_CONTRAST_MIN}:1)`
+                          }`
+                        : '编辑区自定义配色'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {previewEditorTheme.hasCustomOverrides ? (
+                        <button
+                          type="button"
+                          onClick={resetEditorColorOverrides}
+                          className="mf-button px-2 py-1 rounded-md border border-edge bg-surface-subtle hover:bg-surface-hover text-[0.6875rem] text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+                        >
+                          恢复预设默认
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-expanded={overridePanelOpen}
+                        onClick={() => setOverridePanelOpen((prev) => !prev)}
+                        className="mf-button px-2 py-1 rounded-md border border-edge bg-surface-subtle hover:bg-surface-hover text-[0.6875rem] text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+                      >
+                        {overridePanelOpen ? '收起配色微调' : '自定义配色微调'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {editorContrastReport.warnings.length > 0 ? (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-warning-edge bg-warning-surface/60 px-3 py-2 text-[0.6875rem] text-warning-ink space-y-0.5"
+                    >
+                      <div className="font-medium">
+                        对比度提醒（建议不低于 {WCAG_AA_CONTRAST_MIN}:1）
+                      </div>
+                      {editorContrastReport.warnings.map((warning) => (
+                        <div key={warning.pair}>
+                          {warning.label}：当前 {warning.ratio.toFixed(1)}:1
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {overridePanelOpen ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-lg border border-edge bg-surface-subtle/40 p-2.5">
+                      {EDITOR_OVERRIDE_FIELDS.map(({key, label}) => {
+                        const rawValue = previewEditorTheme.tokens[key];
+                        const colorValue = isValidEditorHexColor(rawValue) ? rawValue : '#000000';
+                        const inputId = `editor-color-override-${key}`;
+                        return (
+                          <label
+                            key={key}
+                            htmlFor={inputId}
+                            className="flex items-center gap-2 rounded-md border border-edge bg-canvas px-2 py-1.5 text-[0.6875rem] text-ink-secondary cursor-pointer"
+                          >
+                            <input
+                              id={inputId}
+                              type="color"
+                              value={colorValue}
+                              aria-label={`编辑区${label}`}
+                              onChange={(event) =>
+                                updateEditorColorOverride(key, event.target.value)
+                              }
+                              className="h-4 w-5 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
+                            />
+                            <span className="min-w-0 truncate">
+                              <span className="block truncate text-ink">{label}</span>
+                              <span className="block font-mono text-[0.625rem] text-ink-subtle uppercase">
+                                {colorValue}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
               {/* 全应用界面字体 + 编辑区字体与排版 */}
@@ -700,6 +856,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     selection={typography.ui.font}
                     presets={UI_FONT_PRESETS}
                     placeholder="如 PingFang SC、Microsoft YaHei"
+                    systemFonts={systemFonts}
                     onChange={(font) => updateUiTypography({font})}
                   />
 
@@ -740,6 +897,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   selection={typography.editor.font}
                   presets={EDITOR_FONT_PRESETS}
                   placeholder="如 Fira Code、Maple Mono、LXGW WenKai Mono"
+                  systemFonts={systemFonts}
                   onChange={(font) => updateEditorTypography({font})}
                 />
 
@@ -1056,6 +1214,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     selection={typography.document.sans}
                     presets={DOCUMENT_SANS_PRESETS}
                     placeholder="如 Noto Sans CJK SC"
+                    systemFonts={systemFonts}
                     onChange={(sans) => updateDocumentTypography({sans})}
                   />
                   <FontPickerRow
@@ -1064,6 +1223,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     selection={typography.document.serif}
                     presets={DOCUMENT_SERIF_PRESETS}
                     placeholder="如 Source Han Serif SC"
+                    systemFonts={systemFonts}
                     onChange={(serif) => updateDocumentTypography({serif})}
                   />
                   <FontPickerRow
@@ -1072,6 +1232,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     selection={typography.document.mono}
                     presets={DOCUMENT_MONO_PRESETS}
                     placeholder="如 JetBrains Mono"
+                    systemFonts={systemFonts}
                     onChange={(mono) => updateDocumentTypography({mono})}
                   />
                 </div>

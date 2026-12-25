@@ -223,6 +223,7 @@ export function PagedPreview({
           overflowAnchor: 'auto',
           ...base,
           '--mf-font': `var(${slotVar}, ${base['--mf-font']})`,
+          '--mf-doc-code-font': `var(--mf-doc-mono-font, ${base['--mf-doc-code-font']})`,
         } as React.CSSProperties;
       })()}
       aria-busy={view.state === 'pending'}

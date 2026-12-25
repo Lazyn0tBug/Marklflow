@@ -1,8 +1,11 @@
 import {z} from 'zod';
 import {
   DEFAULT_EDITOR_THEME_PREFERENCE,
+  EDITOR_HEX_COLOR_RE,
   EDITOR_THEME_ID_MAX_LEN,
   EDITOR_THEME_ID_PATTERN,
+  EDITOR_THEME_TOKEN_KEYS,
+  sanitizeEditorColorOverrides,
   type EditorThemePreference,
 } from '@/src/application/theme/editorTypes';
 import {
@@ -90,11 +93,46 @@ const themeValueSchema = z
   })
   .strict();
 
+const editorThemeTokenKeySchema = z.enum(
+  EDITOR_THEME_TOKEN_KEYS as unknown as [string, ...string[]],
+);
+
+const editorColorOverridesSchema = z.partialRecord(
+  editorThemeTokenKeySchema,
+  z.string().regex(EDITOR_HEX_COLOR_RE),
+);
+
 const editorThemeValueSchema = z
   .object({
     themeId: z.string().min(1).max(EDITOR_THEME_ID_MAX_LEN).regex(EDITOR_THEME_ID_PATTERN),
+    customOverrides: editorColorOverridesSchema.optional(),
   })
   .strict();
+
+function cloneEditorThemePreference(pref: EditorThemePreference): EditorThemePreference {
+  const overrides = sanitizeEditorColorOverrides(pref.customOverrides);
+  return overrides
+    ? {themeId: pref.themeId, customOverrides: {...overrides}}
+    : {themeId: pref.themeId};
+}
+
+function normalizeEditorThemePreference(input: unknown): EditorThemePreference {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return DEFAULT_EDITOR_THEME_PREFERENCE;
+  }
+  const record = input as Record<string, unknown>;
+  const themeIdParsed = z
+    .string()
+    .min(1)
+    .max(EDITOR_THEME_ID_MAX_LEN)
+    .regex(EDITOR_THEME_ID_PATTERN)
+    .safeParse(record.themeId);
+  const themeId = themeIdParsed.success
+    ? themeIdParsed.data
+    : DEFAULT_EDITOR_THEME_PREFERENCE.themeId;
+  const overrides = sanitizeEditorColorOverrides(record.customOverrides);
+  return overrides ? {themeId, customOverrides: overrides} : {themeId};
+}
 
 export const softWrapPreferenceSchema = z
   .object({
@@ -262,7 +300,7 @@ export function parseWorkbenchPreferences(
   const syncScroll = z.boolean().safeParse(record.syncScroll);
   const splitRatio = splitRatioSchema.safeParse(record.splitRatio);
   const theme = themeValueSchema.safeParse(record.theme);
-  const editorTheme = editorThemeValueSchema.safeParse(record.editorTheme);
+  const editorTheme = normalizeEditorThemePreference(record.editorTheme);
   const typography = normalizeTypographyPreferences(record.typography);
 
   return {
@@ -274,9 +312,7 @@ export function parseWorkbenchPreferences(
     theme: theme.success
       ? {mode: theme.data.mode, themeId: theme.data.themeId}
       : DEFAULT_THEME_PREFERENCE,
-    editorTheme: editorTheme.success
-      ? {themeId: editorTheme.data.themeId}
-      : DEFAULT_EDITOR_THEME_PREFERENCE,
+    editorTheme,
     typography,
   };
 }
@@ -292,9 +328,7 @@ export function serializeWorkbenchPreferences(snapshot: WorkbenchPreferencesSnap
       mode: snapshot.theme.mode,
       themeId: snapshot.theme.themeId,
     },
-    editorTheme: {
-      themeId: snapshot.editorTheme.themeId,
-    },
+    editorTheme: cloneEditorThemePreference(snapshot.editorTheme),
     typography: cloneTypographyPreferences(snapshot.typography),
   });
   return JSON.stringify(value);
@@ -354,7 +388,7 @@ export function createMemoryPreferencesPort(
       ? {mode: initial.theme.mode, themeId: initial.theme.themeId}
       : DEFAULT_THEME_PREFERENCE,
     editorTheme: initial?.editorTheme
-      ? {themeId: initial.editorTheme.themeId}
+      ? cloneEditorThemePreference(initial.editorTheme)
       : DEFAULT_EDITOR_THEME_PREFERENCE,
     typography: initial?.typography
       ? cloneTypographyPreferences(initial.typography)
@@ -367,7 +401,9 @@ export function createMemoryPreferencesPort(
       ...patch,
       version: 1,
       theme: patch.theme ? {mode: patch.theme.mode, themeId: patch.theme.themeId} : snapshot.theme,
-      editorTheme: patch.editorTheme ? {themeId: patch.editorTheme.themeId} : snapshot.editorTheme,
+      editorTheme: patch.editorTheme
+        ? cloneEditorThemePreference(patch.editorTheme)
+        : cloneEditorThemePreference(snapshot.editorTheme),
       typography: patch.typography
         ? cloneTypographyPreferences(patch.typography)
         : cloneTypographyPreferences(snapshot.typography),
@@ -378,7 +414,7 @@ export function createMemoryPreferencesPort(
     readAll: () => ({
       ...snapshot,
       theme: {...snapshot.theme},
-      editorTheme: {...snapshot.editorTheme},
+      editorTheme: cloneEditorThemePreference(snapshot.editorTheme),
       typography: cloneTypographyPreferences(snapshot.typography),
     }),
     readSoftWrap: () => snapshot.softWrap,
@@ -391,7 +427,7 @@ export function createMemoryPreferencesPort(
     writeSplitRatio: (splitRatio) => update({splitRatio}),
     readTheme: () => ({...snapshot.theme}),
     writeTheme: (theme) => update({theme}),
-    readEditorTheme: () => ({...snapshot.editorTheme}),
+    readEditorTheme: () => cloneEditorThemePreference(snapshot.editorTheme),
     writeEditorTheme: (editorTheme) => update({editorTheme}),
     readTypography: () => cloneTypographyPreferences(snapshot.typography),
     writeTypography: (typography) => update({typography}),

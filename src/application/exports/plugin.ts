@@ -1,5 +1,6 @@
 import type {
   ArchiveManifestEntry,
+  DocumentFontOverrides,
   DocumentRecord,
   ExportHtmlArtifact,
   OutputIssue,
@@ -46,6 +47,7 @@ export interface ExportPreflightOptions {
   readonly allowRemoteAssets: boolean;
   /** **预告用会话语义的组织** ✓：与预览共享缓存和刷新 ✓，不是接受操作的冻结 ✓（M6c ✓）。 */
   readonly resources: ResourceSet;
+  readonly fonts?: DocumentFontOverrides | undefined;
 }
 
 export interface ExportPreflightResult {
@@ -122,6 +124,7 @@ export interface ExportKernelHost {
       allowRemoteAssets: boolean;
       /** **组织上下文** ✓（M6c ✓）：预告传会话集合 ✓；接受操作后传**冻结形态** ✓（§11 ✓）。 */
       assets: AssetOrganizer;
+      fonts?: DocumentFontOverrides | undefined;
     },
   ): Promise<ExportHtmlArtifact>;
   selectSave(file: ExportFile): Promise<ByteSaveTarget | undefined>;

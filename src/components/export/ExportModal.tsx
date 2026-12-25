@@ -4,7 +4,7 @@ import {
   type ResolvedExportSession,
 } from '@/src/platform/exportService';
 import type {ResourceSet} from '@marklflow/engine';
-import type {OutputIssue} from '@marklflow/engine/model';
+import type {DocumentFontOverrides, OutputIssue} from '@marklflow/engine/model';
 import type {ExportService} from '../../application/exports/exportService';
 import {exportFile} from '../../application/exports/exportFile';
 import {
@@ -72,6 +72,8 @@ interface ExportModalProps {
   mathMode: 'mathml' | 'svg';
   /** **当前文档的会话资产集** ✓（M6c ✓）：预告用会话语义 ✓，接受操作由服务冻结 ✓（§2 ✓）。 */
   resources: ResourceSet;
+  /** 应用级文档字体槽映射（同步至 HTML / PDF / DOCX 导出）。 */
+  documentFonts?: DocumentFontOverrides | undefined;
   onNotice?: (notice: ExportNotice) => void;
   messageRegionId?: string;
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
@@ -93,6 +95,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   document: doc,
   mathMode,
   resources,
+  documentFonts,
   onNotice,
   messageRegionId,
   returnFocusRef,
@@ -192,7 +195,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (!isOpen || service.busy || !service.supportsPreflight?.(selectedFormat, 'issues')) return;
     let cancelled = false;
     service
-      .preflight(selectedFormat, doc, {allowRemoteAssets: selection.allowRemoteAssets, resources})
+      .preflight(selectedFormat, doc, {
+        allowRemoteAssets: selection.allowRemoteAssets,
+        resources,
+        ...(documentFonts ? {fonts: documentFonts} : {}),
+      })
       .then(({issues}) => {
         if (cancelled || !issues) return;
         diagnostic('export-dialog', 'docx-preview', issues.length);
@@ -204,14 +211,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, doc, service, selectedFormat, selection.allowRemoteAssets]);
+  }, [isOpen, doc, service, selectedFormat, selection.allowRemoteAssets, resources, documentFonts]);
 
   useEffect(() => {
     if (!isOpen || service.busy) return;
     let cancelled = false;
     setPageCount(undefined);
     service
-      .countPages?.(doc, {mathMode, allowRemoteAssets: selection.allowRemoteAssets, resources})
+      .countPages?.(doc, {
+        mathMode,
+        allowRemoteAssets: selection.allowRemoteAssets,
+        resources,
+        ...(documentFonts ? {fonts: documentFonts} : {}),
+      })
       .then((count) => {
         if (!cancelled) setPageCount(count);
       })
@@ -221,7 +233,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, doc, service, mathMode, selection.allowRemoteAssets]);
+  }, [isOpen, doc, service, mathMode, selection.allowRemoteAssets, resources, documentFonts]);
 
   useEffect(() => {
     if (isOpen && !service.busy) {
@@ -317,6 +329,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           mathMode,
           allowRemoteAssets: selection.allowRemoteAssets,
           resources,
+          ...(documentFonts ? {fonts: documentFonts} : {}),
         },
         {
           confirmDocx: (issues) => {

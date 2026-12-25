@@ -28,7 +28,11 @@ export {
 // ---- 渲染与分页 ----
 export {renderDocument, assertArtifact, uniqueSvgIds} from './src/render/documentRenderer';
 export {paginateDocument, type PaginatedDocument} from './src/render/documentPaginator';
-export {documentStyle, DOCUMENT_CSS} from './src/render/documentPresentation';
+export {
+  documentStyle,
+  DOCUMENT_CSS,
+  resolveDocumentExportFonts,
+} from './src/render/documentPresentation';
 export {
   DOCUMENT_PAPER_CSS_VARS,
   DOCUMENT_PAPER_LIST,

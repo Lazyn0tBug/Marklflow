@@ -106,7 +106,7 @@
 }
 .mf-doc pre,
 .mf-doc code {
-  font-family: Consolas, 'Cascadia Code', 'Microsoft YaHei', monospace;
+  font-family: var(--mf-doc-code-font, Consolas, 'Cascadia Code', 'Microsoft YaHei', monospace);
 }
 .mf-doc code {
   font-size: 0.9em;

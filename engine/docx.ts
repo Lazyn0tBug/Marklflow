@@ -7,6 +7,6 @@
  * ⇒⇒ 消费方只应从本子路径拿这几件 ✓（`groupDocxIssues` 与诊断形状不携带 docx ✓ ⇒⇒
  * 仍住 barrel 与 `./model` ✓）。
  */
-export {exportDocumentToDocx} from './src/export/docxExporter';
+export {exportDocumentToDocx, resolveDocxTypographyFonts} from './src/export/docxExporter';
 export {planDocxFormula, docxFormulaSource} from './src/export/mathmlToOoml';
 export {inspectDocx} from './src/export/outputCapabilities';

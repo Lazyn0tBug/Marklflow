@@ -24,6 +24,7 @@ import {
   type NativeSelection,
 } from './tauri/files';
 import {installNativeDiagramAdapters as defaultInstallNativeDiagrams} from './tauri/diagrams';
+import {listNativeSystemFonts as defaultListSystemFonts} from './tauri/fonts';
 import {isDesktopRuntime} from './tauri/runtime';
 import {createNativeSourceImport, nativeFileReference} from './tauri/sourceImport';
 import {
@@ -91,6 +92,8 @@ export interface HostPlatform {
   readonly windowAppearance: WindowAppearancePort;
   /** 按运行期配置装配受控本机图形引擎（PlantUML / Graphviz）；未启用或 Web 端返回 `false`。 */
   installNativeDiagrams(): Promise<boolean>;
+  /** 桌面端受控枚举本机已安装系统字体家族名（只返家族名、零路径泄露；Web 端返回空数组）。 */
+  listSystemFonts(): Promise<readonly string[]>;
 }
 
 export interface HostPlatformDependencies {
@@ -108,6 +111,7 @@ export interface HostPlatformDependencies {
   readonly releaseNativeFile?: (key: string) => Promise<void>;
   readonly bindings?: NativeBindingStorePort;
   readonly installNativeDiagrams?: () => Promise<boolean>;
+  readonly listSystemFonts?: () => Promise<readonly string[]>;
 }
 
 /**
@@ -130,6 +134,7 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
     restore: defaultRestoreNativeBindings,
   };
   const installNativeDiagrams = deps.installNativeDiagrams ?? defaultInstallNativeDiagrams;
+  const listSystemFonts = deps.listSystemFonts ?? defaultListSystemFonts;
 
   return {
     detectDesktop,
@@ -173,5 +178,6 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
     logDirectory: logDir,
     windowAppearance,
     installNativeDiagrams: () => installNativeDiagrams(),
+    listSystemFonts: () => listSystemFonts(),
   };
 }

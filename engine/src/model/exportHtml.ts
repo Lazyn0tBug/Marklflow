@@ -3,6 +3,29 @@ import {z} from 'zod';
 import {assetSchema} from './documentSchema';
 import {PAPER_SIZE_NAMES} from './paperSizes';
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+/**
+ * 导出阶段使用的文档三域字体栈与结构化首选字体名（由应用级三域字体配置解析传入）。
+ * `sans` / `serif` / `mono` 用于 HTML / PDF 渲染变量，`primary*` 用于 DOCX 样式表直写，
+ * 避免导出器反向对 CSS 字符串做脆弱子串匹配。
+ */
+export interface DocumentFontOverrides {
+  readonly sans?: string | undefined;
+  readonly serif?: string | undefined;
+  readonly mono?: string | undefined;
+  readonly primarySans?: string | undefined;
+  readonly primarySerif?: string | undefined;
+  readonly primaryMono?: string | undefined;
+}
+
+export const exportDocumentFontsSchema = z
+  .object({
+    body: z.string().min(1).max(64),
+    code: z.string().min(1).max(64),
+  })
+  .strict()
+  .readonly();
+export type ExportDocumentFonts = z.infer<typeof exportDocumentFontsSchema>;
+
 export const exportHtmlSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -33,6 +56,7 @@ export const exportHtmlSchema = z
       .object({
         css: z.string(),
         variables: z.record(z.string(), z.string()).readonly(),
+        fonts: exportDocumentFontsSchema.optional(),
         page: z
           .object({
             size: z.enum(PAPER_SIZE_NAMES),

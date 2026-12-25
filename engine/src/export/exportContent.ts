@@ -1,9 +1,17 @@
 import type {DocumentRecord} from '../model/document';
 import {documentSchema} from '../model/documentSchema';
 import {ENGINE_VERSION} from '../model/engineVersion';
-import {exportHtmlSchema, type ExportHtmlArtifact} from '../model/exportHtml';
+import {
+  exportHtmlSchema,
+  type DocumentFontOverrides,
+  type ExportHtmlArtifact,
+} from '../model/exportHtml';
 import {renderDocument} from '../render/documentRenderer';
-import {DOCUMENT_CSS, documentStyle} from '../render/documentPresentation';
+import {
+  DOCUMENT_CSS,
+  documentStyle,
+  resolveDocumentExportFonts,
+} from '../render/documentPresentation';
 import {enginePorts} from './enginePorts';
 import {assertSelfContainedCss, assertNoUnresolvedResources} from './documentAssets';
 import {ResourceSet, type AssetOrganizer} from './resourceSet';
@@ -16,6 +24,8 @@ export async function prepareExportContent(
     allowRemoteAssets?: boolean;
     /** **组织上下文** ✓（M6c ✓）：接受操作传 `freeze()` 的冻结形态 ✓；缺省用无状态组织（无本地、不落缓存 ✓）。 */
     assets?: AssetOrganizer;
+    /** 可选文档三域字体覆写（使 HTML / PDF / DOCX 导出对齐应用级文档字体配置）。 */
+    fonts?: DocumentFontOverrides | undefined;
   } = {},
 ): Promise<ExportHtmlArtifact> {
   const doc = documentSchema.parse(input),
@@ -43,12 +53,14 @@ export async function prepareExportContent(
   const sha256Hex = enginePorts().sha256Hex;
   const mdHash = await sha256Hex(encode(doc.markdown));
   // Advance this renderer contract when engine/policy behavior changes; never hash transient SVG IDs.
+  const exportFonts = resolveDocumentExportFonts(doc.theme, options.fonts);
   const renderConfigVersion = await sha256Hex(
     encode(
       JSON.stringify({
         contract: 'export-html-v3',
         theme: doc.theme,
         options: {...doc.options, mathMode: mode},
+        ...(options.fonts ? {fonts: options.fonts} : {}),
         css: DOCUMENT_CSS,
         assets: collected.assets.map((asset) => [asset.source, asset.sha256]),
       }),
@@ -67,7 +79,8 @@ export async function prepareExportContent(
     html: collected.html,
     presentation: {
       css: DOCUMENT_CSS,
-      variables: documentStyle(doc.theme),
+      variables: documentStyle(doc.theme, options.fonts),
+      fonts: exportFonts,
       page: {size: doc.theme.paperSize, margins: doc.theme.margins},
     },
     mathMode: mode,

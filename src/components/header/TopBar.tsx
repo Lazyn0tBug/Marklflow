@@ -96,6 +96,7 @@ export interface TopBarProps {
   onEditorThemeChange?: (next: EditorThemePreference) => void;
   typography?: TypographyPreferences;
   onTypographyChange?: (next: TypographyPreferences) => void;
+  loadSystemFonts?: () => Promise<readonly string[]>;
   isDirty: boolean;
   /**
    * **那个分裂按钮的形状** ✓ ⇒⇒ **界面不自己判** ✓（§8.6 ✓）。
@@ -172,6 +173,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onEditorThemeChange,
   typography,
   onTypographyChange,
+  loadSystemFonts,
   isDirty,
   saveView,
   onWriteBack,
@@ -338,6 +340,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {...(onEditorThemeChange ? {onEditorThemeChange} : {})}
           {...(typography ? {typography} : {})}
           {...(onTypographyChange ? {onTypographyChange} : {})}
+          {...(loadSystemFonts ? {loadSystemFonts} : {})}
           paperTheme={paperTheme}
           codeTheme={codeTheme}
           formulaTheme={formulaTheme}

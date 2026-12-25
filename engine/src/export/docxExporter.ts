@@ -22,7 +22,8 @@ import {
   type INumberingOptions,
   PageBreak,
 } from 'docx';
-import type {ExportHtmlArtifact} from '../model/exportHtml';
+import type {ExportDocumentFonts, ExportHtmlArtifact} from '../model/exportHtml';
+import {firstConcreteFontFromStack} from '../render/documentPresentation';
 import {inspectDocx, groupDocxIssues} from './outputCapabilities';
 import {docxFormulaSource, planDocxFormula} from './mathmlToOoml';
 import {waitForLayout, withDeadline} from './documentPrint';
@@ -32,6 +33,25 @@ interface InlineContext {
   bookmarks: Map<string, string>;
   width: number;
   height: number;
+  codeFont: string;
+}
+
+/**
+ * 解析 DOCX 导出应写入的正文与代码字体名：
+ * 优先消费规范产物中已结构化的 `presentation.fonts`，旧产物无该字段时再从字体栈提取首个具体字体名。
+ */
+export function resolveDocxTypographyFonts(input: ExportHtmlArtifact): ExportDocumentFonts {
+  if (input.presentation.fonts) {
+    return input.presentation.fonts;
+  }
+  const bodyStack = input.presentation.variables['--mf-font'];
+  const codeStack = input.presentation.variables['--mf-doc-code-font'];
+  const body =
+    bodyStack && bodyStack.includes('Noto Serif')
+      ? firstConcreteFontFromStack(bodyStack, 'SimSun')
+      : firstConcreteFontFromStack(bodyStack, 'Microsoft YaHei');
+  const code = firstConcreteFontFromStack(codeStack, 'Consolas');
+  return {body, code};
 }
 interface InlineStyle {
   bold?: boolean;
@@ -207,7 +227,7 @@ async function inline(node: Node, context: InlineContext, style: InlineStyle = {
     bold: style.bold || tag === 'strong' || tag === 'b',
     italics: style.italics || tag === 'em' || tag === 'i',
     strike: style.strike || tag === 'del',
-    ...(tag === 'code' ? {font: 'Consolas'} : {}),
+    ...(tag === 'code' ? {font: context.codeFont} : {}),
     superScript: style.superScript || tag === 'sup',
     subScript: style.subScript || tag === 'sub',
   };
@@ -256,10 +276,12 @@ export async function exportDocumentToDocx(
       const m = input.presentation.page.margins,
         twips = (mm: number) => Math.round((mm * 1440) / 25.4);
       const paper = PAPER_SIZES[input.presentation.page.size];
+      const docxFonts = resolveDocxTypographyFonts(input);
       const context: InlineContext = {
         bookmarks: new Map(),
         width: ((paper.widthMm - m.left - m.right) * 96) / 25.4,
         height: ((paper.heightMm - m.top - m.bottom) * 96) / 25.4 - 20,
+        codeFont: docxFonts.code,
       };
       // The section margins are the only margin here: the document padding belongs to the screen and HTML export.
       root.style.cssText +=
@@ -467,11 +489,7 @@ export async function exportDocumentToDocx(
           default: {
             document: {
               run: {
-                font: (input.presentation.variables['--mf-font'] || '').includes('Consolas')
-                  ? 'Consolas'
-                  : (input.presentation.variables['--mf-font'] || '').includes('Noto Serif')
-                    ? 'SimSun'
-                    : 'Microsoft YaHei',
+                font: docxFonts.body,
                 size: Math.round(
                   Number.parseFloat(input.presentation.variables['--mf-size'] || '15') * 1.5,
                 ),

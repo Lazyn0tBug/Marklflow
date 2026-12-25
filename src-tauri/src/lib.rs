@@ -6,6 +6,7 @@ mod commands;
 mod config;
 mod diagrams;
 mod files;
+mod fonts;
 mod hash;
 mod image_encode;
 mod logging;
@@ -187,7 +188,8 @@ pub fn run() {
             workspace_store::list_native_recoveries,
             workspace_store::clear_native_recoveries,
             workspace_store::import_native_workspace,
-            workspace_store::write_native_workspace_kv
+            workspace_store::write_native_workspace_kv,
+            fonts::list_system_fonts
         ]);
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。

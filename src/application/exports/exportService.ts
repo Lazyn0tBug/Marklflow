@@ -1,5 +1,6 @@
 import type {
   ArchiveManifestEntry,
+  DocumentFontOverrides,
   DocumentRecord,
   ExportHtmlArtifact,
   OutputIssue,
@@ -64,6 +65,8 @@ export interface ExportInput {
   allowRemoteAssets: boolean;
   /** **当前文档的会话资产集** ✓（M6c ✓）：`run` 在**接受操作那一刻**冻结它 ✓（§2 ✓）。 */
   resources: ResourceSet;
+  /** 可选应用级文档字体覆写（使 HTML / PDF / DOCX 导出对齐文档字体设置）。 */
+  fonts?: DocumentFontOverrides | undefined;
 }
 
 /** **兼容全量端口表**：由内核宿主原语与内置格式插件端口组合而成，供既有测试与调用方兼容使用 ✓。 */
@@ -145,6 +148,7 @@ export class ExportService {
           allowRemoteAssets: options.allowRemoteAssets,
           // **预告用会话语义的组织** ✓：与预览共享缓存和刷新 ✓，不是接受操作的冻结 ✓（M6c ✓）。
           assets: options.resources,
+          ...(options.fonts ? {fonts: options.fonts} : {}),
         }),
     });
   }
@@ -155,7 +159,12 @@ export class ExportService {
    */
   async countPages(
     doc: DocumentRecord,
-    options: {mathMode: 'mathml' | 'svg'; allowRemoteAssets: boolean; resources: ResourceSet},
+    options: {
+      mathMode: 'mathml' | 'svg';
+      allowRemoteAssets: boolean;
+      resources: ResourceSet;
+      fonts?: DocumentFontOverrides | undefined;
+    },
   ): Promise<number> {
     const provider = this.registry
       .list()
@@ -168,7 +177,11 @@ export class ExportService {
       throw new Error('当前导出宿主未提供分页计数能力');
     }
     // **预告用会话语义的组织** ✓：与预览共享缓存和刷新 ✓，不是接受操作的冻结 ✓（M6c ✓）。
-    const artifact = await this.host.prepare(doc, {...options, assets: options.resources});
+    const artifact = await this.host.prepare(doc, {
+      ...options,
+      assets: options.resources,
+      ...(options.fonts ? {fonts: options.fonts} : {}),
+    });
     return this.host.countPages(artifact);
   }
 
@@ -268,6 +281,7 @@ export class ExportService {
               mathMode: resolvedMathMode,
               allowRemoteAssets,
               assets: frozen,
+              ...(input.fonts ? {fonts: input.fonts} : {}),
             })
           : undefined;
 

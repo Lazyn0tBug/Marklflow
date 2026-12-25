@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import type {DocumentFontOverrides} from '@marklflow/engine/model';
 
 /**
  * 全应用三域字体管理纯层模型、预设表与防 CSS 注入校验（`docs/specs/editor-theme-and-typography.md` §3）。
@@ -478,6 +479,22 @@ export function resolveTypographyCssVars(
       DOCUMENT_MONO_PRESETS,
       'monospace',
     ),
+  };
+}
+
+/** 将应用级文档字体偏好解析为引擎导出阶段使用的结构化字体栈与首选字体名。 */
+export function toDocumentFontOverrides(typography: TypographyPreferences): DocumentFontOverrides {
+  const normalized = normalizeTypographyPreferences(typography);
+  const sans = resolveFontStack(normalized.document.sans, DOCUMENT_SANS_PRESETS, 'sans-serif');
+  const serif = resolveFontStack(normalized.document.serif, DOCUMENT_SERIF_PRESETS, 'serif');
+  const mono = resolveFontStack(normalized.document.mono, DOCUMENT_MONO_PRESETS, 'monospace');
+  return {
+    sans,
+    serif,
+    mono,
+    primarySans: resolvePrimaryFontName(normalized.document.sans, DOCUMENT_SANS_PRESETS),
+    primarySerif: resolvePrimaryFontName(normalized.document.serif, DOCUMENT_SERIF_PRESETS),
+    primaryMono: resolvePrimaryFontName(normalized.document.mono, DOCUMENT_MONO_PRESETS),
   };
 }
 
