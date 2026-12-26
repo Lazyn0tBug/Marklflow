@@ -39,7 +39,6 @@ export const UNGUARDED: Record<string, string> = {
   get_runtime_prefs:
     '只报应用自己的运行期配置（导出的根、平台有没有静默 PDF 能力），不碰文件、不铸授权',
   log_event: '只写日志；准入看 logging::log_writer_allowed（主窗口与已登记的探针实例）',
-  encode_avif: '只做编码：把交给它的 PNG 字节编成 AVIF 字节，不碰文件、不弹框、不铸授权',
   open_log_directory: '只报应用自己的日志目录并把它交给文件管理器，不碰文件、不铸授权',
 };
 
@@ -88,11 +87,12 @@ export function registeredCommands(source: string): string[] {
   return names;
 }
 
-/** 走守卫的命令 ✓：产品入口 `in_command_span(WebCommand::X` ✓，以及**同守卫的那条缝** ✓
- * ⇒⇒ `with_command_identity(WebCommand::X`（自带身份 ✓，`ensure_allowed` 在缝里照样判 ✓）⇒⇒④。 */
+/** 走守卫的命令：同步入口 `in_command_span`、阻塞线程池入口 `in_blocking_command_span`、
+ * 异步对话框入口 `in_async_command_span`，以及同守卫缝 `with_command_identity`。 */
 function guardedCommands(source: string): string[] {
   const names: string[] = [];
-  const pattern = /(?:in_command_span|with_command_identity)\(\s*WebCommand::([A-Za-z0-9_]+)/g;
+  const pattern =
+    /(?:in_command_span|in_blocking_command_span|in_async_command_span|with_command_identity)\(\s*WebCommand::([A-Za-z0-9_]+)/g;
   for (const match of source.matchAll(pattern)) names.push(snake(match[1] ?? ''));
   return names;
 }

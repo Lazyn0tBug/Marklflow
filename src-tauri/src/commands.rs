@@ -97,6 +97,8 @@ pub enum WebCommand {
     WriteNativeWorkspaceKv,
     /// **受控枚举本机已安装系统字体家族名**（只返回去重家族名，严禁暴露字体文件路径）。
     ListSystemFonts,
+    /// **受控原生图片 AVIF 编码**（受来源守卫保护，在阻塞线程池中执行并施加输入大小与像素上限）。
+    EncodeAvif,
 }
 
 /// 命令枚举的日志名。
@@ -134,6 +136,7 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::ImportNativeWorkspace => "import_native_workspace",
         WebCommand::WriteNativeWorkspaceKv => "write_native_workspace_kv",
         WebCommand::ListSystemFonts => "list_system_fonts",
+        WebCommand::EncodeAvif => "encode_avif",
         WebCommand::PageExport => "page_export",
     }
 }
@@ -147,7 +150,7 @@ mod tests {
         // 页面回传的命令名（serde 的 snake_case ✓）与日志里的命令名（`command_name` ✓）
         // 必须是**同一个字符串** ✓：不然跨侧配对就配不上 ✓，
         // 而配对不上时两侧各说各话 ✓，没人看得出来 ✓。
-        let cases: [(WebCommand, &str); 26] = [
+        let cases: [(WebCommand, &str); 29] = [
             (WebCommand::GetPlatformInfo, "get_platform_info"),
             (WebCommand::SelectNativeOpen, "select_native_open"),
             (WebCommand::SelectNativeSave, "select_native_save"),
@@ -164,6 +167,8 @@ mod tests {
                 "is_native_target_present",
             ),
             (WebCommand::ReleaseNativeFile, "release_native_file"),
+            (WebCommand::PageExport, "page_export"),
+            (WebCommand::OpenLogDirectory, "open_log_directory"),
             (WebCommand::PrintNativePdf, "print_native_pdf"),
             (WebCommand::ReadNativeResource, "read_native_resource"),
             (WebCommand::SyncWindowTheme, "sync_window_theme"),
@@ -186,6 +191,7 @@ mod tests {
                 "write_native_workspace_kv",
             ),
             (WebCommand::ListSystemFonts, "list_system_fonts"),
+            (WebCommand::EncodeAvif, "encode_avif"),
         ];
         for (command, name) in cases {
             assert_eq!(command_name(command), name, "日志名与页面发的名字不一致");

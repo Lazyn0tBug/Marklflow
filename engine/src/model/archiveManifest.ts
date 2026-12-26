@@ -35,7 +35,7 @@ export const ARCHIVE_PATH_MAX_BYTES = 1024;
 export const ARCHIVE_MAX_ENTRIES = 4096;
 
 /**
- * 校验单个 POSIX 相对归档路径，拒绝越界、绝对路径、盘符、反斜杠、空段与控制字符。
+ * 校验单个 POSIX 相对归档路径，拒绝越界、绝对路径、任意段冒号/盘符、反斜杠、空段与控制字符。
  * 与 Rust 侧 `zip_writer::validate_archive_path` 保持 1:1 规则对齐。
  */
 export function validateArchivePath(archivePath: string): string {
@@ -52,6 +52,9 @@ export function validateArchivePath(archivePath: string): string {
   if (archivePath.includes('\\')) {
     throw new Error(`归档条目路径必须使用 POSIX 斜杠：${archivePath}`);
   }
+  if (archivePath.includes(':')) {
+    throw new Error(`归档条目路径不能包含冒号、盘符或协议前缀：${archivePath}`);
+  }
   for (let i = 0; i < archivePath.length; i++) {
     const code = archivePath.charCodeAt(i);
     if (code <= 0x1f || code === 0x7f) {
@@ -59,10 +62,6 @@ export function validateArchivePath(archivePath: string): string {
     }
   }
   const segments = archivePath.split('/');
-  const first = segments[0] ?? '';
-  if (first.includes(':')) {
-    throw new Error(`归档条目路径不能包含盘符或协议前缀：${archivePath}`);
-  }
   for (const segment of segments) {
     if (!segment || segment === '.' || segment === '..') {
       throw new Error(`归档条目路径包含非法段：${archivePath}`);

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::process::Command;
 
 use crate::commands::WebCommand;
-use crate::files::ipc::{in_command_span, NativeFailure};
+use crate::files::ipc::{in_blocking_command_span, NativeFailure};
 
 const MAX_FONT_FAMILY_CHARS: usize = 64;
 const MAX_RETURNED_FAMILIES: usize = 512;
@@ -195,16 +195,16 @@ fn collect_system_font_families() -> Vec<String> {
     }
 }
 
-/// 受保护命令：返回本机已安装系统字体家族名列表（已清洗、去重、零路径泄露）。
+/// 受保护命令：在阻塞线程池中枚举本机已安装系统字体家族名（已清洗、去重、零路径泄露）。
 #[tauri::command]
-pub fn list_system_fonts(
+pub async fn list_system_fonts(
     webview: tauri::Webview,
     call_id: Option<String>,
 ) -> Result<Vec<String>, NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::ListSystemFonts,
         &webview,
-        call_id.as_deref(),
+        call_id,
         |started, cmd| {
             let families = collect_system_font_families();
             let elapsed = started.elapsed().as_millis();
@@ -218,6 +218,7 @@ pub fn list_system_fonts(
             Ok(families)
         },
     )
+    .await
 }
 
 #[cfg(test)]

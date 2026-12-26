@@ -10,12 +10,13 @@
 
 use serde::Serialize;
 use std::collections::HashSet;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use tauri::Manager;
 
 use crate::commands::WebCommand;
-use crate::files::ipc::{in_command_span, NativeFailure};
+use crate::files::ipc::{in_blocking_command_span, NativeFailure};
 use crate::files::FileAccess;
 use crate::hash::sha256_hex;
 
@@ -96,10 +97,14 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn read_bounded_json_string(path: &Path, max_bytes: usize) -> Option<String> {
-    let raw = std::fs::read_to_string(path).ok()?;
-    if raw.len() > max_bytes {
+    let file = std::fs::File::open(path).ok()?;
+    let cap = u64::try_from(max_bytes.saturating_add(1)).unwrap_or(u64::MAX);
+    let mut bytes = Vec::new();
+    file.take(cap).read_to_end(&mut bytes).ok()?;
+    if bytes.len() > max_bytes {
         return None;
     }
+    let raw = String::from_utf8(bytes).ok()?;
     serde_json::from_str::<serde_json::Value>(&raw).ok()?;
     Some(raw)
 }
@@ -196,7 +201,7 @@ fn load_workspace_from_disk(root: &Path) -> Result<WorkspaceLoadPayload, String>
 
     let mut documents = Vec::new();
     let mut warnings = Vec::new();
-    let mut corrupted_entries = Vec::new();
+    let mut corrupted_entries: Vec<(String, &'static str, serde_json::Value)> = Vec::new();
     let mut seen_ids = HashSet::new();
 
     for path in files {
@@ -209,28 +214,32 @@ fn load_workspace_from_disk(root: &Path) -> Result<WorkspaceLoadPayload, String>
             continue;
         };
         let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&raw) else {
-            corrupted_entries.push(serde_json::json!({
-                "key": format!("markflow-recovery:native:{file_name}"),
-                "source": format!("native:{file_name}"),
-                "capturedAt": "",
-                "reason": "原生文档 JSON 损坏，原件未覆盖",
-                "raw": raw,
-                "persistence": "persisted",
-            }));
-            warnings.push(format!("检测到损坏的原生文档记录，已保留备份：{file_name}"));
+            corrupted_entries.push((
+                file_name.to_owned(),
+                "损坏",
+                serde_json::json!({
+                    "key": format!("markflow-recovery:native:{file_name}"),
+                    "source": format!("native:{file_name}"),
+                    "capturedAt": "",
+                    "reason": "原生文档 JSON 损坏，原件未覆盖",
+                    "raw": raw,
+                    "persistence": "persisted",
+                }),
+            ));
             continue;
         };
         let Some((id, _)) = extract_document_meta(&parsed) else {
-            corrupted_entries.push(serde_json::json!({
-                "key": format!("markflow-recovery:native:{file_name}"),
-                "source": format!("native:{file_name}"),
-                "capturedAt": "",
-                "reason": "原生文档缺少有效标识或修订号，原件未覆盖",
-                "raw": parsed,
-                "persistence": "persisted",
-            }));
-            warnings.push(format!(
-                "检测到结构异常的原生文档记录，已保留备份：{file_name}"
+            corrupted_entries.push((
+                file_name.to_owned(),
+                "结构异常",
+                serde_json::json!({
+                    "key": format!("markflow-recovery:native:{file_name}"),
+                    "source": format!("native:{file_name}"),
+                    "capturedAt": "",
+                    "reason": "原生文档缺少有效标识或修订号，原件未覆盖",
+                    "raw": parsed,
+                    "persistence": "persisted",
+                }),
             ));
             continue;
         };
@@ -242,7 +251,29 @@ fn load_workspace_from_disk(root: &Path) -> Result<WorkspaceLoadPayload, String>
     }
 
     if !corrupted_entries.is_empty() {
-        let _ = append_recoveries_to_disk(root, &corrupted_entries);
+        let recovery_records: Vec<serde_json::Value> = corrupted_entries
+            .iter()
+            .map(|(_, _, entry)| entry.clone())
+            .collect();
+        match append_recoveries_to_disk(root, &recovery_records) {
+            Ok(_) => {
+                for (file_name, kind, _) in &corrupted_entries {
+                    warnings.push(format!("检测到{kind}的原生文档记录，已保留备份：{file_name}"));
+                }
+            }
+            Err(code) => {
+                tracing::warn!(
+                    event = "workspace_recovery_backup_failed",
+                    reason_code = code.as_str(),
+                    count = corrupted_entries.len(),
+                );
+                for (file_name, kind, _) in &corrupted_entries {
+                    warnings.push(format!(
+                        "检测到{kind}的原生文档记录，备份写入失败，原文件未覆盖：{file_name}"
+                    ));
+                }
+            }
+        }
     }
 
     Ok(WorkspaceLoadPayload {
@@ -339,13 +370,25 @@ fn import_workspace_to_disk(
     if let Some(prefs) = preferences_json {
         let path = root.join(PREFERENCES_FILE_NAME);
         if !path.exists() {
-            let _ = write_kv_to_disk(root, "preferences", prefs);
+            if let Err(code) = write_kv_to_disk(root, "preferences", prefs) {
+                tracing::warn!(
+                    event = "workspace_migration_kv_failed",
+                    key = "preferences",
+                    reason_code = code.as_str(),
+                );
+            }
         }
     }
     if let Some(session) = session_json {
         let path = root.join(SESSION_FILE_NAME);
         if !path.exists() {
-            let _ = write_kv_to_disk(root, "session", session);
+            if let Err(code) = write_kv_to_disk(root, "session", session) {
+                tracing::warn!(
+                    event = "workspace_migration_kv_failed",
+                    key = "session",
+                    reason_code = code.as_str(),
+                );
+            }
         }
     }
 
@@ -397,56 +440,61 @@ impl WorkspaceStore {
 }
 
 #[tauri::command]
-pub(crate) fn load_native_workspace(
+pub(crate) async fn load_native_workspace(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
-    store: tauri::State<'_, WorkspaceStore>,
     call_id: Option<String>,
 ) -> Result<WorkspaceLoadPayload, NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::LoadNativeWorkspace,
         &webview,
-        call_id.as_deref(),
-        |started, command| {
+        call_id,
+        move |started, command| {
+            let store = app.state::<WorkspaceStore>();
             let result = store.with_root(load_workspace_from_disk);
             log_command_result(command, started, &result);
             result
         },
     )
+    .await
 }
 
 #[tauri::command]
-pub(crate) fn save_native_document(
+pub(crate) async fn save_native_document(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
-    store: tauri::State<'_, WorkspaceStore>,
     document: serde_json::Value,
     call_id: Option<String>,
 ) -> Result<(), NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::SaveNativeDocument,
         &webview,
-        call_id.as_deref(),
-        |started, command| {
+        call_id,
+        move |started, command| {
+            let store = app.state::<WorkspaceStore>();
             let result = store.with_root(|root| save_document_to_disk(root, &document));
             log_command_result(command, started, &result);
             result
         },
     )
+    .await
 }
 
 /// 永久删除原生文档并联动移除对应的本地文件绑定账本条目，避免双存储裂脑。
 #[tauri::command]
-pub(crate) fn delete_native_document(
+pub(crate) async fn delete_native_document(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
-    store: tauri::State<'_, WorkspaceStore>,
-    access: tauri::State<'_, FileAccess>,
     document_id: String,
     call_id: Option<String>,
 ) -> Result<(), NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::DeleteNativeDocument,
         &webview,
-        call_id.as_deref(),
-        |started, command| {
+        call_id,
+        move |started, command| {
+            let store = app.state::<WorkspaceStore>();
+            let access = app.state::<FileAccess>();
             let result = store.with_root(|root| {
                 delete_document_from_disk(root, &document_id)?;
                 access.remove_binding(&document_id)
@@ -455,59 +503,65 @@ pub(crate) fn delete_native_document(
             result
         },
     )
+    .await
 }
 
 #[tauri::command]
-pub(crate) fn list_native_recoveries(
+pub(crate) async fn list_native_recoveries(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
-    store: tauri::State<'_, WorkspaceStore>,
     call_id: Option<String>,
 ) -> Result<Vec<serde_json::Value>, NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::ListNativeRecoveries,
         &webview,
-        call_id.as_deref(),
-        |started, command| {
+        call_id,
+        move |started, command| {
+            let store = app.state::<WorkspaceStore>();
             let result = store.with_root(read_recoveries_from_disk);
             log_command_result(command, started, &result);
             result
         },
     )
+    .await
 }
 
 #[tauri::command]
-pub(crate) fn clear_native_recoveries(
+pub(crate) async fn clear_native_recoveries(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
-    store: tauri::State<'_, WorkspaceStore>,
     call_id: Option<String>,
 ) -> Result<(), NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::ClearNativeRecoveries,
         &webview,
-        call_id.as_deref(),
-        |started, command| {
+        call_id,
+        move |started, command| {
+            let store = app.state::<WorkspaceStore>();
             let result = store.with_root(clear_recoveries_on_disk);
             log_command_result(command, started, &result);
             result
         },
     )
+    .await
 }
 
 #[tauri::command]
-pub(crate) fn import_native_workspace(
+pub(crate) async fn import_native_workspace(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
-    store: tauri::State<'_, WorkspaceStore>,
     documents: Vec<serde_json::Value>,
     recoveries: Vec<serde_json::Value>,
     preferences_json: Option<String>,
     session_json: Option<String>,
     call_id: Option<String>,
 ) -> Result<bool, NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::ImportNativeWorkspace,
         &webview,
-        call_id.as_deref(),
-        |started, command| {
+        call_id,
+        move |started, command| {
+            let store = app.state::<WorkspaceStore>();
             let result = store.with_root(|root| {
                 import_workspace_to_disk(
                     root,
@@ -521,26 +575,29 @@ pub(crate) fn import_native_workspace(
             result
         },
     )
+    .await
 }
 
 #[tauri::command]
-pub(crate) fn write_native_workspace_kv(
+pub(crate) async fn write_native_workspace_kv(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
-    store: tauri::State<'_, WorkspaceStore>,
     key: String,
     value_json: String,
     call_id: Option<String>,
 ) -> Result<(), NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::WriteNativeWorkspaceKv,
         &webview,
-        call_id.as_deref(),
-        |started, command| {
+        call_id,
+        move |started, command| {
+            let store = app.state::<WorkspaceStore>();
             let result = store.with_root(|root| write_kv_to_disk(root, &key, &value_json));
             log_command_result(command, started, &result);
             result
         },
     )
+    .await
 }
 
 fn log_command_result<T>(command: &str, started: std::time::Instant, result: &Result<T, String>) {
@@ -710,5 +767,30 @@ mod tests {
         .page_script();
         assert!(script.contains("__MARKFLOW_WORKSPACE_BOOTSTRAP__"));
         assert!(script.contains("Object.freeze("));
+    }
+
+    #[test]
+    fn bounded_json_reader_rejects_oversized_files_and_backup_failure_warns_honestly() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+
+        let valid = sample_doc("doc_valid", 1, "# Valid");
+        save_document_to_disk(&root, &valid).unwrap();
+        std::fs::write(root.join(DOCUMENTS_DIR_NAME).join("bad.json"), b"{broken").unwrap();
+
+        // Replace recoveries.json with a directory so backup persistence fails cleanly.
+        std::fs::create_dir(root.join(RECOVERIES_FILE_NAME)).unwrap();
+        let loaded = load_workspace_from_disk(&root).unwrap();
+        assert_eq!(loaded.documents, vec![valid]);
+        assert_eq!(loaded.warnings.len(), 1);
+        assert!(loaded.warnings[0].contains("备份写入失败"));
+        assert!(!loaded.warnings[0].contains("已保留备份"));
+
+        // Oversized KV JSON is rejected without loading unbounded bytes.
+        let big_path = root.join("oversized.json");
+        let big_payload = format!(r#"{{"pad":"{}"}}"#, "x".repeat(64));
+        std::fs::write(&big_path, big_payload).unwrap();
+        assert!(read_bounded_json_string(&big_path, 32).is_none());
+        assert!(read_bounded_json_string(&big_path, 128).is_some());
     }
 }

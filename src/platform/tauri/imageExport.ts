@@ -6,6 +6,7 @@ import {
 } from '@marklflow/engine/model';
 
 import {generateImages} from '@marklflow/engine';
+import {createRenderNonce} from '../crypto';
 import {
   imagePageName,
   type ImageCodec,
@@ -23,7 +24,7 @@ import {
  */
 
 /**
- * 一页 PNG ⇒⇒ AVIF 字节 ✓ ⇒⇒ 交给 Rust 侧的 `encode_avif` ✓ ⇒⇒
+ * 一页 PNG ⇒⇒ AVIF 字节 ✓ ⇒⇒ 交给 Rust 侧受保护命令 `encode_avif` ✓ ⇒⇒
  *
  * **为什么编在 Rust 侧** ⇒⇒ `image` 的 avif 编码器内封装 ravif ✓ ⇒⇒ **纯 Rust** ✓
  * ⇒⇒ 应用因此**不含 WASM 编码器** ✓ ⇒⇒
@@ -32,9 +33,24 @@ async function encodeAvifNative(png: Uint8Array, quality: number): Promise<Uint8
   const native = await import('@tauri-apps/api/core');
   // **没有编码器** ⇒⇒ 那是**编码层**的事 ⇒⇒⇒④
   if (!native.isTauri()) throw new ImageEncodeError('encoder-unavailable');
+  let callId: string | undefined;
+  try {
+    callId = createRenderNonce();
+  } catch {
+    /* Correlation ID is diagnostic only. */
+  }
   // **字节按数组传** ⇒⇒ Tauri 的 IPC 是 JSON ⇒⇒ 一页 PNG 的数组不小 ⇒⇒
   // 这是原生侧唯一的额外开销 ⇒⇒ 换来的是**纯 Rust 编码**与**无 WASM 依赖** ✓ ⇒⇒
-  const value = await native.invoke('encode_avif', {png: Array.from(png), quality});
+  let value: unknown;
+  try {
+    value = await native.invoke('encode_avif', {
+      png: Array.from(png),
+      quality,
+      ...(callId === undefined ? {} : {callId}),
+    });
+  } catch {
+    throw new ImageEncodeError('invalid-bytes');
+  }
   // **返回形状不对** ⇒⇒ 那是**编码层**的事 ⇒⇒⇒④
   if (!Array.isArray(value)) throw new ImageEncodeError('invalid-bytes');
   return Uint8Array.from(value as number[]);

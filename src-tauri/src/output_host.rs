@@ -7,20 +7,17 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tauri::{WebviewUrl, WebviewWindow};
 
-use crate::logging;
-
-/// 输出宿主窗口 label 的基名。第一个实例就用它，与 `source_guard::OUTPUT_HOST` 逐字相同；
-/// 同进程内的后续实例追加序号，仍是独立实例，且同样不在允许范围内。
-pub const OUTPUT_HOST_LABEL: &str = "pdf-output";
+use crate::{logging, source_guard};
 
 static INSTANCES: AtomicUsize = AtomicUsize::new(0);
 
 fn next_label() -> String {
+    let base = source_guard::OUTPUT_HOST.window_label.as_ref();
     let index = INSTANCES.fetch_add(1, Ordering::Relaxed);
     if index == 0 {
-        OUTPUT_HOST_LABEL.to_owned()
+        base.to_owned()
     } else {
-        format!("{OUTPUT_HOST_LABEL}-{index}")
+        format!("{base}-{index}")
     }
 }
 
@@ -55,7 +52,7 @@ pub fn create(app: &tauri::AppHandle, url: WebviewUrl) -> tauri::Result<WebviewW
     Ok(window)
 }
 
-/// 当前进程已创建的输出宿主实例数。用于断言"每次创建独立实例，不共用运行实例"。
-pub fn instance_count() -> usize {
+/// 当前进程已创建的输出宿主实例数。
+fn instance_count() -> usize {
     INSTANCES.load(Ordering::Relaxed)
 }

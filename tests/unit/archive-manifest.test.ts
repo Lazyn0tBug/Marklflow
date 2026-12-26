@@ -49,6 +49,9 @@ describe('archive manifest contract', () => {
       'assets\\win.png',
       'C:drive.txt',
       'C:/drive.txt',
+      'assets/a:b.png',
+      'assets/file.txt:stream',
+      'dir:1/file.md',
       'bad\0name.txt',
       'bad\nname.txt',
     ]) {

@@ -39,26 +39,19 @@ impl From<std::io::Error> for ZipWriteError {
     }
 }
 
-/// 独立复核归档相对路径（拒绝绝对路径、反斜杠、盘符、空段、`.`/`..` 与控制字符）。
+/// 独立复核归档相对路径（拒绝绝对路径、反斜杠、任意段冒号/盘符、空段、`.`/`..` 与控制字符）。
 /// 与引擎 `validateArchivePath` 保持 1:1 规则对齐。
 pub(crate) fn validate_archive_path(path: &str) -> Result<(), &'static str> {
     if path.is_empty() || path.len() > MAX_ARCHIVE_PATH_BYTES {
         return Err("invalid-archive-path");
     }
-    if path.starts_with('/') || path.ends_with('/') || path.contains('\\') {
+    if path.starts_with('/') || path.ends_with('/') || path.contains(['\\', ':']) {
         return Err("invalid-archive-path");
     }
     if path.bytes().any(|byte| byte <= 0x1f || byte == 0x7f) {
         return Err("invalid-archive-path");
     }
-    let mut segments = path.split('/');
-    let Some(first) = segments.next() else {
-        return Err("invalid-archive-path");
-    };
-    if first.is_empty() || first == "." || first == ".." || first.contains(':') {
-        return Err("invalid-archive-path");
-    }
-    for segment in segments {
+    for segment in path.split('/') {
         if segment.is_empty() || segment == "." || segment == ".." {
             return Err("invalid-archive-path");
         }
@@ -309,6 +302,9 @@ mod tests {
             "assets\\a.png",
             "C:foo.txt",
             "C:/foo.txt",
+            "assets/a:b.png",
+            "assets/file.txt:stream",
+            "dir:1/file.md",
             "bad\0name.txt",
             "bad\nname.txt",
         ] {

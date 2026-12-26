@@ -16,9 +16,11 @@ use crate::zip_writer::{
     validate_archive_path, StreamingZipWriter, ZipWriteError, MAX_ARCHIVE_ENTRIES,
 };
 
+use tauri::Manager;
+
 use super::access::FileAccess;
 use super::io::{io_error, FILE_TOO_LARGE};
-use super::ipc::{in_command_span, NativeFailure};
+use super::ipc::{in_blocking_command_span, NativeFailure};
 use super::resource;
 use super::WRITE_LIMIT;
 
@@ -141,20 +143,21 @@ pub(super) fn write_manifest_to_target(
     Ok(total_bytes)
 }
 
-/// 桌面原生流式 ZIP 清单写入命令：受 `source_guard` 保护，完成后回收一次性保存授权。
+/// 桌面原生流式 ZIP 清单写入命令：受 `source_guard` 保护，在阻塞线程池中执行，完成后回收一次性保存授权。
 #[tauri::command]
 pub async fn write_native_zip_manifest(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
     call_id: Option<String>,
-    access: tauri::State<'_, FileAccess>,
     target_key: String,
     entries: Vec<ArchiveManifestEntryInput>,
 ) -> Result<u64, NativeFailure> {
-    in_command_span(
+    in_blocking_command_span(
         WebCommand::WriteNativeZipManifest,
         &webview,
-        call_id.as_deref(),
-        |started, cmd| {
+        call_id,
+        move |started, cmd| {
+            let access = app.state::<FileAccess>();
             let entry_count = entries.len();
             let max_bytes = u64::try_from(WRITE_LIMIT).unwrap_or(u64::MAX);
             let outcome = write_manifest_to_target(&access, &target_key, &entries, max_bytes);
@@ -186,6 +189,7 @@ pub async fn write_native_zip_manifest(
             }
         },
     )
+    .await
 }
 
 #[cfg(test)]
