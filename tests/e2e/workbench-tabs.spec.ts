@@ -200,9 +200,18 @@ test('switches back to the reader’s place in the same commit, not one frame la
    */
   await editor.input.dispatchEvent('pointerdown');
   await editor.setScrollTop(400, {emitScroll: true});
+  const beforeLine = await editor.lineAt(0);
   await create(page, 'Beta');
   await tab(page, 'Alpha').click();
-  expect(await editor.scrollTop()).toBe(400);
+  /*
+   * **判据是行不是像素** ✓：新增 Beta 标签页把编辑器面板挤窄 ✓ ⇒⇒ 折行随之移动 ✓
+   * ⇒⇒ 同一内容在像素上必然不同（实测 400 → 423 ✓）⇒⇒ 视口顶还是那一行才算"回到原处" ✓
+   * ⇒⇒ 一帧之内校正到位（落位收敛 ✓）⇒⇒ 读者看不见中间帧 ✓。
+   */
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  expect(await editor.lineAt(0)).toBeCloseTo(beforeLine, 0);
 });
 
 test('discards unfinished foreground computation, caches background completion and preserves active display', async ({

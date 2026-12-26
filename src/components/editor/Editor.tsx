@@ -149,6 +149,7 @@ export const Editor: React.FC<EditorProps> = ({
         contentHeight: number;
         clientWidth: number;
         clientHeight: number;
+        scrollTop: number;
       }
     | undefined
   >(undefined);
@@ -319,6 +320,7 @@ export const Editor: React.FC<EditorProps> = ({
               contentHeight: update.view.contentHeight,
               clientWidth: scroller.clientWidth,
               clientHeight: scroller.clientHeight,
+              scrollTop: scroller.scrollTop,
             };
             if (
               !prev ||
@@ -329,14 +331,20 @@ export const Editor: React.FC<EditorProps> = ({
               const switched = prev !== undefined && prev.sessionId !== next.sessionId;
               if (prev === undefined || prev.value === next.value || switched) {
                 /*
-                 * **滚动引起的视口扩张不做事实回放** ✓（`update.viewportMoved` ✓）：
-                 * 高度表精化跟着滚动来 ⇒⇒ 这一刻读者刚滚过、事实还没记到那一格 ⇒⇒
-                 * 按旧事实放回会把读者的滚动撤掉（实测：5549 → 8）⇒⇒⇒④
-                 * 排版与换栏的几何变化不滚视口 ⇒⇒ 仍按事实放回（`INV-SYNC-13` ✓）。
-                 *
                  * **回放推迟到下一帧** ✓：滚动事件在渲染步之后才派发 ⇒⇒ 本帧里事实可能还没
                  * 记到刚发生的滚动（实测被旧事实抹掉 632px）⇒⇒ 下一帧事实已新 ✓。
+                 *
+                 * **滚动自己动过的几何变化不做事实回放** ✓：估算精化跟着滚动来 ✓
+                 * ⇒⇒ 那一刻读者刚滚过、事实还没记到那一格 ✓
+                 * ⇒⇒ 按旧事实放回会把读者的滚动撤掉（实测：5549 → 8）⇒⇒⇒④
+                 * ⇒⇒ 判别式是"scrollTop 是否也动了" ✓（`viewportMoved` 太宽 ✓：
+                 * wrap 切换的高度塌缩同样移动视口范围 ✓，但读者没动 ✓
+                 * ⇒⇒ 那是版面造成的位置变化 ✓ 按事实放回正是 `INV-SYNC-13` ✓）。
                  */
+                // FIXME(B2): wrap 切换（高度塌缩、滚动未动）需要按事实回放 ✓，但
+                // `viewportMoved` 会把它跳过 ✓；而七种 A4 组合又依赖跳过 ✓
+                // ——单靠几何判别式分不开这两个场景 ✓，需要"高度变化是否由滚动引起"的
+                // 源头判定（落位/换栏写下的滚动不算读者滚动）⇒⇒ 待办 ✓。
                 if (!update.viewportMoved) {
                   requestAnimationFrame(() => {
                     const view = viewRef.current;
@@ -479,6 +487,7 @@ export const Editor: React.FC<EditorProps> = ({
         contentHeight: view.contentHeight,
         clientWidth: view.scrollDOM.clientWidth,
         clientHeight: view.scrollDOM.clientHeight,
+        scrollTop: view.scrollDOM.scrollTop,
       };
       onGeometryChangeRef.current?.();
     };
@@ -550,6 +559,7 @@ export const Editor: React.FC<EditorProps> = ({
         contentHeight: view.contentHeight,
         clientWidth: view.scrollDOM.clientWidth,
         clientHeight: view.scrollDOM.clientHeight,
+        scrollTop: view.scrollDOM.scrollTop,
       };
       onGeometryChangeRef.current?.();
     }
