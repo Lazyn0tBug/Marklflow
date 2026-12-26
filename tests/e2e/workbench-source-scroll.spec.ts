@@ -768,7 +768,6 @@ test('a pane dragged to a new width does not look like the reader moved', async 
 
 test('a pane whose width changes does not look like the reader moved', async ({page}) => {
   await boot(page);
-  const editor = sourceEditor(page);
   await editorAt(page, lineOf('Paragraph 4_5'));
   const before = await editorLine(page);
   /*
