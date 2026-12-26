@@ -21,10 +21,31 @@ function isMeasurable(view: EditorView): boolean {
 }
 
 /**
+ * **进行中的落位意图** ✓（每视图一份）⇒⇒ CM6 的落位要收敛好几个动画帧 ✓
+ * ⇒⇒ 期间滚动事件会不断来问"视口顶是第几行" ✓
+ * ⇒⇒ 设计的口径是"导航不记目标、编辑器**已经放好**，量它就是那份记录"（`INV-SYNC-10` ✓）
+ * ⇒⇒ textarea 时代落位是原子的 ✓ ⇒⇒ CM6 下"放好"就是**朝目标收敛** ✓
+ * ⇒⇒ 量测在落位进行中答**目标**而不是中间态 ✓（实测：目标 199 被中间态 172 覆盖 ⇒⇒ 预览对齐到 172，差 1623px）⇒⇒⇒④
+ */
+const placementIntents = new WeakMap<EditorView, {line: number; pixel: number}>();
+
+/** **视口中心行** ✓：独立量（落位意图只盖行与像素，中心照实答 ✓）。 */
+function measureCenterLine(view: EditorView): number {
+  const scroller = view.scrollDOM;
+  const scrollTop = scroller.scrollTop;
+  const centerDocY = scrollTop - snapToPixel(view.documentPadding.top) + scroller.clientHeight / 2;
+  const centerBlock = centerDocY <= 0 ? view.lineBlockAt(0) : view.lineBlockAtHeight(centerDocY);
+  return view.state.doc.lineAt(centerBlock.from).number;
+}
+
+/**
  * 读取编辑器视口顶的源行、行内像素偏移及视口中心行。
  */
 export function measureEditorView(view: EditorView): EditorReading | null {
   if (!isMeasurable(view)) return null;
+
+  const intent = placementIntents.get(view);
+  if (intent) return {...intent, center: measureCenterLine(view)};
 
   const scroller = view.scrollDOM;
   const paddingTop = snapToPixel(view.documentPadding.top);
@@ -32,14 +53,42 @@ export function measureEditorView(view: EditorView): EditorReading | null {
   const docY = scrollTop - paddingTop;
 
   const topBlock = docY <= 0 ? view.lineBlockAt(0) : view.lineBlockAtHeight(docY);
-  const line = view.state.doc.lineAt(topBlock.from).number;
   const lastPixel = Math.max(0, snapToPixel(topBlock.height) - 1);
   /*
-   * **pixel 用真坐标量** ✓：视口顶行已渲染 ⇒⇒ `coordsAtPos` 给真值 ✓
-   * ⇒⇒ pixel = 视口口切进行内多深（切入为正 ✓，与落位的 `scrollTop = lineTop + pixel` 同一约定 ✓）
-   * ⇒⇒ 行顶的前缀口径混着估算误差 ⇒⇒ 回放时（高度图已变）会差出几十像素（实测 70px）⇒⇒⇒④
-   * ⇒⇒ 量不到（替身/无头）才退回前缀口径 ✓。
+   * **行号与 pixel 都用真坐标量** ✓：落位收敛要滚好几天帧 ✓
+   * ⇒⇒ 收敛那几帧里估算高度图与真实 DOM 互相不一致 ✓
+   * ⇒⇒ 按高度图问"视口顶是第几行"量到的是中间态（实测：落位行 199 记成 188 ⇒⇒ 预览对齐到 188，差 1623px）⇒⇒⇒④
+   * ⇒⇒ `posAtCoords` 读的是已渲染的 DOM ✓ ⇒⇒ 量不到（替身/无头）才退回高度图口径 ✓。
    */
+  const live =
+    typeof view.coordsAtPos === 'function' && typeof view.posAtCoords === 'function'
+      ? (() => {
+          // **量测永不打断同步链** ✓：真坐标读不出来（几何中间态/越界）就退回高度图口径 ✓
+          try {
+            const scrollerTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+            const content = view.contentDOM.getBoundingClientRect();
+            const probe = (y: number): number | null => {
+              // **这个版本直接答数字** ✓（不是 `{pos, inside}` ✓）⇒⇒ 视口外/量不到答 null ✓
+              const pos = view.posAtCoords({
+                x: content.left + content.width / 2,
+                y: Math.max(0, y),
+              });
+              if (pos === null || pos < 0) return null;
+              const clamped = Math.max(0, Math.min(pos, view.state.doc.length));
+              return view.state.doc.lineAt(clamped).number;
+            };
+            return {
+              line: probe(scrollerTop + 1),
+              center: probe(scrollerTop + scroller.clientHeight / 2),
+            };
+          } catch {
+            return null;
+          }
+        })()
+      : null;
+  const line = live
+    ? (live.line ?? view.state.doc.lineAt(topBlock.from).number)
+    : view.state.doc.lineAt(topBlock.from).number;
   const coords = typeof view.coordsAtPos === 'function' ? view.coordsAtPos(topBlock.from) : null;
   const pixel =
     coords === null
@@ -51,7 +100,9 @@ export function measureEditorView(view: EditorView): EditorReading | null {
 
   const centerDocY = scrollTop + scroller.clientHeight / 2 - paddingTop;
   const centerBlock = centerDocY <= 0 ? view.lineBlockAt(0) : view.lineBlockAtHeight(centerDocY);
-  const center = view.state.doc.lineAt(centerBlock.from).number;
+  const center = live
+    ? (live.center ?? view.state.doc.lineAt(centerBlock.from).number)
+    : view.state.doc.lineAt(centerBlock.from).number;
 
   return {line, pixel, center};
 }
@@ -69,8 +120,16 @@ export function measureEditorView(view: EditorView): EditorReading | null {
  *
  * **无头/替身环境**（`coordsAtPos`/`dispatch` 不在）没有真几何可收敛 ✓ ⇒⇒ 直接收手 ✓。
  */
-function convergePlacement(view: EditorView, pos: number, offset: () => number): void {
-  if (typeof view.coordsAtPos !== 'function' || typeof view.dispatch !== 'function') return;
+function convergePlacement(
+  view: EditorView,
+  pos: number,
+  offset: () => number,
+  onDone: () => void,
+): void {
+  if (typeof view.coordsAtPos !== 'function' || typeof view.dispatch !== 'function') {
+    onDone();
+    return;
+  }
   let rounds = 0;
   let lastSet: number | null = null;
   const step = () => {
@@ -84,12 +143,17 @@ function convergePlacement(view: EditorView, pos: number, offset: () => number):
       // CM6 自己会滚这一拍 ⇒⇒ 下拍不把它的滚动当"别人动了" ✓
       lastSet = null;
       if (rounds < 4) requestAnimationFrame(step);
+      else onDone();
       return;
     }
-    if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) return;
+    if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
+      onDone();
+      return;
+    }
     const coords = view.coordsAtPos(pos);
     if (!coords) {
       if (rounds < 4) requestAnimationFrame(step);
+      else onDone();
       return;
     }
     const scrollerTop = scroller.getBoundingClientRect().top + scroller.clientTop;
@@ -100,6 +164,7 @@ function convergePlacement(view: EditorView, pos: number, offset: () => number):
       lastSet = scroller.scrollTop;
     }
     if (drift && rounds < 4) requestAnimationFrame(step);
+    else onDone();
   };
   requestAnimationFrame(step);
 }
@@ -120,7 +185,14 @@ export function placeEditorView(view: EditorView, line: number, pixel: number): 
   const lastPixel = Math.max(0, snapToPixel(block.height) - 1);
 
   view.scrollDOM.scrollTop = Math.max(0, start + Math.min(pixel, lastPixel));
-  convergePlacement(view, lineInfo.from, () => Math.min(pixel, lastPixel));
+  const clamped = Math.min(pixel, lastPixel);
+  placementIntents.set(view, {line: target, pixel: clamped});
+  convergePlacement(
+    view,
+    lineInfo.from,
+    () => Math.min(pixel, lastPixel),
+    () => placementIntents.delete(view),
+  );
   return true;
 }
 
@@ -147,8 +219,21 @@ export function placeEditorLine(
     align === 'center'
       ? Math.max(0, paddingTop + block.top + block.height / 2 - scroller.clientHeight / 2)
       : Math.max(0, paddingTop + block.top);
-  convergePlacement(view, lineInfo.from, () =>
-    align === 'center' ? view.lineBlockAt(lineInfo.from).height / 2 - scroller.clientHeight / 2 : 0,
+  // **意图的 pixel 记真实偏移** ✓：center 落位等价于 `scrollTop = lineTop + pixel` 的
+  // `pixel = blockHeight/2 - clientHeight/2` ✓ ⇒⇒ 回放按它还原的是**中心**不是行首 ✓
+  // （实测：记 0 会让 resize 后的回放把行提到顶，中心行整体下移，U4(e) delta 反号 ✓）
+  placementIntents.set(view, {
+    line: target,
+    pixel: align === 'center' ? block.height / 2 - scroller.clientHeight / 2 : 0,
+  });
+  convergePlacement(
+    view,
+    lineInfo.from,
+    () =>
+      align === 'center'
+        ? view.lineBlockAt(lineInfo.from).height / 2 - scroller.clientHeight / 2
+        : 0,
+    () => placementIntents.delete(view),
   );
   return true;
 }

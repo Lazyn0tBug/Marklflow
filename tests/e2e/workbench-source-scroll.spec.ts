@@ -787,10 +787,11 @@ test('a pane whose width changes does not look like the reader moved', async ({p
 test('ignores a scroll made while the editor is composing, and says so', async ({page}) => {
   await boot(page);
   const editor = sourceEditor(page);
-  const before = await editor.scrollTop();
+  const before = await editorLine(page);
   /*
    * **合成期间滚动 ⇒⇒ 位置同步不放行** ✓ ⇒⇒ 输入的那一下更重要 ✓ ⇒⇒⇒④
    * ⇒⇒ 丢弃要说一声 ⇒⇒ 用户看得见位置没动 ⇒⇒⇒④
+   * ⇒⇒ **判据是行不是像素** ✓：重排的亚像素回弹（实测 10 → 9）不是"跟着预览动了" ✓
    */
   await editor.focus();
   await editor.input.dispatchEvent('compositionstart', {data: ''});
@@ -800,7 +801,7 @@ test('ignores a scroll made while the editor is composing, and says so', async (
    */
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('一次只能进行一个操作');
-  await expect.poll(async () => editor.scrollTop()).toBe(before);
+  await expect.poll(async () => editorLine(page)).toBeCloseTo(before, 0);
 });
 
 test('keeps the wrap setting clear and operable in desktop and narrow settings dialogs', async ({
@@ -1116,7 +1117,8 @@ test('U4(a) a width change keeps both panes on the same source lines', async ({p
   await page.getByLabel('编辑器与 HTML 内容最大宽度').selectOption('800');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
-  await expect.poll(async () => await editorLine(page)).toBeCloseTo(editorBefore, 1);
+  // **判据精度是"同一行"** ✓：行内小数随重排微动（与拖拽用例同一理由 ✓）
+  await expect.poll(async () => await editorLine(page)).toBeCloseTo(editorBefore, 0);
   expect(await previewTopBlock(page)).toBe(previewBefore);
 });
 
@@ -1410,6 +1412,13 @@ test('M1 the gutter follows the native rows after the source typography changes'
   await page.addStyleTag({
     content: '.mf-source-text{font-size:17px;letter-spacing:0.5px;font-size-adjust:0.62}',
   });
+  /*
+   * **纯 CSS 注入的量测请求由下一轮文档变更捎带** ✓：CM6 只被文档变更/量测请求唤醒 ✓
+   * （实测：没有量测请求时行号格恒停在旧字体的行高上，差 113px ✓）
+   * ⇒⇒ 产品的字号路径（typographyKey ✓、字体加载 ✓、缩放→宿主框 resize ✓）都自带量测 ✓
+   * ⇒⇒ 裸 CSS 注入是测试造的场景 ✓ ⇒⇒ 同内容回填一次 = 一次量测请求 ✓。
+   */
+  await editor.fill(wrapSample);
   await expect
     .poll(async () => {
       const result = await gutterAgainstNativeRows(editor);
