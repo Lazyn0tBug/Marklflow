@@ -12,7 +12,10 @@ use crate::{logging, source_guard};
 static INSTANCES: AtomicUsize = AtomicUsize::new(0);
 
 fn next_label() -> String {
-    let base = source_guard::OUTPUT_HOST.window_label.as_ref();
+    // **const 先落绑定** ✓：const 每次出现都是新临时值 ✓ ⇒⇒ 直接链式 `as_ref`
+    // 借到的 `&str` 活不过语句结尾（E0716 ✓）⇒⇒ 先拷进局部再借 ✓。
+    let identity = source_guard::OUTPUT_HOST;
+    let base = identity.window_label.as_ref();
     let index = INSTANCES.fetch_add(1, Ordering::Relaxed);
     if index == 0 {
         base.to_owned()

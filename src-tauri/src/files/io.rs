@@ -111,7 +111,7 @@ pub(super) fn target_fingerprint_with_limit(path: &Path, limit: u64) -> Result<S
             .modified()
             .ok()
             .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, std::time::Duration::as_nanos);
+            .map_or(0, |duration| duration.as_nanos());
         return Ok(format!(
             "oversized:{observed_len}:{mtime_nanos}:{head_hash}"
         ));
@@ -125,7 +125,7 @@ pub(super) fn target_fingerprint_with_limit(path: &Path, limit: u64) -> Result<S
         .modified()
         .ok()
         .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, std::time::Duration::as_nanos);
+        .map_or(0, |duration| duration.as_nanos());
     Ok(format!("oversized:{len}:{mtime_nanos}:{head_hash}"))
 }
 /// **写回一份文件** ✓：同目录临时文件 + rename ✓（原子替换 ✓）。

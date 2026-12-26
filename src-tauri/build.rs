@@ -33,7 +33,7 @@ fn commit() -> String {
 fn build_time() -> String {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, std::time::Duration::as_secs);
+        .map_or(0, |duration| duration.as_secs());
     format_utc(seconds)
 }
 

@@ -62,11 +62,6 @@ impl RateLimiter {
         *state = (window_start, count + 1);
         true
     }
-
-    /// 是否放行。超限返回 false。
-    pub fn allow(&self) -> bool {
-        self.record(Instant::now())
-    }
 }
 
 /// 清洗单行文本日志字段：截断并替换全部空白与控制字符，防止换行注入破坏单行格式。
