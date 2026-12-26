@@ -100,8 +100,7 @@ fn encode_avif_bytes(png: &[u8], quality: u8) -> Result<Vec<u8>, String> {
     let decoder = PngDecoder::new(Cursor::new(png)).map_err(|_| "image-invalid".to_owned())?;
     let (width, height) = decoder.dimensions();
     validate_png_dimensions(width, height)?;
-    let decoded =
-        DynamicImage::from_decoder(decoder).map_err(|_| "image-invalid".to_owned())?;
+    let decoded = DynamicImage::from_decoder(decoder).map_err(|_| "image-invalid".to_owned())?;
     let rgb = decoded.to_rgb8();
     let mut encoded = Vec::new();
     AvifEncoder::new_with_speed_quality(&mut encoded, AVIF_SPEED, quality.min(100))

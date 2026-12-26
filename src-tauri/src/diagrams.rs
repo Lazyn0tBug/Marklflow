@@ -596,11 +596,8 @@ mod tests {
         assert_eq!(timed.reason.as_deref(), Some("timeout"));
 
         // Grandchild inheriting stdout/stderr must not block timeout return.
-        let orphan_script = write_executable_script(
-            dir.path(),
-            "orphan.sh",
-            "#!/bin/sh\n(sleep 4) &\nsleep 5\n",
-        );
+        let orphan_script =
+            write_executable_script(dir.path(), "orphan.sh", "#!/bin/sh\n(sleep 4) &\nsleep 5\n");
         let orphan_cfg = DiagramsConfig {
             enabled: true,
             plantuml_bin: orphan_script,

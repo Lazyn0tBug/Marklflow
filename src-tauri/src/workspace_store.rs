@@ -258,7 +258,9 @@ fn load_workspace_from_disk(root: &Path) -> Result<WorkspaceLoadPayload, String>
         match append_recoveries_to_disk(root, &recovery_records) {
             Ok(_) => {
                 for (file_name, kind, _) in &corrupted_entries {
-                    warnings.push(format!("检测到{kind}的原生文档记录，已保留备份：{file_name}"));
+                    warnings.push(format!(
+                        "检测到{kind}的原生文档记录，已保留备份：{file_name}"
+                    ));
                 }
             }
             Err(code) => {

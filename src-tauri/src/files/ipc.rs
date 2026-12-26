@@ -137,7 +137,9 @@ where
                 reason_code = "native-internal-failed",
                 reason = %join,
             );
-            Err(NativeFailure::from_code("native-internal-failed".to_owned()))
+            Err(NativeFailure::from_code(
+                "native-internal-failed".to_owned(),
+            ))
         }
     }
 }
@@ -1346,10 +1348,7 @@ mod tests {
 
     #[test]
     fn sanitize_log_token_strips_line_breaks_and_bounds_length() {
-        assert_eq!(
-            sanitize_log_token("a/b\r\nc\td\0e f", 150),
-            "a/b__c_d_e_f"
-        );
+        assert_eq!(sanitize_log_token("a/b\r\nc\td\0e f", 150), "a/b__c_d_e_f");
         assert_eq!(sanitize_log_token("abcdef", 4), "abcd");
     }
 

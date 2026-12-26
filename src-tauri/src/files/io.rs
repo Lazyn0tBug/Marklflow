@@ -112,7 +112,9 @@ pub(super) fn target_fingerprint_with_limit(path: &Path, limit: u64) -> Result<S
             .ok()
             .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
             .map_or(0, std::time::Duration::as_nanos);
-        return Ok(format!("oversized:{observed_len}:{mtime_nanos}:{head_hash}"));
+        return Ok(format!(
+            "oversized:{observed_len}:{mtime_nanos}:{head_hash}"
+        ));
     }
     let mut head = Vec::new();
     file.take(OVERSIZED_FINGERPRINT_HEAD_BYTES)

@@ -1141,7 +1141,10 @@ mod tests {
 
     #[test]
     fn single_line_log_sanitization_and_isolated_global_quota_hold() {
-        assert_eq!(sanitize_log_value("abc\r\ndef\tgh i\0", 64), "abc__def_gh_i_");
+        assert_eq!(
+            sanitize_log_value("abc\r\ndef\tgh i\0", 64),
+            "abc__def_gh_i_"
+        );
 
         let limiters = Mutex::new(WebLimiters::default());
         let noisy = web_identity("main", "main");
