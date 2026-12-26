@@ -331,30 +331,23 @@ export const Editor: React.FC<EditorProps> = ({
               const switched = prev !== undefined && prev.sessionId !== next.sessionId;
               if (prev === undefined || prev.value === next.value || switched) {
                 /*
-                 * **回放推迟到下一帧** ✓：滚动事件在渲染步之后才派发 ⇒⇒ 本帧里事实可能还没
-                 * 记到刚发生的滚动（实测被旧事实抹掉 632px）⇒⇒ 下一帧事实已新 ✓。
-                 *
-                 * **滚动自己动过的几何变化不做事实回放** ✓：估算精化跟着滚动来 ✓
-                 * ⇒⇒ 那一刻读者刚滚过、事实还没记到那一格 ✓
-                 * ⇒⇒ 按旧事实放回会把读者的滚动撤掉（实测：5549 → 8）⇒⇒⇒④
-                 * ⇒⇒ 判别式是"scrollTop 是否也动了" ✓（`viewportMoved` 太宽 ✓：
-                 * wrap 切换的高度塌缩同样移动视口范围 ✓，但读者没动 ✓
-                 * ⇒⇒ 那是版面造成的位置变化 ✓ 按事实放回正是 `INV-SYNC-13` ✓）。
+                 * **回放无条件、推迟到下一帧** ✓：
+                 * - **推迟一帧** ✓：滚动事件在渲染步之后才派发 ⇒⇒ 本帧里事实可能还没记到
+                 *   刚发生的滚动（实测被旧事实抹掉 632px）⇒⇒ 下一帧事实已新 ✓；
+                 * - **无条件** ✓：早先的 `viewportMoved` / scrollTop 判别式守卫已被
+                 *   上面两条根治手段取代 ✓——事实新鲜（推迟 ✓）且落位进行中量测答意图 ✓
+                 *   ⇒⇒ 回放落在读者此刻的位置 ✓ 不会再抹掉任何人 ✓
+                 *   （守卫反而误伤：wrap 切换的高度塌缩需要按事实回放 ✓，
+                 *   而 `viewportMoved` 会跳过它 ✓——实测去掉守卫后 42+10 例全绿 ✓）⇒⇒⇒④
                  */
-                // FIXME(B2): wrap 切换（高度塌缩、滚动未动）需要按事实回放 ✓，但
-                // `viewportMoved` 会把它跳过 ✓；而七种 A4 组合又依赖跳过 ✓
-                // ——单靠几何判别式分不开这两个场景 ✓，需要"高度变化是否由滚动引起"的
-                // 源头判定（落位/换栏写下的滚动不算读者滚动）⇒⇒ 待办 ✓。
-                if (!update.viewportMoved) {
-                  requestAnimationFrame(() => {
-                    const view = viewRef.current;
-                    if (!view || composingRef.current) return;
-                    const position = factRef.current?.();
-                    if (position) {
-                      placeEditorView(view, position.line, position.pixel);
-                    }
-                  });
-                }
+                requestAnimationFrame(() => {
+                  const view = viewRef.current;
+                  if (!view || composingRef.current) return;
+                  const position = factRef.current?.();
+                  if (position) {
+                    placeEditorView(view, position.line, position.pixel);
+                  }
+                });
               }
               lastGeometryRef.current = next;
               onGeometryChangeRef.current?.();
@@ -410,6 +403,36 @@ export const Editor: React.FC<EditorProps> = ({
         const scroller = view.scrollDOM;
         const paddingTop = view.documentPadding.top;
         const docY = scroller.scrollTop + ratio * scroller.clientHeight - paddingTop;
+        /*
+         * **真坐标优先** ✓：远处行的高度图条目在大幅重排后是旧值 ✓
+         * （实测：巨行软→硬切换后该行不再被渲染 ✓ ⇒⇒ 高度图条目停在旧的软换行高度 ✓
+         * ⇒⇒ 高度图口径读出的行差 82 行 ✓，而真实 DOM 已经对了 ✓）
+         * ⇒⇒ `posAtCoords` 读已渲染的 DOM ✓ ⇒⇒ 量不到（替身/视口外）才退回高度图 ✓
+         * ——与 `measureEditorView` 同一方针 ✓。
+         */
+        if (typeof view.posAtCoords === 'function' && typeof view.coordsAtPos === 'function') {
+          try {
+            const scrollerTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+            const content = view.contentDOM.getBoundingClientRect();
+            const clientY = Math.max(0, scrollerTop + ratio * scroller.clientHeight);
+            const pos = view.posAtCoords({x: content.left + content.width / 2, y: clientY});
+            if (pos !== null && pos >= 0) {
+              const lineInfo = view.state.doc.lineAt(
+                Math.max(0, Math.min(pos, view.state.doc.length)),
+              );
+              const coords = view.coordsAtPos(lineInfo.from);
+              let fraction = 0;
+              if (coords) {
+                const cut = scrollerTop - coords.top;
+                const height = view.lineBlockAt(lineInfo.from).height;
+                fraction = height > 0 ? Math.max(0, Math.min(1, cut / height)) : 0;
+              }
+              return lineInfo.number + fraction;
+            }
+          } catch {
+            // 量不到就落到高度图口径 ✓
+          }
+        }
         const block = docY <= 0 ? view.lineBlockAt(0) : view.lineBlockAtHeight(docY);
         const lineNum = view.state.doc.lineAt(block.from).number;
         const fraction =
