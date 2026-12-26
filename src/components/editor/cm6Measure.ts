@@ -3,7 +3,7 @@
  *
  * - 零替身 DOM、零 `getComputedStyle`、零 `parseFloat`；
  * - 行号为 1-based（`1..doc.lines`），行首与 `scrollTop` 对齐整像素网格（`snapToPixel`）；
- * - 首行留白（`1ch`）之上保留负像素偏移，与 `engine/src/model/sourceLayout.ts` 完全同构；
+ * - 首行留白（`1ch`）之上保留负像素偏移，行内偏移夹在当前行盒高以内；
  * - 编辑器不在场（`clientWidth <= 0` 或 `contentHeight <= 0`）时返回 `null` / `false`，
  *   遵守 `INV-SYNC-4` 与 `INV-SYNC-13`。
  */

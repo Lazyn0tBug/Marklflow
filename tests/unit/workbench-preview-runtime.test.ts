@@ -74,21 +74,22 @@ import type {DocumentRecord} from '@marklflow/engine/model';
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
 import {
-  WorkbenchPreviewRuntime,
   derivePreviewView,
+  type PreviewRuntime,
   type PreviewView,
-} from '@/src/platform/web/workbenchPreviewRuntime';
+} from '@/src/application/rendering';
+import {createWorkbenchPreviewRuntime} from '@/src/platform/rendering';
 import {request} from './task-fixtures';
 let sequence = 0;
 const flush = async () => {
   for (let i = 0; i < 150; i++) await Promise.resolve();
 };
-let runtime: WorkbenchPreviewRuntime | undefined;
+let runtime: PreviewRuntime | undefined;
 function setup() {
   const sessions = new DocumentSessions();
   sessions.open({...request('a', 'A').document, markdown: '# A'});
   sessions.open({...request('b', 'B').document, markdown: '# B'});
-  runtime = new WorkbenchPreviewRuntime(sessions);
+  runtime = createWorkbenchPreviewRuntime(sessions);
   runtime.start();
   return {sessions, runtime};
 }
@@ -198,7 +199,7 @@ it('activation failure is reported by the runtime itself', () => {
 describe('预览运行时是个壳', () => {
   it('构造不起引擎 ⇒⇒ 订阅与视图首帧就有', () => {
     const sessions = new DocumentSessions();
-    const shell = new WorkbenchPreviewRuntime(sessions);
+    const shell = createWorkbenchPreviewRuntime(sessions);
     expect(shell.running).toBe(false);
     expect(shell.worker).toBeUndefined();
     expect(shell.view.state).toBe('pending');
@@ -221,7 +222,7 @@ describe('预览运行时是个壳', () => {
   it('没在跑 ⇒⇒ 激活与清空什么也不做、不抛错 ⇒⇒ 视图不被写', () => {
     const sessions = new DocumentSessions();
     sessions.open({...request('a', 'A').document, markdown: '# A'});
-    const shell = new WorkbenchPreviewRuntime(sessions);
+    const shell = createWorkbenchPreviewRuntime(sessions);
     const before = shell.view;
     const seen: PreviewView[] = [];
     shell.subscribe(() => seen.push(shell.view));

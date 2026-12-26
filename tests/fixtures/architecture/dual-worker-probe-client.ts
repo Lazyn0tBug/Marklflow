@@ -1,4 +1,5 @@
-import {MarkdownWorkerRuntime} from '@/src/platform/web/markdownWorkerRuntime';
+import {PreviewWorkerRuntime} from '@/src/application/rendering';
+import {MarkdownWorkerAdapter} from '@/src/platform/web/markdownWorkerAdapter';
 import {DocumentSessions} from '../../../src/application/sessions/documentSessions';
 import {MemoryPreviewCache} from '../../../src/application/previewCache/memoryPreviewCache';
 import {createPreviewSubmission} from '../../../src/application/tasks/previewIdentity';
@@ -48,7 +49,7 @@ const memoryTrend = [
   },
 ];
 const created = performance.now(),
-  runtime = new MarkdownWorkerRuntime(
+  runtime = new PreviewWorkerRuntime(
     sessions,
     {
       now: () => performance.now(),
@@ -59,6 +60,7 @@ const created = performance.now(),
     },
     () => 1,
     cache,
+    (generation) => new MarkdownWorkerAdapter(generation),
   ),
   constructionMs = performance.now() - created,
   scheduler = runtime.coordinator.scheduler;

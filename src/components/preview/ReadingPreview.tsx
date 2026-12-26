@@ -34,7 +34,7 @@ interface Props {
   maxWidth?: number | 'full';
 }
 
-/** Presentation only; all production generation belongs to WorkbenchPreviewRuntime. */
+/** Presentation only; all production generation belongs to PreviewRuntime. */
 export function ReadingPreview({
   view,
   theme,

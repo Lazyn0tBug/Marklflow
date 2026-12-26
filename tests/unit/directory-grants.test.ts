@@ -1,6 +1,6 @@
 import {it, expect} from 'vitest';
 import {DirectoryGrants} from '@/src/platform/web/directoryGrants';
-import {WorkspaceResourceSets} from '@/src/platform/web/workspaceResourceSets';
+import {WorkspaceResourceSets} from '@/src/platform/workspaceResourceSets';
 import {adoptDroppedDirectory} from '@/src/platform/web/directoryDrop';
 import {DocumentFileContexts} from '@/src/application/workspace/documentFileContext';
 import {FileFailure} from '@/src/platform/fileFailure';

@@ -18,13 +18,11 @@ import type {
 } from '../../src/application/tasks/contracts';
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';
 import {DocumentFileContexts} from '../../src/application/workspace/documentFileContext';
-import {
-  createNativePreviewRuntime,
-  createNativeResourceSets,
-  nativeEnginePorts,
-} from '../../src/platform/tauri/rendering';
+import {createSharedEnginePorts} from '../../src/platform/enginePorts';
+import {createWorkbenchPreviewRuntime} from '../../src/platform/rendering';
+import {nativeDiskPorts} from '../../src/platform/tauri/filePorts';
 import {webEnginePorts} from '../../src/platform/web/enginePorts';
-import {WorkbenchPreviewRuntime} from '../../src/platform/web/workbenchPreviewRuntime';
+import {WorkspaceResourceSets} from '../../src/platform/workspaceResourceSets';
 import {FakeClock, request} from './task-fixtures';
 
 class HeadlessWorkerHandle implements PreviewWorkerHandle {
@@ -88,7 +86,7 @@ describe('共享渲染层边界与解耦', () => {
     expect(checkModuleSource(file, 'document.createElement("div")')).not.toEqual([]);
     expect(checkModuleSource(file, 'window.location')).not.toEqual([]);
     expect(checkModuleSource(file, "import '../../platform/web/capture';")).not.toEqual([]);
-    expect(checkModuleSource(file, "import '../../platform/tauri/rendering';")).not.toEqual([]);
+    expect(checkModuleSource(file, "import '../../platform/tauri/filePorts';")).not.toEqual([]);
     expect(checkModuleSource(file, "import '../../components/preview/PagedPreview';")).not.toEqual(
       [],
     );
@@ -230,24 +228,24 @@ describe('Web 与原生组合根共用同一渲染内核与运行时壳', () => 
   it('Native 与 Web 运行时均为 PreviewRuntime 实例并共享同源引擎端口契约', () => {
     const sessions = new DocumentSessions();
     const contexts = new DocumentFileContexts();
-    const nativeResources = createNativeResourceSets(contexts);
-    const nativeRuntime = createNativePreviewRuntime(sessions, {
+    const nativeResources = new WorkspaceResourceSets(contexts, nativeDiskPorts);
+    const nativeRuntime = createWorkbenchPreviewRuntime(sessions, {
       resourceSets: (id) => nativeResources.for(id),
     });
-    const webRuntime = new WorkbenchPreviewRuntime(sessions);
+    const webRuntime = createWorkbenchPreviewRuntime(sessions);
 
     expect(nativeRuntime).toBeInstanceOf(PreviewRuntime);
     expect(webRuntime).toBeInstanceOf(PreviewRuntime);
 
     const webPorts = webEnginePorts();
-    const nativePorts = nativeEnginePorts();
-    expect(Object.keys(nativePorts).sort()).toEqual(Object.keys(webPorts).sort());
-    expect(nativePorts.scheduler).toBe(webPorts.scheduler);
+    const sharedPorts = createSharedEnginePorts();
+    expect(Object.keys(sharedPorts).sort()).toEqual(Object.keys(webPorts).sort());
+    expect(sharedPorts.scheduler).toBe(webPorts.scheduler);
   });
 
-  it('原生端口覆写仅作用于该宿主实例，不污染默认共享端口', async () => {
+  it('宿主端口覆写仅作用于该宿主实例，不污染默认共享端口', async () => {
     const customEnsureMathJax = vi.fn(async () => {});
-    const ports = nativeEnginePorts({ensureMathJax: customEnsureMathJax});
+    const ports = createSharedEnginePorts({ensureMathJax: customEnsureMathJax});
     await ports.ensureMathJax();
     expect(customEnsureMathJax).toHaveBeenCalledTimes(1);
     expect(webEnginePorts().ensureMathJax).not.toBe(customEnsureMathJax);

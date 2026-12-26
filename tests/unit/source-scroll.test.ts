@@ -4,7 +4,7 @@ import {
   previewBlockAtTop,
   previewSourceBlocks,
 } from '@/src/platform/web/layout/previewBlocks';
-import {sourceLayout, sourceLineAt, sourceLineIndexAt, sourceTopAt} from '@marklflow/engine/model';
+import {snapToPixel} from '@marklflow/engine/model';
 
 it('lands on block boundaries instead of interpolating between them', () => {
   const blocks = [
@@ -23,30 +23,10 @@ it('resolves empty block maps safely', () => {
   expect(previewBlockAtLine([], 10)).toBeUndefined();
   expect(previewBlockAtTop([], 10)).toBeUndefined();
 });
-it('counts the editor line by containment, without a pixel tolerance', () => {
-  const geometry = sourceLayout([24, 48, 30], 12);
-  expect(sourceLineIndexAt(12, geometry)).toBe(1);
-  expect(sourceLineIndexAt(35, geometry)).toBe(1);
-  expect(sourceLineIndexAt(36, geometry)).toBe(2);
-  expect(sourceLineIndexAt(83, geometry)).toBe(2);
-  expect(sourceLineIndexAt(84, geometry)).toBe(3);
-  expect(sourceLineIndexAt(0, geometry)).toBe(1);
-  expect(sourceLineIndexAt(9999, geometry)).toBe(3);
-});
-it('maps variable logical line heights monotonically', () => {
-  const geometry = sourceLayout([24, 48, 30, 18], 12);
-  expect([1, 2, 3, 4, 5].map((line) => sourceTopAt(line, geometry))).toEqual([
-    12, 36, 84, 114, 132,
-  ]);
-  for (const top of [12, 18, 35.5, 36, 61, 83.9, 84, 113, 131.5])
-    expect(sourceTopAt(sourceLineAt(top, geometry), geometry)).toBeCloseTo(top, 6);
-});
-it('clamps source lines at document boundaries and rejects invalid row geometry', () => {
-  const geometry = sourceLayout([24, 36], 8);
-  expect(sourceLineAt(-50, geometry)).toBe(1);
-  expect(sourceLineAt(1000, geometry)).toBe(3);
-  expect(() => sourceLayout([], 0)).toThrow();
-  expect(() => sourceLayout([24, 0], 0)).toThrow();
+it('snaps fractional layout coordinates to the integer pixel grid', () => {
+  expect(snapToPixel(12.4)).toBe(12);
+  expect(snapToPixel(12.5)).toBe(13);
+  expect(snapToPixel(-11.6)).toBe(-12);
 });
 function fixture(html: string) {
   const view = document.createElement('div');

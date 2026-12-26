@@ -1,5 +1,6 @@
 import {it, expect, vi, afterEach} from 'vitest';
-import {MarkdownWorkerRuntime} from '@/src/platform/web/markdownWorkerRuntime';
+import {PreviewWorkerRuntime} from '@/src/application/rendering';
+import {MarkdownWorkerAdapter} from '@/src/platform/web/markdownWorkerAdapter';
 import {DocumentSessions} from '../../src/application/sessions/documentSessions';
 import {MemoryPreviewCache} from '../../src/application/previewCache/memoryPreviewCache';
 import {runMarkdownWorkerTask} from '../../src/application/tasks/markdownWorkerTask';
@@ -43,7 +44,13 @@ function setup() {
   const sessions = new DocumentSessions();
   for (const id of ['A', 'B', 'C']) sessions.open(request('fixture', id).document);
   const cache = new MemoryPreviewCache(),
-    runtime = new MarkdownWorkerRuntime(sessions, new FakeClock(), () => 1, cache);
+    runtime = new PreviewWorkerRuntime(
+      sessions,
+      new FakeClock(),
+      () => 1,
+      cache,
+      (generation) => new MarkdownWorkerAdapter(generation),
+    );
   return {runtime, sessions, cache, scheduler: runtime.coordinator.scheduler};
 }
 it('installs exactly two independent roles and rebuilds a stopped foreground after release', async () => {
