@@ -39,22 +39,7 @@ struct PrintReceipt {
 /// 清理的结果两边都要 ✓——冻结清单要"超时 → 删除" ✓，
 /// 而日志证明不了删没删 ✓。
 struct PrintFailureReading {
-    /// 人读的原因短语 ✓。
-    ///
-    /// 默认构建里没人读它 ✓：命令边界只给固定码 ✓（原因不是码 ✓），
-    /// 读它的是探针 ✓ ⇒ 而探针的打印路径是 Windows 专属 ✓ ⇒
-    /// 于是只有「Windows + 带探针特性」这一种形状里它活着 ✓ ⇒
-    /// 与本仓"死代码随平台与特性各占一半"的约定一致 ✓。
-    ///
-    /// **保持 `allow` 不用 `expect`** ✓：这个 lint 触发与否**取决于构建形状** ✓，
-    /// `expect` 会在另一种形状里变成"未兑现" ⇒ ⇒ 构建失败 ✓ ⇒ ⇒ 故只能 `allow` ✓。
-    #[cfg_attr(
-        not(all(target_os = "windows", feature = "pdf-probe")),
-        allow(
-            dead_code,
-            reason = "只有「Windows + 带探针特性」这一种形状里它活着，其余三种各有一半是死的"
-        )
-    )]
+    /// 人读的原因短语（记录到原生日志诊断字段，不直接作为命令稳定错误码）。
     reason: String,
     /// 临时文件清掉了没有 ✓。
     pdf_temp_removed: bool,

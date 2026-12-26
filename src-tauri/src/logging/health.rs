@@ -25,7 +25,7 @@ pub struct Health {
     pub record_too_long: AtomicU64,
     /// 写入失败次数。
     pub write_failures: AtomicU64,
-    /// 轮转失败次数。
+    /// 轮转失败次数（为探针与日志健康快照结构兼容性保留；`RollingFileAppender` 写时轮转错误计入 `write_failures`）。
     pub rotate_failures: AtomicU64,
     /// 保留清理的删除或I/O失败；保护性跳过不计入。
     pub delete_failures: AtomicU64,
@@ -80,13 +80,6 @@ impl Health {
             file_unavailable: self.file_unavailable.load(Ordering::Relaxed),
             stdout_failed: self.stdout_failed.load(Ordering::Relaxed),
         }
-    }
-}
-
-/// 对全局健康状态做一次操作。未初始化时无操作（应用尚未启动日志基座）。
-pub(super) fn with_global_health(action: impl FnOnce(&Health)) {
-    if let Some(health) = HEALTH.get() {
-        action(health);
     }
 }
 

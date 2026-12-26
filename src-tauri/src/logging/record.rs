@@ -132,7 +132,7 @@ impl RecordEmitter {
             fields.insert((*name).to_owned(), (*value).to_owned());
         }
         let line = self.format.format(level, event, &fields, span);
-        let urgent = level == "WARN";
+        let urgent = matches!(level, "WARN" | "ERROR");
         push_with(
             &self.sender,
             self.health.as_ref(),
@@ -649,5 +649,17 @@ mod tests {
         assert!(line.parse::<u32>().is_ok(), "位置里的行号不对：{line}");
         // **不含空格** ✓ ⇒ ⇒ 那一条始终是一行 ✓。
         assert!(!text.contains("at\": \""));
+    }
+
+    #[test]
+    fn warn_and_error_records_are_marked_urgent_while_info_is_not() {
+        let (emitter, receiver, _health) = test_emitter(4);
+        emitter.emit_native("INFO", "operation_result", BTreeMap::new(), None);
+        emitter.emit_native("WARN", "operation_result", BTreeMap::new(), None);
+        emitter.emit_native("ERROR", "operation_result", BTreeMap::new(), None);
+
+        assert!(!receiver.try_recv().unwrap().urgent);
+        assert!(receiver.try_recv().unwrap().urgent);
+        assert!(receiver.try_recv().unwrap().urgent);
     }
 }

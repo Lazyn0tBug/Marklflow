@@ -17,7 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
-use super::health::{with_global_health, Health, HEALTH_SUMMARY_INTERVAL};
+use super::health::{Health, HEALTH_SUMMARY_INTERVAL};
 use super::record::{iso_timestamp, location_of, QueuedRecord, RecordFormat, MAX_RECORD_BYTES};
 use super::spans::log_span_context;
 
@@ -123,7 +123,7 @@ fn append_record(
             *file = None;
         }
     }
-    write_stdout(&record.bytes, stdout_enabled);
+    write_stdout(&record.bytes, stdout_enabled, health);
 }
 
 /// Exact daily names only; legacy archives and lock markers are not auto-migrated.
@@ -306,10 +306,8 @@ fn write_health_summary(
 }
 
 /// stdout 是尽力镜像：失败只停用 stdout，不拖累文件 sink。
-fn write_stdout(record: &[u8], enabled: bool) {
-    with_global_health(|health| {
-        mirror_stdout(record, enabled, &health.stdout_failed, &mut io::stdout());
-    });
+fn write_stdout(record: &[u8], enabled: bool, health: &Health) {
+    mirror_stdout(record, enabled, &health.stdout_failed, &mut io::stdout());
 }
 
 fn mirror_stdout(record: &[u8], enabled: bool, failed: &AtomicBool, writer: &mut impl Write) {
