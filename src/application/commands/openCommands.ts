@@ -14,8 +14,8 @@ import type {CommandLibrary, CommandResults, CommandView} from './ports';
  * 不归它管：选文件的对话框、原生拖放的监听（平台，留在 App，§15.5），它只管"拿到一批文件之后怎么打开"。
  */
 
-/** 导入族的流程名："导入在跑"看这两个，App 渲染时的派生也用它。 */
-export const IMPORT_FLOW_NAMES: readonly string[] = ['导入', '打开（本机）'];
+/** 导入族的流程名："导入在跑"看这两个。 */
+const IMPORT_FLOW_NAMES: readonly string[] = ['导入', '打开（本机）'];
 
 /** 导入在跑或在盒子里等：纯函数，命令层调用时读、App 渲染时派生，同一个判据。 */
 export function importBusy(state: FlowState): boolean {

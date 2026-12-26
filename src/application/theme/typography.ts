@@ -266,7 +266,7 @@ export function resolveFontStack(
 }
 
 /** 从 `FontSelection` 提取结构化首选字体名（供预览与导出层使用）。 */
-export function resolvePrimaryFontName(
+function resolvePrimaryFontName(
   selection: FontSelection,
   presets: readonly FontPreset[],
 ): string | undefined {

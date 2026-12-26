@@ -19,7 +19,7 @@ it('宿主与测试的装配点都在（装配存在性）', () => {
   // **测试宿主装的是同一套端口** ✓ ⇒⇒ 断言落在"装了"这件事上 ✓ ⇒⇒
   // ⇒⇒ （那一套里"公式引擎运行时"那条由测试宿主自己落 no-op ✓ ⇒⇒ 见 tests/setup/engine-ports.ts ✓）
   expect(setup).toContain('installEnginePorts');
-  expect(setup).toContain('webEnginePorts');
+  expect(setup).toContain('createSharedEnginePorts');
 });
 
 it('未安装 ⇒ 明确报错，不静默猜宿主', async () => {

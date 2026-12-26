@@ -1,15 +1,7 @@
 import {parse, walk, generate} from 'css-tree';
 import {safeUrl, cleanStyle, AUTHOR_MATHML_SELECTOR} from '../policy/htmlRules';
 import {enginePorts, type PurifierHost} from '../export/enginePorts';
-export {
-  escapeHtml,
-  safeUrl,
-  cleanStyle,
-  documentColor,
-  rewriteFragments,
-} from '../policy/htmlRules';
-export {themeSchema} from '../model/themeSchema';
-// Compatibility exports remain browser-side; pure modules import policy/model directly.
+export {escapeHtml, documentColor, rewriteFragments} from '../policy/htmlRules';
 let documentPurify: PurifierHost | undefined;
 function getDocumentPurify(): PurifierHost {
   if (documentPurify) return documentPurify;

@@ -21,7 +21,6 @@ import {DocumentFileContexts} from '../../src/application/workspace/documentFile
 import {createSharedEnginePorts} from '../../src/platform/enginePorts';
 import {createWorkbenchPreviewRuntime} from '../../src/platform/rendering';
 import {nativeDiskPorts} from '../../src/platform/tauri/filePorts';
-import {webEnginePorts} from '../../src/platform/web/enginePorts';
 import {WorkspaceResourceSets} from '../../src/platform/workspaceResourceSets';
 import {FakeClock, request} from './task-fixtures';
 
@@ -237,10 +236,10 @@ describe('Web 与原生组合根共用同一渲染内核与运行时壳', () => 
     expect(nativeRuntime).toBeInstanceOf(PreviewRuntime);
     expect(webRuntime).toBeInstanceOf(PreviewRuntime);
 
-    const webPorts = webEnginePorts();
-    const sharedPorts = createSharedEnginePorts();
-    expect(Object.keys(sharedPorts).sort()).toEqual(Object.keys(webPorts).sort());
-    expect(sharedPorts.scheduler).toBe(webPorts.scheduler);
+    const firstPorts = createSharedEnginePorts();
+    const secondPorts = createSharedEnginePorts();
+    expect(Object.keys(firstPorts).sort()).toEqual(Object.keys(secondPorts).sort());
+    expect(firstPorts.scheduler).toBe(secondPorts.scheduler);
   });
 
   it('宿主端口覆写仅作用于该宿主实例，不污染默认共享端口', async () => {
@@ -248,6 +247,6 @@ describe('Web 与原生组合根共用同一渲染内核与运行时壳', () => 
     const ports = createSharedEnginePorts({ensureMathJax: customEnsureMathJax});
     await ports.ensureMathJax();
     expect(customEnsureMathJax).toHaveBeenCalledTimes(1);
-    expect(webEnginePorts().ensureMathJax).not.toBe(customEnsureMathJax);
+    expect(createSharedEnginePorts().ensureMathJax).not.toBe(customEnsureMathJax);
   });
 });

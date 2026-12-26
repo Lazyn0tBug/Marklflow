@@ -14,7 +14,7 @@
  */
 
 /** 那个运行时的位置 ✓：随应用打包 ✓ ⇒⇒ 本地取 ✓ ⇒⇒ 离线可用 ✓ ⇒⇒⇒④ */
-export const MATHJAX_SCRIPT_URL = '/vendor/mathjax/tex-mml-svg.js';
+const MATHJAX_SCRIPT_URL = '/vendor/mathjax/tex-mml-svg.js';
 
 /**
  * **运行时的配置** ✓：取脚本之前给好 ✓ ⇒⇒ 脚本到位时读得到 ✓ ⇒⇒⇒④

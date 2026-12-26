@@ -1,6 +1,6 @@
-import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
+import {installSharedEnginePorts} from '@/src/platform/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）。
-installWebEnginePorts();
+installSharedEnginePorts();
 import {renderDocument, assertArtifact, apiObject} from '@marklflow/engine';
 import {mathExpressions} from '@marklflow/engine/parse';
 

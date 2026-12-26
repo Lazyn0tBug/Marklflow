@@ -2,12 +2,7 @@ import {AUTHOR_MATHML_SELECTOR} from '../policy/htmlRules';
 import type {ExportHtmlArtifact} from '../model/exportHtml';
 import {DOCX_FORMULA_IMAGE_MESSAGE, type OutputIssue} from '../model/exportDiagnostics';
 import {docxFormulaSource, planDocxFormula} from './mathmlToOoml';
-export {
-  DOCX_FORMULA_IMAGE_MESSAGE,
-  groupDocxIssues,
-  type OutputIssue,
-  type DocxIssueGroup,
-} from '../model/exportDiagnostics';
+export {groupDocxIssues, type OutputIssue, type DocxIssueGroup} from '../model/exportDiagnostics';
 /** Capability decisions are made from accepted HTML, never from editable source. */
 export function inspectDocx(input: ExportHtmlArtifact): OutputIssue[] {
   const root = document.createElement('article');

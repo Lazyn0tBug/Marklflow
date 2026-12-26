@@ -36,13 +36,26 @@ it('启动那次读只开始一次、只给第一次', async () => {
 
 it('loadDocuments 第一次用提早那次读，之后照常读', async () => {
   load.mockResolvedValueOnce(result('启动')).mockResolvedValueOnce(result('之后'));
-  await import('@/src/platform/web/beginStartupRead');
+  await import('@/src/platform/beginStartupRead');
   const {loadDocuments} = await import('@/src/platform/web/documentStore');
   expect(load).toHaveBeenCalledTimes(1);
   expect((await loadDocuments()).documents).toEqual([{title: '启动'}]);
   expect(load).toHaveBeenCalledTimes(1);
   expect((await loadDocuments()).documents).toEqual([{title: '之后'}]);
   expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('原生首帧引导快照在位时，beginStartupRead 不预开浏览器 IndexedDB', async () => {
+  const host = window as Window & {__MARKFLOW_WORKSPACE_BOOTSTRAP__?: unknown};
+  const previous = host.__MARKFLOW_WORKSPACE_BOOTSTRAP__;
+  host.__MARKFLOW_WORKSPACE_BOOTSTRAP__ = {preferences: null, session: null};
+  try {
+    await import('@/src/platform/beginStartupRead');
+    expect(load).not.toHaveBeenCalled();
+  } finally {
+    if (previous === undefined) delete host.__MARKFLOW_WORKSPACE_BOOTSTRAP__;
+    else host.__MARKFLOW_WORKSPACE_BOOTSTRAP__ = previous;
+  }
 });
 
 it('提早那次读失败：拒绝交给取走它的人，没人取之前不算未处理', async () => {

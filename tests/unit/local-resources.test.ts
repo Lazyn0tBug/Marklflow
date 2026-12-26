@@ -8,7 +8,7 @@ import {
 } from '@marklflow/engine';
 
 import {FileFailure} from '@/src/platform/fileFailure';
-import {webEnginePorts} from '@/src/platform/web/enginePorts';
+import {createSharedEnginePorts} from '@/src/platform/enginePorts';
 import fixtures from '../fixtures/image-signature/samples.json';
 
 const pngBytes = () => Uint8Array.from(atob(fixtures.samples.png.base64), (c) => c.charCodeAt(0));
@@ -188,7 +188,7 @@ it('doc-carried assets hash once at the boundary; reuse and re-organize never re
     sha256: await hashBytes(bytes),
     data: 'data:image/png;base64,' + fixtures.samples.png.base64,
   };
-  const base = webEnginePorts();
+  const base = createSharedEnginePorts();
   let hashed = 0;
   installEnginePorts({
     ...base,

@@ -45,7 +45,7 @@ const RUN_SCRIPTS: Record<string, MathRunScript> = {
 };
 
 /** The semantic MathML of one formula host, or null when the host carries no convertible structure. */
-export function findFormulaMathML(host: Element): Element | null {
+function findFormulaMathML(host: Element): Element | null {
   const scoped = host.querySelector('.mf-math-semantics math');
   return scoped ?? host.querySelector('math');
 }

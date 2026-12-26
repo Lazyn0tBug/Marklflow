@@ -1,7 +1,7 @@
-import {installWebEnginePorts} from '@/src/platform/web/enginePorts';
+import {installSharedEnginePorts} from '@/src/platform/enginePorts';
 // 探针页也是宿主 ✓：与应用启动同一套端口装配（引擎不知道宿主 ✓）⇒⇒ d869c70 起端口必须显式装
 // ⇒⇒ 此页曾漏装 ⇒⇒ 导出一启动就"引擎端口未安装"（2026-12-17 补）。
-installWebEnginePorts();
+installSharedEnginePorts();
 import {ResourceSet} from '@marklflow/engine';
 import {sharedDom} from '@/src/platform/web/sharedDom';
 import {webExportService} from '@/src/platform/web/exportService';

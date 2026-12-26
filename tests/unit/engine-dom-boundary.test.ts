@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {describe, expect, it, vi} from 'vitest';
 import {installEnginePorts, prepareMath, renderDocument} from '@marklflow/engine';
-import {webEnginePorts} from '@/src/platform/web/enginePorts';
+import {createSharedEnginePorts} from '@/src/platform/enginePorts';
 import {checkModuleSource} from '@/scripts/check-module-boundaries';
 
 const root = process.cwd();
@@ -63,7 +63,7 @@ describe('S6 engine DOM-bound domain narrowing', () => {
     const ensureMathJax = vi.fn(async () => runtime);
     const previousMathJax = window.MathJax;
     delete window.MathJax;
-    installEnginePorts({...webEnginePorts(), ensureMathJax});
+    installEnginePorts({...createSharedEnginePorts(), ensureMathJax});
     try {
       const prepared = await prepareMath([{value: 'x', display: false}], 'mathml');
       expect(ensureMathJax).toHaveBeenCalledTimes(1);
@@ -72,7 +72,7 @@ describe('S6 engine DOM-bound domain narrowing', () => {
     } finally {
       window.MathJax = previousMathJax;
       installEnginePorts({
-        ...webEnginePorts(),
+        ...createSharedEnginePorts(),
         ensureMathJax: async () => (globalThis as {MathJax?: unknown}).MathJax,
       });
     }

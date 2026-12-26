@@ -18,7 +18,7 @@ import {sharedDom} from './web/sharedDom';
  * 宿主 DOM 解析/净化、共享 DOM 调度器、MathJax 惰性装载、SHA-256、失败通道在此统一装配 ✓；
  * 特定宿主（Web / 原生 / 测试）可经 `overrides` 覆盖任意子端口，不再各抄一套装配代码 ✓。
  */
-export function createSharedDomHost(): DomHost {
+function createSharedDomHost(): DomHost {
   return {
     createPurifier() {
       return DOMPurify(window);

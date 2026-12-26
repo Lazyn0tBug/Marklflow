@@ -1,5 +1,5 @@
 import {installEnginePorts} from '@marklflow/engine/ports';
-import {webEnginePorts} from '@/src/platform/web/enginePorts';
+import {createSharedEnginePorts} from '@/src/platform/enginePorts';
 
 /**
  * **测试里的引擎端口装配** ✓（[引擎抽取方案](../../docs/design/engine-extraction-plan-2026-12-15.md) §3 ✓）：
@@ -11,6 +11,6 @@ import {webEnginePorts} from '@/src/platform/web/enginePorts';
  * ⇒⇒ **这里直接交出当前全局替身（无则 undefined）** ⇒⇒ 于是"没有引擎 ⇒⇒ 失败要说清是 MathJax"那条契约照旧 ✓ ⇒⇒⇒④
  */
 installEnginePorts({
-  ...webEnginePorts(),
+  ...createSharedEnginePorts(),
   ensureMathJax: async () => (globalThis as {MathJax?: unknown}).MathJax,
 });

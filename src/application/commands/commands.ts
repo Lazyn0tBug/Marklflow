@@ -31,6 +31,6 @@ export function createCommands(deps: CommandDeps): Commands {
   return {...writeBack, ...open, ...close};
 }
 
-export {IMPORT_FLOW_NAMES, importBusy} from './openCommands';
+export {importBusy} from './openCommands';
 export type {NativeImportFile} from './openCommands';
 export type {CommandLibrary, CommandPreview, CommandResults, CommandView} from './ports';

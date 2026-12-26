@@ -126,7 +126,7 @@ export const executorMessageSchema = z.discriminatedUnion('type', [
     .strict(),
 ]);
 export type ExecutorMessage = z.infer<typeof executorMessageSchema>;
-export function sameIdentity(a: TaskIdentity, b: TaskIdentity): boolean {
+function sameIdentity(a: TaskIdentity, b: TaskIdentity): boolean {
   return Object.keys(taskIdentitySchema.shape).every(
     (key) => Reflect.get(a, key) === Reflect.get(b, key),
   );

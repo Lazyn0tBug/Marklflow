@@ -155,7 +155,7 @@ async function callNativeWorkspace<T>(
   }
 }
 
-export const tauriWorkspaceBridge: NativeWorkspaceBridge = {
+const tauriWorkspaceBridge: NativeWorkspaceBridge = {
   loadWorkspace: () =>
     callNativeWorkspace('load_native_workspace', undefined, (value) =>
       nativeWorkspaceLoadSchema.parse(value),
@@ -324,7 +324,7 @@ export function createNativeDocumentRepository(
   };
 }
 
-export const nativeDocumentRepository: DocumentRepository = createNativeDocumentRepository();
+const nativeDocumentRepository: DocumentRepository = createNativeDocumentRepository();
 
 export const nativeDocumentStore: DocumentStorePort = createDocumentStore(
   nativeDocumentRepository,

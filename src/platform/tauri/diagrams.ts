@@ -12,10 +12,10 @@ import {readRuntimePrefs, type NativeDiagramPrefs} from './runtime';
  *   统一在引擎 `renderDocument` 中执行（单一事实源，不在 Rust 重复色板逻辑 ✓）。
  */
 
-export const nativeDiagramEngineSchema = z.enum(['plantuml', 'graphviz']);
+const nativeDiagramEngineSchema = z.enum(['plantuml', 'graphviz']);
 export type NativeDiagramEngine = z.infer<typeof nativeDiagramEngineSchema>;
 
-export const nativeDiagramOutputSchema = z
+const nativeDiagramOutputSchema = z
   .object({
     ok: z.boolean(),
     svg: z.string().optional(),
@@ -76,7 +76,7 @@ export function formatNativeDiagramDiagnostic(
 }
 
 /** 调用桌面受保护命令 `render_native_diagram` 并校验响应载荷。 */
-export async function renderNativeDiagram(
+async function renderNativeDiagram(
   engine: NativeDiagramEngine,
   source: string,
 ): Promise<NativeDiagramOutput> {
