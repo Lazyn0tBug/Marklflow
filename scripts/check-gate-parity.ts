@@ -12,18 +12,23 @@
  * **清单只有一份** ✓：**lane 清单写在这份脚本里** ✓ ⇒⇒ 本地跑它 ✓、CI 跑它 ✓
  * ⇒⇒ 聚合器（`check:full` ✓）也由它核对 ✓ ⇒⇒ 三处一致由这道门保证 ✓。
  *
- * **四条规则** ✓：
+ * **五条规则** ✓：
  *
  * 1. **每个 lane 都在它该跑的那些平台上被 CI 调到** ✓ ⇒⇒ 某平台少一道 ⇒⇒ 这道门红 ✓。
  * 2. **CI 里每个门步骤都是某个 lane** ✓ ⇒⇒ 手抄的门命令（`cargo test` ✓、`playwright test` ✓）⇒⇒ 红 ✓。
  * 3. **聚合器恰好是那些 lane** ✓ ⇒⇒ 漏一个 lane ⇒⇒ 全面门就不是全面 ⇒⇒ 红 ✓。
  * 4. **快车道是全面门的子集** ✓ ⇒⇒ 快车道里不许出现全面门之外的东西 ✓ ⇒⇒ "子集冒充整档"被挡住 ✓。
+ * 5. **工作流钉的工具链就是仓库钉的工具链** ✓ ⇒⇒ rustfmt 的排版与 clippy 的 lint
+ *    集合跟着版本走 ✓ ⇒⇒ 两处各钉各的 ⇒⇒ "本地绿 CI 红"（CI-7 ✓）与三方排版分裂
+ *    （2026-12-27 实测 ✓）都会回来 ✓ ⇒⇒ 一处事实（`rust-toolchain.toml` ✓）⇒⇒ 每个
+ *    工作流的 `toolchain:` 声明都要等于它 ✓。
  *
  * **为什么平台这件事要写死** ✓：原生侧那三道（Linux ✓、macOS ✓、Windows ✓）跑的是同一道门 ✓
  * ⇒⇒ 只在开发机上验过的那一半 ⇒⇒ 交付平台上没人知道 ✓ ⇒⇒ 平台是清单的一部分 ✓
  * ⇒⇒ 少一个平台 ⇒⇒ 这道门红 ✓（CI-8 ✓、CI-10 ✓ 记的就是这件事 ✓）。
  */
-import {readFileSync} from 'node:fs';
+import {readdirSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {ranDirectly} from './lib/paths';
 
 /** **CI 的工作流** ✓ ⇒⇒ 门的那一份清单在这里 ✓。 */
@@ -119,6 +124,18 @@ function invokedScripts(command: string): {name: string; flags: string}[] {
 
 const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts as Record<string, string>;
 const workflow = readFileSync(WORKFLOW, 'utf8');
+/** **钉住的版本** ✓：仓库根那份是唯一事实 ✓（`check-toolchain.ts` 同读一份 ✓）。 */
+const toolchainToml = readFileSync('rust-toolchain.toml', 'utf8');
+/**
+ * **全部工作流** ✓：**枚举目录** ✓ 不是硬编码清单 ✓ ⇒⇒ 新增的工作流自动入对 ✓
+ * ⇒⇒ 漏列一个文件的那类漂移不存在 ✓。
+ */
+const toolchainWorkflows = readdirSync('.github/workflows', {withFileTypes: true})
+  .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
+  .map((entry) => ({
+    file: entry.name,
+    text: readFileSync(join('.github/workflows', entry.name), 'utf8'),
+  }));
 
 /**
  * **对账那一下** ✓ ⇒⇒ 返回不一致的地方 ✓ ⇒⇒ 空数组 = 一致 ✓。
@@ -130,8 +147,15 @@ const workflow = readFileSync(WORKFLOW, 'utf8');
 export function auditGateParity(sources: {
   scripts: Record<string, string>;
   workflow: string;
+  toolchainToml: string;
+  toolchainWorkflows: {file: string; text: string}[];
 }): string[] {
-  const {scripts: scriptTable, workflow: workflowSource} = sources;
+  const {
+    scripts: scriptTable,
+    workflow: workflowSource,
+    toolchainToml: pinnedToml,
+    toolchainWorkflows: workflowFiles,
+  } = sources;
   const jobs = parseJobs(workflowSource);
   const problems: string[] = [];
 
@@ -198,6 +222,27 @@ export function auditGateParity(sources: {
     }
   }
 
+  // **规则 5** ⇒⇒ 工作流钉的工具链就是仓库钉的工具链 ✓。
+  const channel = /(?:^|\n)\s*channel\s*=\s*"([^"]+)"/.exec(pinnedToml)?.[1];
+  if (!channel) {
+    problems.push('rust-toolchain.toml 里没有 channel ⇒⇒ 本地没有钉住的版本可对');
+  }
+  for (const {file, text} of workflowFiles) {
+    // **同文件同版本的重复声明只报一次** ✓：三道 rust job 各写一条 ✓
+    // ⇒⇒ 每条都是漂移点 ✓ 但同一句话念三遍是噪音 ✓。
+    const drifted = new Set<string>();
+    for (const match of text.matchAll(/^\s*toolchain:\s*'?([\w.-]+)'?\s*$/gm)) {
+      const declared = match[1] ?? '';
+      if (channel && declared !== channel && !drifted.has(declared)) {
+        drifted.add(declared);
+        problems.push(
+          `${file} 钉的工具链是 ${declared}，仓库钉的是 ${channel} ⇒⇒ ` +
+            'rustfmt 的排版与 clippy 的 lint 跟版本走 ⇒⇒ 两边各排各的必分裂',
+        );
+      }
+    }
+  }
+
   // **每个 lane 都要真的存在** ✓。
   for (const lane of LANES) {
     if (!scriptTable[lane.name]) problems.push(`lane 不存在：${lane.name}`);
@@ -213,14 +258,14 @@ export function auditGateParity(sources: {
  * ⇒⇒ **而这个脚本两边都要能跑** ⇒⇒⇒④ ⇒⇒ 用仓库里其余脚本同一个判法 ✓
  */
 if (ranDirectly(import.meta.url)) {
-  const problems = auditGateParity({scripts, workflow});
+  const problems = auditGateParity({scripts, workflow, toolchainToml, toolchainWorkflows});
   if (problems.length) {
     console.error('门禁对账：本地与 CI 的门不一致');
     for (const problem of problems) console.error(`  · ${problem}`);
     process.exitCode = 1;
   } else {
     console.log(
-      `门禁对账：${LANES.length} 条 lane ✓；聚合器 ${AGGREGATOR} ✓；平台覆盖 ${[...new Set(LANES.flatMap((lane) => lane.platforms))].join('/')} ✓`,
+      `门禁对账：${LANES.length} 条 lane ✓；聚合器 ${AGGREGATOR} ✓；平台覆盖 ${[...new Set(LANES.flatMap((lane) => lane.platforms))].join('/')} ✓；工具链钉版一致（${toolchainWorkflows.length} 个工作流） ✓`,
     );
   }
 }

@@ -40,7 +40,7 @@
 - **架构与边界**：`check:boundaries`（模块分层依赖）、`check:native`（Tauri 宿主隔离）、`check:layout-readings`（版面读数端口边界）、`check:engine-package`（`@marklflow/engine` 独立编译）。
 - **TS ↔ Rust 一致性**：`check:commands`（受守卫原生命令清单）、`check:vocabulary`（消息与产物词表）、`check:native-failures`（原生失败码覆盖）、`check:export-artifacts`（导出格式与 `INV-ART-*` 规格）。
 - **规格与 UI 质量**：`check:contracts`（`docs/specs/invariants.md` 中全部 `INV-*` 挂接校验）、`check:notify-surface`（可行动通知文案）、`check:palette`（界面色板零硬编码）、`check:buttons`（按钮规范）。
-- **工程与发版**：`check:version`（`package.json` / `Cargo.toml` / `tauri.conf.json` / `CHANGELOG.md` 四处版本一致）、`check:workflow-gates` 与 `check:gate-parity`（CI 工作流语法与 6 条 lane 对账）。
+- **工程与发版**：`check:version`（`package.json` / `Cargo.toml` / `tauri.conf.json` / `CHANGELOG.md` 四处版本一致）、`check:workflow-gates` 与 `check:gate-parity`（CI 工作流语法、6 条 lane 对账、各工作流 `toolchain:` 与 `rust-toolchain.toml` 的钉版一致）。
 
 ---
 
