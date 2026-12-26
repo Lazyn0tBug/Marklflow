@@ -104,20 +104,10 @@ async function create(page: Page, name: string) {
 const tab = (page: Page, name: string) => page.getByRole('tab', {name: new RegExp('^' + name)});
 
 /**
- * **编辑器视口顶部对着第几行** ✓ ⇒⇒ 行号列是滚动位置的镜子 ⇒⇒⇒④
+ * **编辑器视口顶部对着第几行** ✓ ⇒⇒ 经 CM6 视图直接读取（支持虚拟化长文档）⇒⇒⇒④
  */
-function editorTopLine(el: HTMLTextAreaElement): number {
-  const gutter = el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!,
-    rows = [...gutter.children] as HTMLElement[],
-    viewTop = el.getBoundingClientRect().top;
-  for (let i = 0; i < rows.length; i++) {
-    const rect = rows[i]!.getBoundingClientRect();
-    if (viewTop < rect.bottom) return i + 1;
-  }
-  return 1;
-}
 async function editorLine(page: Page): Promise<number> {
-  return sourceEditor(page).input.evaluate(editorTopLine);
+  return Math.floor(await sourceEditor(page).lineAt(0));
 }
 
 test('keeps bottom tabs, independent history/selection/scroll and restores cache without generation', async ({
@@ -138,18 +128,14 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
    * ⇒⇒ 这一条与下面那条（`:366`）是同一件事 ⇒⇒ 少一次输入 ⇒⇒ 事实停在旧位置 ⇒⇒⇒④
    */
   await editor.input.dispatchEvent('pointerdown');
-  await editor.input.evaluate((el: HTMLTextAreaElement) => {
-    el.setSelectionRange(12, 22);
-    el.scrollTop = 400;
-    el.scrollLeft = 9;
-    el.dispatchEvent(new Event('scroll'));
-  });
-  const saved = await editor.input.evaluate((el: HTMLTextAreaElement) => ({
-    start: el.selectionStart,
-    end: el.selectionEnd,
-    top: el.scrollTop,
-    left: el.scrollLeft,
-  }));
+  await editor.select(12, 22);
+  await editor.setScrollTop(400, {emitScroll: true});
+  await editor.setScrollLeft(9);
+  const saved = {
+    selection: await editor.selection(),
+    top: await editor.scrollTop(),
+    left: await editor.scrollLeft(),
+  };
   const reference = await page
     .locator('[data-preview-reference]')
     .getAttribute('data-preview-reference');
@@ -161,14 +147,11 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
     await page.locator('[data-preview-reference]').getAttribute('data-preview-reference'),
   ).toBe(reference);
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(before);
-  expect(
-    await editor.input.evaluate((el: HTMLTextAreaElement) => ({
-      start: el.selectionStart,
-      end: el.selectionEnd,
-      top: el.scrollTop,
-      left: el.scrollLeft,
-    })),
-  ).toEqual(saved);
+  expect({
+    selection: await editor.selection(),
+    top: await editor.scrollTop(),
+    left: await editor.scrollLeft(),
+  }).toEqual(saved);
   await editor.press('Control+z');
   await editor.expectNotText(/ADRAFT_ALPHA/);
   await editor.press('Control+Shift+z');
@@ -216,13 +199,10 @@ test('switches back to the reader’s place in the same commit, not one frame la
    * **先有输入** ⇒⇒ 编辑器是输入视图 ⇒⇒ 事实记下读者的位置 ⇒⇒⇒④（`INV-SYNC-7`、`INV-SYNC-1` ✓）
    */
   await editor.input.dispatchEvent('pointerdown');
-  await editor.input.evaluate((el: HTMLTextAreaElement) => {
-    el.scrollTop = 400;
-    el.dispatchEvent(new Event('scroll'));
-  });
+  await editor.setScrollTop(400, {emitScroll: true});
   await create(page, 'Beta');
   await tab(page, 'Alpha').click();
-  expect(await editor.input.evaluate((el: HTMLTextAreaElement) => el.scrollTop)).toBe(400);
+  expect(await editor.scrollTop()).toBe(400);
 });
 
 test('discards unfinished foreground computation, caches background completion and preserves active display', async ({
@@ -404,14 +384,11 @@ test("restores the reader's place across a Tab switch after the geometry changed
    * **为什么** ⇒⇒ 程序写的滚动不算读者的位置 ⇒⇒ 事实不因此改写 ⇒⇒⇒④
    */
   await editor.input.dispatchEvent('pointerdown');
-  await editor.input.evaluate((el: HTMLTextAreaElement, line) => {
-    const style = getComputedStyle(el);
-    el.scrollTop = (line - 1) * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + 8;
-    el.dispatchEvent(new Event('scroll'));
-  }, line);
+  await editor.scrollToLine(line, 'top');
+  await editor.setScrollTop((await editor.scrollTop()) + 8, {emitScroll: true});
   const before = {
     value: await editor.text(),
-    line: await editor.input.evaluate(editorTopLine),
+    line: await editorLine(page),
   };
   await create(page, 'Beta');
   const starts = await page.evaluate(() => window.__u6e.starts.length);
@@ -445,20 +422,7 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
   await ready(page, 'Wrap', value);
   await page.getByRole('button', {name: /^大纲 \(/}).click();
   await page.locator('button[title^="End (第"]').click();
-  const logicalLine = async () =>
-    editor.input.evaluate((el: HTMLTextAreaElement) => {
-      const rows = [
-          ...el.parentElement!.querySelector<HTMLElement>('[data-line-numbers]')!.children,
-        ] as HTMLElement[],
-        top = el.scrollTop;
-      let previous = parseFloat(getComputedStyle(el).paddingTop);
-      for (let i = 0; i < rows.length; i++) {
-        const height = rows[i]!.getBoundingClientRect().height;
-        if (top <= previous + height) return i + 1 + (top - previous) / height;
-        previous += height;
-      }
-      return rows.length;
-    });
+  const logicalLine = async () => editor.lineAt(0);
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
   const reference = await page
       .locator('[data-preview-reference]')
@@ -466,7 +430,7 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
     starts = await page.evaluate(() => window.__u6e.starts.length);
   await page.getByRole('button', {name: '设置', exact: true}).click();
   await page.getByRole('checkbox', {name: '自动换行'}).uncheck();
-  await expect(editor.input).toHaveAttribute('wrap', 'off');
+  await editor.expectWrap('off');
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
   expect(await editor.text()).toBe(value);
   expect(
@@ -474,7 +438,7 @@ test('wrap changes preserve a deep logical line without regenerating or replacin
   ).toBe(reference);
   expect(await page.evaluate(() => window.__u6e.starts.length)).toBe(starts);
   await page.getByRole('checkbox', {name: '自动换行'}).check();
-  await expect(editor.input).toHaveAttribute('wrap', 'soft');
+  await editor.expectWrap('soft');
   await expect.poll(async () => Math.abs((await logicalLine()) - target)).toBeLessThan(1.1);
   await page.keyboard.press('Escape');
   // 宽度 900：**仍在并排契约之内** ✓ ⇒⇒ 预览保持可见 ✓（窄屏另由 workbench-split 覆盖 ✓）。

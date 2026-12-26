@@ -25,10 +25,6 @@ it('allows the test object itself, comments and code outside the e2e suite', () 
   expect(checkE2eEditor('tests/e2e/some.spec.ts', 'await sourceEditor(page).fill(x);')).toEqual([]);
 });
 
-it('keeps geometry specs as named exceptions until the editor swap', () => {
-  for (const {file, why} of e2eEditorExceptions) {
-    expect(file.startsWith('tests/e2e/')).toBe(true);
-    expect(why.trim()).not.toBe('');
-    expect(checkE2eEditor(file, "page.locator('textarea')")).toEqual([]);
-  }
+it('has emptied all legacy textarea exceptions after migrating the editor to CodeMirror 6', () => {
+  expect(e2eEditorExceptions).toEqual([]);
 });

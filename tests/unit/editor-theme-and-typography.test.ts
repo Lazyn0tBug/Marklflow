@@ -162,8 +162,8 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
       },
     });
     expect(vars['--mf-ui-scale']).toBe('1.0625');
-    expect(vars['--mf-editor-font-size']).toBe('16px');
-    expect(vars['--mf-code-size']).toBe('16px');
+    expect(vars['--mf-editor-font-size']).toBe('1rem');
+    expect(vars['--mf-code-size']).toBe('1rem');
     expect(vars['--mf-editor-line-height']).toBe('1.8');
   });
 
@@ -318,8 +318,8 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
     expect(root.dataset.editorColorScheme).toBe('dark');
     expect(root.style.getPropertyValue('--mf-editor-bg')).toBe(resolvedEditor.tokens.bg);
     expect(root.style.getPropertyValue('--mf-syntax-heading')).toBe(resolvedEditor.tokens.heading);
-    expect(root.style.getPropertyValue('--mf-editor-font-size')).toBe('17px');
-    expect(root.style.getPropertyValue('--mf-code-size')).toBe('17px');
+    expect(root.style.getPropertyValue('--mf-editor-font-size')).toBe('1.0625rem');
+    expect(root.style.getPropertyValue('--mf-code-size')).toBe('1.0625rem');
     expect(root.style.getPropertyValue('--mf-editor-line-height')).toBe('1.9');
   });
 

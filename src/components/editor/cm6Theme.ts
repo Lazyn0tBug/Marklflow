@@ -60,12 +60,14 @@ export const markflowEditorTheme: Extension = EditorView.theme({
     borderRight: '1px solid var(--mf-editor-border, var(--mf-edge))',
     fontFamily: 'var(--mf-editor-font, var(--font-mono))',
     fontSize: '0.75rem',
+    minWidth: '0',
     userSelect: 'none',
   },
   '.cm-lineNumbers .cm-gutterElement': {
-    padding: '0 0.35rem 0 0.5rem',
-    minWidth: '2.25rem',
+    padding: '0 0.25rem',
+    minWidth: '0',
     textAlign: 'right',
+    whiteSpace: 'nowrap',
   },
   '.cm-activeLineGutter': {
     backgroundColor: 'var(--mf-editor-gutter)',
@@ -79,7 +81,7 @@ export const markflowEditorTheme: Extension = EditorView.theme({
     color: 'var(--mf-editor-muted)',
   },
   '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': {
-    backgroundColor: 'var(--mf-editor-matching-bracket)',
+    backgroundColor: 'var(--mf-editor-matching-bracket, var(--mf-editor-selection))',
     outline: 'none',
   },
   [`.${MARKFLOW_CM_MATH_CLASS}`]: {
@@ -134,13 +136,18 @@ export const markflowHighlightStyle: HighlightStyle = HighlightStyle.define([
     color: 'var(--mf-syntax-quote)',
   },
   {
-    tag: [tags.link, tags.url],
+    tag: tags.link,
     color: 'var(--mf-syntax-link)',
     textDecoration: 'underline',
   },
   {
+    tag: tags.url,
+    color: 'var(--mf-syntax-url)',
+    textDecoration: 'underline',
+  },
+  {
     tag: tags.list,
-    color: 'var(--mf-syntax-list)',
+    color: 'var(--mf-syntax-list-marker)',
   },
   {
     tag: tags.monospace,
@@ -148,7 +155,7 @@ export const markflowHighlightStyle: HighlightStyle = HighlightStyle.define([
   },
   {
     tag: [tags.processingInstruction, tags.meta, tags.contentSeparator],
-    color: 'var(--mf-syntax-punct)',
+    color: 'var(--mf-syntax-punctuation)',
   },
   // 围栏代码块语言词法
   {
@@ -186,15 +193,18 @@ export const markflowHighlightStyle: HighlightStyle = HighlightStyle.define([
       tags.definition(tags.variableName),
       tags.tagName,
     ],
-    color: 'var(--mf-syntax-fn)',
+    color: 'var(--mf-syntax-function)',
   },
   {
     tag: [tags.attributeName, tags.propertyName],
     color: 'var(--mf-syntax-emphasis)',
   },
   {
+    tag: tags.operator,
+    color: 'var(--mf-syntax-operator)',
+  },
+  {
     tag: [
-      tags.operator,
       tags.punctuation,
       tags.bracket,
       tags.brace,
@@ -202,7 +212,7 @@ export const markflowHighlightStyle: HighlightStyle = HighlightStyle.define([
       tags.angleBracket,
       tags.separator,
     ],
-    color: 'var(--mf-syntax-punct)',
+    color: 'var(--mf-syntax-punctuation)',
   },
 ]);
 

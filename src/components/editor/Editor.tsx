@@ -40,11 +40,38 @@ export type EditorHandle = EditorReadings & EditorCommands;
 /** 供端到端编辑器测试对象（`tests/e2e/editor.ts`）经 DOM 桥接读写的最小契约。 */
 export const MARKFLOW_EDITOR_BRIDGE_SYMBOL = Symbol.for('markflow.editorBridge');
 
+export interface MarkflowEditorScrollMetrics {
+  scrollTop: number;
+  scrollLeft: number;
+  scrollHeight: number;
+  scrollWidth: number;
+  clientHeight: number;
+  clientWidth: number;
+}
+
+export interface MarkflowEditorGutterParity {
+  matched: number;
+  totalLines: number;
+  worst: number;
+  wrapped: number;
+  lineHeights: number[];
+  gutterHeights: number[];
+  totalDelta: number;
+}
+
 export interface MarkflowEditorBridge {
   read(): string;
   write(text: string): void;
   select(from: number, to: number): void;
   selection(): [number, number];
+  scrollTop(): number;
+  setScrollTop(top: number, emitScroll?: boolean): void;
+  scrollLeft(): number;
+  setScrollLeft(left: number): void;
+  scrollMetrics(): MarkflowEditorScrollMetrics;
+  lineAtRatio(ratio?: number): number;
+  scrollToLine(line: number, align?: 'top' | 'center'): void;
+  gutterLineParity(): MarkflowEditorGutterParity;
 }
 
 interface EditorProps {
@@ -86,9 +113,14 @@ function wrapExtensions(softWrap: boolean) {
 function syncSemanticDomAttributes(view: EditorView): void {
   view.dom.classList.add('bg-editor-bg', 'text-editor-ink');
   const gutters = view.dom.querySelector<HTMLElement>('.cm-gutters');
+  const lineNumbersEl = view.dom.querySelector<HTMLElement>('.cm-lineNumbers');
   if (gutters) {
-    gutters.setAttribute('data-line-numbers', '');
     gutters.classList.add('bg-editor-gutter', 'text-editor-muted');
+  }
+  const target = lineNumbersEl ?? gutters;
+  if (target) {
+    target.setAttribute('data-line-numbers', '');
+    target.classList.add('bg-editor-gutter', 'text-editor-muted');
   }
 }
 
@@ -315,7 +347,7 @@ export const Editor: React.FC<EditorProps> = ({
     viewRef.current = view;
     syncSemanticDomAttributes(view);
 
-    // 挂载给 E2E 测试对象（`tests/e2e/editor.ts`）的最小只读/写/选区桥接
+    // 挂载给 E2E 测试对象（`tests/e2e/editor.ts`）的最小只读/写/选区/滚动桥接
     const bridge: MarkflowEditorBridge = {
       read: () => view.state.doc.toString(),
       write: (text: string) => {
@@ -333,6 +365,94 @@ export const Editor: React.FC<EditorProps> = ({
       selection: () => {
         const main = view.state.selection.main;
         return [main.from, main.to];
+      },
+      scrollTop: () => view.scrollDOM.scrollTop,
+      setScrollTop: (top: number, emitScroll = false) => {
+        view.scrollDOM.scrollTop = Math.max(0, top);
+        if (emitScroll) {
+          view.scrollDOM.dispatchEvent(new Event('scroll'));
+        }
+      },
+      scrollLeft: () => view.scrollDOM.scrollLeft,
+      setScrollLeft: (left: number) => {
+        view.scrollDOM.scrollLeft = Math.max(0, left);
+      },
+      scrollMetrics: () => ({
+        scrollTop: view.scrollDOM.scrollTop,
+        scrollLeft: view.scrollDOM.scrollLeft,
+        scrollHeight: view.scrollDOM.scrollHeight,
+        scrollWidth: view.scrollDOM.scrollWidth,
+        clientHeight: view.scrollDOM.clientHeight,
+        clientWidth: view.scrollDOM.clientWidth,
+      }),
+      lineAtRatio: (ratio = 0) => {
+        const scroller = view.scrollDOM;
+        const paddingTop = view.documentPadding.top;
+        const docY = scroller.scrollTop + ratio * scroller.clientHeight - paddingTop;
+        const block = docY <= 0 ? view.lineBlockAt(0) : view.lineBlockAtHeight(docY);
+        const lineNum = view.state.doc.lineAt(block.from).number;
+        const fraction =
+          block.height > 0 ? Math.max(0, Math.min(1, (docY - block.top) / block.height)) : 0;
+        return lineNum + fraction;
+      },
+      scrollToLine: (line: number, align: 'top' | 'center' = 'top') => {
+        const total = view.state.doc.lines;
+        const target = Math.max(1, Math.min(Math.floor(line), total));
+        const block = view.lineBlockAt(view.state.doc.line(target).from);
+        const paddingTop = view.documentPadding.top;
+        if (align === 'center') {
+          view.scrollDOM.scrollTop = Math.max(
+            0,
+            paddingTop + block.top + block.height / 2 - view.scrollDOM.clientHeight / 2,
+          );
+        } else {
+          view.scrollDOM.scrollTop = Math.max(0, paddingTop + block.top);
+        }
+      },
+      gutterLineParity: () => {
+        const totalLines = view.state.doc.lines;
+        const gutterEls = Array.from(
+          view.dom.querySelectorAll<HTMLElement>('.cm-lineNumbers .cm-gutterElement'),
+        );
+        const lineHeights: number[] = [];
+        const gutterHeights: number[] = [];
+        let worst = 0;
+        for (const gutterEl of gutterEls) {
+          if (getComputedStyle(gutterEl).visibility === 'hidden') continue;
+          const num = Number((gutterEl.textContent ?? '').trim());
+          if (!Number.isInteger(num) || num < 1 || num > totalLines) continue;
+          const gHeight = gutterEl.getBoundingClientRect().height;
+          if (gHeight <= 0) continue;
+          const lineInfo = view.state.doc.line(num);
+          const domPos = view.domAtPos(lineInfo.from);
+          const node = domPos.node;
+          const lineEl =
+            node instanceof HTMLElement
+              ? node.closest<HTMLElement>('.cm-line')
+              : node.parentElement?.closest<HTMLElement>('.cm-line');
+          const lHeight = lineEl
+            ? lineEl.getBoundingClientRect().height
+            : view.lineBlockAt(lineInfo.from).height;
+          lineHeights.push(lHeight);
+          gutterHeights.push(gHeight);
+          worst = Math.max(worst, Math.abs(gHeight - lHeight));
+        }
+        const baseline = lineHeights.length > 0 ? Math.min(...lineHeights) : view.defaultLineHeight;
+        const wrapped = lineHeights.filter((h) => h > baseline + 1).length;
+        const guttersEl = view.dom.querySelector<HTMLElement>('.cm-gutters');
+        const totalDelta = guttersEl
+          ? guttersEl.getBoundingClientRect().height -
+            view.contentDOM.getBoundingClientRect().height
+          : 0;
+        return {
+          matched: lineHeights.length,
+          totalLines,
+          worst,
+          wrapped,
+          lineHeights,
+          gutterHeights,
+          totalDelta,
+        };
       },
     };
     Reflect.set(view.contentDOM, MARKFLOW_EDITOR_BRIDGE_SYMBOL, bridge);

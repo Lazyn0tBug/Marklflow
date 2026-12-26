@@ -91,17 +91,15 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   const editor = sourceEditor(page),
     handle = separator(page);
   await expect(handle).toHaveAttribute('aria-valuenow', '50');
-  await editor.input.evaluate((el: HTMLTextAreaElement) => {
-    el.focus();
-    el.setSelectionRange(4, 15);
-    el.scrollTop = 280;
-  });
-  const before = await editor.input.evaluate((el: HTMLTextAreaElement) => ({
-    value: el.value,
-    selection: [el.selectionStart, el.selectionEnd],
-    top: el.scrollTop,
-    focused: document.activeElement === el,
-  }));
+  await editor.focus();
+  await editor.select(4, 15);
+  await editor.setScrollTop(280);
+  const before = {
+    value: await editor.text(),
+    selection: await editor.selection(),
+    top: await editor.scrollTop(),
+    focused: await editor.isFocused(),
+  };
   const box = await handle.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -111,13 +109,11 @@ test('resizes with pointer and keyboard, cancels safely, and preserves editing s
   await expect.poll(() => handle.getAttribute('aria-valuenow')).not.toBe('50');
   await expect(handle).toHaveAttribute('aria-valuemin', /\d+/);
   await expect(handle).toHaveAttribute('aria-valuemax', /\d+/);
-  expect(
-    await editor.input.evaluate((el: HTMLTextAreaElement) => ({
-      value: el.value,
-      selection: [el.selectionStart, el.selectionEnd],
-      focused: document.activeElement === el,
-    })),
-  ).toEqual({value: before.value, selection: before.selection, focused: before.focused});
+  expect({
+    value: await editor.text(),
+    selection: await editor.selection(),
+    focused: await editor.isFocused(),
+  }).toEqual({value: before.value, selection: before.selection, focused: before.focused});
   await handle.focus();
   const initial = Number(await handle.getAttribute('aria-valuenow'));
   await page.keyboard.press('ArrowRight');

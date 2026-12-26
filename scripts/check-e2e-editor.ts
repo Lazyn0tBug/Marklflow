@@ -17,14 +17,7 @@ import {walkFiles, portable, ranDirectly} from './lib/paths';
  * 换编辑器时随测量层一起重写（§0.3 测量层的例外）⇒⇒ 逐条登记、写着为什么 ⇒⇒ 换完应清空 ⇒⇒⇒④
  */
 
-export const e2eEditorExceptions: ReadonlyArray<{file: string; why: string}> = [
-  {
-    file: 'tests/e2e/workbench-source-scroll.spec.ts',
-    why: '源码滚动与替身几何：逐行高度、滚动位置、原生 textarea 作对照神谕',
-  },
-  {file: 'tests/e2e/workbench-tabs.spec.ts', why: '切 Tab 记住与恢复滚动位置、首行'},
-  {file: 'tests/e2e/workbench-split.spec.ts', why: '拖分栏时保留选区与滚动位置'},
-];
+export const e2eEditorExceptions: ReadonlyArray<{file: string; why: string}> = [];
 
 const rules: ReadonlyArray<{pattern: RegExp; why: string}> = [
   {pattern: /\btextarea\b/i, why: '直接碰 textarea'},

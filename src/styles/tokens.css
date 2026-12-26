@@ -108,7 +108,7 @@
     --mf-editor-font:
       'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, 'PingFang SC', 'Microsoft YaHei',
       monospace;
-    --mf-editor-font-size: 14px;
+    --mf-editor-font-size: 0.875rem;
     --mf-editor-line-height: 1.65;
     --mf-doc-sans-font: system-ui, 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
     --mf-doc-serif-font: 'Noto Serif CJK SC', 'Songti SC', SimSun, Georgia, serif;

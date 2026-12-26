@@ -82,7 +82,7 @@ test('INV-OUTLINE-6 jumps to a heading and keeps the active row marked', async (
   const editor = await openOutline(page);
   await page.getByRole('button', {name: /^展开 四级/}).click();
   await row(page, '五级').click();
-  await expect.poll(() => editor.input.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+  await expect.poll(() => editor.scrollTop()).toBeGreaterThan(100);
   await expect(page.locator('[aria-current=location]')).toHaveCount(1);
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^五级 \(第/);
 });
@@ -106,10 +106,8 @@ test('INV-OUTLINE-7 marks the branch that holds the active heading instead of op
 }) => {
   const editor = await openOutline(page);
   // 把视口中线落到文末，当前章节就是收在里面的五级。
-  await editor.input.evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await expect.poll(() => editor.input.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+  await editor.setScrollTop((await editor.scrollMetrics()).scrollHeight);
+  await expect.poll(() => editor.scrollTop()).toBeGreaterThan(100);
   // 五级在收起的分支里：高亮行不在列表里，收起它的按钮带标记。
   await expect(page.locator('[aria-current=location]')).toHaveCount(0);
   await expect(page.getByRole('button', {name: /^展开 四级/})).toHaveAttribute(
@@ -161,10 +159,8 @@ test('INV-OUTLINE-4 starts from the default state again after another document w
 test('scrolls to the branch that holds the active heading', async ({page}) => {
   const editor = await openOutline(page, deepMd);
   // 视口落到文末，当前章节就是收在「深枝」里的「深章」。
-  await editor.input.evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await expect.poll(() => editor.input.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+  await editor.setScrollTop((await editor.scrollMetrics()).scrollHeight);
+  await expect.poll(() => editor.scrollTop()).toBeGreaterThan(100);
   // 高亮行不在列表里；收起它的按钮带标记。
   await expect(page.locator('[aria-current=location]')).toHaveCount(0);
   await expect(page.getByRole('button', {name: /^展开 深枝/})).toHaveAttribute(
@@ -190,10 +186,8 @@ test('points at the outermost branch when the one holding it is folded away too'
     .getByRole('button', {name: /^折叠 再次层/})
     .evaluate((el) => (el as HTMLElement).click());
   await expect(row(page, '深枝')).toHaveCount(0);
-  await editor.input.evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await expect.poll(() => editor.input.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+  await editor.setScrollTop((await editor.scrollMetrics()).scrollHeight);
+  await expect.poll(() => editor.scrollTop()).toBeGreaterThan(100);
   // 入口是最外层那个收起祖先：它的行仍然可见，带标记。
   await expect(page.getByRole('button', {name: /^展开 再次层/})).toHaveAttribute(
     'data-contains-active',

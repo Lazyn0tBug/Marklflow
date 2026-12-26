@@ -108,7 +108,7 @@ test('synchronizes outline, editor and HTML using stable source headings', async
   await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
   await page.getByRole('button', {name: /^大纲 \(/}).click();
   await page.locator('button[title^="章节5 (第"]').click();
-  await expect.poll(() => editor.input.evaluate((n) => n.scrollTop)).toBeGreaterThan(4000);
+  await expect.poll(() => editor.scrollTop()).toBeGreaterThan(4000);
   // 阅读面是 .mf-view：面板顶部有一条控件条，"面板的第一个 div"不再唯一 ✓（设计 §2 ✓）。
   const preview = page.locator('[data-view=html] > .mf-view');
   await expect.poll(() => preview.evaluate((n) => n.scrollTop)).toBeGreaterThan(500);
@@ -116,6 +116,6 @@ test('synchronizes outline, editor and HTML using stable source headings', async
   await expect.poll(() => preview.evaluate((n) => n.scrollTop)).toBe(0);
   await preview.hover();
   await page.mouse.wheel(0, 100000);
-  await expect.poll(() => editor.input.evaluate((n) => n.scrollTop)).toBeGreaterThan(5000);
+  await expect.poll(() => editor.scrollTop()).toBeGreaterThan(5000);
   await expect(page.locator('[aria-current=location]')).toHaveCount(1);
 });

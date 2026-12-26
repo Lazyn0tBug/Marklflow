@@ -65,9 +65,13 @@ const SAMPLE_MARKDOWN = [
 ].join('\n');
 
 describe('CodeMirror 6 Editor 内核与语法高亮', () => {
-  it('cm6Theme.ts 零硬编码色值，仅引用 --mf-editor-* 与 --mf-syntax-* 语义变量', () => {
+  it('cm6Theme.ts 零硬编码色值，且全部 --mf-syntax-* 变量均与 editorTypes.ts 唯一事实源一致', () => {
     const source = readFileSync(
       resolve(process.cwd(), 'src/components/editor/cm6Theme.ts'),
+      'utf8',
+    );
+    const typesSource = readFileSync(
+      resolve(process.cwd(), 'src/application/theme/editorTypes.ts'),
       'utf8',
     );
     expect(source).not.toMatch(/#[0-9a-f]{3,8}\b/i);
@@ -76,6 +80,12 @@ describe('CodeMirror 6 Editor 内核与语法高亮', () => {
     expect(source).toContain('var(--mf-syntax-heading)');
     expect(source).toContain('var(--mf-syntax-math)');
     expect(source).toContain('var(--mf-syntax-directive)');
+
+    const referencedSyntaxVars = Array.from(new Set(source.match(/--mf-syntax-[a-z0-9-]+/g) ?? []));
+    expect(referencedSyntaxVars.length).toBeGreaterThanOrEqual(15);
+    for (const cssVar of referencedSyntaxVars) {
+      expect(typesSource, `${cssVar} must exist in editorTypes.ts`).toContain(`'${cssVar}'`);
+    }
   });
 
   it('挂载 CM6 编辑面（无 textarea）并为 Markdown、公式、Frontmatter、分页指令与行内代码生成语义装饰', () => {

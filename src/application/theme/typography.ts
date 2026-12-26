@@ -455,14 +455,14 @@ export function resolveTypographyCssVars(
   typography: TypographyPreferences,
 ): Readonly<Record<string, string>> {
   const normalized = normalizeTypographyPreferences(typography);
-  const editorSizePx = `${normalized.editor.fontSize}px`;
+  const editorSizeRem = `${normalized.editor.fontSize / 16}rem`;
   const uiScale = UI_FONT_SCALE_FACTORS[normalized.ui.scale];
   return {
     '--mf-ui-font': resolveFontStack(normalized.ui.font, UI_FONT_PRESETS, 'sans-serif'),
     '--mf-ui-scale': String(uiScale),
     '--mf-editor-font': resolveFontStack(normalized.editor.font, EDITOR_FONT_PRESETS, 'monospace'),
-    '--mf-editor-font-size': editorSizePx,
-    '--mf-code-size': editorSizePx,
+    '--mf-editor-font-size': editorSizeRem,
+    '--mf-code-size': editorSizeRem,
     '--mf-editor-line-height': String(normalized.editor.lineHeight),
     '--mf-doc-sans-font': resolveFontStack(
       normalized.document.sans,
