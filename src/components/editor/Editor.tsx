@@ -593,10 +593,21 @@ export const Editor: React.FC<EditorProps> = ({
     const view = viewRef.current;
     const compartment = wrapCompartmentRef.current;
     if (!view || !compartment) return;
+    /*
+     * **先捕获读者的逻辑位置** ✓：wrap 切换是产品里唯一的大规模 reflow ✓
+     * ⇒⇒ 巨行塌缩后同一 `scrollTop` 已是别的行 ✓ ⇒⇒ CM6 的重配还会自己调整 scrollTop ✓
+     * ⇒⇒ 过渡态的原生滚动事件同帧量到的是"被版面挪过的位置" ✓
+     * ⇒⇒ 不先落位意图就把它记进事实 ✓ 再被回放忠实执行 ✓ 读者的位置就此丢失
+     * （实测：跳转目标 60 被记成 142 ⇒⇒ 预览对齐差 82 行 ✓）⇒⇒⇒④
+     * ⇒⇒ 落位意图从切换这一拍就开始 ✓ 过渡态的记录答的都是意图 ✓ 重排后按它落回 ✓
+     * （`INV-SYNC-13` ✓）。
+     */
+    const kept = measureEditorView(view);
     view.dispatch({
       effects: compartment.reconfigure(wrapExtensions(softWrap)),
     });
     view.requestMeasure();
+    if (kept) placeEditorView(view, kept.line, kept.pixel);
   }, [softWrap]);
 
   // 排版或容器最大宽度变化时通知 CM6 重新测量行高与折行
