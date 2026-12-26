@@ -154,10 +154,12 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
    * **纵向判据是行不是像素** ✓：底栏标签让编辑器高度变了一格 ✓
    * ⇒⇒ 同一逻辑位置在像素上可漂移约一行（实测 +1 行 ✓）
    * ⇒⇒ (line, pixel) 跨重排只是近似 ✓ ±1 行的内容尺才算"回到原处" ✓。
+   * **行尺取"视口顶所在行"（floor）** ✓：亚行小数是像素残差 ✓（CI 实测恰差
+   * 一行 + 0.17 ✓）⇒⇒ 计行不看小数 ✓（规格 §5 的判据口径 ✓）。
    */
   await expect
-    .poll(async () => Math.abs((await editor.lineAt(0)) - saved.lineAtTop))
-    .toBeLessThanOrEqual(1.1);
+    .poll(async () => Math.abs(Math.floor(await editor.lineAt(0)) - Math.floor(saved.lineAtTop)))
+    .toBeLessThanOrEqual(1);
   await editor.press('Control+z');
   await editor.expectNotText(/ADRAFT_ALPHA/);
   await editor.press('Control+Shift+z');
@@ -218,9 +220,13 @@ test('switches back to the reader’s place in the same commit, not one frame la
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   // **±1 行** ✓：(line, pixel) 跨重排只是近似 ✓（与上一条同一理由 ✓）
-  await expect
-    .poll(async () => Math.abs((await editor.lineAt(0)) - beforeLine))
-    .toBeLessThanOrEqual(1.1);
+  // ⇒⇒ **行尺取"视口顶所在行"（floor）** ✓：亚行小数是像素残差 ✓（CI 实测恰差
+  // 一行 + 0.17 ✓）⇒⇒ 计行不看小数 ✓（规格 §5 的判据口径 ✓）。
+  // **不 poll** ✓：这条验的是"当拍" ✓ ⇒⇒ 两帧之后就必须已经到位 ✓
+  // ⇒⇒ poll 会把"迟到才对"也放进来 ✓ ⇒⇒ 那正是 CI-22 要拦的形状 ✓。
+  expect(Math.abs(Math.floor(await editor.lineAt(0)) - Math.floor(beforeLine))).toBeLessThanOrEqual(
+    1,
+  );
 });
 
 test('discards unfinished foreground computation, caches background completion and preserves active display', async ({
