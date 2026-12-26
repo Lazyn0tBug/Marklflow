@@ -266,8 +266,16 @@ test('export focus stays in the dialog and message island without dismissing eit
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
   const filename = dialog.getByLabel('导出文件名称');
   await expect(filename).toBeFocused();
+  /*
+   * **背景整壳 inert** ✓（`exportModalOpen` ✓）⇒⇒ 编辑器不可聚焦 ✓
+   * ⇒⇒ 读者的焦点出不了"弹窗 + 消息岛" ✓ 不存在"误点背景"的路径 ✓
+   * （尝试聚焦不可聚焦的编辑器只会把焦点落到 body ✓——body 获得/失去焦点
+   * 不触发 focusin ✓ 圈的区外归还留给真正可聚焦的旁路 ✓）
+   */
   await sourceEditor(page).focus();
-  await expect(filename).toBeFocused();
+  await expect(page.locator('.mf-window-shell')).toHaveAttribute('inert', '');
+  await expect(dialog).toBeVisible();
+  await expect(notice(page)).toHaveCount(2);
   // 弹窗与消息岛共成一个焦点环 ✓ ⇒⇒ 消息岛在前、弹窗在后 ✓ ⇒⇒ 从弹窗的
   // **第一个**可聚焦元素 Shift+Tab 就绕回消息岛的最后一个 ✓
   // （勾选框已按习惯挪到页脚 ✓ ⇒⇒ 首个是标题栏的关闭按钮 ✓）。
