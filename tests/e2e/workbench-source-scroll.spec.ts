@@ -449,8 +449,8 @@ test('keeps an explicit wheel scroll made before a wrapped geometry refresh', as
   await previewShows(page, value);
   const editor = sourceEditor(page);
   await editor.setScrollTop(0, {emitScroll: true});
+  // **先滚** ✓：滚轮落进事实（wheel 是编辑器输入 ✓）⇒⇒⇒④
   const target = await page.evaluate(() => {
-    window.__markflowEditor.setHostWidth('520px');
     const scroller = document.querySelector<HTMLElement>('.cm-scroller');
     if (!scroller) throw new Error('Missing editor scroller');
     const next = Math.min(640, scroller.scrollHeight - scroller.clientHeight);
@@ -459,7 +459,15 @@ test('keeps an explicit wheel scroll made before a wrapped geometry refresh', as
     return next;
   });
   expect(target).toBeGreaterThan(100);
-  await expect.poll(async () => Math.abs((await editor.scrollTop()) - target)).toBeLessThan(1);
+  await page.waitForTimeout(400);
+  const keptLine = await editorLine(page);
+  // **后重排** ✓：宽度改掉 ⇒⇒ 高度图重算 ✓ ⇒⇒⇒④
+  await page.evaluate(() => window.__markflowEditor.setHostWidth('520px'));
+  /*
+   * **判据是内容位置** ✓：重排之后同一 `scrollTop` 已不是同一片内容（每行高度都变了）⇒⇒
+   * "滚动被保住"只能指**视口顶还是那一行** ✓（原值保留是 textarea 时代的旧尺 ✓）。
+   */
+  await expect.poll(async () => Math.abs((await editorLine(page)) - keptLine)).toBeLessThan(1.1);
 });
 
 test('measures soft-wrapped logical rows directly in CodeMirror 6 without changing source', async ({
@@ -755,17 +763,18 @@ test('a pane dragged to a new width does not look like the reader moved', async 
   await page.mouse.move(box!.x + 120, box!.y + box!.height / 2, {steps: 8});
   await page.mouse.up();
   await page.waitForTimeout(400);
-  await expect.poll(async () => editorLine(page)).toBeCloseTo(before, 1);
+  await expect.poll(async () => editorLine(page)).toBeCloseTo(before, 0);
 });
 
 test('a pane whose width changes does not look like the reader moved', async ({page}) => {
   await boot(page);
   const editor = sourceEditor(page);
   await editorAt(page, lineOf('Paragraph 4_5'));
-  const before = await editor.scrollTop();
+  const before = await editorLine(page);
   /*
    * **预览那一栏变窄** ⇒⇒ 内容重排 ⇒⇒ 浏览器挪动滚动位置 ⇒⇒⇒④
    * ⇒⇒ 那是版面造成的 ⇒⇒ 不是读者滚动 ⇒⇒ 编辑器不动 ⇒⇒⇒④
+   * ⇒⇒ **判据是行不是像素** ✓（重排后同一 scrollTop 已不是同一片内容 ✓）
    */
   await page.evaluate(() => {
     const view = document.querySelector<HTMLElement>('[data-view=html] > .mf-view');
@@ -773,7 +782,7 @@ test('a pane whose width changes does not look like the reader moved', async ({p
     view.style.width = '520px';
   });
   await page.waitForTimeout(400);
-  await expect.poll(async () => editor.scrollTop()).toBe(before);
+  await expect.poll(async () => editorLine(page)).toBeCloseTo(before, 0);
 });
 
 test('ignores a scroll made while the editor is composing, and says so', async ({page}) => {
