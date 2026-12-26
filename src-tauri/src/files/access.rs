@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use super::bindings::{self, PersistedBinding};
-use super::io::{commit_bytes, io_error};
+use super::io::{commit_bytes_with_limit, io_error, target_fingerprint_with_limit};
 use super::READ_LIMIT;
 
 /// **规范名** ✓：canonicalize 解析符号链接与相对分量 ✓（§3.3 ✓）。
@@ -143,22 +143,12 @@ impl TargetStatus {
     }
 }
 
-/// **这个 IO 错误归到哪个状态** ✓ ⇒ ⇒ **直接按系统给的错误码判** ✓ ⇒ ⇒
-/// **不在了与写不进去了各归一个** ✓ ⇒ ⇒ **别的错误仍然是失败** ✓ ⇒ ⇒ **不猜** ✓。
-fn status_of_io(error: &std::io::Error) -> Option<TargetStatus> {
-    match error.kind() {
-        std::io::ErrorKind::NotFound => Some(TargetStatus::Missing),
-        std::io::ErrorKind::PermissionDenied => Some(TargetStatus::Unwritable),
-        _ => None,
-    }
-}
-
 /// **这个失败码归到哪个状态** ✓ ⇒ ⇒ **检测在这里归类一次** ✓ ⇒ ⇒
 /// 应用侧只按状态选处理 ✓ ⇒ ⇒ **归类与处理分开** ✓。
 ///
 /// **归不进状态的 ⇒ ⇒ 那是真的失败** ✓ ⇒ ⇒ 走失败那条路 ✓ ⇒ ⇒
 /// **上限这类要带参数的事实仍然是失败** ✓（§9 ✓）。
-pub(super) fn status_of(code: &str) -> Option<TargetStatus> {
+fn status_of(code: &str) -> Option<TargetStatus> {
     match code {
         "write-target-changed" => Some(TargetStatus::Changed),
         "native-target-missing" => Some(TargetStatus::Missing),
@@ -530,10 +520,27 @@ impl FileAccess {
         overwrite: bool,
         allow_missing: bool,
     ) -> Result<TargetStatus, String> {
+        self.write_with_limit(key, bytes, overwrite, allow_missing, READ_LIMIT)
+    }
+
+    fn write_with_limit(
+        &self,
+        key: &str,
+        bytes: &[u8],
+        overwrite: bool,
+        allow_missing: bool,
+        fingerprint_limit: u64,
+    ) -> Result<TargetStatus, String> {
         self.path_for_write(key)
             .and_then(|path| {
                 let expected = self.expected_digest(key, overwrite)?;
-                match commit_bytes(&path, bytes, Some(&expected), allow_missing) {
+                match commit_bytes_with_limit(
+                    &path,
+                    bytes,
+                    Some(&expected),
+                    allow_missing,
+                    fingerprint_limit,
+                ) {
                     Ok(()) => {
                         // **写出去的那份就是应用手上那一版** ✓ ⇒ ⇒ 记下来 ✓ ⇒ ⇒ 之后答"就绪" ✓。
                         self.record_digest(key, &crate::hash::sha256_hex(bytes))?;
@@ -546,24 +553,19 @@ impl FileAccess {
                         // ⇒ ⇒ 覆盖写回拿它当基准 ✓ ⇒ ⇒ **这不是令牌** ✓ ⇒ ⇒ 没有签发、消费、失效 ✓
                         // ⇒ ⇒ 只是"上次看到的那一版"这一条事实 ✓ ⇒ ⇒ 下次报告冲突就覆盖它 ✓。
                         if code == "write-target-changed" {
-                            if let Ok(current) = std::fs::read(&path) {
-                                let _ = self.remember_seen(key, &crate::hash::sha256_hex(&current));
+                            if let Ok(observed) =
+                                target_fingerprint_with_limit(&path, fingerprint_limit)
+                            {
+                                let _ = self.remember_seen(key, &observed);
                             }
                         }
-                        // **归类只有一处** ✓ ⇒ ⇒ 应用侧按状态选处理 ✓。
-                        match status_of(&code) {
-                            Some(status) => Ok(status),
-                            None => Err(code),
-                        }
+                        Err(code)
                     }
                 }
             })
-            // **授权没了 ⇒ ⇒ 那是状态** ✓ ⇒ ⇒ **与写不进去同一支** ✓ ⇒ ⇒
-            // **应用侧因此走得到"提示是否另存"** ✓ ⇒ ⇒ **不是失败** ✓（§6.1 ✓、§8.2 ✓）。
-            .or_else(|code| match status_of(&code) {
-                Some(status) => Ok(status),
-                None => Err(code),
-            })
+            // **归类只有一处** ✓ ⇒ ⇒ 授权没了、目标缺失、权限不足或内容变化统一转为状态 ✓，
+            // 其余真失败码原样上抛（§6.1 ✓、§8.2 ✓）。
+            .or_else(|code| status_of(&code).ok_or(code))
     }
 
     /// **这个目标现在是什么状态** ✓（§3.1 ✓、§6.1 ✓）。
@@ -575,19 +577,22 @@ impl FileAccess {
     ///
     /// **没有记过版本 ⇒ ⇒ 回答不了** ✓ ⇒ ⇒ 那是内部状态不可用 ✓ ⇒ ⇒ 不是"变了" ✓。
     pub(super) fn detect(&self, key: &str) -> Result<TargetStatus, String> {
+        self.detect_with_limit(key, READ_LIMIT)
+    }
+
+    fn detect_with_limit(&self, key: &str, fingerprint_limit: u64) -> Result<TargetStatus, String> {
         // **归类只有一处** ✓ ⇒ ⇒ 授权没了与写不进去了**也是状态** ✓ ⇒ ⇒ **不是报错** ✓ ⇒ ⇒
         // **应用侧因此走得到那两条分支** ✓（§6.1 ✓、§8.2 ✓）。
-        match self.detect_target(key) {
-            Ok(status) => Ok(status),
-            Err(code) => match status_of(&code) {
-                Some(status) => Ok(status),
-                None => Err(code),
-            },
-        }
+        self.detect_target_with_limit(key, fingerprint_limit)
+            .or_else(|code| status_of(&code).ok_or(code))
     }
 
     /// **检测的那一半** ✓：**只回答事实** ✓ ⇒ ⇒ **归类在外面那一层** ✓。
-    fn detect_target(&self, key: &str) -> Result<TargetStatus, String> {
+    fn detect_target_with_limit(
+        &self,
+        key: &str,
+        fingerprint_limit: u64,
+    ) -> Result<TargetStatus, String> {
         let (path, digest) = {
             let grants = self.grants.lock().map_err(internal_error)?;
             let grant = grants.get(key).ok_or("unknown-file-key")?;
@@ -597,33 +602,15 @@ impl FileAccess {
                 .ok_or_else(|| "native-internal-failed".to_string())?;
             (grant.path.clone(), digest)
         };
-        // **目标还在吗** ✓ ⇒ ⇒ **不在了 ⇒ ⇒ 那是状态** ✓ ⇒ ⇒ **不是报错** ✓。
-        let length = match std::fs::metadata(&path) {
-            Ok(meta) => meta.len(),
-            Err(e) => match status_of_io(&e) {
-                Some(status) => return Ok(status),
-                None => return Err(io_error(&e)),
-            },
-        };
-        // **先看大小** ✓ ⇒ ⇒ 超过读上限的文件一定不是应用手上那一版 ✓
-        // ⇒ ⇒ 不必为了答一句话把它整个读进来 ✓。
-        if length > READ_LIMIT {
-            return Ok(TargetStatus::Changed);
-        }
-        let bytes = match std::fs::read(&path) {
-            Ok(bytes) => bytes,
-            Err(e) => match status_of_io(&e) {
-                Some(status) => return Ok(status),
-                None => return Err(io_error(&e)),
-            },
-        };
-        let observed = crate::hash::sha256_hex(&bytes);
+        // 超出读上限的文件不会整文件读入内存，而是生成有界指纹并记入 seen_digest，
+        // 让用户在冲突确认后可以继续覆盖写回，且仍能拦截确认后的二次外部改动。
+        let observed = target_fingerprint_with_limit(&path, fingerprint_limit)?;
         if observed == digest {
             // **还是那一版** ⇒ ⇒ **没有未决的冲突** ✓ ⇒ ⇒ 丢掉上次看到的那一版 ✓。
             self.forget_seen(key)?;
             return Ok(TargetStatus::Ready);
         }
-        // **报告冲突的那一刻** ✓ ⇒ ⇒ **把当时看到的摘要记下来** ✓（§6.1 ✓）
+        // **报告冲突的那一刻** ✓ ⇒ ⇒ **把当时看到的指纹记下来** ✓（§6.1 ✓）
         // ⇒ ⇒ 覆盖写回拿它当基准 ✓ ⇒ ⇒ **这不是令牌** ✓ ⇒ ⇒ 没有签发、消费、失效 ✓
         // ⇒ ⇒ 只是"上次看到的那一版"这一条事实 ✓ ⇒ ⇒ 下次报告冲突就覆盖它 ✓。
         self.remember_seen(key, &observed)?;
@@ -667,7 +654,7 @@ impl FileAccess {
 
 #[cfg(test)]
 mod tests {
-    use super::super::io::read_content;
+    use super::super::io::{commit_bytes, read_content};
     use super::*;
 
     /// **选择载荷的字段两边一致** ✓ ⇒⇒ 跨语言一份事实 ⇒⇒ 两侧各跑一遍 ⇒⇒ ⇒④
@@ -1405,5 +1392,51 @@ mod tests {
             .restore_bindings(&["doc-a".to_owned(), "doc-b".to_owned()], false)
             .unwrap();
         assert!(remaining.is_empty());
+    }
+
+    #[test]
+    fn oversized_external_edit_records_bounded_seen_fingerprint_so_overwrite_succeeds() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("oversized.md");
+        std::fs::write(&path, b"small-v1").unwrap();
+        let access = FileAccess::default();
+        let grant = access.grant(path.clone(), true).unwrap();
+        let content = read_content(&path).unwrap();
+        access.record_digest(&grant.key, &content.digest).unwrap();
+
+        // 外部把目标改写成超过指纹阈值的大文件（单测用 32 字节阈值模拟 > READ_LIMIT）。
+        let limit = 32;
+        std::fs::write(&path, vec![b'A'; 128]).unwrap();
+        assert_eq!(
+            access.detect_with_limit(&grant.key, limit).unwrap(),
+            TargetStatus::Changed
+        );
+        // 普通写回被拦住。
+        assert_eq!(
+            access
+                .write_with_limit(&grant.key, b"local-v2", false, false, limit)
+                .unwrap(),
+            TargetStatus::Changed
+        );
+        // 若确认前目标再次被外部改写，覆盖写回仍能识别二次变化并拒绝覆盖。
+        std::fs::write(&path, vec![b'B'; 128]).unwrap();
+        assert_eq!(
+            access
+                .write_with_limit(&grant.key, b"local-v2", true, false, limit)
+                .unwrap(),
+            TargetStatus::Changed
+        );
+        // 再次确认后（seen_digest 已刷新为最新有界指纹），覆盖写回成功并恢复 Ready。
+        assert_eq!(
+            access
+                .write_with_limit(&grant.key, b"local-v2", true, false, limit)
+                .unwrap(),
+            TargetStatus::Ready
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"local-v2");
+        assert_eq!(
+            access.detect_with_limit(&grant.key, limit).unwrap(),
+            TargetStatus::Ready
+        );
     }
 }

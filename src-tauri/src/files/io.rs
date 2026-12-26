@@ -13,6 +13,8 @@ use super::{READ_LIMIT, WRITE_LIMIT};
 
 /// **超过大小上限**这一类的机器码 ✓：一处定义 ✓ ⇒ ⇒ 命令体据此把上限带出去 ✓。
 pub(super) const FILE_TOO_LARGE: &str = "file-too-large";
+/// 超大文件（> READ_LIMIT）冲突基线指纹仅读取的头部字节数，避免全量读盘撑爆内存。
+const OVERSIZED_FINGERPRINT_HEAD_BYTES: u64 = 64 * 1024;
 
 /// **Windows 的锁** ✓ ⇒⇒ 共享冲突 ✓ 与锁冲突 ✓ ⇒⇒ 那两个机器码 ✓ ⇒⇒⇒④
 ///
@@ -85,6 +87,45 @@ pub fn read_content(path: &Path) -> Result<ReadContent, String> {
     let text = decode_text(bytes)?;
     Ok(ReadContent { text, digest })
 }
+
+/// 计算磁盘目标的当前版本指纹：
+/// - 体积在 `limit` 以内时与 `sha256_hex` 完全一致（64 位十六进制）；
+/// - 超过 `limit` 时不整文件读入内存，而是基于文件长度、修改时间与前 64 KiB 摘要生成有界指纹，
+///   既能可靠识别外部变更，也让用户在冲突确认后可以继续覆盖写回。
+pub(super) fn target_fingerprint_with_limit(path: &Path, limit: u64) -> Result<String, String> {
+    let file = File::open(path).map_err(|e| io_error(&e))?;
+    let meta = file.metadata().map_err(|e| io_error(&e))?;
+    let len = meta.len();
+    if len <= limit {
+        let mut bytes = Vec::new();
+        file.take(limit.saturating_add(1))
+            .read_to_end(&mut bytes)
+            .map_err(|e| io_error(&e))?;
+        if u64::try_from(bytes.len()).unwrap_or(u64::MAX) <= limit {
+            return Ok(crate::hash::sha256_hex(&bytes));
+        }
+        let observed_len = u64::try_from(bytes.len()).unwrap_or(len);
+        let head_limit = usize::try_from(OVERSIZED_FINGERPRINT_HEAD_BYTES).unwrap_or(64 * 1024);
+        let head_hash = crate::hash::sha256_hex(&bytes[..bytes.len().min(head_limit)]);
+        let mtime_nanos = meta
+            .modified()
+            .ok()
+            .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, std::time::Duration::as_nanos);
+        return Ok(format!("oversized:{observed_len}:{mtime_nanos}:{head_hash}"));
+    }
+    let mut head = Vec::new();
+    file.take(OVERSIZED_FINGERPRINT_HEAD_BYTES)
+        .read_to_end(&mut head)
+        .map_err(|e| io_error(&e))?;
+    let head_hash = crate::hash::sha256_hex(&head);
+    let mtime_nanos = meta
+        .modified()
+        .ok()
+        .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, std::time::Duration::as_nanos);
+    Ok(format!("oversized:{len}:{mtime_nanos}:{head_hash}"))
+}
 /// **写回一份文件** ✓：同目录临时文件 + rename ✓（原子替换 ✓）。
 ///
 /// **复核在临时文件写完之后、最终替换之前** ✓ ⇒ ⇒ 检查与替换的间隔最短 ✓
@@ -102,6 +143,16 @@ pub fn commit_bytes(
     expected: Option<&str>,
     allow_missing: bool,
 ) -> Result<(), String> {
+    commit_bytes_with_limit(path, bytes, expected, allow_missing, READ_LIMIT)
+}
+
+pub(super) fn commit_bytes_with_limit(
+    path: &Path,
+    bytes: &[u8],
+    expected: Option<&str>,
+    allow_missing: bool,
+    fingerprint_limit: u64,
+) -> Result<(), String> {
     if bytes.len() > WRITE_LIMIT {
         return Err(FILE_TOO_LARGE.into());
     }
@@ -117,11 +168,11 @@ pub fn commit_bytes(
     // 待写字节摘要与期望摘要一致时，复核磁盘现态仍等于期望摘要则直接返回 `Ok(())`——
     // 不建临时文件、不触碰磁盘 mtime；外部已改写或目标缺失仍照常由守卫拦住。
     if let Some(expected) = expected.filter(|exp| crate::hash::sha256_hex(bytes) == *exp) {
-        match std::fs::read(path) {
-            Ok(current) if crate::hash::sha256_hex(&current) == expected => return Ok(()),
+        match target_fingerprint_with_limit(path, fingerprint_limit) {
+            Ok(current) if current == expected => return Ok(()),
             Ok(_) => return Err("write-target-changed".into()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound && allow_missing => {}
-            Err(e) => return Err(io_error(&e)),
+            Err(code) if code == "native-target-missing" && allow_missing => {}
+            Err(code) => return Err(code),
         }
     }
     let parent = path.parent().ok_or("invalid-target")?;
@@ -137,16 +188,16 @@ pub fn commit_bytes(
     // **临时文件已就位、还没替换** ✓ ⇒ ⇒ 这是复核的最后一刻 ✓。
     // **比对的是目标当前的摘要** ✓ ⇒ ⇒ 外部改过就答"变了" ✓ ⇒ ⇒ 不动它 ✓。
     if let Some(expected) = expected {
-        match std::fs::read(path) {
+        match target_fingerprint_with_limit(path, fingerprint_limit) {
             Ok(current) => {
-                if crate::hash::sha256_hex(&current) != expected {
+                if current != expected {
                     // **临时文件随这一句一起被丢掉** ✓ ⇒ ⇒ 目录不留残骸 ✓。
                     return Err("write-target-changed".into());
                 }
             }
             // **目标没了而用户说了继续** ✓ ⇒ ⇒ **创建它** ✓ ⇒ ⇒ **复核照旧，只是这一支放行** ✓。
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound && allow_missing => {}
-            Err(e) => return Err(io_error(&e)),
+            Err(code) if code == "native-target-missing" && allow_missing => {}
+            Err(code) => return Err(code),
         }
     }
     temp.persist(path).map_err(|e| io_error(&e.error))?;
@@ -395,5 +446,25 @@ mod tests {
         assert!(!path.exists());
         commit_bytes(&path, b"# Same content", Some(&expected), true).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"# Same content");
+    }
+
+    #[test]
+    fn target_fingerprint_uses_sha256_within_limit_and_bounded_token_above_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fingerprinted.bin");
+        std::fs::write(&path, b"hello").unwrap();
+        assert_eq!(
+            target_fingerprint_with_limit(&path, 16).unwrap(),
+            crate::hash::sha256_hex(b"hello")
+        );
+
+        std::fs::write(&path, vec![b'X'; 64]).unwrap();
+        let fp1 = target_fingerprint_with_limit(&path, 16).unwrap();
+        assert!(fp1.starts_with("oversized:64:"));
+
+        std::fs::write(&path, vec![b'Y'; 64]).unwrap();
+        let fp2 = target_fingerprint_with_limit(&path, 16).unwrap();
+        assert!(fp2.starts_with("oversized:64:"));
+        assert_ne!(fp1, fp2);
     }
 }

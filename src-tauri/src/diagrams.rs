@@ -11,6 +11,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -29,6 +30,8 @@ pub const MAX_DIAGRAM_SVG_BYTES: usize = 4 * 1024 * 1024;
 const MAX_STDERR_BYTES: usize = 64 * 1024;
 /// 子进程超时轮询步长。
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
+/// 子进程正常退出后排空管道的宽限上限（防止孙进程继承管道导致无限阻塞）。
+const PIPE_DRAIN_TIMEOUT: Duration = Duration::from_secs(1);
 /// 诊断文本最大字符数。
 const MAX_DETAIL_CHARS: usize = 300;
 
@@ -129,6 +132,24 @@ fn read_bounded<R: Read>(reader: R, limit: usize) -> Result<BoundedRead, std::io
     })
 }
 
+/// 读取诊断输出（stderr）：超出上限时保留前 `limit` 字节，避免截断时把诊断信息全部清空。
+fn read_bounded_prefix<R: Read>(reader: R, limit: usize) -> Result<BoundedRead, std::io::Error> {
+    let cap = u64::try_from(limit.saturating_add(1)).unwrap_or(u64::MAX);
+    let mut bytes = Vec::new();
+    reader.take(cap).read_to_end(&mut bytes)?;
+    if bytes.len() > limit {
+        bytes.truncate(limit);
+        return Ok(BoundedRead {
+            bytes,
+            exceeded: true,
+        });
+    }
+    Ok(BoundedRead {
+        bytes,
+        exceeded: false,
+    })
+}
+
 fn validate_binary_path(raw: &str) -> Result<PathBuf, NativeDiagramOutput> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -212,42 +233,43 @@ fn run_bounded_process(
     let stderr = child.stderr.take();
 
     let payload = source.to_vec();
-    let writer = thread::spawn(move || {
+    let _writer = thread::spawn(move || {
         if let Some(mut handle) = stdin {
             let _ = handle.write_all(&payload);
             let _ = handle.flush();
         }
     });
 
-    let stdout_reader = thread::spawn(move || {
-        if let Some(handle) = stdout {
+    let (stdout_tx, stdout_rx) = mpsc::channel();
+    thread::spawn(move || {
+        let result = if let Some(handle) = stdout {
             read_bounded(handle, MAX_DIAGRAM_SVG_BYTES)
         } else {
             Ok(BoundedRead {
                 bytes: Vec::new(),
                 exceeded: false,
             })
-        }
+        };
+        let _ = stdout_tx.send(result);
     });
 
-    let stderr_reader = thread::spawn(move || {
-        if let Some(handle) = stderr {
-            read_bounded(handle, MAX_STDERR_BYTES)
+    let (stderr_tx, stderr_rx) = mpsc::channel();
+    thread::spawn(move || {
+        let result = if let Some(handle) = stderr {
+            read_bounded_prefix(handle, MAX_STDERR_BYTES)
         } else {
             Ok(BoundedRead {
                 bytes: Vec::new(),
                 exceeded: false,
             })
-        }
+        };
+        let _ = stderr_tx.send(result);
     });
 
     let clamped_timeout = timeout_ms.clamp(1_000, 30_000);
     let wait_result = wait_with_timeout(&mut child, Duration::from_millis(clamped_timeout));
 
-    let _ = writer.join();
-    let stdout_result = stdout_reader.join();
-    let stderr_result = stderr_reader.join();
-
+    // 先判子进程等待结果：超时或等待失败立即返回，绝不在可能被孙进程继承的管道 join 上无限挂死。
     let status = match wait_result {
         Ok(Some(status)) => status,
         Ok(None) => {
@@ -264,7 +286,7 @@ fn run_bounded_process(
         }
     };
 
-    let stdout_read = match stdout_result {
+    let stdout_read = match stdout_rx.recv_timeout(PIPE_DRAIN_TIMEOUT) {
         Ok(Ok(read)) => read,
         Ok(Err(error)) => {
             return NativeDiagramOutput::err(
@@ -272,8 +294,14 @@ fn run_bounded_process(
                 format!("failed to read diagram stdout: {error}"),
             );
         }
-        Err(_) => {
-            return NativeDiagramOutput::err("exec-failed", "diagram stdout reader panicked");
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            return NativeDiagramOutput::err(
+                "timeout",
+                "diagram stdout remained open after process exit",
+            );
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            return NativeDiagramOutput::err("exec-failed", "diagram stdout reader terminated");
         }
     };
 
@@ -284,7 +312,7 @@ fn run_bounded_process(
         );
     }
 
-    let stderr_text = if let Ok(Ok(read)) = stderr_result {
+    let stderr_text = if let Ok(Ok(read)) = stderr_rx.recv_timeout(PIPE_DRAIN_TIMEOUT) {
         String::from_utf8_lossy(&read.bytes).into_owned()
     } else {
         String::new()
@@ -454,6 +482,11 @@ mod tests {
         let over = read_bounded(std::io::Cursor::new(vec![b'x'; 17]), 16).expect("读超上限");
         assert!(over.exceeded);
         assert!(over.bytes.is_empty());
+
+        let prefix = read_bounded_prefix(std::io::Cursor::new(b"error-head-0123456789"), 10)
+            .expect("读前缀");
+        assert!(prefix.exceeded);
+        assert_eq!(prefix.bytes, b"error-head");
     }
 
     #[test]
@@ -561,5 +594,23 @@ mod tests {
         let timed = render_diagram_with_config(&slow_req, &slow_cfg);
         assert!(!timed.ok);
         assert_eq!(timed.reason.as_deref(), Some("timeout"));
+
+        // Grandchild inheriting stdout/stderr must not block timeout return.
+        let orphan_script = write_executable_script(
+            dir.path(),
+            "orphan.sh",
+            "#!/bin/sh\n(sleep 4) &\nsleep 5\n",
+        );
+        let orphan_cfg = DiagramsConfig {
+            enabled: true,
+            plantuml_bin: orphan_script,
+            timeout_ms: 1_000,
+            ..DiagramsConfig::default()
+        };
+        let started = Instant::now();
+        let orphan_res = render_diagram_with_config(&slow_req, &orphan_cfg);
+        assert!(!orphan_res.ok);
+        assert_eq!(orphan_res.reason.as_deref(), Some("timeout"));
+        assert!(started.elapsed() < Duration::from_secs(3));
     }
 }

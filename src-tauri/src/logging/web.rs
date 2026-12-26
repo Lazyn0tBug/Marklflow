@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
@@ -19,37 +19,68 @@ use super::log_writer_allowed;
 use super::record::{location_of, RecordEmitter, EMITTER};
 use super::spans::{close_page_call_span, page_call_span, run_span_context, span_context};
 
-/// 限流器：固定一秒窗口的计数。超限的请求被丢弃并计数。
+/// 限流器：单调时钟固定一秒窗口计数，避免系统校时回拨导致窗口异常。超限的请求被丢弃并计数。
 pub struct RateLimiter {
-    state: Mutex<(u64, u32)>,
+    state: Mutex<(Instant, u32)>,
     per_second: u32,
 }
 
 impl RateLimiter {
     pub fn new(per_second: u32) -> Self {
         Self {
-            state: Mutex::new((0, 0)),
+            state: Mutex::new((Instant::now(), 0)),
             per_second,
         }
     }
 
-    /// 是否放行。超限返回 false。
-    pub fn allow(&self) -> bool {
-        let now = unix_seconds();
+    fn has_capacity(&self, now: Instant) -> bool {
+        let Ok(state) = self.state.lock() else {
+            return false;
+        };
+        let (window_start, count) = *state;
+        if now.saturating_duration_since(window_start) >= Duration::from_secs(1) {
+            return self.per_second > 0;
+        }
+        count < self.per_second
+    }
+
+    fn record(&self, now: Instant) -> bool {
         let Ok(mut state) = self.state.lock() else {
             return false;
         };
-        let (window, count) = *state;
-        if now != window {
+        let (window_start, count) = *state;
+        if now.saturating_duration_since(window_start) >= Duration::from_secs(1) {
+            if self.per_second == 0 {
+                return false;
+            }
             *state = (now, 1);
             return true;
         }
         if count >= self.per_second {
             return false;
         }
-        *state = (window, count + 1);
+        *state = (window_start, count + 1);
         true
     }
+
+    /// 是否放行。超限返回 false。
+    pub fn allow(&self) -> bool {
+        self.record(Instant::now())
+    }
+}
+
+/// 清洗单行文本日志字段：截断并替换全部空白与控制字符，防止换行注入破坏单行格式。
+fn sanitize_log_value(raw: &str, max_chars: usize) -> String {
+    raw.chars()
+        .take(max_chars)
+        .map(|c| {
+            if c.is_whitespace() || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect()
 }
 
 /// web 侧可回传的事件枚举。业务事件只能是这六个，不能变成原生事件名。
@@ -328,7 +359,8 @@ impl Default for WebLimiters {
     }
 }
 
-/// 限流判定：先看进程总量，再看身份对。**只有通过准入的身份才建桶**，拒绝者不建无限身份桶。
+/// 限流判定：在同一锁内先确认全局桶与单身份桶均有余量再同步扣减，避免刷屏身份空耗全局配额。
+/// **只有通过准入的身份才建桶**，拒绝者不建无限身份桶。
 fn web_rate_allowed(
     identity: &crate::source_guard::Identity,
     limiters: &Mutex<WebLimiters>,
@@ -336,18 +368,23 @@ fn web_rate_allowed(
     let Ok(mut limiters) = limiters.lock() else {
         return false;
     };
-    if !limiters.global.allow() {
+    let limiters = &mut *limiters;
+    let now = Instant::now();
+    if !limiters.global.has_capacity(now) {
         return false;
     }
     let key = (
         identity.window_label.to_string(),
         identity.webview_label.to_string(),
     );
-    limiters
+    let bucket = limiters
         .per_identity
         .entry(key)
-        .or_insert_with(|| RateLimiter::new(WEB_PER_IDENTITY_PER_SECOND))
-        .allow()
+        .or_insert_with(|| RateLimiter::new(WEB_PER_IDENTITY_PER_SECOND));
+    if !bucket.has_capacity(now) {
+        return false;
+    }
+    bucket.record(now) && limiters.global.record(now)
 }
 
 /// 处理一条 web 侧回传：按准入与限流判定后落成 `web_event` 记录。
@@ -411,7 +448,7 @@ fn record_web_event_for(
     // **页面自己的构建标识** ✓ ⇒ ⇒ 与运行标记里的 `build_commit` 对一下 ⇒ ⇒
     // 页面与原生侧是不是同一个构建 ⇒ ⇒ 日志直接答 ✓ ⇒ ⇒ 不用问人 ✓。
     if let Some(build) = event.build.as_deref() {
-        fields.insert("page_build".to_owned(), build.chars().take(64).collect());
+        fields.insert("page_build".to_owned(), sanitize_log_value(build, 64));
     }
     // **web 记录也带它被记下的地方** ✓ ⇒ ⇒ **每条记录都有位置** ✓ ⇒ ⇒
     // 页面侧的问题位置在 `source` 里 ✓ ⇒ ⇒ 这一条说的是**原生侧在哪一处收下它** ✓。
@@ -451,11 +488,7 @@ fn record_web_event_for(
         // **不必再开控制台找那一行** ✓ ⇒ ⇒ **有界** ✓ ⇒ ⇒ 不会撑爆那一行 ✓。
         // **空格换成下划线** ✓ ⇒ ⇒ **人读形态里那一条始终是一行** ✓ ⇒ ⇒
         // **两种形态是同一份文本** ✓ ⇒ ⇒ 不靠"续写上一个字段"还原 ✓（基座 §5.2 ✓）。
-        let normalized: String = source
-            .chars()
-            .take(200)
-            .map(|c| if c == ' ' { '_' } else { c })
-            .collect();
+        let normalized = sanitize_log_value(&source, 200);
         fields.insert("source".to_owned(), normalized);
     }
     let level = if event.event == WebEventKind::PageError {
@@ -496,13 +529,6 @@ fn record_web_event_for(
     } else {
         WEB_DROPPED
     }
-}
-
-fn unix_seconds() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_secs())
-        .unwrap_or_default()
 }
 
 pub(super) fn event_kind_name(event: WebEventKind) -> &'static str {
@@ -1111,5 +1137,19 @@ mod tests {
         assert!(dropped > 0);
         assert!(accepted <= WEB_PER_IDENTITY_PER_SECOND);
         assert!(health.web_rate_limited.load(Ordering::Relaxed) > before);
+    }
+
+    #[test]
+    fn single_line_log_sanitization_and_isolated_global_quota_hold() {
+        assert_eq!(sanitize_log_value("abc\r\ndef\tgh i\0", 64), "abc__def_gh_i_");
+
+        let limiters = Mutex::new(WebLimiters::default());
+        let noisy = web_identity("main", "main");
+        // Exhaust noisy identity (20/s) and send 200 extra bursts; global bucket (100/s) must only lose 20.
+        for _ in 0..(WEB_PER_IDENTITY_PER_SECOND + 200) {
+            let _ = web_rate_allowed(&noisy, &limiters);
+        }
+        let sibling = web_identity("probe-1", "probe-1");
+        assert!(web_rate_allowed(&sibling, &limiters));
     }
 }
