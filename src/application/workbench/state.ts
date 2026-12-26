@@ -215,7 +215,14 @@ export function reduceWorkbench(
         return state;
       return {...state, preferences: {...state.preferences, theme: operation.value}};
     case 'preference.editorTheme':
-      if (state.preferences.editorTheme.themeId === operation.value.themeId) return state;
+      // **覆写也是变化** ✓：只比 themeId 会把同一主题下的配色覆写当空操作丢掉 ✓
+      // （实测：改正文墨色后告警不出现、取色框回弹 ✓）
+      if (
+        state.preferences.editorTheme.themeId === operation.value.themeId &&
+        JSON.stringify(state.preferences.editorTheme.customOverrides) ===
+          JSON.stringify(operation.value.customOverrides)
+      )
+        return state;
       return {...state, preferences: {...state.preferences, editorTheme: operation.value}};
     case 'preference.typography':
       if (

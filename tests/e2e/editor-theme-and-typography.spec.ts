@@ -112,7 +112,15 @@ test('supports custom editor color overrides, live WCAG AA contrast alerts, pers
 
   // 在深色画布 #0f172a 上把正文墨色改成极低对比度的 #1f1f1f，应立即弹出 WCAG AA 警告
   const inkInput = page.getByLabel('编辑区正文墨色');
-  await inkInput.fill('#1f1f1f');
+  // **原生取色器不吃 fill** ✓：value 要经**原生 setter** 连着 input 事件发 ✓
+  // （React 的值追踪器会把直接赋值去重 ✓ 绕过它受控链才收到 ✓）
+  await inkInput.evaluate((el, hex) => {
+    const input = el as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(input, hex);
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+  }, '#1f1f1f');
   await expect(dialog.getByRole('alert')).toContainText('对比度提醒');
   await expect(dialog.getByRole('button', {name: '恢复预设默认', exact: true})).toBeVisible();
 
