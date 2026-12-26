@@ -27,7 +27,7 @@ import type {EditorReadings} from '../../application/layout/readings';
 import type {EditorCommands} from '../../application/workspace/editorCommands';
 import {editorShortcut} from '../../application/workspace/editorShortcuts';
 import {markflowMarkdownExtension} from './cm6Markdown';
-import {measureEditorView, placeEditorView} from './cm6Measure';
+import {measureEditorView, placeEditorLine, placeEditorView} from './cm6Measure';
 import {markflowThemeExtension} from './cm6Theme';
 
 /**
@@ -328,9 +328,24 @@ export const Editor: React.FC<EditorProps> = ({
             ) {
               const switched = prev !== undefined && prev.sessionId !== next.sessionId;
               if (prev === undefined || prev.value === next.value || switched) {
-                const position = factRef.current?.();
-                if (position) {
-                  placeEditorView(update.view, position.line, position.pixel);
+                /*
+                 * **滚动引起的视口扩张不做事实回放** ✓（`update.viewportMoved` ✓）：
+                 * 高度表精化跟着滚动来 ⇒⇒ 这一刻读者刚滚过、事实还没记到那一格 ⇒⇒
+                 * 按旧事实放回会把读者的滚动撤掉（实测：5549 → 8）⇒⇒⇒④
+                 * 排版与换栏的几何变化不滚视口 ⇒⇒ 仍按事实放回（`INV-SYNC-13` ✓）。
+                 *
+                 * **回放推迟到下一帧** ✓：滚动事件在渲染步之后才派发 ⇒⇒ 本帧里事实可能还没
+                 * 记到刚发生的滚动（实测被旧事实抹掉 632px）⇒⇒ 下一帧事实已新 ✓。
+                 */
+                if (!update.viewportMoved) {
+                  requestAnimationFrame(() => {
+                    const view = viewRef.current;
+                    if (!view || composingRef.current) return;
+                    const position = factRef.current?.();
+                    if (position) {
+                      placeEditorView(view, position.line, position.pixel);
+                    }
+                  });
                 }
               }
               lastGeometryRef.current = next;
@@ -394,18 +409,8 @@ export const Editor: React.FC<EditorProps> = ({
         return lineNum + fraction;
       },
       scrollToLine: (line: number, align: 'top' | 'center' = 'top') => {
-        const total = view.state.doc.lines;
-        const target = Math.max(1, Math.min(Math.floor(line), total));
-        const block = view.lineBlockAt(view.state.doc.line(target).from);
-        const paddingTop = view.documentPadding.top;
-        if (align === 'center') {
-          view.scrollDOM.scrollTop = Math.max(
-            0,
-            paddingTop + block.top + block.height / 2 - view.scrollDOM.clientHeight / 2,
-          );
-        } else {
-          view.scrollDOM.scrollTop = Math.max(0, paddingTop + block.top);
-        }
+        // **委托几何层** ✓：首拍估算落位 + 真坐标收敛（远处行的首拍会漂 ⇒⇒ 校准拉回 ✓）
+        placeEditorLine(view, line, align);
       },
       gutterLineParity: () => {
         const totalLines = view.state.doc.lines;
