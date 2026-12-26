@@ -98,19 +98,19 @@ export function writeThemePreference(theme: ThemePreference): void {
   writeWorkbenchPatch({theme});
 }
 
-export function readEditorThemePreference(): EditorThemePreference {
+function readEditorThemePreference(): EditorThemePreference {
   return readWorkbenchPreferences().editorTheme;
 }
 
-export function writeEditorThemePreference(editorTheme: EditorThemePreference): void {
+function writeEditorThemePreference(editorTheme: EditorThemePreference): void {
   writeWorkbenchPatch({editorTheme});
 }
 
-export function readTypographyPreference(): TypographyPreferences {
+function readTypographyPreference(): TypographyPreferences {
   return readWorkbenchPreferences().typography;
 }
 
-export function writeTypographyPreference(typography: TypographyPreferences): void {
+function writeTypographyPreference(typography: TypographyPreferences): void {
   writeWorkbenchPatch({typography});
 }
 

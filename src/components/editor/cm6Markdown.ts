@@ -143,7 +143,7 @@ function scanInlineMarks(lineText: string, lineFrom: number, out: MarkSpan[]): v
     // 行内公式 $...$（遵循 Pandoc/LaTeX 规则：起 $ 后不为空白、终 $ 前不为空白且后不接数字）
     if (ch === '$') {
       const next = lineText[i + 1];
-      if (next && !/\s/.test(next) && next !== '$') {
+      if (next && !/\s/.test(next)) {
         let j = i + 1;
         let found = -1;
         while (j < len) {
@@ -176,7 +176,7 @@ function scanInlineMarks(lineText: string, lineFrom: number, out: MarkSpan[]): v
 /**
  * 构建 MarkFlow 自定义扩展语法装饰（YAML Frontmatter、分页指令、`$$...$$`、`$...$` 与行内代码底色）。
  */
-export function buildMarkflowDecorations(view: EditorView): DecorationSet {
+function buildMarkflowDecorations(view: EditorView): DecorationSet {
   const doc = view.state.doc;
   const frontmatterEnd = findFrontmatterEndLine(doc);
   const spans: MarkSpan[] = [];
@@ -243,7 +243,7 @@ export function buildMarkflowDecorations(view: EditorView): DecorationSet {
 
     if (trimmed === '$$') {
       inBlockMath = true;
-      if (visible && line.from < line.to) {
+      if (visible) {
         spans.push({from: line.from, to: line.to, deco: mathMark});
       }
       continue;
@@ -253,9 +253,7 @@ export function buildMarkflowDecorations(view: EditorView): DecorationSet {
 
     // MarkFlow 分页指令（---pagebreak--- / <!-- pagebreak -->）
     if (PAGEBREAK_LINE_RE.test(text)) {
-      if (line.from < line.to) {
-        spans.push({from: line.from, to: line.to, deco: directiveMark});
-      }
+      spans.push({from: line.from, to: line.to, deco: directiveMark});
       continue;
     }
 
@@ -277,7 +275,7 @@ export function buildMarkflowDecorations(view: EditorView): DecorationSet {
   return builder.finish();
 }
 
-export const markflowExtensionsHighlighter = ViewPlugin.fromClass(
+const markflowExtensionsHighlighter = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     constructor(view: EditorView) {

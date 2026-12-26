@@ -1707,8 +1707,6 @@ export default function App() {
                 onChange={handleMarkdownChange}
                 onUndo={handleUndo}
                 onRedo={handleRedo}
-                canUndo={currentSession?.canUndo ?? false}
-                canRedo={currentSession?.canRedo ?? false}
                 handleRef={editorHandleRef}
                 onScroll={handleEditorScroll}
                 onComposition={(composing) => {

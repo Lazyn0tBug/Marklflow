@@ -81,8 +81,6 @@ interface EditorProps {
   onChange: (newValue: string) => void;
   onUndo?: () => void;
   onRedo?: () => void;
-  canUndo?: boolean;
-  canRedo?: boolean;
   handleRef?: React.RefObject<EditorHandle | null>;
   /** 视口动了：只报"我变了"，不带位置（`INV-SYNC-7`、`INV-SYNC-15`）。 */
   onScroll?: () => void;
@@ -235,7 +233,7 @@ export const Editor: React.FC<EditorProps> = ({
           autocapitalize: 'off',
           autocomplete: 'off',
           autocorrect: 'off',
-          class: 'mf-source-text mf-source-inset text-editor-ink selection:bg-editor-selection',
+          class: 'mf-source-text text-editor-ink selection:bg-editor-selection',
         }),
         EditorView.domEventHandlers({
           compositionstart() {
@@ -535,7 +533,8 @@ export const Editor: React.FC<EditorProps> = ({
       }
     }
 
-    if (switched) {
+    // 若上方 dispatch 触发了几何变更监听器，lastGeometryRef.sessionId 已被更新并完成落位，此处避免二次重复落位与上报
+    if (switched && lastGeometryRef.current?.sessionId !== sessionId) {
       const position = factRef.current?.();
       if (position) {
         placeEditorView(view, position.line, position.pixel);

@@ -294,17 +294,6 @@ export function createEditorThemeRegistry(
       const mergeTokens = (base: EditorThemeDefinition['tokens']) =>
         overrides ? {...base, ...overrides} : base;
 
-      if (preference.themeId === FOLLOW_WORKBENCH_EDITOR_THEME_ID) {
-        return {
-          preferenceId: FOLLOW_WORKBENCH_EDITOR_THEME_ID,
-          themeId: followFallback.id,
-          label: followFallback.label,
-          colorScheme: followFallback.colorScheme,
-          followsWorkbench: true,
-          hasCustomOverrides: overrides !== undefined,
-          tokens: mergeTokens(followFallback.tokens),
-        };
-      }
       const explicit = byId.get(preference.themeId);
       if (!explicit) {
         return {

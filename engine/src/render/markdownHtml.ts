@@ -43,8 +43,6 @@ export function parseMarkdownDocument(
   const diagnostics: ContentDiagnostic[] = [];
   const offset = options.startLineIndex || 0,
     nonce = enginePorts().createRenderNonce();
-  // `parseMarkdownSyntax` 已将 BOM 偏移归一到原始编辑器文本坐标，无需再次加 1。
-  const originalOffset = (value: number | undefined) => value;
   const math = options.preparedMath ?? ((value: string) => unpreparedMath(value));
   const extraDiagramFences = new Map<string, DiagramEngineAdapter>();
   for (const adapter of options.diagramAdapters ?? []) {
@@ -164,26 +162,26 @@ export function parseMarkdownDocument(
               '"' +
               (options.mathSemantics
                 ? ' data-mf-math-id="math-' +
-                  originalOffset(node.position?.start.offset) +
+                  node.position?.start.offset +
                   '" data-mf-tex="' +
                   escapeHtml(node.value) +
                   '"'
                 : '') +
               '>' +
-              math(node.value, true, originalOffset(node.position?.start.offset)) +
+              math(node.value, true, node.position?.start.offset) +
               '</div>',
             position: node.position!,
           };
         },
         inlineMath(_state, node) {
-          const content = math(node.value, false, originalOffset(node.position?.start.offset));
+          const content = math(node.value, false, node.position?.start.offset);
           return {
             type: 'raw' as const,
             value: options.mathSemantics
               ? '<span data-mf-origin="' +
                 nonce +
                 '" data-mf-math-id="math-' +
-                originalOffset(node.position?.start.offset) +
+                node.position?.start.offset +
                 '" data-mf-tex="' +
                 escapeHtml(node.value) +
                 '" data-line="' +
@@ -241,8 +239,7 @@ export function parseMarkdownDocument(
         // Synthesized nodes (footnotes, wrappers) have no source position at all, so source mapping simply skips them.
         const start = node.position?.start;
         if (!generated && start) {
-          const sourceOffset = originalOffset(start.offset),
-            opening = markdown.slice(sourceOffset),
+          const opening = markdown.slice(start.offset),
             prefix = '<' + node.tagName;
           if (
             opening.slice(0, prefix.length).toLowerCase() === prefix &&
@@ -277,7 +274,4 @@ export function parseMarkdownDocument(
 }
 export function parseMarkdownToHtml(markdown: string, options: ParseOptions = {}): string {
   return parseMarkdownDocument(markdown, options).html;
-}
-export function parseInline(text: string, mathMode: 'mathml' | 'svg' = 'mathml'): string {
-  return parseMarkdownToHtml(text, {mathMode}).replace(/^<p[^>]*>([\s\S]*)<\/p>\s*$/, '$1');
 }

@@ -369,9 +369,18 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const activePaperPalette =
     DOCUMENT_PAPER_LIST.find((item) => item.id === activePaper) ?? DOCUMENT_PAPER_LIST[0]!;
 
+  const fallbackScheme =
+    themePreference.mode === 'light'
+      ? 'light'
+      : themePreference.mode === 'dark'
+        ? 'dark'
+        : typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'light'
+          : 'dark';
   const previewEditorTheme =
-    resolvedEditorTheme ??
-    resolveEditorTheme(editorThemePreference, themePreference.mode === 'light' ? 'light' : 'dark');
+    resolvedEditorTheme ?? resolveEditorTheme(editorThemePreference, fallbackScheme);
   const editorContrastReport = evaluateEditorContrast(previewEditorTheme.tokens);
   const editorPreviewFontStack = resolveFontStack(
     typography.editor.font,

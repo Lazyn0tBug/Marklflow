@@ -230,7 +230,7 @@ export function evaluateEditorContrast(tokens: EditorThemeTokens): EditorContras
     inkRatio,
     headingRatio,
     codeRatio,
-    passesAa: warnings.length === 0 && (inkRatio === null || inkRatio >= WCAG_AA_CONTRAST_MIN),
+    passesAa: warnings.length === 0,
     warnings,
   };
 }

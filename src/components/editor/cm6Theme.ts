@@ -16,7 +16,7 @@ export const MARKFLOW_CM_DIRECTIVE_CLASS = 'mf-cm-directive';
 export const MARKFLOW_CM_FRONTMATTER_CLASS = 'mf-cm-frontmatter';
 export const MARKFLOW_CM_INLINE_CODE_CLASS = 'mf-cm-inline-code';
 
-export const markflowEditorTheme: Extension = EditorView.theme({
+const markflowEditorTheme: Extension = EditorView.theme({
   '&': {
     height: '100%',
     width: '100%',
@@ -81,7 +81,7 @@ export const markflowEditorTheme: Extension = EditorView.theme({
     color: 'var(--mf-editor-muted)',
   },
   '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': {
-    backgroundColor: 'var(--mf-editor-matching-bracket, var(--mf-editor-selection))',
+    backgroundColor: 'var(--mf-editor-selection)',
     outline: 'none',
   },
   [`.${MARKFLOW_CM_MATH_CLASS}`]: {
@@ -101,7 +101,7 @@ export const markflowEditorTheme: Extension = EditorView.theme({
   },
 });
 
-export const markflowHighlightStyle: HighlightStyle = HighlightStyle.define([
+const markflowHighlightStyle: HighlightStyle = HighlightStyle.define([
   // Markdown 结构：保持等高行距（不放大标题字号），仅以色阶与字重区分层次
   {
     tag: [

@@ -107,14 +107,6 @@ export function documentStyle(
   };
 }
 
-export function documentStyleAttribute(theme: ThemeSpec, fonts?: DocumentFontOverrides): string {
-  return escapeHtml(
-    Object.entries(documentStyle(theme, fonts))
-      .map(([k, v]) => k + ':' + v)
-      .join(';'),
-  );
-}
-
 export function variableStyleAttribute(variables: Readonly<Record<string, string>>): string {
   return escapeHtml(
     Object.entries(variables)

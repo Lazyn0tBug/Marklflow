@@ -118,7 +118,7 @@ const card = (
 ): DemoMessage => ({id, kind: 'card', tone, body, transient: true, ...extra});
 
 /** 用例表 ✓：三种形状 × 四种语气 × 几个内容结构 ✓。 */
-export const DEMO_CASES: DemoCase[] = [
+const DEMO_CASES: DemoCase[] = [
   {
     id: 'card-success',
     label: '瞬时 · 成功',

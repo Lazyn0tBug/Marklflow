@@ -5,30 +5,9 @@
  */
 
 @layer components {
-  .mf-source-inset {
-    padding: 1ch;
-  }
-
   .mf-source-text {
     font-family: var(--mf-editor-font, var(--font-mono));
-    line-height: var(--mf-editor-line-height, 1.65);
-    caret-color: var(--mf-editor-caret, var(--mf-editor-ink));
     word-break: normal;
-    letter-spacing: normal;
-    word-spacing: normal;
-    text-indent: 0;
-    text-transform: none;
-    text-align: start;
-  }
-
-  .mf-source-text[data-wrap='soft'] {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  .mf-source-text[data-wrap='off'] {
-    white-space: pre;
-    overflow-wrap: normal;
   }
 
   .mf-editor-host .cm-editor {

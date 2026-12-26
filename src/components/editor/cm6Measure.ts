@@ -13,7 +13,7 @@ import {snapToPixel} from '@marklflow/engine/model';
 import type {EditorReading} from '../../application/layout/readings';
 
 function isMeasurable(view: EditorView): boolean {
-  return view.scrollDOM.clientWidth > 0 && view.contentHeight > 0 && view.state.doc.lines > 0;
+  return view.scrollDOM.clientWidth > 0 && view.contentHeight > 0;
 }
 
 /**

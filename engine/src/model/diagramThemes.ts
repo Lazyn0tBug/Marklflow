@@ -13,12 +13,6 @@ export const DIAGRAM_ENGINE_IDS = ['mermaid', 'graphviz', 'plantuml'] as const;
 
 export type DiagramEngineId = (typeof DIAGRAM_ENGINE_IDS)[number];
 
-export const DIAGRAM_ENGINE_LABELS: Readonly<Record<DiagramEngineId, string>> = {
-  mermaid: 'Mermaid',
-  graphviz: 'Graphviz',
-  plantuml: 'PlantUML',
-};
-
 /** **受支持的图形观感 ID** ✓：与文档纸面自由组合，由 Mermaid / Graphviz / PlantUML 等图形引擎共享映射 ✓。 */
 export const DIAGRAM_THEME_IDS = ['default', 'neutral', 'forest', 'dark'] as const;
 

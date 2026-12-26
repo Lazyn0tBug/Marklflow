@@ -24,7 +24,7 @@ import {pageBuildCommit} from '../buildInfo';
  */
 export type DevLogRelay = (payload: LogPayload) => void;
 
-export function relayToDevServer(payload: LogPayload): void {
+function relayToDevServer(payload: LogPayload): void {
   if (!import.meta.env.DEV) return;
   void fetch(DEV_LOG_PATH, {
     method: 'POST',

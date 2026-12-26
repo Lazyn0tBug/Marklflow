@@ -232,7 +232,6 @@ export const DEFAULT_TYPOGRAPHY_PREFERENCES: TypographyPreferences = {
 export function isSafeCustomFontFamily(input: string): boolean {
   const trimmed = input.trim();
   if (trimmed.length === 0 || trimmed.length > CUSTOM_FONT_FAMILY_MAX_LEN) return false;
-  if (/[\r\n\t]/.test(trimmed)) return false;
   return SAFE_CUSTOM_FONT_FAMILY_RE.test(trimmed);
 }
 
@@ -343,8 +342,7 @@ function normalizeFontSelection(
     return safeCustom ? {presetId: CUSTOM_FONT_PRESET_ID, customFamily: safeCustom} : fallback;
   }
   const known = presets.some((item) => item.id === rawPreset);
-  if (!known) return fallback;
-  return safeCustom ? {presetId: rawPreset, customFamily: safeCustom} : {presetId: rawPreset};
+  return known ? {presetId: rawPreset} : fallback;
 }
 
 function normalizeBoundedNumber(

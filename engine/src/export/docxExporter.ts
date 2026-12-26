@@ -46,10 +46,11 @@ export function resolveDocxTypographyFonts(input: ExportHtmlArtifact): ExportDoc
   }
   const bodyStack = input.presentation.variables['--mf-font'];
   const codeStack = input.presentation.variables['--mf-doc-code-font'];
-  const body =
-    bodyStack && bodyStack.includes('Noto Serif')
-      ? firstConcreteFontFromStack(bodyStack, 'SimSun')
-      : firstConcreteFontFromStack(bodyStack, 'Microsoft YaHei');
+  const bodyFallback =
+    bodyStack && /\bserif\b/i.test(bodyStack) && !/\bsans-serif\b/i.test(bodyStack)
+      ? 'SimSun'
+      : 'Microsoft YaHei';
+  const body = firstConcreteFontFromStack(bodyStack, bodyFallback);
   const code = firstConcreteFontFromStack(codeStack, 'Consolas');
   return {body, code};
 }

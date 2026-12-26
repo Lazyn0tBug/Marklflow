@@ -13,6 +13,7 @@ import {
   EDITOR_THEME_CSS_VARS,
   EDITOR_THEME_TOKEN_KEYS,
   FOLLOW_WORKBENCH_EDITOR_THEME_ID,
+  contrastRatio,
   editorTokensToCssVars,
 } from '@/src/application/theme/editorTypes';
 import {DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS} from '@/src/application/theme/palettes/default';
@@ -46,35 +47,6 @@ import {
   applyTypographyToDocument,
 } from '@/src/platform/theme';
 import {SettingsDialog} from '@/src/components/settings/SettingsDialog';
-
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((ch) => ch + ch)
-          .join('')
-      : clean;
-  const num = Number.parseInt(full, 16);
-  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-}
-
-function relativeLuminance(hex: string): number {
-  const [r, g, b] = hexToRgb(hex).map((channel) => {
-    const s = channel / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrastRatio(hexA: string, hexB: string): number {
-  const l1 = relativeLuminance(hexA);
-  const l2 = relativeLuminance(hexB);
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-  return (lighter + 0.05) / (darker + 0.05);
-}
 
 describe('editor themes, dual-layer syntax tokens, and three-domain typography (Phase 1)', () => {
   it('provides 6 built-in editor themes with full surface+syntax tokens and WCAG AA contrast', () => {
@@ -232,6 +204,13 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
     expect(partiallyCorrupt.typography.document.defaultLineHeight).toBe(
       DEFAULT_TYPOGRAPHY_PREFERENCES.document.defaultLineHeight,
     );
+
+    // Non-custom presets drop any stray customFamily instead of persisting an ignored field.
+    const stripped = normalizeTypographyPreferences({
+      ...DEFAULT_TYPOGRAPHY_PREFERENCES,
+      ui: {font: {presetId: 'cjk-clean', customFamily: 'Stray Font'}, scale: 'default'},
+    });
+    expect(stripped.ui.font).toEqual({presetId: 'cjk-clean'});
 
     // Full round-trip serialization stays well within WORKBENCH_PREFERENCES_RAW_MAX_LEN.
     const customTypography: TypographyPreferences = normalizeTypographyPreferences({

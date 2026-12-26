@@ -69,9 +69,9 @@ test('decouples editor theme from workbench light/dark mode and persists across 
   const dialog = page.getByRole('dialog', {name: '工作台设置'});
   await expect(dialog).toBeVisible();
 
-  // 将工作台切至浅色，同时将编辑区切至独立深色主题「黑曜石夜色」
+  // 将工作台切至浅色，同时将编辑区切至独立深色主题「深海夜蓝」
   await page.getByLabel('工作界面外观').selectOption('light');
-  await page.getByRole('button', {name: /黑曜石夜色/}).click();
+  await page.getByRole('button', {name: /深海夜蓝/}).click();
   await expect(dialog.locator('[data-editor-theme-preview]')).toHaveAttribute(
     'data-editor-theme-preview',
     'obsidian-night',
@@ -91,7 +91,7 @@ test('decouples editor theme from workbench light/dark mode and persists across 
   expect(applied.workbenchScheme).toBe('light');
   expect(applied.editorTheme).toBe('obsidian-night');
   expect(applied.editorScheme).toBe('dark');
-  expect(applied.editorBg).toBe('#0f111a');
+  expect(applied.editorBg).toBe('#0f172a');
   expect(applied.syntaxHeading).not.toBe('');
 
   await page.reload();
@@ -107,10 +107,10 @@ test('supports custom editor color overrides, live WCAG AA contrast alerts, pers
   const dialog = page.getByRole('dialog', {name: '工作台设置'});
   await expect(dialog).toBeVisible();
 
-  await page.getByRole('button', {name: /黑曜石夜色/}).click();
+  await page.getByRole('button', {name: /深海夜蓝/}).click();
   await page.getByRole('button', {name: '自定义配色微调', exact: true}).click();
 
-  // 在深色画布 #0f111a 上把正文墨色改成极低对比度的 #1f1f1f，应立即弹出 WCAG AA 警告
+  // 在深色画布 #0f172a 上把正文墨色改成极低对比度的 #1f1f1f，应立即弹出 WCAG AA 警告
   const inkInput = page.getByLabel('编辑区正文墨色');
   await inkInput.fill('#1f1f1f');
   await expect(dialog.getByRole('alert')).toContainText('对比度提醒');
