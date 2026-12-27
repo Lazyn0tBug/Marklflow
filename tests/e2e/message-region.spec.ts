@@ -124,44 +124,20 @@ test('a closing message fades out before it is gone', async ({page}) => {
   const card = page.getByRole('status', {name: '通知'}).first();
   await expect(card).toBeVisible();
   await page.getByRole('button', {name: '知道了'}).first().click();
-  // **临时取证（CI-30）**：点击后的退场现场 ⇒⇒ 过渡跑没跑、卡片还在不在、
-  // reduced-motion 是什么（取证结束删除 ✓）。
-  console.log(
-    'LEAVE_PROBE',
-    JSON.stringify(
-      await page.evaluate(() => {
-        const leaving = document.querySelector('.mf-message-card');
-        if (!leaving) return {card: 'gone'};
-        return {
-          card: 'present',
-          leaving: leaving.getAttribute('data-leaving'),
-          animations: leaving.getAnimations().length,
-          reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-          duration: getComputedStyle(leaving).transitionDuration,
-        };
-      }),
-    ),
-  );
-  await page.waitForTimeout(250);
-  console.log(
-    'LEAVE_PROBE_LATE',
-    JSON.stringify(
-      await page.evaluate(() => {
-        const leaving = document.querySelector('.mf-message-card');
-        if (!leaving) return {card: 'gone'};
-        return {
-          card: 'present',
-          leaving: leaving.getAttribute('data-leaving'),
-          animations: leaving.getAnimations().length,
-        };
-      }),
-    ),
-  );
   // **先退场、后收走** ✓ ⇒⇒ 这一刻它还在 ✓ ⇒⇒ 动画走完才真的没 ✓。
   // ⇒⇒ **盯属性，不盯那个元素** ✓ ⇒⇒ 元素在过渡完成后就没了 ✓ ⇒⇒ 盯元素会撞上那个窗口 ✓。
-  await page.waitForFunction(
-    () => document.querySelector('.mf-message-card[data-leaving="true"]') !== null,
-  );
+  // **轮询不依赖 rAF** ✓（CI-30 ✓）：Windows 无头页面的 rAF 不保证走针 ✓
+  // ⇒⇒ `waitForFunction` 的默认 rAF 轮询可能一次都不评估 ✓ ⇒⇒ 显式间隔轮询钉住 ✓
+  // （实测：退场窗口 ~280ms、过渡在跑 ✓ ⇒⇒ 差的只是轮询的节拍 ✓）。
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(
+          () => document.querySelector('.mf-message-card[data-leaving="true"]') !== null,
+        ),
+      {timeout: 5000},
+    )
+    .toBe(true);
   await expect(card).toHaveCount(0);
 });
 
@@ -178,10 +154,15 @@ test('a leaving message does not take clicks', async ({page}) => {
   // **退场中的那条不吃点击** ✓ ⇒⇒ 看不见了就不该占着右下角那一块 ✓
   // ⇒⇒ （`pointer-events` 没有过渡 ✓ ⇒⇒ 读到的那一刻就是生效的那一刻 ✓）。
   const pointerEvents = await page
-    .waitForFunction(() => {
-      const leaving = document.querySelector('.mf-message-card[data-leaving="true"]');
-      return leaving ? getComputedStyle(leaving).pointerEvents : null;
-    })
+    .waitForFunction(
+      () => {
+        const leaving = document.querySelector('.mf-message-card[data-leaving="true"]');
+        return leaving ? getComputedStyle(leaving).pointerEvents : null;
+      },
+      undefined,
+      // **不依赖 rAF 走针** ✓（CI-30 ✓）：显式间隔轮询 ✓。
+      {polling: 100},
+    )
     .then((handle) => handle.jsonValue());
   expect(pointerEvents).toBe('none');
 });
@@ -218,10 +199,16 @@ test('the visual page dismisses a transient message on its own', async ({page}) 
   await expect(transient).toBeVisible();
   // **一次告知不用手动关** ✓ ⇒⇒ 它定时自己走 ✓ ⇒⇒ 视觉页与产品一致 ✓
   // ⇒⇒ （产品是 10 秒 ✓ ⇒⇒ 演示是 6 秒 ✓ ⇒⇒ 演示短一点，看得见 ✓）。
-  await page.waitForFunction(
-    () => document.querySelector('.mf-message-card[data-leaving="true"]') !== null,
-    {timeout: 15000},
-  );
+  // **不依赖 rAF 走针** ✓（CI-30 ✓）：显式 expect.poll 轮询 ✓。
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(
+          () => document.querySelector('.mf-message-card[data-leaving="true"]') !== null,
+        ),
+      {timeout: 15000},
+    )
+    .toBe(true);
   await expect(transient).toHaveCount(0);
 });
 
