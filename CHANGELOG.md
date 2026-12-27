@@ -37,6 +37,8 @@
 
 - **开发期的配置此前一直没被读到** ⇒⇒ `tauri dev` 把应用的当前目录设成 `src-tauri/` ⇒⇒ 仓库根那份 `conf/markflow.toml` 找不到 ⇒⇒ 日志里只有一句 `config_source=missing` ⇒⇒⇒④
 - ⇒⇒ **开发期的根改成"有 `conf/` 的那一层祖先"** ⇒⇒ 配置与日志都落在仓库根 ✓ ⇒⇒ 与运行期配置契约 §2 那句话对上 ✓ ⇒⇒ `[export] root` 之类也一并生效了 ✓ ⇒⇒⇒④
+- **配置覆写与发布版日志改为随应用目录走（便携定位）**（2026-12-27 ✓）⇒⇒ 应用定位为小工具 ⇒⇒ 配置与日志都在当前目录完成 ⇒⇒ 用户覆写层从 `<app_local_data_dir>\markflow.toml` 移到 **`<应用根>\markflow.toml`**（与基线同目录 ✓）⇒⇒ 发布版日志优先落 **`<应用根>\log\`**（`log_directory_source = "application_directory"` ✓）⇒⇒ 拷贝目录即迁移、删除目录即重置 ⇒⇒⇒④
+- ⇒⇒ **应用目录只读（如 `Program Files`）时两项回退 `<app_local_data_dir>`**（`"app_local_data_dir"` ✓）⇒⇒ 全部不可用则文件日志停用、应用照常运行（`"unavailable"` ✓）⇒⇒ 实际落点记进 `run_start` 的 `log_directory_source` ⇒⇒ 文档库、文件关联、偏好、会话与窗口几何仍在 `<app_local_data_dir>` 不变 ⇒⇒⇒④（`data-and-storage.md` §2 原则 1 ✓）
 
 ### YAML 头（front matter）
 

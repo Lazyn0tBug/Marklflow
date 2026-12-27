@@ -6,11 +6,11 @@
 
 ## 1. 运行期配置（`conf/markflow.toml` 与用户覆写）
 
-桌面端采用只读基线 + 可选用户覆写的两层 TOML 配置模型，并将发布版运行日志收敛到用户级可写数据目录（详见 [数据、存储与配置汇聚规格](data-and-storage.md) §4.4）：
+桌面端采用只读基线 + 可选用户覆写的两层 TOML 配置模型；配置覆写与发布版运行日志均**优先随应用目录走**（便携定位：小工具的配置与日志都在当前目录完成，详见 [数据、存储与配置汇聚规格](data-and-storage.md) §4.4）：
 
 - **基线配置（只读）**：`<app_root>/conf/markflow.toml`（开发期向上查找包含 `conf/` 的仓库根；发布期为可执行文件所在目录）。
-- **用户覆写配置（可选、手写）**：`<app_local_data_dir>/markflow.toml`，存在时按表级字段覆写基线，程序绝不自动回写；任一层缺失或损坏均不阻断启动（有效层保留，均无效时回退默认值），最终来源写入启动日志 `run_start` 的 `config_source`。
-- **日志目录路由与零接触原则**：开发构建保持 `<仓库根>/log/`（`log_directory_source = "current_directory"`）；发布构建落于 `<app_local_data_dir>/log/`（`log_directory_source = "app_local_data_dir"`，不可用时回退 `<app_root>/log/`）。Web 端只负责单向发射日志、不接触文件系统（详见 [日志与可观测性架构规格](logging-and-observability.md)）。
+- **用户覆写配置（可选、手写）**：`<app_root>/markflow.toml`（随应用目录走），存在时按表级字段覆写基线，程序绝不自动回写；任一层缺失或损坏均不阻断启动（有效层保留，均无效时回退默认值），最终来源写入启动日志 `run_start` 的 `config_source`。
+- **日志目录路由（便携优先）与零接触原则**：开发构建保持 `<仓库根>/log/`（`log_directory_source = "current_directory"`）；发布构建优先落 `<app_root>/log/`（`log_directory_source = "application_directory"`），应用目录不可写（如 `Program Files`）时回退 `<app_local_data_dir>/log/`（`"app_local_data_dir"`），全部不可用则文件 sink 停用（`"unavailable"`）、应用照常运行。Web 端只负责单向发射日志、不接触文件系统（详见 [日志与可观测性架构规格](logging-and-observability.md)）。
 
 | 字段                               | 类型   | 默认值                                          | 说明                                                                                                         |
 | ---------------------------------- | ------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

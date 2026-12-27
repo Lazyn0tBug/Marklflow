@@ -31,7 +31,7 @@
 
 ## 2. 治理原则与安全红线
 
-1. **唯一用户写入根（桌面端）**：桌面发布版的一切运行期自动写入（文档库、文件关联、偏好、会话快照、日志）统一收敛到系统用户级应用数据目录 `<app_local_data_dir>/`；安装包所在 `<app_root>/` 保持纯只读，严禁假设其可写。
+1. **便携优先、用户数据根兜底（桌面端）**：本应用定位为**小工具** ⇒ 配置覆写与运行日志**优先随应用目录走**（`<app_root>/markflow.toml`、`<app_root>/log/`）：拷贝目录即迁移、删除目录即重置；应用目录不可写（如 `Program Files`）时这两项回退 `<app_local_data_dir>/`。其余运行期自动写入（文档库、文件关联、偏好、会话快照、窗口几何）一律收敛 `<app_local_data_dir>/`，绝不假设其外任何位置可写。
 2. **安全边界不可破（`INV-SYNC-8` / `INV-SELECT-1`）**：真实本地文件路径与磁盘内容摘要始终只驻留 Rust 原生层，绝不进入 `DocumentRecord`、前端状态、WebView IndexedDB 或 `localStorage`。
 3. **手工配置与自动落盘严格隔离**：程序自动高频写回的偏好与工作区状态不得写回 `markflow.toml`，避免破坏人工手写的注释与格式。
 4. **中立端口与双端对等**：上层业务只消费 `DocumentStorePort`、`PreferencesPort`、`WorkspaceSessionPort` 与 `NativeBindingStorePort` 等纯应用层端口；Web 与桌面端按宿主特征注入底层实现，不向应用层泄漏平台分支。
@@ -44,10 +44,12 @@
 ### 3.1 桌面端（Tauri）
 
 ```text
-<app_root>/                          # 只读部署根（安装目录 / 开发期仓库根）
-  conf/markflow.toml                 # 运维/部署默认配置与开发探针夹具（纯只读）
+<app_root>/                          # 应用随行根（小工具定位：配置与日志随目录走）
+  conf/markflow.toml                 # 基线配置（只读基线；开发期即仓库 conf/）
+  markflow.toml                      # 可选用户覆写层（手写，程序不自动回写）
+  log/                               # 运行日志目录（发布版优先；应用目录只读时回退用户数据根）
 
-<app_local_data_dir>/                # 唯一可写用户数据根（方便备份、迁移与重置）
+<app_local_data_dir>/                # 用户数据根（方便备份、迁移与重置）
   workspace/                         # 纯 Rust 原生工作区存储（零 C 依赖，单文件原子写盘）
     documents/<sha256(id)>.json      # 文档本体（每篇独立原子 JSON，带修订号防旧写覆盖）
     recoveries.json                  # 损坏文档恢复槽（原件保留，显式清空）
@@ -56,8 +58,6 @@
     migration.json                   # 首次升级 WebView 存量导入完成标记（幂等）
   file-bindings.json                 # 本地文件关联账本（路径与摘要仅驻留原生层，删文档联动清理）
   window-state.json                  # 桌面窗口几何状态（多显示器护栏）
-  markflow.toml                      # 可选：用户级运行期配置覆写层（手写，程序不自动回写）
-  log/                               # 发布版运行日志目录（开发期仍落仓库根 log/ 便于排查）
 ```
 
 > 说明：桌面端主窗口建窗前同步读取 `workspace/preferences.json` 与 `workspace/session.json`，通过 Tauri 初始化脚本注入只读 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__`，确保首帧同步渲染零闪烁；WebView `localStorage` 仅保留写回镜像，不再作为桌面端事实源。
@@ -116,8 +116,8 @@ export interface WorkspaceSessionSnapshot {
 
 ### 4.4 桌面端写入根统一与两层配置
 
-- **日志目录路由**：开发构建（`cfg!(debug_assertions)`）保持 `<仓库根>/log/` 以对齐前端开发日志；发布构建迁至 `<app_local_data_dir>/log/`，并在启动日志 `run_start` 中如实记录 `log_directory_source = "app_local_data_dir"`。
-- **两层 TOML 配置**：先加载 `<app_root>/conf/markflow.toml`（基线），若存在 `<app_local_data_dir>/markflow.toml` 则按表级字段覆写；两层缺失或损坏均降级为默认值并写入 `config_source` 证据。
+- **日志目录路由（便携优先）**：开发构建（`cfg!(debug_assertions)`）保持 `<仓库根>/log/` 以对齐前端开发日志；发布构建优先落 **`<app_root>/log/`**（小工具定位：日志随应用目录走），应用目录不可写（如 `Program Files`）时回退 `<app_local_data_dir>/log/`，全部不可用则文件 sink 停用、应用照常运行；实际落点在启动日志 `run_start` 的 `log_directory_source` 如实记录（`current_directory` / `application_directory` / `app_local_data_dir` / `unavailable`）。
+- **两层 TOML 配置**：先加载 `<app_root>/conf/markflow.toml`（基线），若存在 **`<app_root>/markflow.toml`**（随应用目录走，便携定位）则按表级字段覆写；两层缺失或损坏均降级为默认值并写入 `config_source` 证据。
 
 ### 4.5 桌面端原生工作区汇聚（Phase 4）
 
@@ -135,12 +135,12 @@ export interface WorkspaceSessionSnapshot {
 
 ## 5. 分步实施路线（每步独立补丁）
 
-| 阶段        | 范围                     | 核心交付                                                                                                                                                                                                 | 验证重点                                                          |
-| :---------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
-| **Phase 1** | 偏好收口与清理闭环       | `PreferencesPort` 纳入 `contentMaxWidth` / `syncScroll` / `splitRatio` 并汇聚为 `markflow_preferences_v1`（兼容只读旧键）；补齐 Web `DirectoryGrants` 删文档清理与启动裁剪；补齐恢复槽显式清理端口与入口 | 偏好迁移与边界单测、删文档清理单测、`bun run check` 全绿          |
-| **Phase 2** | 工作区会话恢复           | 引入 `WorkspaceSessionPort` 持久化多标签、激活文档、每篇 `flow/a4` 档位与侧栏折叠；桌面原生侧记录并带多屏护栏恢复窗口几何                                                                                | 会话恢复/回退单测、桌面窗口几何越界保护 Rust 单测                 |
-| **Phase 3** | 桌面写入根统一与两层配置 | 发布版日志迁至 `<app_local_data_dir>/log/`；支持 `<app_local_data_dir>/markflow.toml` 覆写 `<app_root>/conf/markflow.toml`；日志证据与文档同步                                                           | 配置覆写与日志目录 Rust 单测、全量静态门禁                        |
-| **Phase 4** | 桌面端原生工作区汇聚     | 落地纯 Rust `<app_local_data_dir>/workspace/` 原子文档/恢复/偏好/会话存储、首帧 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__` 注入、首次启动 WebView 存量幂等迁移与删文档联动清绑                            | 原生工作区 Rust+TS 单测、命令准入与模块边界门禁、桌面真机重启验收 |
+| 阶段        | 范围                     | 核心交付                                                                                                                                                                                                                                                                                                              | 验证重点                                                          |
+| :---------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
+| **Phase 1** | 偏好收口与清理闭环       | `PreferencesPort` 纳入 `contentMaxWidth` / `syncScroll` / `splitRatio` 并汇聚为 `markflow_preferences_v1`（兼容只读旧键）；补齐 Web `DirectoryGrants` 删文档清理与启动裁剪；补齐恢复槽显式清理端口与入口                                                                                                              | 偏好迁移与边界单测、删文档清理单测、`bun run check` 全绿          |
+| **Phase 2** | 工作区会话恢复           | 引入 `WorkspaceSessionPort` 持久化多标签、激活文档、每篇 `flow/a4` 档位与侧栏折叠；桌面原生侧记录并带多屏护栏恢复窗口几何                                                                                                                                                                                             | 会话恢复/回退单测、桌面窗口几何越界保护 Rust 单测                 |
+| **Phase 3** | 桌面写入根统一与两层配置 | 发布版日志迁至 `<app_local_data_dir>/log/`；支持 `<app_local_data_dir>/markflow.toml` 覆写 `<app_root>/conf/markflow.toml`；日志证据与文档同步。**2026-12-27 便携定位反转**：覆写层与日志根改回应用目录（`<app_root>/markflow.toml`、`<app_root>/log/`），`<app_local_data_dir>` 降为不可写回退，见 §2 原则 1 与 §4.4 | 配置覆写与日志目录 Rust 单测、全量静态门禁                        |
+| **Phase 4** | 桌面端原生工作区汇聚     | 落地纯 Rust `<app_local_data_dir>/workspace/` 原子文档/恢复/偏好/会话存储、首帧 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__` 注入、首次启动 WebView 存量幂等迁移与删文档联动清绑                                                                                                                                         | 原生工作区 Rust+TS 单测、命令准入与模块边界门禁、桌面真机重启验收 |
 
 ---
 

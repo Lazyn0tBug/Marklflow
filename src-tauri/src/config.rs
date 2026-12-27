@@ -1,4 +1,4 @@
-//! 运行期配置：基线 `<应用根>\conf\markflow.toml` + 可选用户覆写 `<app_local_data_dir>\markflow.toml`。
+//! 运行期配置：基线 `<应用根>\conf\markflow.toml` + 可选用户覆写 **`<应用根>\markflow.toml`**（便携定位）。
 //!
 //! ## 配置是唯一的输入面 ✓
 //!
@@ -13,7 +13,7 @@
 //!   编译期的仓库路径在别的机器上不存在 ✓）。
 //!   **发布构建的应用根 = 应用自己所在的目录** ✓ ⇒⇒ Windows 上从开始菜单启动时
 //!   cwd 不是应用目录 ✓ ⇒⇒ 那条路靠不住 ✓ ⇒⇒ 开发构建的应用根 = 当前目录 ✓ ⇒⇒⇒④
-//! - **用户覆写层（可选、手写）**：**`<app_local_data_dir>\markflow.toml`** ✓。
+//! - **用户覆写层（可选、手写）**：**`<应用根>\markflow.toml`** ✓（随应用目录走 ✓）。
 //!   存在时按表级字段覆写基线，程序绝不自动回写该文件（避免破坏人工注释与格式）。
 //! - 开发期当前目录恒为仓库根 ✓，故基线文件就在 `<仓库>\conf\markflow.toml` ✓，
 //!   **随仓库管理** ✓（改用例就是改文件 ✓，改动看得见 ✓）。
@@ -290,7 +290,7 @@ impl Config {
 pub enum Source {
     /// 仅读到基线配置（`<app_root>/conf/markflow.toml`）并解析成功。
     File,
-    /// 基线与用户覆写（`<app_local_data_dir>/markflow.toml`）均解析成功并完成字段级合并。
+    /// 基线与用户覆写（`<应用根>/markflow.toml`）均解析成功并完成字段级合并。
     FileWithUserOverride,
     /// 基线缺失，仅用户覆写解析成功。
     UserOverride,
@@ -324,9 +324,10 @@ pub fn config_path(root: &Path) -> PathBuf {
     root.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME)
 }
 
-/// 可选用户级配置覆写文件的位置：`<app_local_data_dir>\markflow.toml`。
-pub fn user_config_path(local_data_dir: &Path) -> PathBuf {
-    local_data_dir.join(CONFIG_FILE_NAME)
+/// 可选用户级配置覆写文件的位置：**`<应用根>\markflow.toml`** ✓（便携定位：配置随应用目录 ✓，
+/// 手写覆写与基线 `conf\markflow.toml` 同根分层 ✓）。
+pub fn user_config_path(root: &Path) -> PathBuf {
+    root.join(CONFIG_FILE_NAME)
 }
 
 /// 解析一份配置文本。
@@ -385,7 +386,7 @@ fn load_layer(path: &Path) -> LayerLoad {
     parse_layer(&text).map_or(LayerLoad::Invalid, LayerLoad::Valid)
 }
 
-/// 读应用根下的基线配置，并可选加载 `<app_local_data_dir>/markflow.toml` 做表级字段覆写。
+/// 读应用根下的基线配置，并可选加载 `<应用根>/markflow.toml` 做表级字段覆写。
 ///
 /// 返回配置与来源 ✓：缺失与损坏均不阻断启动，但来源各不相同 ✓，
 /// 调用方据此在日志里留痕 ✓。

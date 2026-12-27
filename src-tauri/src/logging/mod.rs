@@ -146,24 +146,26 @@ pub fn init(
     let health = Arc::new(Health::new());
     #[cfg(feature = "pdf-probe")]
     let _ = HEALTH.set(health.clone());
-    // 日志目录路由（`docs/specs/data-and-storage.md` §4.4）：
+    // 日志目录路由（**便携优先** ✓，`docs/specs/runtime-and-ui.md` §1 ✓）：
     // - 开发构建保持 `<仓库根>/log/`（与前端开发日志同目录）；
-    // - 发布构建迁至 `<app_local_data_dir>/log/`（安装包所在 `<app_root>` 保持只读）；
-    // - 目录不可用时应用照常运行，仅将文件 sink 标为不可用。
+    // - 发布构建落于 **`<app_root>/log/`**（小工具定位：日志随应用目录 ✓）；
+    // - 应用目录不可写（如 Program Files）时回退 `<app_local_data_dir>/log/`；
+    // - 全部不可用时应用照常运行，仅将文件 sink 标为不可用。
     let app_root = crate::app_root::app_root();
-    let (resolved_dir, directory_source) =
+    let candidates =
         resolve_log_directory(cfg!(debug_assertions), app_root.as_deref(), local_data_dir);
-    let path = if let Some(directory) = resolved_dir {
-        if fs::create_dir_all(&directory).is_err() {
-            health.file_unavailable.store(true, Ordering::Relaxed);
-            None
-        } else {
-            Some(directory)
+    let mut path: Option<PathBuf> = None;
+    let mut directory_source = "unavailable";
+    for (directory, source) in &candidates {
+        if fs::create_dir_all(directory).is_ok() {
+            path = Some(directory.clone());
+            directory_source = source;
+            break;
         }
-    } else {
+    }
+    if path.is_none() {
         health.file_unavailable.store(true, Ordering::Relaxed);
-        None
-    };
+    }
     let json = config.format.eq_ignore_ascii_case("json");
     let level = level_from_config(&config.level);
     let (sender, receiver) = sync_channel::<QueuedRecord>(QUEUE_CAPACITY);
@@ -247,34 +249,39 @@ pub fn init(
             log_call_timeout_ms = config.call_timeout_ms,
             log_retention_days = retention_days,
             log_rotation = "daily_utc",
-            // **目录来源** ✓：开发期 `current_directory`，发布期 `app_local_data_dir`（取不到时回退 `application_directory`）。
+            // **目录来源** ✓：便携优先（`application_directory` / `current_directory`），
+            // 应用目录不可写时回退 `app_local_data_dir`，全败为 `unavailable`。
             log_directory_source = directory_source,
             app_root_source = crate::app_root::app_root_source(),
         );
     });
 }
 
-/// 解析日志目录及其来源标识：
-/// - 开发构建保持 `<仓库根>/log/`（与前端开发日志对齐）；
-/// - 发布构建优先落于 `<app_local_data_dir>/log/`，不可用时回退 `<app_root>/log/`。
+/// 解析日志目录的**候选顺序**（便携优先 ✓）：
+/// - 开发构建：`<仓库根>/log/`（与前端开发日志对齐）；
+/// - 发布构建：**`<app_root>/log/`**（日志随应用目录 ✓），应用目录不可写时回退
+///   `<app_local_data_dir>/log/`。
+///
+/// 返回按优先级排列的候选（含来源标识）；初始化时逐个尝试创建，第一个成功者胜出。
 fn resolve_log_directory(
     is_debug: bool,
     app_root: Option<&Path>,
     local_data_dir: Option<&Path>,
-) -> (Option<PathBuf>, &'static str) {
-    if is_debug {
-        return (
-            app_root.map(|root| root.join(LOG_DIR_NAME)),
-            crate::app_root::app_root_source_for(true),
-        );
+) -> Vec<(PathBuf, &'static str)> {
+    let mut candidates = app_root
+        .map(|root| {
+            vec![(
+                root.join(LOG_DIR_NAME),
+                crate::app_root::app_root_source_for(is_debug),
+            )]
+        })
+        .unwrap_or_default();
+    if !is_debug {
+        if let Some(local_data) = local_data_dir {
+            candidates.push((local_data.join(LOG_DIR_NAME), "app_local_data_dir"));
+        }
     }
-    if let Some(local_data) = local_data_dir {
-        return (Some(local_data.join(LOG_DIR_NAME)), "app_local_data_dir");
-    }
-    (
-        app_root.map(|root| root.join(LOG_DIR_NAME)),
-        crate::app_root::app_root_source_for(false),
-    )
+    candidates
 }
 
 /// 级别的记法：与契约里的枚举风格一致（小写）✓。
@@ -366,26 +373,28 @@ mod tests {
         let app_root = Path::new("/opt/markflow");
         let local_data = Path::new("/home/user/.local/share/markflow");
 
-        // Debug builds always keep <repo_root>/log/ even when app_local_data_dir is available.
-        let (debug_dir, debug_source) =
-            resolve_log_directory(true, Some(app_root), Some(local_data));
-        assert_eq!(debug_dir, Some(app_root.join(LOG_DIR_NAME)));
-        assert_eq!(debug_source, "current_directory");
+        // Debug builds keep <repo_root>/log/ as the only candidate (portable-first ✓).
+        let debug_candidates = resolve_log_directory(true, Some(app_root), Some(local_data));
+        assert_eq!(debug_candidates.len(), 1);
+        assert_eq!(debug_candidates[0].0, app_root.join(LOG_DIR_NAME));
+        assert_eq!(debug_candidates[0].1, "current_directory");
 
-        // Release builds route logs into <app_local_data_dir>/log/ so installation root stays read-only.
-        let (release_dir, release_source) =
-            resolve_log_directory(false, Some(app_root), Some(local_data));
-        assert_eq!(release_dir, Some(local_data.join(LOG_DIR_NAME)));
-        assert_eq!(release_source, "app_local_data_dir");
+        // Release builds prefer the app directory itself (portable tool ✓).
+        let release_candidates = resolve_log_directory(false, Some(app_root), Some(local_data));
+        assert_eq!(release_candidates.len(), 2);
+        assert_eq!(release_candidates[0].0, app_root.join(LOG_DIR_NAME));
+        assert_eq!(release_candidates[0].1, "application_directory");
+        // ... and fall back to <app_local_data_dir>/log/ when the app dir is unwritable.
+        assert_eq!(release_candidates[1].0, local_data.join(LOG_DIR_NAME));
+        assert_eq!(release_candidates[1].1, "app_local_data_dir");
 
-        // Release builds fall back to <app_root>/log/ if app_local_data_dir is unavailable.
-        let (fallback_dir, fallback_source) = resolve_log_directory(false, Some(app_root), None);
-        assert_eq!(fallback_dir, Some(app_root.join(LOG_DIR_NAME)));
-        assert_eq!(fallback_source, "application_directory");
+        // Without local data only the app-directory candidate exists.
+        let fallback_candidates = resolve_log_directory(false, Some(app_root), None);
+        assert_eq!(fallback_candidates.len(), 1);
+        assert_eq!(fallback_candidates[0].0, app_root.join(LOG_DIR_NAME));
 
-        // Missing both roots yields None without panicking.
-        let (missing_dir, _) = resolve_log_directory(false, None, None);
-        assert_eq!(missing_dir, None);
+        // Missing both roots yields no candidates without panicking.
+        assert!(resolve_log_directory(false, None, None).is_empty());
     }
 
     #[test]

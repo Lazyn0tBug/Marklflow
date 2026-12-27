@@ -180,13 +180,13 @@ pub fn run() {
     // 日志基座在业务事件之前就位：守卫判定属安全事件，任何构建都该留痕。
     // 受控探针只在 pdf-probe feature 下装配；默认构建里没有这条路径。
     let builder = builder.setup(|app| {
-        // **应用根是只读部署根** ✓：基线配置从 `<app_root>/conf/markflow.toml` 读取，
-        // 配置里的相对路径也按它解析；用户级覆写配置、发布版日志、文件关联与窗口几何统一落于
-        // `<app_local_data_dir>/`（安装版恒可写，`docs/specs/data-and-storage.md` §3.1）。
+        // **便携定位（小工具）** ✓：基线配置 `<app_root>/conf/markflow.toml`、用户覆写
+        // `<app_root>/markflow.toml`、发布版日志 `<app_root>/log/` 都随应用目录走 ✓；
+        // 仅文件关联账本、窗口几何与原生工作区仍在 `<app_local_data_dir>/`（安装版恒可写 ✓）。
         let root = app_root::app_root().unwrap_or_else(|| std::path::PathBuf::from("."));
         let local_data_dir = app.path().app_local_data_dir().ok();
         let local_data = local_data_dir.as_deref();
-        let (loaded, source) = config::load(&root, local_data);
+        let (loaded, source) = config::load(&root, Some(&root));
         config::set_config(loaded);
         let config = config::config();
         logging::init(&config.log, source, feature_name(), local_data);
