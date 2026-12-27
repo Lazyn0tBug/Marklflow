@@ -163,9 +163,25 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
     'PLACEMENT_TRACE',
     JSON.stringify(await page.evaluate(() => window.__mfPlacementTrace ?? [])),
   );
-  await expect
-    .poll(async () => Math.abs(Math.floor(await editor.lineAt(0)) - Math.floor(saved.lineAtTop)))
-    .toBeLessThanOrEqual(1);
+  let judgeState: Record<string, unknown> = {};
+  try {
+    await expect
+      .poll(async () => {
+        const lineTop = await editor.lineAt(0);
+        const metrics = await editor.scrollMetrics();
+        judgeState = {lineTop, scrollTop: metrics.scrollTop, scrollHeight: metrics.scrollHeight};
+        return Math.abs(Math.floor(lineTop) - Math.floor(saved.lineAtTop));
+      })
+      .toBeLessThanOrEqual(1);
+  } finally {
+    // **判据那一刻的现场** ✓：轮询最后一次的读数与滚动状态 ✓（取证结束删除 ✓）。
+    console.log(
+      'JUDGE_STATE',
+      JSON.stringify(judgeState),
+      'TRACE_TAIL',
+      JSON.stringify(await page.evaluate(() => (window.__mfPlacementTrace ?? []).slice(-8))),
+    );
+  }
   await editor.press('Control+z');
   await editor.expectNotText(/ADRAFT_ALPHA/);
   await editor.press('Control+Shift+z');
@@ -235,9 +251,22 @@ test('switches back to the reader’s place in the same commit, not one frame la
     'PLACEMENT_TRACE',
     JSON.stringify(await page.evaluate(() => window.__mfPlacementTrace ?? [])),
   );
-  expect(Math.abs(Math.floor(await editor.lineAt(0)) - Math.floor(beforeLine))).toBeLessThanOrEqual(
-    1,
-  );
+  try {
+    expect(
+      Math.abs(Math.floor(await editor.lineAt(0)) - Math.floor(beforeLine)),
+    ).toBeLessThanOrEqual(1);
+  } finally {
+    // **判据那一刻的现场** ✓（取证结束删除 ✓）。
+    console.log(
+      'JUDGE_STATE',
+      JSON.stringify({
+        lineAt: await editor.lineAt(0),
+        scrollTop: (await editor.scrollMetrics()).scrollTop,
+      }),
+      'TRACE_TAIL',
+      JSON.stringify(await page.evaluate(() => (window.__mfPlacementTrace ?? []).slice(-8))),
+    );
+  }
 });
 
 test('discards unfinished foreground computation, caches background completion and preserves active display', async ({

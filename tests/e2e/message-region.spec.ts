@@ -199,17 +199,10 @@ test('the visual page dismisses a transient message on its own', async ({page}) 
   await expect(transient).toBeVisible();
   // **一次告知不用手动关** ✓ ⇒⇒ 它定时自己走 ✓ ⇒⇒ 视觉页与产品一致 ✓
   // ⇒⇒ （产品是 10 秒 ✓ ⇒⇒ 演示是 6 秒 ✓ ⇒⇒ 演示短一点，看得见 ✓）。
-  // **不依赖 rAF 走针** ✓（CI-30 ✓）：显式 expect.poll 轮询 ✓。
-  await expect
-    .poll(
-      async () =>
-        page.evaluate(
-          () => document.querySelector('.mf-message-card[data-leaving="true"]') !== null,
-        ),
-      {timeout: 15000},
-    )
-    .toBe(true);
-  await expect(transient).toHaveCount(0);
+  // **断言"自己走"而不是退场相** ✓：演示卡的退场窗短于间隔轮询的节拍 ✓
+  // （rAF 才追得上它 ✓）⇒⇒ 退场先于移除的契约由产品路径那条（fades-out）钉 ✓
+  // ⇒⇒ 这条只盯结果 ✓ 且同样不依赖 rAF 走针 ✓（CI-30 ✓）。
+  await expect(transient).toHaveCount(0, {timeout: 15000});
 });
 
 for (const width of [1600, 800]) {
