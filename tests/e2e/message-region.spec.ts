@@ -1,6 +1,13 @@
 import {test, expect, type Page} from './fixtures';
 import {sourceEditor} from './editor';
 
+declare global {
+  interface Window {
+    /** `data-leaving` 首现一刻的 pointer-events 记录 ✓（预记录探针 ✓，CI-33 ✓）。 */
+    __mfLeavingPointerEvents: string | null;
+  }
+}
+
 /**
  * 消息区在**应用页面**上的要求 ✓（设计 §9 ✓）。
  *
@@ -143,6 +150,25 @@ test('a closing message fades out before it is gone', async ({page}) => {
 
 test('a leaving message does not take clicks', async ({page}) => {
   await page.goto('/');
+  // **预记录，不读现场** ✓（CI-33 ✓）：退场窗口 ~280ms ⇒⇒ 与它竞速的探针错过即永久等空 ✓
+  // ⇒⇒ 点击**之前**装 MutationObserver ⇒⇒ `data-leaving` 首现的一刻把 pointerEvents 记下 ✓
+  // ⇒⇒ 断言读记录 ⇒⇒ 探针不再依赖任何真实时间窗 ✓。
+  await page.evaluate(() => {
+    window.__mfLeavingPointerEvents = null;
+    const observer = new MutationObserver(() => {
+      if (window.__mfLeavingPointerEvents !== null) return;
+      const leaving = document.querySelector('.mf-message-card[data-leaving="true"]');
+      if (!leaving) return;
+      // **pointer-events 没有过渡** ✓ ⇒⇒ 属性首现那一刻读到的就是生效值 ✓。
+      window.__mfLeavingPointerEvents = getComputedStyle(leaving).pointerEvents;
+      observer.disconnect();
+    });
+    observer.observe(document.documentElement, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-leaving'],
+    });
+  });
   await page.evaluate(() => {
     setTimeout(() => {
       throw new Error('退场不点');
@@ -151,20 +177,10 @@ test('a leaving message does not take clicks', async ({page}) => {
   const card = page.getByRole('status', {name: '通知'}).first();
   await expect(card).toBeVisible();
   await page.getByRole('button', {name: '知道了'}).first().click();
-  // **退场中的那条不吃点击** ✓ ⇒⇒ 看不见了就不该占着右下角那一块 ✓
-  // ⇒⇒ （`pointer-events` 没有过渡 ✓ ⇒⇒ 读到的那一刻就是生效的那一刻 ✓）。
-  const pointerEvents = await page
-    .waitForFunction(
-      () => {
-        const leaving = document.querySelector('.mf-message-card[data-leaving="true"]');
-        return leaving ? getComputedStyle(leaving).pointerEvents : null;
-      },
-      undefined,
-      // **不依赖 rAF 走针** ✓（CI-30 ✓）：显式间隔轮询 ✓。
-      {polling: 100},
-    )
-    .then((handle) => handle.jsonValue());
-  expect(pointerEvents).toBe('none');
+  // **等的是记录，不是元素** ✓：记录一旦写入恒在 ✓ ⇒⇒ 谓词不会过期 ✓（CI-33 ✓）。
+  await expect
+    .poll(() => page.evaluate(() => window.__mfLeavingPointerEvents), {timeout: 5000})
+    .toBe('none');
 });
 
 test('the visual page surfaces a shape in the real region', async ({page}) => {
