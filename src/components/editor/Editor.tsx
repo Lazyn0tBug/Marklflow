@@ -352,7 +352,9 @@ export const Editor: React.FC<EditorProps> = ({
                   if (!view || composingRef.current) return;
                   const position = factRef.current?.();
                   if (position) {
-                    placeEditorView(view, position.line, position.pixel);
+                    placeEditorView(view, position.line, position.pixel, () => {
+                      if (!composingRef.current) onScrollRef.current?.();
+                    });
                   }
                 });
               }
@@ -459,7 +461,9 @@ export const Editor: React.FC<EditorProps> = ({
       },
       scrollToLine: (line: number, align: 'top' | 'center' = 'top') => {
         // **委托几何层** ✓：首拍估算落位 + 真坐标收敛（远处行的首拍会漂 ⇒⇒ 校准拉回 ✓）
-        placeEditorLine(view, line, align);
+        placeEditorLine(view, line, align, () => {
+          if (!composingRef.current) onScrollRef.current?.();
+        });
       },
       gutterLineParity: () => {
         const totalLines = view.state.doc.lines;
@@ -520,7 +524,9 @@ export const Editor: React.FC<EditorProps> = ({
       view.requestMeasure();
       const position = factRef.current?.();
       if (position) {
-        placeEditorView(view, position.line, position.pixel);
+        placeEditorView(view, position.line, position.pixel, () => {
+          if (!composingRef.current) onScrollRef.current?.();
+        });
       }
       lastGeometryRef.current = {
         sessionId: sessionIdRef.current,
@@ -592,7 +598,9 @@ export const Editor: React.FC<EditorProps> = ({
     if (switched && lastGeometryRef.current?.sessionId !== sessionId) {
       const position = factRef.current?.();
       if (position) {
-        placeEditorView(view, position.line, position.pixel);
+        placeEditorView(view, position.line, position.pixel, () => {
+          if (!composingRef.current) onScrollRef.current?.();
+        });
       }
       lastGeometryRef.current = {
         sessionId,
@@ -625,7 +633,10 @@ export const Editor: React.FC<EditorProps> = ({
       effects: compartment.reconfigure(wrapExtensions(softWrap)),
     });
     view.requestMeasure();
-    if (kept) placeEditorView(view, kept.line, kept.pixel);
+    if (kept)
+      placeEditorView(view, kept.line, kept.pixel, () => {
+        if (!composingRef.current) onScrollRef.current?.();
+      });
   }, [softWrap]);
 
   // 排版或容器最大宽度变化时通知 CM6 重新测量行高与折行
@@ -635,7 +646,9 @@ export const Editor: React.FC<EditorProps> = ({
     view.requestMeasure();
     const position = factRef.current?.();
     if (position) {
-      placeEditorView(view, position.line, position.pixel);
+      placeEditorView(view, position.line, position.pixel, () => {
+        if (!composingRef.current) onScrollRef.current?.();
+      });
     }
     onGeometryChangeRef.current?.();
   }, [maxWidth, typographyKey]);
@@ -650,7 +663,9 @@ export const Editor: React.FC<EditorProps> = ({
       place(line: number, pixel: number) {
         const view = viewRef.current;
         if (!view) return;
-        placeEditorView(view, line, pixel);
+        placeEditorView(view, line, pixel, () => {
+          if (!composingRef.current) onScrollRef.current?.();
+        });
       },
       scrollLeft: () => viewRef.current?.scrollDOM.scrollLeft ?? null,
       placeScrollLeft(left: number) {

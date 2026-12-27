@@ -1,7 +1,11 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Text} from '@codemirror/state';
 import type {EditorView} from '@codemirror/view';
-import {measureEditorView, placeEditorView} from '../../src/components/editor/cm6Measure';
+import {
+  measureEditorView,
+  placeEditorLine,
+  placeEditorView,
+} from '../../src/components/editor/cm6Measure';
 
 interface FakeBlock {
   from: number;
@@ -33,6 +37,7 @@ function makeFakeView(options: {
     scrollTop: options.scrollTop ?? 0,
     clientWidth: options.clientWidth ?? 600,
     clientHeight: options.clientHeight ?? 200,
+    clientTop: 0,
   };
 
   const view = {
@@ -58,6 +63,7 @@ function makeFakeView(options: {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('cm6Measure: EditorView 行块几何读数与落位', () => {
@@ -126,5 +132,77 @@ describe('cm6Measure: EditorView 行块几何读数与落位', () => {
     measureEditorView(view);
     placeEditorView(view, 2, 4);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('外部滚动中止收敛时重新上报视口（CI-31）', () => {
+    // **rAF 手动队列** ✓：回路步骤由测试逐帧驱动 ⇒⇒ 收敛窗口可精确控制 ✓。
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      rafQueue.push(callback);
+      return rafQueue.length;
+    });
+    const flushFrame = () => {
+      for (const callback of rafQueue.splice(0)) callback(0);
+    };
+    const {view, scroller} = makeFakeView({
+      lines: ['一', '二', '三', '四', '五'],
+      heights: [24, 24, 24, 24, 24],
+    });
+    // **真坐标口径** ✓：scroller 顶取 0，第三行的真实位置带 +5px 系统偏移
+    // ⇒⇒ 首拍估算之后收敛至少需要一拍 ⇒⇒ 测试能在窗口内注入外部滚动 ✓。
+    const geometry = view as unknown as Record<string, unknown>;
+    scroller.getBoundingClientRect = () =>
+      ({top: 0, bottom: 200, height: 200, left: 0, right: 600, clientTop: 0}) as DOMRect;
+    geometry.coordsAtPos = (pos: number) => {
+      const block = (view as unknown as {lineBlockAt: (p: number) => FakeBlock}).lineBlockAt(pos);
+      return {top: 12 + block.top - scroller.scrollTop + 5, left: 0, right: 10};
+    };
+    geometry.visibleRanges = [{from: 0, to: 999}];
+    geometry.dispatch = () => {};
+
+    const onExternalMove = vi.fn();
+    placeEditorLine(view, 3, 'top', onExternalMove);
+    expect(scroller.scrollTop).toBe(60);
+    // 第一帧：真坐标报 delta +5 ⇒⇒ 校正写入 65.5 ✓ 此刻回路仍在窗口里 ✓。
+    flushFrame();
+    expect(scroller.scrollTop).toBeCloseTo(65.5, 5);
+    expect(onExternalMove).not.toHaveBeenCalled();
+    // **窗口内读者滚到顶** ✓：下一帧收手护栏看到 |0 − 65.5| ⇒⇒ 中止并重发上报 ✓。
+    scroller.scrollTop = 0;
+    flushFrame();
+    expect(onExternalMove).toHaveBeenCalledTimes(1);
+    // **意图随之清除** ✓：量测不再答目标（3 行）⇒⇒ 补记的是真实位置（顶部第 1 行）✓。
+    expect(measureEditorView(view)?.line).toBe(1);
+  });
+
+  it('收敛自然落定时不重发视口上报（CI-31 对照）', () => {
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      rafQueue.push(callback);
+      return rafQueue.length;
+    });
+    const flushFrame = () => {
+      for (const callback of rafQueue.splice(0)) callback(0);
+    };
+    const {view, scroller} = makeFakeView({
+      lines: ['一', '二', '三', '四', '五'],
+      heights: [24, 24, 24, 24, 24],
+    });
+    const geometry = view as unknown as Record<string, unknown>;
+    scroller.getBoundingClientRect = () =>
+      ({top: 0, bottom: 200, height: 200, left: 0, right: 600, clientTop: 0}) as DOMRect;
+    geometry.coordsAtPos = (pos: number) => {
+      const block = (view as unknown as {lineBlockAt: (p: number) => FakeBlock}).lineBlockAt(pos);
+      return {top: 12 + block.top - scroller.scrollTop + 5, left: 0, right: 10};
+    };
+    geometry.visibleRanges = [{from: 0, to: 999}];
+    geometry.dispatch = () => {};
+
+    const onExternalMove = vi.fn();
+    placeEditorLine(view, 3, 'top', onExternalMove);
+    flushFrame();
+    flushFrame();
+    // 落定路径（delta 进入 ±0.5）不发"外部滚动" ✓。
+    expect(onExternalMove).not.toHaveBeenCalled();
   });
 });

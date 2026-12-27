@@ -192,11 +192,11 @@ function convergePlacement(
   view: EditorView,
   pos: number,
   offset: () => number,
-  onDone: () => void,
+  onDone: (externalMove: boolean) => void,
   generation: number,
 ): void {
   if (typeof view.coordsAtPos !== 'function' || typeof view.dispatch !== 'function') {
-    onDone();
+    onDone(false);
     return;
   }
   let rounds = 0;
@@ -222,7 +222,7 @@ function convergePlacement(
       if (rounds < 4) requestAnimationFrame(step);
       else {
         tracePlacement({op: 'rounds-out', round: rounds});
-        onDone();
+        onDone(false);
       }
       return;
     }
@@ -233,7 +233,11 @@ function convergePlacement(
         scrollTop: scroller.scrollTop,
         lastSet,
       });
-      onDone();
+      // **外部滚动的中止必须重新上报** ✓（CI-31 ✓）：收敛窗口里读者的 Ctrl+Home
+      // 先滚走 ⇒⇒ 那一发滚动事件被意图答成目标 ⇒⇒ 回路中止后编辑器停在顶上
+      // **再无新滚动事件** ⇒⇒ 没人把真实位置补记进事实 ⇒⇒ 预览永久停在目标 ✓
+      // ⇒⇒ onDone(true) 让上层重发一次"视口动了" ✓（意图此时已清 ⇒⇒ 补记的是真位置 ✓）。
+      onDone(true);
       return;
     }
     const coords = view.coordsAtPos(pos);
@@ -242,7 +246,7 @@ function convergePlacement(
       if (rounds < 4) requestAnimationFrame(step);
       else {
         tracePlacement({op: 'rounds-out', round: rounds});
-        onDone();
+        onDone(false);
       }
       return;
     }
@@ -261,7 +265,7 @@ function convergePlacement(
       lastSet,
     });
     if (drift && rounds < 4) requestAnimationFrame(step);
-    else onDone();
+    else onDone(false);
   };
   requestAnimationFrame(step);
 }
@@ -270,7 +274,12 @@ function convergePlacement(
  * 将编辑器滚动位置放置到第 `line` 行行首加上 `pixel`（夹在当前行盒高以内）。
  * 首拍按当时的高度图放（同步落位 ✓），随后经 `convergePlacement` 校准到真实几何。
  */
-export function placeEditorView(view: EditorView, line: number, pixel: number): boolean {
+export function placeEditorView(
+  view: EditorView,
+  line: number,
+  pixel: number,
+  onExternalMove?: () => void,
+): boolean {
   if (!isMeasurable(view)) return false;
 
   const totalLines = view.state.doc.lines;
@@ -290,9 +299,11 @@ export function placeEditorView(view: EditorView, line: number, pixel: number): 
     view,
     lineInfo.from,
     () => Math.min(pixel, lastPixel),
-    () => {
+    (externalMove) => {
       // **只有当前代次才清意图** ✓：被接管的旧回路不擦新回路的意图 ✓。
       if (placementGenerations.get(view) === generation) placementIntents.delete(view);
+      // **外部滚动的中止要重新上报** ✓（CI-31 ✓）：上层重发"视口动了" ⇒⇒ 事实补记真位置 ✓。
+      if (externalMove) onExternalMove?.();
     },
     generation,
   );
@@ -310,6 +321,7 @@ export function placeEditorLine(
   view: EditorView,
   line: number,
   align: EditorLineAlign = 'top',
+  onExternalMove?: () => void,
 ): boolean {
   if (!isMeasurable(view)) return false;
   const totalLines = view.state.doc.lines;
@@ -343,9 +355,11 @@ export function placeEditorLine(
       align === 'center'
         ? view.lineBlockAt(lineInfo.from).height / 2 - scroller.clientHeight / 2
         : 0,
-    () => {
+    (externalMove) => {
       // **只有当前代次才清意图** ✓：被接管的旧回路不擦新回路的意图 ✓。
       if (placementGenerations.get(view) === generation) placementIntents.delete(view);
+      // **外部滚动的中止要重新上报** ✓（CI-31 ✓）。
+      if (externalMove) onExternalMove?.();
     },
     generation,
   );
