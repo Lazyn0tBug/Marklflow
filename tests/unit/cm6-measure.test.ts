@@ -22,7 +22,16 @@ function makeFakeView(options: {
   scrollTop?: number;
   clientWidth?: number;
   clientHeight?: number;
-}): {view: EditorView; scroller: {scrollTop: number; clientWidth: number; clientHeight: number}} {
+}): {
+  view: EditorView;
+  scroller: {
+    scrollTop: number;
+    clientWidth: number;
+    clientHeight: number;
+    clientTop: number;
+    getBoundingClientRect(): DOMRect;
+  };
+} {
   const doc = Text.of(options.lines);
   const blocks: FakeBlock[] = [];
   let top = 0;
@@ -38,6 +47,19 @@ function makeFakeView(options: {
     clientWidth: options.clientWidth ?? 600,
     clientHeight: options.clientHeight ?? 200,
     clientTop: 0,
+    getBoundingClientRect: () =>
+      ({
+        top: 0,
+        bottom: 200,
+        height: 200,
+        left: 0,
+        right: options.clientWidth ?? 600,
+        width: options.clientWidth ?? 600,
+        x: 0,
+        y: 0,
+        clientTop: 0,
+        toJSON: () => ({}),
+      }) as DOMRect,
   };
 
   const view = {
@@ -151,8 +173,6 @@ describe('cm6Measure: EditorView 行块几何读数与落位', () => {
     // **真坐标口径** ✓：scroller 顶取 0，第三行的真实位置带 +5px 系统偏移
     // ⇒⇒ 首拍估算之后收敛至少需要一拍 ⇒⇒ 测试能在窗口内注入外部滚动 ✓。
     const geometry = view as unknown as Record<string, unknown>;
-    scroller.getBoundingClientRect = () =>
-      ({top: 0, bottom: 200, height: 200, left: 0, right: 600, clientTop: 0}) as DOMRect;
     geometry.coordsAtPos = (pos: number) => {
       const block = (view as unknown as {lineBlockAt: (p: number) => FakeBlock}).lineBlockAt(pos);
       return {top: 12 + block.top - scroller.scrollTop + 5, left: 0, right: 10};
@@ -189,8 +209,6 @@ describe('cm6Measure: EditorView 行块几何读数与落位', () => {
       heights: [24, 24, 24, 24, 24],
     });
     const geometry = view as unknown as Record<string, unknown>;
-    scroller.getBoundingClientRect = () =>
-      ({top: 0, bottom: 200, height: 200, left: 0, right: 600, clientTop: 0}) as DOMRect;
     geometry.coordsAtPos = (pos: number) => {
       const block = (view as unknown as {lineBlockAt: (p: number) => FakeBlock}).lineBlockAt(pos);
       return {top: 12 + block.top - scroller.scrollTop + 5, left: 0, right: 10};
