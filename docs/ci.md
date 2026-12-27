@@ -52,3 +52,45 @@
   - 第三方 GitHub Actions 优先固定到默认分支历史内的 commit SHA。
   - 修改 `.github/workflows/ci.yml` 后须通过 `bun run check:workflow-gates` 与 `bun run check:gate-parity`（本地建议配合 `actionlint` 复查表达式语法）。
 - **端到端构建新鲜度**：`test:e2e` 始终先执行 `bun run build`，避免拿过期 `dist/` 误判回归。
+
+---
+
+## 5. CI 编写约束
+
+CI 的正确性来自成文约束，**不来自跑测试碰撞**。改动工作流、lane 或门之前先对照本节；每次 CI 红按 [事故档案](ci-incidents.md) 归因后回写本节与档案。
+
+### 5.1 门与清单的唯一性
+
+- **门只有一份清单**：lane 定义在 `package.json`，CI 步骤只能调 lane；在工作流里手抄门命令（`cargo test`、`playwright test` 等）即漂移（`check:gate-parity` 规则 2）。
+- **平台是清单的一部分**：每条 lane 声明它该跑的平台；少一列即红（规则 1）。发布目标上必须有人证的门（`lane:e2e`、`lane:static` 等）不得只在一列跑。
+- **聚合器恰好是全部 lane，快车道 ⊆ 全面门**（规则 3、4）。
+
+### 5.2 版本与依赖钉死
+
+- **工具链三点一体**：`rust-toolchain.toml` 的 `channel`（＝ MSRV）＝ CI 的 `toolchain:` 入参 ＝ 本地 `check:toolchain` 核对的实际版本。三处由 `check:gate-parity` 规则 5 对账，改一处必改另一处。MSRV 与钉版刻意重合：契约带内所有机器跑同一个 rustfmt 构建件，排版行为稳定（2026-12-27 实测：1.89/1.94 两个发行的同版本号 rustfmt、六个历史 diff 文件逐字节一致）。`rustfmt.toml` 只承担配置层（行尾），不承担版本一致。
+- **依赖钉死**：前端 `bun install --frozen-lockfile`；Rust 全程 `--locked`。`Cargo.lock` 是被测内容的一部分：改 `Cargo.toml` 的提交必须带上重算的锁（维护入口 `bun run sync:lock`）。本机裸 `cargo test` 会静默重写锁，不得作为验证手段。
+
+### 5.3 被测内容 ＝ 提交内容
+
+- **提交必须出自门跑绿的树**：跑过的 lane 才算数，"应该绿"不算。选档见 §2，涉及原生侧的改动 `lane:native` 不可省。
+- **工作区漂移会让本地绿对远端无意义**（CI-28：本机锁被静默改对、提交的是旧锁 ⇒ 三平台秒败）。最终验证前确认 `git status` 干净；跑门后冻结输入（`package.json` / `bun.lock` / `src-tauri/Cargo.lock`）不得出现 diff —— 此项待落成门。
+
+### 5.4 环境条件：先钉住，后复现
+
+- **已识别的条件在本地钉死**：工具链版本、锁、浏览器版本、视口尺寸、判据口径。CI 与本地跑同一条 lane，条件钉死后本地绿即远端绿。
+- **未识别的条件只能由 CI 首见**：每发现一轮，就把该条件钉进本地（字体、时序、平台行为），此后本地可复现。禁止以"再跑一遍碰绿"关闭。
+- **判据契约先行**：断言口径由规格写明（例：位置恢复用"±1 行内容尺、行尺取视口顶所在行"，见 `specs/runtime-and-ui.md` §5）；用例不得比契约更严或更松。
+- **OS 机械差异必须有实现层防线**：行尾（`.gitattributes` ＋ `rustfmt.toml`）、路径分隔符归一化（`isOurSourceFile` 模式：判定前 `replace(/\\/g, '/')`）、平台编译形状（工具链 `targets` ＋ `check-windows-com.ts`，skip 即红不许静默跳过）。
+
+### 5.5 工作流安全与卫生
+
+- 第三方 action 钉 commit SHA；唯一例外 `dtolnay/rust-toolchain`（该 action 无 tag，注释已说明）。
+- **发布路径不缓存**：runner 缓存跨分支共享，tag 构建可被投毒（CI-14）。
+- 每 job 显式 `timeout-minutes`；workflow 级 `concurrency` 取消过期 run。
+- 最小 `permissions`；含环境变量的步骤显式 `shell`（CI-18）。
+- **e2e 失败必须留现场**：`error-context` / trace 进 artifact，每一列都一样 —— 没有现场的红不可诊断（CI-30：Windows 列缺上传，待补）。
+
+### 5.6 CI 的角色定位
+
+- CI 是**新组合的第一次见证**：runner 镜像更新、新增平台列、新依赖的第一次相遇，只会发生在 CI。这是结构属性，不是配置缺口；本地化的目标是把这类首见收敛为一次性事件（发现 ⇒ 钉住 ⇒ 进 §5.4）。
+- **每次红必须归因到三分类之一**（见 [事故档案](ci-incidents.md) 头部）并回写：提交纪律类补防线、环境未钉类钉条件、新组合首见类进档案等下一轮钉住。关闭红的唯一方式是防线落地或条件钉死，不是重跑。

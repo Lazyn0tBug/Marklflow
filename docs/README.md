@@ -11,6 +11,7 @@
 | 查看代理与仓库协作红线                 | [AGENTS.md](../AGENTS.md)                                    |
 | 理解整体分层、引擎包与原生架构         | [架构说明](architecture.md)                                  |
 | 运行本地验证档位、静态门禁与 CI        | [CI 与验证说明](ci.md)                                       |
+| 追查 CI 防线的出处与历史事故归因       | [CI 事故档案](ci-incidents.md)                               |
 | 查阅受门禁校验的全部 `INV-*` 规格      | [核心不变量规格](specs/invariants.md)                        |
 | 查阅版面读数端口与测量实现清单         | [版面读数规格](specs/layout-readings.md)                     |
 | 查阅运行期配置、间距、文件名与同步规则 | [运行期与 UI 规格](specs/runtime-and-ui.md)                  |
@@ -25,7 +26,8 @@
 docs/
   README.md                 本索引文件
   architecture.md           分层模型、@marklflow/engine、主题解耦、导出插件与 Tauri 原生架构
-  ci.md                     6 条 CI lane、本地选档、静态门禁一览与发版规则
+  ci.md                     6 条 CI lane、本地选档、静态门禁、发版规则与 CI 编写约束
+  ci-incidents.md           CI 事故编号注册表：机制、防线与归因三分类
   specs/
     invariants.md           check:contracts 校验的全部 131 条核心不变量（INV-*）
     layout-readings.md      layout-readings.test.ts 对账的版面读数清单
