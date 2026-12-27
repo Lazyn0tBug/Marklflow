@@ -27,7 +27,12 @@ import type {EditorReadings} from '../../application/layout/readings';
 import type {EditorCommands} from '../../application/workspace/editorCommands';
 import {editorShortcut} from '../../application/workspace/editorShortcuts';
 import {markflowMarkdownExtension} from './cm6Markdown';
-import {measureEditorView, placeEditorLine, placeEditorView} from './cm6Measure';
+import {
+  measureEditorView,
+  placeEditorLine,
+  placeEditorView,
+  readPlacementTrace,
+} from './cm6Measure';
 import {markflowThemeExtension} from './cm6Theme';
 
 /**
@@ -360,6 +365,9 @@ export const Editor: React.FC<EditorProps> = ({
     const view = new EditorView({state, parent: host});
     viewRef.current = view;
     syncSemanticDomAttributes(view);
+    // **临时取证（CI-29）**：把落位轨迹暴露给端到端测试读（`readPlacementTrace` ✓）。
+    // **取证结束删除**（连同 `cm6Measure.ts` 里的整段轨迹代码 ✓）。
+    Reflect.set(window, '__mfPlacementTrace', readPlacementTrace());
 
     // 挂载给 E2E 测试对象（`tests/e2e/editor.ts`）的最小只读/写/选区/滚动桥接
     const bridge: MarkflowEditorBridge = {

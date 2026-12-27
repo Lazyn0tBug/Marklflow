@@ -10,6 +10,7 @@ interface Probe {
 declare global {
   interface Window {
     __u6e: Probe;
+    __mfPlacementTrace?: unknown[];
   }
 }
 async function instrument(page: Page) {
@@ -157,6 +158,11 @@ test('keeps bottom tabs, independent history/selection/scroll and restores cache
    * **行尺取"视口顶所在行"（floor）** ✓：亚行小数是像素残差 ✓（CI 实测恰差
    * 一行 + 0.17 ✓）⇒⇒ 计行不看小数 ✓（规格 §5 的判据口径 ✓）。
    */
+  // **临时取证（CI-29）**：断言前打落位轨迹 ⇒⇒ CI 红时有现场可读 ✓（取证结束删除 ✓）。
+  console.log(
+    'PLACEMENT_TRACE',
+    JSON.stringify(await page.evaluate(() => window.__mfPlacementTrace ?? [])),
+  );
   await expect
     .poll(async () => Math.abs(Math.floor(await editor.lineAt(0)) - Math.floor(saved.lineAtTop)))
     .toBeLessThanOrEqual(1);
@@ -224,6 +230,11 @@ test('switches back to the reader’s place in the same commit, not one frame la
   // 一行 + 0.17 ✓）⇒⇒ 计行不看小数 ✓（规格 §5 的判据口径 ✓）。
   // **不 poll** ✓：这条验的是"当拍" ✓ ⇒⇒ 两帧之后就必须已经到位 ✓
   // ⇒⇒ poll 会把"迟到才对"也放进来 ✓ ⇒⇒ 那正是 CI-22 要拦的形状 ✓。
+  // **临时取证（CI-29）**：断言前打落位轨迹（取证结束删除 ✓）。
+  console.log(
+    'PLACEMENT_TRACE',
+    JSON.stringify(await page.evaluate(() => window.__mfPlacementTrace ?? [])),
+  );
   expect(Math.abs(Math.floor(await editor.lineAt(0)) - Math.floor(beforeLine))).toBeLessThanOrEqual(
     1,
   );

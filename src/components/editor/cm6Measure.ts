@@ -29,6 +29,33 @@ function isMeasurable(view: EditorView): boolean {
  */
 const placementIntents = new WeakMap<EditorView, {line: number; pixel: number}>();
 
+/**
+ * **落位轨迹（临时取证，CI-29）**：环形缓冲记录每次落位的估算写入与收敛步
+ * ⇒⇒ CI 上红了才有现场可读（本机恒绿，窗口在 runner 上）。**取证结束整段删除。**
+ */
+export interface PlacementTraceEntry {
+  seq: number;
+  op: string;
+  round?: number;
+  line?: number;
+  pixel?: number;
+  scrollTop?: number;
+  lastSet?: number | null;
+  delta?: number;
+  rendered?: boolean;
+}
+const placementTrace: PlacementTraceEntry[] = [];
+let placementTraceSeq = 0;
+function tracePlacement(entry: Omit<PlacementTraceEntry, 'seq'>): void {
+  placementTraceSeq += 1;
+  placementTrace.push({seq: placementTraceSeq, ...entry});
+  if (placementTrace.length > 300) placementTrace.splice(0, placementTrace.length - 300);
+}
+/** **给测试读现场** ✓：挂在 window 上（`Editor.tsx` 挂载时接 ✓）。 */
+export function readPlacementTrace(): readonly PlacementTraceEntry[] {
+  return placementTrace;
+}
+
 /** **视口中心行** ✓：独立量（落位意图只盖行与像素，中心照实答 ✓）。 */
 function measureCenterLine(view: EditorView): number {
   const scroller = view.scrollDOM;
@@ -139,21 +166,29 @@ function convergePlacement(
       (range) => pos >= range.from && pos <= range.to,
     );
     if (!rendered) {
+      tracePlacement({op: 'prime', round: rounds, scrollTop: scroller.scrollTop});
       view.dispatch({effects: EditorView.scrollIntoView(pos, {y: 'start'})});
       // CM6 自己会滚这一拍 ⇒⇒ 下拍不把它的滚动当"别人动了" ✓
       lastSet = null;
       if (rounds < 4) requestAnimationFrame(step);
-      else onDone();
+      else tracePlacement({op: 'rounds-out', round: rounds});
       return;
     }
     if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
+      tracePlacement({
+        op: 'abort',
+        round: rounds,
+        scrollTop: scroller.scrollTop,
+        lastSet,
+      });
       onDone();
       return;
     }
     const coords = view.coordsAtPos(pos);
     if (!coords) {
+      tracePlacement({op: 'no-coords', round: rounds});
       if (rounds < 4) requestAnimationFrame(step);
-      else onDone();
+      else tracePlacement({op: 'rounds-out', round: rounds});
       return;
     }
     const scrollerTop = scroller.getBoundingClientRect().top + scroller.clientTop;
@@ -163,6 +198,13 @@ function convergePlacement(
       scroller.scrollTop += delta + 0.5;
       lastSet = scroller.scrollTop;
     }
+    tracePlacement({
+      op: drift ? 'correct' : 'settled',
+      round: rounds,
+      delta,
+      scrollTop: scroller.scrollTop,
+      lastSet,
+    });
     if (drift && rounds < 4) requestAnimationFrame(step);
     else onDone();
   };
@@ -186,6 +228,7 @@ export function placeEditorView(view: EditorView, line: number, pixel: number): 
 
   view.scrollDOM.scrollTop = Math.max(0, start + Math.min(pixel, lastPixel));
   const clamped = Math.min(pixel, lastPixel);
+  tracePlacement({op: 'place', line: target, pixel: clamped, scrollTop: view.scrollDOM.scrollTop});
   placementIntents.set(view, {line: target, pixel: clamped});
   convergePlacement(
     view,
@@ -222,6 +265,12 @@ export function placeEditorLine(
   // **意图的 pixel 记真实偏移** ✓：center 落位等价于 `scrollTop = lineTop + pixel` 的
   // `pixel = blockHeight/2 - clientHeight/2` ✓ ⇒⇒ 回放按它还原的是**中心**不是行首 ✓
   // （实测：记 0 会让 resize 后的回放把行提到顶，中心行整体下移，U4(e) delta 反号 ✓）
+  tracePlacement({
+    op: 'place-line',
+    line: target,
+    pixel: align === 'center' ? block.height / 2 - scroller.clientHeight / 2 : 0,
+    scrollTop: scroller.scrollTop,
+  });
   placementIntents.set(view, {
     line: target,
     pixel: align === 'center' ? block.height / 2 - scroller.clientHeight / 2 : 0,
