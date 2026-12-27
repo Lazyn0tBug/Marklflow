@@ -80,6 +80,9 @@ it('keeps the native and closing tiers on top of the everyday one', () => {
   const native = scripts['lane:native'] ?? '';
   expect(native).toContain('cargo test');
   expect(native).toContain('cargo clippy');
+  // **冻结输入门在原生档里** ✓：被测内容＝提交内容 ✓（CI-28 ✓）⇒⇒ 少了它
+  // ⇒⇒ "本机磁盘上的锁被改对、提交里是旧锁"这件事没人拦 ✓（docs/ci.md §5.3 ✓）。
+  expect(native).toContain('check:frozen-inputs');
   // **Windows 专属那半边是另一条 lane** ✓ ⇒⇒ 本地那一档把两条都加上 ✓。
   expect(steps(scripts['check:rust'] ?? '')).toEqual(['lane:native', 'lane:windows']);
   // **收口档** ✓ ⇒⇒ 每一条 lane 都在里面 ✓ ⇒⇒ 每一档都是整道的 ✓。

@@ -73,7 +73,7 @@ CI 的正确性来自成文约束，**不来自跑测试碰撞**。改动工作�
 ### 5.3 被测内容 ＝ 提交内容
 
 - **提交必须出自门跑绿的树**：跑过的 lane 才算数，"应该绿"不算。选档见 §2，涉及原生侧的改动 `lane:native` 不可省。
-- **工作区漂移会让本地绿对远端无意义**（CI-28：本机锁被静默改对、提交的是旧锁 ⇒ 三平台秒败）。最终验证前确认 `git status` 干净；跑门后冻结输入（`package.json` / `bun.lock` / `src-tauri/Cargo.lock`）不得出现 diff —— 此项待落成门。
+- **工作区漂移会让本地绿对远端无意义**（CI-28：本机锁被静默改对、提交的是旧锁 ⇒ 三平台秒败）。冻结输入门（`check:frozen-inputs` ✓）在 `lane:native` 首位核对 `package.json` / `bun.lock` / `rust-toolchain.toml` / `src-tauri/Cargo.toml` / `src-tauri/Cargo.lock` 与提交一致；漂移未提交就红，并把修法写进报错。
 
 ### 5.4 环境条件：先钉住，后复现
 
