@@ -105,15 +105,15 @@ it('bounds hung reception and ignores its late result', async () => {
   await Promise.resolve();
   expect(tauriMessagePort.health().status).toBe('rejected');
 });
-it('bounds configuration loading and uses the default timeout', async () => {
+it('prefetches configuration without blocking the first send and falls back to default timeout', async () => {
   vi.useFakeTimers();
   const port = createTauriMessagePort(
     async () => native,
     () => new Promise(() => {}),
   );
-  const pending = port.event({kind: 'page_ready'});
-  await vi.advanceTimersByTimeAsync(200);
-  await pending;
+  // readTimeout 永不返回时，首条事件仍立即按默认 200ms 兜底超时发出，不串行卡顿 200ms。
+  await port.event({kind: 'page_ready'});
+  expect(native.invoke).toHaveBeenCalledTimes(1);
   expect(port.health().status).toBe('accepted');
 });
 it('does not let an older concurrent send replace the newest status', async () => {

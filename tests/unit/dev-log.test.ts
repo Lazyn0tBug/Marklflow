@@ -171,6 +171,7 @@ it('页面侧把载荷送到开发服务器', async () => {
   });
   expect(relayed[1]).toEqual({
     event: 'page_error',
+    diagnostic_id: 'e-3',
     error_category: 'export-failed',
     source: 'src/a.ts:1',
   });
@@ -180,6 +181,7 @@ it('页面侧与原生侧发的是同一份载荷形状', () => {
   expect(eventPayload({kind: 'page_ready'})).toEqual({event: 'page_ready'});
   expect(reportPayload({category: 'export-failed', diagnosticId: 'e-3'})).toEqual({
     event: 'page_error',
+    diagnostic_id: 'e-3',
     error_category: 'export-failed',
     source: undefined,
   });
@@ -200,5 +202,124 @@ it('载荷的字段名与原生那份一致', () => {
     'event',
     'export_format',
     'result',
+  ]);
+});
+
+it('转义所有字段（含 build 与 diagnostic_id）中的控制字符以保持严格单行', () => {
+  const line = formatDevLogLine(
+    {
+      event: 'page_error',
+      diagnostic_id: 'e-9\nforged',
+      error_category: 'export-failed',
+      source: 'line1\r\nline2\t\x00end',
+      build: 'abc123\nlevel=INFO',
+    },
+    new Date('2026-12-12T13:30:00.328Z'),
+  );
+  expect(line.split('\n')).toHaveLength(1);
+  expect(line).not.toMatch(/[\r\t\0]/);
+  expect(line).toContain('diagnostic_id=e-9\\nforged');
+  expect(line).toContain('page_build=abc123\\nlevel=INFO');
+  expect(line).toContain('source=line1\\r\\nline2\\t_end');
+});
+
+it('在流式 data 阶段即时拦截超限请求体并返回 413', () => {
+  const appended: string[] = [];
+  const middleware = createDevLogMiddleware({
+    directory: '/tmp/unused',
+    fileName: 'markflow.dev.1.log.2026-12-12',
+    append: async (_dir, _file, line) => {
+      appended.push(line);
+    },
+  });
+  let status = 0;
+  let ended = false;
+  let destroyed = false;
+  const listeners: Record<string, (chunk?: string) => void> = {};
+  const request = {
+    method: 'POST',
+    url: '/__markflow_log',
+    on: (event: string, listener: (chunk?: string) => void) => {
+      listeners[event] = listener;
+    },
+    destroy: () => {
+      destroyed = true;
+    },
+  } as unknown as DevLogRequest;
+  middleware(
+    request,
+    {
+      set statusCode(value: number) {
+        status = value;
+      },
+      get statusCode() {
+        return status;
+      },
+      end: () => {
+        ended = true;
+      },
+    },
+    () => undefined,
+  );
+  listeners['data']?.('x'.repeat(10_000));
+  expect(status).toBe(0);
+  listeners['data']?.('y'.repeat(10_000));
+  expect(status).toBe(413);
+  expect(ended).toBe(true);
+  expect(destroyed).toBe(true);
+  listeners['end']?.();
+  expect(appended).toHaveLength(0);
+});
+
+it('并发写入严格串行且跨 UTC 午夜自动滚动至新日期文件', async () => {
+  let current = new Date('2026-12-12T23:59:59.000Z');
+  const order: string[] = [];
+  let releaseFirst: (() => void) | undefined;
+  const middleware = createDevLogMiddleware({
+    directory: '/tmp/unused',
+    now: () => current,
+    resolveFileName: (at) => devLogFileName(77, at),
+    append: async (_dir, fileName, line) => {
+      order.push(`start:${fileName}:${line.includes('call_started') ? '1' : '2'}`);
+      if (line.includes('call_started')) {
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      order.push(`done:${fileName}:${line.includes('call_started') ? '1' : '2'}`);
+    },
+  });
+
+  const sendPost = (payload: Record<string, unknown>) => {
+    const listeners: Record<string, (chunk?: string) => void> = {};
+    middleware(
+      {
+        method: 'POST',
+        url: '/__markflow_log',
+        on: (event: string, listener: (chunk?: string) => void) => {
+          listeners[event] = listener;
+        },
+      } as unknown as DevLogRequest,
+      {statusCode: 0, end: () => undefined},
+      () => undefined,
+    );
+    listeners['data']?.(JSON.stringify(payload));
+    listeners['end']?.();
+  };
+
+  sendPost({event: 'call_started', command: 'page_export'});
+  current = new Date('2026-12-13T00:00:01.000Z');
+  sendPost({event: 'call_finished', command: 'page_export', result: 'ok'});
+
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  // 第一条尚未完成时，第二条必须等待，不会乱序抢先落盘。
+  expect(order).toEqual(['start:markflow.dev.77.log.2026-12-12:1']);
+  releaseFirst?.();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(order).toEqual([
+    'start:markflow.dev.77.log.2026-12-12:1',
+    'done:markflow.dev.77.log.2026-12-12:1',
+    'start:markflow.dev.77.log.2026-12-13:2',
+    'done:markflow.dev.77.log.2026-12-13:2',
   ]);
 });

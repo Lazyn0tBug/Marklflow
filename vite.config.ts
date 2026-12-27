@@ -34,12 +34,16 @@ function buildCommit(): string {
  * **形状** ⇒⇒ 与原生那份同形 ⇒⇒ 两边能对着读 ⇒⇒⇒④
  */
 function devLogPlugin(): Plugin {
-  const fileName = devLogFileName(process.pid);
   return {
     name: 'markflow-dev-log',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use(createDevLogMiddleware({directory: process.cwd(), fileName}));
+      server.middlewares.use(
+        createDevLogMiddleware({
+          directory: process.cwd(),
+          resolveFileName: (now) => devLogFileName(process.pid, now),
+        }),
+      );
     },
   };
 }

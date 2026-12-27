@@ -756,9 +756,14 @@ export default function App() {
       activate: (id) => sessions.activate(id),
       session: defaultWorkspaceSessionPort.read(),
       report: (failure) => void reportFailure(failure),
-      // 启动降级警告：横幅之外日志补一条（端口注释 ✓）⇒⇒ 不进通知面 ⇒⇒ 不双报。
+      // 启动降级警告：横幅之外日志补一条（端口注释 ✓）⇒⇒ 不进通知面 ⇒⇒ 不双报；
+      // 原始告警文本仅进控制台 detail，落盘 source 固定为受控机器标识，不泄露文件名。
       warn: (warning) =>
-        void reportFailure({category: 'storage-degraded', source: warning.slice(0, 200)}),
+        void reportFailure({
+          category: 'storage-degraded',
+          detail: warning,
+          source: 'workspace:load_warning',
+        }),
     });
     return () => {
       run.cancel();

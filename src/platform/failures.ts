@@ -60,7 +60,7 @@ export async function reportFailure(input: FailureInput): Promise<string> {
   // 不用给每个调用点手写 ✓ ⇒⇒ 也就不会"漏填一个就没有定位" ✓ ⇒⇒
   // 日志因此能指出**在我们代码的哪一处** ✓（基座 §5.2 ✓）。
   const source = input.source ?? ourFrame(new Error().stack, 1);
-  void reportToPort(source === undefined ? input : {...input, source}, diagnosticId);
+  // 通知面立即同步落入，用户反馈不被日志通道延迟；随后真实 await 有界上报完成。
   if (notifiesUser(input.category)) {
     noticeStore.push({
       tone: input.tone ?? 'error',
@@ -69,6 +69,7 @@ export async function reportFailure(input: FailureInput): Promise<string> {
       diagnosticId,
     });
   }
+  await reportToPort(source === undefined ? input : {...input, source}, diagnosticId);
   return diagnosticId;
 }
 

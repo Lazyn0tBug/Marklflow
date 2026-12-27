@@ -126,12 +126,15 @@ it('puts the locator in the browser console line as well', async () => {
   spy.mockRestore();
 });
 
-it('shows feedback and returns without waiting for the native log channel', async () => {
+it('shows feedback immediately and awaits the bounded native log channel without hanging', async () => {
   native.isTauri.mockReturnValue(true);
   native.invoke.mockImplementation(() => new Promise(() => {}));
-  const id = await reportFailure({category: 'save-failed'});
+  const pending = reportFailure({category: 'save-failed'});
+  // 通知面在 await 日志通道之前同步落入，用户反馈零延迟。
+  expect(noticeStore.list()).toHaveLength(1);
+  const id = await pending;
   expect(noticeStore.list()[0]?.diagnosticId).toBe(id);
-  await vi.waitFor(() => expect(tauriMessagePort.health().status).toBe('timeout'));
+  expect(tauriMessagePort.health().status).toBe('timeout');
 });
 
 it('fills in the locator when the caller did not give one', async () => {

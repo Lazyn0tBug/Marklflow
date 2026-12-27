@@ -90,9 +90,9 @@ fn level_rank(level: &str) -> u8 {
     match level {
         "ERROR" => 1,
         "WARN" => 2,
-        "INFO" => 3,
         "DEBUG" => 4,
         "TRACE" => 5,
+        // "INFO" 与未识别级别统一按 INFO 处理。
         _ => 3,
     }
 }
@@ -393,6 +393,21 @@ fn json_record(
     line
 }
 
+/// 清洗文本形态日志字段：转义换行与制表符并替换其余控制字符，保证每条文本日志严格单行。
+fn sanitize_text_value(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push('_'),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// 人读形态的记录：只供诊断，不解析其文字作机器证据。
 fn text_record(
     run_id: &str,
@@ -402,25 +417,26 @@ fn text_record(
     fields: &BTreeMap<String, String>,
     span: Option<(String, Option<u64>, Option<u64>)>,
 ) -> String {
-    let mut line = format!(
-        "{} {:<5} run_id={} event={}",
-        iso_timestamp(timestamp),
-        level,
-        run_id,
-        fields.get("event").map_or(fallback_event, String::as_str)
-    );
+    let timestamp = iso_timestamp(timestamp);
+    let run_id = sanitize_text_value(run_id);
+    let event_name =
+        sanitize_text_value(fields.get("event").map_or(fallback_event, String::as_str));
+    let mut line = format!("{timestamp} {level:<5} run_id={run_id} event={event_name}");
     match &span {
-        Some((name, id, parent)) => line.push_str(&format!(
-            " span={name}{{id={},parent_id={}}}",
-            json_number(*id),
-            json_number(*parent)
-        )),
+        Some((name, id, parent)) => {
+            let span_name = sanitize_text_value(name);
+            let id = json_number(*id);
+            let parent = json_number(*parent);
+            line.push_str(&format!(" span={span_name}{{id={id},parent_id={parent}}}"));
+        }
         None => line.push_str(" span=-"),
     }
     for (key, value) in fields {
         if key == "event" {
             continue;
         }
+        let key = sanitize_text_value(key);
+        let value = sanitize_text_value(value);
         line.push_str(&format!(" {key}={value}"));
     }
     line.push('\n');
@@ -621,6 +637,27 @@ mod tests {
         assert!(line.contains("span=command"));
         assert!(line.ends_with('\n'));
         assert!(!line.trim_start().starts_with('{'));
+    }
+
+    #[test]
+    fn text_record_escapes_control_characters_to_stay_single_line() {
+        let mut fields = sample_fields();
+        fields.insert("detail".to_owned(), "line1\nline2\r\t\x00end".to_owned());
+        let line = text_record(
+            "run-1\nforged",
+            UNIX_EPOCH,
+            "WARN",
+            "source_decision",
+            &fields,
+            None,
+        );
+        let trimmed = line.strip_suffix('\n').unwrap();
+        assert!(!trimmed.contains('\n'));
+        assert!(!trimmed.contains('\r'));
+        assert!(!trimmed.contains('\t'));
+        assert!(!trimmed.contains('\0'));
+        assert!(trimmed.contains("run_id=run-1\\nforged"));
+        assert!(trimmed.contains("detail=line1\\nline2\\r\\t_end"));
     }
 
     #[test]

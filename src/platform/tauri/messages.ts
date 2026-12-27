@@ -39,22 +39,37 @@ export function createTauriMessagePort(
 ): MessagePort & {health(): Readonly<{status: LogChannelStatus}>} {
   let status: LogChannelStatus = 'idle';
   let latest = 0;
-  let timeout: Promise<number> | undefined;
-  function configuredTimeout(): Promise<number> {
-    timeout ??= within(Promise.resolve().then(readTimeout), DEFAULT_TIMEOUT_MS)
-      .then((value) =>
-        typeof value === 'number' && Number.isInteger(value) && value >= 10 && value <= 2000
-          ? value
-          : DEFAULT_TIMEOUT_MS,
-      )
-      .catch(() => DEFAULT_TIMEOUT_MS);
-    return timeout;
+  let configuredBudget: number | undefined;
+  let prefetchStarted = false;
+  function ensureTimeoutPrefetch(): void {
+    if (prefetchStarted) return;
+    prefetchStarted = true;
+    try {
+      void Promise.resolve(readTimeout())
+        .then((value) => {
+          if (
+            typeof value === 'number' &&
+            Number.isInteger(value) &&
+            value >= 10 &&
+            value <= 2000
+          ) {
+            configuredBudget = value;
+          }
+        })
+        .catch(() => undefined);
+    } catch {
+      // 忽略同步抛错，保持默认兜底超时。
+    }
   }
   async function send(payload: Record<string, unknown>): Promise<void> {
     const attempt = ++latest;
     let next: LogChannelStatus;
     try {
-      const budget = await configuredTimeout();
+      // 后台预热运行期超时配置：若已就绪则当次生效，若慢或挂起则立即按 DEFAULT_TIMEOUT_MS 发送，
+      // 避免首条 page_ready 被串行阻塞一个完整超时周期。
+      ensureTimeoutPrefetch();
+      await Promise.resolve();
+      const budget = configuredBudget ?? DEFAULT_TIMEOUT_MS;
       const result = await within(
         (async () => {
           const native = await loadNative();
