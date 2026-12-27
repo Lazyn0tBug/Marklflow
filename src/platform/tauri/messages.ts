@@ -82,7 +82,18 @@ export function createTauriMessagePort(
   return {
     health: () => ({status}),
     event: (event: WebEvent) => send(eventPayload(event)),
-    report: (report: ProblemReport) => send(reportPayload(report)),
+    report: (report: ProblemReport) => {
+      // 桌面端同步将完整上下文（含原始 detail / cause 堆栈）写进 WebView DevTools 控制台，
+      // 便于现场排障；落盘 IPC 载荷仍仅由 `reportPayload` 发送受控字段与 `diagnostic_id`。
+      const prefix = report.diagnosticId
+        ? `[MarkFlow ${report.diagnosticId}] ${report.category}`
+        : `[MarkFlow] ${report.category}`;
+      const extra: unknown[] = [];
+      if (report.detail !== undefined) extra.push(report.detail);
+      if (report.cause !== undefined) extra.push(report.cause);
+      console.error(prefix, ...extra);
+      return send(reportPayload(report));
+    },
   };
 }
 

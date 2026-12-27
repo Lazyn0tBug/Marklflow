@@ -15,7 +15,7 @@
 //!
 //! **暂缓项终态（2026-12-23 决议）** ✓：**日志技术栈替换**与**日志新功能**决定不做 ✓
 //! ⇒ ⇒ 自研队列/线程/appender 正是健康计数语义的载体 ✓（换栈即丢 `queue_dropped` 那一族 ✓）⇒⇒
-//! ⇒ ⇒ LS 系列产物已覆盖排障所需 ✓（`open_log_directory` 在 ✓）⇒⇒④
+//! ⇒ ⇒ LS 系列产物已覆盖排障所需 ✓（Web 端只单向发射日志，不接触文件系统 ✓）⇒⇒④
 //! **重启条件**：日志要外送或结构化查询（技术栈 ✓）；出现具体用户需求如导出诊断包（新功能 ✓）。
 
 use std::fs;
@@ -58,8 +58,6 @@ pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// 应用用的健康状态。测试各建各的实例，互不干扰。
 static RUN_ID: OnceLock<String> = OnceLock::new();
-/// 本次运行解析出的日志目录（`open_log_directory` 与写线程共用同一答案）。
-static LOG_DIRECTORY: OnceLock<PathBuf> = OnceLock::new();
 
 /// 已登记的探针输出实例（仅 pdf-probe 构建）。
 ///
@@ -151,9 +149,6 @@ pub fn init(
     let app_root = crate::app_root::app_root();
     let (resolved_dir, directory_source) =
         resolve_log_directory(cfg!(debug_assertions), app_root.as_deref(), local_data_dir);
-    if let Some(ref directory) = resolved_dir {
-        let _ = LOG_DIRECTORY.set(directory.clone());
-    }
     let path = if let Some(directory) = resolved_dir {
         if fs::create_dir_all(&directory).is_err() {
             health.file_unavailable.store(true, Ordering::Relaxed);
@@ -201,6 +196,7 @@ pub fn init(
         sender: sender.clone(),
         health: health.clone(),
         web_limiters: Arc::new(Mutex::new(WebLimiters::default())),
+        max_level: level,
     };
     let _ = EMITTER.set(emitter.clone());
     let layer = RecordLayer { emitter, level };
@@ -249,20 +245,6 @@ pub fn init(
             app_root_source = crate::app_root::app_root_source(),
         );
     });
-}
-
-/// **日志目录的路径** ✓ ⇒ ⇒ 只给本机入口用 ✓ ⇒ ⇒ 实际路径不进记录 ✓ ⇒ ⇒ ⇒④
-///
-/// 优先返回本次启动 `init` 解析并固化的日志目录，保证「打开日志目录」与写线程使用同一目录。
-///
-/// **给的是 PathBuf** ✓ ⇒ ⇒ 不是 String ✓ ⇒ ⇒ 绕一次 String ⇒ ⇒ 不是合法 UTF-8 的
-/// 路径会被改写成**另一个**路径 ✓ ⇒ ⇒ 打开的就不是日志落地的那个 ✓ ⇒ ⇒⇒④
-pub fn log_directory_path() -> Option<PathBuf> {
-    if let Some(directory) = LOG_DIRECTORY.get() {
-        return Some(directory.clone());
-    }
-    let root = crate::app_root::app_root();
-    resolve_log_directory(cfg!(debug_assertions), root.as_deref(), None).0
 }
 
 /// 解析日志目录及其来源标识：
@@ -363,6 +345,13 @@ mod tests {
     pub(super) fn test_emitter(
         capacity: usize,
     ) -> (RecordEmitter, Receiver<QueuedRecord>, Arc<Health>) {
+        test_emitter_with_level(capacity, tracing::level_filters::LevelFilter::INFO)
+    }
+
+    pub(super) fn test_emitter_with_level(
+        capacity: usize,
+        max_level: tracing::level_filters::LevelFilter,
+    ) -> (RecordEmitter, Receiver<QueuedRecord>, Arc<Health>) {
         let (sender, receiver) = sync_channel::<QueuedRecord>(capacity);
         let health = Arc::new(Health::new());
         let emitter = RecordEmitter {
@@ -373,6 +362,7 @@ mod tests {
             sender,
             health: health.clone(),
             web_limiters: Arc::new(Mutex::new(WebLimiters::default())),
+            max_level,
         };
         (emitter, receiver, health)
     }
@@ -402,11 +392,6 @@ mod tests {
         // Missing both roots yields None without panicking.
         let (missing_dir, _) = resolve_log_directory(false, None, None);
         assert_eq!(missing_dir, None);
-
-        // Default uninitialized path in debug test builds resolves under app_root/log.
-        let default_dir = log_directory_path().expect("应用根可取");
-        let root = crate::app_root::app_root().expect("应用根可取");
-        assert_eq!(default_dir, root.join(LOG_DIR_NAME));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
+  forbiddenLogDirectoryCommands,
   nakedCommands,
   readCommandSurface,
   registeredCommands,
@@ -103,5 +104,23 @@ describe('命令面准入清单', () => {
 
   it('仓库的例外清单没有过期条目', () => {
     expect(staleExceptions(readCommandSurface())).toHaveLength(0);
+  });
+
+  it('INV-LOG-1 禁止向 Web 端注册或暴露 open_log_directory 命令', () => {
+    expect(forbiddenLogDirectoryCommands(readCommandSurface())).toEqual([]);
+    expect(
+      forbiddenLogDirectoryCommands({
+        registered: ['log_event', 'open_log_directory'],
+        guarded: [],
+        reportable: [],
+      }),
+    ).toEqual(['open_log_directory']);
+    expect(
+      forbiddenLogDirectoryCommands({
+        registered: ['log_event'],
+        guarded: [],
+        reportable: ['open_log_directory'],
+      }),
+    ).toEqual(['open_log_directory']);
   });
 });

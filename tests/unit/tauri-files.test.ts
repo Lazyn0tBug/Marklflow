@@ -21,22 +21,6 @@ const native = vi.hoisted(() => ({
   logs: vi.fn(),
   calls: [] as {command: string; args: Record<string, unknown> | undefined}[],
 }));
-vi.mock('@/src/platform/tauri/messages', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/platform/tauri/messages')>();
-  return {
-    ...actual,
-    tauriMessagePort: actual.createTauriMessagePort(
-      async () => ({
-        isTauri: native.isTauri,
-        invoke: async <T>(
-          _command: string,
-          args?: import('@tauri-apps/api/core').InvokeArgs,
-        ): Promise<T> => native.logs(args),
-      }),
-      async () => 20,
-    ),
-  };
-});
 /** Exercise the real SDK bridge; concurrent dynamic imports must not depend on module-mock interception. */
 function routeNativeCommand(command: string, args?: Record<string, unknown>) {
   if (command === 'get_runtime_prefs')
@@ -46,15 +30,6 @@ function routeNativeCommand(command: string, args?: Record<string, unknown>) {
   const {callId: _callId, ...businessArgs} = args ?? {};
   return native.invoke(command, Object.keys(businessArgs).length ? businessArgs : undefined);
 }
-afterEach(async () => {
-  await vi.waitFor(() =>
-    expect(
-      native.logs.mock.calls.filter(
-        ([args]) => JSON.parse(String(args?.payload)).event === 'call_finished',
-      ),
-    ).toHaveLength(native.calls.length),
-  );
-});
 const events = vi.hoisted(() => ({listen: vi.fn()}));
 vi.mock('@tauri-apps/api/event', () => events);
 const selected = {
@@ -261,52 +236,25 @@ it('hands the dropped files over and ignores a payload it does not trust', async
   unlisten();
 });
 
-it('carries one unique ID through each command and its ordered page events', async () => {
+it('carries one unique callId per native command without emitting duplicate log_event IPCs', async () => {
   native.invoke.mockResolvedValue('hello');
   await Promise.all([readNativeText(selected), readNativeText(selected)]);
-  await vi.waitFor(() => expect(native.logs.mock.calls).toHaveLength(4));
-  const events = native.logs.mock.calls.map(
-    ([args]) =>
-      JSON.parse(String(args?.payload)) as {
-        event: string;
-        call_id?: string;
-        command?: string;
-        result?: string;
-      },
-  );
   const ids = native.calls.map((call) => call.args?.callId);
   expect(new Set(ids).size).toBe(2);
   for (const id of ids) {
     expect(id).toEqual(expect.any(String));
-    expect(events.filter((event) => event.call_id === id).map((event) => event.event)).toEqual([
-      'call_started',
-      'call_finished',
-    ]);
-    expect(
-      events.find((event) => event.call_id === id && event.event === 'call_finished')?.result,
-    ).toBe('ok');
   }
+  expect(native.logs).not.toHaveBeenCalled();
 });
-it('keeps a native success separate from a page decoding failure', async () => {
+it('keeps a native success separate from a page decoding failure without extra log_event calls', async () => {
   native.invoke.mockResolvedValue(42);
   await expect(readNativeText(selected)).rejects.toThrow();
-  await vi.waitFor(() => expect(native.logs.mock.calls).toHaveLength(2));
-  expect(JSON.parse(String(native.logs.mock.calls[1]?.[0]?.payload)).result).toBe('error');
+  expect(native.logs).not.toHaveBeenCalled();
 });
-it('reports denied completion without changing the business failure', async () => {
+it('maps denied native failures to FileFailure without extra log_event calls', async () => {
   native.invoke.mockRejectedValue({code: 'native-source-denied'});
   await expect(readNativeText(selected)).rejects.toMatchObject({code: 'native-source-denied'});
-  await vi.waitFor(() => expect(native.logs.mock.calls).toHaveLength(2));
-  expect(JSON.parse(String(native.logs.mock.calls[1]?.[0]?.payload)).result).toBe('denied');
-});
-it('does not wait for a hung logging bridge before returning the file result', async () => {
-  vi.useFakeTimers();
-  native.logs.mockImplementation(() => new Promise(() => {}));
-  native.invoke.mockResolvedValue('ready');
-  expect(await readNativeText(selected)).toBe('ready');
-  await vi.advanceTimersByTimeAsync(50);
-  expect(native.logs).toHaveBeenCalledTimes(2);
-  vi.useRealTimers();
+  expect(native.logs).not.toHaveBeenCalled();
 });
 
 it('persists, removes, and restores native bindings with strict opaque schema validation', async () => {

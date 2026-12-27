@@ -29,8 +29,7 @@ import {
   createDocumentStore,
   type DocumentStorePort,
 } from '@/src/application/workspace/documentStorePort';
-import {createRenderNonce} from '../crypto';
-import {FileFailure} from '../fileFailure';
+import type {WebCommandName} from '@/src/application/messages';
 import {webDocumentRepository} from '../web/documentRepository';
 import {
   LEGACY_EDITOR_PREFERENCES_KEY,
@@ -41,7 +40,7 @@ import {
   webWorkbenchPreferencesPort,
 } from '../web/workbenchPreferences';
 import {WORKSPACE_SESSION_KEY, webWorkspaceSessionPort} from '../web/workspaceSession';
-import {tauriMessagePort} from './messages';
+import {invokeNative} from './invokeNative';
 
 /**
  * **Tauri 桌面端原生工作区存储适配** ✓ ⇒⇒
@@ -65,10 +64,6 @@ const workspaceBootstrapSchema = z
   .strict();
 
 export type WorkspaceBootstrapSnapshot = z.infer<typeof workspaceBootstrapSchema>;
-
-const nativeFailureSchema = z
-  .object({code: z.string().min(1), limitBytes: z.number().int().nonnegative().optional()})
-  .strict();
 
 const nativeWorkspaceLoadSchema = z
   .object({
@@ -110,49 +105,15 @@ export function hasNativeWorkspaceBootstrap(): boolean {
   return readWorkspaceBootstrap() !== undefined;
 }
 
-async function callNativeWorkspace<T>(
-  command: string,
+function callNativeWorkspace<T>(
+  command: WebCommandName,
   args: Record<string, unknown> | undefined,
   decode: (value: unknown) => T,
 ): Promise<T> {
-  const native = await import('@tauri-apps/api/core');
-  if (!native.isTauri()) throw new Error('原生工作区存储仅在桌面应用中可用');
-  let callId: string | undefined;
-  try {
-    callId = createRenderNonce();
-  } catch {
-    /* Correlation ID is diagnostic only. */
-  }
-  const port = tauriMessagePort;
-  const started = port
-    .event({kind: 'call_started', command, ...(callId === undefined ? {} : {callId})})
-    .catch(() => {});
-  let result = 'error';
-  try {
-    const value = decode(
-      await native.invoke(command, {...args, ...(callId === undefined ? {} : {callId})}),
-    );
-    result = 'ok';
-    return value;
-  } catch (error) {
-    const failure = nativeFailureSchema.safeParse(error);
-    if (failure.success) {
-      if (failure.data.code === 'native-source-denied') result = 'denied';
-      throw new FileFailure(failure.data.code, {limitBytes: failure.data.limitBytes});
-    }
-    throw error;
-  } finally {
-    void started
-      .then(() =>
-        port.event({
-          kind: 'call_finished',
-          command,
-          result,
-          ...(callId === undefined ? {} : {callId}),
-        }),
-      )
-      .catch(() => {});
-  }
+  return invokeNative(command, args, {
+    decode,
+    unavailableMessage: '原生工作区存储仅在桌面应用中可用',
+  });
 }
 
 const tauriWorkspaceBridge: NativeWorkspaceBridge = {

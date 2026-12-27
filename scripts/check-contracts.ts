@@ -42,7 +42,7 @@ const gatedFamilies = new Set([
   'EDIT',
   'HTML',
   'IMPORT',
-  'LOGDIR',
+  'LOG',
   'NOTIFY',
   'OUTLINE',
   'PAGE',

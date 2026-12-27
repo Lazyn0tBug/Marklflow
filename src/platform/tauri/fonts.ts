@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {sanitizeCustomFontFamily} from '@/src/application/theme/typography';
+import {invokeNative} from './invokeNative';
 
 /**
  * 桌面原生受控系统字体枚举前端适配器（`list_system_fonts`）。
@@ -46,9 +47,7 @@ export async function listNativeSystemFonts(
       raw = await invoker();
     } else {
       if (typeof window === 'undefined') return [];
-      const {isTauri, invoke} = await import('@tauri-apps/api/core');
-      if (!isTauri()) return [];
-      raw = await invoke('list_system_fonts');
+      raw = await invokeNative('list_system_fonts', undefined, {mapNativeFailure: false});
     }
     const sanitized = sanitizeSystemFontList(raw);
     if (!invoker) {

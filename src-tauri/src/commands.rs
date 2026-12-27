@@ -49,10 +49,6 @@ pub enum WebCommand {
     /// **它在枚举里** ✓ ⇒⇒ 页面回传的允许清单就是这份 ✓ ⇒⇒
     /// ⇒⇒ 不在清单里的名字**整条载荷被拒收** ✓ ⇒⇒ ⇒⇒
     PageExport,
-    /// **打开日志目录** ✓ ⇒⇒ 给本机入口用 ✓ ⇒⇒ 它只报应用自己的目录 ✓ ⇒⇒ ⇒④
-    ///
-    /// **它在枚举里** ✓ ⇒⇒ 命令名有一处事实 ✓ ⇒⇒ 日志与页面回传的名字必然一致 ✓。
-    OpenLogDirectory,
     /// 产品形态的静默打印（D7 的入口）。
     ///
     /// **它必须在枚举里**：枚举是页面回传的允许清单，不在清单里的命令值
@@ -119,7 +115,6 @@ pub(crate) fn command_name(command: WebCommand) -> &'static str {
         WebCommand::IsNativeSameDirectory => "is_native_same_directory",
         WebCommand::IsNativeTargetPresent => "is_native_target_present",
         WebCommand::ReleaseNativeFile => "release_native_file",
-        WebCommand::OpenLogDirectory => "open_log_directory",
         WebCommand::PrintNativePdf => "print_native_pdf",
         WebCommand::ReadNativeResource => "read_native_resource",
         WebCommand::SyncWindowTheme => "sync_window_theme",
@@ -150,7 +145,7 @@ mod tests {
         // 页面回传的命令名（serde 的 snake_case ✓）与日志里的命令名（`command_name` ✓）
         // 必须是**同一个字符串** ✓：不然跨侧配对就配不上 ✓，
         // 而配对不上时两侧各说各话 ✓，没人看得出来 ✓。
-        let cases: [(WebCommand, &str); 29] = [
+        let cases: [(WebCommand, &str); 28] = [
             (WebCommand::GetPlatformInfo, "get_platform_info"),
             (WebCommand::SelectNativeOpen, "select_native_open"),
             (WebCommand::SelectNativeSave, "select_native_save"),
@@ -168,7 +163,6 @@ mod tests {
             ),
             (WebCommand::ReleaseNativeFile, "release_native_file"),
             (WebCommand::PageExport, "page_export"),
-            (WebCommand::OpenLogDirectory, "open_log_directory"),
             (WebCommand::PrintNativePdf, "print_native_pdf"),
             (WebCommand::ReadNativeResource, "read_native_resource"),
             (WebCommand::SyncWindowTheme, "sync_window_theme"),

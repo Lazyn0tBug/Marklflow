@@ -7,10 +7,8 @@ import {
   type HostCapabilities,
 } from '../application/workspace/hostCapabilities';
 import {createImportServices, type ImportServices} from '../application/workspace/importServices';
-import type {LogDirectoryPort} from '../application/workspace/logDirectoryEntry';
 import type {OpenResult} from '../application/workspace/sourceImport';
 import type {WindowAppearancePort} from '../application/workbench/windowChrome';
-import {logDirectory as defaultLogDirectory} from './logDirectory';
 import {defaultWindowAppearancePort} from './windowChrome';
 import {nativeDiskPorts} from './tauri/filePorts';
 import {
@@ -39,8 +37,8 @@ import {WorkspaceResourceSets} from './workspaceResourceSets';
 /**
  * 统一宿主平台装配根（Web 与 Tauri 原生壳的唯一组合入口）。
  *
- * 职责：把磁盘写回端口、导入器工厂、原生打开/拖放/句柄释放、Web 目录授权、
- * 本地资源集与日志目录入口收口在一处；`App.tsx` 只消费 `HostPlatform` 及其声明的
+ * 职责：把磁盘写回端口、导入器工厂、原生打开/拖放/句柄释放、Web 目录授权
+ * 与本地资源集收口在一处；`App.tsx` 只消费 `HostPlatform` 及其声明的
  * `HostCapabilities`，不再直接引入 `platform/tauri/*` 或并发装配两套磁盘端口。
  */
 
@@ -86,8 +84,6 @@ export interface HostPlatform {
   pickDirectoryGrant(documentId: string): Promise<boolean>;
   /** 接收拖放到预览区的文件夹作为目录授权。 */
   adoptDroppedDirectory(drop: DropLike, documentId: string): Promise<boolean>;
-  /** 桌面日志目录打开端口。 */
-  readonly logDirectory: LogDirectoryPort;
   /** 窗口外观与主题同步端口（Web 端更新 theme-color，桌面端转发原生 `sync_window_theme`）。 */
   readonly windowAppearance: WindowAppearancePort;
   /** 按运行期配置装配受控本机图形引擎（PlantUML / Graphviz）；未启用或 Web 端返回 `false`。 */
@@ -102,7 +98,6 @@ export interface HostPlatformDependencies {
   readonly webDisk?: DiskPorts;
   readonly directoryGrants?: DirectoryGrants;
   readonly adoptDirectory?: typeof defaultAdoptDroppedDirectory;
-  readonly logDirectory?: LogDirectoryPort;
   readonly windowAppearance?: WindowAppearancePort;
   readonly selectNativeOpen?: () => Promise<HostNativeSelection[] | undefined>;
   readonly listenNativeDrop?: (
@@ -123,7 +118,6 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
   const webDisk = deps.webDisk ?? webDiskPorts;
   const directoryGrants = deps.directoryGrants ?? createDirectoryGrants();
   const adoptDirectory = deps.adoptDirectory ?? defaultAdoptDroppedDirectory;
-  const logDir = deps.logDirectory ?? defaultLogDirectory;
   const windowAppearance = deps.windowAppearance ?? defaultWindowAppearancePort;
   const selectOpen = deps.selectNativeOpen ?? defaultSelectNativeOpen;
   const listenDrop = deps.listenNativeDrop ?? defaultListenNativeDrop;
@@ -175,7 +169,6 @@ export function createHostPlatform(deps: HostPlatformDependencies = {}): HostPla
     pruneDirectoryGrants: (liveDocumentIds) => directoryGrants.prune(liveDocumentIds),
     pickDirectoryGrant: (documentId) => directoryGrants.pick(documentId),
     adoptDroppedDirectory: (drop, documentId) => adoptDirectory(drop, directoryGrants, documentId),
-    logDirectory: logDir,
     windowAppearance,
     installNativeDiagrams: () => installNativeDiagrams(),
     listSystemFonts: () => listSystemFonts(),

@@ -39,7 +39,6 @@ export const UNGUARDED: Record<string, string> = {
   get_runtime_prefs:
     '只报应用自己的运行期配置（导出的根、平台有没有静默 PDF 能力），不碰文件、不铸授权',
   log_event: '只写日志；准入看 logging::log_writer_allowed（主窗口与已登记的探针实例）',
-  open_log_directory: '只报应用自己的日志目录并把它交给文件管理器，不碰文件、不铸授权',
 };
 
 /** 枚举变体名 → serde 的 snake_case（枚举上写的是 `rename_all = "snake_case"` ✓）。 */
@@ -158,11 +157,24 @@ export function staleExceptions(surface: CommandSurface): string[] {
   );
 }
 
+/**
+ * 禁止暴露给 Web 端的日志文件系统命令（`INV-LOG-1`）：
+ * Web 端只单向发射日志，不得存在打开或查询本地日志目录路径的原生命令。
+ */
+const FORBIDDEN_LOG_FS_COMMANDS = ['open_log_directory'] as const;
+
+export function forbiddenLogDirectoryCommands(surface: CommandSurface): string[] {
+  return FORBIDDEN_LOG_FS_COMMANDS.filter(
+    (name) => surface.registered.includes(name) || surface.reportable.includes(name),
+  );
+}
+
 export default function checkCommandAdmission(): void {
   const surface = readCommandSurface();
   const naked = nakedCommands(surface);
   const unreportable = unreportableGuarded(surface);
   const stale = staleExceptions(surface);
+  const forbiddenLogFs = forbiddenLogDirectoryCommands(surface);
   const problems: string[] = [];
   if (naked.length) {
     problems.push(
@@ -182,6 +194,12 @@ export default function checkCommandAdmission(): void {
       '不受守卫清单里有过期条目（命令其实走守卫了，或已经不在注册表里）：',
       ...stale.map((name) => `  ${name}`),
       '把它从 UNGUARDED 里去掉，或更新它对应的准入方式。',
+    );
+  }
+  if (forbiddenLogFs.length) {
+    problems.push(
+      '违反 INV-LOG-1（Web 端只发射日志、不接触文件系统），禁止注册或暴露日志目录命令：',
+      ...forbiddenLogFs.map((name) => `  ${name}`),
     );
   }
   if (problems.length) {

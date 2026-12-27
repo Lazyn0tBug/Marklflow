@@ -38,16 +38,28 @@ describe('桌面消息端口', () => {
     expect(typeof payloadOf().build).toBe('string');
   });
 
-  it('原始文本不进载荷', async () => {
-    await tauriMessagePort.report({category: 'rejection', detail: '磁盘满了'});
+  it('原始文本不进载荷但会写进桌面 DevTools 控制台，受控 diagnostic_id 进载荷', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new Error('boom');
+    await tauriMessagePort.report({
+      category: 'rejection',
+      diagnosticId: 'e-7',
+      detail: '磁盘满了',
+      cause,
+    });
     expect(payloadOf().detail).toBeUndefined();
+    expect(payloadOf().diagnostic_id).toBe('e-7');
+    expect(spy).toHaveBeenCalledWith('[MarkFlow e-7] rejection', '磁盘满了', cause);
+    spy.mockRestore();
   });
 
   it('类别与定位串照旧发出去', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     await tauriMessagePort.report({category: 'rejection', source: 'TypeError@app.js:1'});
     expect(payloadOf().event).toBe('page_error');
     expect(payloadOf().error_category).toBe('rejection');
     expect(payloadOf().source).toBe('TypeError@app.js:1');
+    spy.mockRestore();
   });
 });
 

@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import type {DiagramEngineAdapter, DiagramRenderContext} from '@marklflow/engine';
 import {setHostDiagramAdapters} from '../diagrams';
+import {invokeNative} from './invokeNative';
 import {readRuntimePrefs, type NativeDiagramPrefs} from './runtime';
 
 /**
@@ -83,14 +84,18 @@ async function renderNativeDiagram(
   if (typeof window === 'undefined') {
     return {ok: false, reason: 'disabled', detail: 'non-browser environment'};
   }
-  const {isTauri, invoke} = await import('@tauri-apps/api/core');
+  const {isTauri} = await import('@tauri-apps/api/core');
   if (!isTauri()) {
     return {ok: false, reason: 'disabled', detail: 'desktop runtime unavailable'};
   }
-  const raw: unknown = await invoke('render_native_diagram', {
-    request: {engine, source},
-  });
-  return nativeDiagramOutputSchema.parse(raw);
+  return invokeNative(
+    'render_native_diagram',
+    {request: {engine, source}},
+    {
+      decode: (raw) => nativeDiagramOutputSchema.parse(raw),
+      mapNativeFailure: false,
+    },
+  );
 }
 
 function throwIfContextAborted(context: DiagramRenderContext): void {

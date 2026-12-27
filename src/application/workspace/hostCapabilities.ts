@@ -12,8 +12,6 @@ export interface HostCapabilities {
   readonly supportsNativeOpen: boolean;
   /** 是否监听桌面端操作系统级文件拖放事件。 */
   readonly supportsNativeDrop: boolean;
-  /** 是否提供打开本机日志目录的入口。 */
-  readonly supportsLogDirectory: boolean;
   /** 是否由浏览器目录授权机制承接相对本地资源解析（启动恢复与绑定）。 */
   readonly supportsDirectoryGrants: boolean;
   /** 是否允许把文件夹拖进预览区完成目录授权。 */
@@ -38,7 +36,6 @@ export function resolveHostCapabilities(input: HostCapabilityInputs): HostCapabi
     supportsDiskWriteBack: desktop,
     supportsNativeOpen: desktop,
     supportsNativeDrop: desktop,
-    supportsLogDirectory: desktop,
     supportsDirectoryGrants,
     supportsDirectoryDrop: supportsDirectoryGrants,
     canPickDirectoryGrant: supportsDirectoryGrants && directoryGrantPickerAvailable,

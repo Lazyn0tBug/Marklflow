@@ -8,7 +8,7 @@ import {createHostPlatform} from '../../src/platform/host';
 import {DirectoryGrants} from '../../src/platform/web/directoryGrants';
 
 describe('S4 宿主能力抽象与模块边界', () => {
-  it('resolveHostCapabilities 在桌面端开启本地写回、原生打开/拖放与日志目录，关闭 Web 目录授权', () => {
+  it('resolveHostCapabilities 在桌面端开启本地写回与原生打开/拖放，关闭 Web 目录授权', () => {
     expect(
       resolveHostCapabilities({
         desktop: true,
@@ -18,7 +18,6 @@ describe('S4 宿主能力抽象与模块边界', () => {
       supportsDiskWriteBack: true,
       supportsNativeOpen: true,
       supportsNativeDrop: true,
-      supportsLogDirectory: true,
       supportsDirectoryGrants: false,
       supportsDirectoryDrop: false,
       canPickDirectoryGrant: false,
@@ -35,7 +34,6 @@ describe('S4 宿主能力抽象与模块边界', () => {
       supportsDiskWriteBack: false,
       supportsNativeOpen: false,
       supportsNativeDrop: false,
-      supportsLogDirectory: false,
       supportsDirectoryGrants: true,
       supportsDirectoryDrop: true,
       canPickDirectoryGrant: true,
@@ -50,11 +48,17 @@ describe('S4 宿主能力抽象与模块边界', () => {
       supportsDiskWriteBack: false,
       supportsNativeOpen: false,
       supportsNativeDrop: false,
-      supportsLogDirectory: false,
       supportsDirectoryGrants: true,
       supportsDirectoryDrop: true,
       canPickDirectoryGrant: false,
     });
+  });
+
+  it('INV-LOG-1 HostPlatform 与 HostCapabilities 不暴露任何日志目录路径或打开端口', () => {
+    const caps = resolveHostCapabilities({desktop: true, directoryGrantPickerAvailable: true});
+    expect('supportsLogDirectory' in caps).toBe(false);
+    const host = createHostPlatform({detectDesktop: async () => true});
+    expect('logDirectory' in host).toBe(false);
   });
 
   it('createHostPlatform 按调用时运行形态路由磁盘端口与能力，并代理平台原语', async () => {
@@ -75,7 +79,6 @@ describe('S4 宿主能力抽象与模块边界', () => {
       remove: vi.fn(async () => undefined),
       restore: vi.fn(async () => []),
     };
-    const openLog = vi.fn(async () => '/tmp/logs');
 
     const host = createHostPlatform({
       detectDesktop: async () => true,
@@ -83,7 +86,6 @@ describe('S4 宿主能力抽象与模块边界', () => {
       nativeDisk,
       directoryGrants: grants,
       adoptDirectory,
-      logDirectory: {open: openLog},
       selectNativeOpen,
       listenNativeDrop,
       releaseNativeFile,
@@ -140,8 +142,6 @@ describe('S4 宿主能力抽象与模块边界', () => {
     expect(bindings.remove).toHaveBeenCalledWith('doc-1');
     expect(await host.bindings.restore(['doc-1'], true)).toEqual([]);
     expect(bindings.restore).toHaveBeenCalledWith(['doc-1'], true);
-
-    expect(await host.logDirectory.open()).toBe('/tmp/logs');
 
     const contexts = new DocumentFileContexts();
     const sets = host.createResourceSets(contexts);

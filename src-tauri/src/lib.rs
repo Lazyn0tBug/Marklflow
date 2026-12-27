@@ -130,19 +130,6 @@ fn get_runtime_prefs() -> RuntimePrefs {
     }
 }
 
-/// **打开日志目录** ✓ ⇒⇒ 给本机入口用 ✓ ⇒⇒ 它只报应用自己的目录 ✓ ⇒⇒ ⇒④
-///
-/// **不碰文件 ✓ 不铸授权 ✓** ✓ ⇒⇒ 只把目录交给文件管理器 ✓ ⇒⇒ ⇒④
-#[tauri::command]
-fn open_log_directory() -> Result<String, String> {
-    let directory = logging::log_directory_path().ok_or_else(|| "取不到日志目录".to_owned())?;
-    // **打开的是那个 PathBuf 本身** ✓ ⇒⇒ 不绕一次 String ✓ ⇒⇒ 不是合法 UTF-8 的路径
-    // ⇒⇒ 绕过去就变成**另一个**路径了 ⇒⇒ ⇒④
-    platform::open_directory::open(&directory)?;
-    // **答给用户的是那条路径** ✓ ⇒⇒ 实际路径只在本机入口露 ✓ ⇒⇒ ⇒④
-    Ok(directory.to_string_lossy().into_owned())
-}
-
 /// web 侧日志回传：**只写日志，不铸任何授权**。
 ///
 /// 这是方案 §4 的 L2：命令只把事件写进日志，不碰 `FileAccess`，发不出任何能力。
@@ -163,7 +150,6 @@ pub fn run() {
             get_platform_info,
             log_event,
             get_runtime_prefs,
-            open_log_directory,
             files::ipc::select_native_open,
             files::ipc::select_native_save,
             files::ipc::read_native_text,

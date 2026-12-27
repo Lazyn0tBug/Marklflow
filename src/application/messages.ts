@@ -229,22 +229,6 @@ export const SAVE_CONTROL_TEXTS = {
 };
 
 /**
- * 那个日志入口 ⇒ 文案 ✓（日志基座 §6.1 ✓）。
- *
- * **三句话各对一个结果** ✓ ⇒⇒ 打开、这个壳没有、打不开 ✓ ⇒⇒ 分得开 ✓ ⇒⇒⇒④
- *
- * **路径只在这里露** ✓ ⇒⇒ 只给用户看 ✓ ⇒⇒ 不进日志 ✓ ⇒⇒⇒④
- */
-export const LOG_DIRECTORY_TEXTS = {
-  /** **打开了** ✓ ⇒⇒ 把路径答给用户 ✓ ⇒⇒ 他知道去哪儿找 ✓ ⇒⇒⇒④ */
-  opened: (directory: string) => `日志目录：${directory}`,
-  /** **这个壳没有那个目录** ✓ ⇒⇒ 不是坏了 ✓ ⇒⇒ 说的是没有 ✓ ⇒⇒⇒④ */
-  unavailable: '这个壳没有日志目录',
-  /** **打不开** ✓ ⇒⇒ 如实说 ✓ ⇒⇒ 不假装打开 ✓ ⇒⇒⇒④ */
-  failed: '打不开日志目录',
-};
-
-/**
  * 冲突那三个选择 ⇒ 文案 ✓（§8.5 ✓、§8.6 ✓）。
  *
  * **覆盖 / 重载 / 取消** ✓ ⇒⇒ 三个答案各落到一项写回结果上 ✓（§6.5 ✓）。
@@ -431,8 +415,8 @@ export function hasOwnText(category: string): boolean {
  * `cause` 是**原始异常本身** ⇒⇒ 控制台按它打（带可点的栈 ✓）⇒⇒ 借的是
  * `Error.cause` 的那个形状 ✓（设计 §7.1 ✓）⇒⇒ 日志与用户面都不碰它 ✓。
  *
- * `diagnosticId` 是**诊断 id** ✓：短、稳定、可复述 ✓ ⇒⇒ 用户面与控制台都有它 ✓
- * ⇒⇒ 拿它对上那一条 ✓ ⇒⇒ **不进日志** ✓（基座的载荷白名单里没有它 ✓）。
+ * `diagnosticId` 是**受控诊断锚点** ✓（`e-\d+`）：短、稳定、可复述 ✓ ⇒⇒
+ * 用户面、控制台与桌面落盘日志共用它 ✓ ⇒⇒ 拿它直接定位那一条（INV-LOG-2）✓。
  */
 export interface ProblemReport {
   category: MessageCategory;
@@ -494,17 +478,57 @@ export interface StartupTimings {
 /** 启动各段的名字 ✓：与 `StartupTimings` 的键是同一份 ✓。 */
 export type StartupPhase = keyof StartupTimings;
 
+/**
+ * **页面侧可回传的命令名（封闭联合类型）** ✓：与 `src-tauri/src/commands.rs` 的 `WebCommand` 一一对应 ✓。
+ */
+export type WebCommandName =
+  | 'get_platform_info'
+  | 'select_native_open'
+  | 'select_native_save'
+  | 'read_native_text'
+  | 'write_native_bytes'
+  | 'write_native_sync'
+  | 'detect_native_target'
+  | 'is_native_same_directory'
+  | 'is_native_target_present'
+  | 'release_native_file'
+  | 'page_export'
+  | 'print_native_pdf'
+  | 'read_native_resource'
+  | 'sync_window_theme'
+  | 'write_native_zip_manifest'
+  | 'render_native_diagram'
+  | 'persist_native_binding'
+  | 'remove_native_binding'
+  | 'restore_native_bindings'
+  | 'load_native_workspace'
+  | 'save_native_document'
+  | 'delete_native_document'
+  | 'list_native_recoveries'
+  | 'clear_native_recoveries'
+  | 'import_native_workspace'
+  | 'write_native_workspace_kv'
+  | 'list_system_fonts'
+  | 'encode_avif';
+
+/**
+ * **页面调用结果（封闭联合类型）** ✓：与 `src-tauri/src/logging/web.rs` 的 `WebResult` 一一对应 ✓。
+ */
+export type WebCallResult = 'ok' | 'denied' | 'error' | 'cancelled' | 'blocked';
+
 /** 一条业务事件的字段 ✓：**有界的几样** ✓ ⇒⇒ 没有自由正文 ✓。 */
 export interface WebEvent {
   kind: WebEventKind;
   /** **这一次调用的标识** ✓ ⇒⇒ 与原生侧那条记录对得上 ✓。 */
   callId?: string;
-  /** **原生侧那个命令** ✓（原生侧那份枚举的拼写 ✓）⇒⇒ 未知的一律被拒 ✓。 */
-  command?: string;
-  /** **结果** ✓（原生侧那份枚举的拼写 ✓）⇒⇒ 未知的一律被拒 ✓。 */
-  result?: string;
+  /** **受控诊断锚点** ✓（`e-\d+`）⇒⇒ 贯通界面通知编号与落盘日志（INV-LOG-2）✓。 */
+  diagnosticId?: string;
+  /** **原生侧或页面侧命令名** ✓（封闭联合类型，与 `WebCommand` 对齐 ✓）。 */
+  command?: WebCommandName;
+  /** **结果** ✓（封闭联合类型，与 `WebResult` 对齐 ✓）。 */
+  result?: WebCallResult;
   /** **失败类别** ✓（两侧共享的封闭词表 ✓，[messageCategories](./messageCategories.ts) ✓）。 */
-  errorCategory?: string;
+  errorCategory?: MessageCategory;
   /** **这次导出的产物** ✓ ⇒⇒ 固定枚举（那份封闭清单 ✓）⇒⇒ */
   exportFormat?: ExportFormat;
   /**

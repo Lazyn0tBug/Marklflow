@@ -44,12 +44,7 @@ import {useDemoMessages} from './components/message/useDemoMessages';
 import {MessageCard, MessageViewport} from './presentation/messages';
 import {ImportResultNotice} from './components/message/ImportResultNotice';
 import {NOTICE_AUTO_HIDE_MS, noticeStore, type NoticeTone} from './application/notices';
-import {
-  AUTO_SYNC_TEXTS,
-  CONFIRM_TEXTS,
-  LOG_DIRECTORY_TEXTS,
-  messageText,
-} from './application/messages';
+import {AUTO_SYNC_TEXTS, CONFIRM_TEXTS, messageText} from './application/messages';
 import {reportAsync, reportFailure, reportFailureThrough} from '@/src/platform/failures';
 import {createAutoSync} from './application/workspace/autoSync';
 import {
@@ -149,7 +144,6 @@ import {createWorkbenchStore} from './application/workbench/store';
 import {createCommands, importBusy as isImportBusy} from './application/commands/commands';
 import {createFlowRunner} from './application/flows/flowRunner';
 import {createFlowEntry, type FlowDialogRequest} from './application/flows/flowEntry';
-import {openLogDirectory} from './application/workspace/logDirectoryEntry';
 import {layoutView} from './application/workbench/layout';
 import {startWorkbench} from './application/workbench/startup';
 import {usePositionSync} from './presentation/workbench/usePositionSync';
@@ -1779,40 +1773,8 @@ export default function App() {
     </div>
   );
 
-  /**
-   * **点那个日志入口** ✓ ⇒⇒ 规则在应用层 ✓ ⇒⇒ 这里只把结果说给用户 ✓ ⇒⇒⇒④
-   *
-   * **打开了就把路径答给他** ✓ ⇒⇒ 路径只在这儿露 ✓ ⇒⇒ 不进日志 ✓ ⇒⇒⇒④
-   * **打不开就报失败** ✓ ⇒⇒ 不假装打开 ✓ ⇒⇒ 失败也有去处 ✓ ⇒⇒⇒④
-   */
-  const openLogs = async () => {
-    const outcome = await openLogDirectory(host.logDirectory);
-    if (outcome.kind === 'opened') {
-      noticeStore.push({tone: 'info', message: LOG_DIRECTORY_TEXTS.opened(outcome.directory)});
-      return;
-    }
-    if (outcome.kind === 'unavailable') {
-      noticeStore.push({tone: 'warning', message: LOG_DIRECTORY_TEXTS.unavailable});
-      return;
-    }
-    const diagnosticId = await reportFailure({
-      category: 'native-internal-failed',
-      detail: String(outcome.cause),
-      cause: outcome.cause,
-    });
-    noticeStore.push({
-      tone: 'error',
-      message: LOG_DIRECTORY_TEXTS.failed,
-      category: 'native-internal-failed',
-      diagnosticId,
-    });
-  };
-
   const statusItems: StatusItem[] = [
-    ...environmentStatusItems({
-      // 仅在具备日志目录能力的宿主显示入口，不提供无效按钮。
-      onOpenLogs: hostCapabilities.supportsLogDirectory ? () => void openLogs() : undefined,
-    }),
+    ...environmentStatusItems(),
     draftStatusItem({isDirty}),
     ...[
       resourcesStatusItem({

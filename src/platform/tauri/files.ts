@@ -1,8 +1,7 @@
 import {z} from 'zod';
-import {createRenderNonce} from '../crypto';
-import {tauriMessagePort} from './messages';
+import type {WebCommandName} from '../../application/messages';
 import type {ByteSaveTarget} from '../../application/exports/exportService';
-import {FileFailure} from '../fileFailure';
+import {invokeNative} from './invokeNative';
 import {
   targetStatusSchema as applicationTargetStatusSchema,
   type TargetStatus,
@@ -48,10 +47,6 @@ export const restoredBindingSchema = z
     targetPresent: z.boolean(),
   })
   .strict();
-/** 原生失败的形态：稳定的机器码 ✓（与 Rust 侧 files/ 一一对应 ✓）+ **可展示的上限** ✓。 */
-const nativeFailureSchema = z
-  .object({code: z.string().min(1), limitBytes: z.number().int().nonnegative().optional()})
-  .strict();
 
 /**
  * 机器码 → 用户可见的文案。
@@ -77,57 +72,21 @@ const nativeFailureSchema = z
 const targetStatusSchema = applicationTargetStatusSchema;
 
 export type NativeSelection = z.infer<typeof selectedSchema>;
-function invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
+function invoke(command: WebCommandName, args?: Record<string, unknown>): Promise<unknown>;
 function invoke<T>(
-  command: string,
+  command: WebCommandName,
   args: Record<string, unknown> | undefined,
   decode: (value: unknown) => T,
 ): Promise<T>;
 async function invoke(
-  command: string,
+  command: WebCommandName,
   args?: Record<string, unknown>,
   decode: (value: unknown) => unknown = (value) => value,
 ): Promise<unknown> {
-  const native = await import('@tauri-apps/api/core');
-  if (!native.isTauri()) throw new Error('原生文件能力仅在桌面应用中可用');
-  // Correlation is diagnostic only: unavailable randomness must not stop a file operation.
-  let callId: string | undefined;
-  try {
-    callId = createRenderNonce();
-  } catch {
-    /* Missing correlation remains visible to the checker. */
-  }
-  const port = tauriMessagePort;
-  const started = port
-    .event({kind: 'call_started', command, ...(callId === undefined ? {} : {callId})})
-    .catch(() => {});
-  let result = 'error';
-  try {
-    const value = decode(
-      await native.invoke(command, {...args, ...(callId === undefined ? {} : {callId})}),
-    );
-    result = 'ok';
-    return value;
-  } catch (error) {
-    const failure = nativeFailureSchema.safeParse(error);
-    if (failure.success) {
-      if (failure.data.code === 'native-source-denied') result = 'denied';
-      throw new FileFailure(failure.data.code, {limitBytes: failure.data.limitBytes});
-    }
-    throw error;
-  } finally {
-    // One port per business call; ordered attempts, never a business dependency or global queue.
-    void started
-      .then(() =>
-        port.event({
-          kind: 'call_finished',
-          command,
-          result,
-          ...(callId === undefined ? {} : {callId}),
-        }),
-      )
-      .catch(() => {});
-  }
+  return invokeNative(command, args, {
+    decode,
+    unavailableMessage: '原生文件能力仅在桌面应用中可用',
+  });
 }
 /** Desktop file adapter; paths and grants remain owned by the native side. */
 export async function selectNativeOpen(): Promise<NativeSelection[] | undefined> {

@@ -61,11 +61,9 @@ export function formatResourceDetail(resources: StatusBarResources): string {
   return lines.length > 8 ? lines.slice(0, 8).join('\n') + '\n…' : lines.join('\n');
 }
 
-/** 左侧常驻说明：本地缓存 +（桌面壳）日志目录入口。 */
-export function environmentStatusItems(input: {
-  readonly onOpenLogs?: (() => void) | undefined;
-}): readonly StatusItem[] {
-  const items: StatusItem[] = [
+/** 左侧常驻说明：本地缓存（Web 端只单向发射日志，不暴露本地日志目录入口，INV-LOG-1）。 */
+export function environmentStatusItems(): readonly StatusItem[] {
+  return [
     {
       id: 'env.cache',
       zone: 'left',
@@ -82,25 +80,6 @@ export function environmentStatusItems(input: {
       ],
     },
   ];
-  if (input.onOpenLogs) {
-    items.push({
-      id: 'env.logs',
-      zone: 'left',
-      order: 20,
-      priority: 'compact',
-      title: '打开日志目录：日志就在应用当前目录下的 log 子目录',
-      trigger: input.onOpenLogs,
-      segments: [
-        {
-          text: '日志',
-          icon: 'file-text',
-          iconTone: 'accent',
-          hideLabelBelow: 'sm',
-        },
-      ],
-    });
-  }
-  return items;
 }
 
 /** 草稿保存状态（设计 §8.4）：常驻状态，窄窗下不省略。 */

@@ -252,11 +252,15 @@ it('forwards appearance spec to native sync_window_theme on Tauri desktop and re
     fakeDoc,
   );
   expect(head.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#f5f5f5');
-  expect(native.invoke).toHaveBeenCalledExactlyOnceWith('sync_window_theme', {
-    scheme: 'light',
-    backgroundHex: '#f5f5f5',
-    roundedCorners: true,
-  });
+  expect(native.invoke).toHaveBeenCalledExactlyOnceWith(
+    'sync_window_theme',
+    expect.objectContaining({
+      scheme: 'light',
+      backgroundHex: '#f5f5f5',
+      roundedCorners: true,
+      callId: expect.any(String),
+    }),
+  );
 
   native.invoke.mockRejectedValueOnce(new Error('dwm unavailable'));
   await expect(

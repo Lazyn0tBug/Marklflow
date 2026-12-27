@@ -1,5 +1,6 @@
 import {createRenderNonce} from './crypto';
 import {resolveMessagePort} from './messages';
+import type {WebCallResult, WebCommandName} from '../application/messages';
 import type {ExportFormat} from '@marklflow/engine/model';
 
 /**
@@ -33,14 +34,14 @@ export interface PageCall {
    * ⇒⇒ 因此失败不带命令名也落进同一个 span ✓ ⇒⇒
    * ⇒⇒ （`INV-LOG-1` ✓ `INV-LOG-2` ✓ ⇒⇒ 基座 §5.2.3 ✓）
    */
-  readonly command: string;
+  readonly command: WebCommandName;
   /** **这次调用开始了** ✓ ⇒⇒ 发一条 `call_started` ✓ ⇒⇒ */
   started(): void;
   /**
    * **这次调用结束了** ✓ ⇒⇒ 发一条 `call_finished` ✓ ⇒⇒
    * **结果是那几个固定词之一** ✓ ⇒⇒ 原生侧那份枚举认得 ✓ ⇒⇒ 未知的一律拒收 ✓ ⇒⇒
    */
-  finished(result: 'ok' | 'error' | 'cancelled' | 'denied' | 'blocked'): void;
+  finished(result: WebCallResult): void;
 }
 
 /**
@@ -49,7 +50,7 @@ export interface PageCall {
  * **命令名要在原生侧的允许清单里** ✓ ⇒⇒ 不在清单里的名字**整条载荷被拒收** ✓ ⇒⇒
  * ⇒⇒ 与原生命令共用那份枚举 ✓ ⇒⇒ 名字只有一处事实 ✓ ⇒⇒
  */
-export function openPageCall(command: string, facts: CallFacts = {}): PageCall {
+export function openPageCall(command: WebCommandName, facts: CallFacts = {}): PageCall {
   let callId: string | undefined;
   try {
     callId = createRenderNonce();

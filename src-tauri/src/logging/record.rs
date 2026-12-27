@@ -68,6 +68,7 @@ pub(super) struct RecordEmitter {
     pub(super) sender: SyncSender<QueuedRecord>,
     pub(super) health: Arc<Health>,
     pub(super) web_limiters: Arc<Mutex<WebLimiters>>,
+    pub(super) max_level: tracing::level_filters::LevelFilter,
 }
 
 impl Clone for RecordEmitter {
@@ -80,11 +81,40 @@ impl Clone for RecordEmitter {
             sender: self.sender.clone(),
             health: self.health.clone(),
             web_limiters: self.web_limiters.clone(),
+            max_level: self.max_level,
         }
     }
 }
 
+fn level_rank(level: &str) -> u8 {
+    match level {
+        "ERROR" => 1,
+        "WARN" => 2,
+        "INFO" => 3,
+        "DEBUG" => 4,
+        "TRACE" => 5,
+        _ => 3,
+    }
+}
+
+fn filter_rank(filter: tracing::level_filters::LevelFilter) -> u8 {
+    use tracing::level_filters::LevelFilter;
+    match filter {
+        LevelFilter::OFF => 0,
+        LevelFilter::ERROR => 1,
+        LevelFilter::WARN => 2,
+        LevelFilter::INFO => 3,
+        LevelFilter::DEBUG => 4,
+        LevelFilter::TRACE => 5,
+    }
+}
+
 impl RecordEmitter {
+    /// 统一日志级别门禁：`[log] level` 同时约束原生 `tracing` 与前端 `web_event`（INV-LOG-3）。
+    pub(super) fn allows_level(&self, level: &str) -> bool {
+        level_rank(level) <= filter_rank(self.max_level)
+    }
+
     /// 记一条 native 事件。origin 固定为 rust。
     fn emit_native(
         &self,
@@ -105,6 +135,9 @@ impl RecordEmitter {
         span: SpanContext,
         identity: &crate::source_guard::Identity,
     ) -> bool {
+        if !self.allows_level(level) {
+            return false;
+        }
         let window = identity.window_label.to_string();
         let webview = identity.webview_label.to_string();
         self.emit(

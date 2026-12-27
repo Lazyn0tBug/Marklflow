@@ -220,15 +220,14 @@
 | `INV-NOTIFY-1` | **会通知的类别都有可行动的那一句** 没有；用户只看到通用那句；加一个会通知的类别；**必须同时给一句** | `scripts/check-notify-surface.ts` |
 | `INV-NOTIFY-2` | **会通知的类别都在词表里** 不在；通知发不出去                                                       | `scripts/check-notify-surface.ts` |
 
-## 桌面日志目录入口（LOGDIR）
+## 日志与可观测性边界（LOG）
 
-| 编号           | 规则                                                                         | 强制点                                   |
-| -------------- | ---------------------------------------------------------------------------- | ---------------------------------------- |
-| `INV-LOGDIR-1` | **那个入口只在桌面壳出现**；浏览器那个壳没有那个目录；不给一个点了没用的按钮 | `tests/e2e/log-directory-entry.spec.ts`  |
-| `INV-LOGDIR-2` | **打开了就把路径答给用户**；他知道去哪儿找                                   | `tests/unit/log-directory-entry.test.ts` |
-| `INV-LOGDIR-3` | **这个壳没有就说没有**；与打不开分得开                                       | `tests/unit/log-directory-entry.test.ts` |
-| `INV-LOGDIR-4` | **打不开就报失败**；不假装打开                                               | `tests/unit/log-directory-entry.test.ts` |
-| `INV-LOGDIR-5` | **失败那一条不带目录**；路径只露在界面上                                     | `tests/unit/log-directory-entry.test.ts` |
+| 编号        | 规则                                                                                                         | 强制点                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `INV-LOG-1` | **Web 端只发射日志、不接触文件系统**；不存在 `open_log_directory` 原生命令与前端日志目录路径端口             | `scripts/check-command-admission.ts`, `tests/unit/host-platform.test.ts` |
+| `INV-LOG-2` | **诊断锚点贯通**；受控 `diagnostic_id`（`e-\d+`）进入 `reportPayload` 并被原生 `web_event` 保留，非法值忽略  | `tests/unit/log-payload.test.ts`, `src-tauri/src/logging/web.rs`         |
+| `INV-LOG-3` | **级别单一真相**；`[log] level` 同时约束原生 `tracing` 与 `web_event`（`off` 全停，`warn` 过滤 `INFO` 事件） | `src-tauri/src/logging/web.rs`                                           |
+| `INV-LOG-4` | **无重复原生命令埋点**；`files.ts` / `workspaceStore.ts` 经 `invokeNative` 透传 `callId`，不发重复埋点       | `tests/unit/tauri-invoke-native.test.ts`                                 |
 
 ## 外来 HTML 净化边界（HTML）
 

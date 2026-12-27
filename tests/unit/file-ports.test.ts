@@ -41,14 +41,13 @@ function routeNativeCommand(command: string, args?: Record<string, unknown>) {
   const {callId: _callId, ...businessArgs} = args ?? {};
   return native.invoke(command, Object.keys(businessArgs).length ? businessArgs : undefined);
 }
-afterEach(async () => {
-  await vi.waitFor(() =>
-    expect(
-      native.logs.mock.calls.filter(
-        ([args]) => JSON.parse(String(args?.payload)).event === 'call_finished',
-      ),
-    ).toHaveLength(native.calls.length),
-  );
+afterEach(() => {
+  // INV-LOG-4：每个原生命令调用透传有效 callId，不再由 Web 端补发重复 call_started / call_finished log_event。
+  for (const call of native.calls) {
+    expect(typeof call.args?.callId).toBe('string');
+    expect(String(call.args?.callId).length).toBeGreaterThanOrEqual(8);
+  }
+  expect(native.logs).not.toHaveBeenCalled();
 });
 
 const selected = {

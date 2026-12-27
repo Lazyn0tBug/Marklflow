@@ -15,6 +15,7 @@ import {
   type WindowStyle,
 } from '../../application/workbench/windowChrome';
 import {reportFailure} from '../failures';
+import {invokeNative} from './invokeNative';
 import {readTauriPlatformInfo} from './runtime';
 
 /**
@@ -105,14 +106,18 @@ export async function windowChromeActions(): Promise<WindowChromeActions> {
 export async function syncTauriWindowAppearance(spec: WindowAppearanceSpec): Promise<void> {
   const validated = windowAppearanceSpecSchema.parse(spec);
   if (typeof window === 'undefined') return;
-  const {isTauri, invoke} = await import('@tauri-apps/api/core');
+  const {isTauri} = await import('@tauri-apps/api/core');
   if (!isTauri()) return;
   try {
-    await invoke('sync_window_theme', {
-      scheme: validated.scheme,
-      backgroundHex: validated.backgroundHex,
-      roundedCorners: validated.roundedCorners,
-    });
+    await invokeNative(
+      'sync_window_theme',
+      {
+        scheme: validated.scheme,
+        backgroundHex: validated.backgroundHex,
+        roundedCorners: validated.roundedCorners,
+      },
+      {mapNativeFailure: false},
+    );
   } catch (error) {
     await reportFailure({
       category: 'app-internal-failed',

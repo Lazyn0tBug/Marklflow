@@ -280,6 +280,9 @@ pub struct WebEventPayload {
     pub event: WebEventKind,
     #[serde(default)]
     pub call_id: Option<String>,
+    /// 受控诊断锚点（`e-\d+`），用于贯通界面通知编号与桌面落盘日志（INV-LOG-2）。
+    #[serde(default)]
+    pub diagnostic_id: Option<String>,
     #[serde(default)]
     pub command: Option<WebCommand>,
     #[serde(default)]
@@ -327,6 +330,21 @@ pub fn valid_call_id(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+/// 诊断锚点最大数字位数（对应 `^e-[1-9][0-9]{0,11}$`）。
+const MAX_DIAGNOSTIC_DIGITS: usize = 12;
+
+/// 校验受控诊断锚点格式（`^e-[1-9][0-9]{0,11}$`，如 `e-3`）。
+fn valid_diagnostic_id(value: &str) -> bool {
+    let Some(digits) = value.strip_prefix("e-") else {
+        return false;
+    };
+    let bytes = digits.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= MAX_DIAGNOSTIC_DIGITS
+        && matches!(bytes[0], b'1'..=b'9')
+        && bytes.iter().all(u8::is_ascii_digit)
 }
 
 /// 单个 web 请求的字节上限。
@@ -411,6 +429,9 @@ fn record_web_event_for(
         health.web_rejected.fetch_add(1, Ordering::Relaxed);
         return WEB_REJECTED;
     }
+    if emitter.max_level == tracing::level_filters::LevelFilter::OFF {
+        return WEB_DROPPED;
+    }
     if !web_rate_allowed(identity, &emitter.web_limiters) {
         health.web_rate_limited.fetch_add(1, Ordering::Relaxed);
         return WEB_DROPPED;
@@ -450,6 +471,13 @@ fn record_web_event_for(
     fields.insert("at".to_owned(), location_of(file!(), line!()));
     if let Some(call_id) = &event.call_id {
         fields.insert("call_id".to_owned(), call_id.clone());
+    }
+    if let Some(diagnostic_id) = event
+        .diagnostic_id
+        .as_deref()
+        .filter(|id| valid_diagnostic_id(id))
+    {
+        fields.insert("diagnostic_id".to_owned(), diagnostic_id.to_owned());
     }
     if let Some(command) = event.command {
         fields.insert("command".to_owned(), command_name(command).to_owned());
@@ -491,6 +519,9 @@ fn record_web_event_for(
     } else {
         "INFO"
     };
+    if !emitter.allows_level(level) {
+        return WEB_DROPPED;
+    }
     let span = if event.event == WebEventKind::PageReady {
         run_span_context()
     } else if let Some(call_id) = event.call_id.as_ref() {
@@ -553,7 +584,7 @@ mod tests {
     // **共用的测试助手住在门面那一层** ✓ ⇒ ⇒ 它要拼发送口 ✓ ⇒ ⇒ 那是门面里的东西 ✓
     // ⇒ ⇒ **不复制一份** ✓ ⇒ ⇒ 两边都用同一份 ✓ ⇒ ⇒ **改一处两边都跟着** ✓。
     use super::super::spans::page_calls;
-    use super::super::tests::test_emitter;
+    use super::super::tests::{test_emitter, test_emitter_with_level};
 
     #[test]
     fn call_ids_are_bounded_diagnostic_tokens() {
@@ -1149,5 +1180,108 @@ mod tests {
         }
         let sibling = web_identity("probe-1", "probe-1");
         assert!(web_rate_allowed(&sibling, &limiters));
+    }
+
+    #[test]
+    fn inv_log_2_diagnostic_id_preserved_and_invalid_ignored() {
+        let (emitter, receiver, _health) = test_emitter(8);
+        let identity = web_identity("main", "main");
+
+        assert_eq!(
+            record_web_event_for(
+                &identity,
+                r#"{"event":"page_error","error_category":"export-failed","diagnostic_id":"e-42"}"#
+                    .to_owned(),
+                &emitter
+            ),
+            WEB_ACCEPTED,
+            "INV-LOG-2: 合法诊断锚点应随 page_error 落盘"
+        );
+        let valid: serde_json::Value =
+            serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+        assert_eq!(valid["diagnostic_id"], "e-42");
+
+        for invalid_id in [
+            "",
+            "e-0",
+            "e-01",
+            "e-abc",
+            "e-1234567890123",
+            "diag-1",
+            "e-1\ninjected",
+        ] {
+            let payload = serde_json::json!({
+                "event": "page_error",
+                "error_category": "export-failed",
+                "diagnostic_id": invalid_id,
+            });
+            assert_eq!(
+                record_web_event_for(&identity, payload.to_string(), &emitter),
+                WEB_ACCEPTED,
+                "INV-LOG-2: 非法诊断锚点不应导致整条事件丢失"
+            );
+            let record: serde_json::Value =
+                serde_json::from_slice(&receiver.recv().unwrap().bytes).unwrap();
+            assert!(
+                record.get("diagnostic_id").is_none(),
+                "INV-LOG-2: 非法诊断锚点必须被静默忽略：{invalid_id}"
+            );
+        }
+    }
+
+    #[test]
+    fn inv_log_3_web_event_honors_configured_log_level() {
+        use tracing::level_filters::LevelFilter;
+        let identity = web_identity("main", "main");
+
+        // level = "off" 停用全部 web_event，且不误记 queue_dropped 或 web_rate_limited。
+        let (off_emitter, off_rx, off_health) = test_emitter_with_level(8, LevelFilter::OFF);
+        assert_eq!(
+            record_web_event_for(&identity, r#"{"event":"page_ready"}"#.to_owned(), &off_emitter),
+            WEB_DROPPED,
+            "INV-LOG-3: level=off 应丢弃 INFO 类 web_event"
+        );
+        assert_eq!(
+            record_web_event_for(
+                &identity,
+                r#"{"event":"page_error","error_category":"rejection"}"#.to_owned(),
+                &off_emitter
+            ),
+            WEB_DROPPED,
+            "INV-LOG-3: level=off 应丢弃 WARN 类 web_event"
+        );
+        assert!(off_rx.try_recv().is_err());
+        assert_eq!(off_health.snapshot().web_rate_limited, 0);
+        assert_eq!(off_health.snapshot().queue_dropped, 0);
+
+        // level = "warn" 过滤 INFO 类（page_ready / resource_status），保留 WARN 类（page_error）。
+        let (warn_emitter, warn_rx, _warn_health) = test_emitter_with_level(8, LevelFilter::WARN);
+        assert_eq!(
+            record_web_event_for(&identity, r#"{"event":"page_ready"}"#.to_owned(), &warn_emitter),
+            WEB_DROPPED,
+            "INV-LOG-3: level=warn 应过滤 page_ready"
+        );
+        assert_eq!(
+            record_web_event_for(
+                &identity,
+                r#"{"event":"resource_status","result":"ok"}"#.to_owned(),
+                &warn_emitter
+            ),
+            WEB_DROPPED,
+            "INV-LOG-3: level=warn 应过滤 resource_status"
+        );
+        assert_eq!(
+            record_web_event_for(
+                &identity,
+                r#"{"event":"page_error","error_category":"rejection"}"#.to_owned(),
+                &warn_emitter
+            ),
+            WEB_ACCEPTED,
+            "INV-LOG-3: level=warn 应保留 page_error"
+        );
+        let record: serde_json::Value =
+            serde_json::from_slice(&warn_rx.recv().unwrap().bytes).unwrap();
+        assert_eq!(record["page_event"], "page_error");
+        assert!(warn_rx.try_recv().is_err());
     }
 }
