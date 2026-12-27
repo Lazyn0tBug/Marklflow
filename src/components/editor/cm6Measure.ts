@@ -194,7 +194,10 @@ function convergePlacement(
       // CM6 自己会滚这一拍 ⇒⇒ 下拍不把它的滚动当"别人动了" ✓
       lastSet = null;
       if (rounds < 4) requestAnimationFrame(step);
-      else tracePlacement({op: 'rounds-out', round: rounds});
+      else {
+        tracePlacement({op: 'rounds-out', round: rounds});
+        onDone();
+      }
       return;
     }
     if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
@@ -211,7 +214,10 @@ function convergePlacement(
     if (!coords) {
       tracePlacement({op: 'no-coords', round: rounds});
       if (rounds < 4) requestAnimationFrame(step);
-      else tracePlacement({op: 'rounds-out', round: rounds});
+      else {
+        tracePlacement({op: 'rounds-out', round: rounds});
+        onDone();
+      }
       return;
     }
     const scrollerTop = scroller.getBoundingClientRect().top + scroller.clientTop;
