@@ -32,6 +32,7 @@ import {
   placeEditorLine,
   placeEditorView,
   readPlacementTrace,
+  tracePlacement,
 } from './cm6Measure';
 import {markflowThemeExtension} from './cm6Theme';
 
@@ -435,6 +436,8 @@ export const Editor: React.FC<EditorProps> = ({
                 const height = view.lineBlockAt(lineInfo.from).height;
                 fraction = height > 0 ? Math.max(0, Math.min(1, cut / height)) : 0;
               }
+              // **临时取证（CI-29）**：判据走的哪条口径、读到几 ✓（取证结束删除 ✓）。
+              tracePlacement({op: 'lineAt', path: 'live', line: lineInfo.number + fraction});
               return lineInfo.number + fraction;
             }
           } catch {
@@ -445,6 +448,8 @@ export const Editor: React.FC<EditorProps> = ({
         const lineNum = view.state.doc.lineAt(block.from).number;
         const fraction =
           block.height > 0 ? Math.max(0, Math.min(1, (docY - block.top) / block.height)) : 0;
+        // **临时取证（CI-29）**：估算口径同样留痕 ✓。
+        tracePlacement({op: 'lineAt', path: 'estimate', line: lineNum + fraction});
         return lineNum + fraction;
       },
       scrollToLine: (line: number, align: 'top' | 'center' = 'top') => {

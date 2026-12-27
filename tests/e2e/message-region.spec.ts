@@ -124,6 +124,39 @@ test('a closing message fades out before it is gone', async ({page}) => {
   const card = page.getByRole('status', {name: '通知'}).first();
   await expect(card).toBeVisible();
   await page.getByRole('button', {name: '知道了'}).first().click();
+  // **临时取证（CI-30）**：点击后的退场现场 ⇒⇒ 过渡跑没跑、卡片还在不在、
+  // reduced-motion 是什么（取证结束删除 ✓）。
+  console.log(
+    'LEAVE_PROBE',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const leaving = document.querySelector('.mf-message-card');
+        if (!leaving) return {card: 'gone'};
+        return {
+          card: 'present',
+          leaving: leaving.getAttribute('data-leaving'),
+          animations: leaving.getAnimations().length,
+          reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          duration: getComputedStyle(leaving).transitionDuration,
+        };
+      }),
+    ),
+  );
+  await page.waitForTimeout(250);
+  console.log(
+    'LEAVE_PROBE_LATE',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const leaving = document.querySelector('.mf-message-card');
+        if (!leaving) return {card: 'gone'};
+        return {
+          card: 'present',
+          leaving: leaving.getAttribute('data-leaving'),
+          animations: leaving.getAnimations().length,
+        };
+      }),
+    ),
+  );
   // **先退场、后收走** ✓ ⇒⇒ 这一刻它还在 ✓ ⇒⇒ 动画走完才真的没 ✓。
   // ⇒⇒ **盯属性，不盯那个元素** ✓ ⇒⇒ 元素在过渡完成后就没了 ✓ ⇒⇒ 盯元素会撞上那个窗口 ✓。
   await page.waitForFunction(

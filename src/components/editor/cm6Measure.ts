@@ -43,10 +43,11 @@ export interface PlacementTraceEntry {
   lastSet?: number | null;
   delta?: number;
   rendered?: boolean;
+  path?: string;
 }
 const placementTrace: PlacementTraceEntry[] = [];
 let placementTraceSeq = 0;
-function tracePlacement(entry: Omit<PlacementTraceEntry, 'seq'>): void {
+export function tracePlacement(entry: Omit<PlacementTraceEntry, 'seq'>): void {
   placementTraceSeq += 1;
   placementTrace.push({seq: placementTraceSeq, ...entry});
   if (placementTrace.length > 300) placementTrace.splice(0, placementTrace.length - 300);
@@ -116,6 +117,9 @@ export function measureEditorView(view: EditorView): EditorReading | null {
   const line = live
     ? (live.line ?? view.state.doc.lineAt(topBlock.from).number)
     : view.state.doc.lineAt(topBlock.from).number;
+  // **临时取证（CI-29）**：量测退回高度图口径的那一刻要留痕 ✓
+  // ⇒⇒ CI 上若 posAtCoords 一直失败，事实与判据全走估算 ⇒⇒ 与收敛端的分歧就在这里 ✓。
+  if (!live || live.line === null) tracePlacement({op: 'measure-fallback', line});
   const coords = typeof view.coordsAtPos === 'function' ? view.coordsAtPos(topBlock.from) : null;
   const pixel =
     coords === null
