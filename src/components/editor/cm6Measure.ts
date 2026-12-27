@@ -30,6 +30,17 @@ function isMeasurable(view: EditorView): boolean {
 const placementIntents = new WeakMap<EditorView, {line: number; pixel: number}>();
 
 /**
+ * **落位的代次** ✓（每视图一计数）⇒⇒ 新落位使进行中的旧收敛回路作废 ✓
+ * ⇒⇒ 并发的两条回路只剩**最新一条**在收敛 ✓（CI-29 的双落位竞态从机制上消除 ✓）。
+ */
+const placementGenerations = new WeakMap<EditorView, number>();
+function nextPlacementGeneration(view: EditorView): number {
+  const generation = (placementGenerations.get(view) ?? 0) + 1;
+  placementGenerations.set(view, generation);
+  return generation;
+}
+
+/**
  * **落位轨迹（临时取证，CI-29）**：环形缓冲记录每次落位的估算写入与收敛步
  * ⇒⇒ CI 上红了才有现场可读（本机恒绿，窗口在 runner 上）。**取证结束整段删除。**
  */
@@ -156,6 +167,7 @@ function convergePlacement(
   pos: number,
   offset: () => number,
   onDone: () => void,
+  generation: number,
 ): void {
   if (typeof view.coordsAtPos !== 'function' || typeof view.dispatch !== 'function') {
     onDone();
@@ -164,6 +176,13 @@ function convergePlacement(
   let rounds = 0;
   let lastSet: number | null = null;
   const step = () => {
+    // **代次接管** ✓：新落位把旧回路作废 ✓ ⇒⇒ 旧回路静默退出 ✓
+    // ⇒⇒ 它的估算写入不会再被当成"别人动了滚动"（CI-26/CI-29 ✓：实测两条并发回路
+    // 的估算拍互相覆盖 ⇒⇒ 校正方按收手护栏中止 ⇒⇒ 位置停在错的收敛点上 ✓）。
+    if (placementGenerations.get(view) !== generation) {
+      tracePlacement({op: 'superseded', round: rounds});
+      return;
+    }
     rounds += 1;
     const scroller = view.scrollDOM;
     const rendered = (view.visibleRanges ?? []).some(
@@ -234,11 +253,16 @@ export function placeEditorView(view: EditorView, line: number, pixel: number): 
   const clamped = Math.min(pixel, lastPixel);
   tracePlacement({op: 'place', line: target, pixel: clamped, scrollTop: view.scrollDOM.scrollTop});
   placementIntents.set(view, {line: target, pixel: clamped});
+  const generation = nextPlacementGeneration(view);
   convergePlacement(
     view,
     lineInfo.from,
     () => Math.min(pixel, lastPixel),
-    () => placementIntents.delete(view),
+    () => {
+      // **只有当前代次才清意图** ✓：被接管的旧回路不擦新回路的意图 ✓。
+      if (placementGenerations.get(view) === generation) placementIntents.delete(view);
+    },
+    generation,
   );
   return true;
 }
@@ -279,6 +303,7 @@ export function placeEditorLine(
     line: target,
     pixel: align === 'center' ? block.height / 2 - scroller.clientHeight / 2 : 0,
   });
+  const generation = nextPlacementGeneration(view);
   convergePlacement(
     view,
     lineInfo.from,
@@ -286,7 +311,11 @@ export function placeEditorLine(
       align === 'center'
         ? view.lineBlockAt(lineInfo.from).height / 2 - scroller.clientHeight / 2
         : 0,
-    () => placementIntents.delete(view),
+    () => {
+      // **只有当前代次才清意图** ✓：被接管的旧回路不擦新回路的意图 ✓。
+      if (placementGenerations.get(view) === generation) placementIntents.delete(view);
+    },
+    generation,
   );
   return true;
 }
