@@ -68,6 +68,30 @@ export function readPlacementTrace(): readonly PlacementTraceEntry[] {
   return placementTrace;
 }
 
+/**
+ * **吸附反验** ✓：`posAtCoords` 在行底附近会把探测点的 caret 判给**下一行行首**
+ * （实测：视口顶在 17 行内 0.83 处，探测点 +1px 量成 18 ⇒⇒ 事实记 (18, 17 行的 pixel)
+ * ⇒⇒ 线号与像素配错行 ⇒⇒ 恢复忠实执行就低一行，判据读数也被同款吸附抬一行 ✓）
+ * ⇒⇒ 拿 `coordsAtPos` 的精确矩形反验 ✓：cut < 0 说明探测点在该行顶之上 ⇒⇒ 实际在上一行 ✓
+ * cut ≥ 行高 ⇒⇒ 实际在下一行 ✓ ⇒⇒ 一步修正 ✓。
+ */
+export function correctSnappedLine(
+  view: EditorView,
+  lineInfo: {number: number; from: number},
+  probeY: number,
+): {number: number; from: number} {
+  if (typeof view.coordsAtPos !== 'function') return lineInfo;
+  const coords = view.coordsAtPos(lineInfo.from);
+  if (!coords) return lineInfo;
+  const cut = probeY - coords.top;
+  const height = view.lineBlockAt(lineInfo.from).height;
+  if (cut < 0 && lineInfo.number > 1) return view.state.doc.line(lineInfo.number - 1);
+  if (cut >= height && lineInfo.number < view.state.doc.lines) {
+    return view.state.doc.line(lineInfo.number + 1);
+  }
+  return lineInfo;
+}
+
 /** **视口中心行** ✓：独立量（落位意图只盖行与像素，中心照实答 ✓）。 */
 function measureCenterLine(view: EditorView): number {
   const scroller = view.scrollDOM;
@@ -108,13 +132,15 @@ export function measureEditorView(view: EditorView): EditorReading | null {
             const content = view.contentDOM.getBoundingClientRect();
             const probe = (y: number): number | null => {
               // **这个版本直接答数字** ✓（不是 `{pos, inside}` ✓）⇒⇒ 视口外/量不到答 null ✓
+              const clampedY = Math.max(0, y);
               const pos = view.posAtCoords({
                 x: content.left + content.width / 2,
-                y: Math.max(0, y),
+                y: clampedY,
               });
               if (pos === null || pos < 0) return null;
               const clamped = Math.max(0, Math.min(pos, view.state.doc.length));
-              return view.state.doc.lineAt(clamped).number;
+              const lineInfo = correctSnappedLine(view, view.state.doc.lineAt(clamped), clampedY);
+              return lineInfo.number;
             };
             return {
               line: probe(scrollerTop + 1),

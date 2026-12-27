@@ -28,6 +28,7 @@ import type {EditorCommands} from '../../application/workspace/editorCommands';
 import {editorShortcut} from '../../application/workspace/editorShortcuts';
 import {markflowMarkdownExtension} from './cm6Markdown';
 import {
+  correctSnappedLine,
   measureEditorView,
   placeEditorLine,
   placeEditorView,
@@ -426,8 +427,12 @@ export const Editor: React.FC<EditorProps> = ({
             const clientY = Math.max(0, scrollerTop + ratio * scroller.clientHeight);
             const pos = view.posAtCoords({x: content.left + content.width / 2, y: clientY});
             if (pos !== null && pos >= 0) {
-              const lineInfo = view.state.doc.lineAt(
-                Math.max(0, Math.min(pos, view.state.doc.length)),
+              // **吸附反验** ✓：行底附近的探测点会被 caret 判给下一行行首 ✓（CI-29 ✓）
+              // ⇒⇒ 判据读数同样被抬一行 ✓ ⇒⇒ 用 coordsAtPos 的矩形反验修正 ✓。
+              const lineInfo = correctSnappedLine(
+                view,
+                view.state.doc.lineAt(Math.max(0, Math.min(pos, view.state.doc.length))),
+                clientY,
               );
               const coords = view.coordsAtPos(lineInfo.from);
               let fraction = 0;
