@@ -42,7 +42,8 @@ pub(super) fn span_context(span: &tracing::Span) -> (String, Option<u64>, Option
     )
 }
 
-/// 日志基座自身的 span（契约 span 表里的 `log`）：健康摘要记在其中。
+/// 日志基座自身的 span（契约 span 表里的 `log`）：探针构建记录健康摘要时使用。
+#[cfg(feature = "pdf-probe")]
 pub fn log_span() -> tracing::Span {
     LOG_SPAN
         .get()

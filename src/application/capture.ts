@@ -37,10 +37,26 @@ export interface CaptureOptions {
    * ⇒⇒ 应用侧这道是为了**不浪费基座的额度** ✓ ⇒⇒ 突发的一堆问题只留下头几条 ✓。
    */
   maxPerSecond?: number;
+  /** 同类同源错误的抑制时长（毫秒）：到期后恢复上报，不永久静默整次会话（INV-LOG-5）。 */
+  dedupeTtlMs?: number;
+  /** 去重表容量上限：超限时淘汰已过期与最旧条目，防止长会话内存无界增长（INV-LOG-5）。 */
+  maxSeenEntries?: number;
+  /** 单调时钟源（毫秒）：默认使用 `performance.now()`，测试可注入。 */
+  now?: () => number;
 }
 
 /** 默认的应用侧限流 ✓：够一次真实故障全报出来 ✓，又不至于刷屏 ✓。 */
 export const DEFAULT_MAX_PER_SECOND = 5;
+/** 默认去重抑制窗口（30 秒）：足以收敛渲染循环，又能在故障复发时重新可见。 */
+export const DEFAULT_DEDUPE_TTL_MS = 30_000;
+/** 默认去重表最大条目数。 */
+export const DEFAULT_MAX_SEEN_ENTRIES = 256;
+
+function monotonicNow(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
 
 /** 原始异常 → 原始文本 ✓：只进控制台 ✓（基座 §5.2 ✓）。 */
 export function describeError(error: unknown): string {
@@ -61,16 +77,25 @@ export function describeError(error: unknown): string {
 export class ErrorCapture {
   private readonly port: FailureSink;
   private readonly maxPerSecond: number;
-  /** 已经报过的问题 ✓：键 =（类别，来源）✓。 */
-  private readonly seen = new Set<string>();
+  private readonly dedupeTtlMs: number;
+  private readonly maxSeenEntries: number;
+  private readonly now: () => number;
+  /** 处于抑制窗口内的问题 ✓：键 =（类别，来源）→ 过期单调时间戳 ✓。 */
+  private readonly seen = new Map<string, number>();
   /** 已经报过的错误对象 ✓：同一个对象只报一次 ✓。 */
   private readonly reported = new WeakSet<object>();
-  private windowStart = 0;
+  private windowStart = Number.NEGATIVE_INFINITY;
   private windowCount = 0;
 
   constructor(port: FailureSink, options: CaptureOptions = {}) {
     this.port = port;
     this.maxPerSecond = options.maxPerSecond ?? DEFAULT_MAX_PER_SECOND;
+    this.dedupeTtlMs = Math.max(0, options.dedupeTtlMs ?? DEFAULT_DEDUPE_TTL_MS);
+    this.maxSeenEntries = Math.max(
+      1,
+      Math.floor(options.maxSeenEntries ?? DEFAULT_MAX_SEEN_ENTRIES),
+    );
+    this.now = options.now ?? monotonicNow;
   }
 
   /**
@@ -83,15 +108,39 @@ export class ErrorCapture {
     const key = typeof error === 'object' && error !== null ? error : undefined;
     // 同一个错误对象已经报过了 ⇒ 跳过 ✓（React 的根选项与 window 会各来一次 ✓）。
     if (key && this.reported.has(key)) return false;
-    // 同一个问题 ⇒ 跳过 ✓（渲染循环不刷屏 ✓）。
-    if (this.seen.has(`${category}:${source}`)) return false;
+    const now = this.now();
+    const dedupeKey = `${category}:${source}`;
+    // 处于 TTL 抑制窗口内的同类同源问题 ⇒ 跳过；过期后允许再次上报 ✓。
+    const expiresAt = this.seen.get(dedupeKey);
+    if (expiresAt !== undefined) {
+      if (now < expiresAt) return false;
+      this.seen.delete(dedupeKey);
+    }
     // 应用侧限流 ✓。
-    if (!this.allow()) return false;
-    this.seen.add(`${category}:${source}`);
+    if (!this.allow(now)) return false;
+    this.rememberSeen(dedupeKey, now);
     if (key) this.reported.add(key);
     // **定位串一起带上** ✓ ⇒⇒ 原生侧那一条因此能指出是哪儿 ✓ ⇒⇒ **日志可定位** ✓。
     await this.deliver({category, detail: describeError(error), cause: error, source});
     return true;
+  }
+
+  /** 记录抑制条目并维持有界容量：优先清理已过期条目，必要时淘汰最旧条目。 */
+  private rememberSeen(dedupeKey: string, now: number): void {
+    if (this.dedupeTtlMs === 0) return;
+    if (this.seen.size >= this.maxSeenEntries) {
+      for (const [entryKey, expiry] of this.seen) {
+        if (now >= expiry) {
+          this.seen.delete(entryKey);
+        }
+      }
+      while (this.seen.size >= this.maxSeenEntries) {
+        const oldest = this.seen.keys().next().value;
+        if (oldest === undefined) break;
+        this.seen.delete(oldest);
+      }
+    }
+    this.seen.set(dedupeKey, now + this.dedupeTtlMs);
   }
 
   /** 出口的失败被吞掉 ✓：应用不因此崩 ✓，也不递归报告自己 ✓（P-4 ✓）。 */
@@ -103,10 +152,9 @@ export class ErrorCapture {
     }
   }
 
-  /** 每秒固定窗口 ✓（与基座同一种窗口 ✓）。 */
-  private allow(): boolean {
-    const now = Date.now();
-    if (now - this.windowStart >= 1000) {
+  /** 每秒固定窗口 ✓（单调时钟，不受系统校时回拨影响 ✓）。 */
+  private allow(now: number): boolean {
+    if (now - this.windowStart >= 1000 || now < this.windowStart) {
       this.windowStart = now;
       this.windowCount = 0;
     }

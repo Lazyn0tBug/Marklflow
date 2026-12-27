@@ -157,3 +157,51 @@ it('hereSource points at the caller, not at the capture itself', () => {
     setOurMatcher(isOurBuildUrl);
   }
 });
+
+it('INV-LOG-5 expires dedupe suppression after TTL, bounds cache capacity, and uses monotonic clock', async () => {
+  let clock = 100;
+  const {reports, sink} = fakeSink();
+  const capture = new ErrorCapture(sink, {
+    maxPerSecond: 10,
+    dedupeTtlMs: 5_000,
+    maxSeenEntries: 2,
+    now: () => clock,
+  });
+
+  // 同类同源在 TTL 内抑制，过期后恢复上报。
+  expect(await capture.report('render', new Error('first'), 'Editor.tsx:10')).toBe(true);
+  clock += 4_999;
+  expect(await capture.report('render', new Error('second'), 'Editor.tsx:10')).toBe(false);
+  clock += 1;
+  expect(await capture.report('render', new Error('third'), 'Editor.tsx:10')).toBe(true);
+  expect(reports).toHaveLength(2);
+
+  // 超出 maxSeenEntries (2) 时淘汰最旧条目，防止长会话无界增长。
+  clock += 10;
+  expect(await capture.report('unhandled', new Error('a'), 'a.js:1')).toBe(true);
+  clock += 10;
+  // 插入 b.js:1 淘汰最旧的 Editor.tsx:10，此时表内为 [a.js:1, b.js:1]。
+  expect(await capture.report('unhandled', new Error('b'), 'b.js:1')).toBe(true);
+  clock += 10;
+  // 插入 c.js:1 淘汰最旧的 a.js:1，此时表内为 [b.js:1, c.js:1]。
+  expect(await capture.report('unhandled', new Error('c'), 'c.js:1')).toBe(true);
+  // 未被淘汰的 b.js:1 仍在抑制窗口内；已被淘汰的 a.js:1 可再次上报。
+  expect(await capture.report('unhandled', new Error('b2'), 'b.js:1')).toBe(false);
+  expect(await capture.report('unhandled', new Error('a2'), 'a.js:1')).toBe(true);
+});
+
+it('recognizes Tauri v2 release schemes (tauri:// and asset://) while rejecting file:// paths', () => {
+  expect(isOurBuildUrl('tauri://localhost/assets/index-abc.js')).toBe(true);
+  expect(isOurBuildUrl('asset://localhost/assets/index-abc.js')).toBe(true);
+  expect(isOurBuildUrl('file:///Users/alice/secret.md')).toBe(false);
+
+  const tauriError = new TypeError('boom');
+  tauriError.stack =
+    'TypeError: boom\n    at exportPdf (tauri://localhost/assets/index-abc.js:42:10)';
+  expect(rejectionSource(tauriError)).toBe('TypeError@tauri://localhost/assets/index-abc.js:42');
+
+  const assetError = new RangeError('overflow');
+  assetError.stack =
+    'RangeError: overflow\n    at renderPage (asset://localhost/assets/index-def.js:88:3)';
+  expect(rejectionSource(assetError)).toBe('RangeError@asset://localhost/assets/index-def.js:88');
+});

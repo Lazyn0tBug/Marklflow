@@ -30,6 +30,9 @@ const WRITER_TICK: Duration = Duration::from_millis(500);
 /// 写线程的唤醒通道，退出时用它排空队列。
 pub(super) static SENDER: OnceLock<SyncSender<QueuedRecord>> = OnceLock::new();
 
+/// 写线程的独立停止信号：即使队列已满导致唤醒空记录被丢弃，写线程也能立即感知退出并排空积压。
+pub(super) static STOP_SIGNAL: OnceLock<Arc<AtomicBool>> = OnceLock::new();
+
 /// 写线程存活标记。
 pub(super) static WRITER_ALIVE: AtomicBool = AtomicBool::new(false);
 
@@ -38,13 +41,14 @@ pub(super) static WRITER_ALIVE: AtomicBool = AtomicBool::new(false);
 /// 文件不可用时线程继续消费记录；是否镜像 stdout 仍仅由配置决定。
 pub(super) fn writer_loop(
     receiver: Receiver<QueuedRecord>,
+    stop: Arc<AtomicBool>,
     directory: Option<PathBuf>,
     format: RecordFormat,
     health: Arc<Health>,
     stdout_enabled: bool,
     retention_days: u64,
 ) {
-    WRITER_ALIVE.store(true, Ordering::Relaxed);
+    WRITER_ALIVE.store(true, Ordering::Release);
     let mut file = directory.as_deref().and_then(|directory| {
         if let Ok(writer) = RollingFileAppender::builder()
             .rotation(Rotation::DAILY)
@@ -66,6 +70,9 @@ pub(super) fn writer_loop(
     let mut last_cleanup = SystemTime::now();
     let mut last_summary = Instant::now();
     loop {
+        if stop.load(Ordering::Acquire) {
+            break;
+        }
         match receiver.recv_timeout(WRITER_TICK) {
             Ok(record) if record.bytes.is_empty() => break,
             Ok(record) => append_record(&mut file, &record, &health, stdout_enabled),
@@ -87,16 +94,21 @@ pub(super) fn writer_loop(
             );
         }
         if last_summary.elapsed() >= HEALTH_SUMMARY_INTERVAL {
-            write_health_summary(&mut file, &format, &health, stdout_enabled);
+            write_health_summary(&mut file, &format, &health, stdout_enabled, "periodic");
             last_summary = Instant::now();
         }
     }
-    write_health_summary(&mut file, &format, &health, stdout_enabled);
+    while let Ok(record) = receiver.try_recv() {
+        if !record.bytes.is_empty() {
+            append_record(&mut file, &record, &health, stdout_enabled);
+        }
+    }
+    write_health_summary(&mut file, &format, &health, stdout_enabled, "shutdown");
     if let Some(file) = file.as_mut() {
         let _ = file.flush();
     }
     drop(file);
-    WRITER_ALIVE.store(false, Ordering::Relaxed);
+    WRITER_ALIVE.store(false, Ordering::Release);
 }
 
 fn append_record(
@@ -239,30 +251,32 @@ fn purge_old_logs_at(directory: &Path, retention_days: u64, health: &Health, now
 }
 
 /// 健康摘要：把计数按限频写进日志（直接写文件，不经 tracing，避免递归）。
-/// 有丢弃、拒收或写入错误时，校验器据此不宣称日志完整。
+/// 有丢弃、拒收或写入错误时，校验器据此不宣称日志完整；退出阶段始终输出唯一一条 `observed_by = "shutdown"`。
 fn write_health_summary(
     file: &mut Option<RollingFileAppender>,
     format: &RecordFormat,
     health: &Health,
     stdout_enabled: bool,
+    observed_by: &str,
 ) {
     let snapshot = health.snapshot();
-    if snapshot.web_rejected == 0
-        && snapshot.web_rate_limited == 0
-        && snapshot.queue_dropped == 0
-        && snapshot.record_too_long == 0
-        && snapshot.write_failures == 0
-        && snapshot.rotate_failures == 0
-        && snapshot.delete_failures == 0
-        && !snapshot.file_unavailable
-        && !snapshot.stdout_failed
-    {
+    let degraded = snapshot.web_rejected > 0
+        || snapshot.web_rate_limited > 0
+        || snapshot.queue_dropped > 0
+        || snapshot.record_too_long > 0
+        || snapshot.write_failures > 0
+        || snapshot.rotate_failures > 0
+        || snapshot.delete_failures > 0
+        || snapshot.file_unavailable
+        || snapshot.stdout_failed;
+    if observed_by != "shutdown" && !degraded {
         return;
     }
     let mut fields = BTreeMap::new();
     // This summary bypasses RecordLayer, so supply its required native fields.
     fields.insert("origin".to_owned(), "rust".to_owned());
     fields.insert("at".to_owned(), location_of(file!(), line!()));
+    fields.insert("observed_by".to_owned(), observed_by.to_owned());
     fields.insert("web_rejected".to_owned(), snapshot.web_rejected.to_string());
     fields.insert(
         "web_rate_limited".to_owned(),
@@ -296,8 +310,9 @@ fn write_health_summary(
         "stdout_failed".to_owned(),
         snapshot.stdout_failed.to_string(),
     );
+    let level = if degraded { "WARN" } else { "INFO" };
     // 健康摘要直写文件，不经队列（否则会递归产生日志）。
-    let line = format.format("WARN", "log_health", &fields, log_span_context());
+    let line = format.format(level, "log_health", &fields, log_span_context());
     let record = QueuedRecord {
         bytes: line.into_bytes(),
         urgent: true,
@@ -539,6 +554,7 @@ mod tests {
             .unwrap();
         writer_loop(
             receiver,
+            Arc::new(AtomicBool::new(false)),
             Some(dir.path().to_owned()),
             format,
             health.clone(),
@@ -561,6 +577,62 @@ mod tests {
         }
         events.sort(); // Directory iteration order is unspecified, including across UTC rollover.
         assert_eq!(events, ["fixture", "log_health"]);
+    }
+
+    #[test]
+    fn stop_signal_drains_full_queue_and_emits_single_shutdown_health() {
+        let dir = tempfile::tempdir().unwrap();
+        let health = Arc::new(Health::new());
+        let format = RecordFormat {
+            json: true,
+            run_id: "shutdown-drain".to_owned(),
+        };
+        let (sender, receiver) = sync_channel(2);
+        for event_name in ["first", "second"] {
+            let bytes = format
+                .format(
+                    "INFO",
+                    event_name,
+                    &BTreeMap::from([("origin".to_owned(), "rust".to_owned())]),
+                    None,
+                )
+                .into_bytes();
+            sender
+                .send(QueuedRecord {
+                    bytes,
+                    urgent: false,
+                })
+                .unwrap();
+        }
+        // 队列已满且不发送空唤醒记录：仅凭独立 stop 信号即可排空退出并输出唯一 shutdown 摘要。
+        let stop = Arc::new(AtomicBool::new(true));
+        writer_loop(
+            receiver,
+            stop,
+            Some(dir.path().to_owned()),
+            format,
+            health,
+            false,
+            14,
+        );
+        drop(sender);
+        let mut records = Vec::new();
+        for entry in fs::read_dir(dir.path()).unwrap().flatten() {
+            if daily_log_date(&entry.file_name().to_string_lossy()).is_none() {
+                continue;
+            }
+            for line in fs::read_to_string(entry.path()).unwrap().lines() {
+                records.push(serde_json::from_str::<serde_json::Value>(line).unwrap());
+            }
+        }
+        let events: Vec<&str> = records
+            .iter()
+            .map(|value| value["event"].as_str().unwrap())
+            .collect();
+        assert_eq!(events, ["first", "second", "log_health"]);
+        let health_record = records.last().unwrap();
+        assert_eq!(health_record["observed_by"], "shutdown");
+        assert_eq!(health_record["level"], "INFO");
     }
 
     #[test]

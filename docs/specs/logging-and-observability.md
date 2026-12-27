@@ -53,18 +53,18 @@ Web / 应用层
 
 ### 3.1 `WebEventPayload`（TS ↔ Rust）
 
-| 字段             | TS 类型                | Rust 类型                  | 约束与说明                                                             |
-| :--------------- | :--------------------- | :------------------------- | :--------------------------------------------------------------------- |
-| `event`          | `WebEventKind`         | `WebEventKind`             | 封闭 6 项：`page_ready`、`page_error`、`call_started`、`call_finished`、`resource_status`、`startup_timing` |
-| `call_id`        | `string?`              | `Option<String>`           | 仅 8..64 位 ASCII 字母数字与 `-`/`_`，用于跨端关联或 `page_calls` span |
-| `diagnostic_id`  | `string?`              | `Option<String>`           | 受控诊断锚点，严格校验 `^e-[1-9][0-9]{0,11}$`（如 `e-3`），非法值静默忽略 |
-| `command`        | `WebCommandName?`      | `Option<WebCommand>`       | 收紧为封闭联合类型，与 Rust `WebCommand` 一致                          |
-| `result`         | `WebCallResult?`       | `Option<WebResult>`        | 收紧为 `'ok' \| 'denied' \| 'error' \| 'cancelled' \| 'blocked'`       |
-| `error_category` | `MessageCategory?`     | `Option<WebErrorCategory>` | 收紧为封闭错误类别词表，与 `web_error_categories!` 对账                |
-| `export_format`  | `ExportFormat?`        | `Option<WebExportFormat>`  | 封闭导出产物词表，与 `export_formats!` 对账                            |
-| `source`         | `string?`              | `Option<String>`           | 有界且单行清洗的代码位置或机器标识；**严禁塞入原始中文提示或文件名**   |
-| `timings`        | `StartupTimings?`      | `Option<StartupTimings>`   | 仅 `page_ready` 携带                                                   |
-| `build`          | `string?`              | `Option<String>`           | 页面构建标识，经单行清洗后记为 `page_build`                            |
+| 字段             | TS 类型            | Rust 类型                  | 约束与说明                                                                                                  |
+| :--------------- | :----------------- | :------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| `event`          | `WebEventKind`     | `WebEventKind`             | 封闭 6 项：`page_ready`、`page_error`、`call_started`、`call_finished`、`resource_status`、`startup_timing` |
+| `call_id`        | `string?`          | `Option<String>`           | 仅 8..64 位 ASCII 字母数字与 `-`/`_`，用于跨端关联或 `page_calls` span                                      |
+| `diagnostic_id`  | `string?`          | `Option<String>`           | 受控诊断锚点，严格校验 `^e-[1-9][0-9]{0,11}$`（如 `e-3`），非法值静默忽略                                   |
+| `command`        | `WebCommandName?`  | `Option<WebCommand>`       | 收紧为封闭联合类型，与 Rust `WebCommand` 一致                                                               |
+| `result`         | `WebCallResult?`   | `Option<WebResult>`        | 收紧为 `'ok' \| 'denied' \| 'error' \| 'cancelled' \| 'blocked'`                                            |
+| `error_category` | `MessageCategory?` | `Option<WebErrorCategory>` | 收紧为封闭错误类别词表，与 `web_error_categories!` 对账                                                     |
+| `export_format`  | `ExportFormat?`    | `Option<WebExportFormat>`  | 封闭导出产物词表，与 `export_formats!` 对账                                                                 |
+| `source`         | `string?`          | `Option<String>`           | 有界且单行清洗的代码位置或机器标识；**严禁塞入原始中文提示或文件名**                                        |
+| `timings`        | `StartupTimings?`  | `Option<StartupTimings>`   | 仅 `page_ready` 携带                                                                                        |
+| `build`          | `string?`          | `Option<String>`           | 页面构建标识，经单行清洗后记为 `page_build`                                                                 |
 
 ### 3.2 原生 IPC 调用透传统一
 
@@ -96,23 +96,24 @@ Web / 应用层
 
 ## 5. 分步实施路线与门禁不变量
 
-| 阶段 | 范围 | 核心交付 |
-| :--- | :--- | :--- |
-| **Step 1（Doc First）** | 规格与既有原生变更补齐 | 落盘本规格，补齐 `native-executor-ports.md` / `data-and-storage.md` / `runtime-and-ui.md` 中三档线程模型、受保护 `encode_avif`、ZIP 全路径冒号规则与日志级别契约 |
-| **Step 2（设计层）** | 通道原则、锚点与契约收紧 | 移除 `open_log_directory` 与 Web 端日志目录入口；`WebEventPayload` 新增受控 `diagnostic_id`；桌面 `report()` 同步输出 `console.error`；`emit_web` 接入 `max_level` 门禁；抽 `invokeNative()` 撤除原生 IPC 重复 `call_started`/`call_finished`；收紧 `WebEvent` TS 联合类型；同步更新 `invariants.md` 与 `check-contracts.ts` |
-| **Step 3（算法与并发层）** | 退出、去重与跨平台归因 | 修复 `logging::shutdown()` 停止信号与单条 `log_health`；`ErrorCapture` 改 TTL + 上限 + 单调时钟；`callsite.ts` 兼容 `tauri://` / `asset://` |
-| **Step 4（编码与执行层）** | 转义、隐私与 devLog 对齐 | 修复 `App.tsx` `source` 隐私越界；`text_record` 单行转义；`devLog.ts` 流式上限/串行队列/按日滚动/全字段转义；修正 `reportFailure` `await` 与 `tauriMessagePort` 超时预热 |
+| 阶段                       | 范围                     | 核心交付                                                                                                                                                                                                                                                                                                                     |
+| :------------------------- | :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Step 1（Doc First）**    | 规格与既有原生变更补齐   | 落盘本规格，补齐 `native-executor-ports.md` / `data-and-storage.md` / `runtime-and-ui.md` 中三档线程模型、受保护 `encode_avif`、ZIP 全路径冒号规则与日志级别契约                                                                                                                                                             |
+| **Step 2（设计层）**       | 通道原则、锚点与契约收紧 | 移除 `open_log_directory` 与 Web 端日志目录入口；`WebEventPayload` 新增受控 `diagnostic_id`；桌面 `report()` 同步输出 `console.error`；`emit_web` 接入 `max_level` 门禁；抽 `invokeNative()` 撤除原生 IPC 重复 `call_started`/`call_finished`；收紧 `WebEvent` TS 联合类型；同步更新 `invariants.md` 与 `check-contracts.ts` |
+| **Step 3（算法与并发层）** | 退出、去重与跨平台归因   | 修复 `logging::shutdown()` 停止信号与单条 `log_health`；`ErrorCapture` 改 TTL + 上限 + 单调时钟；`callsite.ts` 兼容 `tauri://` / `asset://`                                                                                                                                                                                  |
+| **Step 4（编码与执行层）** | 转义、隐私与 devLog 对齐 | 修复 `App.tsx` `source` 隐私越界；`text_record` 单行转义；`devLog.ts` 流式上限/串行队列/按日滚动/全字段转义；修正 `reportFailure` `await` 与 `tauriMessagePort` 超时预热                                                                                                                                                     |
 
 ### 拟纳门不变量（Step 2 随代码与单测同步登记至 `docs/specs/invariants.md`）
 
 <!-- 契约门：不纳 -->
-| 编号 | 规则 | 计划强制点 |
-| :--- | :--- | :--- |
-| `INV-LOG-1` | **Web 端只发射日志、不接触文件系统**：不存在 `open_log_directory` 原生命令与前端日志目录路径端口 | `scripts/check-command-admission.ts`, `tests/unit/host-platform.test.ts` |
-| `INV-LOG-2` | **诊断锚点贯通**：受控 `diagnostic_id`（`e-\d+`）进入 `reportPayload` 并被原生 `web_event` 保留，非法格式被拒/忽略 | `tests/unit/log-payload.test.ts`, `src-tauri/src/logging/web.rs` |
-| `INV-LOG-3` | **级别单一真相**：`[log] level` 同时约束原生 `tracing` 与 `web_event`（`off` 全停，`warn` 过滤 `INFO` 类 web 事件） | `src-tauri/src/logging/web.rs` |
-| `INV-LOG-4` | **无重复原生命令埋点**：`files.ts` / `workspaceStore.ts` 经统一 `invokeNative` 透传 `callId`，不再发重复 `call_started`/`call_finished` | `tests/unit/tauri-invoke-native.test.ts` |
-| `INV-LOG-5` | **去重有界且可恢复**：`ErrorCapture` 抑制窗口带 TTL 与上限并使用单调时钟，不永久静默整次会话 | `tests/unit/error-capture.test.ts` |
+
+| 编号        | 规则                                                                                                                                    | 计划强制点                                                               |
+| :---------- | :-------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
+| `INV-LOG-1` | **Web 端只发射日志、不接触文件系统**：不存在 `open_log_directory` 原生命令与前端日志目录路径端口                                        | `scripts/check-command-admission.ts`, `tests/unit/host-platform.test.ts` |
+| `INV-LOG-2` | **诊断锚点贯通**：受控 `diagnostic_id`（`e-\d+`）进入 `reportPayload` 并被原生 `web_event` 保留，非法格式被拒/忽略                      | `tests/unit/log-payload.test.ts`, `src-tauri/src/logging/web.rs`         |
+| `INV-LOG-3` | **级别单一真相**：`[log] level` 同时约束原生 `tracing` 与 `web_event`（`off` 全停，`warn` 过滤 `INFO` 类 web 事件）                     | `src-tauri/src/logging/web.rs`                                           |
+| `INV-LOG-4` | **无重复原生命令埋点**：`files.ts` / `workspaceStore.ts` 经统一 `invokeNative` 透传 `callId`，不再发重复 `call_started`/`call_finished` | `tests/unit/tauri-invoke-native.test.ts`                                 |
+| `INV-LOG-5` | **去重有界且可恢复**：`ErrorCapture` 抑制窗口带 TTL 与上限并使用单调时钟，不永久静默整次会话                                            | `tests/unit/capture.test.ts`                                             |
 
 ---
 

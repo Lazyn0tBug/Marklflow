@@ -20,7 +20,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
@@ -37,18 +37,21 @@ mod sink;
 mod spans;
 mod web;
 
-use health::{Health, HEALTH};
+use health::Health;
+#[cfg(feature = "pdf-probe")]
+use health::HEALTH;
 use record::{QueuedRecord, RecordEmitter, RecordFormat, RecordLayer, EMITTER};
-use sink::{writer_loop, QUEUE_CAPACITY, SENDER, WRITER_ALIVE};
+use sink::{writer_loop, QUEUE_CAPACITY, SENDER, STOP_SIGNAL, WRITER_ALIVE};
 use spans::{LOG_SPAN, RUN_SPAN, RUN_SPAN_ID};
 use web::WebLimiters;
 
+#[cfg(feature = "pdf-probe")]
 pub use health::health;
 /// **探针那个入口** ✓ ⇒ ⇒ **只有带探针特性的构建里有人用** ✓ ⇒⇒
 /// ⇒ ⇒ **不总是导出去** ✓ ⇒ ⇒ 否则不带特性的构建会说它没用 ✓.
 #[cfg(feature = "pdf-probe")]
-pub use spans::probe_span;
-pub use spans::{command_span, log_span, run_span};
+pub use spans::{log_span, probe_span};
+pub use spans::{command_span, run_span};
 pub use web::{record_web_event, valid_call_id};
 
 /// 日志目录名（相对当前目录）。
@@ -141,6 +144,7 @@ pub fn init(
     let _ = RUN_ID.set(run_id.clone());
     // 健康状态先建好并登记：目录不可用、写失败、丢弃都要落到它上面。
     let health = Arc::new(Health::new());
+    #[cfg(feature = "pdf-probe")]
     let _ = HEALTH.set(health.clone());
     // 日志目录路由（`docs/specs/data-and-storage.md` §4.4）：
     // - 开发构建保持 `<仓库根>/log/`（与前端开发日志同目录）；
@@ -164,6 +168,8 @@ pub fn init(
     let level = level_from_config(&config.level);
     let (sender, receiver) = sync_channel::<QueuedRecord>(QUEUE_CAPACITY);
     let _ = SENDER.set(sender.clone());
+    let stop = Arc::new(AtomicBool::new(false));
+    let _ = STOP_SIGNAL.set(stop.clone());
     let writer_format = RecordFormat {
         json,
         run_id: run_id.clone(),
@@ -176,6 +182,7 @@ pub fn init(
         .spawn(move || {
             writer_loop(
                 receiver,
+                stop,
                 path,
                 writer_format,
                 writer_health,
@@ -283,30 +290,17 @@ fn level_name(level: tracing::level_filters::LevelFilter) -> &'static str {
     }
 }
 
-/// 结束本次运行：写 `run_end`，排空队列并刷新，最多等 `SHUTDOWN_TIMEOUT`。
+/// 结束本次运行：写 `run_end`，通知写线程排空队列并写唯一一条 `observed_by = "shutdown"` 的
+/// `log_health`，最多等 `SHUTDOWN_TIMEOUT`。
 ///
 /// 不阻塞退出：超时即放弃等待。
 pub fn shutdown(feature: &str) {
     run_span().in_scope(|| tracing::info!(event = "run_end", feature = feature));
-    // 退出时把健康状态摘要写进日志：丢弃与写入错误要显形，缺失时不得宣称日志完整。
-    let health = health();
-    log_span().in_scope(|| {
-        tracing::info!(
-            event = "log_health",
-            observed_by = "shutdown",
-            web_rejected = health.web_rejected,
-            web_rate_limited = health.web_rate_limited,
-            queue_dropped = health.queue_dropped,
-            record_too_long = health.record_too_long,
-            write_failures = health.write_failures,
-            rotate_failures = health.rotate_failures,
-            delete_failures = health.delete_failures,
-            file_unavailable = health.file_unavailable,
-            stdout_failed = health.stdout_failed,
-        );
-    });
+    if let Some(stop) = STOP_SIGNAL.get() {
+        stop.store(true, Ordering::Release);
+    }
     if let Some(sender) = SENDER.get() {
-        // 队列满时不阻塞退出：放弃这次排空请求，最多等 SHUTDOWN_TIMEOUT。
+        // 队列满时不阻塞退出：独立停止信号已置位，此处仅作尽力唤醒以跳过轮询等待。
         let _ = sender.try_send(QueuedRecord {
             bytes: Vec::new(),
             urgent: false,
@@ -314,7 +308,7 @@ pub fn shutdown(feature: &str) {
     }
     let deadline = std::time::Instant::now() + SHUTDOWN_TIMEOUT;
     while std::time::Instant::now() < deadline {
-        if !WRITER_ALIVE.load(Ordering::Relaxed) {
+        if !WRITER_ALIVE.load(Ordering::Acquire) {
             return;
         }
         thread::sleep(Duration::from_millis(50));

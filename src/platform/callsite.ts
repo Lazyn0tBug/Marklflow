@@ -9,11 +9,16 @@
 /**
  * 那个文件是不是我们自己的构建产物 ✓。
  *
- * **应用总是跑在 http(s) 上** ✓ ⇒⇒ 我们构建产物的帧就是 http(s) 的 URL ✓ ⇒⇒
- * 别的 scheme 一定不是我们的 ✓ ⇒⇒ 跳过它 ✓。
+ * **覆盖全平台运行形态** ✓：Web 与 Windows Tauri 跑在 `http(s)://`，macOS / Linux Tauri v2
+ * 发布构建跑在 `tauri://` 或 `asset://`；其余 scheme（如 `file://` 用户路径）一律跳过 ✓。
  */
 export function isOurBuildUrl(file: string): boolean {
-  return file.startsWith('http://') || file.startsWith('https://');
+  return (
+    file.startsWith('http://') ||
+    file.startsWith('https://') ||
+    file.startsWith('tauri://') ||
+    file.startsWith('asset://')
+  );
 }
 
 /**

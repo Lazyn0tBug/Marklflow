@@ -6,6 +6,7 @@
 //! **不归它管**：为什么丢 ✓ 为什么拒 ✓ ⇒ ⇒ 那些在各自那一层 ✓。
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(feature = "pdf-probe")]
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -51,6 +52,7 @@ pub struct HealthSnapshot {
     pub stdout_failed: bool,
 }
 
+#[cfg(feature = "pdf-probe")]
 pub(super) static HEALTH: OnceLock<Arc<Health>> = OnceLock::new();
 
 impl Health {
@@ -84,6 +86,7 @@ impl Health {
 }
 
 /// 当前运行的健康状态。受控验收入口可直接读它，并把状态与观察来源抄进验证记录。
+#[cfg(feature = "pdf-probe")]
 pub fn health() -> HealthSnapshot {
     HEALTH
         .get()
