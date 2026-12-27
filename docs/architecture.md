@@ -59,7 +59,8 @@ src-tauri/                  Tauri 2 桌面原生壳（Rust）
 
 ### 2.4 原生侧安全边界与 Rust 规范
 
-- **路径不出原生层**：原生文件选择只向前端发放短期授权句柄 `key`，所有读写与目标状态检测均经 `src-tauri/src/files/` 受守卫命令执行（`scripts/check-command-admission.ts` 强制）。
+- **路径不出原生层与三档执行模型**：原生文件选择只向前端发放短期授权句柄 `key`，所有读写、编码与目标状态检测均经受守卫命令执行（`scripts/check-command-admission.ts` 强制），并按轻内存同步 / 重 I/O 与编码阻塞池 / 对话框非阻塞回调三档分离（详见 [原生执行器端口契约](specs/native-executor-ports.md)）。
+- **单向日志与零文件系统接触**：Web 端只负责单向发射受控日志，不感知也不操作本地日志目录；级别门禁、诊断锚点与优雅退出规则详见 [日志与可观测性规格](specs/logging-and-observability.md)。
 - **TS ↔ Rust 常量直连对账**：无独立 JSON 契约中间层——消息词表、导出产物、原生失败码、纸张尺寸与读写字节上限全部以代码为唯一事实源，由静态脚本或单测直接解析两端源码校验。
 - **Rust 工程红线**：
   - 全量 `cargo clippy --all-targets -- -D warnings` 与 `--all-features` 零警告。

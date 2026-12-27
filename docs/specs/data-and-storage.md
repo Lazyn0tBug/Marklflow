@@ -123,11 +123,11 @@ export interface WorkspaceSessionSnapshot {
 
 - **纯 Rust 零 C 依赖原子工作区（`<app_local_data_dir>/workspace/`）**：
   - 为遵守桌面端“纯 Rust、零 C 工具链依赖”以及 `Cargo.lock` 锁定构建约束，Phase 4 以原生 Rust `workspace_store.rs` 落地独立原子文件工作区（复用既有 `serde_json` / `tempfile` / `sha2` 依赖，不引入 `libsqlite3-sys`）：
-    - `documents/<sha256(id)>.json`：按文档 ID 的 SHA-256 寻址，每次写入走同目录临时文件 + `sync_all` + `persist` + `sync_dir` 原子替换，并在落盘前校验修订号非回退；单篇损坏文件在加载时自动隔离进 `recoveries.json` 而不阻断其余有效文档。
+    - `documents/<sha256(id)>.json`：按文档 ID 的 SHA-256 寻址，每次写入走同目录临时文件 + `sync_all` + `persist` + `sync_dir` 原子替换，并在落盘前校验修订号非回退；单篇损坏文件在加载时自动隔离进 `recoveries.json` 而不阻断其余有效文档，若恢复备份写入失败则记录 `workspace_recovery_backup_failed` 警告并向用户如实提示「备份写入失败，原文件未覆盖」。
     - `recoveries.json`：统一承载损坏文档与迁移恢复条目，支持只读列出与显式清空。
-    - `preferences.json` / `session.json`：受白名单（`preferences` / `session`）与体积上限（16 KiB）约束的原子键值快照；建窗前由 `WorkspaceStore::attach_store` 同步读取并通过 `initialization_script` 注入冻结对象 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__`，实现与 Web 端同构的同步首帧读取与零闪烁渲染。
+    - `preferences.json` / `session.json`：受白名单（`preferences` / `session`）与流式体积上限（`File::take(16 KiB + 1)`）约束的原子键值快照；建窗前由 `WorkspaceStore::attach_store` 同步读取并通过 `initialization_script` 注入冻结对象 `window.__MARKFLOW_WORKSPACE_BOOTSTRAP__`，实现与 Web 端同构的同步首帧读取与零闪烁渲染；首次迁移若偏好或会话快照落盘失败，显式记录 `workspace_migration_kv_failed` 警告。
     - `migration.json`：记录首次 WebView 存量导入完成标记（含迁移文档与恢复条目计数）。
-- **受保护命令联动删绑**：全部 7 个原生工作区命令（`load_native_workspace`、`save_native_document`、`delete_native_document`、`list_native_recoveries`、`clear_native_recoveries`、`import_native_workspace`、`write_native_workspace_kv`）均受 `in_command_span` 来源守卫保护；其中 `delete_native_document` 在同一命令内先删文档文件再调用 `FileAccess::remove_binding` 清理 `file-bindings.json`，消除双存储裂脑与孤儿绑定。
+- **受保护命令联动删绑**：全部 7 个原生工作区命令（`load_native_workspace`、`save_native_document`、`delete_native_document`、`list_native_recoveries`、`clear_native_recoveries`、`import_native_workspace`、`write_native_workspace_kv`）均受 `in_blocking_command_span` 来源守卫与阻塞线程池保护；其中 `delete_native_document` 在同一命令内先删文档文件再调用 `FileAccess::remove_binding` 清理 `file-bindings.json`，消除双存储裂脑与孤儿绑定。
 - **首次启动无损幂等迁移**：桌面端首次启动检测到 `migrated === false` 时，前端原生仓储适配一次性读取旧 WebView IndexedDB（`webDocumentRepository`）的存量文档与恢复槽，以及旧 `localStorage` 偏好与会话快照，通过 `import_native_workspace` 幂等导入原生目录（绝不覆盖原生目录中已存在的同 ID 文档），落盘 `migration.json` 后后续启动完全跳过迁移与 WebView IndexedDB 启动预读。
 - **后续引擎替换与大资产扩展预留**：前端与业务层只消费 `DocumentStorePort`、`PreferencesPort`、`WorkspaceSessionPort` 与上述 7 个窄 IPC 命令；未来若需升级为 SQLite WAL 或增加按 `sha256` 寻址的 `blobs/` 大资产拆离目录，只需替换 `src-tauri/src/workspace_store.rs` 内部实现，前端与契约零改动。
 

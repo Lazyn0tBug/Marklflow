@@ -14,6 +14,16 @@
 | **B. 唯一纯逻辑核心（近期保持单份 TS）**             | Markdown 解析与行号映射、HTML 净化、语法高亮、三角色文档呈现模型、DOCX 文档树构建、SVG 对比度自适应                                    | 近期维持 `@marklflow/engine` 单一 TS 事实源，不在静态 Web 缺运行时前提下复制一份并行 Rust 实现                                                                                                              |
 | **C. 浏览器物理边界（永久留在 WebView）**            | React 工作台 UI、编辑器输入与 IME 门控（含未来 CodeMirror 6）、DOM 几何读数与滚动同步、Mermaid SVG 布局测量、Paged.js 分页与截图栅格化 | 强依赖实时字体度量、帧级输入响应或浏览器 CSS/SVG 引擎，严禁跨 IPC 迁移                                                                                                                                      |
 
+### 原生命令三档线程模型与受保护编码边界
+
+为避免阻塞 UI 主线程或饿死 Tokio 异步 worker，桌面端受保护原生命令按负载性质分为三档执行（`src-tauri/src/files/ipc.rs`）：
+
+1. **轻内存态同步（`in_command_span`）**：仅操作进程内内存表或轻窗口属性的命令（如 `release_native_file`、`sync_window_theme`）。
+2. **重 I/O、子进程与 CPU 编码（`in_blocking_command_span`）**：经 `tauri::async_runtime::spawn_blocking` 卸载到阻塞线程池，覆盖文件读写/授权/同步、流式 ZIP 组装、原生工作区落盘、系统字体枚举与 AVIF 编码。
+3. **非阻塞异步回调（`in_async_command_span`）**：系统文件打开/保存对话框先在命令 span 内同步完成来源守卫判定，再退出 span 作用域异步等待平台回调，避免跨 `.await` 持 span 或阻塞主线程。
+
+此外，`encode_avif`（`WebCommand::EncodeAvif`）已纳入 `source_guard` 来源守卫与阻塞线程池，在全量解码前按 PNG IHDR 头校验体积（`<= 50 MiB`）与像素上限（单边 `<= 32768px`、总像素 `<= 64 MP`），且 `image` crate 关闭无关默认编解码器（`default-features = false, features = ["png", "avif"]`）。
+
 ### 向单一 Rust 核心（`crates/markflow-core`）平滑演进的预留门
 
 本契约下所有新增 Rust 能力均按“薄 Tauri 命令壳 + 独立纯 Rust 模块”组织（与 `image_encode.rs` 同构）。后续若决定将 B 类纯计算核整体收归单一 Rust 源码，可无缝选择以下任一路径而无需推翻前端端口契约：
@@ -108,7 +118,7 @@ export interface ArchiveWriteRequest {
 ### 3.3 安全与资源红线
 
 1. **路径不出原生层**：`targetKey` 与 `documentKey` 延续既有短期授权句柄模型，不接收任意原始文件系统路径。
-2. **归档路径校验**：Rust 侧独立复核每条 `archivePath`（拒绝对路径、空段、`..`、控制字符及重名条目）。
+2. **归档路径校验（双端同步收紧）**：引擎 `validateArchivePath` 与 Rust `zip_writer::validate_archive_path` 保持 1:1 规则对齐，独立复核每条 `archivePath`，拒绝绝对路径、反斜杠、**任意路径段中的冒号 `:`**（统一拦截 Windows 盘符、协议前缀与 NTFS ADS 流名）、空段、`.`/`..`、控制字符及重名条目。
 3. **原子落盘与上限**：复用既有单文件与导出总字节上限；任一条目读取或压缩失败时回滚临时文件并向前端返回结构化失败码，不留半成品文件。
 
 ---
@@ -132,8 +142,8 @@ export interface ArchiveWriteRequest {
 
 ### 4.3 原生命令与进程沙箱契约（Rust）
 
-- **命令注册**：`WebCommand::RenderNativeDiagram`（日志名 `"render_native_diagram"`），走 `in_command_span` 来源守卫与独立日志 span。
-- **非阻塞与自动同步隔离**：Rust 侧通过异步阻塞池（`spawn_blocking` / 独立后台线程）拉起外部进程并严格执行超时强杀，避免慢渲染阻塞事件循环；前端挂载于既有渲染取消/版本号门控链路，绝不拖滞编辑输入与 3 秒自动写回（见 [runtime-and-ui.md](runtime-and-ui.md) §6）。
+- **命令注册**：`WebCommand::RenderNativeDiagram`（日志名 `"render_native_diagram"`），走 `with_command_identity` 来源守卫与独立日志 span。
+- **非阻塞与自动同步隔离**：Rust 侧通过异步阻塞池（`spawn_blocking` / 独立后台线程）拉起外部进程并严格执行超时强杀，且在进程退出后对 stdout/stderr 管道排空施加宽限超时（`PIPE_DRAIN_TIMEOUT = 1s`），防止孙进程继承管道句柄导致无限挂起；前端挂载于既有渲染取消/版本号门控链路，绝不拖滞编辑输入与 3 秒自动写回（见 [runtime-and-ui.md](runtime-and-ui.md) §6）。
 - **调用方式**：
   - 仅通过 `stdin` 写入图形源码、`stdout` 读回 UTF-8 SVG 文本（PlantUML 使用 `-tsvg -pipe`，Graphviz 使用 `-Tsvg`），**不经 Shell 拼接参数、不创建临时源码文件**。
   - 校验配置路径为真实存在的绝对常规文件（拒绝相对路径、目录或仅靠 `PATH` 隐式解析），设置输入上限（`<= 256 KiB`）与输出上限（`<= 4 MiB`），超时立即终止子进程。

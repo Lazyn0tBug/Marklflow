@@ -18,6 +18,7 @@
 | 查阅原生执行器端口与双端演进契约       | [原生执行器端口契约](specs/native-executor-ports.md)         |
 | 查阅数据、存储与配置汇聚规格           | [数据、存储与配置规格](specs/data-and-storage.md)            |
 | 查阅编辑区主题、语法高亮与字体管理规格 | [编辑区主题与字体规格](specs/editor-theme-and-typography.md) |
+| 查阅端到端日志与可观测性架构规格       | [日志与可观测性规格](specs/logging-and-observability.md)     |
 | 查看版本发布记录                       | [CHANGELOG.md](../CHANGELOG.md)                              |
 
 ## 目录结构
@@ -35,6 +36,7 @@ docs/
     native-executor-ports.md 双端对等下的原生窗口同步、流式导出执行器与本机图形桥接端口契约
     data-and-storage.md     全系统数据落点盘点、存储汇聚拓扑、偏好/会话/配置契约与分步迁移路线
     editor-theme-and-typography.md 编辑区双层主题令牌、CodeMirror 6 语法高亮与三域全应用字体管理规格
+    logging-and-observability.md 端到端日志与可观测性架构、Web 零文件系统接触原则与可靠性契约
 ```
 
 ## 验证与支持边界
