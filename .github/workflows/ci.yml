@@ -141,6 +141,7 @@ jobs:
           no-cache: true
 
       - name: Install locked dependencies
+        id: install
         run: bun install --frozen-lockfile
 
       # **静态与契约那一组门** ✓ ⇒ ⇒ 与 Linux 那条跑的是**同一条 lane** ✓
@@ -159,6 +160,20 @@ jobs:
 
       - name: Production HTML end-to-end tests
         run: bun run lane:e2e
+
+      # **失败也要留现场** ✓：error-context 与 trace 是诊断 Windows 列红的唯一证据 ✓
+      # ⇒⇒ 没有现场的红不可诊断 ✓（CI-30 ✓：2026-12-26/27 两轮 Windows 红都拿不到现场 ✓）。
+      # **名字带平台** ✓：upload-artifact v4 同名会冲突 ✓ ⇒⇒ 与 ubuntu 那列区分开 ✓。
+      - name: Upload browser evidence
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: html-evidence-windows-${{ github.sha }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # 原生侧（Rust）在 Linux 上的那一道门 ✓。
   #
