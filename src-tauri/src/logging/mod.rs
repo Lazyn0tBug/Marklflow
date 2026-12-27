@@ -47,11 +47,11 @@ use web::WebLimiters;
 
 #[cfg(feature = "pdf-probe")]
 pub use health::health;
+pub use spans::{command_span, run_span};
 /// **探针那个入口** ✓ ⇒ ⇒ **只有带探针特性的构建里有人用** ✓ ⇒⇒
 /// ⇒ ⇒ **不总是导出去** ✓ ⇒ ⇒ 否则不带特性的构建会说它没用 ✓.
 #[cfg(feature = "pdf-probe")]
 pub use spans::{log_span, probe_span};
-pub use spans::{command_span, run_span};
 pub use web::{record_web_event, valid_call_id};
 
 /// 日志目录名（相对当前目录）。

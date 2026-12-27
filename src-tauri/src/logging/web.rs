@@ -1237,7 +1237,11 @@ mod tests {
         // level = "off" 停用全部 web_event，且不误记 queue_dropped 或 web_rate_limited。
         let (off_emitter, off_rx, off_health) = test_emitter_with_level(8, LevelFilter::OFF);
         assert_eq!(
-            record_web_event_for(&identity, r#"{"event":"page_ready"}"#.to_owned(), &off_emitter),
+            record_web_event_for(
+                &identity,
+                r#"{"event":"page_ready"}"#.to_owned(),
+                &off_emitter
+            ),
             WEB_DROPPED,
             "INV-LOG-3: level=off 应丢弃 INFO 类 web_event"
         );
@@ -1257,7 +1261,11 @@ mod tests {
         // level = "warn" 过滤 INFO 类（page_ready / resource_status），保留 WARN 类（page_error）。
         let (warn_emitter, warn_rx, _warn_health) = test_emitter_with_level(8, LevelFilter::WARN);
         assert_eq!(
-            record_web_event_for(&identity, r#"{"event":"page_ready"}"#.to_owned(), &warn_emitter),
+            record_web_event_for(
+                &identity,
+                r#"{"event":"page_ready"}"#.to_owned(),
+                &warn_emitter
+            ),
             WEB_DROPPED,
             "INV-LOG-3: level=warn 应过滤 page_ready"
         );
