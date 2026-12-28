@@ -1,50 +1,119 @@
 name: CI
 
+# 门的清单在 scripts/lanes.ts；这里只调 lane（check:gate-parity 核对两边一致）。
+# 写法约束见 docs/ci.md §5，事故编号见 docs/ci-incidents.md。
+
 on:
   push:
-    branches: [main]
+    branches: [main, html, typescript-strict, architecture-refactor]
+    tags: ['*']
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      full:
+        description: 不看改动范围，全部都跑
+        type: boolean
+        default: false
+      ref:
+        description: 要检出的分支或提交（留空即触发它的那个）
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read # 改动范围要查这条分支上次全绿的提交
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref || 'self' }}
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Typecheck and build
+  # 算出这次跑哪几块（scripts/ci-changes.ts）。被跳过的 job 对必需检查算通过，
+  # 这个 job 自己是必需检查，它红了就合不进去。
+  changes:
+    name: Detect changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      CI: "true"
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.areas.outputs.rust }}
+      e2e: ${{ steps.areas.outputs.e2e }}
+      full: ${{ steps.areas.outputs.full }}
     steps:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: "1.4.2"
+          bun-version: '1.4.2'
+          no-cache: true # runner 缓存跨分支共享，可被投毒（CI-14）
+
+      - name: Work out what changed
+        id: areas
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
+          HEAD_SHA: ${{ github.sha }}
+          INPUT_REF: ${{ inputs.ref }}
+          BRANCH: ${{ github.ref_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          FULL: ${{ inputs.full }}
+          REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/ci-changes.ts
+
+  check:
+    name: Typecheck and build
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true # CI-14
+
+      - name: Set up test server runtime
+        # zizmor: ignore[cache-poisoning]
+        # 没有传 cache 入参，这个 action 就不缓存，这条告警不成立。
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.21.0'
 
       - name: Install locked dependencies
         id: install
         run: bun install --frozen-lockfile
 
-      # The existing lint script is TypeScript checking, not ESLint.
-      - name: Typecheck
+      # 每个 lane 都跑完全部步骤再判红，结果表在 job 摘要里（scripts/run-lane.ts）。
+      - name: Static and contract gates
         if: steps.install.outcome == 'success'
-        run: bun run --bun lint
+        run: bun run lane:static
 
-      # Report build errors even when typechecking failed; the job still fails.
+      - name: Unit and contract tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run lane:unit
+
+      # 只有 tag 发布构建产物；类型检查红了也照样报出构建错误。
       - name: Build production assets
         id: build
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run --bun build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && startsWith(github.ref, 'refs/tags/') }}
+        run: bun run lane:build
 
       - name: Verify build output
         id: verify
@@ -55,6 +124,27 @@ jobs:
           test -n "$(find dist/assets -type f -name '*.js' -print -quit)"
           git diff --exit-code -- package.json bun.lock
 
+      # 端到端自己会先构建，只测不发布；只在网页侧有改动时跑。
+      - name: Install test browser
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
+        run: bun run --bun playwright install --with-deps chromium
+
+      - name: Production HTML end-to-end tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
+        run: bun run lane:e2e
+
+      # 失败的现场（error-context 与 trace）是诊断的唯一证据（CI-30）。
+      - name: Upload browser evidence
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: html-evidence-${{ github.sha }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload production build
         if: ${{ success() && steps.verify.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -63,3 +153,171 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+  # 前端那几档在发布目标上也跑：只在 Windows 上会红的门（路径分隔符、平台盲的期望，CI-27）。
+  windows-check:
+    name: Windows check
+    needs: changes
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true # CI-14
+
+      - name: Install locked dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Static and contract gates
+        run: bun run lane:static
+
+      - name: Unit and contract tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run lane:unit
+
+      # Windows 上的 e2e 只在全跑时跑（每日、打 tag、手动触发）：它测的是 Windows 上的无头 Chromium，
+      # 不是产品在 Windows 上用的 WebView2，而 Windows 列的间歇红最多（CI-30、CI-32、CI-33）。
+      # --with-deps 只适用于 Linux，Windows 上会让命令失败。
+      - name: Install test browser
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.full == 'true' }}
+        run: bun run --bun playwright install chromium
+
+      - name: Production HTML end-to-end tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.full == 'true' }}
+        run: bun run lane:e2e
+
+      # 名字带平台：upload-artifact v4 同名会冲突。
+      - name: Upload browser evidence
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.full == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: html-evidence-windows-${{ github.sha }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # 原生侧在 Linux 上：两种 feature 形状的测试与 clippy、排版（lane:native）。
+  rust:
+    name: Rust build
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+
+      - name: Install the pinned Rust toolchain
+        # zizmor: ignore[superfluous-actions]
+        # zizmor: ignore[stale-action-refs]
+        # 预装的 Rust 不是钉住的版本（CI-7）；这个 action 没有 tag，只能钉 master 线上的 SHA（CI-16），
+        # 那一版要求显式给 toolchain，漏写就红，不会悄悄装成 stable。
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
+        with:
+          toolchain: '1.94.0'
+          components: clippy, rustfmt
+
+      # Tauri 在 Linux 上编译要 webkit2gtk 那一套（CI-15）；打包才要的 patchelf 与字体不装。
+      - name: Install the Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      # lane:native 的那几个脚本只用 node 内建模块，不用装前端依赖。
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true # CI-14
+
+      - name: Native gates
+        run: bun run lane:native
+
+  # 原生侧在 macOS 上：链系统 WebKit，不用装系统包。
+  rust-macos:
+    name: Rust build macOS
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+
+      - name: Install the pinned Rust toolchain
+        # zizmor: ignore[superfluous-actions]
+        # zizmor: ignore[stale-action-refs]
+        # 与 Linux 那条同一个 action、同一个版本（CI-7、CI-16）。
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
+        with:
+          toolchain: '1.94.0'
+          components: clippy, rustfmt
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true # CI-14
+
+      - name: Native gates
+        run: bun run lane:native
+
+  # 原生侧在 Windows 上：应用本身（lane:native），以及 Windows 专属打印链的交叉检查（lane:windows），
+  # 后者编的是按 #[path] 挂进应用模块的夹具，模块清单从 lib.rs 推出，只能在这里编。
+  windows-print-chain:
+    name: Windows build
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true # CI-14
+
+      - name: Install the validated Rust toolchain
+        # zizmor: ignore[superfluous-actions]
+        # zizmor: ignore[stale-action-refs]
+        # 同上（CI-7、CI-16）；clippy 与 rustfmt 都要显式装。
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
+        with:
+          toolchain: '1.94.0'
+          components: clippy, rustfmt
+
+      # 工具链核对不设 RUST_TOOLCHAIN：设了就是拿它跟自己比，恒绿。
+      - name: Native gates
+        run: bun run lane:native
+
+      - name: Cross check the Windows print chain
+        run: bun run lane:windows
+        env:
+          RUST_TOOLCHAIN: '1.94.0'

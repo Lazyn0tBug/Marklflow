@@ -1,23 +1,34 @@
 /**
  * MarkFlow (墨流) 左栏工作区与大纲组件
- * 对应设计方案第 4.5.2 节：多文档列表、批量导入、可编辑 HTML 还原与实时大纲树
+ * 对应设计方案第 4.5.2 节：多文档列表、统一"打开"入口（html 载荷同门）与实时大纲树
  */
 
-import React, { useState, useRef } from 'react';
+import React, {useState, useRef, useMemo, useReducer} from 'react';
 import {
   FileText,
   ListTree,
+  FolderOpen,
   Plus,
+  SquarePlus,
+  SquareMinus,
   Upload,
   Trash2,
   ChevronLeft,
+  ChevronsUpDown,
   FileCode,
   Search,
-  PanelLeftClose,
 } from 'lucide-react';
-import { DocumentRecord } from '../../core/model/document';
-import { extractOutline } from '../../core/parser/markdownParser';
-import { extractPayloadFromHtml } from '../../core/storage/storage';
+import {DocumentRecord} from '@marklflow/engine/model';
+import {extractOutline} from '@marklflow/engine/parse';
+
+import {
+  outlineReducer,
+  outlineView,
+  type OutlineState,
+  type OutlineView,
+} from '../../application/workspace/outlineState';
+import {measureOpticalShift} from '@/src/platform/layout';
+import {Input} from '../controls/Input';
 
 interface SidebarProps {
   documents: DocumentRecord[];
@@ -25,12 +36,153 @@ interface SidebarProps {
   onSelectDoc: (id: string) => void;
   onCreateDoc: () => void;
   onDeleteDoc: (id: string) => void;
-  onImportDoc: (doc: DocumentRecord) => void;
+  /** **Web 文件选择器的入口** ✓（浏览器 input ⇒⇒ 无绑定副本 ✓）；桌面走 `onOpenNative` ✓ 不用它 ✓。 */
+  onImportFiles: (files: File[]) => void;
+  /** 桌面端的"打开"入口 ✓（§8.1 ✓）⇒⇒ Web 端没有这个入口 ✓ ⇒⇒ 不给就不渲染 ✓。 */
+  onOpenNative?: () => void;
+  importBusy: boolean;
   onScrollToHeading: (headingId: string, line: number) => void;
   currentMarkdown: string;
   activeHeadingId?: string | null;
   onToggleCollapse?: () => void;
+  /** 工作台界面字体与缩放指纹（变化时重新测量大纲图标光学对齐偏移）。 */
+  uiTypographyKey?: string;
 }
+
+interface OutlinePanelProps {
+  view: OutlineView;
+  filter: string;
+  onFilter: (value: string) => void;
+  onToggle: (key: string) => void;
+  onToggleAll: () => void;
+  onJump: (itemId: string, line: number) => void;
+  activeHeadingId: string | null | undefined;
+  activeItemRef: React.RefObject<HTMLButtonElement | null>;
+  entryItemRef: React.RefObject<HTMLButtonElement | null>;
+  panelRef: React.RefObject<HTMLDivElement | null>;
+  textRef: React.RefObject<HTMLSpanElement | null>;
+  setSlot: (element: HTMLElement | null) => void;
+}
+
+/**
+ * 大纲树的渲染。只画视图给的行，不判断折叠、搜索与高亮。
+ */
+const OutlinePanel: React.FC<OutlinePanelProps> = ({
+  view,
+  filter,
+  onFilter,
+  onToggle,
+  onToggleAll,
+  onJump,
+  activeHeadingId,
+  activeItemRef,
+  entryItemRef,
+  panelRef,
+  textRef,
+  setSlot,
+}) => (
+  <div ref={panelRef} className="space-y-2 text-xs">
+    {/* Outline Search */}
+    <div className="relative mb-2 flex items-center gap-1">
+      <div className="relative flex-1">
+        <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-ink-subtle" />
+        <Input
+          size="sm"
+          value={filter}
+          onChange={(e) => onFilter(e.target.value)}
+          placeholder="搜索标题大纲..."
+          className="w-full pl-7 pr-2 bg-canvas/80 border-edge"
+        />
+      </div>
+      <button
+        onClick={onToggleAll}
+        title={view.allExpanded ? '折叠全部大纲' : '展开全部大纲'}
+        aria-label={view.allExpanded ? '折叠全部大纲' : '展开全部大纲'}
+        className="mf-button shrink-0 p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors"
+      >
+        <ChevronsUpDown className="w-3.5 h-3.5" />
+      </button>
+    </div>
+
+    {view.rows.length > 0 ? (
+      <div className="space-y-1">
+        {view.rows.map((row, index) => {
+          const {item, foldable, collapsed: isCollapsed, marked} = row;
+          const indent = (item.level - 1) * 0.625;
+          const isActive = item.id === activeHeadingId;
+          return (
+            <div
+              key={row.key}
+              style={{paddingLeft: `${indent}rem`}}
+              className={`flex items-center rounded transition-colors ${
+                isActive
+                  ? 'bg-primary-surface-deep/80 border border-primary-bright/60 shadow-sm ring-1 ring-primary-bright/30'
+                  : 'border border-transparent hover:bg-surface-hover/60'
+              }`}
+            >
+              {foldable ? (
+                <button
+                  ref={index === 0 ? setSlot : undefined}
+                  onClick={() => onToggle(row.key)}
+                  aria-expanded={!isCollapsed}
+                  data-contains-active={marked ? 'true' : undefined}
+                  aria-label={`${isCollapsed ? '展开' : '折叠'} ${item.text}（第 ${item.line} 行）`}
+                  title={`${isCollapsed ? '展开' : '折叠'}：${item.text}`}
+                  className={`mf-button shrink-0 w-6 h-6 flex items-center justify-center rounded text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-ink ${
+                    marked
+                      ? 'text-primary-ink-highlight'
+                      : 'text-ink-subtle hover:text-primary-ink-highlight'
+                  }`}
+                >
+                  {/* 图标比文字的光学对齐偏移，随字号走（见 index.css 的 --mf-icon-optical-offset）。 */}
+                  {isCollapsed ? (
+                    <SquarePlus
+                      className="w-3.5 h-3.5"
+                      style={{transform: 'translateY(var(--mf-icon-optical-offset))'}}
+                    />
+                  ) : (
+                    <SquareMinus
+                      className="w-3.5 h-3.5"
+                      style={{transform: 'translateY(var(--mf-icon-optical-offset))'}}
+                    />
+                  )}
+                </button>
+              ) : (
+                <span ref={index === 0 ? setSlot : undefined} className="shrink-0 w-6 h-6" />
+              )}
+              <button
+                aria-current={isActive ? 'location' : undefined}
+                ref={isActive ? activeItemRef : row.entry ? entryItemRef : null}
+                onClick={() => onJump(item.id, item.line)}
+                style={{paddingLeft: '0.5rem'}}
+                className={`mf-button flex-1 min-w-0 text-left py-1.5 pr-2 rounded text-xs truncate transition-all flex items-center gap-1.5 ${
+                  isActive
+                    ? 'text-primary-ink-current font-semibold'
+                    : 'text-ink-muted hover:text-primary-ink-highlight'
+                }`}
+                title={`${item.text} (第 ${item.line} 行)`}
+              >
+                <span
+                  ref={index === 0 ? textRef : null}
+                  className={`truncate ${isActive ? 'text-primary-ink-bright font-medium' : ''}`}
+                >
+                  {item.text}
+                </span>
+                {isActive && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-ink shrink-0 ml-auto mr-1 shadow-[0_0_0.375rem_rgba(45,212,191,0.8)] animate-pulse" />
+                )}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    ) : (
+      <div className="text-center py-8 text-ink-subtle text-xs">
+        {view.empty === 'none' ? '当前文档暂无标题 (# 标题)' : '未找到匹配的标题'}
+      </div>
+    )}
+  </div>
+);
 
 export const Sidebar: React.FC<SidebarProps> = ({
   documents,
@@ -38,133 +190,184 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectDoc,
   onCreateDoc,
   onDeleteDoc,
-  onImportDoc,
+  onImportFiles,
+  onOpenNative,
+  importBusy,
   onScrollToHeading,
   currentMarkdown,
   activeHeadingId,
   onToggleCollapse,
+  uiTypographyKey,
 }) => {
   const [activeTab, setActiveTab] = useState<'docs' | 'outline'>('docs');
-  const [outlineFilter, setOutlineFilter] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeItemRef = useRef<HTMLButtonElement | null>(null);
+  const entryItemRef = useRef<HTMLButtonElement | null>(null);
+  const outlinePanelRef = useRef<HTMLDivElement | null>(null);
+  const outlineTextRef = useRef<HTMLSpanElement | null>(null);
+  const outlineSlotRef = useRef<HTMLElement | null>(null);
+  const setOutlineSlot = React.useCallback((element: HTMLElement | null) => {
+    outlineSlotRef.current = element;
+  }, []);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const outline = extractOutline(currentMarkdown);
-  const filteredOutline = outline.filter((h) =>
-    h.text.toLowerCase().includes(outlineFilter.toLowerCase())
+  const outline = useMemo(() => extractOutline(currentMarkdown), [currentMarkdown]);
+  // 大纲的状态机：文档、标题、搜索词与显式覆盖都在这里（§3.2）。
+  const [outlineState, dispatch] = useReducer(outlineReducer, undefined, (): OutlineState => ({
+    docId: currentDocId,
+    items: outline,
+    filter: '',
+    overrides: new Map(),
+    duplicates: new Set(),
+    previousDuplicates: new Set(),
+  }));
+  // 外部世界只有"我变了"这一件事：换文档或内容变化，都走同一条 sync。
+  // 在渲染期派发，React 会立刻以新状态重渲染，不会有旧文档的标题闪一帧。
+  if (outlineState.docId !== currentDocId || outlineState.items !== outline) {
+    dispatch({type: 'sync', docId: currentDocId, items: outline});
+  }
+  const view = useMemo(
+    () => outlineView(outlineState, currentDocId, activeHeadingId),
+    [outlineState, currentDocId, activeHeadingId],
   );
 
-  // 当当前视口中心章节发生变化时，平滑滚动大纲列表使其保持在视野内
+  // 光学对齐：量出图标相对文字该上移多少，写进 CSS 变量。数值来自字体度量，
+  // 不写死常数——换引擎、换字号、换字体都对。字体加载完要重量一次。
+  const applyInkOffset = React.useCallback(() => {
+    const text = outlineTextRef.current,
+      slot = outlineSlotRef.current;
+    if (!text || !slot) return;
+    const shift = measureOpticalShift(text, slot);
+    const value = `${Math.round(shift * 100) / 100}px`;
+    if (document.documentElement.style.getPropertyValue('--mf-icon-optical-offset') !== value)
+      document.documentElement.style.setProperty('--mf-icon-optical-offset', value);
+  }, []);
+  // 光学对齐的测量只依赖**字体度量**与**第一行标题的文本** ✓：
+  // 跟着整份大纲走 ⇒ 每次击键都要重测一次（一次样式重算 + 一次 canvas 量测 +
+  // 一次探针的强制布局 + 一次全局样式失效）✗，而结果并不会因此更准 ✓。
+  const outlineSample = view.rows[0]?.item.text ?? '';
   React.useEffect(() => {
-    if (activeHeadingId && activeItemRef.current) {
-      activeItemRef.current.scrollIntoView({
-        block: 'nearest',
-        behavior: 'smooth',
-      });
-    }
-  }, [activeHeadingId]);
+    // 大纲面板只在"大纲"页签渲染，页签没切过来时量不到元素。
+    if (activeTab !== 'outline') return;
+    applyInkOffset();
+    void document.fonts?.ready.then(applyInkOffset);
+  }, [activeTab, outlineSample, uiTypographyKey, applyInkOffset]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  // Only scroll the outline list; highlighting must never move the horizontal workbench.
+  // 高亮可见就滚到高亮行；高亮被收起的分支挡住，就滚到那个分支的入口行（§6.1）。
+  // 依赖带上入口行：手动收起或展开会换掉目标，位置必须跟着重算。
+  const entranceKey = view.entrance;
+  React.useEffect(() => {
+    const item = activeItemRef.current ?? entryItemRef.current,
+      list = listRef.current;
+    if (!item || !list || item.closest('[inert]') || activeTab !== 'outline') return;
+    const target = item.getBoundingClientRect(),
+      viewport = list.getBoundingClientRect();
+    if (target.top < viewport.top) list.scrollTop += target.top - viewport.top;
+    else if (target.bottom > viewport.bottom) list.scrollTop += target.bottom - viewport.bottom;
+  }, [activeHeadingId, activeTab, entranceKey]);
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const reader = new FileReader();
-
-      reader.onload = (event) => {
-        const content = event.target?.result as string;
-        if (!content) return;
-
-        // 尝试从可编辑 HTML 中提取源载荷
-        if (file.name.endsWith('.html') || file.name.endsWith('.htm')) {
-          const restoredDoc = extractPayloadFromHtml(content);
-          if (restoredDoc) {
-            onImportDoc(restoredDoc);
-            return;
-          }
-        }
-
-        // 普通 Markdown 文件导入
-        const title = file.name.replace(/\.[^/.]+$/, '');
-        const newDoc: DocumentRecord = {
-          schemaVersion: 1,
-          id: 'doc_' + Math.random().toString(36).substring(2, 9),
-          revision: 1,
-          markdown: content,
-          meta: {
-            title,
-            author: 'Imported',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-          theme: {
-            fontFamily: 'sans',
-            fontSize: 15,
-            lineHeight: 1.75,
-            primaryColor: '#0d9488',
-            paperTheme: 'clean-white',
-            paperSize: 'A4',
-            margins: { top: 20, bottom: 25, left: 20, right: 20 },
-          },
-          options: {
-            syntaxProfile: 'commonmark-gfm-v1',
-            mathMode: 'mathml',
-          },
-        };
-        onImportDoc(newDoc);
-      };
-
-      reader.readAsText(file);
-    }
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (files.length && !importBusy) onImportFiles(files);
   };
 
   return (
-    <aside className="w-64 h-full flex flex-col bg-neutral-900 border-r border-neutral-800 text-neutral-200 select-none no-print relative shrink-0">
-      {/* Sidebar Tabs & Collapse Trigger */}
-      <div className="flex items-center border-b border-neutral-800 bg-neutral-950/60 p-1.5 gap-1">
+    <aside className="w-full h-full flex flex-col bg-surface border-r border-edge text-ink select-none no-print relative shrink-0">
+      {/*
+       * 操作行：**在页签上方** ✓ ⇒⇒ 切换文档 / 大纲时位置稳定 ✓（设计 §3 ✓）。
+       *
+       * **两等分：新建 + 打开** ✓ ⇐⇒ 桌面与 Web 同一个"打开"语义 ✓。原桌面第三个按钮"导入"
+       * （无绑定的 .html 载荷还原）已删（2026-12-24 ✓）：唯一独占语义是"不绑定" ✓ ⇒⇒
+       * 而绑定无害（写回按 sourceFormat 写回 html ✓、外改检测与另存为照常 ✓）⇒⇒
+       * 拖放本就走绑定的 openNative ✓ ⇒⇒ 同一个文件点按钮与拖进来必须一个样 ✓。
+       */}
+      <div className="grid grid-cols-2 gap-1.5 px-2 py-1 min-h-[2.375rem] items-center border-b border-edge bg-surface-subtle/60">
         <button
+          type="button"
+          disabled={importBusy}
+          onClick={onCreateDoc}
+          aria-label="新建文档"
+          className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-primary/90 hover:bg-primary text-white text-xs font-medium whitespace-nowrap transition-colors"
+          title="创建新空白 Markdown 文档"
+        >
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span>{onOpenNative ? '新建' : '新建文档'}</span>
+        </button>
+        {/* 平台没有这个能力时不凭布局新增入口 ✓ ⇒⇒ Web 换成浏览器选择器 ✓（设计 §3 ✓）。 */}
+        {onOpenNative ? (
+          <button
+            type="button"
+            disabled={importBusy}
+            aria-busy={importBusy}
+            onClick={onOpenNative}
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
+            title="打开本地文件（系统选择器）"
+          >
+            <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+            <span>打开</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={importBusy}
+            aria-busy={importBusy}
+            onClick={() => fileInputRef.current?.click()}
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
+            title="打开本地文件（浏览器选择器）：载入工作区副本"
+          >
+            <Upload className="w-3.5 h-3.5 shrink-0" />
+            <span>{importBusy ? '处理中…' : '打开文件'}</span>
+          </button>
+        )}
+        {!onOpenNative ? (
+          <input
+            ref={fileInputRef}
+            type="file"
+            disabled={importBusy}
+            multiple
+            accept=".md,.markdown,.txt,.html,.htm"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+        ) : null}
+      </div>
+
+      {/* Sidebar Tabs & Collapse Trigger */}
+      <div className="flex items-center border-b border-edge bg-surface-subtle/60 p-1.5 gap-1">
+        <button
+          type="button"
           onClick={() => setActiveTab('docs')}
-          className={`flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
             activeTab === 'docs'
-              ? 'bg-neutral-800 text-neutral-100 shadow-xs'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/40'
+              ? 'bg-surface-elevated text-ink shadow-xs'
+              : 'text-ink-muted hover:text-ink hover:bg-surface-hover/40'
           }`}
         >
-          <FileText className="w-3.5 h-3.5" />
+          <FileText className="w-3.5 h-3.5 shrink-0" />
           文档 ({documents.length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('outline')}
-          className={`flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+          className={`mf-button flex-1 py-1.5 px-2 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
             activeTab === 'outline'
-              ? 'bg-neutral-800 text-neutral-100 shadow-xs'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/40'
+              ? 'bg-surface-elevated text-ink shadow-xs'
+              : 'text-ink-muted hover:text-ink hover:bg-surface-hover/40'
           }`}
         >
-          <ListTree className="w-3.5 h-3.5" />
+          <ListTree className="w-3.5 h-3.5 shrink-0" />
           大纲 ({outline.length})
         </button>
-        {onToggleCollapse && (
-          <button
-            onClick={onToggleCollapse}
-            className="p-1 rounded-md text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
-            title="侧边点击收起 (隐藏大纲与工作区)"
-          >
-            <PanelLeftClose className="w-4 h-4" />
-          </button>
-        )}
       </div>
 
       {/* Right border edge collapse handle */}
       {onToggleCollapse && (
         <button
+          type="button"
           onClick={onToggleCollapse}
-          className="absolute -right-3 top-1/2 -translate-y-1/2 w-3.5 h-10 bg-neutral-800 hover:bg-teal-700 text-neutral-400 hover:text-white border border-neutral-700/80 rounded-r flex items-center justify-center opacity-60 hover:opacity-100 transition-all z-20 shadow-md group cursor-pointer"
+          className="mf-button absolute -right-3 top-1/2 -translate-y-1/2 w-3.5 h-10 bg-surface-elevated hover:bg-primary-deep text-ink-muted hover:text-white border border-edge-strong/80 rounded-r flex items-center justify-center opacity-60 hover:opacity-100 transition-all z-20 shadow-md group cursor-pointer"
           title="点击侧边：收起侧边栏"
         >
           <ChevronLeft className="w-3 h-3 group-hover:scale-125 transition-transform" />
@@ -172,37 +375,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       {/* Main Tab Content */}
-      <div className="flex-1 overflow-y-auto p-2">
+      <div ref={listRef} className="flex-1 overflow-y-auto p-2">
         {activeTab === 'docs' ? (
           <div className="space-y-1">
-            {/* Action Bar */}
-            <div className="flex items-center gap-1.5 mb-2 px-1">
-              <button
-                onClick={onCreateDoc}
-                className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-teal-600/90 hover:bg-teal-600 text-white text-xs font-medium transition-colors"
-                title="创建新空白 Markdown 文档"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                新建文档
-              </button>
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-1 py-1.5 px-2.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs transition-colors"
-                title="导入 .md 文件或含有载荷的可编辑 .html"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                导入
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept=".md,.markdown,.txt,.html,.htm"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </div>
-
             {/* Document Items List */}
             {documents.map((doc) => {
               const isActive = doc.id === currentDocId;
@@ -210,27 +385,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div
                   key={doc.id}
                   onClick={() => onSelectDoc(doc.id)}
+                  /** **双击文档名 ⇒⇒ 切到大纲页** ✓（2026-12-24 ✓）：单击开文档 ✓，
+                   * 双击顺手看它的骨架 ✓——两页并列，同在侧栏内部完成 ✓，不出组件 ✓。 */
+                  onDoubleClick={() => setActiveTab('outline')}
+                  title="单击打开文档；双击查看大纲"
                   className={`group relative flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors ${
                     isActive
-                      ? 'bg-teal-950/60 text-teal-200 border border-teal-700/60'
-                      : 'hover:bg-neutral-800/60 text-neutral-300 border border-transparent'
+                      ? 'bg-primary-surface-deep/60 text-primary-ink-current border border-primary-deep/60'
+                      : 'hover:bg-surface-hover/60 text-ink-secondary border border-transparent'
                   }`}
                 >
                   <div className="flex items-start gap-2 overflow-hidden pr-6">
                     <FileCode
                       className={`w-4 h-4 shrink-0 mt-0.5 ${
-                        isActive ? 'text-teal-400' : 'text-neutral-500 group-hover:text-neutral-400'
+                        isActive ? 'text-primary-ink' : 'text-ink-subtle group-hover:text-ink-muted'
                       }`}
                     />
                     <div className="overflow-hidden">
                       <div className="text-xs font-medium truncate leading-tight">
                         {doc.meta.title || '未命名文档'}
                       </div>
-                      <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
+                      <div className="text-[0.625rem] text-ink-subtle font-mono mt-0.5">
                         {new Date(doc.meta.updatedAt).toLocaleTimeString('zh-CN', {
                           hour: '2-digit',
                           minute: '2-digit',
-                        })} · Rev {doc.revision}
+                        })}{' '}
+                        · Rev {doc.revision}
                       </div>
                     </div>
                   </div>
@@ -239,11 +419,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (confirm(`确认删除文档 "${doc.meta.title}" 吗？此操作不可撤销。`)) {
-                          onDeleteDoc(doc.id);
-                        }
+                        // **确认在应用层的对话框里问** ✓ ⇒⇒ 不靠宿主的 confirm ✓。
+                        onDeleteDoc(doc.id);
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-neutral-500 hover:text-red-400 rounded transition-all"
+                      className="mf-button opacity-0 group-hover:opacity-100 p-1 text-ink-subtle hover:text-danger-ink rounded transition-all"
                       title="删除文档"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -255,69 +434,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         ) : (
           /* Outline Tab */
-          <div className="space-y-2">
-            {/* Outline Search */}
-            <div className="relative mb-2">
-              <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-neutral-500" />
-              <input
-                type="text"
-                value={outlineFilter}
-                onChange={(e) => setOutlineFilter(e.target.value)}
-                placeholder="搜索标题大纲..."
-                className="w-full pl-7 pr-2 py-1 rounded bg-neutral-950/80 border border-neutral-800 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-teal-500"
-              />
-            </div>
-
-            {filteredOutline.length > 0 ? (
-              <div className="space-y-1">
-                {filteredOutline.map((item) => {
-                  const indent = (item.level - 1) * 10;
-                  const isActive = item.id === activeHeadingId;
-                  return (
-                    <button
-                      key={item.id}
-                      ref={isActive ? activeItemRef : null}
-                      onClick={() => onScrollToHeading(item.id, item.line)}
-                      style={{ paddingLeft: `${indent + 8}px` }}
-                      className={`w-full text-left py-1.5 pr-2 rounded text-xs truncate transition-all flex items-center gap-1.5 ${
-                        isActive
-                          ? 'bg-teal-950/80 border border-teal-500/60 text-teal-200 font-semibold shadow-sm ring-1 ring-teal-500/30'
-                          : 'text-neutral-400 hover:text-teal-300 hover:bg-neutral-800/60 border border-transparent'
-                      }`}
-                      title={`${item.text} (第 ${item.line} 行)`}
-                    >
-                      <span
-                        className={`text-[10px] font-mono shrink-0 px-1 py-0.5 rounded leading-none ${
-                          isActive
-                            ? 'bg-teal-500/30 text-teal-300 font-bold'
-                            : 'bg-neutral-800 text-neutral-500'
-                        }`}
-                      >
-                        H{item.level}
-                      </span>
-                      <span className={`truncate ${isActive ? 'text-teal-100 font-medium' : ''}`}>
-                        {item.text}
-                      </span>
-                      {isActive && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-teal-400 shrink-0 ml-auto mr-1 shadow-[0_0_6px_rgba(45,212,191,0.8)] animate-pulse" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="text-center py-8 text-neutral-500 text-xs">
-                {outline.length === 0 ? '当前文档暂无标题 (# 标题)' : '未找到匹配的标题'}
-              </div>
-            )}
-          </div>
+          <OutlinePanel
+            view={view}
+            filter={outlineState.filter}
+            onFilter={(value) => dispatch({type: 'filter', value})}
+            onToggle={(key) => dispatch({type: 'toggle', key})}
+            onToggleAll={() => dispatch({type: 'toggle-all'})}
+            onJump={(itemId, line) => {
+              // 主动跳转才展开路径；滚动引起的高亮变化不展开。
+              dispatch({type: 'jump', itemId});
+              onScrollToHeading(itemId, line);
+            }}
+            activeHeadingId={activeHeadingId}
+            activeItemRef={activeItemRef}
+            entryItemRef={entryItemRef}
+            panelRef={outlinePanelRef}
+            textRef={outlineTextRef}
+            setSlot={setOutlineSlot}
+          />
         )}
-      </div>
-
-      {/* Footer System Info */}
-      <div className="p-2.5 border-t border-neutral-800 bg-neutral-950/40 text-[11px] text-neutral-500 flex items-center justify-between">
-        <span className="font-mono">MarkFlow Storage</span>
-        <span className="text-teal-400">IndexedDB 本地</span>
       </div>
     </aside>
   );

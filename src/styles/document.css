@@ -1,0 +1,309 @@
+/* The content carries the margin; the page geometry (paged preview, PDF, DOCX) replaces it.
+   The measure is relative to the sheet, not the window, so a narrow pane keeps a readable column. */
+:root {
+  --mf-content-padding: clamp(1rem, 4cqi, 3.5rem);
+}
+/* The document queries its own content area, never the workbench viewport. */
+.mf-document-shell {
+  box-sizing: border-box;
+  background: transparent;
+  color: inherit;
+  min-width: 0;
+  container-name: mf-document;
+  container-type: inline-size;
+}
+.mf-doc {
+  box-sizing: border-box;
+  color: var(--mf-doc-ink, var(--mf-ink, #1f2937));
+  background: var(--mf-paper, #ffffff);
+  font-family: var(--mf-font, system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif);
+  font-size: var(--mf-size, 15px);
+  line-height: var(--mf-leading, 1.75);
+  overflow-wrap: anywhere;
+  min-width: 0;
+  text-align: start;
+  padding: var(--mf-content-padding);
+}
+.mf-doc h1,
+.mf-doc h2,
+.mf-doc h3,
+.mf-doc h4,
+.mf-doc h5,
+.mf-doc h6 {
+  color: inherit;
+  line-height: 1.35;
+  font-weight: 650;
+  break-after: avoid;
+  margin: 1.4em 0 0.6em;
+}
+.mf-doc h1 {
+  font-size: 2em;
+}
+.mf-doc h2 {
+  font-size: 1.5em;
+}
+.mf-doc h3 {
+  font-size: 1.25em;
+}
+.mf-doc h4,
+.mf-doc h5,
+.mf-doc h6 {
+  font-size: 1.1em;
+}
+.mf-doc p,
+.mf-doc figure,
+.mf-doc blockquote,
+.mf-doc pre,
+.mf-doc table {
+  margin: 0.85em 0;
+}
+.mf-doc ul,
+.mf-doc ol {
+  padding-inline-start: 1.6em;
+  margin: 0.75em 0;
+}
+.mf-doc ul {
+  list-style: disc;
+}
+.mf-doc ol {
+  list-style: decimal;
+}
+.mf-doc li {
+  margin: 0.25em 0;
+}
+.mf-doc blockquote {
+  border-inline-start: 2px solid var(--mf-primary, #0d9488);
+  padding: 0.5em 1em;
+  background: var(--mf-doc-quote-bg, #f0f7f5);
+  color: var(--mf-doc-quote-ink, #37594f);
+}
+.mf-doc a {
+  color: var(--mf-primary, #0d9488);
+  text-decoration: underline;
+}
+.mf-doc table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.92em;
+}
+.mf-doc th,
+.mf-doc td {
+  border: 1px solid var(--mf-doc-border, #d1d5db);
+  padding: 0.5em 0.65em;
+}
+.mf-doc th {
+  font-weight: 650;
+  background: var(--mf-doc-table-head, #f3f4f6);
+}
+.mf-doc [align='left'] {
+  text-align: left;
+}
+.mf-doc [align='right'] {
+  text-align: right;
+}
+.mf-doc [align='center'] {
+  text-align: center;
+}
+.mf-doc pre,
+.mf-doc code {
+  font-family: var(--mf-doc-code-font, Consolas, 'Cascadia Code', 'Microsoft YaHei', monospace);
+}
+.mf-doc code {
+  font-size: 0.9em;
+  background: var(--mf-doc-inline-code-bg, #f3f4f6);
+  padding: 0.12em 0.3em;
+  border-radius: 3px;
+}
+.mf-doc pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 1em;
+  background: var(--mf-code-bg, var(--mf-doc-code-bg, #f1f5f9));
+  color: var(--mf-code-ink, var(--mf-doc-code-ink, #1e293b));
+  border: 1px solid var(--mf-code-border, #dbe2ea);
+  border-radius: 6px;
+  line-height: 1.6;
+  tab-size: 2;
+  white-space: pre;
+}
+.mf-doc pre code {
+  background: none;
+  padding: 0;
+  color: inherit;
+}
+.mf-doc .mf-tok-comment {
+  color: var(--mf-code-comment, #5c6773);
+  font-style: italic;
+}
+.mf-doc .mf-tok-keyword {
+  color: var(--mf-code-keyword, #a626a4);
+  font-weight: 500;
+}
+.mf-doc .mf-tok-string {
+  color: var(--mf-code-string, #2e7d32);
+}
+.mf-doc .mf-tok-number {
+  color: var(--mf-code-number, #b45309);
+}
+.mf-doc .mf-tok-type {
+  color: var(--mf-code-type, #0e7490);
+}
+.mf-doc .mf-tok-function {
+  color: var(--mf-code-function, #1d4ed8);
+}
+.mf-doc .mf-tok-operator {
+  color: var(--mf-code-operator, #0f766e);
+}
+.mf-doc .mf-tok-attribute {
+  color: var(--mf-code-attribute, #9a3412);
+}
+.mf-doc .mf-tok-variable {
+  color: var(--mf-code-variable, #be123c);
+}
+.mf-doc .mf-tok-punctuation {
+  color: var(--mf-code-punctuation, #475569);
+}
+.mf-doc img,
+.mf-doc svg {
+  max-width: 100%;
+  height: auto;
+}
+.mf-doc figure {
+  min-width: 0;
+}
+.mf-doc figcaption {
+  font-size: 0.85em;
+  color: var(--mf-doc-muted, #5f6874);
+}
+.mf-doc math {
+  font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', serif;
+  font-size: 1.05em;
+  color: inherit;
+}
+.mf-doc math[display='block'] {
+  margin: 0.4em 0;
+  overflow: auto;
+  text-align: center;
+}
+.mf-doc .mf-math {
+  display: block;
+  text-align: center;
+  max-width: 100%;
+  overflow: auto;
+  margin: 1em 0;
+  overscroll-behavior-inline: contain;
+  color: var(--mf-formula-ink, inherit);
+  background: var(--mf-formula-block-bg, transparent);
+  border: 1px solid var(--mf-formula-block-border, transparent);
+  border-radius: 6px;
+  padding: var(--mf-formula-block-padding, 0);
+}
+.mf-doc .mf-math math,
+.mf-doc .mf-math mjx-container,
+.mf-doc .mf-math svg {
+  color: inherit;
+}
+.mf-doc .mf-diagram {
+  max-width: 100%;
+  overflow: auto;
+  margin: 1em 0;
+  overscroll-behavior-inline: contain;
+}
+.mf-doc .mf-diagram .mf-diagram {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.mf-doc .mf-diagram svg {
+  display: block;
+  margin: auto;
+}
+.mf-doc .mf-diagram-dark {
+  background: var(--mf-diagram-dark-bg, #141923);
+  border: 1px solid var(--mf-diagram-dark-border, #263042);
+  color: var(--mf-diagram-dark-ink, #f8fafc);
+  border-radius: 6px;
+  padding: 1em;
+}
+.mf-doc .markflow-inline-math {
+  display: inline;
+  vertical-align: baseline;
+  color: var(--mf-formula-inline-ink, var(--mf-formula-ink, inherit));
+  background: var(--mf-formula-inline-bg, transparent);
+  padding: var(--mf-formula-inline-padding, 0);
+  border-radius: 4px;
+}
+.mf-doc .markflow-inline-math math,
+.mf-doc .markflow-inline-math mjx-container,
+.mf-doc .markflow-inline-math svg {
+  color: inherit;
+}
+.mf-doc mjx-container {
+  display: inline-block;
+  vertical-align: middle;
+  color: inherit;
+}
+.mf-doc mjx-container[display='true'] {
+  display: block;
+  text-align: center;
+}
+.mf-doc mjx-assistive-mml {
+  display: none;
+}
+.mf-doc .mf-diagnostic {
+  padding: 0.7em;
+  border: 1px solid var(--mf-doc-diag-border, #b45309);
+  background: var(--mf-doc-diag-bg, #fffbeb);
+  color: var(--mf-doc-diag-ink, #78350f);
+  white-space: pre-wrap;
+}
+.mf-doc hr {
+  border: 0;
+  border-top: 1px solid var(--mf-doc-border, #d1d5db);
+  margin: 1.5em 0;
+}
+.mf-doc .mf-page-break {
+  break-after: page;
+  page-break-after: always;
+  border-top: 1px dashed var(--mf-doc-page-break, #94a3b8);
+}
+.mf-doc details {
+  margin: 1em 0;
+}
+.mf-doc summary {
+  cursor: pointer;
+}
+.mf-doc .mf-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25em;
+  gap: clamp(0.75rem, 2cqi, 1.5rem);
+}
+@container mf-document (max-width:44rem) {
+  .mf-doc .mf-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mf-doc h1 {
+    font-size: 1.7em;
+  }
+  .mf-doc th,
+  .mf-doc td {
+    padding: 0.35em 0.45em;
+  }
+}
+@media (max-width: 480px) {
+  body > .mf-document-shell {
+    margin: 0 !important;
+  }
+  body > .mf-document-shell > .mf-doc {
+    padding: 1rem !important;
+  }
+}
+.mf-doc .mf-table {
+  display: table;
+}
+.mf-doc .mf-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}

@@ -1,0 +1,70 @@
+# MarkFlow 运行期配置（只读基线层）。
+#
+# 两层位置（docs/specs/data-and-storage.md §4.4）：
+# 1. 基线层：<app_root>\conf\markflow.toml（开发期为仓库根，发布期为安装目录，只读）；
+# 2. 用户覆写层（可选、手写）：<app_root>\markflow.toml（与基线同目录、随应用目录走），按表级
+#    字段覆写本文件，程序绝不自动回写该文件；应用目录只读（如 Program Files）时覆写层不生效。
+#
+# 日志目录：开发期落于 <仓库根>\log\，发布期优先落 <app_root>\log\（随应用目录走），
+# 应用目录不可写时回退 <app_local_data_dir>\log\，全部不可用则文件日志停用。
+# 相对路径（如探针夹具）按 <app_root> 解析。
+#
+# 任一层缺失或写坏均不阻断启动（保留有效层或回退默认值）；
+# 最终来源记进 run_start 的 config_source / log_directory_source ✓。
+
+[log]
+# 全局级别：error / warn / info / debug / trace / off。
+# 空或未知值使用 info。
+level = "info"
+# 记录形态：json / text。机器验收以 json 为准。
+format = "json"
+# 终端镜像仅用于显式排障。
+stdout = false
+# 页面日志接收等待上限，范围 10..2000 ms；不限制业务命令。
+call_timeout_ms = 200
+# 已结束运行的日志保留天数，1..365；不设归档数量或目录总量上限。
+retention_days = 14
+
+[export]
+# 导出的根：web（浏览器打印对话框 ✓）或 native（Windows 的静默路径 ✓）。
+# 选了 native 而平台没有这个能力时**不回落** ✓ —— 前端要明说 ✓。
+root = "native"
+
+[window]
+# 桌面窗口外框用哪套样式 ✓ ⇒⇒ 两个取值 ✓ ⇒⇒ 别的值按 `app` 走 ✓。
+#
+# `app` = 应用自己的 ✓ ⇒⇒ 三个窗口按钮用**角色色**（teal 墨）✓ ⇒⇒
+# `windows` = Windows 惯例 ✓ ⇒⇒ 按钮透明底、悬停变灰、关闭键悬停变红 ✓ ⇒⇒
+#
+# **那条浅灰边框两种都有** ✓ ⇒⇒ 它是**窗体**的一部分 ⇒⇒ 与配色无关 ✓ ⇒⇒
+# ⇒⇒ 无边框窗口看着"浮着"，加一条带圆角的边就稳了 ✓ ⇒⇒
+#
+# **改了要重启应用** ✓ ⇒⇒ 配置是启动时读的 ✓（同其余各段 ✓）。
+style = "app"
+
+[resources]
+# 本地资源读取的第一次加工在哪一侧（本地资源支持 §8.1 ✓）：
+# true = 原生同遍产出事实并随载荷携带（缺省 ✓）；false = 原生只交字节，
+# sha256 / dataUri 由引擎按 web 计算路自算（两侧等价由契约测试钉住 ✓）。
+native_facts = true
+
+[probe]
+# 受控样本的归档原件。必须加载归档原件，不能走 dev server ✓。
+sample = "tests/fixtures/pdf-probe/frozen-sample.html"
+# 静默 PDF 的输出目标。
+pdf_output = "tests/fixtures/pdf-probe/probe-pdf-output.pdf"
+# 是否让探针页做一次产品形态的打印（会弹原生保存对话框）。
+product_print = false
+# 页面就绪的护栏（秒）：探针得有个结论，不能永远等下去。
+page_ready_timeout_seconds = 60
+# 读报告的总数上限（秒）：探针请了人来选目标，得容得下人的时间。
+report_timeout_seconds = 600
+
+[diagrams]
+# 受控本机图形工具（PlantUML / Graphviz，默认关闭，零 PATH 探测 ✓）。
+# 开启时须显式配置真实存在的绝对可执行文件路径（修改后重启生效）。
+enabled = false
+plantuml_bin = ""
+graphviz_bin = ""
+# 单次图形渲染进程超时上限（毫秒，范围 1000..30000）。
+timeout_ms = 10000

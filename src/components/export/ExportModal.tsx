@@ -1,274 +1,555 @@
+import {
+  defaultExportSession,
+  resolveExportSession,
+  type ResolvedExportSession,
+} from '@/src/platform/exportService';
+import type {ResourceSet} from '@marklflow/engine';
+import type {DocumentFontOverrides, OutputIssue} from '@marklflow/engine/model';
+import type {ExportService} from '../../application/exports/exportService';
+import {exportFile} from '../../application/exports/exportFile';
+import {
+  canSubmitExport,
+  clampExportSelectionForPageCount,
+  classifyExportOutcome,
+  createInitialExportSelection,
+  effectiveImageScope,
+  exportFormatBlockReason,
+  exportTargetDescription,
+  exportTargetDescriptors,
+  exportTargetFullTitle,
+  exportTargetProduct,
+  isDocxBlocked,
+  isPreconsentedDocxMatch,
+  isWholeImageTooLong,
+  resolvePreconsentedDocxKey,
+  selectExportTargetCard,
+  selectedExportFormat,
+  targetCardForTarget,
+  wholeImageLimitNote,
+  type ExportDialogSelection,
+  type ExportPluginDescriptor,
+} from '../../application/exports/exportDialog';
+import {BUILT_IN_EXPORT_DESCRIPTORS} from '../../application/exports/plugins/descriptors';
+
+import {documentTitle} from '@marklflow/engine/parse';
+import {DocumentRecord} from '@marklflow/engine/model';
+
+import {reportAsync, reportFailure} from '@/src/platform/failures';
+import {openPageCall} from '@/src/platform/callSpan';
 /**
  * MarkFlow (墨流) 导出控制中心
- * 依据设计方案第 8 章与 4.5.4 节实现
- * 覆盖：静态阅读 HTML、可编辑单文件 HTML (含源载荷)、浏览器打印 A4 PDF、原生 DOCX
+ * 依据设计方案第 8 章、§8F 与 4.5.4 节实现
+ *
+ * **模型：格式无关的导出对话框主壳** ✓ ⇒⇒
+ * - 纯选择态、格式映射、目标文案、降级指纹与结果归类下沉至 `application/exports/exportDialog.ts` 与格式描述符 ✓
+ * - 各格式族的图标、选项控件与兼容性审查面板经 `src/components/export/plugins/*` 扩展槽挂载 ✓
+ * - 平台根解析与导出服务选择收口于 `platform/exportService.ts` ✓（UI 不直接依赖 web / tauri 具体导出服务 ✓）
+ * - 本组件只承担对话框生命周期、通用控件渲染、焦点协调与用户确认交互，不认识任何具体格式名 ✓
  */
 
-import React, { useState } from 'react';
-import { X, Download, Printer, FileCode, FileText, CheckCircle, AlertTriangle, Layers } from 'lucide-react';
-import { DocumentRecord } from '../../core/model/document';
-import { generateExportHtml } from '../../core/export/htmlExporter';
-import { exportDocumentToDocx } from '../../core/export/docxExporter';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {X, Download} from 'lucide-react';
+import {Button} from '../controls/Button';
+import {Input} from '../controls/Input';
+import {DialogShell} from '../controls/Dialog';
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
+import {ExportTargetStrip, type ExportTargetChoice} from './ExportTargetStrip';
+import {
+  BUILT_IN_EXPORT_UI_PLUGINS,
+  findExportUiPlugin,
+  resolveExportUiIcon,
+  type ExportUiPlugin,
+} from './plugins/builtInUiPlugins';
+
+import {diagnostic, diagnosticTrace, resetDiagnosticTrace} from '@/src/platform/diagnostics';
+
+export type {ExportFormat} from '../../application/exports/exportService';
 
 interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   document: DocumentRecord;
   mathMode: 'mathml' | 'svg';
+  /** **当前文档的会话资产集** ✓（M6c ✓）：预告用会话语义 ✓，接受操作由服务冻结 ✓（§2 ✓）。 */
+  resources: ResourceSet;
+  /** 应用级文档字体槽映射（同步至 HTML / PDF / DOCX 导出）。 */
+  documentFonts?: DocumentFontOverrides | undefined;
+  onNotice?: (notice: ExportNotice) => void;
+  messageRegionId?: string;
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
+  /** 可选自定义格式描述符清单（默认使用内置五大格式族 ✓）。 */
+  descriptors?: readonly ExportPluginDescriptor[];
+  /** 可选自定义格式 UI 插件清单（默认使用内置五大格式 UI 插件 ✓）。 */
+  uiPlugins?: readonly ExportUiPlugin[];
 }
 
-export type ExportFormat = 'editable-html' | 'reading-html' | 'docx' | 'print-pdf' | 'markdown';
+/** The outcome of one export, reported outside the dialog so a system window cannot hide it. */
+export interface ExportNotice {
+  message: string;
+  tone: 'success' | 'info' | 'warning' | 'error';
+}
 
-export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, document: doc, mathMode }) => {
-  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('editable-html');
-  const [fileName, setFileName] = useState<string>(doc.meta.title || 'MarkFlow-Document');
+export const ExportModal: React.FC<ExportModalProps> = ({
+  isOpen,
+  onClose,
+  document: doc,
+  mathMode,
+  resources,
+  documentFonts,
+  onNotice,
+  messageRegionId,
+  returnFocusRef,
+  descriptors = BUILT_IN_EXPORT_DESCRIPTORS,
+  uiPlugins = BUILT_IN_EXPORT_UI_PLUGINS,
+}) => {
+  const closeRef = useRef(onClose);
+  const reviewDismissed = useRef(false),
+    openRef = useRef(isOpen),
+    reviewResolver = useRef<((accepted: boolean) => void) | null>(null);
+  openRef.current = isOpen;
+  const [reviewing, setReviewing] = useState(false),
+    [docxIssues, setDocxIssues] = useState<readonly OutputIssue[]>([]);
+  const finishReview = (accepted: boolean) => {
+    const resolve = reviewResolver.current;
+    reviewResolver.current = null;
+    setReviewing(false);
+    // 确认的答复只有这一条路 ✓ ⇒⇒ 记在这里就够还原"谁答复了什么" ✓。
+    if (resolve) diagnostic('export-dialog', 'review-answered', accepted ? 'accepted' : 'refused');
+    resolve?.(accepted);
+  };
+  closeRef.current = () => {
+    reviewDismissed.current = true;
+    finishReview(false);
+    onClose();
+  };
+
+  const [selection, setSelection] = useState<ExportDialogSelection>(() => {
+    const initial = createInitialExportSelection();
+    const firstTarget = descriptors[0]?.targets[0];
+    return firstTarget ? {...initial, target: firstTarget} : initial;
+  });
+  const [pageCount, setPageCount] = useState<number | undefined>(undefined);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string>(
+    () => documentTitle(doc.markdown, doc.meta.title) || 'MarkFlow-Document',
+  );
+  const [allowSourceFallback, setAllowSourceFallback] = useState(false);
+
+  // 导出服务与根选择统一走 `platform/exportService` 入口 ✓。
+  const [service, setService] = useState<ExportService>(() => defaultExportSession().service);
+  const sessionPromise = useRef<Promise<ResolvedExportSession>>(
+    Promise.resolve(defaultExportSession()),
+  );
+
+  const wholeTooLong = isWholeImageTooLong(pageCount);
+  const wholeLimitNote = wholeImageLimitNote(pageCount);
+  const card = targetCardForTarget(selection.target, descriptors);
+  const scope = effectiveImageScope(selection.imageScope, pageCount);
+  const selectedFormat = selectedExportFormat(selection, descriptors);
+  const activeUiPlugin = findExportUiPlugin(card, uiPlugins);
+  const OptionsPanel = activeUiPlugin?.OptionsPanel;
+  const ReviewPanel = activeUiPlugin?.ReviewPanel;
+
+  useEffect(() => {
+    if (wholeTooLong && selection.imageScope === 'whole') {
+      setSelection((prev) => clampExportSelectionForPageCount(prev, pageCount));
+    }
+  }, [wholeTooLong, selection.imageScope, pageCount]);
+
+  const targetChoices = useMemo<readonly ExportTargetChoice[]>(
+    () =>
+      exportTargetDescriptors(doc.theme.paperSize, descriptors).map((descriptor) => ({
+        ...descriptor,
+        icon: resolveExportUiIcon(descriptor.id, uiPlugins),
+      })),
+    [doc.theme.paperSize, descriptors, uiPlugins],
+  );
+  const selectedFull = exportTargetFullTitle(card, scope, doc.theme.paperSize, descriptors);
+  const description = exportTargetDescription(selection.target, doc.theme.paperSize, descriptors);
+  const product = exportTargetProduct(selection.target, doc.theme.paperSize, descriptors);
+  const docxBlocked = isDocxBlocked(docxIssues);
+
+  useEffect(() => {
+    let cancelled = false;
+    sessionPromise.current = resolveExportSession();
+    reportAsync(
+      'export-failed',
+      sessionPromise.current.then((resolved) => {
+        if (cancelled) return;
+        setService(resolved.service);
+      }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!service.busy) {
+      setAllowSourceFallback(false);
+      setDocxIssues([]);
+    }
+  }, [doc.id, doc.markdown, selectedFormat, service]);
+
+  useEffect(() => {
+    if (!isOpen || service.busy || !service.supportsPreflight?.(selectedFormat, 'issues')) return;
+    let cancelled = false;
+    service
+      .preflight(selectedFormat, doc, {
+        allowRemoteAssets: selection.allowRemoteAssets,
+        resources,
+        ...(documentFonts ? {fonts: documentFonts} : {}),
+      })
+      .then(({issues}) => {
+        if (cancelled || !issues) return;
+        diagnostic('export-dialog', 'docx-preview', issues.length);
+        setDocxIssues(issues);
+      })
+      .catch(() => {
+        /* 预告不出来 ⇒⇒ 不预告 ⇒⇒ 导出那一次会查并说明 ✓ */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, doc, service, selectedFormat, selection.allowRemoteAssets, resources, documentFonts]);
+
+  useEffect(() => {
+    if (!isOpen || service.busy) return;
+    let cancelled = false;
+    setPageCount(undefined);
+    service
+      .countPages?.(doc, {
+        mathMode,
+        allowRemoteAssets: selection.allowRemoteAssets,
+        resources,
+        ...(documentFonts ? {fonts: documentFonts} : {}),
+      })
+      .then((count) => {
+        if (!cancelled) setPageCount(count);
+      })
+      .catch(() => {
+        /* 数不出来时不禁用 ⇒⇒ 导出层会拒并说明 ✓ */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, doc, service, mathMode, selection.allowRemoteAssets, resources, documentFonts]);
+
+  useEffect(() => {
+    if (isOpen && !service.busy) {
+      setFileName(documentTitle(doc.markdown, doc.meta.title) || 'MarkFlow-Document');
+      setAllowSourceFallback(false);
+      setSelection((prev) => ({...prev, allowRemoteAssets: false}));
+      setDocxIssues([]);
+    }
+  }, [isOpen, doc.id, service]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      reviewDismissed.current = true;
+      if (reviewResolver.current) {
+        diagnostic('export-dialog', 'closed-with-review-pending');
+        finishReview(false);
+      }
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    openRef.current = isOpen;
+    return () => {
+      openRef.current = false;
+      reviewDismissed.current = true;
+      if (reviewResolver.current) diagnostic('export-dialog', 'unmounted-with-review-pending');
+      reviewResolver.current?.(false);
+      reviewResolver.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const consentInputId = activeUiPlugin?.reviewConsentInputId;
+    if (reviewing && consentInputId) window.document.getElementById(consentInputId)?.focus();
+  }, [reviewing, activeUiPlugin]);
 
   if (!isOpen) return null;
 
   const handleExport = async () => {
+    if (reviewing) {
+      if (allowSourceFallback && !docxBlocked) finishReview(true);
+      return;
+    }
+    const call = openPageCall('page_export', {exportFormat: selectedFormat});
+    call.started();
+    const preconsented = resolvePreconsentedDocxKey(
+      {
+        format: selectedFormat,
+        allowSourceFallback,
+        issues: docxIssues,
+      },
+      descriptors,
+    );
+    const resolved = await sessionPromise.current.catch((error) => {
+      onNotice?.({message: '导出准备失败：无法确定导出方式', tone: 'error'});
+      void reportFailure({
+        category: 'export-failed',
+        detail: String(error),
+        cause: error,
+        ...(call.callId === undefined ? {} : {callId: call.callId}),
+      });
+      call.finished('error');
+      return undefined;
+    });
+    if (!resolved) return;
+    const chosen = resolved.service;
+    if (chosen.busy) {
+      onNotice?.({message: '正在导出，请稍候', tone: 'info'});
+      call.finished('blocked');
+      return;
+    }
+    const blockedFormatReason = exportFormatBlockReason(
+      selectedFormat,
+      resolved.choice,
+      descriptors,
+    );
+    if (blockedFormatReason) {
+      onNotice?.({message: blockedFormatReason, tone: 'error'});
+      call.finished('blocked');
+      return;
+    }
+    reviewDismissed.current = false;
     setIsExporting(true);
-    setExportSuccess(null);
-
-    const safeName = fileName.trim() || 'MarkFlow-Document';
-
+    setDocxIssues([]);
+    resetDiagnosticTrace();
+    diagnostic('export-dialog', 'run-started', selectedFormat);
     try {
-      if (selectedFormat === 'print-pdf') {
-        // 调用系统级打印
-        setIsExporting(false);
-        onClose();
-        setTimeout(() => {
-          window.print();
-        }, 150);
-        return;
+      const result = await chosen.run(
+        {
+          document: doc,
+          format: selectedFormat,
+          fileName,
+          mathMode,
+          allowRemoteAssets: selection.allowRemoteAssets,
+          resources,
+          ...(documentFonts ? {fonts: documentFonts} : {}),
+        },
+        {
+          confirmDocx: (issues) => {
+            if (!openRef.current || reviewDismissed.current) {
+              diagnostic('export-dialog', 'review-skipped', issues.length);
+              return Promise.resolve(false);
+            }
+            if (isPreconsentedDocxMatch(preconsented, issues)) {
+              diagnostic('export-dialog', 'review-preconsented', issues.length);
+              return Promise.resolve(true);
+            }
+            setDocxIssues(issues);
+            setAllowSourceFallback(false);
+            setReviewing(true);
+            diagnostic('export-dialog', 'review-opened', issues.length);
+            return new Promise<boolean>((resolve) => {
+              reviewResolver.current = resolve;
+            });
+          },
+        },
+      );
+      diagnostic(
+        'export-dialog',
+        'run-finished',
+        result.status + '/' + (chosen.busy ? 'busy' : 'idle'),
+      );
+      const outcome = classifyExportOutcome(result);
+      if (outcome.issues) setDocxIssues(outcome.issues);
+      const trace = diagnosticTrace();
+      if (outcome.action.kind === 'failure') {
+        await reportFailure({
+          category: outcome.action.category,
+          message: outcome.action.message,
+          detail: outcome.action.message + '\n' + trace,
+          ...(outcome.action.tone ? {tone: outcome.action.tone} : {}),
+          ...(call.callId === undefined ? {} : {callId: call.callId}),
+        });
+      } else if (outcome.action.kind === 'notice') {
+        onNotice?.({
+          message: outcome.action.message,
+          tone: outcome.action.tone,
+        });
       }
-
-      if (selectedFormat === 'editable-html') {
-        const html = generateExportHtml(doc, { includeEditablePayload: true, mathMode });
-        downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName}.markflow.html`);
-        setExportSuccess(`已成功下载可编辑 HTML，含全量 Markdown 载荷`);
-      } else if (selectedFormat === 'reading-html') {
-        const html = generateExportHtml(doc, { includeEditablePayload: false, mathMode });
-        downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName}.html`);
-        setExportSuccess(`已成功生成静态阅读 HTML`);
-      } else if (selectedFormat === 'docx') {
-        const blob = await exportDocumentToDocx(doc);
-        downloadBlob(blob, `${safeName}.docx`);
-        setExportSuccess(`已成功导出原生 DOCX 文档 (OpenXML)`);
-      } else if (selectedFormat === 'markdown') {
-        downloadBlob(new Blob([doc.markdown], { type: 'text/markdown;charset=utf-8' }), `${safeName}.md`);
-        setExportSuccess(`已成功下载原始 Markdown 文件`);
-      }
+      call.finished(outcome.callStatus);
     } catch (err) {
-      console.error('Export error:', err);
-      alert('导出过程出错: ' + String(err));
+      await reportFailure({
+        category: 'export-failed',
+        detail: String(err),
+        cause: err,
+        ...(call.callId === undefined ? {} : {callId: call.callId}),
+      });
+      call.finished('error');
     } finally {
       setIsExporting(false);
     }
   };
 
-  const downloadBlob = (blob: Blob, name: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print animate-in fade-in duration-200">
-      <div className="w-full max-w-2xl rounded-xl bg-neutral-900 border border-neutral-700/80 shadow-2xl text-neutral-100 overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950/40">
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-teal-500/10 text-teal-400 border border-teal-500/20">
-              <Download className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-neutral-100">导出与发布文档</h2>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                基于冻结修订快照 (Rev {doc.revision}) 输出自包含成品
+    <DialogShell
+      titleId="export-dialog-title"
+      initialFocus="#export-file-name"
+      onClose={() => closeRef.current()}
+      coordinatedRegionId={messageRegionId}
+      returnFocusRef={returnFocusRef}
+      overlayId="export-overlay"
+      className="w-full max-w-lg max-h-[90dvh] border-edge-strong/80 overflow-hidden flex flex-col"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-edge bg-surface-subtle/40">
+        <div className="flex items-center justify-end gap-2.5">
+          <div className="p-1.5 rounded-lg bg-primary-bright/10 text-primary-ink border border-primary-bright/20">
+            <Download className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 id="export-dialog-title" className="text-base font-semibold text-ink">
+              导出与发布文档
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              {isExporting && service.sourceLabel
+                ? (reviewing ? '等待确认：' : '正在导出：') + service.sourceLabel
+                : '基于冻结修订快照 (Rev ' + doc.revision + ')'}
+            </p>
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => closeRef.current()}
+          aria-label="关闭导出窗口"
+        >
+          <X className="w-5 h-5" />
+        </Button>
+      </div>
+
+      {/* Content */}
+      <div className="p-6 space-y-5 overflow-y-auto min-h-0">
+        {/* File Name */}
+        <div>
+          <label
+            htmlFor="export-file-name"
+            className="block text-xs font-medium text-ink-secondary mb-1.5"
+          >
+            导出文件名称
+          </label>
+          <Input
+            id="export-file-name"
+            aria-describedby="export-suggested-name"
+            disabled={isExporting}
+            value={fileName}
+            onChange={(e) => setFileName(e.target.value)}
+            placeholder="输入文件名..."
+          />
+          <p id="export-suggested-name" className="mt-1.5 text-xs text-ink-muted wrap-anywhere">
+            建议文件名：{exportFile(fileName, selectedFormat).name}
+          </p>
+        </div>
+
+        {/* 导出目标：**横着的一排** ✓ ⇒⇒ 一次只显示所选那一个的说明与选项 ✓ ⇒⇒ */}
+        <div>
+          <div className="mb-2 text-xs font-medium text-ink-secondary">选择导出目标格式</div>
+          <ExportTargetStrip
+            choices={targetChoices.map((choice) => ({
+              ...choice,
+              disabled: isExporting || choice.disabled === true,
+            }))}
+            value={card}
+            onChange={(next) => {
+              setSelection((prev) =>
+                selectExportTargetCard(prev, next, pageCount, undefined, descriptors),
+              );
+            }}
+          />
+          <Card
+            data-export-target-detail
+            className="mt-3 min-h-[11.25rem] rounded-xl border border-edge border-t-[0.125rem] border-t-primary bg-surface-subtle/40 p-4 text-ink ring-0"
+          >
+            <CardHeader>
+              <CardTitle className="text-[0.9375rem] font-semibold text-ink">
+                {selectedFull}
+              </CardTitle>
+              <CardDescription className="text-[0.8125rem] leading-relaxed text-ink-muted">
+                {description}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              <p className="text-xs leading-relaxed text-ink-secondary">
+                <span className="text-ink-subtle">产物：</span>
+                {product}
               </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-100 hover:bg-neutral-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 space-y-5">
-          {/* File Name */}
-          <div>
-            <label className="block text-xs font-medium text-neutral-300 mb-1.5">导出文件主名称</label>
-            <input
-              type="text"
-              value={fileName}
-              onChange={(e) => setFileName(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700/80 text-sm text-neutral-100 focus:outline-none focus:border-teal-500 transition-colors"
-              placeholder="输入文件名..."
-            />
-          </div>
-
-          {/* Format Selection Grid */}
-          <div>
-            <label className="block text-xs font-medium text-neutral-300 mb-2">选择导出目标格式</label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {/* 可编辑 HTML */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('editable-html')}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'editable-html'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-teal-500/10 text-teal-400 shrink-0 mt-0.5">
-                  <Layers className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5 font-medium text-xs text-neutral-100">
-                    可编辑单文件 HTML
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-teal-900/60 text-teal-300 font-mono">推荐</span>
-                  </div>
-                  <p className="text-[11px] text-neutral-400 mt-1 leading-normal">
-                    独立自包含排版网页，同时内嵌 Base64 权威源载荷。双击可阅读，重新拖入可 100% 还原编辑。
-                  </p>
-                </div>
-              </button>
-
-              {/* 打印 A4 PDF */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('print-pdf')}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'print-pdf'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-sky-500/10 text-sky-400 shrink-0 mt-0.5">
-                  <Printer className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs text-neutral-100">打印 / 保存为 A4 PDF</div>
-                  <p className="text-[11px] text-neutral-400 mt-1 leading-normal">
-                    调用浏览器无损物理打印通道，输出矢量化、文字可选取、分页准确的正式 A4 规格 PDF。
-                  </p>
-                </div>
-              </button>
-
-              {/* 原生 DOCX */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('docx')}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'docx'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-blue-500/10 text-blue-400 shrink-0 mt-0.5">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs text-neutral-100">Word 原生文档 (.docx)</div>
-                  <p className="text-[11px] text-neutral-400 mt-1 leading-normal">
-                    利用 docx 引擎生成真正 OpenXML 格式，原生标题、段落、列表与表格在 Word/WPS 中完全可编辑。
-                  </p>
-                </div>
-              </button>
-
-              {/* 纯净静态 HTML */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('reading-html')}
-                className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
-                  selectedFormat === 'reading-html'
-                    ? 'bg-neutral-800 border-teal-500 ring-1 ring-teal-500/30'
-                    : 'bg-neutral-950/50 border-neutral-800 hover:border-neutral-700'
-                }`}
-              >
-                <div className="p-2 rounded bg-amber-500/10 text-amber-400 shrink-0 mt-0.5">
-                  <FileCode className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs text-neutral-100">纯净静态阅读 HTML</div>
-                  <p className="text-[11px] text-neutral-400 mt-1 leading-normal">
-                    不携带任何源数据，体积轻便紧凑，适合公开发布或交付第三方直接阅读。
-                  </p>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Capabilities Diagnostics Box */}
-          <div className="p-3 rounded-lg bg-neutral-950/60 border border-neutral-800 text-xs">
-            <div className="flex items-center gap-2 font-medium text-neutral-300 mb-1">
-              <AlertTriangle className="w-3.5 h-3.5 text-teal-400" />
-              <span>当前格式排版特性与能力矩阵诊断</span>
-            </div>
-            <div className="text-[11px] text-neutral-400 space-y-0.5">
-              {selectedFormat === 'editable-html' && (
-                <div>• 公式采用 <strong>{mathMode.toUpperCase()}</strong> 渲染；源载荷支持再次导入 MarkFlow 无损重构。</div>
-              )}
-              {selectedFormat === 'print-pdf' && (
-                <div>• 建议在系统打印对话框中将“边距”设置为“无”或“默认”，以匹配 MarkFlow A4 纸张仿真。</div>
-              )}
-              {selectedFormat === 'docx' && (
-                <div>• 段落与表格映射为 Word 原生对象；复杂数学公式转换为格式化标注以保证高兼容性。</div>
-              )}
-              {selectedFormat === 'reading-html' && (
-                <div>• 页面内嵌自包含 CSS 与公式渲染，接收方无需安装任何插件或字体库即可阅读。</div>
-              )}
-            </div>
-          </div>
-
-          {exportSuccess && (
-            <div className="p-2.5 rounded-lg bg-teal-950/50 border border-teal-800/80 text-xs text-teal-300 flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />
-              <span>{exportSuccess}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-800 bg-neutral-950/40">
-          <button
-            type="button"
-            onClick={() => setSelectedFormat('markdown')}
-            className="text-xs text-neutral-400 hover:text-neutral-200 underline transition-colors"
-          >
-            下载原始 Markdown (.md)
-          </button>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={isExporting}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-medium bg-teal-600 hover:bg-teal-500 text-white transition-colors disabled:opacity-50 shadow-md shadow-teal-950/30"
-            >
-              <Download className="w-4 h-4" />
-              {isExporting ? '正在生成...' : selectedFormat === 'print-pdf' ? '唤起系统打印' : '立即导出并保存'}
-            </button>
-          </div>
+              {OptionsPanel ? (
+                <OptionsPanel
+                  selection={selection}
+                  isExporting={isExporting}
+                  scope={scope}
+                  wholeTooLong={wholeTooLong}
+                  wholeLimitNote={wholeLimitNote}
+                  onUpdateSelection={setSelection}
+                />
+              ) : null}
+              {ReviewPanel && docxIssues.length > 0 ? (
+                <ReviewPanel
+                  format={selectedFormat}
+                  issues={docxIssues}
+                  blocked={docxBlocked}
+                  allowSourceFallback={allowSourceFallback}
+                  isExporting={isExporting}
+                  reviewing={reviewing}
+                  onAllowSourceFallbackChange={setAllowSourceFallback}
+                />
+              ) : null}
+            </CardContent>
+          </Card>
         </div>
       </div>
-    </div>
+
+      {/* Footer Actions —— 勾选框按习惯在下面 ✓ */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-t border-edge bg-surface-subtle/40">
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
+          <input
+            type="checkbox"
+            disabled={isExporting}
+            checked={selection.allowRemoteAssets}
+            onChange={(e) => {
+              const allowRemoteAssets = e.target.checked;
+              setSelection((prev) => ({...prev, allowRemoteAssets}));
+            }}
+          />
+          允许联网收集文档外部图片（受 CORS 限制）
+        </label>
+        <div className="flex items-center justify-end gap-2.5">
+          <Button
+            variant="secondary"
+            size="md"
+            className="shrink-0"
+            onClick={() => closeRef.current()}
+          >
+            关闭
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={handleExport}
+            disabled={
+              !canSubmitExport(
+                {
+                  reviewing,
+                  isExporting,
+                  format: selectedFormat,
+                  docxIssues,
+                  allowSourceFallback,
+                },
+                descriptors,
+              )
+            }
+          >
+            <Download className="w-4 h-4" />
+            {reviewing ? '确认并导出' : isExporting ? '正在生成...' : '立即导出并保存'}
+          </Button>
+        </div>
+      </div>
+    </DialogShell>
   );
 };

@@ -1,0 +1,342 @@
+/*
+ * 消息的独立样式入口（设计 §5、§7 S-1）。
+ *
+ * **这份 CSS 自己站得住** ✓：不 import 任何东西 ✓ ⇒ ⇒ 只加载它就能看见三种形状 ✓
+ * ⇒ ⇒ 因此它把用到的每个属性都写全 ✓（按钮、列表、标题都自己兜住 ✓ ⇒ ⇒ 不指望宿主的重置 ✓）。
+ *
+ * **不依赖工作台** ✓：不引用宿主任何一个类 ✓ ⇒ ⇒ 令牌只有自己这一套 ✓（`--mf-message-*` ✓）
+ * ⇒ ⇒ 宿主改外观 ⇒ 覆盖令牌或改 `color-scheme` ✓，不改这里 ✓。
+ *
+ * **层是声明出来的** ✓：全部收在 `@layer mf-message` 里 ✓ ⇒ ⇒ 谁压过谁不靠导入顺序 ✓
+ * ⇒ ⇒ 接入时由应用入口登记层序 ✓（`@layer theme, base, mf-message, components, utilities` ✓）。
+ *
+ * **形状与语气是数据属性** ✓：`data-shape` / `data-tone` ✓ ⇒ ⇒ 视觉归这份 CSS ✓
+ * ⇒ ⇒ React 只出结构 ✓ ⇒ ⇒ 纯 HTML 样例也能被同一份 CSS 正确渲染 ✓。
+ *
+ * **现代特性直接用** ✓：`light-dark()`、`color-mix()`、`:has()` ✓ ⇒ ⇒ 不写兜底 ✓
+ * ⇒ ⇒ 老内核上颜色会失效 ✓ ⇒ ⇒ 这是接受的代价 ✓（本应用不特地兼容老内核 ✓）。
+ * ⇒ ⇒ 因此**主题靠 `color-scheme`** ✓ ⇒ ⇒ 宿主声明它 ✓ ⇒ ⇒ 消息区继承它 ✓。
+ *
+ * **特异性策略** ✓：几何（位置、尺寸、边距）用 `:where()` ✓ ⇒ ⇒ 宿主要接管不必改这里 ✓；
+ * 文字与语气用类选择器 ✓ ⇒ ⇒ 压得住宿主的元素选择器 ✓（`p { margin: 1rem }` 那种 ✓）。
+ */
+
+@layer mf-message {
+  /* ---------- 令牌 ---------- */
+
+  /* 三个入口都带上令牌 ✓ ⇒ ⇒ 单独用一张卡片也成立 ✓。 */
+  .mf-message,
+  .mf-message-card,
+  .mf-message-result {
+    /* 表面**半透明** ✓ ⇒ ⇒ 底下工作台透一点上来 ✓ ⇒ ⇒ 不沉重 ✓。 */
+    --mf-message-surface: light-dark(rgb(252 252 253 / 0.94), rgb(26 26 28 / 0.94));
+    --mf-message-ink: light-dark(#171717, #f5f5f5);
+    --mf-message-muted: light-dark(#525252, #b4b4b8);
+    --mf-message-accent: light-dark(#0d9488, #2dd4bf);
+    --mf-message-warn: light-dark(#b45309, #fbbf24);
+    --mf-message-danger: light-dark(#b91c1c, #f87171);
+
+    --mf-message-width: 26rem;
+    --mf-message-gap: 0.625rem;
+    --mf-message-pad: 0.875rem;
+    --mf-message-radius: 0.75rem;
+    --mf-message-size: 0.8125rem;
+    --mf-message-leading: 1.55;
+    /* 阴影要**柔** ✓ ⇒ ⇒ 托住层次，不压出重量 ✓。 */
+    --mf-message-shadow:
+      0 1.125rem 2.5rem -0.75rem rgb(0 0 0 / 0.35), 0 0.25rem 0.75rem -0.375rem rgb(0 0 0 / 0.18);
+    --mf-message-inset-inline: 1rem;
+    --mf-message-inset-block: 2.5rem;
+    /* Body portal: above modal layers (50); the empty surface never catches clicks. */
+    --mf-message-z: 80;
+  }
+
+  /* ---------- 消息区 ---------- */
+
+  /*
+   * 位置与尺寸用 `:where()` ✓ ⇒ ⇒ 宿主要挪位置、不必改这里 ✓
+   * ⇒ ⇒ 优先级最低 ⇒ ⇒ 宿主自己的类与工具类说了算 ✓。
+   */
+  :where(.mf-message) {
+    /*
+     * 主题开关 ✓：**跟着宿主走** ✓ ⇒ ⇒ 宿主在根上设的 `color-scheme` 就是这一区的 ✓
+     * ⇒ ⇒ 宿主的明暗切换说了算 ✓ ⇒ ⇒ 这里不另设一套 ✓。
+     *
+     * **为什么是 `inherit` 而不是 `light dark`** ✓：继承只发生在元素自己没有声明时 ✓
+     * ⇒ ⇒ 这一层若自己声明了 `light dark` ⇒ ⇒ 宿主的值就被挡住 ⇒ ⇒ 两边就分家了 ✓。
+     *
+     * 宿主什么都不设 ⇒ ⇒ 落到 `normal` ⇒ ⇒ `light-dark()` 取浅色那支 ✓ ⇒ ⇒ 仍是可用的一份 ✓。
+     */
+    color-scheme: inherit;
+    position: fixed;
+    inset-block-end: var(--mf-message-inset-block);
+    inset-inline-end: var(--mf-message-inset-inline);
+    z-index: var(--mf-message-z);
+    display: flex;
+    flex-direction: column;
+    /* 不写 `align-items: flex-end` ✓：列容器里内容溢出时，靠端对齐会把顶部那截推到滚不到的地方 ✓
+       ⇒ ⇒ 默认的 stretch 让内容从头顶排起 ✓ ⇒ ⇒ 限高之后照样能滚上去 ✓。 */
+    gap: var(--mf-message-gap);
+    width: min(var(--mf-message-width), calc(100vw - 2 * var(--mf-message-inset-inline)));
+    max-height: min(70vh, 30rem);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    /* 空处不吃点击 ✓ ⇒ ⇒ 不挡工作台 ✓。 */
+    pointer-events: none;
+  }
+
+  /* 里面有卡片时卡片自己接点击 ✓。 */
+  :where(.mf-message) > * {
+    pointer-events: auto;
+  }
+
+  /* ---------- 卡片 ---------- */
+
+  .mf-message-card {
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--mf-message-pad);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--mf-message-gap);
+    background: var(--mf-message-surface);
+    color: var(--mf-message-ink);
+    /* 边是**发丝** ✓ ⇒ ⇒ 半透明面上才看得出层次 ✓。 */
+    border: 1px solid color-mix(in oklab, var(--mf-message-ink) 14%, transparent);
+    border-radius: var(--mf-message-radius);
+    box-shadow: var(--mf-message-shadow);
+    font-size: var(--mf-message-size);
+    line-height: var(--mf-message-leading);
+    font-family: inherit;
+    text-align: start;
+  }
+
+  /* 持续的那条留一道语气边 ✓ ⇒ ⇒ 与瞬时的那条一眼能分开 ✓。 */
+  .mf-message-card[data-shape='persistent'] {
+    border-inline-start: 0.1875rem solid var(--mf-message-tone, var(--mf-message-ink));
+  }
+
+  /*
+   * 语气只管语气 ✓ ⇒ ⇒ 不管播报紧急度 ✓（那是调用方的事 ✓）。
+   *
+   * **两个角色分开** ✓：`--mf-message-tone` 给那道语气边 ✓（中性是灰的 ✓）；
+   * `--mf-message-heading` 给标题 ✓（中性不强调 ✓ ⇒ ⇒ 标题仍是正文色 ✓）。
+   */
+  .mf-message-card[data-tone='success'],
+  .mf-message-result[data-tone='success'] {
+    --mf-message-tone: var(--mf-message-accent);
+    --mf-message-heading: var(--mf-message-accent);
+  }
+  .mf-message-card[data-tone='info'],
+  .mf-message-result[data-tone='info'] {
+    --mf-message-tone: var(--mf-message-muted);
+    --mf-message-heading: var(--mf-message-ink);
+  }
+  .mf-message-card[data-tone='warning'],
+  .mf-message-result[data-tone='warning'] {
+    --mf-message-tone: var(--mf-message-warn);
+    --mf-message-heading: var(--mf-message-warn);
+  }
+  .mf-message-card[data-tone='error'],
+  .mf-message-result[data-tone='error'] {
+    --mf-message-tone: var(--mf-message-danger);
+    --mf-message-heading: var(--mf-message-danger);
+  }
+
+  /* 内容列 ✓ ⇒ ⇒ 动作列靠边 ✓。 */
+  .mf-message-card__content {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .mf-message-card__title {
+    margin: 0;
+    font-size: var(--mf-message-size);
+    font-weight: 600;
+    color: var(--mf-message-heading, var(--mf-message-ink));
+    text-wrap: balance;
+  }
+
+  .mf-message-card__text {
+    margin: 0;
+    /* 长文件名与无空格文本都换行 ✓。 */
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .mf-message-card__detail {
+    margin-block-start: 0.25rem;
+    padding-block-start: 0.25rem;
+    border-block-start: 1px solid color-mix(in oklab, var(--mf-message-ink) 12%, transparent);
+    color: var(--mf-message-muted);
+  }
+
+  .mf-message-card__detail-text {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  /* 动作行 ✓：三种形状共用 ✓。 */
+  .mf-message-actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  /* ---------- 按钮 ---------- */
+
+  .mf-message-button {
+    box-sizing: border-box;
+    appearance: none;
+    margin: 0;
+    padding: 0.125rem 0.375rem;
+    font: inherit;
+    font-size: var(--mf-message-size);
+    line-height: var(--mf-message-leading);
+    color: var(--mf-message-ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: calc(var(--mf-message-radius) / 2);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .mf-message-button:hover {
+    border-color: color-mix(in oklab, var(--mf-message-ink) 18%, transparent);
+  }
+
+  .mf-message-button:focus-visible {
+    outline: 0.125rem solid var(--mf-message-accent);
+    outline-offset: 0.125rem;
+  }
+
+  .mf-message-button--primary {
+    color: var(--mf-message-accent);
+    border-color: var(--mf-message-accent);
+  }
+
+  /* 颜色计算 ✓：只给一个色相 ⇒ ⇒ 悬停底色由它算出来 ✓。 */
+  .mf-message-button:hover {
+    background: color-mix(in oklab, var(--mf-message-ink) 10%, transparent);
+  }
+  .mf-message-button:focus-visible {
+    outline-color: color-mix(in oklab, var(--mf-message-accent) 70%, transparent);
+  }
+
+  /* ---------- 焦点在卡片里 ---------- */
+
+  /*
+   * `:has()` 只做增强 ✓ ⇒ ⇒ 键盘焦点仍有按钮自己的焦点环 ✓
+   * ⇒ ⇒ 没有任何功能依赖它 ✓。
+   */
+  .mf-message-card:has(:focus-visible) {
+    outline: 0.125rem solid var(--mf-message-accent);
+    outline-offset: 0.125rem;
+  }
+
+  /* ---------- 进与退 ---------- */
+
+  /*
+   * **退场** ✓：渐隐 + 往下沉一点 ✓ ⇒ ⇒ 定时消失的那条不是"啪"地没了 ✓。
+   *
+   * 谁在退场由外面说 ✓ ⇒ ⇒ 这里只认 `data-leaving` ✓ ⇒ ⇒ 组件不决定消失 ✓。
+   */
+  .mf-message-card[data-leaving='true'],
+  .mf-message-result[data-leaving='true'] {
+    opacity: 0;
+    transform: none;
+    transition: opacity 120ms ease-in;
+    /* **看不见了就不该吃点击** ✓ ⇒ ⇒ 退场期间右下角那一块不该是死的 ✓。 */
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mf-message-card,
+    .mf-message-result {
+      transition:
+        opacity 180ms ease,
+        transform 180ms ease;
+    }
+    .mf-message-card[data-leaving='true'],
+    .mf-message-result[data-leaving='true'] {
+      /* Escape the scroll region's clipping; finish with the card below the viewport. */
+      position: var(--mf-message-exit-position, static);
+      top: var(--mf-message-exit-top, auto);
+      left: var(--mf-message-exit-left, auto);
+      width: var(--mf-message-exit-width, 100%);
+      transform: translateY(max(0px, calc(100dvh - var(--mf-message-exit-top, 0px))));
+      transition:
+        opacity 280ms ease-in,
+        transform 280ms ease-out;
+    }
+    /* 老内核整块丢弃这一条 ✓ ⇒ ⇒ 卡片照常出现 ✓。 */
+    @starting-style {
+      .mf-message-card,
+      .mf-message-result {
+        opacity: 0;
+        transform: translateY(0.25rem);
+      }
+    }
+  }
+
+  /* ---------- 操作结果区 ---------- */
+
+  .mf-message-result {
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--mf-message-pad);
+    background: var(--mf-message-surface);
+    color: var(--mf-message-ink);
+    border: 1px solid color-mix(in oklab, var(--mf-message-ink) 14%, transparent);
+    border-radius: var(--mf-message-radius);
+    box-shadow: var(--mf-message-shadow);
+    font-size: var(--mf-message-size);
+    line-height: var(--mf-message-leading);
+    font-family: inherit;
+    text-align: start;
+  }
+
+  .mf-message-result__title {
+    margin: 0 0 0.25rem;
+    font-size: var(--mf-message-size);
+    font-weight: 600;
+    /* 整块的语气落在标题上 ✓ ⇒ ⇒ 逐条的语气另说 ✓ ⇒ ⇒ 两层不混 ✓。 */
+    color: var(--mf-message-heading, var(--mf-message-ink));
+  }
+
+  /* 预检会把列表的记号与边距清掉 ✓ ⇒ ⇒ 这里自己写回来 ✓。 */
+  .mf-message-result__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    color: var(--mf-message-muted);
+    max-height: 12rem;
+    overflow-y: auto;
+  }
+
+  .mf-message-result__list li {
+    overflow-wrap: anywhere;
+  }
+
+  /* 失败的那一条自己偏红 ✓ ⇒ ⇒ 一批结果里哪条坏了，一眼看见 ✓。 */
+  .mf-message-result__list li[data-failed='true'] {
+    color: var(--mf-message-danger);
+  }
+}
+
+@layer mf-message {
+  @media (prefers-reduced-motion: reduce) {
+    .mf-message-card[data-leaving='true'],
+    .mf-message-result[data-leaving='true'] {
+      transform: none;
+    }
+  }
+}

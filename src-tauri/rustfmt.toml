@@ -1,0 +1,9 @@
+# rustfmt 的配置。
+#
+# **行尾钉死** ✓：rustfmt 默认 `newline_style = "Native"` ✓ ⇒ ⇒ 跟着宿主机走 ✓ ⇒ ⇒
+# 同一份代码在 macOS 上排过、在 Linux 上检查 ⇒ ⇒ 结果取决于**哪台机器跑的** ✓ ⇒ ⇒
+# 闸门的结果不可复现 ✓ ⇒ ⇒ 故钉成 Unix（LF）✓ ⇒ ⇒ 三台机器跑出来的结果一样 ✓。
+#
+# 与之配套：仓库根的 `.gitattributes` 已经把 `*` 钉成 `text=auto eol=lf` ✓（git 取出时
+# 不转行尾 ✓）—— 这里管的是**排版器写出来的**行尾 ✓ ⇒ ⇒ 两头一致 ✓。
+newline_style = "Unix"

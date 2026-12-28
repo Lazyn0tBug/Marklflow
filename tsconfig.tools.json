@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2022"]
+  },
+  "include": ["scripts/**/*.ts", "*.config.ts", "*.config.mts", "*.config.cts"],
+  "exclude": [
+    "scripts/measure-architecture-baseline.ts",
+    "scripts/pdf-probe-sample.ts",
+    "scripts/check-engine-package.ts"
+  ]
+}

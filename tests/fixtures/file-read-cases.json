@@ -1,0 +1,68 @@
+{
+  "cases": [
+    {
+      "id": "utf8-plain",
+      "bytes": "48656c6c6f",
+      "expect": {
+        "kind": "text",
+        "text": "Hello"
+      }
+    },
+    {
+      "id": "utf8-empty",
+      "bytes": "",
+      "expect": {
+        "kind": "text",
+        "text": ""
+      }
+    },
+    {
+      "id": "utf8-chinese",
+      "bytes": "e4b8ade69687",
+      "expect": {
+        "kind": "text",
+        "text": "中文"
+      }
+    },
+    {
+      "id": "utf8-bom",
+      "bytes": "efbbbf48656c6c6f",
+      "expect": {
+        "kind": "text",
+        "text": "Hello"
+      }
+    },
+    {
+      "id": "utf8-bom-twice",
+      "bytes": "efbbbfefbbbf78",
+      "expect": {
+        "kind": "text",
+        "text": "\ufeffx"
+      }
+    },
+    {
+      "id": "utf8-nul-passes",
+      "bytes": "610062",
+      "expect": {
+        "kind": "text",
+        "text": "a\u0000b"
+      }
+    },
+    {
+      "id": "utf8-truncated",
+      "bytes": "e4b8",
+      "expect": {
+        "kind": "code",
+        "code": "invalid-utf8"
+      }
+    },
+    {
+      "id": "utf8-invalid-byte",
+      "bytes": "ff",
+      "expect": {
+        "kind": "code",
+        "code": "invalid-utf8"
+      }
+    }
+  ]
+}

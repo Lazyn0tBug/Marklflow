@@ -1,0 +1,8 @@
+node_modules/**
+dist/**
+src-tauri/target/**
+.code-review-graph/**
+.git/**
+log/**
+.claude/**
+*.log

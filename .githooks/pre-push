@@ -1,0 +1,3 @@
+#!/bin/sh
+# 推送前按改动跑对应的 lane，见 scripts/hooks/pre-push.ts
+exec bun scripts/hooks/pre-push.ts "$@"

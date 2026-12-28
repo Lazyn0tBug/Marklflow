@@ -1,0 +1,25 @@
+name: Nightly
+
+# 每天全跑一次（含 Windows 上的 e2e），覆盖平时按改动跳过的部分。
+# 定时触发只在默认分支（main）上生效：这个文件要先到 main 才会开始跑；
+# 别的分支随时可以在 Actions 页面手动触发 CI 的 workflow_dispatch 全跑。
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 每天 03:00（Asia/Tokyo）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  full:
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [main, architecture-refactor]
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    with:
+      full: true
+      ref: ${{ matrix.branch }}

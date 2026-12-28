@@ -4,39 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MarkFlow 墨流 - Markdown 排版与发布工作台</title>
-    <meta name="description" content="开箱即用、支持公式与图表、具备流式与 A4 分页预览、支持单文件 HTML 与 DOCX 导出的专业 Markdown 编辑工作台。" />
+    <meta
+      name="description"
+      content="开箱即用、支持公式与图表、具备流式与 A4 分页预览、支持单文件 HTML 与 DOCX 导出的专业 Markdown 编辑工作台。"
+    />
     <meta property="og:title" content="MarkFlow 墨流 - Markdown 排版与发布工作台" />
-    <meta property="og:description" content="开箱即用、支持公式与图表、具备流式与 A4 分页预览、支持单文件 HTML 与 DOCX 导出的专业 Markdown 编辑工作台。" />
+    <meta
+      property="og:description"
+      content="开箱即用、支持公式与图表、具备流式与 A4 分页预览、支持单文件 HTML 与 DOCX 导出的专业 Markdown 编辑工作台。"
+    />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-      window.MathJax = {
-        options: {
-          renderActions: {
-            assistiveMml: []
-          }
-        },
-        tex: {
-          inlineMath: [['$', '$'], ['\\(', '\\)']],
-          displayMath: [['$$', '$$'], ['\\[', '\\]']],
-          packages: {'[+]': ['ams', 'newcommand', 'configmacros', 'mathtools']}
-        },
-        svg: {
-          fontCache: 'local'
-        },
-        startup: {
-          typeset: false
-        }
-      };
-    </script>
-    <script src="/vendor/mathjax/tex-mml-svg.js"></script>
+    <!--
+      **公式引擎运行时不再在这里** ✓ ⇒⇒ 那 2 MB 由宿主惰性取 ✓ ⇒⇒
+      ⇒⇒ 没有公式的文档不必付那份代价 ✓ ⇒⇒ 应用先起 ✓ ⇒⇒
+      ⇒⇒ 配置也搬进了宿主那一侧 ✓ ⇒⇒ 于是"运行时在不在"说得清 ✓ ⇒⇒
+      ⇒⇒ 页面里不再占着 `window.MathJax` ✓ ⇒⇒（`src/platform/web/mathJaxRuntime.ts` ✓ ⇒⇒《自绘窗口外框》外的《启动与加载》§3 ✓）
+    -->
+    <!--
+      **首帧底色** ✓ ⇒⇒ 样式表与脚本到之前 ⇒⇒ 页面默认是白底 ⇒⇒ 启动时先白一下再变深（《启动与加载》§6 ✓）⇒⇒
+      ⇒⇒ 默认深色且不落盘 ⇒⇒ 每次启动都是深色 ⇒⇒ 这里直接给深色 ⇒⇒
+      ⇒⇒ **只设 `html`、走同一个变量** ⇒⇒ 这条不在层里 ⇒⇒ 优先于样式表里那条 ⇒⇒ 写死颜色会把浅色模式的底也盖住 ⇒⇒
+      ⇒⇒ 用 `var(--mf-app-bg, …)` ⇒⇒ 变量还没有时取深色 ⇒⇒ 切到浅色时照样跟着变量走 ✓ ⇒⇒
+      ⇒⇒ 值与 `src/styles/tokens.css` 的 `--mf-app-bg`、桌面主窗口的 `backgroundColor` 同一个（`tests/unit/startup-background.test.ts` ✓ 钉住）
+    -->
+    <style>
+      html {
+        background: var(--mf-app-bg, #0a0a0a);
+      }
+    </style>
   </head>
   <body class="bg-neutral-900 text-neutral-100 antialiased overflow-hidden select-none">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
