@@ -6,7 +6,7 @@
 
 ## 1. 治理原则与安全红线
 
-1. **便携优先、用户数据根兜底（桌面端）**：MarkFlow 定位为轻量小工具——手写配置覆写与运行日志**优先随应用目录走**（`<app_root>/markflow.toml`、`<app_root>/log/`），拷贝目录即迁移、删除目录即重置；应用目录只读（如 `Program Files`）时两项自动回退 `<app_local_data_dir>/`。其余运行期自动写入（文档库、文件关联、偏好、会话快照、窗口几何）一律收敛于 `<app_local_data_dir>/`，绝不假设其外任何位置可写。
+1. **便携优先、用户数据根兜底（桌面端）**：MarkFlow 定位为轻量小工具——手写配置覆写与运行日志**优先随应用目录走**（`<app_root>/markflow.toml`、`<app_root>/log/`），拷贝目录即迁移、删除目录即重置；应用目录只读（如 `Program Files`）时运行日志自动回退 `<app_local_data_dir>/log/`；手写覆写只认 `<app_root>/markflow.toml`，不回退（见 §4.4）。其余运行期自动写入（文档库、文件关联、偏好、会话快照、窗口几何）一律收敛于 `<app_local_data_dir>/`，绝不假设其外任何位置可写。
 2. **安全边界不可破（`INV-SYNC-8` / `INV-SELECT-1`）**：真实本地文件路径与磁盘内容摘要始终只驻留 Rust 原生层，绝不进入 `DocumentRecord`、前端状态、WebView IndexedDB 或 `localStorage`。
 3. **手工配置与自动落盘严格隔离**：程序自动高频写回的偏好与工作区状态绝不写回 `markflow.toml`，避免破坏人工手写的注释与格式。
 4. **中立端口与双端对等**：上层业务只消费 `DocumentStorePort`、`PreferencesPort`、`WorkspaceSessionPort` 与 `NativeBindingStorePort` 等纯应用层端口；Web 与桌面端按宿主特征注入底层实现，不向应用层泄漏平台分支。
