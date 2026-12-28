@@ -1,75 +1,29 @@
 /**
- * **本地与 CI 的门必须同一份** ✓ ⇒⇒ 差一处就红 ✓ ⇒⇒ 而不是靠文档记着 ✓。
+ * 门禁对账：本地与 CI 跑的是同一份门清单（`scripts/lanes.ts`）。
  *
- * **为什么要有这道门** ✓：[故障档案](../docs/ci-incidents.md) 的 **CI-15**（新加的门，第一次跑才红 ✓）
- * 与 **CI-16**（本地跑的是子集，CI 跑的是整档 ✓）栽过同一个坑 ✓ ⇒⇒ 而根子是
- * **两处各写一份清单** ✓ ⇒⇒ 人保持一致 ⇒⇒ 人会漏 ✓。
+ * 来由：CI-15（新加的门第一次跑才红）与 CI-16（本地跑的是子集）都出在"两处各写一份清单"。
+ * 现在清单只有 `scripts/lanes.ts` 一份，这道门核对其余各处都指向它：
  *
- * **这一道问的是"跑了哪些"** ✓：[工作流自身的检查](../docs/ci.md) 里那道（`check:workflow-gates` ✓）
- * 问的是**字面量**（action 钉没钉 SHA ✓、缓存关没关 ✓、`permissions` ✓）⇒⇒ 两道各问一半 ✓
- * ⇒⇒ **"CI 少跑了一个门"这件事，之前没有人问过** ✓ ⇒⇒ 现在有人问了 ✓。
+ * 1. package.json 的 lane、分组与聚合脚本都交给 `scripts/run-lane.ts`，不在脚本里另写一份链；
+ * 2. 清单里的每一步都是 package.json 里存在的脚本；
+ * 3. 每个 `check:*` 脚本都在某条 lane 里，或明确列为按需（防止"写了门却没人跑"）；
+ * 4. CI 在每条 lane 声明的每个平台上都调到了它，且 CI 只调 lane、不手抄门命令；
+ * 5. 各工作流钉的 Rust 工具链与 rust-toolchain.toml 一致（CI-7）。
  *
- * **清单只有一份** ✓：**lane 清单写在这份脚本里** ✓ ⇒⇒ 本地跑它 ✓、CI 跑它 ✓
- * ⇒⇒ 聚合器（`check:full` ✓）也由它核对 ✓ ⇒⇒ 三处一致由这道门保证 ✓。
- *
- * **五条规则** ✓：
- *
- * 1. **每个 lane 都在它该跑的那些平台上被 CI 调到** ✓ ⇒⇒ 某平台少一道 ⇒⇒ 这道门红 ✓。
- * 2. **CI 里每个门步骤都是某个 lane** ✓ ⇒⇒ 手抄的门命令（`cargo test` ✓、`playwright test` ✓）⇒⇒ 红 ✓。
- * 3. **聚合器恰好是那些 lane** ✓ ⇒⇒ 漏一个 lane ⇒⇒ 全面门就不是全面 ⇒⇒ 红 ✓。
- * 4. **快车道是全面门的子集** ✓ ⇒⇒ 快车道里不许出现全面门之外的东西 ✓ ⇒⇒ "子集冒充整档"被挡住 ✓。
- * 5. **工作流钉的工具链就是仓库钉的工具链** ✓ ⇒⇒ rustfmt 的排版与 clippy 的 lint
- *    集合跟着版本走 ✓ ⇒⇒ 两处各钉各的 ⇒⇒ "本地绿 CI 红"（CI-7 ✓）与三方排版分裂
- *    （2026-12-27 实测 ✓）都会回来 ✓ ⇒⇒ 一处事实（`rust-toolchain.toml` ✓）⇒⇒ 每个
- *    工作流的 `toolchain:` 声明都要等于它 ✓。
- *
- * **为什么平台这件事要写死** ✓：原生侧那三道（Linux ✓、macOS ✓、Windows ✓）跑的是同一道门 ✓
- * ⇒⇒ 只在开发机上验过的那一半 ⇒⇒ 交付平台上没人知道 ✓ ⇒⇒ 平台是清单的一部分 ✓
- * ⇒⇒ 少一个平台 ⇒⇒ 这道门红 ✓（CI-8 ✓、CI-10 ✓ 记的就是这件事 ✓）。
+ * 门的顺序不再单独钉死：顺序只写在清单里，执行器一步不落地跑完。
  */
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {AGGREGATES, GROUPS, LANES, ON_DEMAND} from './lanes';
 import {ranDirectly} from './lib/paths';
 
-/** **CI 的工作流** ✓ ⇒⇒ 门的那一份清单在这里 ✓。 */
 const WORKFLOW = '.github/workflows/ci.yml';
+const RUNNER = 'bun scripts/run-lane.ts';
 
-/**
- * **lane 清单** ✓：**一条 lane 是一组门** ✓ ⇒⇒ 同一组门在每个平台上跑的是**同一道** ✓。
- *
- * **平台这一维是写死的** ✓：不是"CI 上有就行" ✓ ⇒⇒ 是"该跑它的平台都得跑" ✓。
- *
- * **两条 lane 的平台是窄的** ✓ ⇒⇒ 那是它们**天生如此** ✓ ⇒⇒ 不是"漏了" ✓：
- *
- * - `lane:build` 只在 ubuntu 上 ✓ ⇒⇒ 因为**发布产物**只有那条路上有 ✓
- *   （tag 才发 ✓ ⇒⇒ 别的平台上没有产物可发 ✓ ⇒⇒ 建了也没地方去 ✓）。
- * - `lane:windows` 只在 windows 上 ✓ ⇒⇒ 它交叉编译的是 **Windows 专属那半边** ✓
- *   ⇒⇒ 在别的平台上它要么跳过、要么要额外装 1GB 的目标树 ✓ ⇒⇒
- *   **它是 Windows 那条 job 唯一的编译证据** ✓ ⇒⇒ 只能在 Windows 上跑 ✓
- *   （见 `scripts/check-windows-com.ts` 的说明 ✓）。
- */
-const LANES = [
-  {name: 'lane:static', platforms: ['ubuntu', 'windows']},
-  {name: 'lane:unit', platforms: ['ubuntu', 'windows']},
-  {name: 'lane:build', platforms: ['ubuntu']},
-  {name: 'lane:e2e', platforms: ['ubuntu', 'windows']},
-  {name: 'lane:native', platforms: ['ubuntu', 'macos', 'windows']},
-  {name: 'lane:windows', platforms: ['windows']},
-] as const;
-
-/** **全面门** ✓：**本地跑的那一道** ✓ ⇒⇒ 它的节点就是那些 lane ✓。 */
-const AGGREGATOR = 'check:full';
-
-/**
- * **快车道** ✓：**编辑期跑的那一道** ✓ ⇒⇒ 它必须是全面门的**子集** ✓
- * ⇒⇒ 否则"子集冒充整档"这件事又回来了 ✓。
- */
-const FAST_LANES = ['check', 'check:sync'] as const;
-
-/** **CI 里允许出现的非门命令** ✓：**段 1 构建准备**那一类 ✓ ⇒⇒ 它们不是门 ✓ ⇒⇒ 不参与对账 ✓。 */
+/** CI 里允许出现的、带参数的准备命令（装浏览器）。 */
 const SETUP_RUNS = new Set(['playwright']);
 
-/** **手抄的门命令** ✓：它们**不该**出现在工作流里 ✓ ⇒⇒ 出现就是漂移 ✓。 */
+/** 这些命令只该出现在 lane 里，不该抄进工作流。 */
 const INLINED_GATE_COMMANDS = [
   'cargo test',
   'cargo clippy',
@@ -79,17 +33,17 @@ const INLINED_GATE_COMMANDS = [
   'tsc --noEmit',
 ];
 
-/** **runner 标签 ⇒ 平台** ✓。 */
-const PLATFORM_BY_RUNNER: Record<string, string> = {
-  'ubuntu-24.04': 'ubuntu',
-  'macos-latest': 'macos',
-  'windows-latest': 'windows',
-};
-
 interface Job {
   key: string;
   platform: string;
   runs: string[];
+}
+
+/** runner 标签归到平台：ubuntu-24.04 → ubuntu，windows-2025 → windows，macos-15 → macos。 */
+export function platformOf(runner: string): string {
+  for (const platform of ['ubuntu', 'windows', 'macos'])
+    if (runner.startsWith(platform)) return platform;
+  return runner;
 }
 
 function parseJobs(source: string): Job[] {
@@ -105,7 +59,7 @@ function parseJobs(source: string): Job[] {
     if (!current) continue;
     const runner = /^ {4}runs-on:\s*(\S+)\s*$/.exec(line);
     if (runner?.[1]) {
-      current.platform = PLATFORM_BY_RUNNER[runner[1]] ?? runner[1];
+      current.platform = platformOf(runner[1]);
       continue;
     }
     const run = /^ {6,}run:\s*(.+)$/.exec(line);
@@ -114,7 +68,6 @@ function parseJobs(source: string): Job[] {
   return jobs;
 }
 
-/** **一条命令里 `bun run` 的那些脚本名** ✓ ⇒⇒ 带参数的（`bun run --bun playwright` ✓）也认得 ✓。 */
 function invokedScripts(command: string): {name: string; flags: string}[] {
   return [...command.matchAll(/bun run ((?:--[\w-]+ )*)([\w:.-]+)/g)].map((match) => ({
     name: match[2] ?? '',
@@ -122,150 +75,120 @@ function invokedScripts(command: string): {name: string; flags: string}[] {
   }));
 }
 
-const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts as Record<string, string>;
-const workflow = readFileSync(WORKFLOW, 'utf8');
-/** **钉住的版本** ✓：仓库根那份是唯一事实 ✓（`check-toolchain.ts` 同读一份 ✓）。 */
-const toolchainToml = readFileSync('rust-toolchain.toml', 'utf8');
-/**
- * **全部工作流** ✓：**枚举目录** ✓ 不是硬编码清单 ✓ ⇒⇒ 新增的工作流自动入对 ✓
- * ⇒⇒ 漏列一个文件的那类漂移不存在 ✓。
- */
-const toolchainWorkflows = readdirSync('.github/workflows', {withFileTypes: true})
-  .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
-  .map((entry) => ({
-    file: entry.name,
-    text: readFileSync(join('.github/workflows', entry.name), 'utf8'),
-  }));
-
-/**
- * **对账那一下** ✓ ⇒⇒ 返回不一致的地方 ✓ ⇒⇒ 空数组 = 一致 ✓。
- *
- * **为什么做成一个函数** ✓：这条门**自己也要被证** ✓ ⇒⇒
- * "它该红的时候红不红"要有用例钉住 ✓ ⇒⇒ 那就要能喂它假的清单 ✓
- * ⇒⇒ 见 `tests/unit/gate-parity.test.ts` ✓。
- */
 export function auditGateParity(sources: {
   scripts: Record<string, string>;
   workflow: string;
   toolchainToml: string;
   toolchainWorkflows: {file: string; text: string}[];
 }): string[] {
-  const {
-    scripts: scriptTable,
-    workflow: workflowSource,
-    toolchainToml: pinnedToml,
-    toolchainWorkflows: workflowFiles,
-  } = sources;
-  const jobs = parseJobs(workflowSource);
+  const {scripts, workflow, toolchainToml, toolchainWorkflows} = sources;
   const problems: string[] = [];
 
-  // **规则 3** ⇒⇒ 聚合器恰好是那些 lane ✓。
-  const aggregatorRuns = invokedScripts(scriptTable[AGGREGATOR] ?? '').map((run) => run.name);
-  const laneNames = LANES.map((lane) => lane.name);
-  if (aggregatorRuns.join(',') !== laneNames.join(',')) {
-    problems.push(
-      `${AGGREGATOR} 的节点与 lane 清单不一致：\n  聚合器：${aggregatorRuns.join(', ') || '（空）'}\n  清单：  ${laneNames.join(', ')}`,
-    );
+  // 1. lane、分组与聚合都交给执行器。
+  const entries: [string, string][] = [
+    ...Object.keys(LANES).map((lane): [string, string] => [`lane:${lane}`, lane]),
+    ...Object.keys(AGGREGATES).map((name): [string, string] => [name, name]),
+    ['typecheck', 'typecheck'],
+    ['format:check', 'format'],
+    ['lint', 'lint'],
+  ];
+  for (const [script, target] of entries) {
+    const expected = `${RUNNER} ${target}`;
+    if (scripts[script] !== expected)
+      problems.push(
+        `${script} 应当是 "${expected}"，现在是 "${scripts[script] ?? '（不存在）'}"（清单只写在 scripts/lanes.ts）`,
+      );
   }
 
-  // **规则 1** ⇒⇒ 每个 lane 在它该跑的那些平台上都被 CI 调到 ✓。
-  for (const lane of LANES) {
-    for (const platform of lane.platforms) {
+  // 2. 清单里的每一步都存在。
+  const listed = new Set<string>([
+    ...Object.values(LANES).flatMap((lane) => lane.steps),
+    ...Object.values(GROUPS).flat(),
+  ]);
+  for (const step of listed)
+    if (!scripts[step]) problems.push(`清单里的步骤在 package.json 里不存在：${step}`);
+
+  // 3. 没有落单的 check:* 脚本。
+  const accounted = new Set<string>([...listed, ...Object.keys(AGGREGATES), ...ON_DEMAND]);
+  for (const name of Object.keys(scripts))
+    if (name.startsWith('check:') && !accounted.has(name))
+      problems.push(`${name} 不在任何 lane 里：放进 scripts/lanes.ts 的某一组，或列进 ON_DEMAND`);
+
+  // 4. CI 在声明的平台上调到每条 lane；CI 只调 lane。
+  const jobs = parseJobs(workflow);
+  for (const [lane, {platforms}] of Object.entries(LANES)) {
+    for (const platform of platforms) {
       const covered = jobs.some(
         (job) =>
           job.platform === platform &&
-          invokedScripts(job.runs.join('\n')).some((run) => run.name === lane.name),
+          invokedScripts(job.runs.join('\n')).some((run) => run.name === `lane:${lane}`),
       );
-      if (!covered) {
+      if (!covered)
         problems.push(
-          `${lane.name} 没有在 ${platform} 上被 CI 调到（CI 的门清单与 lane 清单不一致）`,
+          `lane:${lane} 没有在 ${platform} 上被 CI 调到（CI 的门清单与 lane 清单不一致）`,
         );
-      }
     }
   }
-
-  // **规则 2** ⇒⇒ CI 里每个门步骤都是某个 lane ✓ ⇒⇒ 手抄的门命令也要红 ✓。
-  const laneSet = new Set<string>(laneNames);
+  const laneScripts = new Set(Object.keys(LANES).map((lane) => `lane:${lane}`));
   for (const job of jobs) {
     for (const command of job.runs) {
       for (const invoked of invokedScripts(command)) {
         if (invoked.flags) {
-          // **带参数的那一条是段 1 的准备** ✓ ⇒⇒ 只认白名单里的那几个 ✓。
-          if (!SETUP_RUNS.has(invoked.name)) {
+          if (!SETUP_RUNS.has(invoked.name))
             problems.push(`${job.key} 里出现了带参数的非准备命令：bun run ${invoked.name}`);
-          }
           continue;
         }
-        if (!laneSet.has(invoked.name)) {
+        if (!laneScripts.has(invoked.name))
           problems.push(`${job.key} 里的门步骤不是 lane：bun run ${invoked.name}`);
-        }
       }
-      for (const inlined of INLINED_GATE_COMMANDS) {
-        if (command.includes(inlined)) {
+      for (const inlined of INLINED_GATE_COMMANDS)
+        if (command.includes(inlined))
           problems.push(`${job.key} 里手抄了门命令 "${inlined}"（门只有 lane 这一处定义）`);
-        }
-      }
     }
   }
 
-  // **规则 4** ⇒⇒ 快车道是全面门的子集 ✓。
-  const comprehensive = new Set<string>(laneNames);
-  for (const lane of LANES) {
-    for (const invoked of invokedScripts(scriptTable[lane.name] ?? ''))
-      comprehensive.add(invoked.name);
-  }
-  for (const fast of FAST_LANES) {
-    for (const invoked of invokedScripts(scriptTable[fast] ?? '')) {
-      if (!comprehensive.has(invoked.name)) {
-        problems.push(`${fast} 里有全面门之外的东西：bun run ${invoked.name}`);
-      }
-    }
-  }
-
-  // **规则 5** ⇒⇒ 工作流钉的工具链就是仓库钉的工具链 ✓。
-  const channel = /(?:^|\n)\s*channel\s*=\s*"([^"]+)"/.exec(pinnedToml)?.[1];
-  if (!channel) {
-    problems.push('rust-toolchain.toml 里没有 channel ⇒⇒ 本地没有钉住的版本可对');
-  }
-  for (const {file, text} of workflowFiles) {
-    // **同文件同版本的重复声明只报一次** ✓：三道 rust job 各写一条 ✓
-    // ⇒⇒ 每条都是漂移点 ✓ 但同一句话念三遍是噪音 ✓。
+  // 5. 工具链钉版一致。
+  const channel = /(?:^|\n)\s*channel\s*=\s*"([^"]+)"/.exec(toolchainToml)?.[1];
+  if (!channel) problems.push('rust-toolchain.toml 里没有 channel，本地没有钉住的版本可对');
+  for (const {file, text} of toolchainWorkflows) {
     const drifted = new Set<string>();
     for (const match of text.matchAll(/^\s*toolchain:\s*'?([\w.-]+)'?\s*$/gm)) {
       const declared = match[1] ?? '';
       if (channel && declared !== channel && !drifted.has(declared)) {
         drifted.add(declared);
         problems.push(
-          `${file} 钉的工具链是 ${declared}，仓库钉的是 ${channel} ⇒⇒ ` +
-            'rustfmt 的排版与 clippy 的 lint 跟版本走 ⇒⇒ 两边各排各的必分裂',
+          `${file} 钉的工具链是 ${declared}，仓库钉的是 ${channel}：rustfmt 与 clippy 跟版本走，两边会分裂`,
         );
       }
     }
   }
 
-  // **每个 lane 都要真的存在** ✓。
-  for (const lane of LANES) {
-    if (!scriptTable[lane.name]) problems.push(`lane 不存在：${lane.name}`);
-  }
-
   return problems;
 }
 
-/**
- * **被直接执行才跑** ✓ ⇒⇒ 单测 import 它时不会顺手把仓库的门跑一遍 ✓。
- *
- * **为什么不用 `import.meta.main`** ⇒⇒ 那是 Bun 的写法 ⇒⇒ 单测跑在 node 上 ⇒⇒⇒④
- * ⇒⇒ **而这个脚本两边都要能跑** ⇒⇒⇒④ ⇒⇒ 用仓库里其余脚本同一个判法 ✓
- */
 if (ranDirectly(import.meta.url)) {
-  const problems = auditGateParity({scripts, workflow, toolchainToml, toolchainWorkflows});
+  const workflowFiles = readdirSync('.github/workflows', {withFileTypes: true})
+    .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
+    .map((entry) => ({
+      file: entry.name,
+      text: readFileSync(join('.github/workflows', entry.name), 'utf8'),
+    }));
+  const problems = auditGateParity({
+    scripts: JSON.parse(readFileSync('package.json', 'utf8')).scripts as Record<string, string>,
+    workflow: readFileSync(WORKFLOW, 'utf8'),
+    toolchainToml: readFileSync('rust-toolchain.toml', 'utf8'),
+    toolchainWorkflows: workflowFiles,
+  });
   if (problems.length) {
     console.error('门禁对账：本地与 CI 的门不一致');
     for (const problem of problems) console.error(`  · ${problem}`);
     process.exitCode = 1;
   } else {
+    const platforms = [...new Set(Object.values(LANES).flatMap((lane) => lane.platforms))].join(
+      '/',
+    );
     console.log(
-      `门禁对账：${LANES.length} 条 lane ✓；聚合器 ${AGGREGATOR} ✓；平台覆盖 ${[...new Set(LANES.flatMap((lane) => lane.platforms))].join('/')} ✓；工具链钉版一致（${toolchainWorkflows.length} 个工作流） ✓`,
+      `门禁对账：${Object.keys(LANES).length} 条 lane，平台 ${platforms}，工具链一致（${workflowFiles.length} 个工作流）`,
     );
   }
 }

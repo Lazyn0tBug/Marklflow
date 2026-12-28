@@ -1,13 +1,9 @@
 import {expect, it} from 'vitest';
-import {
-  checkEmptyArrows,
-  findEmptyArrowMarkers,
-  isEmptyArrowLine,
-} from '../../scripts/check-empty-arrows';
+import {checkEmptyArrows, findEmptyArrowMarkers, isEmptyArrowLine} from '../../scripts/arrows';
 
 /**
  * **空箭头行** ⇒⇒ 这里核的是**规则本身**（喂合成的行）⇒⇒
- * 真文件由 `bun run check:empty-arrows`（在 `lint` 里）逐文件核，打开时违规数为 0 ⇒⇒⇒④
+ * 真文件由 `bun run format:check:arrows`（在 `format` 组里）逐文件核，打开时违规数为 0 ⇒⇒⇒④
  */
 
 it('认得出只剩箭头的那一行', () => {

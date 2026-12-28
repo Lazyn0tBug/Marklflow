@@ -1,9 +1,9 @@
 import {expect, it} from 'vitest';
-import {checkArrowStyle} from '../../scripts/check-arrow-style';
+import {checkArrowStyle} from '../../scripts/arrows';
 
 /**
  * **箭头写法的门** ✓ ⇒⇒ 这里核的是**规则本身**（喂合成的行）⇒⇒
- * 真文件由 `bun run check:arrow-style`（在 `lint` 里）逐文件核，打开时违规数为 0 ⇒⇒⇒④
+ * 真文件由 `bun run format:check:arrows`（在 `format` 组里）逐文件核，打开时违规数为 0 ⇒⇒⇒④
  */
 
 const ARROW = String.fromCharCode(0x21d2);

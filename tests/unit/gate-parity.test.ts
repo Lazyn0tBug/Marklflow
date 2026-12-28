@@ -13,8 +13,8 @@ import {auditGateParity} from '../../scripts/check-gate-parity';
  * ⇒⇒ 那要有用例钉住 ✓ ⇒⇒ **负向用例比正向的更要紧** ✓。
  *
  * **正例** ✓：仓库当前状态是齐的 ✓。
- * **负例** ✓：CI 少调一条 lane ✓、CI 手抄一道门 ✓、聚合器漏一条 lane ✓、
- * 快车道越界 ✓、工作流钉错工具链 ✓、钉版文件缺 channel ✓。
+ * 负例：CI 少调一条 lane、CI 手抄一道门、lane 或聚合器另写一份链、门不在任何 lane 里、
+ * 清单里的步骤没有脚本、工作流钉错工具链、钉版文件缺 channel。
  */
 const scripts = JSON.parse(await readFile('package.json', 'utf8')).scripts as Record<
   string,
@@ -64,28 +64,28 @@ it('a gate command written by hand into the workflow is caught', () => {
   expect(problems.join('\n')).toContain('手抄了门命令');
 });
 
-it('an aggregator that drops a lane is caught', () => {
-  // **全面门漏一条 lane** ✓ ⇒⇒ 全面门就不全面了 ✓ ⇒⇒ 必红 ✓。
+it('an aggregator written as its own chain is caught', () => {
   const drifted = {...scripts, 'check:full': 'bun run lane:static && bun run lane:unit'};
-  const problems = auditGateParity({
-    scripts: drifted,
-    workflow,
-    toolchainToml,
-    toolchainWorkflows,
-  });
-  expect(problems.join('\n')).toContain('check:full 的节点与 lane 清单不一致');
+  const problems = auditGateParity({scripts: drifted, workflow, toolchainToml, toolchainWorkflows});
+  expect(problems.join('\n')).toContain('check:full 应当是 "bun scripts/run-lane.ts check:full"');
 });
 
-it('a fast lane that reaches outside the comprehensive set is caught', () => {
-  // **快车道里出现全面门之外的东西** ✓ ⇒⇒ "子集冒充整档"又回来了 ✓ ⇒⇒ 必红 ✓。
-  const drifted = {...scripts, 'check:sync': 'bun run lane:static && bun run test:e2e:probe'};
-  const problems = auditGateParity({
-    scripts: drifted,
-    workflow,
-    toolchainToml,
-    toolchainWorkflows,
-  });
-  expect(problems.join('\n')).toContain('check:sync 里有全面门之外的东西');
+it('a lane written as its own chain is caught', () => {
+  const drifted = {...scripts, 'lane:static': 'bun run typecheck && bun run lint'};
+  const problems = auditGateParity({scripts: drifted, workflow, toolchainToml, toolchainWorkflows});
+  expect(problems.join('\n')).toContain('lane:static 应当是');
+});
+
+it('a gate that no lane runs is caught', () => {
+  const drifted = {...scripts, 'check:new-gate': 'bun scripts/check-new-gate.ts'};
+  const problems = auditGateParity({scripts: drifted, workflow, toolchainToml, toolchainWorkflows});
+  expect(problems.join('\n')).toContain('check:new-gate 不在任何 lane 里');
+});
+
+it('a listed step without a script is caught', () => {
+  const {['check:palette']: _dropped, ...drifted} = scripts;
+  const problems = auditGateParity({scripts: drifted, workflow, toolchainToml, toolchainWorkflows});
+  expect(problems.join('\n')).toContain('清单里的步骤在 package.json 里不存在：check:palette');
 });
 
 it('a workflow that pins a different toolchain is caught', () => {
