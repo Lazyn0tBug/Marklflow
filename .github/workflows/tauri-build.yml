@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # 被调用的 CI 要查上次全绿的提交；被调用方的权限不能超过调用方
 
 concurrency:
   group: desktop-build-${{ github.ref }}

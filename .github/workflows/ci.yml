@@ -1,5 +1,8 @@
 name: CI
 
+# 门的清单在 scripts/lanes.ts；这里只调 lane（check:gate-parity 核对两边一致）。
+# 写法约束见 docs/ci.md §5，事故编号见 docs/ci-incidents.md。
+
 on:
   push:
     branches: [main, html, typescript-strict, architecture-refactor]
@@ -7,17 +10,68 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      full:
+        description: 不看改动范围，全部都跑
+        type: boolean
+        default: false
+      ref:
+        description: 要检出的分支或提交（留空即触发它的那个）
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read # 改动范围要查这条分支上次全绿的提交
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref || 'self' }}
   cancel-in-progress: true
 
 jobs:
+  # 算出这次跑哪几块（scripts/ci-changes.ts）。被跳过的 job 对必需检查算通过，
+  # 这个 job 自己是必需检查，它红了就合不进去。
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.areas.outputs.rust }}
+      e2e: ${{ steps.areas.outputs.e2e }}
+      full: ${{ steps.areas.outputs.full }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true # runner 缓存跨分支共享，可被投毒（CI-14）
+
+      - name: Work out what changed
+        id: areas
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
+          HEAD_SHA: ${{ github.sha }}
+          INPUT_REF: ${{ inputs.ref }}
+          BRANCH: ${{ github.ref_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          FULL: ${{ inputs.full }}
+          REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/ci-changes.ts
+
   check:
     name: Typecheck and build
+    needs: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -27,20 +81,17 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
-          # **不缓存 bun 的下载** ✓：runner 缓存是跨分支共享的 ✓ ⇒ ⇒
-          # 一次投毒能让后面的构建拿到被换过的 bun ✓ ⇒ ⇒ tag 构建会把产物发出去 ✓
-          # ⇒ ⇒ 那条路不能留 ✓（见 docs/ci-incidents.md 的 CI-14 ✓）。
-          no-cache: true
+          no-cache: true # CI-14
 
       - name: Set up test server runtime
         # zizmor: ignore[cache-poisoning]
-        # **这个 action 没有开 cache** ✓（它的 `cache` 入参没有默认值 ✓ ⇒ ⇒ 不传就不缓存 ✓）
-        # ⇒ ⇒ 没有缓存可投毒 ✓ ⇒ ⇒ 这条告警在这儿不成立 ✓。
+        # 没有传 cache 入参，这个 action 就不缓存，这条告警不成立。
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.21.0'
@@ -49,15 +100,7 @@ jobs:
         id: install
         run: bun install --frozen-lockfile
 
-      # **静态与契约那一组门** ✓ ⇒ ⇒ 本地那一档与 CI 跑的是**同一条 lane** ✓
-      # ⇒ ⇒ 清单只有一份 ✓（`scripts/check-gate-parity.ts` ✓）⇒ ⇒ 差一处就红 ✓。
-      #
-      # **格式检查在这一组里，但它仍是独立的节点** ✓ ⇒ ⇒ 它不是 lint 的子项 ✓
-      # ⇒ ⇒ "跑了 lint"不等于"格式过了" ✓ ⇒ ⇒ 少一个节点那一组就不完整 ✓
-      # ⇒ ⇒ 节点与顺序由 lane 的定义钉住 ✓（`tests/unit/verification-gates.test.ts` ✓）。
-      #
-      # **引擎包独立档** ✓ ⇒ ⇒ 引擎作为 workspace 包离开应用编译图仍成立
-      # （engine 本位类型检查 + exports 入口的消费方解析冒烟 ⇒ ⇒ §6.1 批 B ✓）。
+      # 每个 lane 都跑完全部步骤再判红，结果表在 job 摘要里（scripts/run-lane.ts）。
       - name: Static and contract gates
         if: steps.install.outcome == 'success'
         run: bun run lane:static
@@ -66,7 +109,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run lane:unit
 
-      # Only a tag publishes a build; report build errors even when typechecking failed.
+      # 只有 tag 发布构建产物；类型检查红了也照样报出构建错误。
       - name: Build production assets
         id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && startsWith(github.ref, 'refs/tags/') }}
@@ -81,17 +124,18 @@ jobs:
           test -n "$(find dist/assets -type f -name '*.js' -print -quit)"
           git diff --exit-code -- package.json bun.lock
 
-      # The browser suite runs on every push and builds for itself; it publishes nothing.
+      # 端到端自己会先构建，只测不发布；只在网页侧有改动时跑。
       - name: Install test browser
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
         run: bun run --bun playwright install --with-deps chromium
 
       - name: Production HTML end-to-end tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
         run: bun run lane:e2e
 
+      # 失败的现场（error-context 与 trace）是诊断的唯一证据（CI-30）。
       - name: Upload browser evidence
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: html-evidence-${{ github.sha }}
@@ -110,20 +154,11 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # 前端那一档在**发布目标上**也跑一遍 ✓。
-  #
-  # **为什么要有这条** ✓：那一整条链（类型 ✓ 排版 ✓ 那十九道门 ✓ 单测 ✓）此前**只在
-  # ubuntu 上跑过** ✓ ⇒ ⇒ Windows 上一个都没跑过 ✓ ⇒ ⇒
-  # **只在 macOS/Linux 上能过的门，在发布目标上没人知道** ✓ ⇒ ⇒
-  # 那四条按 `/src/` 匹配栈帧的单测就是这样的 ⇒ ⇒ 在 Windows 上必红 ✓ ⇒ ⇒
-  # 而**没人跑就没人知道** ✓ ⇒ ⇒ ⇒④
-  #
-  # **端到端也在这条里** ✓：浏览器那一侧的行为在发布目标上也要有人证 ✓ ⇒ ⇒
-  # **装浏览器不带 `--with-deps`** ✓ ⇒ ⇒ 那是 Linux 专属的 ✓ ⇒ ⇒⇒④
+  # 前端那几档在发布目标上也跑：只在 Windows 上会红的门（路径分隔符、平台盲的期望，CI-27）。
   windows-check:
     name: Windows check
+    needs: changes
     runs-on: windows-2025
-    # **端到端也在这一条里** ✓ ⇒⇒ 装浏览器 ✓ 编一遍 ✓ 跑五分钟 ⇒⇒ ⇒④
     timeout-minutes: 35
     env:
       CI: 'true'
@@ -132,40 +167,37 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
-          # 同上：tag 与发布那条路上的缓存不能留 ✓。
-          no-cache: true
+          no-cache: true # CI-14
 
       - name: Install locked dependencies
         id: install
         run: bun install --frozen-lockfile
 
-      # **静态与契约那一组门** ✓ ⇒ ⇒ 与 Linux 那条跑的是**同一条 lane** ✓
-      # ⇒ ⇒ 清单只有一份 ✓ ⇒ ⇒ 发布目标上少一道门 ⇒ ⇒ 对账那道门会红 ✓。
       - name: Static and contract gates
         run: bun run lane:static
 
       - name: Unit and contract tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run lane:unit
 
-      # **端到端也在发布目标上跑** ✓ ⇒⇒ 浏览器那一侧的行为在那边也要有人证 ✓ ⇒⇒⇒④
-      #
-      # **不带 `--with-deps`** ✓ ⇒⇒ 那是 Linux 专属的 ✓ ⇒⇒ Windows 上它会让命令失败 ✓ ⇒⇒⇒④
+      # --with-deps 只适用于 Linux，Windows 上会让命令失败。
       - name: Install test browser
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
         run: bun run --bun playwright install chromium
 
       - name: Production HTML end-to-end tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
         run: bun run lane:e2e
 
-      # **失败也要留现场** ✓：error-context 与 trace 是诊断 Windows 列红的唯一证据 ✓
-      # ⇒⇒ 没有现场的红不可诊断 ✓（CI-30 ✓：2026-12-26/27 两轮 Windows 红都拿不到现场 ✓）。
-      # **名字带平台** ✓：upload-artifact v4 同名会冲突 ✓ ⇒⇒ 与 ubuntu 那列区分开 ✓。
+      # 名字带平台：upload-artifact v4 同名会冲突。
       - name: Upload browser evidence
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: html-evidence-windows-${{ github.sha }}
@@ -175,21 +207,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # 原生侧（Rust）在 Linux 上的那一道门 ✓。
-  #
-  # **为什么单独一条** ✓：原生侧的门本来只有 Windows 那一条 ✓ ⇒ ⇒
-  # **Linux 上从来没有编过这个 crate** ✓ ⇒ ⇒ 一份只在 Windows 上编得过的代码可以一直绿着 ✓。
-  # 而静默打印是 Windows 专属 ✓ ⇒ ⇒ 真正要验的是"非 Windows 那半边"也能编 ✓ ⇒ ⇒
-  # 这条 job 就是那半边的门 ✓。
-  #
-  # **两种 feature 形状都要过** ✓：默认构建编不到 `pdf-probe` 门控的那部分 ✓ ⇒ ⇒
-  # "默认构建通过"不代表那段代码可编译 ✓ ⇒ ⇒ 没人编的 feature 会静悄悄腐烂 ✓ ⇒ ⇒
-  # 故两种形状各跑一遍 clippy 与测试 ✓（与本地那一档一样 ✓）。
-  #
-  # **格式也是一道门** ✓：Rust 侧的排版检查与 TS 侧同权 ✓ ⇒ ⇒
-  # `src-tauri/rustfmt.toml` 把行尾钉成 LF ✓ ⇒ ⇒ 三台机器跑出来的结果一样 ✓。
+  # 原生侧在 Linux 上：两种 feature 形状的测试与 clippy、排版（lane:native）。
   rust:
     name: Rust build
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -197,60 +219,39 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Install the pinned Rust toolchain
         # zizmor: ignore[superfluous-actions]
         # zizmor: ignore[stale-action-refs]
-        # **这个 action 正是本仓库要的东西** ✓：runner 预装的 Rust 不是钉住的那个版本 ✓
-        # ⇒ ⇒ lint 集合跟编译器走 ⇒ ⇒ 本地与 CI 就不是同一道门了 ✓（见 CI-7 ✓）。
-        # **它一个 tag 都没有** ✓ ⇒ ⇒ 任何 SHA 钉法都触发「SHA 不指向 tag」这一条 ✓
-        # ⇒ ⇒ 这条在这里不成立 ⇒ ⇒ 放过 ✓（见 CI-16 ✓）。
-        # **订在 `master` 那条线上** ✓：那个 action 的说明写着「显式给 `toolchain` 入参时用 @master」✓
-        # ⇒ ⇒ 那一版把 `toolchain` 标成必填 ✓ ⇒ ⇒ 漏写就红 ✓ ⇒ ⇒ 不会悄悄装成 stable ✓。
+        # 预装的 Rust 不是钉住的版本（CI-7）；这个 action 没有 tag，只能钉 master 线上的 SHA（CI-16），
+        # 那一版要求显式给 toolchain，漏写就红，不会悄悄装成 stable。
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
         with:
           toolchain: '1.94.0'
           components: clippy, rustfmt
 
-      # **Tauri 在 Linux 上要系统依赖** ✓：webkit2gtk 那一套 ✓ ⇒ ⇒
-      # 没有它们 ⇒ ⇒ `gdk-sys` 的构建脚本过不去 ✓ ⇒ ⇒ job 在**编译阶段**就红 ✓
-      # ⇒ ⇒ 第一次跑就撞上了 ✓（见 docs/ci-incidents.md 的 CI-15 ✓）。
-      # **只装编译要的那几个** ✓：patchelf 与字体是**打包**才要的 ✓ ⇒ ⇒ 这条 job 只编译 ✓。
+      # Tauri 在 Linux 上编译要 webkit2gtk 那一套（CI-15）；打包才要的 patchelf 与字体不装。
       - name: Install the Tauri system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
 
-      # **原生侧那一组门** ✓ ⇒ ⇒ 本地那一档与 CI 跑的是**同一条 lane** ✓
-      # ⇒ ⇒ 工具链核对 ✓、格式 ✓、两种 feature 形状的 clippy 与测试 ✓，
-      # 节点的顺序与内容都在 lane 的定义里 ✓ ⇒ ⇒ 清单只有一份 ✓。
-      #
-      # **要 bun 才能调它** ✓ ⇒ ⇒ 那两个脚本只依赖 node 内建模块 ✓ ⇒ ⇒ **不用装前端依赖** ✓。
+      # lane:native 的那几个脚本只用 node 内建模块，不用装前端依赖。
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
-          no-cache: true
+          no-cache: true # CI-14
 
       - name: Native gates
         run: bun run lane:native
 
-  # macOS 上的一条原生门 ✓。
-  #
-  # **为什么要有它** ✓：原生侧的形状是 **平台 × feature** ✓ ⇒ ⇒ Linux 那条覆盖
-  # 「unix × 两种 feature」✓ ⇒ ⇒ **macOS 只在开发机上被编过** ⇒ ⇒ 换个人就没验过
-  # ⇒ ⇒ 而"没人跑"这一类**不会红** ⇒ ⇒ ⇒⇒ 只能靠**清单**（见分段模型 §3 段 2 ✓）
-  # ⇒ ⇒ ⇒⇒ 这一条把 macOS 那一列补上 ✓ ⇒⇒
-  #
-  # **它比 Linux 那条少一步** ✓：Linux 要装 webkit2gtk 那一套 ✓（tauri 在 Linux 上
-  # 链它 ✓）⇒ ⇒ macOS 上链的是系统 WebKit 框架 ✓ ⇒ ⇒ **不需要装任何系统包** ✓ ⇒⇒
-  # **也不需要 bun 与前端产物** ✓：`beforeBuildCommand` 只在 `cargo tauri build` 时跑 ✓
-  # ⇒ ⇒ 这里跑的是普通 `cargo` ✓ ⇒ ⇒ ⇒⇒ （Linux 那条同样不装 bun ✓ ⇒⇒）
-  #
-  # **名字里带 macOS** ✓ ⇒ ⇒ 与 Linux 那条的 context 不同 ✓ ⇒ ⇒ ruleset 里那两个
-  # context 一一对应 ✓ ⇒⇒ 以后要不要把它设成必需检查，另议 ✓ ⇒⇒
+  # 原生侧在 macOS 上：链系统 WebKit，不用装系统包。
   rust-macos:
     name: Rust build macOS
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -258,48 +259,32 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Install the pinned Rust toolchain
         # zizmor: ignore[superfluous-actions]
         # zizmor: ignore[stale-action-refs]
-        # **与 Linux 那条同一个 action、同一个版本** ✓ ⇒⇒ 两边不是同一道门就会漂 ✓
-        # （见 CI-7 ✓）⇒⇒ 那个 action 一个 tag 都没有 ⇒⇒ 任何 SHA 钉法都触发
-        # 「SHA 不指向 tag」⇒⇒ 这一条在它身上不成立 ⇒⇒ 放过 ✓（见 CI-16 ✓）。
+        # 与 Linux 那条同一个 action、同一个版本（CI-7、CI-16）。
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
         with:
           toolchain: '1.94.0'
           components: clippy, rustfmt
 
-      # **原生侧那一组门** ✓ ⇒ ⇒ 本地那一档与 CI 跑的是**同一条 lane** ✓
-      # ⇒ ⇒ 工具链核对 ✓、格式 ✓、两种 feature 形状的 clippy 与测试 ✓，
-      # 节点的顺序与内容都在 lane 的定义里 ✓ ⇒ ⇒ 清单只有一份 ✓。
-      #
-      # **要 bun 才能调它** ✓ ⇒ ⇒ 那两个脚本只依赖 node 内建模块 ✓ ⇒ ⇒ **不用装前端依赖** ✓。
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
-          no-cache: true
+          no-cache: true # CI-14
 
       - name: Native gates
         run: bun run lane:native
 
-  # Windows 上的两件事：**应用自己** ✓ 与**Windows 专属那一段的交叉检查** ✓。
-  #
-  # 交叉检查编的是**夹具**（独立 crate ✓ ⇒ ⇒ 它把应用的模块按 `#[path]` 挂进去 ✓
-  # ⇒ ⇒ 编的是仓库里的真文件 ✓ ⇒ ⇒ 与应用不会漂 ✓）⇒ ⇒
-  # 它证明的是**Windows 专属的代码在 Windows 目标上 lint 干净** ✓。
-  # 应用自己能不能编过，靠下面那条 `cargo clippy` ✓ ⇒ ⇒ 两件事各有各的证据 ✓。
-  #
-  # **夹具的模块清单从 `lib.rs` 推出来** ✓ ⇒ ⇒ 应用加模块不用记得改清单 ✓ ⇒ ⇒
-  # 那种"应用加了、夹具没加"的洞不会再有 ✓ ⇒ ⇒
-  # 而那种洞**本机看不见**（macOS 上没装 Windows 目标 ⇒ ⇒ 整个检查跳过 ✓）⇒ ⇒
-  # 只有这条 job 才编它 ⇒ ⇒ ⇒ 所以它必须在 CI 上 ✓。
-  #
-  # 在 Windows 上跑 ✓：目标就是本机目标 ✓，不需要交叉编译 ✓，
-  # 夹具没有构建脚本 ✓（不需要前端产物 ✓），也不需要 Linux 的 webkit ✓。
+  # 原生侧在 Windows 上：应用本身（lane:native），以及 Windows 专属打印链的交叉检查（lane:windows），
+  # 后者编的是按 #[path] 挂进应用模块的夹具，模块清单从 lib.rs 推出，只能在这里编。
   windows-print-chain:
     name: Windows build
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: windows-2025
     timeout-minutes: 45
     env:
@@ -309,44 +294,27 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
-          # 同上：tag 与发布那条路上的缓存不能留 ✓。
-          no-cache: true
+          no-cache: true # CI-14
 
       - name: Install the validated Rust toolchain
         # zizmor: ignore[superfluous-actions]
         # zizmor: ignore[stale-action-refs]
-        # **这个 action 正是本仓库要的东西** ✓：runner 预装的 Rust 不是钉住的那个版本 ✓
-        # ⇒ ⇒ lint 集合跟编译器走 ⇒ ⇒ 本地与 CI 就不是同一道门了 ✓（见 CI-7 ✓）。
-        # **它一个 tag 都没有** ✓ ⇒ ⇒ 任何 SHA 钉法都触发「SHA 不指向 tag」这一条 ✓
-        # ⇒ ⇒ 这条在这里不成立 ⇒ ⇒ 放过 ✓（见 CI-16 ✓）。
-        # **订在 `master` 那条线上** ✓：那个 action 的说明写着「显式给 `toolchain` 入参时用 @master」✓
-        # ⇒ ⇒ 那一版把 `toolchain` 标成必填 ✓ ⇒ ⇒ 漏写就红 ✓ ⇒ ⇒ 不会悄悄装成 stable ✓。
+        # 同上（CI-7、CI-16）；clippy 与 rustfmt 都要显式装。
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
         with:
           toolchain: '1.94.0'
-          # **clippy 组件必须显式装** ✓：那个 action 默认只装工具链本身 ✓，
-          # 而交叉检查与默认构建的 lint 都跑 clippy ✓（缺它 ⇒ `cargo-clippy.exe is not installed` ✓）。
-          # **rustfmt 也要装** ✓：格式那道门在发布目标上也该有人跑 ✓ ⇒⇒
-          # 否则它只在 Linux 与 macOS 上被查过 ✓。
           components: clippy, rustfmt
 
-      # **原生侧那一组门** ✓ ⇒ ⇒ 与 Linux、macOS 那两条跑的是**同一条 lane** ✓
-      # ⇒ ⇒ 工具链核对 ✓、格式 ✓、两种 feature 形状的 clippy 与测试 ✓
-      # ⇒ ⇒ 此前这条 job 只 lint 默认构建、只测默认形状 ✓ ⇒ ⇒ 现在两种形状都在发布目标上有人证 ✓。
-      #
-      # **工具链核对不设 `RUST_TOOLCHAIN`** ✓ ⇒⇒ 设了它就是拿它跟自己比 ✓ ⇒⇒ 恒绿 ✓
-      # ⇒⇒ 那道门就什么都不证明 ✓ ⇒⇒ 覆盖它的只有**真的那个工具链** ✓。
+      # 工具链核对不设 RUST_TOOLCHAIN：设了就是拿它跟自己比，恒绿。
       - name: Native gates
         run: bun run lane:native
 
-      # **Windows 专属那半边** ✓ ⇒⇒ 交叉编译的是 Windows 那段代码 ✓ ⇒⇒
-      # **它是那半边唯一的编译证据** ✓ ⇒⇒ 只能在发布目标上跑 ✓ ⇒⇒
-      # 本机（macOS）上它要么跳过、要么要额外装目标树 ✓ ⇒⇒ 那不是"漏了" ✓。
       - name: Cross check the Windows print chain
         run: bun run lane:windows
         env:
