@@ -121,6 +121,7 @@ it('pins the nodes of the lint chain so the tier cannot lose one silently', () =
     'check:css-knowledge',
     'check:layout-readings',
     'check:e2e-editor',
+    'check:probe-ratchet',
     'check:empty-arrows',
     'check:arrow-style',
     'check:workflow-gates',
