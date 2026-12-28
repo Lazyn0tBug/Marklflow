@@ -55,17 +55,14 @@ const STATIC_ONLY: readonly RegExp[] = [
   /^tests\/unit\//,
   /^scripts\//,
   /^\.claude\//,
-  /^\.aistudio\//,
   /^\.githooks\//,
   /^[^/]+\.md$/,
   /^LICENSE$/,
   /^\.gitignore$/,
-  /^\.env\.example$/,
   /^\.code-review-graphignore$/,
   /^\.ox(fmt|lint)rc\.json$/,
   /^vitest\.config\.ts$/,
   /^tsconfig\.tools\.json$/,
-  /^metadata\.json$/,
 ];
 
 /** 判断一组改动（仓库相对路径，正斜杠）。 */
