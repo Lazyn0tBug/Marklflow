@@ -186,18 +186,20 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run lane:unit
 
+      # Windows 上的 e2e 只在全跑时跑（每日、打 tag、手动触发）：它测的是 Windows 上的无头 Chromium，
+      # 不是产品在 Windows 上用的 WebView2，而 Windows 列的间歇红最多（CI-30、CI-32、CI-33）。
       # --with-deps 只适用于 Linux，Windows 上会让命令失败。
       - name: Install test browser
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.full == 'true' }}
         run: bun run --bun playwright install chromium
 
       - name: Production HTML end-to-end tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.full == 'true' }}
         run: bun run lane:e2e
 
       # 名字带平台：upload-artifact v4 同名会冲突。
       - name: Upload browser evidence
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.full == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: html-evidence-windows-${{ github.sha }}

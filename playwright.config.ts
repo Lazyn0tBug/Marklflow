@@ -1,9 +1,12 @@
 import {defineConfig, devices} from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
-  reporter: [['list'], ['html', {open: 'never'}]],
+  reporter: [['list'], ['html', {open: 'never'}], ['./tests/e2e/flaky-reporter.ts']],
   timeout: 60000,
   workers: 1,
+  // CI 上重试一次：重试才过的记为抖动（flaky-reporter 列进摘要与 test-results/flaky.json），
+  // 不挡推送；本地不重试，失败就是失败。见 docs/ci.md §5.4。
+  retries: process.env.CI ? 1 : 0,
   // The suite runs against dist/; a build older than the sources would test the previous code.
   globalSetup: './scripts/check-fresh-build.ts',
   use: {
