@@ -113,7 +113,7 @@ test('synchronizes outline, editor and HTML using stable source headings', async
   const preview = page.locator('[data-view=html] > .mf-view');
   await expect.poll(() => preview.evaluate((n) => n.scrollTop)).toBeGreaterThan(500);
   await editor.press('Control+Home');
-  // **临时取证（CI-31 二现）**：判据时刻的两侧滚动状态与落位轨迹 ⇒⇒ 断点自认
+  // **临时取证（CI-31 二现）**：判据时刻的两侧滚动状态 ⇒⇒ 断点自认
   // （编辑器回顶没有？事实/对齐链断在哪一环？取证结束删除 ✓）。
   try {
     await expect.poll(() => preview.evaluate((n) => n.scrollTop)).toBe(0);
@@ -124,7 +124,6 @@ test('synchronizes outline, editor and HTML using stable source headings', async
         editorScrollTop: await editor.scrollTop(),
         editorLineTop: await editor.lineAt(0),
         previewScrollTop: await preview.evaluate((n) => n.scrollTop),
-        traceTail: await page.evaluate(() => (window.__mfPlacementTrace ?? []).slice(-10)),
       }),
     );
   }

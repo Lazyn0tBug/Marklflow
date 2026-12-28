@@ -41,34 +41,6 @@ function nextPlacementGeneration(view: EditorView): number {
 }
 
 /**
- * **落位轨迹（临时取证，CI-29）**：环形缓冲记录每次落位的估算写入与收敛步
- * ⇒⇒ CI 上红了才有现场可读（本机恒绿，窗口在 runner 上）。**取证结束整段删除。**
- */
-export interface PlacementTraceEntry {
-  seq: number;
-  op: string;
-  round?: number;
-  line?: number;
-  pixel?: number;
-  scrollTop?: number;
-  lastSet?: number | null;
-  delta?: number;
-  rendered?: boolean;
-  path?: string;
-}
-const placementTrace: PlacementTraceEntry[] = [];
-let placementTraceSeq = 0;
-export function tracePlacement(entry: Omit<PlacementTraceEntry, 'seq'>): void {
-  placementTraceSeq += 1;
-  placementTrace.push({seq: placementTraceSeq, ...entry});
-  if (placementTrace.length > 300) placementTrace.splice(0, placementTrace.length - 300);
-}
-/** **给测试读现场** ✓：挂在 window 上（`Editor.tsx` 挂载时接 ✓）。 */
-export function readPlacementTrace(): readonly PlacementTraceEntry[] {
-  return placementTrace;
-}
-
-/**
  * **吸附反验** ✓：`posAtCoords` 在行底附近会把探测点的 caret 判给**下一行行首**
  * （实测：视口顶在 17 行内 0.83 处，探测点 +1px 量成 18 ⇒⇒ 事实记 (18, 17 行的 pixel)
  * ⇒⇒ 线号与像素配错行 ⇒⇒ 恢复忠实执行就低一行，判据读数也被同款吸附抬一行 ✓）
@@ -154,9 +126,6 @@ export function measureEditorView(view: EditorView): EditorReading | null {
   const line = live
     ? (live.line ?? view.state.doc.lineAt(topBlock.from).number)
     : view.state.doc.lineAt(topBlock.from).number;
-  // **临时取证（CI-29）**：量测退回高度图口径的那一刻要留痕 ✓
-  // ⇒⇒ CI 上若 posAtCoords 一直失败，事实与判据全走估算 ⇒⇒ 与收敛端的分歧就在这里 ✓。
-  if (!live || live.line === null) tracePlacement({op: 'measure-fallback', line});
   const coords = typeof view.coordsAtPos === 'function' ? view.coordsAtPos(topBlock.from) : null;
   const pixel =
     coords === null
@@ -206,7 +175,6 @@ function convergePlacement(
     // ⇒⇒ 它的估算写入不会再被当成"别人动了滚动"（CI-26/CI-29 ✓：实测两条并发回路
     // 的估算拍互相覆盖 ⇒⇒ 校正方按收手护栏中止 ⇒⇒ 位置停在错的收敛点上 ✓）。
     if (placementGenerations.get(view) !== generation) {
-      tracePlacement({op: 'superseded', round: rounds});
       return;
     }
     rounds += 1;
@@ -215,24 +183,16 @@ function convergePlacement(
       (range) => pos >= range.from && pos <= range.to,
     );
     if (!rendered) {
-      tracePlacement({op: 'prime', round: rounds, scrollTop: scroller.scrollTop});
       view.dispatch({effects: EditorView.scrollIntoView(pos, {y: 'start'})});
       // CM6 自己会滚这一拍 ⇒⇒ 下拍不把它的滚动当"别人动了" ✓
       lastSet = null;
       if (rounds < 4) requestAnimationFrame(step);
       else {
-        tracePlacement({op: 'rounds-out', round: rounds});
         onDone(false);
       }
       return;
     }
     if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
-      tracePlacement({
-        op: 'abort',
-        round: rounds,
-        scrollTop: scroller.scrollTop,
-        lastSet,
-      });
       // **外部滚动的中止必须重新上报** ✓（CI-31 ✓）：收敛窗口里读者的 Ctrl+Home
       // 先滚走 ⇒⇒ 那一发滚动事件被意图答成目标 ⇒⇒ 回路中止后编辑器停在顶上
       // **再无新滚动事件** ⇒⇒ 没人把真实位置补记进事实 ⇒⇒ 预览永久停在目标 ✓
@@ -242,10 +202,8 @@ function convergePlacement(
     }
     const coords = view.coordsAtPos(pos);
     if (!coords) {
-      tracePlacement({op: 'no-coords', round: rounds});
       if (rounds < 4) requestAnimationFrame(step);
       else {
-        tracePlacement({op: 'rounds-out', round: rounds});
         onDone(false);
       }
       return;
@@ -257,13 +215,6 @@ function convergePlacement(
       scroller.scrollTop += delta + 0.5;
       lastSet = scroller.scrollTop;
     }
-    tracePlacement({
-      op: drift ? 'correct' : 'settled',
-      round: rounds,
-      delta,
-      scrollTop: scroller.scrollTop,
-      lastSet,
-    });
     if (drift && rounds < 4) requestAnimationFrame(step);
     else onDone(false);
   };
@@ -292,7 +243,6 @@ export function placeEditorView(
 
   view.scrollDOM.scrollTop = Math.max(0, start + Math.min(pixel, lastPixel));
   const clamped = Math.min(pixel, lastPixel);
-  tracePlacement({op: 'place', line: target, pixel: clamped, scrollTop: view.scrollDOM.scrollTop});
   placementIntents.set(view, {line: target, pixel: clamped});
   const generation = nextPlacementGeneration(view);
   convergePlacement(
@@ -337,12 +287,6 @@ export function placeEditorLine(
   // **意图的 pixel 记真实偏移** ✓：center 落位等价于 `scrollTop = lineTop + pixel` 的
   // `pixel = blockHeight/2 - clientHeight/2` ✓ ⇒⇒ 回放按它还原的是**中心**不是行首 ✓
   // （实测：记 0 会让 resize 后的回放把行提到顶，中心行整体下移，U4(e) delta 反号 ✓）
-  tracePlacement({
-    op: 'place-line',
-    line: target,
-    pixel: align === 'center' ? block.height / 2 - scroller.clientHeight / 2 : 0,
-    scrollTop: scroller.scrollTop,
-  });
   placementIntents.set(view, {
     line: target,
     pixel: align === 'center' ? block.height / 2 - scroller.clientHeight / 2 : 0,
