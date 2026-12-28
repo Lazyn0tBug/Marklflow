@@ -13,6 +13,9 @@
 命令位置上的调用才会被拦 ⇒⇒ 提交说明、字符串、heredoc 正文里提到这些名字
 不算 ⇒⇒ 免得拦下正当命令 ⇒⇒ ⇒④
 
+另外拦下 `git commit/push --no-verify`：提交与推送钩子（.githooks/）是本地那一道门，
+代理不该跳过它。
+
 拒绝时 exit 2 并把 stderr 反馈给模型：反馈里给出该走的脚本。
 任何内部异常一律放行（fail-open），避免 hook 自身故障卡死会话；但会打印
 一行警告，让故障可见。
@@ -93,6 +96,22 @@ def offending(command, tools):
     return None
 
 
+_NO_VERIFY = re.compile(r"\bgit\b[^;&|]*?\b(commit|push)\b(?P<rest>[^;&|]*)")
+
+
+def skips_git_hooks(command):
+    """`git commit/push --no-verify`（或 `git commit -n`）：跳过提交与推送钩子"""
+    for match in _NO_VERIFY.finditer(command_parts(command)):
+        flags = match.group("rest").split()
+        if "--no-verify" in flags:
+            return True
+        if match.group(1) == "commit" and any(
+            flag.startswith("-") and not flag.startswith("--") and "n" in flag[1:] for flag in flags
+        ):
+            return True
+    return False
+
+
 def deny(message):
     sys.stderr.write(message.rstrip() + "\n")
     sys.exit(2)
@@ -113,6 +132,12 @@ def main():
     command = (data.get("tool_input") or {}).get("command") or ""
     if not command:
         return
+    if skips_git_hooks(command):
+        deny(
+            "仓库脚本门禁：不要跳过提交与推送钩子（--no-verify）。\n"
+            "  钩子在提交前自动排版，在推送前按改动跑对应的 lane，跳过它就是把问题留给 CI。\n"
+            "  钩子拦下时，修好报出的问题再提交或推送；确实要跳过，请用户自己执行。"
+        )
     root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     tools = wrapped_tools(read_scripts(root))
     hit = offending(command, tools)
