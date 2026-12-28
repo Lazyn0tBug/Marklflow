@@ -105,6 +105,22 @@ async function renderExportDialog(page: Page, state: string): Promise<void> {
   await expect(dialog).toBeVisible();
 }
 
+/** **取证截图不与挂载期重渲染竞速** ✓（CI-32 ✓）：`toBeVisible` 过后、截图的稳定性等待期间
+ *  节点被整节点替换 ⇒⇒ `locator.screenshot` 报 "Element is not attached to the DOM"
+ *  （Windows 慢机二现 ✓）。替换是**挂载期的有限过程** ✓ ⇒⇒ 有界重定位必然落到稳定节点 ✓；
+ *  重试耗尽仍失败 ⇒⇒ 如实抛出，不洗绿 ✓。 */
+async function captureSurface(locator: ReturnType<Page['locator']>, path: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await locator.screenshot({path});
+      return;
+    } catch (error) {
+      if (attempt >= 5) throw error;
+      await expect(locator).toBeVisible();
+    }
+  }
+}
+
 /** **一个清单项 ⇒⇒ 一张图** ✓ ⇒⇒ 状态对了 ⇒⇒ 图渲出来 ⇒⇒ */
 async function renderSurface(page: Page, entry: SurfaceEntry, info: TestInfo): Promise<void> {
   await page.setViewportSize({width: entry.width, height: 1000});
@@ -114,13 +130,16 @@ async function renderSurface(page: Page, entry: SurfaceEntry, info: TestInfo): P
     await renderExportDialog(page, entry.state);
     const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
     await expect(dialog).toBeVisible();
-    await dialog.screenshot({path});
+    await captureSurface(dialog, path);
   } else if (entry.surface === 'top-bar') {
     // **顶栏** ✓ ⇒⇒ 桌面自绘外框那一版只在桌面壳里 ⇒⇒ 网页端这一版就是"没漏进去"的证据 ✓ ⇒⇒
     await page.goto('/');
+    // **先等装配完成再拍** ✓（CI-32 ✓）：编辑器就绪 ⇒⇒ 挂载期整节点替换结束 ⇒⇒ 节点稳定 ✓
+    // （重定位重试只是兜底 ✓，`captureSurface` ✓）。
+    await sourceEditor(page).expectVisible();
     const bar = page.locator('[data-top-bar="true"]');
     await expect(bar).toBeVisible();
-    await bar.screenshot({path});
+    await captureSurface(bar, path);
   } else {
     throw new Error(`不认识的面：${entry.surface} ⇒⇒ 清单里写了实现里没有 ⇒⇒`);
   }
