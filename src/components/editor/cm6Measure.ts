@@ -41,6 +41,17 @@ function nextPlacementGeneration(view: EditorView): number {
 }
 
 /**
+ * **用户编辑 ⇒⇒ 收回落位所有权** ✓（CI-31 四现矩阵 ✓）：改文档即改几何
+ * ⇒⇒ 进行中的意图不再代表读者的位置 ✓ ⇒⇒ 回路对旧目标的后续写入必须作废 ✓。
+ * **为什么显式交权** ✓：打字不经任何落位入口 ⇒⇒ 没有代次接管来作废旧回路 ✓
+ * ⇒⇒ 意图不清则量测一直答旧目标 ✓、回路一直朝旧目标拽滚动 ✓。
+ */
+export function surrenderPlacement(view: EditorView): void {
+  placementIntents.delete(view);
+  placementGenerations.set(view, (placementGenerations.get(view) ?? 0) + 1);
+}
+
+/**
  * **吸附反验** ✓：`posAtCoords` 在行底附近会把探测点的 caret 判给**下一行行首**
  * （实测：视口顶在 17 行内 0.83 处，探测点 +1px 量成 18 ⇒⇒ 事实记 (18, 17 行的 pixel)
  * ⇒⇒ 线号与像素配错行 ⇒⇒ 恢复忠实执行就低一行，判据读数也被同款吸附抬一行 ✓）
@@ -179,25 +190,30 @@ function convergePlacement(
     }
     rounds += 1;
     const scroller = view.scrollDOM;
+    // **护栏前置（CI-31 四现 ✓）**：任何分支先表态"别人动过没" ✓
+    // ⇒⇒ 未渲染分支的 dispatch 会把用户的中间滚动**整个覆盖掉**（实测：Ctrl+Home
+    // 落进未渲染窗口 ⇒⇒ 回路把它重新跳回目标 ⇒⇒ 无中止无重报 ⇒⇒ 编辑器与预览一起停在目标 ✓）
+    // ⇒⇒ 表态必须在 dispatch **之前** ✓。
+    if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
+      // **外部滚动的中止必须重新上报** ✓（CI-31 ✓）：收敛窗口里读者的滚动
+      // ⇒⇒ onDone(true) 让上层重发一次"视口动了" ✓（意图此时已清 ⇒⇒ 补记的是真位置 ✓）。
+      onDone(true);
+      return;
+    }
     const rendered = (view.visibleRanges ?? []).some(
       (range) => pos >= range.from && pos <= range.to,
     );
     if (!rendered) {
+      const beforeDispatch = scroller.scrollTop;
       view.dispatch({effects: EditorView.scrollIntoView(pos, {y: 'start'})});
-      // CM6 自己会滚这一拍 ⇒⇒ 下拍不把它的滚动当"别人动了" ✓
-      lastSet = null;
+      // **CM6 这一拍就跳到位 ⇒⇒ 护栏对准落点** ✓（CI-31 四现 ✓）：落点是我们自己要求的
+      // 目标 ⇒⇒ 下拍它再动就是"别人动了" ✓；这一拍没跳（异步）⇒⇒ 护栏blind 一拍
+      // ⇒⇒ CM6 自己的滚动不当"别人动了" ✓（与旧值同款容忍）。
+      lastSet = scroller.scrollTop !== beforeDispatch ? scroller.scrollTop : null;
       if (rounds < 4) requestAnimationFrame(step);
       else {
         onDone(false);
       }
-      return;
-    }
-    if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
-      // **外部滚动的中止必须重新上报** ✓（CI-31 ✓）：收敛窗口里读者的 Ctrl+Home
-      // 先滚走 ⇒⇒ 那一发滚动事件被意图答成目标 ⇒⇒ 回路中止后编辑器停在顶上
-      // **再无新滚动事件** ⇒⇒ 没人把真实位置补记进事实 ⇒⇒ 预览永久停在目标 ✓
-      // ⇒⇒ onDone(true) 让上层重发一次"视口动了" ✓（意图此时已清 ⇒⇒ 补记的是真位置 ✓）。
-      onDone(true);
       return;
     }
     const coords = view.coordsAtPos(pos);

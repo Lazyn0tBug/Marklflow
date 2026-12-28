@@ -129,6 +129,20 @@ it('用户滚动预览：编辑器放到块起始行，预览不被拉回（INV-
   expect(sync.truth('a')).toMatchObject({line: 29, pixel: 0, block: {start: 29, end: 32}});
 });
 
+it('同一帧先欠对齐、用户又滚了预览：编辑器跟用户的块，末段对齐不把预览拽回（CI-31 四现矩阵）', () => {
+  const {view, sync} = ready();
+  // 导航欠下一次预览对齐 ⇒⇒ **同一帧**用户又滚了预览 ⇒⇒ 用户意图更新 ⇒⇒ 欠账顺延 ✓。
+  sync.dispatch({type: 'navigated'});
+  view.userPreview(30);
+  sync.dispatch({type: 'scrolled', view: 'preview'});
+  const result = sync.settle();
+  expect(result.placed).toEqual(['editor']);
+  expect(view.calls).toContain('placeEditor:29:0');
+  // **末段的对齐不得把预览拽回块顶** ✓ ⇒⇒ 那会违反"预览是用户手里那一栏" ✓
+  // ⇒⇒ 用户放手后的下一帧，欠着的对齐自然补上 ✓。
+  expect(view.calls.some((call) => call.startsWith('alignPreview'))).toBe(false);
+});
+
 it('视图不写事实：事件不带位置，事实在触发时经端口测量（INV-SYNC-15）', () => {
   const {view, sync} = ready();
   view.userEditor(40);

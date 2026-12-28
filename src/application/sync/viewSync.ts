@@ -344,7 +344,13 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
           chapterChanged = true;
         }
       }
-      if (previewOwed && syncEnabled && contentSynced) {
+      if (previewOwed && syncEnabled && contentSynced && marks.scrollView !== 'preview') {
+        /**
+         * **用户这一帧手里是预览 ⇒⇒ 编辑器侧欠的对齐被更新的用户意图取代** ✓
+         * （CI-31 四现矩阵 ✓）：上面 scrollView === 'preview' 分支已经把编辑器放到用户的块
+         * ⇒⇒ 这里再对齐就会**把预览拽回块顶** ✓ ⇒⇒ 违反"预览是用户手里那一栏" ✓
+         * ⇒⇒ 欠账不顺消 ⇒⇒ 用户放手后的下一帧自然对齐 ✓。
+         */
         /**
          * **按当前状态对齐** ⇒⇒ 先量编辑器写进事实，预览再按事实落位，最后量它的块 ⇒⇒⇒④（`INV-SYNC-10`、`INV-SYNC-17`）
          * ⇒⇒ 欠着的这段时间里编辑器可能动过而没有送进来 ⇒⇒ 不量就会对齐到过时的行 ⇒⇒ 不可对齐就继续欠着 ⇒⇒⇒④

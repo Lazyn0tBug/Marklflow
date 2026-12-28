@@ -32,6 +32,7 @@ import {
   measureEditorView,
   placeEditorLine,
   placeEditorView,
+  surrenderPlacement,
 } from './cm6Measure';
 import {markflowThemeExtension} from './cm6Theme';
 
@@ -314,6 +315,9 @@ export const Editor: React.FC<EditorProps> = ({
         EditorView.updateListener.of((update) => {
           syncSemanticDomAttributes(update.view);
           if (update.docChanged && !applyingExternalRef.current && !composingRef.current) {
+            // **用户编辑 ⇒⇒ 收回落位所有权** ✓（CI-31 四现 ✓）：打字不经落位入口
+            // ⇒⇒ 没有代次接管 ⇒⇒ 显式交权 ⇒⇒ 旧回路不再朝旧目标拽滚动 ✓。
+            surrenderPlacement(view);
             onChangeRef.current(update.state.doc.toString());
           }
           if (update.geometryChanged && !composingRef.current) {

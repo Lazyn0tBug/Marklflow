@@ -5,6 +5,7 @@ import {
   measureEditorView,
   placeEditorLine,
   placeEditorView,
+  surrenderPlacement,
 } from '../../src/components/editor/cm6Measure';
 
 interface FakeBlock {
@@ -192,6 +193,78 @@ describe('cm6Measure: EditorView 行块几何读数与落位', () => {
     flushFrame();
     expect(onExternalMove).toHaveBeenCalledTimes(1);
     // **意图随之清除** ✓：量测不再答目标（3 行）⇒⇒ 补记的是真实位置（顶部第 1 行）✓。
+    expect(measureEditorView(view)?.line).toBe(1);
+  });
+
+  it('未渲染分支不再覆盖用户滚动：护栏前置中止并重发上报（CI-31 四现）', () => {
+    // **rAF 手动队列** ✓：回路步骤由测试逐帧驱动 ⇒⇒ 竞速窗口可精确注入 ✓。
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      rafQueue.push(callback);
+      return rafQueue.length;
+    });
+    const flushFrame = () => {
+      for (const callback of rafQueue.splice(0)) callback(0);
+    };
+    const {view, scroller} = makeFakeView({
+      lines: ['一', '二', '三', '四', '五'],
+      heights: [24, 24, 24, 24, 24],
+    });
+    // **目标在视口外** ✓（visibleRanges 空）⇒⇒ 回路走未渲染 dispatch 分支 ✓。
+    const geometry = view as unknown as Record<string, unknown>;
+    // 入口守卫要真几何口令在场（未渲染分支不会用到它 ✓）。
+    geometry.coordsAtPos = () => ({top: 0, left: 0, right: 10});
+    geometry.visibleRanges = [];
+    geometry.dispatch = () => {
+      // **CM6 的同步跳** ✓：dispatch 这一拍就把 scrollTop 放到远处目标 ✓。
+      scroller.scrollTop = 500;
+    };
+    const onExternalMove = vi.fn();
+    placeEditorLine(view, 5, 'top', onExternalMove);
+    // 首拍：未渲染 ⇒⇒ dispatch 跳到 500 ⇒⇒ 护栏对准落点 ✓。
+    flushFrame();
+    expect(scroller.scrollTop).toBe(500);
+    // **用户在窗口内滚回顶** ✓ ⇒⇒ 下一拍护栏前置表态：|0 − 500| ⇒⇒ 中止并重发上报 ✓。
+    scroller.scrollTop = 0;
+    flushFrame();
+    expect(onExternalMove).toHaveBeenCalledTimes(1);
+    // **dispatch 不再发生** ✓：编辑器留在用户的 0 ✓ —— 被覆盖回去正是本事故的机制 ✓。
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('用户编辑交回落位所有权：回路作废、量测答真实位置（CI-31 四现矩阵）', () => {
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      rafQueue.push(callback);
+      return rafQueue.length;
+    });
+    const flushFrame = () => {
+      for (const callback of rafQueue.splice(0)) callback(0);
+    };
+    const {view, scroller} = makeFakeView({
+      lines: ['一', '二', '三', '四', '五'],
+      heights: [24, 24, 24, 24, 24],
+    });
+    const geometry = view as unknown as Record<string, unknown>;
+    geometry.coordsAtPos = (pos: number) => {
+      const block = (view as unknown as {lineBlockAt: (p: number) => FakeBlock}).lineBlockAt(pos);
+      return {top: 12 + block.top - scroller.scrollTop + 5, left: 0, right: 10};
+    };
+    geometry.visibleRanges = [{from: 0, to: 999}];
+    geometry.dispatch = () => {};
+    const onExternalMove = vi.fn();
+    placeEditorLine(view, 3, 'top', onExternalMove);
+    // 首拍校正后回路仍活着（drift ⇒⇒ 排了下拍）⇒⇒ **此刻用户编辑** ⇒⇒ 所有权交回 ✓。
+    flushFrame();
+    expect(scroller.scrollTop).toBeCloseTo(65.5, 5);
+    surrenderPlacement(view);
+    // **编辑后的滚动是读者的** ✓：回路已作废 ⇒⇒ 没人把它拽回目标 ✓。
+    scroller.scrollTop = 0;
+    flushFrame();
+    flushFrame();
+    expect(scroller.scrollTop).toBe(0);
+    expect(onExternalMove).not.toHaveBeenCalled();
+    // **量测答真实位置** ✓：意图已清 ⇒⇒ 不再答旧目标（第 3 行）✓。
     expect(measureEditorView(view)?.line).toBe(1);
   });
 
