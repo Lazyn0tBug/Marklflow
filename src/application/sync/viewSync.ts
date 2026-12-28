@@ -77,6 +77,13 @@ export interface ViewSyncPorts {
   measureEditor(): EditorMeasure | null;
   /** 量预览：视口顶部所落的块 ⇒⇒ 不可测（隐藏、未挂载）时为 `null` ⇒⇒ */
   measurePreview(): PreviewBlock | null;
+  /**
+   * **第 line 行属于哪一章** ⇒⇒ 它之前最近的那个标题 ⇒⇒ 之前没有标题给 `null` ⇒⇒
+   *
+   * **只在编辑器不在场时用** ⇒⇒ 编辑器在场时章节取它视口中心那一行（`measureEditor`）⇒⇒
+   * 编辑器不在场时没有视口中心 ⇒⇒ 退而按事实的行算 ⇒⇒⇒④
+   */
+  chapterAt(line: number): string | null;
   /** 放编辑器：把第 line 行、行内 pixel 处放到视口顶部（pixel 由编辑器夹到当前行高以内）⇒⇒ */
   placeEditor(line: number, pixel: number): void;
   /** 对齐预览：把含第 line 行的块顶放到视口顶部 ⇒⇒ 不可对齐时返回 `false` ⇒⇒ */
@@ -86,7 +93,7 @@ export interface ViewSyncPorts {
 /**
  * **事件** ⇒⇒ 都不携带位置 ⇒⇒⇒④
  *
- * **唯一的例外是导航的目标** ⇒⇒ 它不是量出来的位置，是读者下的命令 ⇒⇒ 只在编辑器不在场、
+ * **唯一的例外是导航的目标行** ⇒⇒ 它不是量出来的位置，是读者下的命令 ⇒⇒ 只在编辑器不在场、
  * 没有视口可量时才用它写事实 ⇒⇒ 编辑器在场时照旧量编辑器 ⇒⇒⇒④
  */
 export type SyncEvent =
@@ -95,10 +102,10 @@ export type SyncEvent =
   /** 编辑器内容变了（任何来源）⇒⇒ 行号可能变了，内容同步随即不成立 ⇒⇒ */
   | {readonly type: 'edited'}
   /**
-   * 大纲点击已把编辑器放到标题行 ⇒⇒ `target` 是点中的那个标题（行与章节）⇒⇒
-   * 编辑器被隐藏时没有视口可量 ⇒⇒ 事实与预览就落到它 ⇒⇒
+   * 大纲点击已把编辑器放到标题行 ⇒⇒ `line` 是点中标题的源行 ⇒⇒
+   * 编辑器被隐藏时没有视口可量 ⇒⇒ 事实与预览就落到这一行 ⇒⇒
    */
-  | {readonly type: 'navigated'; readonly target: NavigationTarget}
+  | {readonly type: 'navigated'; readonly line: number}
   /** 编辑器自身几何变了（软换行、字体、行高、视口高度）⇒⇒ */
   | {readonly type: 'editor-reshaped'}
   /** 内容同步成立与否 ⇒⇒ 应用按内容身份判定 ⇒⇒ */
@@ -107,12 +114,6 @@ export type SyncEvent =
   | {readonly type: 'preview-alignable'}
   /** 同步开关 ⇒⇒ */
   | {readonly type: 'sync-enabled'; readonly enabled: boolean};
-
-/** **导航的目标** ⇒⇒ 点中标题的源行与它的章节 ⇒⇒⇒④ */
-export interface NavigationTarget {
-  readonly line: number;
-  readonly chapter: string | null;
-}
 
 /** **一次结算做了什么** ⇒⇒⇒④ */
 export interface SettleResult {
@@ -150,8 +151,8 @@ interface Pending {
    * ⇒⇒ 留下哪一个 ⇒⇒ 留下的那个是**后到的** ⇒⇒⇒④
    */
   scrollView: SyncView | null;
-  /** **本帧最后一次导航的目标** ⇒⇒ 没有导航是 null ⇒⇒ */
-  navigated: NavigationTarget | null;
+  /** **本帧最后一次导航的目标行** ⇒⇒ 没有导航是 null ⇒⇒ */
+  navigated: number | null;
   editorReshaped: boolean;
   switched: boolean;
 }
@@ -202,6 +203,12 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
     const before = read(docId).chapter;
     write({line: measured.line, pixel: measured.pixel, chapter: measured.chapter});
     if (measured.chapter !== before) chapterChanged = true;
+  };
+  /** **写章节** ⇒⇒ 变了才记下要报给大纲 ⇒⇒⇒④ */
+  const writeChapter = (chapter: string | null) => {
+    if (docId === null || chapter === read(docId).chapter) return;
+    write({chapter});
+    chapterChanged = true;
   };
   const isReady = () => contentSynced && !previewOwed;
 
@@ -272,7 +279,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
           write({block: null});
           return;
         case 'navigated':
-          pending.navigated = event.target;
+          pending.navigated = event.line;
           return;
         case 'editor-reshaped':
           pending.editorReshaped = true;
@@ -307,7 +314,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
         placed.add('editor');
         recordEditor();
       }
-      if (marks.navigated) {
+      if (marks.navigated !== null) {
         if (ports.measureEditor()) {
           // **编辑器在场时导航不记目标** ⇒⇒ 编辑器已经放好 ⇒⇒ 量它就是那份记录 ⇒⇒⇒④
           recordEditor();
@@ -317,9 +324,9 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
            * 预览随后按旧位置对齐 ⇒⇒ 点大纲没有反应 ⇒⇒ 所以事实记导航目标 ⇒⇒
            * 预览是唯一那一栏 ⇒⇒ 同步关着也替读者执行这次导航 ⇒⇒⇒④
            */
-          const target = marks.navigated;
-          if (target.chapter !== read(id).chapter) chapterChanged = true;
-          write({line: target.line, pixel: 0, chapter: target.chapter});
+          const line = marks.navigated;
+          writeChapter(ports.chapterAt(line));
+          write({line, pixel: 0});
           previewCommanded = true;
         }
         previewOwed = true;
@@ -351,6 +358,11 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
           ports.placeEditor(block.start, 0);
           placed.add('editor');
           recordEditor();
+          /**
+           * **编辑器不在场时章节按块的起始行算** ⇒⇒ 没有编辑器视口中心可量 ⇒⇒
+           * 不算的话大纲的当前标题停在旧章节 ⇒⇒⇒④
+           */
+          if (!ports.measureEditor()) writeChapter(ports.chapterAt(block.start));
         }
       }
       if (

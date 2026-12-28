@@ -1092,6 +1092,8 @@ export default function App() {
     },
     /** 视口顶在哪一块由预览自己量：经预览读数拿，App 不再自己重算块（测量层 L3，`INV-WB-10`） */
     measurePreview: () => (currentDoc ? (previewHandleRef.current?.blockAtTop() ?? null) : null),
+    /** 某一行属于哪一章：编辑器不在场时位置同步靠它算大纲的当前标题，与编辑器那条用同一个映射。 */
+    chapterAt: chapterIdOf,
     placeEditor: (line: number, pixel: number) => editorHandleRef.current?.place(line, pixel),
     alignPreview: (line: number) => {
       const handle = previewHandleRef.current;
@@ -1434,8 +1436,8 @@ export default function App() {
      * 大纲只写编辑器：预览由链的下一跳跟上，不会一对二，下一跳的落点取编辑器写完之后的当前视口位置。
      */
     /** 导航是命令：不是同步，大纲不写事实，但编辑器确实动了，事实要重新量，下一跳才跟得上。 */
-    /** 编辑器被隐藏时：没有视口可量，带上标题的行与章节，事实与预览落到它。 */
-    positionEvents.navigated({line: target, chapter: chapterIdOf(target)});
+    /** 编辑器被隐藏时：没有视口可量，带上标题的行，事实与预览落到它。 */
+    positionEvents.navigated(target);
   };
   const handleEditorGeometryChange = positionEvents.onEditorGeometryChange;
   const handleEditorScroll = positionEvents.onEditorScroll;

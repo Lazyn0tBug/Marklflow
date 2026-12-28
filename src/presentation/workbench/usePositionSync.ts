@@ -87,6 +87,7 @@ export function usePositionSync({
       currentDocId: () => portsRef.current.currentDocId(),
       measureEditor: () => portsRef.current.measureEditor(),
       measurePreview: () => portsRef.current.measurePreview(),
+      chapterAt: (line) => portsRef.current.chapterAt(line),
       placeEditor: (line, pixel) => portsRef.current.placeEditor(line, pixel),
       alignPreview: (line) => portsRef.current.alignPreview(line),
     });

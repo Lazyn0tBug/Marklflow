@@ -1,5 +1,5 @@
 import {admitSync} from '../../application/sync/admission';
-import type {NavigationTarget, ViewSync} from '../../application/sync/viewSync';
+import type {ViewSync} from '../../application/sync/viewSync';
 import type {GateView} from '../../application/input/inputGate';
 
 /**
@@ -44,8 +44,8 @@ export interface PositionEventHandlers {
   readonly onEditorGeometryChange: () => void;
   /** **合成开始了或结束了** ⇒⇒⇒④ */
   readonly onCompositionChange: (active: boolean) => void;
-  /** **大纲导航之后** ⇒⇒ 带上点中的标题 ⇒⇒ 编辑器不在场时事实与预览落到它 ⇒⇒⇒④ */
-  readonly navigated: (target: NavigationTarget) => void;
+  /** **大纲导航之后** ⇒⇒ 带上点中标题的源行 ⇒⇒ 编辑器不在场时事实与预览落到它 ⇒⇒⇒④ */
+  readonly navigated: (line: number) => void;
 }
 
 /**
@@ -124,12 +124,12 @@ export function usePositionEvents({
     }
   };
 
-  const navigated = (target: NavigationTarget) => {
+  const navigated = (line: number) => {
     /**
      * **导航是命令，不是同步** ✓ ⇒⇒ 大纲不写事实 ⇒⇒⇒④
      * ⇒⇒ 但编辑器确实动了 ⇒⇒ 事实要重新量 ⇒⇒ 下一跳才跟得上 ⇒⇒⇒④
      */
-    viewSync.dispatch({type: 'navigated', target});
+    viewSync.dispatch({type: 'navigated', line});
     scheduleSettle();
   };
 
