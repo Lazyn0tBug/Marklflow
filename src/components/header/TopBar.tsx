@@ -12,7 +12,7 @@ import {
   FilePen,
   BookOpen,
   Edit3,
-  ShieldCheck,
+  Info,
   SlidersHorizontal,
   MessageSquare,
   ListTree,
@@ -115,7 +115,8 @@ export interface TopBarProps {
   onToggleDraftMode: () => void;
   onOpenExport: () => void;
   exportButtonRef?: React.RefObject<HTMLButtonElement | null>;
-  onOpenRoadmap: () => void;
+  /** 打开「关于」：版本、构建与许可 ⇒⇒ 报问题时复制版本信息 ⇒⇒⇒④ */
+  onOpenAbout: () => void;
   /**
    * 打开消息视觉页 ✓（核对消息的样子用 ✓）。
    *
@@ -183,7 +184,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleDraftMode,
   onOpenExport,
   exportButtonRef,
-  onOpenRoadmap,
+  onOpenAbout,
   onOpenMessages,
   documentTitle,
   fileName,
@@ -367,14 +368,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         ) : null}
 
-        {/* 1.0 准入审查看板 */}
+        {/* 关于 ⇒⇒ 低频入口 ⇒⇒ 只给图标，不占顶栏的字 ⇒⇒⇒④ */}
         <button
-          onClick={onOpenRoadmap}
-          className="mf-button flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary-surface-edge/60 bg-primary-surface-deep/50 hover:bg-primary-surface/60 text-primary-ink-highlight text-xs font-medium transition-colors whitespace-nowrap"
-          title="查看 0.1 至 0.9 版本实施记录与 1.0 准入审查看板"
+          onClick={onOpenAbout}
+          className="mf-button flex items-center justify-center p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors"
+          title="关于 MarkFlow"
+          aria-label="关于 MarkFlow"
         >
-          <ShieldCheck className="w-3.5 h-3.5 text-primary-ink" />
-          <span className="hidden sm:inline">1.0 看板</span>
+          <Info className="w-4 h-4" />
         </button>
       </div>
 

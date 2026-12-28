@@ -186,7 +186,7 @@ describe('CSS semantic token bridge & TopBar theme popover (T2)', () => {
             draftModeActive: false,
             onToggleDraftMode: () => {},
             onOpenExport: () => {},
-            onOpenRoadmap: () => {},
+            onOpenAbout: () => {},
             onOpenMessages: undefined,
             documentTitle: 'Test Doc',
             syncStatus: 'none',

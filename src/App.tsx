@@ -57,8 +57,8 @@ import type {SettingsSection} from './components/settings/SettingsDialog';
 const ExportModal = lazy(() =>
   import('./components/export/ExportModal').then((mod) => ({default: mod.ExportModal})),
 );
-const RoadmapModal = lazy(() =>
-  import('./components/roadmap/RoadmapModal').then((mod) => ({default: mod.RoadmapModal})),
+const AboutDialog = lazy(() =>
+  import('./components/about/AboutDialog').then((mod) => ({default: mod.AboutDialog})),
 );
 import {
   DocumentRecord,
@@ -80,6 +80,9 @@ import {defaultDocumentStore} from '@/src/platform/documentStore';
 import {defaultPreferencesPort} from '@/src/platform/preferences';
 import {defaultWorkspaceSessionPort} from '@/src/platform/workspaceSession';
 import {defaultThemeHost} from '@/src/platform/theme';
+import {pageBuildCommit} from '@/src/platform/buildInfo';
+import {copyPlainText, describeUserAgent} from '@/src/platform/clipboard';
+import {version as APP_VERSION} from '../package.json';
 import {
   defaultEditorThemeRegistry,
   resolveEditorTheme,
@@ -464,7 +467,7 @@ export default function App() {
    * chunk 仍按需懒加载（首次打开才拉），之后组件驻留、`isOpen` 只管可见 ⇒⇒ 分包与契约两头都保住 ✓。
    */
   const [exportModalLatched, setExportModalLatched] = useState<boolean>(false);
-  const [roadmapModalOpen, setRoadmapModalOpen] = useState<boolean>(false);
+  const [aboutDialogOpen, setAboutDialogOpen] = useState<boolean>(false);
   const [settingsRequest, setSettingsRequest] = useState<{
     section: SettingsSection;
     seq: number;
@@ -1652,7 +1655,7 @@ export default function App() {
         setExportModalOpen(true);
       }}
       exportButtonRef={exportButtonRef}
-      onOpenRoadmap={() => setRoadmapModalOpen(true)}
+      onOpenAbout={() => setAboutDialogOpen(true)}
       onOpenMessages={import.meta.env.DEV ? () => setMessageGalleryOpen(true) : undefined}
       documentTitle={currentDoc.meta.title}
       fileName={currentContext?.file.displayName}
@@ -1882,12 +1885,15 @@ export default function App() {
         />
       ) : null}
 
-      {roadmapModalOpen ? (
+      {aboutDialogOpen ? (
         <Suspense fallback={null}>
-          <RoadmapModal
-            isOpen={roadmapModalOpen}
-            onClose={() => setRoadmapModalOpen(false)}
-            currentDoc={currentDoc}
+          <AboutDialog
+            version={APP_VERSION}
+            buildCommit={pageBuildCommit}
+            runtime={startup.desktop ? 'desktop' : 'web'}
+            userAgent={describeUserAgent()}
+            copyText={copyPlainText}
+            onClose={() => setAboutDialogOpen(false)}
           />
         </Suspense>
       ) : null}

@@ -18,4 +18,3 @@ export {
   type PreviewActivationTarget,
 } from './previewDebounce';
 export {PreviewRuntime} from './previewRuntime';
-export {runRenderSelfCheck} from './selfCheck';

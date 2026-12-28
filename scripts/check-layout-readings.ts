@@ -133,6 +133,7 @@ function code(source: string): string {
  * **不许什么** ⇒⇒ 两张名单 ⇒⇒ 多一个名字就红 ⇒⇒⇒④
  */
 export const appStateNames: readonly string[] = [
+  'aboutDialogOpen',
   'actionError',
   // 导出对话框"开过即驻留"的锁存位（格式选择跟对话框走，关闭只管可见 ⇒⇒ 2026-12-23 e2e 复检）
   'exportModalLatched',
@@ -142,7 +143,6 @@ export const appStateNames: readonly string[] = [
   'previewUnavailable',
   // 渲染诊断的瞬时披露去重签名（2026-12-23 设计：横幅不进 html，消息区报一次头 ✓）
   'reportedDiagnosticsSignature',
-  'roadmapModalOpen',
   // 统一设置弹窗直达分区触发器（工作台 / 文档呈现 / 纸张与导出），纯界面局部态 ✓
   'settingsRequest',
 ];
