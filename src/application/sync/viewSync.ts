@@ -85,14 +85,20 @@ export interface ViewSyncPorts {
 
 /**
  * **事件** ⇒⇒ 都不携带位置 ⇒⇒⇒④
+ *
+ * **唯一的例外是导航的目标** ⇒⇒ 它不是量出来的位置，是读者下的命令 ⇒⇒ 只在编辑器不在场、
+ * 没有视口可量时才用它写事实 ⇒⇒ 编辑器在场时照旧量编辑器 ⇒⇒⇒④
  */
 export type SyncEvent =
   /** 输入视图的视口被用户输入移动了 ⇒⇒ 只有输入视图上的才会被送进来 ⇒⇒ */
   | {readonly type: 'scrolled'; readonly view: SyncView}
   /** 编辑器内容变了（任何来源）⇒⇒ 行号可能变了，内容同步随即不成立 ⇒⇒ */
   | {readonly type: 'edited'}
-  /** 大纲点击已把编辑器放到标题行 ⇒⇒ */
-  | {readonly type: 'navigated'}
+  /**
+   * 大纲点击已把编辑器放到标题行 ⇒⇒ `target` 是点中的那个标题（行与章节）⇒⇒
+   * 编辑器被隐藏时没有视口可量 ⇒⇒ 事实与预览就落到它 ⇒⇒
+   */
+  | {readonly type: 'navigated'; readonly target: NavigationTarget}
   /** 编辑器自身几何变了（软换行、字体、行高、视口高度）⇒⇒ */
   | {readonly type: 'editor-reshaped'}
   /** 内容同步成立与否 ⇒⇒ 应用按内容身份判定 ⇒⇒ */
@@ -101,6 +107,12 @@ export type SyncEvent =
   | {readonly type: 'preview-alignable'}
   /** 同步开关 ⇒⇒ */
   | {readonly type: 'sync-enabled'; readonly enabled: boolean};
+
+/** **导航的目标** ⇒⇒ 点中标题的源行与它的章节 ⇒⇒⇒④ */
+export interface NavigationTarget {
+  readonly line: number;
+  readonly chapter: string | null;
+}
 
 /** **一次结算做了什么** ⇒⇒⇒④ */
 export interface SettleResult {
@@ -138,7 +150,8 @@ interface Pending {
    * ⇒⇒ 留下哪一个 ⇒⇒ 留下的那个是**后到的** ⇒⇒⇒④
    */
   scrollView: SyncView | null;
-  navigated: boolean;
+  /** **本帧最后一次导航的目标** ⇒⇒ 没有导航是 null ⇒⇒ */
+  navigated: NavigationTarget | null;
   editorReshaped: boolean;
   switched: boolean;
 }
@@ -146,7 +159,7 @@ interface Pending {
 const nothing = (): Pending => ({
   edited: false,
   scrollView: null,
-  navigated: false,
+  navigated: null,
   editorReshaped: false,
   switched: false,
 });
@@ -161,6 +174,11 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
     contentSynced = false,
     /** **欠着一次预览放置** ⇒⇒ 欠着时位置同步不 ready ⇒⇒⇒④ */
     previewOwed = false,
+    /**
+     * **这次欠账是导航欠下的、而编辑器不在场** ⇒⇒ 预览是唯一能执行导航的那一栏 ⇒⇒
+     * 同步关着也要落位 ⇒⇒ 落位后清掉 ⇒⇒⇒④
+     */
+    previewCommanded = false,
     syncEnabled = true,
     /** **事实里的章节变了没有** ⇒⇒ 变了才报给大纲 ⇒⇒⇒④ */
     chapterChanged = false;
@@ -206,6 +224,8 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
     pending.switched = true;
     contentSynced = false;
     previewOwed = true;
+    // **上一份文档的导航命令不带到这一份** ⇒⇒ 同步关着时这一份的预览照旧待在自己的地方 ⇒⇒⇒④
+    previewCommanded = false;
     write({block: null});
     return id;
   };
@@ -252,7 +272,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
           write({block: null});
           return;
         case 'navigated':
-          pending.navigated = true;
+          pending.navigated = event.target;
           return;
         case 'editor-reshaped':
           pending.editorReshaped = true;
@@ -288,8 +308,20 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
         recordEditor();
       }
       if (marks.navigated) {
-        // **导航不记目标** ⇒⇒ 编辑器已经放好 ⇒⇒ 量它就是那份记录 ⇒⇒⇒④（`INV-SYNC-10`）
-        recordEditor();
+        if (ports.measureEditor()) {
+          // **编辑器在场时导航不记目标** ⇒⇒ 编辑器已经放好 ⇒⇒ 量它就是那份记录 ⇒⇒⇒④
+          recordEditor();
+        } else {
+          /**
+           * **编辑器不在场** ⇒⇒ 没有视口可量 ⇒⇒ 量不到就不写的话，事实停在旧位置 ⇒⇒
+           * 预览随后按旧位置对齐 ⇒⇒ 点大纲没有反应 ⇒⇒ 所以事实记导航目标 ⇒⇒
+           * 预览是唯一那一栏 ⇒⇒ 同步关着也替读者执行这次导航 ⇒⇒⇒④
+           */
+          const target = marks.navigated;
+          if (target.chapter !== read(id).chapter) chapterChanged = true;
+          write({line: target.line, pixel: 0, chapter: target.chapter});
+          previewCommanded = true;
+        }
         previewOwed = true;
       }
       if (marks.edited) {
@@ -344,7 +376,12 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
           chapterChanged = true;
         }
       }
-      if (previewOwed && syncEnabled && contentSynced && marks.scrollView !== 'preview') {
+      if (
+        previewOwed &&
+        (syncEnabled || previewCommanded) &&
+        contentSynced &&
+        marks.scrollView !== 'preview'
+      ) {
         /**
          * **用户这一帧手里是预览 ⇒⇒ 编辑器侧欠的对齐被更新的用户意图取代** ✓
          * （CI-31 四现矩阵 ✓）：上面 scrollView === 'preview' 分支已经把编辑器放到用户的块
@@ -360,6 +397,7 @@ export function createViewSync(ports: ViewSyncPorts): ViewSync {
         if (ports.alignPreview(truth.line)) {
           write({block: ports.measurePreview()});
           previewOwed = false;
+          previewCommanded = false;
           placed.add('preview');
         }
       }

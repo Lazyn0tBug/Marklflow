@@ -1434,7 +1434,8 @@ export default function App() {
      * 大纲只写编辑器：预览由链的下一跳跟上，不会一对二，下一跳的落点取编辑器写完之后的当前视口位置。
      */
     /** 导航是命令：不是同步，大纲不写事实，但编辑器确实动了，事实要重新量，下一跳才跟得上。 */
-    positionEvents.navigated();
+    /** 编辑器被隐藏时：没有视口可量，带上标题的行与章节，事实与预览落到它。 */
+    positionEvents.navigated({line: target, chapter: chapterIdOf(target)});
   };
   const handleEditorGeometryChange = positionEvents.onEditorGeometryChange;
   const handleEditorScroll = positionEvents.onEditorScroll;

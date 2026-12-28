@@ -17,6 +17,7 @@ function panes() {
   const editor = {line: 1, pixel: 0, height: 30};
   let preview: PreviewBlock | null = {start: 1, end: 4},
     previewVisible = true,
+    editorVisible = true,
     docId: string | null = null;
   const calls: string[] = [];
   const blockOf = (line: number): PreviewBlock => {
@@ -31,8 +32,9 @@ function panes() {
      * **怎么答** ⇒⇒ 测试改 `docId` 就是换文档 ⇒⇒⇒④
      */
     currentDocId: () => docId,
-    measureEditor: (): EditorMeasure => {
+    measureEditor: (): EditorMeasure | null => {
       calls.push('measureEditor');
+      if (!editorVisible) return null;
       return {
         line: editor.line,
         pixel: editor.pixel,
@@ -45,6 +47,7 @@ function panes() {
     },
     placeEditor: (line, pixel) => {
       calls.push(`placeEditor:${line}:${pixel}`);
+      if (!editorVisible) return;
       editor.line = line;
       editor.pixel = Math.min(pixel, 19);
     },
@@ -75,6 +78,10 @@ function panes() {
     preview: () => preview,
     hidePreview(hidden: boolean) {
       previewVisible = !hidden;
+    },
+    /** 编辑器那一栏被隐藏 ⇒⇒ 量不到、放不了 ⇒⇒ */
+    hideEditor(hidden: boolean) {
+      editorVisible = !hidden;
     },
   };
 }
@@ -132,7 +139,7 @@ it('用户滚动预览：编辑器放到块起始行，预览不被拉回（INV-
 it('同一帧先欠对齐、用户又滚了预览：编辑器跟用户的块，末段对齐不把预览拽回（CI-31 四现矩阵）', () => {
   const {view, sync} = ready();
   // 导航欠下一次预览对齐 ⇒⇒ **同一帧**用户又滚了预览 ⇒⇒ 用户意图更新 ⇒⇒ 欠账顺延 ✓。
-  sync.dispatch({type: 'navigated'});
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
   view.userPreview(30);
   sync.dispatch({type: 'scrolled', view: 'preview'});
   const result = sync.settle();
@@ -240,17 +247,73 @@ it('编辑：记进事实，内容同步随即不成立，block 失效，预览�
 it('导航：量已经放好的编辑器写事实，预览对齐；不记目标（INV-SYNC-2、10）', () => {
   const {view, sync} = ready();
   view.userEditor(45);
-  sync.dispatch({type: 'navigated'});
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
   sync.settle();
   expect(sync.truth('a').line).toBe(45);
   expect(view.preview()).toEqual({start: 45, end: 48});
+});
+
+it('编辑器隐藏时导航：事实记导航目标，预览落到目标块，章节跟到目标', () => {
+  const {view, sync} = ready();
+  view.hideEditor(true);
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
+  const result = sync.settle();
+  expect(sync.truth('a')).toMatchObject({line: 45, pixel: 0, chapter: 'h7'});
+  expect(view.preview()).toEqual({start: 45, end: 48});
+  expect(result.placed).toEqual(['preview']);
+  expect(result.chapterChanged).toBe(true);
+});
+
+it('编辑器隐藏且同步关着时导航：预览是唯一那一栏，仍落到目标', () => {
+  const {view, sync} = ready();
+  sync.dispatch({type: 'sync-enabled', enabled: false});
+  sync.settle();
+  view.hideEditor(true);
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
+  sync.settle();
+  expect(view.preview()).toEqual({start: 45, end: 48});
+});
+
+it('编辑器在场、同步关着时导航：只动编辑器，预览待在原处', () => {
+  const {view, sync} = ready();
+  sync.dispatch({type: 'sync-enabled', enabled: false});
+  sync.settle();
+  view.userEditor(45);
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
+  sync.settle();
+  expect(view.preview()).toEqual({start: 1, end: 4});
+});
+
+it('编辑器隐藏、预览未就绪时导航：就绪后预览落到目标', () => {
+  const {view, sync} = ready();
+  sync.dispatch({type: 'content-synced', synced: false});
+  view.hideEditor(true);
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
+  sync.settle();
+  expect(view.calls.some((call) => call.startsWith('alignPreview'))).toBe(false);
+  sync.dispatch({type: 'content-synced', synced: true});
+  sync.settle();
+  expect(view.preview()).toEqual({start: 45, end: 48});
+});
+
+it('编辑器隐藏、同步关着、预览未就绪时导航后换了文档：命令不带到新文档', () => {
+  const {view, sync} = ready();
+  sync.dispatch({type: 'sync-enabled', enabled: false});
+  sync.dispatch({type: 'content-synced', synced: false});
+  view.hideEditor(true);
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
+  sync.settle();
+  view.switchDoc('b');
+  sync.dispatch({type: 'content-synced', synced: true});
+  sync.settle();
+  expect(view.calls.some((call) => call.startsWith('alignPreview'))).toBe(false);
 });
 
 it('预览未就绪时导航：就绪后预览按事实落位', () => {
   const {view, sync} = ready();
   sync.dispatch({type: 'content-synced', synced: false});
   view.userEditor(45);
-  sync.dispatch({type: 'navigated'});
+  sync.dispatch({type: 'navigated', target: {line: 45, chapter: 'h7'}});
   sync.settle();
   expect(view.calls.some((call) => call.startsWith('alignPreview'))).toBe(false);
   sync.dispatch({type: 'content-synced', synced: true});
