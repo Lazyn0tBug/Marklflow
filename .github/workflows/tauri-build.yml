@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
+          - platform: macos-15
             artifact_platform: macos-universal
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             args: --target universal-apple-darwin --bundles dmg --ci -- --locked
@@ -42,7 +42,7 @@ jobs:
             artifact_platform: linux-x64
             rust_targets: ''
             args: --bundles deb,appimage --ci -- --locked
-          - platform: windows-latest
+          - platform: windows-2025
             artifact_platform: windows-x64
             rust_targets: ''
             args: --bundles msi,nsis --ci -- --locked
