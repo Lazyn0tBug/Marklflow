@@ -15,8 +15,8 @@
 | 查阅受门禁校验的全部 `INV-*` 规格      | [核心不变量规格](specs/invariants.md)                        |
 | 查阅版面读数端口与测量实现清单         | [版面读数规格](specs/layout-readings.md)                     |
 | 查阅运行期配置、间距、文件名与同步规则 | [运行期与 UI 规格](specs/runtime-and-ui.md)                  |
-| 查阅原生执行器端口与双端演进契约       | [原生执行器端口契约](specs/native-executor-ports.md)         |
-| 查阅数据、存储与配置汇聚规格           | [数据、存储与配置规格](specs/data-and-storage.md)            |
+| 查阅原生执行器端口与双端边界契约       | [原生执行器端口契约](specs/native-executor-ports.md)         |
+| 查阅数据、存储与配置规格               | [数据、存储与配置规格](specs/data-and-storage.md)            |
 | 查阅编辑区主题、语法高亮与字体管理规格 | [编辑区主题与字体规格](specs/editor-theme-and-typography.md) |
 | 查阅端到端日志与可观测性架构规格       | [日志与可观测性规格](specs/logging-and-observability.md)     |
 | 查看版本发布记录                       | [CHANGELOG.md](../CHANGELOG.md)                              |
@@ -25,21 +25,21 @@
 
 ```text
 docs/
-  README.md                 本索引文件
-  architecture.md           分层模型、@marklflow/engine、主题解耦、导出插件与 Tauri 原生架构
-  ci.md                     6 条 CI lane、本地选档、静态门禁、发版规则与 CI 编写约束
-  ci-incidents.md           CI 事故编号注册表：机制、防线与归因三分类
+  README.md                        本索引文件
+  architecture.md                  分层模型、@marklflow/engine、主题与字体、导出插件及 Tauri 原生架构
+  ci.md                            6 条 CI lane、本地选档、静态门禁、发版规则与 CI 编写约束
+  ci-incidents.md                  CI 事故编号注册表：机制、防线与归因三分类
   specs/
-    invariants.md           check:contracts 校验的全部 131 条核心不变量（INV-*）
-    layout-readings.md      layout-readings.test.ts 对账的版面读数清单
-    runtime-and-ui.md       conf/markflow.toml 配置、工作台间距、导出文件名、文件同步与草稿模式、HTML 边界与已知 E2E 限制
-    native-executor-ports.md 双端对等下的原生窗口同步、流式导出执行器与本机图形桥接端口契约
-    data-and-storage.md     全系统数据落点盘点、存储汇聚拓扑、偏好/会话/配置契约与分步迁移路线
+    invariants.md                  check:contracts 校验的全部 132 条核心不变量（INV-*）
+    layout-readings.md             layout-readings.test.ts 对账的版面读数清单
+    runtime-and-ui.md              conf/markflow.toml 配置、工作台间距、导出文件名、文件同步与草稿模式、HTML 边界与 E2E 判据
+    native-executor-ports.md       三档线程模型、原生窗口同步、流式 ZIP、AVIF 编码、本机图形与系统字体端口契约
+    data-and-storage.md            桌面两根 / Web 三槽存储拓扑、偏好/会话/原生工作区原子落盘与两层配置契约
     editor-theme-and-typography.md 编辑区双层主题令牌、CodeMirror 6 语法高亮与三域全应用字体管理规格
-    logging-and-observability.md 端到端日志与可观测性架构、Web 零文件系统接触原则与可靠性契约
+    logging-and-observability.md   端到端日志与可观测性架构、Web 零文件系统接触原则与可靠性契约
 ```
 
 ## 验证与支持边界
 
-- **自动化验证覆盖**：TypeScript 4 套工程类型检查、`@marklflow/engine` 独立包校验、21 项静态架构/契约门禁、Vitest 单元测试、Playwright Chromium 端到端测试、Rust `cargo test` / `clippy`。
+- **自动化验证覆盖**：TypeScript 4 套工程类型检查、`@marklflow/engine` 独立包校验、21 项静态架构/契约门禁、Vitest 单元测试、Playwright Chromium 端到端测试（Linux + Windows）、Rust `cargo test` / `clippy`（Linux + macOS + Windows）。
 - **需按真实环境独立验收**：Windows 原生静默 PDF 打印、Microsoft Word / WPS 对导出 DOCX 原生公式（OMML）的可编辑性与显示效果、实体打印输出及各桌面平台安装包。

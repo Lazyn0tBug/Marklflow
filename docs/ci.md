@@ -88,7 +88,7 @@ CI 的正确性来自成文约束，**不来自跑测试碰撞**。改动工作�
 - **发布路径不缓存**：runner 缓存跨分支共享，tag 构建可被投毒（CI-14）。
 - 每 job 显式 `timeout-minutes`；workflow 级 `concurrency` 取消过期 run。
 - 最小 `permissions`；含环境变量的步骤显式 `shell`（CI-18）。
-- **e2e 失败必须留现场**：`error-context` / trace 进 artifact，每一列都一样 —— 没有现场的红不可诊断（CI-30：Windows 列缺上传，待补）。
+- **e2e 失败必须留现场**：`error-context` / trace 进 artifact，每一列都一样 —— 没有现场的红不可诊断（CI-30：Linux 与 Windows 列均按平台区分 artifact 名称上传 `test-results/` 与 `playwright-report/`）。
 
 ### 5.6 CI 的角色定位
 

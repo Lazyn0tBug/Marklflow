@@ -1,12 +1,12 @@
 # 第三方许可声明
 
-本仓库里有从别处取来的代码。取来的那部分**保留原来的许可声明** ✓ ⇒⇒ 下面逐条列出 ✓ ⇒⇒⇒④
+本仓库包含来自第三方开源项目的派生代码，以下按组件列出对应来源与原始许可声明。
 
-## shadcn/ui（`src/components/controls/` 里的 badge / card / toggle / toggle-group）
+## shadcn/ui（`src/components/controls/` 中的 badge / card / toggle / toggle-group）
 
-那四个文件取自 [shadcn/ui](https://github.com/shadcn-ui/ui) ✓ ⇒⇒ **结构与行为留着 ✓ 样式换成了应用自己的** ✓ ⇒⇒⇒④
+上述四个基础控件参考自 [shadcn/ui](https://github.com/shadcn-ui/ui)，保留交互结构并将视觉样式适配为 MarkFlow 语义色板 Token。
 
-```
+```text
 MIT License
 
 Copyright (c) 2023 shadcn
