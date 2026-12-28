@@ -57,6 +57,27 @@ export const test = base.extend<MessageFixtures>({
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text());
     });
+    // **barrier 契约的执行器** ✓（`ci.md` §5.7 ✓）：rAF 节奏的轮询封死 ✓
+    // ⇒⇒ 无头页面的 rAF 不保证走针 ⇒⇒ 谓词可能一次都不评估（CI-30 ✓）
+    // ⇒⇒ 等事实用 `expect.poll`（谓词必须单调 ✓），确要本方法就显式传间隔 ✓。
+    const rawWaitForFunction = page.waitForFunction.bind(page) as (
+      fn: (arg: unknown) => unknown,
+      arg?: unknown,
+      options?: {polling?: unknown},
+    ) => Promise<unknown>;
+    page.waitForFunction = ((
+      fn: (arg: unknown) => unknown,
+      arg: unknown,
+      options?: {polling?: unknown},
+    ) => {
+      const polling = options?.polling;
+      if (typeof polling !== 'number' && polling !== 'poll')
+        throw new Error(
+          '探针纪律（ci.md §5.7）：本方法默认按 rAF 轮询，无头 Windows 不保证走针（CI-30）' +
+            '⇒⇒ 等事实请用 expect.poll（谓词必须单调），确要本方法请显式传 { polling: 100 }。',
+        );
+      return rawWaitForFunction(fn, arg, options);
+    }) as unknown as typeof page.waitForFunction;
     await use(page);
   },
 });

@@ -55,9 +55,19 @@ test('the marker sits on the same ink centre as the title', async ({page}) => {
   await page.getByRole('button', {name: /^大纲 \(/}).click();
   // 等运行时的光学对齐测量跑完：它把偏移写成行内 px 值（样式表里的兜底是 em）。
   // 用固定等待会在负载下抢跑（测量的 effect 还没跑，量的是未校准的偏移）。
-  await page.waitForFunction(() =>
-    document.documentElement.style.getPropertyValue('--mf-icon-optical-offset').endsWith('px'),
-  );
+  // **等事实** ✓（`ci.md` §5.7 barrier 契约 ✓）：偏移一旦写成 px 就恒在 ⇒⇒ 谓词单调 ✓；
+  // 显式间隔轮询 ✓（CI-30 ✓：rAF 节奏在无头 Windows 不保证评估 ✓）。
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          document.documentElement.style
+            .getPropertyValue('--mf-icon-optical-offset')
+            .endsWith('px'),
+        ),
+      {timeout: 15000},
+    )
+    .toBe(true);
   const geometry = await page.evaluate(() => {
     const title = [...document.querySelectorAll('aside button[title]')].find((button) =>
       button.getAttribute('title')?.startsWith('第一部分'),
