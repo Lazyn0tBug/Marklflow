@@ -190,30 +190,26 @@ function convergePlacement(
     }
     rounds += 1;
     const scroller = view.scrollDOM;
-    // **护栏前置（CI-31 四现 ✓）**：任何分支先表态"别人动过没" ✓
-    // ⇒⇒ 未渲染分支的 dispatch 会把用户的中间滚动**整个覆盖掉**（实测：Ctrl+Home
-    // 落进未渲染窗口 ⇒⇒ 回路把它重新跳回目标 ⇒⇒ 无中止无重报 ⇒⇒ 编辑器与预览一起停在目标 ✓）
-    // ⇒⇒ 表态必须在 dispatch **之前** ✓。
-    if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
-      // **外部滚动的中止必须重新上报** ✓（CI-31 ✓）：收敛窗口里读者的滚动
-      // ⇒⇒ onDone(true) 让上层重发一次"视口动了" ✓（意图此时已清 ⇒⇒ 补记的是真位置 ✓）。
-      onDone(true);
-      return;
-    }
     const rendered = (view.visibleRanges ?? []).some(
       (range) => pos >= range.from && pos <= range.to,
     );
     if (!rendered) {
-      const beforeDispatch = scroller.scrollTop;
       view.dispatch({effects: EditorView.scrollIntoView(pos, {y: 'start'})});
-      // **CM6 这一拍就跳到位 ⇒⇒ 护栏对准落点** ✓（CI-31 四现 ✓）：落点是我们自己要求的
-      // 目标 ⇒⇒ 下拍它再动就是"别人动了" ✓；这一拍没跳（异步）⇒⇒ 护栏blind 一拍
-      // ⇒⇒ CM6 自己的滚动不当"别人动了" ✓（与旧值同款容忍）。
-      lastSet = scroller.scrollTop !== beforeDispatch ? scroller.scrollTop : null;
+      // **CM6 自己会滚这一拍** ✓ ⇒⇒ 下拍不把它的滚动当"别人动了" ✓
+      // （2026-12-28 实证 ✓：跳转落地后 CM6 还会随高度图重缩放**连续多帧自调**
+      // ⇒⇒ 在此相位用位置判护栏会把自调当外部滚动 ⇒⇒ 假中止 ⇒⇒ 落位残废 ✓
+      // ⇒⇒ 位置护栏在此相位**原理上不可用**（CI-31 四现洞登记为待事件级判据 ✓））。
+      lastSet = null;
       if (rounds < 4) requestAnimationFrame(step);
       else {
         onDone(false);
       }
+      return;
+    }
+    if (lastSet !== null && Math.abs(scroller.scrollTop - lastSet) > 1) {
+      // **外部滚动的中止必须重新上报** ✓（CI-31 ✓）：收敛窗口里读者的滚动
+      // ⇒⇒ onDone(true) 让上层重发一次"视口动了" ✓（意图此时已清 ⇒⇒ 补记的是真位置 ✓）。
+      onDone(true);
       return;
     }
     const coords = view.coordsAtPos(pos);

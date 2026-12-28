@@ -196,7 +196,7 @@ describe('cm6Measure: EditorView 行块几何读数与落位', () => {
     expect(measureEditorView(view)?.line).toBe(1);
   });
 
-  it('未渲染分支不再覆盖用户滚动：护栏前置中止并重发上报（CI-31 四现）', () => {
+  it('dispatch 后 CM6 的自调不当"别人动了"：回路继续工作（CI-26 同款容忍，CI-31 四现回退）', () => {
     // **rAF 手动队列** ✓：回路步骤由测试逐帧驱动 ⇒⇒ 竞速窗口可精确注入 ✓。
     const rafQueue: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -221,15 +221,18 @@ describe('cm6Measure: EditorView 行块几何读数与落位', () => {
     };
     const onExternalMove = vi.fn();
     placeEditorLine(view, 5, 'top', onExternalMove);
-    // 首拍：未渲染 ⇒⇒ dispatch 跳到 500 ⇒⇒ 护栏对准落点 ✓。
+    // 首拍：未渲染 ⇒⇒ dispatch 跳到 500。
     flushFrame();
     expect(scroller.scrollTop).toBe(500);
-    // **用户在窗口内滚回顶** ✓ ⇒⇒ 下一拍护栏前置表态：|0 − 500| ⇒⇒ 中止并重发上报 ✓。
-    scroller.scrollTop = 0;
+    // **CM6 跳转落地后的自调** ✓（高度图重缩放会连续多帧挪动 scrollTop ✓）：
+    // 下一拍它动到 490 ⇒⇒ **不得**被当"别人动了"而中止 ✓ ——
+    // 2026-12-28 实证：护栏对准落点会假中止 ⇒⇒ 落位残废 ⇒⇒ wrap 用例漂 91 行 ✓。
+    scroller.scrollTop = 490;
     flushFrame();
-    expect(onExternalMove).toHaveBeenCalledTimes(1);
-    // **dispatch 不再发生** ✓：编辑器留在用户的 0 ✓ —— 被覆盖回去正是本事故的机制 ✓。
-    expect(scroller.scrollTop).toBe(0);
+    expect(onExternalMove).not.toHaveBeenCalled();
+    // 回路还活着（仍在向目标收敛）✓。
+    flushFrame();
+    expect(onExternalMove).not.toHaveBeenCalled();
   });
 
   it('用户编辑交回落位所有权：回路作废、量测答真实位置（CI-31 四现矩阵）', () => {
