@@ -8,7 +8,7 @@
 - **桌面端构建（可选）**：Rust 工具链（版本见 `rust-toolchain.toml`）与 Tauri 2 对应系统依赖
 - **端到端测试（可选）**：Playwright Chromium（`bunx playwright install chromium`）
 
-安装依赖：
+安装依赖（同时启用仓库的 git 钩子：提交前自动排版，推送前按改动跑检查）：
 
 ```bash
 bun install
@@ -23,7 +23,7 @@ bun run dev
 # 启动桌面端开发模式（需本地 Rust / Tauri 环境）
 bun run tauri dev
 
-# 格式化代码
+# 格式化代码（oxfmt、箭头写法、rustfmt）
 bun run format
 
 # 日常提交前检查（类型检查 + 引擎包检查 + 格式 + 全部静态门禁 + 单元测试 + 生产构建）

@@ -11,6 +11,8 @@
   - 涉及导出流程或产物格式：加跑 `bun run test:e2e:export`。
   - 改动 `src-tauri/`：加跑 `bun run check:rust`（`lane:native` + `lane:windows`）。
   - 阶段收口、发版或跨层改动：`bun run check:full`（6 条 lane，与 CI 完全一致）。
+- **git 钩子必须开着，不许跳过**：`bun install` 会启用 `.githooks/`。提交前钩子自动排版并补齐 `Cargo.lock`；推送前钩子按改动跑对应的 lane，并在工作区有没提交的改动时拦下推送。钩子拦下时修好报出的问题再提交或推送，不要用 `--no-verify`（会被 `.claude/hooks/repo_scripts.py` 拦下）；确实要跳过由用户自己执行。
+- **门的清单只在 `scripts/lanes.ts`**：加门、改顺序只改那里，`package.json` 里的 lane 脚本只调 `scripts/run-lane.ts`。
 - **诚实说明验证边界**：区分「实际跑过」「环境限制未跑（如缺少 Chromium / Cargo）」「需人工实测（如 Word/WPS 公式可编辑性、Windows 静默打印）」，不要把静态通过说成端到端已验。
 - **执行后复审**：完成改动后只针对本轮 diff 及受影响的上下游做一次独立复审，确认没有破坏分层边界、遗漏错误路径或留下死链接。
 

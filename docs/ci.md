@@ -1,6 +1,8 @@
 # CI 与本地验证说明
 
-仓库的本地验证脚本与 GitHub Actions 工作流（`.github/workflows/ci.yml`）共享同一套 lane 定义，并由 `scripts/check-gate-parity.ts` 与 `scripts/check-workflow-gates.ts` 保持同步。
+仓库的本地验证脚本与 GitHub Actions 工作流（`.github/workflows/ci.yml`）共享同一套 lane 定义：门的清单只写在 `scripts/lanes.ts`，由 `scripts/run-lane.ts` 执行，`scripts/check-gate-parity.ts` 与 `scripts/check-workflow-gates.ts` 核对其余各处与它一致。
+
+执行器跑完一条 lane 的全部步骤才判红：每一步的结果与用时列成一张表（CI 上写进 job 摘要），一次就能看到所有失败的步骤，不会修一个、推一次、再撞下一个。本地想在第一个失败处停下，加 `--fail-fast`（如 `bun scripts/run-lane.ts static --fail-fast`）。
 
 > **基本约定**：本地一律通过 `package.json` 中的 `bun run ...` 脚本运行检查，不要手拼零散的 `tsc` / `vitest` / `playwright` 命令，避免漏掉多套 tsconfig 或静态门禁。
 
@@ -8,14 +10,14 @@
 
 ## 1. 六条标准 Lane
 
-| Lane           | 脚本命令               | 覆盖内容                                                                                                        |
-| -------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `lane:static`  | `bun run lane:static`  | 4 套 TS 项目类型检查（app / worker / tools / integration）+ 引擎包独立检查 + oxfmt + 21 项静态门禁 + oxlint     |
-| `lane:unit`    | `bun run lane:unit`    | Vitest 单元测试套件                                                                                             |
-| `lane:build`   | `bun run lane:build`   | Vite 生产构建                                                                                                   |
-| `lane:e2e`     | `bun run lane:e2e`     | 生产构建 + Playwright Chromium 端到端测试                                                                       |
-| `lane:native`  | `bun run lane:native`  | Rust toolchain 校验 + `cargo fmt --check` + `cargo test`（默认与 `--all-features`）+ `cargo clippy -D warnings` |
-| `lane:windows` | `bun run lane:windows` | Windows COM / 静默打印静态约束检查                                                                              |
+| Lane           | 脚本命令               | 覆盖内容                                                                                                                         |
+| -------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `lane:static`  | `bun run lane:static`  | 4 套 TS 项目类型检查（app / worker / tools / integration）+ 引擎包独立检查 + 排版（oxfmt、箭头写法、rustfmt）+ 静态门禁 + oxlint |
+| `lane:unit`    | `bun run lane:unit`    | Vitest 单元测试套件                                                                                                              |
+| `lane:build`   | `bun run lane:build`   | Vite 生产构建                                                                                                                    |
+| `lane:e2e`     | `bun run lane:e2e`     | 生产构建 + Playwright Chromium 端到端测试                                                                                        |
+| `lane:native`  | `bun run lane:native`  | Rust toolchain 校验 + `cargo fmt --check` + `cargo test`（默认与 `--all-features`）+ `cargo clippy -D warnings`                  |
+| `lane:windows` | `bun run lane:windows` | Windows COM / 静默打印静态约束检查                                                                                               |
 
 ---
 
@@ -31,16 +33,23 @@
 | 修改 `src-tauri/` Rust 代码      | `bun run check && bun run check:rust`      | 增加 `lane:native` 与 `lane:windows`                |
 | 阶段收口、发版或跨层重构         | `bun run check:full`                       | 跑满全部 6 条 lane，与 CI 门禁完全等价              |
 
+**git 钩子替你选档**：`bun install` 时经 `prepare` 把 `core.hooksPath` 指向 `.githooks/`（也可 `bun run hooks:install`）。
+
+- **提交前**（`scripts/hooks/pre-commit.ts`）：对完整暂存的文件跑 oxfmt、箭头写法修正与 cargo fmt 并重新暂存；暂存了 `src-tauri/Cargo.toml` 时让 cargo 补齐 `Cargo.lock` 一起暂存。只暂存了一部分的文件不动，只提示。
+- **推送前**（`scripts/hooks/pre-push.ts`）：按这次推送的改动跑对应的 lane（与 CI 的 `Detect changes` 用同一份路径规则 `scripts/lib/changes.ts`）：总跑 static 与 unit，网页侧加 build，原生侧加 native 与 windows；e2e 默认只提示，`MARKFLOW_PUSH_E2E=1 git push` 时一起跑。工作区有没提交的改动或没加进来的新文件时拦下推送，因为那时本机测的不是要推的提交。
+- `MARKFLOW_SKIP_HOOKS=1` 跳过两个钩子；代理不得用 `--no-verify` 跳过（`.claude/hooks/repo_scripts.py` 会拦）。
+
 ---
 
 ## 3. 主要静态门禁一览
 
-`bun run lint` 包含的关键守护脚本（均位于 `scripts/`）：
+`bun run lint` 包含的关键守护脚本（均位于 `scripts/`，完整清单与顺序见 `scripts/lanes.ts`）：
 
 - **架构与边界**：`check:boundaries`（模块分层依赖）、`check:native`（Tauri 宿主隔离）、`check:layout-readings`（版面读数端口边界）、`check:engine-package`（`@marklflow/engine` 独立编译）。
 - **TS ↔ Rust 一致性**：`check:commands`（受守卫原生命令清单）、`check:vocabulary`（消息与产物词表）、`check:native-failures`（原生失败码覆盖）、`check:export-artifacts`（导出格式与 `INV-ART-*` 规格）。
 - **规格与 UI 质量**：`check:contracts`（`docs/specs/invariants.md` 中全部 `INV-*` 挂接校验）、`check:notify-surface`（可行动通知文案）、`check:palette`（界面色板零硬编码）、`check:buttons`（按钮规范）。
-- **工程与发版**：`check:version`（`package.json` / `Cargo.toml` / `tauri.conf.json` / `CHANGELOG.md` 四处版本一致）、`check:probe-ratchet`（端到端探针齿轮：固定睡眠存量只许减不许增，见 §5.7）、`check:workflow-gates` 与 `check:gate-parity`（CI 工作流语法、6 条 lane 对账、各工作流 `toolchain:` 与 `rust-toolchain.toml` 的钉版一致）。
+- **工程与发版**：`check:version`（`package.json` / `Cargo.toml` / `tauri.conf.json` / `CHANGELOG.md` 四处版本一致）、`check:probe-ratchet`（端到端探针齿轮：固定睡眠存量只许减不许增，见 §5.7）、`check:workflow-gates` 与 `check:gate-parity`（CI 工作流语法；lane、分组与聚合脚本都交给执行器、每个 `check:*` 都在某条 lane 里或列为按需、CI 在每个平台上调到每条 lane；各工作流 `toolchain:` 与 `rust-toolchain.toml` 的钉版一致）。
+- **排版**：`format:check:ts`（oxfmt）、`format:check:arrows`（箭头写法：两个箭头紧挨着、不留只剩箭头的行、不留空方框标记）、`format:check:rust`（rustfmt）。三者都是机械问题，`bun run format` 一并改好，提交前的钩子也会改好。
 
 ---
 
@@ -61,9 +70,9 @@ CI 的正确性来自成文约束，**不来自跑测试碰撞**。改动工作�
 
 ### 5.1 门与清单的唯一性
 
-- **门只有一份清单**：lane 定义在 `package.json`，CI 步骤只能调 lane；在工作流里手抄门命令（`cargo test`、`playwright test` 等）即漂移（`check:gate-parity` 规则 2）。
+- **门只有一份清单**：lane 定义在 `scripts/lanes.ts`，`package.json` 的 lane 脚本只调执行器，CI 步骤只能调 lane；在工作流里手抄门命令（`cargo test`、`playwright test` 等）即漂移（`check:gate-parity`）。加一道门：写成 `package.json` 脚本，再放进 `scripts/lanes.ts` 的某一组；不在任何一组、也不在 `ON_DEMAND` 里的 `check:*` 脚本会被对账门挡下。
 - **平台是清单的一部分**：每条 lane 声明它该跑的平台；少一列即红（规则 1）。发布目标上必须有人证的门（`lane:e2e`、`lane:static` 等）不得只在一列跑。
-- **聚合器恰好是全部 lane，快车道 ⊆ 全面门**（规则 3、4）。
+- **聚合入口也写在清单里**（`AGGREGATES`：`check`、`check:sync`、`check:rust`、`check:full`），`check:full` 恰好是全部 lane，顺序按依赖（端到端在构建之后，CI-2）。
 
 ### 5.2 版本与依赖钉死
 
@@ -88,6 +97,7 @@ CI 的正确性来自成文约束，**不来自跑测试碰撞**。改动工作�
 - 第三方 action 钉 commit SHA；唯一例外 `dtolnay/rust-toolchain`（该 action 无 tag，注释已说明）。
 - **发布路径不缓存**：runner 缓存跨分支共享，tag 构建可被投毒（CI-14）。
 - 每 job 显式 `timeout-minutes`；workflow 级 `concurrency` 取消过期 run。
+- **runner 映像钉具体版本**（`ubuntu-24.04`、`windows-2025`、`macos-15`），不用 `-latest`：映像一升就是一次新组合（§5.6）。升级映像单独一个提交，红了原因只有它。
 - 最小 `permissions`；含环境变量的步骤显式 `shell`（CI-18）。
 - **e2e 失败必须留现场**：`error-context` / trace 进 artifact，每一列都一样 —— 没有现场的红不可诊断（CI-30：Linux 与 Windows 列均按平台区分 artifact 名称上传 `test-results/` 与 `playwright-report/`）。
 
