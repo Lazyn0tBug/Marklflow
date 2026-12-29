@@ -1,6 +1,6 @@
 {
   "name": "react-example",
-  "version": "0.9.9",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "workspaces": [

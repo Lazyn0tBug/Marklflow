@@ -10,7 +10,7 @@
 [![Tauri](https://img.shields.io/badge/Tauri-2-ffc131.svg)](https://v2.tauri.app/)
 [![Rust](https://img.shields.io/badge/Rust-1.94-ea580c.svg)](https://www.rust-lang.org/)
 
-> **发布前说明**：当前仓库处于 **v1.0 发布前准备阶段**（应用版本 `0.9.9`）。前端类型检查、21 道静态/契约门禁、单元测试、生产浏览器 E2E 与三平台 Rust 构建检查均已接入自动化 CI；Word/WPS 公式实机排版、Windows 静默 PDF 实机打印与桌面安装包验收仍以真机核验为准。变更明细见 [CHANGELOG.md](./CHANGELOG.md)。
+> **当前版本**：`1.0.0`。前端类型检查、21 道静态/契约门禁、单元测试、生产浏览器 E2E 与三平台 Rust 构建检查均已接入自动化 CI；Word/WPS 公式实机排版、Windows 静默 PDF 实机打印与桌面安装包验收仍以真机核验为准（已知限制见 [CHANGELOG.md](./CHANGELOG.md)）。
 
 ---
 

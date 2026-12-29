@@ -2,7 +2,7 @@
 
 记录已提交的产品变更；产品版本与设计文档修订号独立。`0.9.1`基于`0.9`，发布在`html`分支，不代表已合并至`main`或通过1.0正式验收。
 
-## Unreleased
+## [1.0.0] - 2026-12-29
 
 自 0.9.9 以来的变更。
 
@@ -144,6 +144,7 @@
 - 基线提交：`fae43767c2fc5f4d0957b0c610f573e2bfda661f`。
 - 本节为已有标签的追溯记录，不将当时实现视为1.0正式验收完成。
 
+[1.0.0]: https://github.com/Lazyn0tBug/Marklflow/compare/0.9.9...1.0.0
 [0.9.9]: https://github.com/Lazyn0tBug/Marklflow/compare/0.9.8...0.9.9
 [0.9.1]: https://github.com/Lazyn0tBug/Marklflow/compare/0.9...0.9.1
 [0.9]: https://github.com/Lazyn0tBug/Marklflow/tree/0.9
