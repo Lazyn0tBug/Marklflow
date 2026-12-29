@@ -10,11 +10,12 @@ import {toKeyDown, toPointerDown, toWheel} from '../../src/application/input/toG
  * ⇒⇒ 规则落在纯模块里，单测直接调 ⇒⇒⇒④
  */
 
-it('落点归哪一栏：大纲优先，其次预览，其余是编辑器', () => {
-  expect(viewOf({outline: true, preview: true})).toBe('outline');
-  expect(viewOf({outline: true, preview: false})).toBe('outline');
-  expect(viewOf({outline: false, preview: true})).toBe('preview');
-  expect(viewOf({outline: false, preview: false})).toBe('editor');
+it('落点归哪一栏：大纲优先，其次预览，再对话框，其余是编辑器', () => {
+  expect(viewOf({outline: true, preview: true, dialog: true})).toBe('outline');
+  expect(viewOf({outline: true, preview: false, dialog: false})).toBe('outline');
+  expect(viewOf({outline: false, preview: true, dialog: true})).toBe('preview');
+  expect(viewOf({outline: false, preview: false, dialog: true})).toBe('dialog');
+  expect(viewOf({outline: false, preview: false, dialog: false})).toBe('editor');
 });
 
 it('键盘：物理键与自动重复都带过去', () => {

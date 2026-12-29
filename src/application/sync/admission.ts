@@ -35,8 +35,8 @@ export type SyncRejection =
 export interface SyncAdmissionInput {
   /** **视口变化发生在哪一栏** ⇒⇒ 会移动视口的那两栏 ⇒⇒⇒④ */
   readonly view: 'editor' | 'preview';
-  /** **门限记下的输入视图** ⇒⇒ 没有就是没有输入 ⇒⇒⇒④ */
-  readonly inputView: 'editor' | 'preview' | 'outline' | null;
+  /** **门限记下的输入视图** ⇒⇒ 没有就是没有输入 ⇒⇒ 对话框会话里的滚动不算任何一栏 ⇒⇒⇒④ */
+  readonly inputView: 'editor' | 'preview' | 'outline' | 'dialog' | null;
   /** **内容基线成立吗** ⇒⇒⇒④ */
   readonly contentSynced: boolean;
 }
