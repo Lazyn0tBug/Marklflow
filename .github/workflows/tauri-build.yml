@@ -121,3 +121,71 @@ jobs:
           path: desktop-artifacts/${{ matrix.artifact_platform }}/
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    # **只有 tag 触发才发布** ✓（判据同 build-desktop ✓）。
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build-desktop
+    name: Publish GitHub Release
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    # **job 级 permissions 覆盖工作流级** ✓ ⇒ ⇒ 这里要的两样都得自己带 ✓：
+    # `contents: write` 创建 Release 并上传文件 ✓；`actions: read` 下载同 run 的构件 ✓。
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+          no-cache: true
+
+      - name: Download the platform artifacts of this run
+        # **用 gh 下载同 run 的构件** ✓ ⇒ ⇒ 不引入第三个 pin 过的 action ✓；
+        # `--pattern` 认不上就空手而归 ⇒⇒ 下一步的校验当场红 ✓。
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_RUN_ID: ${{ github.run_id }}
+        run: gh run download "$GH_RUN_ID" --pattern 'markflow-*' --dir release-assets
+
+      - name: Flatten, checksum and write release notes
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          find release-assets -type f -exec mv -f {} release-assets/ \;
+          find release-assets -mindepth 1 -type d -empty -delete
+          count=$(find release-assets -maxdepth 1 -type f | wc -l)
+          if [ "$count" -lt 3 ]; then
+            echo "构件少于 3 个（拿到 $count）⇒⇒ 三平台没齐就发是发残缺的 ⇒⇒ 红" >&2
+            exit 1
+          fi
+          # **排除校验文件自身** ✓：重定向在 find 之前就建了 SHA256SUMS.txt ✓
+          # ⇒⇒ 不排除它就会有一条"自己 hash 自己"的未定义记录 ✓。
+          find release-assets -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 \
+            | sort -z | xargs -0 sha256sum > release-assets/SHA256SUMS.txt
+          bun scripts/release-notes.ts "$TAG" > release-notes.md
+          cp THIRD_PARTY_NOTICES.md release-assets/
+
+      - name: Create the GitHub Release
+        # **重跑可重入** ✓（macOS 容量取消族 ✓）：Release 已存在就只补上传 ✓
+        # ⇒⇒ `create` 撞 "already exists" 的 rerun 必红形状不存在 ✓。
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" \
+              --title "MarkFlow $TAG" \
+              --notes-file release-notes.md \
+              --verify-tag
+          gh release upload "$TAG" --clobber release-assets/*

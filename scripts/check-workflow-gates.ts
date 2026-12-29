@@ -1,5 +1,5 @@
 import {readdir, readFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {basename, join} from 'pathe';
 import {parse} from 'yaml';
 import {ranDirectly} from './lib/paths';
 
@@ -119,19 +119,35 @@ export function checkPermissions(file: string, workflow: Workflow): string[] {
 }
 
 /**
- * **job 自己能不能放大权限** ⇒⇒ 不能 ⇒⇒⇒④
+ * **唯一放行的写权限** ✓：发布 job 创建 GitHub Release 并上传安装包与校验值
+ * ⇒⇒ `contents: write` 是它的职责本身 ✓ ⇒⇒ 键是「文件：job 键：scope」✓（job 键＝YAML 里的键 ✓
+ * ⇒⇒ 不是 `name:` 那个显示名 ✓）⇒⇒ 清单外的任何写权限照旧红 ✓
+ * ⇒⇒ 要加例外就改这份清单并写明为什么 ✓。
+ */
+const WRITABLE_EXCEPTIONS = new Set(['tauri-build.yml:release:contents']);
+
+/**
+ * **job 自己能不能放大权限** ⇒⇒ 默认不能 ⇒⇒⇒④
  *
  * **为什么** ⇒⇒ 工作流顶层的 `permissions` 是**上限** ⇒⇒⇒④
  * ⇒⇒ **⇒⇒ 而 job 里再写一个 `permissions` 就是另开一个口子** ⇒⇒⇒④
  * ⇒⇒ **⇒⇒ 它能让那个 job 拿到比顶层更多的权限** ⇒⇒⇒④
+ * ⇒⇒ **例外只认 `WRITABLE_EXCEPTIONS` 里点名的那个** ✓。
  */
 export function checkJobPermissions(
   file: string,
   line: number,
   declared: Record<string, string>,
+  jobName = '',
 ): string[] {
+  // **文件名交给 pathe 的 basename** ✓：pathe 恒按 `/` 归一 ✓ ⇒⇒ 例外键在两边长得一样 ✓
+  // （手写 replace/split 是重复库已实现的语义 ✓）。
+  const base = basename(file);
   return Object.entries(declared)
-    .filter(([, value]) => value !== 'read')
+    .filter(
+      ([scope, value]) =>
+        value !== 'read' && !WRITABLE_EXCEPTIONS.has(`${base}:${jobName}:${scope}`),
+    )
     .map(
       ([scope, value]) =>
         `${file}:${line} 这个 job 的 permissions 的 ${scope} 是 ${value}：这一项要只读`,
@@ -165,7 +181,7 @@ export function inspectSource(file: string, source: string): string[] {
     if (job.uses !== undefined) found.push(...checkPinned(file, where.uses, job.uses));
     /** **job 自己也能声明权限** ⇒⇒ 那是在顶层的上限之外另开一个口子 ⇒⇒⇒④ */
     if (job.permissions !== undefined)
-      found.push(...checkJobPermissions(file, where.permissions, job.permissions));
+      found.push(...checkJobPermissions(file, where.permissions, job.permissions, name));
     for (const one of job.steps ?? []) {
       if (one === null || typeof one !== 'object') continue;
       const line = stepLines[step] ?? 1;
