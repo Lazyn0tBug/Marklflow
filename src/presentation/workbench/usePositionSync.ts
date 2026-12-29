@@ -120,9 +120,16 @@ export function usePositionSync({
     if (result.chapterChanged) for (const listener of [...chapterListeners.current]) listener();
     /**
      * **放置写到了输入视图 ⇒⇒ 清空它** ⇒⇒ 放置不成为同步的源 ⇒⇒⇒④（`INV-SYNC-7` ✓）
+     *
+     * **大纲与对话框不在此列** ✓：放置从不写它们 ✓ ⇒⇒ 会话保持到下一份输入 ✓（CI-34 ✓）。
      */
     const inputView = gate.inputView();
-    if (inputView && inputView !== 'outline' && result.placed.includes(inputView))
+    if (
+      inputView &&
+      inputView !== 'outline' &&
+      inputView !== 'dialog' &&
+      result.placed.includes(inputView)
+    )
       gate.clearInputView();
   };
   const scheduleSettle = () => {

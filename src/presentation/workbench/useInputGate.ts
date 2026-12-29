@@ -34,6 +34,7 @@ export function useInputGate(): InputGateController {
       return viewOf({
         outline: Boolean(element?.closest('[data-view=outline]')),
         preview: Boolean(element?.closest('[data-view=html]')),
+        dialog: Boolean(element?.closest('[role=dialog]')),
       });
     };
     const interrupt = (verdict: GateVerdict) => {

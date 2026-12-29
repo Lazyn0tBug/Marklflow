@@ -27,8 +27,8 @@
  * **依据** ⇒⇒ 总体设计 §4.3.1「单一操作与顶层门限」⇒⇒⇒④
  */
 
-/** **三个视图** ⇒⇒ 输入落在哪里 ⇒⇒⇒④ */
-export type GateView = 'editor' | 'preview' | 'outline';
+/** **输入落点** ⇒⇒ 编辑器、预览、大纲，以及**对话框**（它不是任何一栏 ⇒⇒ 见 `viewOf` ✓）。 */
+export type GateView = 'editor' | 'preview' | 'outline' | 'dialog';
 
 /**
  * **门限看到的输入** ⇒⇒ 应用把浏览器事件翻译成这几种 ⇒⇒⇒④
