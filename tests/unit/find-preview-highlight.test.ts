@@ -13,7 +13,7 @@ import {
  */
 
 afterEach(() => {
-  setFindQuery({query: '', caseSensitive: false});
+  setFindQuery({open: false, query: '', caseSensitive: false});
 });
 
 describe('collectFindRanges', () => {
@@ -49,11 +49,24 @@ describe('findQueryStore', () => {
   it('写后读一致；订阅者收到变更通知；同值不通知', () => {
     const seen: string[] = [];
     const unsubscribe = subscribeFindQuery(() => seen.push(getFindQuery().query));
-    setFindQuery({query: '深', caseSensitive: false});
+    setFindQuery({open: true, query: '深', caseSensitive: false});
     expect(getFindQuery().query).toBe('深');
-    setFindQuery({query: '深', caseSensitive: false});
-    setFindQuery({query: '', caseSensitive: false});
+    expect(getFindQuery().open).toBe(true);
+    setFindQuery({open: true, query: '深', caseSensitive: false});
+    setFindQuery({open: false, query: '', caseSensitive: false});
     unsubscribe();
     expect(seen).toEqual(['深', '']);
+  });
+
+  it('任一字段变化都通知（订阅者拿整份状态自己挑字段）；整份同值才短路', () => {
+    const seen: boolean[] = [];
+    const unsubscribe = subscribeFindQuery(() => seen.push(getFindQuery().open));
+    setFindQuery({open: true, query: '', caseSensitive: false});
+    setFindQuery({open: true, query: '', caseSensitive: true});
+    setFindQuery({open: true, query: '', caseSensitive: true});
+    unsubscribe();
+    // 第一次翻开关通知 ✓；第二次改 caseSensitive 也通知（open 没变，值还是 true）✓；
+    // 第三次整份同值 ⇒⇒ 短路 ✓。
+    expect(seen).toEqual([true, true]);
   });
 });

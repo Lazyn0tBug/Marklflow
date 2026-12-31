@@ -97,6 +97,7 @@ import {ResizablePanes} from './components/workspace/ResizablePanes';
 
 import {observePaneLayout} from '@/src/platform/layout';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
+import {TabStripDock} from './components/workspace/TabStripDock';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
@@ -1580,17 +1581,23 @@ export default function App() {
       />
     );
 
+  /** tab 条与查找条一体 ✓：`TabStripDock` 给锚 ✓ 查找条自停靠 ✓（App 不写定位样式 ✓）。 */
   const tabBar = (
-    <DocumentTabs
-      tabs={tabs.map((id) => {
-        const value = sessions.read(id);
-        return {id, title: value.document.meta.title, dirty: value.dirty};
-      })}
-      activeId={currentDocId}
-      onActivate={commands.selectDocument}
-      onClose={(id) => {
-        reportAsync('app-internal-failed', commands.closeTab(id));
-      }}
+    <TabStripDock
+      tabBar={
+        <DocumentTabs
+          tabs={tabs.map((id) => {
+            const value = sessions.read(id);
+            return {id, title: value.document.meta.title, dirty: value.dirty};
+          })}
+          activeId={currentDocId}
+          onActivate={commands.selectDocument}
+          onClose={(id) => {
+            reportAsync('app-internal-failed', commands.closeTab(id));
+          }}
+        />
+      }
+      dock={<FindBar value={currentDoc.markdown} handle={editorHandleRef} />}
     />
   );
 
@@ -1819,8 +1826,6 @@ export default function App() {
   /** 浮层：对话框、弹窗、消息区，按原来的先后；开关与请求是 App 的界面局部状态。 */
   const overlays = (
     <>
-      {/* **查找条** ✓（CI-34 后新增 ✓）：底部单行浮动 ✓ 自管开关 ✓（`overlays` 槽收它 ✓）。 */}
-      {currentDoc ? <FindBar value={currentDoc.markdown} handle={editorHandleRef} /> : null}
       {/* 冲突那一次提问：走对话框不走通知，决定留在原地（§8.6）。 */}
       {conflict.request ? (
         <ConflictDialog

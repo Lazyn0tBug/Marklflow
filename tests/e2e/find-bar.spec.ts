@@ -12,6 +12,43 @@ const deepDoc = (): string =>
   Array.from({length: 80}, (_, i) => `段落 ${i}。`).join('\n\n') +
   '\n\n## 藏在深处\n\n结尾一段。';
 
+/**
+ * **查找条贴着 tab 条** ✓：宽度与 tab 条等宽（同一个 relative 包裹层 ✓）
+ * ⇒⇒ 编辑视图显示时是编辑列宽 ✓；编辑视图隐藏时 tab 条挪到 panes 底部 ✓ ⇒⇒ 查找条跟过去 ✓
+ * ⇒⇒ 一个挂载点、两种布局都是"当前视图的命令行" ✓。
+ */
+test('find bar spans the current column above the tab strip in both layouts', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 一份文档\n\n正文。\n');
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+
+  await page.keyboard.press('ControlOrMeta+f');
+  const bar = page.getByRole('search');
+  const tabs = page.getByRole('navigation', {name: '打开的文档'});
+  await expect(bar).toBeVisible();
+  await expect(tabs).toBeVisible();
+
+  // **编辑视图显示** ✓：查找条与 tab 条等宽 ✓ 下沿正好是 tab 条上沿 ✓。
+  const barBox = await bar.boundingBox();
+  const tabsBox = await tabs.boundingBox();
+  expect(barBox).not.toBeNull();
+  expect(tabsBox).not.toBeNull();
+  expect(Math.abs(barBox!.width - tabsBox!.width)).toBeLessThan(2);
+  expect(Math.abs(barBox!.y + barBox!.height - tabsBox!.y)).toBeLessThan(2);
+
+  // **编辑视图隐藏** ✓：tab 条（带着查找条）挪到 panes 底部 ⇒⇒ 依旧等宽、依旧贴着 ✓。
+  await page.getByRole('button', {name: '编辑器'}).click();
+  await expect(bar).toBeVisible();
+  const hiddenBarBox = await bar.boundingBox();
+  const hiddenTabsBox = await tabs.boundingBox();
+  expect(hiddenBarBox).not.toBeNull();
+  expect(hiddenTabsBox).not.toBeNull();
+  expect(Math.abs(hiddenBarBox!.width - hiddenTabsBox!.width)).toBeLessThan(2);
+  expect(Math.abs(hiddenBarBox!.y + hiddenBarBox!.height - hiddenTabsBox!.y)).toBeLessThan(2);
+});
+
 test('find bar jumps to the match and the preview follows', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
