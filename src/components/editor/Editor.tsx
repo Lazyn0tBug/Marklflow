@@ -26,6 +26,7 @@ import {generateMarkdownTable} from '@marklflow/engine/parse';
 import type {EditorReadings} from '../../application/layout/readings';
 import type {EditorCommands} from '../../application/workspace/editorCommands';
 import {editorShortcut} from '../../application/workspace/editorShortcuts';
+import {findHighlightExtension, setFindHighlights} from '../../application/find/findHighlight';
 import {markflowMarkdownExtension} from './cm6Markdown';
 import {
   correctSnappedLine,
@@ -233,6 +234,7 @@ export const Editor: React.FC<EditorProps> = ({
         placeholder('在此键入 Markdown 正文...'),
         markflowThemeExtension,
         markflowMarkdownExtension,
+        findHighlightExtension,
         wrapCompartment.of(wrapExtensions(softWrap)),
         EditorView.contentAttributes.of({
           'aria-label': 'Markdown 编辑器',
@@ -688,6 +690,27 @@ export const Editor: React.FC<EditorProps> = ({
         view.dispatch({selection: {anchor: pos}, scrollIntoView: true});
       },
       isComposing: () => composingRef.current,
+      // **查找跳转** ✓：放选区＋滚到可见 ✓ **不抢焦点** ✓ ⇒⇒ 连续 Enter 跳转时
+      // 焦点留在查找条 ✓；选区变化经同步链带预览与大纲 ✓（`INV-SYNC-10` ✓）。
+      revealSelection({start, end}) {
+        const view = viewRef.current;
+        if (!view) return;
+        const len = view.state.doc.length;
+        const anchor = Math.max(0, Math.min(start, len));
+        const head = Math.max(0, Math.min(end, len));
+        view.dispatch({
+          selection: {anchor, head},
+          effects: EditorView.scrollIntoView(head, {y: 'center'}),
+        });
+      },
+      setFindMatches(matches) {
+        const view = viewRef.current;
+        if (!view) return;
+        view.dispatch({effects: setFindHighlights.of(matches)});
+      },
+      focusEditor() {
+        viewRef.current?.focus();
+      },
     }),
     [],
   );

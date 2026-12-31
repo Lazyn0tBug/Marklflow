@@ -21,6 +21,7 @@ import {WorkbenchLayout} from './components/workbench/WorkbenchLayout';
 import {TopBar} from './components/header/TopBar';
 import {Sidebar} from './components/workspace/Sidebar';
 import {Editor, type EditorHandle} from './components/editor/Editor';
+import {FindBar} from './components/find/FindBar';
 import {ReadingPreview} from './components/preview/ReadingPreview';
 import {PagedPreview} from './components/preview/PagedPreview';
 import {HtmlToolbar} from './components/preview/HtmlToolbar';
@@ -1816,6 +1817,8 @@ export default function App() {
   /** 浮层：对话框、弹窗、消息区，按原来的先后；开关与请求是 App 的界面局部状态。 */
   const overlays = (
     <>
+      {/* **查找条** ✓（CI-34 后新增 ✓）：底部单行浮动 ✓ 自管开关 ✓（`overlays` 槽收它 ✓）。 */}
+      {currentDoc ? <FindBar value={currentDoc.markdown} handle={editorHandleRef} /> : null}
       {/* 冲突那一次提问：走对话框不走通知，决定留在原地（§8.6）。 */}
       {conflict.request ? (
         <ConflictDialog

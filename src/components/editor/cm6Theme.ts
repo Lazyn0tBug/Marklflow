@@ -84,6 +84,11 @@ const markflowEditorTheme: Extension = EditorView.theme({
     backgroundColor: 'var(--mf-editor-selection)',
     outline: 'none',
   },
+  // **查找的全部匹配** ✓（CI-34 后新增的查找条 ✓）：与选区同族但更淡 ✓
+  // ⇒⇒ 当前匹配由**选区**呈现 ✓ 两层视觉分开 ✓（`color-mix` 取自同一变量 ✓ 零硬编码 ✓）。
+  '.cm-findMatch': {
+    backgroundColor: 'color-mix(in srgb, var(--mf-editor-selection) 55%, transparent)',
+  },
   [`.${MARKFLOW_CM_MATH_CLASS}`]: {
     color: 'var(--mf-syntax-math)',
   },

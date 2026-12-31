@@ -22,7 +22,17 @@ it('names the commands apart from the DOM methods they replace', () => {
       'setSelectionRange',
       'setRangeText',
     ]);
-  expect(methods).toEqual(['selection', 'restoreSelection', 'caretAt', 'isComposing']);
+  expect(methods).toEqual([
+    'selection',
+    'restoreSelection',
+    'caretAt',
+    'isComposing',
+    // **查找跳转与高亮** ✓（CI-34 后新增 ✓）：`revealSelection` 不叫 select ✓
+    // `focusEditor` 不叫 focus ✓——命名纪律就是这条钉子的存在理由 ✓。
+    'revealSelection',
+    'setFindMatches',
+    'focusEditor',
+  ]);
   expect(methods.filter((name) => banned.has(name))).toEqual([]);
 });
 
