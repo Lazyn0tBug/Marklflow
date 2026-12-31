@@ -137,3 +137,9 @@
     display: none !important;
   }
 }
+
+/* **查找命中** ✓（`usePreviewFindHighlight` ✓）：CSS Custom Highlight API 的注册表 ✓
+   ⇒⇒ 预览侧的匹配高亮 ✓ 零 DOM 变更 ✓；颜色取自编辑器选区变量 ✓ 零硬编码 ✓。 */
+::highlight(mf-find) {
+  background-color: color-mix(in srgb, var(--mf-editor-selection) 55%, transparent);
+}

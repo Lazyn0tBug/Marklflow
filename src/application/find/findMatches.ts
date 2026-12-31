@@ -21,15 +21,36 @@ export interface FindResult {
   readonly matches: readonly EditorSelection[];
 }
 
-export function findMatches(text: string, query: string, options: FindOptions): FindResult {
-  if (query === '') return {matches: []};
+export interface MatchAt {
+  /** **命中的起点下标** ✓：在传入的那段文本上 ✓。 */
+  readonly index: number;
+  /** **命中的长度** ✓（≥1 ✓）。 */
+  readonly length: number;
+}
+
+/**
+ * **在一段文本上枚举全部命中** ✓：编辑器与预览共用它 ✓（语义一致 ✓ 两侧各自注入载体 ✓）。
+ * 大小写不敏感走正则的 `i` 标志 ✓——对原文直接匹配 ✓，不做会改变长度的整串小写化 ✓
+ * （小写化会改变某些字符的长度 ⇒⇒ 候选偏移与原文错位 ✓ 错位就是静默错误 ✓）。
+ */
+export function matchAllIn(text: string, query: string, options: FindOptions): MatchAt[] {
+  if (query === '') return [];
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp(escaped, options.caseSensitive ? 'g' : 'gi');
-  const matches: EditorSelection[] = [];
+  const found: MatchAt[] = [];
   for (const match of text.matchAll(pattern)) {
-    const start = match.index;
-    if (start === undefined) continue;
-    matches.push({start, end: start + match[0].length});
+    const index = match.index;
+    if (index === undefined) continue;
+    found.push({index, length: match[0].length});
   }
-  return {matches};
+  return found;
+}
+
+export function findMatches(text: string, query: string, options: FindOptions): FindResult {
+  return {
+    matches: matchAllIn(text, query, options).map((hit) => ({
+      start: hit.index,
+      end: hit.index + hit.length,
+    })),
+  };
 }

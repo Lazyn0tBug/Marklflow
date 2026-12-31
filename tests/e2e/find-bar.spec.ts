@@ -39,9 +39,28 @@ test('find bar jumps to the match and the preview follows', async ({page}) => {
   const preview = page.locator('[data-view=html] > .mf-view');
   await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 
-  // **关闭与归还** ✓：Esc ⇒⇒ 查找条消失 ✓。
+  // **预览侧高亮** ✓：CSS Highlight 注册表里 mf-find 有范围 ✓（零 DOM 变更的载体 ✓）。
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const highlight = (
+          CSS as unknown as {highlights: Map<string, {size: number}>}
+        ).highlights.get('mf-find');
+        return highlight ? highlight.size : 0;
+      }),
+    )
+    .toBeGreaterThan(0);
+
+  // **关闭与归还** ✓：Esc ⇒⇒ 查找条消失 ✓ 预览高亮跟着退场 ✓。
   await page.keyboard.press('Escape');
   await expect(bar).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (CSS as unknown as {highlights: Map<string, unknown>}).highlights.has('mf-find'),
+      ),
+    )
+    .toBe(false);
 });
 
 test('find counts every case variant and wraps around with Enter', async ({page}) => {

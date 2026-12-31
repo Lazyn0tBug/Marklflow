@@ -7,6 +7,7 @@ import type {PreviewView} from '../../application/rendering';
 import type {PreviewReadings} from '../../application/layout/readings';
 import type {PreviewFact} from './previewRestoration';
 import {usePreviewPlacement} from './usePreviewPlacement';
+import {usePreviewFindHighlight} from './usePreviewFindHighlight';
 interface Props {
   view: PreviewView;
   theme: ThemeSpec;
@@ -54,6 +55,8 @@ export function ReadingPreview({
    * **看的是内容那一块** ⇒⇒ 容器的大小不动 ⇒⇒ 变的是内容的高度 ⇒⇒ 宽度变了 ⇒⇒ 重排 ⇒⇒ 内容变高 ⇒⇒ 自己放回 ⇒⇒⇒④
    */
   const articleRef = useRef<HTMLElement | null>(null);
+  // **查找高亮** ✓（CI-34 后新增 ✓）：预览自己的可见文本上独立高亮 ✓（`usePreviewFindHighlight` ✓）。
+  usePreviewFindHighlight(articleRef);
   const placement = usePreviewPlacement({
     element,
     content: articleRef,
