@@ -133,7 +133,8 @@ import {
 } from './application/workspace/documentFileContext';
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
-import {isQuitShortcut, isSaveShortcut} from './application/workspace/saveShortcut';
+import {useGlobalShortcuts} from './presentation/workbench/useGlobalShortcuts';
+import {getFindQuery, setFindQuery} from './application/find/findQueryStore';
 import {windowChromeActions} from '@/src/platform/windowChrome';
 import {
   importResultsAutoHide,
@@ -1204,36 +1205,29 @@ export default function App() {
     [currentDoc, handleMarkdownChange],
   );
 
-  /** `Ctrl/Cmd+S`（设计 §6.3）：桌面端与按钮完全相同的动作：写回文件，Web 端没有同步目标，立即落盘（§8.2）。 */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSaveShortcut(event)) return;
-      event.preventDefault();
-      if (exportModalOpen) return;
-      reportAsync('save-failed', commands.shortcutSave());
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [commands, exportModalOpen]);
-
   /**
-   * **`Ctrl/Cmd+Q`** ✓（2026-12-24 ✓）：桌面端退出 ✓ ⇒⇒ **与窗口 X 同一扇门** ✓
-   * （`windowChromeActions().close()` ✓ ⇒⇒ 脏检查与守卫不因快捷键变松 ✓）。
-   * **Web 不拦** ✓：退出的语义不属于页面 ✓；平台判定调用时读 ✓（`INV-WB-20` ✓）。
+   * **全局快捷键** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：S/Q/F 由注册表分发 ✓
+   * App 只提供"命中后做什么"（INV-SHORT-4 ✓）；键的匹配、模态谓词与相位都归注册表 ✓。
+   * 平台与模态是调用时的事实 ✓（INV-WB-20 ✓）：分发器每帧拿当轮上下文 ✓。
    */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isQuitShortcut(event)) return;
-      event.preventDefault();
-      if (!workbench.getState().startup.desktop) return;
-      reportAsync(
-        'app-internal-failed',
-        windowChromeActions().then((actions) => actions.close()),
-      );
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useGlobalShortcuts(
+    {
+      find: () => {
+        // **只翻开关** ✓：读当下的会话 ✓ 已输入的查询与大小写开关原样保留 ✓。
+        setFindQuery({...getFindQuery(), open: true});
+      },
+      save: () => {
+        reportAsync('save-failed', commands.shortcutSave());
+      },
+      quit: () => {
+        reportAsync(
+          'app-internal-failed',
+          windowChromeActions().then((actions) => actions.close()),
+        );
+      },
+    },
+    {desktop: startup.desktop, exportModalOpen, hasDocument: currentDoc !== undefined},
+  );
 
   /**
    * 打开（本机）的对话框：选文件是平台的事，留在 App，选完交给命令层（工作台模型 §15.5），与原生拖放汇到同一个入口 `commands.openNative`，命令层不知道文件是选来的还是拖进来的。

@@ -1,0 +1,90 @@
+/**
+ * **全局快捷键的注册表** ✓（规格：`docs/specs/global-shortcuts.md` ✓）。
+ *
+ * **只收敛全局组合键** ✓：编辑器内键归 CodeMirror 6 的 keymap ✓、局部 Escape 归各自焦点域 ✓
+ * ——这两类的所有权在语义上就不该搬进来（规格"核心原则" ✓）。
+ *
+ * **键的匹配只在这里** ✓（INV-SHORT-4 ✓）：处理器只表达"命中后做什么" ✓
+ * ⇒⇒ 每加一个全局键 = 注册表一行声明 + 处理器一个函数 ✓ 不再各自手写监听器 ✓。
+ *
+ * **这份注册表是同一份事实源** ✓：单测行为表、e2e 枚举与文档都吃它 ✓（INV-SHORT-2 ✓）。
+ */
+
+/** **键盘事件的最小面** ✓：分发与谓词需要的字段 ✓（DOM `KeyboardEvent` 的结构子集 ✓ 可测 ✓）。 */
+export interface ShortcutEvent {
+  readonly key: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+}
+
+/** **分发时的模态快照** ✓：`enabled` 谓词只看这些 ✓（按当下读 ✓ 不捕渲染期闭包 ✓）。 */
+export interface ShortcutContext {
+  /** 桌面端运行形态 ✓（调用时读 ✓ `INV-WB-20` ✓）。 */
+  readonly desktop: boolean;
+  /** 导出模态开着 ✓（保存不在这时候偷偷落盘 ✓）。 */
+  readonly exportModalOpen: boolean;
+  /** 有打开的文档 ✓（没有可查找的对象时不开查找条 ✓）。 */
+  readonly hasDocument: boolean;
+}
+
+/**
+ * **一条全局组合键** ✓：`matches` 认键 ✓ `enabled` 管模态 ✓ `capture` 管相位 ✓
+ * `description` 是文档与测试共用的事实源 ✓。
+ */
+export interface GlobalShortcut {
+  readonly id: 'save' | 'quit' | 'find';
+  readonly matches: (event: ShortcutEvent) => boolean;
+  readonly enabled: (context: ShortcutContext) => boolean;
+  /** **必须截在宿主（浏览器查找等）之前的键** 才置真 ✓（INV-SHORT-3 ✓）。 */
+  readonly capture: boolean;
+  readonly description: string;
+}
+
+/**
+ * **`Ctrl/Cmd+S`** ✓：两端同一个键 ✓ 不区分大小写键名（按住 Shift 时 `e.key` 是大写 ✓）。
+ */
+export function isSaveShortcut(event: ShortcutEvent): boolean {
+  if (!event.metaKey && !event.ctrlKey) return false;
+  return event.key === 's' || event.key === 'S';
+}
+
+/**
+ * **`Ctrl/Cmd+Q`** ✓：桌面端退出 ✓ 与窗口 X 同一扇门 ✓；**Web 不拦** ✓（退出的语义不属于页面 ✓）。
+ */
+export function isQuitShortcut(event: ShortcutEvent): boolean {
+  if (!event.metaKey && !event.ctrlKey) return false;
+  return event.key === 'q' || event.key === 'Q';
+}
+
+/**
+ * **`Ctrl/Cmd+F`** ✓：打开应用自己的查找 ✓。
+ */
+export function isFindShortcut(event: ShortcutEvent): boolean {
+  if (!event.metaKey && !event.ctrlKey) return false;
+  return event.key === 'f' || event.key === 'F';
+}
+
+/** **全局组合键注册表** ✓：数组顺序 = 优先级 ✓（首个 `matches && enabled` 命中即派发 ✓）。 */
+export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
+  {
+    id: 'find',
+    matches: isFindShortcut,
+    enabled: (context) => context.hasDocument,
+    capture: true,
+    description: '打开应用自己的查找（截在宿主浏览器查找之前；只翻开关，保留已输入的会话）',
+  },
+  {
+    id: 'save',
+    matches: isSaveShortcut,
+    enabled: (context) => !context.exportModalOpen,
+    capture: false,
+    description: '保存：写回文件或落盘，与保存按钮完全同一动作（导出模态开着时不触发）',
+  },
+  {
+    id: 'quit',
+    matches: isQuitShortcut,
+    enabled: (context) => context.desktop,
+    capture: false,
+    description: '退出（桌面端）：与窗口 X 同一扇门；Web 端不拦（退出的语义不属于页面）',
+  },
+];

@@ -21,7 +21,8 @@ import type {EditorHandle} from '../editor/Editor';
  * **不是 `[role=dialog]`** ✓（CI-34 ✓）：它是编辑器的附属工具 ✓ ⇒⇒ `role="search"` ✓
  * ⇒⇒ 门限把它的落点归**编辑器** ✓ ⇒⇒ 跳转产生的滚动照常过准入 ✓。
  *
- * **打开与关闭** ✓：Ctrl/Cmd+F 打开并聚焦 ✓；Esc 关闭并把焦点**归还编辑器** ✓
+ * **打开与关闭** ✓：Ctrl/Cmd+F 由全局快捷键注册表分发（`docs/specs/global-shortcuts.md` ✓）✓
+ * **这里只管"开着 ⇒⇒ 输入框拿焦点"** ✓；Esc 关闭并把焦点**归还编辑器** ✓
  * （同对话框的焦点归还契约 ✓）；`/` 不作打开键 ✓——Markdown 编辑态里 `/` 是正文字符 ✓。
  *
  * **跳转** ✓：Enter 下一个 ✓ Shift+Enter 上一个 ✓ 到头回绕 ✓
@@ -58,26 +59,14 @@ export function FindBar(props: FindBarProps) {
     [props.value, query, caseSensitive],
   );
 
-  // **Ctrl/Cmd+F 全局打开** ✓：capture 截在浏览器查找之前 ✓（网页端同样生效 ✓）。
-  // **只翻开关、其余保持** ✓：读**当下**的 store ✓ 不走渲染期闭包 ✓
-  // ⇒⇒ 查找开着、已输入查询时再按一次 ⇒⇒ 查询与大小写开关原样保留 ✓。
+  // **打开即聚焦** ✓：Ctrl/Cmd+F 由全局注册表分发（`useGlobalShortcuts` ✓ 只翻开关 ✓）
+  // ⇒⇒ 这里只管一件事：**会话开着 ⇒⇒ 输入框拿焦点** ✓
+  // ⇒⇒ 重挂恢复（切布局换树位 ✓）、快捷键打开、任何打开者 ✓ 都走同一条路 ✓。
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault();
-        setFindQuery({...getFindQuery(), open: true});
-        requestAnimationFrame(() => inputRef.current?.focus());
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
-
-  // **重挂后恢复焦点** ✓：会话开着却换了树位（切布局）⇒⇒ 输入框重新拿到焦点 ✓
-  // （首次挂载时 open=false ⇒⇒ 这一步是空操作 ✓）。
-  useEffect(() => {
-    if (getFindQuery().open) requestAnimationFrame(() => inputRef.current?.focus());
-  }, []);
+    if (!open) return;
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
 
   // **高亮层跟随匹配** ✓：关闭即清空 ✓（装饰不是状态 ✓）。
   useEffect(() => {
