@@ -98,6 +98,7 @@ import {ResizablePanes} from './components/workspace/ResizablePanes';
 import {observePaneLayout} from '@/src/platform/layout';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {TabStripDock} from './components/workspace/TabStripDock';
+import {PanesColumn} from './components/workbench/PanesColumn';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
@@ -1678,26 +1679,16 @@ export default function App() {
     />
   );
 
-  /** 编辑器与预览那一列：留在 App，要吃二十多个 prop，拆出去就是新的 App（工作台模型 §15.8） */
+  /** 编辑器与预览那一列：留在 App，要吃二十多个 prop，拆出去就是新的 App（工作台模型 §15.8）
+   * 落位策略与样式归 `PanesColumn` ✓ App 只声明状态 ✓。 */
   const panes = (
-    <div
-      className="flex-1 flex flex-col overflow-hidden min-h-0"
-      /* **拖放授权的落点** ✓：委托到这一层 ⇒⇒ 预览列内不垫包装层 ⇒⇒ `[data-view=html] > .mf-view` 的 e2e 定位契约不破 ✓。 */
+    <PanesColumn
+      editorShown={layout.editorShown}
+      previewShown={layout.previewShown}
+      sidebarTakesAll={layout.sidebarTakesAll}
+      geometry={paneReading.geometry}
       onDragOver={dragOverPreview}
       onDrop={dropDirectory}
-      style={{
-        display:
-          layout.sidebarTakesAll || (!layout.editorShown && !layout.previewShown)
-            ? 'none'
-            : undefined,
-        /** 下限取自量出来的数：两栏并排用那个阈值，一栏用面板自己的下限。 为什么不再自己乘加：`calc()` 的意思由浏览器算，应用只挑用哪个数。 */
-        minWidth:
-          layout.editorShown && layout.previewShown
-            ? paneReading.geometry.narrowThreshold
-            : layout.editorShown || layout.previewShown
-              ? paneReading.geometry.minimumPaneWidth
-              : 0,
-      }}
     >
       <ResizablePanes
         labelledBy={'tab-' + encodeURIComponent(currentDocId)}
@@ -1791,7 +1782,7 @@ export default function App() {
         }
       />
       {!layout.editorShown && tabBar}
-    </div>
+    </PanesColumn>
   );
 
   const statusItems: StatusItem[] = [
