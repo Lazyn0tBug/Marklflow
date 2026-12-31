@@ -97,6 +97,7 @@ import {ResizablePanes} from './components/workspace/ResizablePanes';
 
 import {observePaneLayout} from '@/src/platform/layout';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
+import {WorkbenchNotices} from './components/notice/WorkbenchNotices';
 import {TabStripDock} from './components/workspace/TabStripDock';
 import {PanesColumn} from './components/workbench/PanesColumn';
 import {DocumentSessions} from './application/sessions/documentSessions';
@@ -843,53 +844,23 @@ export default function App() {
     }
   };
   // 通知面：多条并存，后一条不盖掉前一条，各自可关。
-  // 三个状态各走各的，不再是"谁先来谁显示"，后来的不盖掉前面的，一个状态顶掉另一个这件事没了（那正是那条 `||` 短路的病）。
-  /** 等待中的那些：队列里排着的，显示成"等待中：另存为"（§13.2） 它不是错误：单独的 status，不进那个 alert。 */
-  const waitingNotice = flowState.waiting ? (
-    <p role="status" className="px-4 py-2 text-sm text-ink-muted">
-      等待中：{flowState.waiting}
-    </p>
-  ) : null;
-  const recoveryNotice =
-    loadError || actionError || storageWarnings.length > 0 || recoveryCount > 0 ? (
-      <aside
-        role="alert"
-        className="text-sm bg-warning-surface text-warning-ink border-b border-warning-edge"
-      >
-        {actionError && <p className="px-4 py-2">{actionError}</p>}
-        {loadError && <p className="px-4 py-2">{loadError}</p>}
-        {storageWarnings.length > 0 && <p className="px-4 py-2">{storageWarnings.join('；')}</p>}
-        {recoveryCount > 0 && (
-          <p className="px-4 py-2">
-            发现 {recoveryCount} 项损坏或不支持的存储记录，原始数据已保留。
-          </p>
-        )}
-        {(recoveryCount > 0 || loadError) && (
-          <p className="px-4 pb-2 flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              className="mf-button underline"
-              onClick={() => {
-                reportAsync('storage-unreadable', downloadRecovery());
-              }}
-            >
-              下载恢复备份
-            </button>
-            {recoveryCount > 0 && (
-              <button
-                type="button"
-                className="mf-button underline"
-                onClick={() => {
-                  reportAsync('storage-write-failed', clearRecoveries());
-                }}
-              >
-                已备份并清除提示
-              </button>
-            )}
-          </p>
-        )}
-      </aside>
-    ) : null;
+  // 三个状态各走各的，不再是"谁先来谁显示"（那正是那条 `||` 短路的病）。
+  // 渲染与样式归 `WorkbenchNotices` ✓ App 传事实与命令 ✓（失败上报的分类是接线，留在 App）。
+  const notices = (
+    <WorkbenchNotices
+      waiting={flowState.waiting}
+      loadError={loadError}
+      actionError={actionError}
+      storageWarnings={storageWarnings}
+      recoveryCount={recoveryCount}
+      onDownloadRecovery={() => {
+        reportAsync('storage-unreadable', downloadRecovery());
+      }}
+      onClearRecoveries={() => {
+        reportAsync('storage-write-failed', clearRecoveries());
+      }}
+    />
+  );
 
   const currentSession = sessions.documentIds.includes(currentDocId)
     ? sessions.read(currentDocId)
@@ -1567,12 +1538,7 @@ export default function App() {
   if (!currentDoc)
     return (
       <WorkbenchEmpty
-        notices={
-          <>
-            {waitingNotice}
-            {recoveryNotice}
-          </>
-        }
+        notices={notices}
         messageRegion={messageRegion}
         sidebar={sidebar}
         loading={startup.status === 'loading'}
@@ -1911,12 +1877,7 @@ export default function App() {
         dark={isDark}
         inert={exportModalOpen}
         frame={windowChrome.border}
-        notices={
-          <>
-            {waitingNotice}
-            {recoveryNotice}
-          </>
-        }
+        notices={notices}
         top={topBar}
         workbenchRef={attachWorkbench}
         sidebar={sidebar}

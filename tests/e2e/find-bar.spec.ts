@@ -114,6 +114,25 @@ test('find counts every case variant and wraps around with Enter', async ({page}
   // **大小写不敏感** ✓：三个变体都算 ✓；新查询自动落在第一个 ✓。
   await expect(bar).toContainText('1/3');
 
+  // **开着再按 Ctrl+F ⇒⇒ 只翻开关** ✓：已输入的查询与大小写开关原样保留 ✓
+  //（不走渲染期闭包的旧快照 ⇒⇒ 那曾把查询与开关一起清掉 ✓）。
+  // 按钮的 aria-label 表达**当前状态** ✓：关着时叫"区分大小写：关" ✓。
+  await page.getByRole('button', {name: '区分大小写：关'}).click();
+  const caseToggleOn = page.getByRole('button', {name: '区分大小写：开'});
+  await expect(caseToggleOn).toBeVisible();
+  // **保留的是完整会话** ✓：区分大小写后只剩一个 end ✓。
+  await expect(bar).toContainText('1/1');
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.getByRole('searchbox', {name: '查找'})).toHaveValue('end');
+  await expect(caseToggleOn).toBeVisible();
+  // **拨回去** ✓：后面的回绕段用大小写不敏感的三个变体 ✓。
+  await caseToggleOn.click();
+  await expect(bar).toContainText('1/3');
+  // **焦点还给输入框** ✓：点击开关后焦点在按钮上 ✓
+  // ⇒⇒ 不还焦点，Enter 会被按钮当成再次开关而不是跳转 ✓。
+  await page.getByRole('searchbox', {name: '查找'}).focus();
+  await expect(page.getByRole('searchbox', {name: '查找'})).toBeFocused();
+
   // **回绕** ✓：从第一个再 Enter 两次 ⇒⇒ 停在第三个 ✓ 再一次回到第一个 ✓。
   const counter = bar.locator('span[aria-live=polite]');
   await page.keyboard.press('Enter');
