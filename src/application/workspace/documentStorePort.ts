@@ -2,6 +2,7 @@ import {
   assertDocumentWrite,
   documentSchema,
   recoveryJson,
+  type DocumentDeleteOptions,
   type DocumentLoadResult,
   type DocumentRecord,
   type DocumentRepository,
@@ -21,7 +22,7 @@ export interface DocumentStorePort {
   loadDocuments(): Promise<DocumentLoadResult>;
   getAllDocuments(): Promise<DocumentRecord[]>;
   saveDocument(doc: DocumentRecord): Promise<void>;
-  deleteDocument(id: string): Promise<void>;
+  deleteDocument(id: string, options?: DocumentDeleteOptions): Promise<void>;
   getStorageRecoveries(): Promise<RecoveryEntry[]>;
   clearStorageRecoveries(): Promise<void>;
   serializeRecoveries(payload: unknown): string;
@@ -68,7 +69,7 @@ export function createDocumentStore(
     loadDocuments,
     getAllDocuments: async () => (await loadDocuments()).documents,
     saveDocument,
-    deleteDocument: (id) => repository.delete(id),
+    deleteDocument: (id, options) => repository.delete(id, options),
     getStorageRecoveries: () => repository.recoveries(),
     clearStorageRecoveries: () => repository.clearRecoveries(),
     serializeRecoveries: (payload) => recoveryJson(payload),

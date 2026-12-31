@@ -230,6 +230,7 @@ export default function App() {
         subject: question.subject,
         confirmLabel: question.confirmLabel,
         cancelLabel: question.cancelLabel ?? CONFIRM_TEXTS.cancel,
+        checkbox: question.checkbox,
       }),
     [confirmPrompt.ask],
   );
@@ -571,6 +572,7 @@ export default function App() {
       workbench,
       supportsDiskWriteBack: () =>
         host.capabilities(workbench.getState().startup.desktop).supportsDiskWriteBack,
+      supportsTrash: () => host.capabilities(workbench.getState().startup.desktop).supportsTrash,
       drafts,
       contexts,
       sourceBytes,
@@ -1845,6 +1847,7 @@ export default function App() {
           subject={confirmPrompt.request.subject}
           confirmLabel={confirmPrompt.request.confirmLabel}
           cancelLabel={confirmPrompt.request.cancelLabel}
+          checkbox={confirmPrompt.request.checkbox}
           onConfirm={() => confirmPrompt.answer(true)}
           onCancel={() => confirmPrompt.answer(false)}
         />

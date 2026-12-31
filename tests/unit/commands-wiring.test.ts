@@ -63,6 +63,7 @@ function setup(options: {bound?: boolean; confirm?: boolean; onlyA?: boolean} = 
     sessions: sessions as never,
     workbench: workbench as never,
     supportsDiskWriteBack: () => true,
+    supportsTrash: () => false,
     drafts: {
       queue: vi.fn(),
       flush: vi.fn(async (d: DocumentRecord) => {

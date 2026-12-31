@@ -17,9 +17,17 @@ export interface DocumentLoadResult {
 export interface DocumentRepository {
   load(): Promise<DocumentLoadResult>;
   save(document: DocumentRecord): Promise<void>;
-  delete(id: string): Promise<void>;
+  delete(id: string, options?: DocumentDeleteOptions): Promise<void>;
   recoveries(): Promise<RecoveryEntry[]>;
   clearRecoveries(): Promise<void>;
+}
+/**
+ * 删除文档的附加语义 ✓：只有原生实现消费 ✓（Web 实现忽略 ✓）。
+ * 关联源文件的路径由原生侧按文档 ID 自己解析（账本管绑定的事实 ✓）⇒⇒ 前端不递句柄（INV-SYNC-8）。
+ */
+export interface DocumentDeleteOptions {
+  /** 同时把关联的本地源文件移入系统回收站 ✓（记录的删除不受它影响 ✓）。 */
+  toTrash?: boolean;
 }
 const envelope = z
   .object({storageVersion: z.literal(1), documents: z.array(z.unknown())})

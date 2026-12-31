@@ -256,8 +256,11 @@ export const CONFLICT_TEXTS = {
 export const CONFIRM_TEXTS = {
   delete: {
     title: '删除文档',
-    description: '此操作不可撤销，文档内容不会保留。',
+    // 两种勾选状态下都必须为真：记录的删除在工作区内不可恢复；勾了回收站，源文件还能从系统回收站找回。
+    description: '删除后这份文档将从工作区移除，未保存的编辑内容不会保留。',
     confirm: '删除',
+    trashLabel: '同时移入系统回收站',
+    trashUnavailable: '仅桌面端支持移入回收站',
   },
   gate: {title: '写回文件', confirm: '继续'},
   saveAs: {title: '另存到新文件', confirm: '另存'},

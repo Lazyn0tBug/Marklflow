@@ -44,6 +44,7 @@
     "test:e2e:scroll": "bun run build && playwright test tests/e2e/workbench-source-scroll.spec.ts",
     "test:e2e:tabs": "playwright test tests/e2e/workbench-tabs.spec.ts --repeat-each=10",
     "test:e2e:export": "bun run build && playwright test tests/e2e/export-dialog.spec.ts tests/e2e/export-service.spec.ts tests/e2e/export-confirmation.spec.ts tests/e2e/markdown-bundle.spec.ts tests/e2e/html-export.spec.ts tests/e2e/engine-corpus-export.spec.ts",
+    "test:e2e:workspace": "bun run build && playwright test tests/e2e/delete-dialog.spec.ts tests/e2e/find-bar.spec.ts tests/e2e/workbench-tabs.spec.ts",
     "check:sync": "bun scripts/run-lane.ts check:sync",
     "check:engine-package": "tsc --noEmit -p engine/tsconfig.json && bun scripts/check-engine-package.ts",
     "check:rust": "bun scripts/run-lane.ts check:rust",

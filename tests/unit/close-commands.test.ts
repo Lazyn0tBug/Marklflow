@@ -31,7 +31,17 @@ function deferred<T>() {
   return {promise, resolve};
 }
 
-function setup(options: {answer?: boolean; bound?: boolean; saveFails?: boolean} = {}) {
+function setup(
+  options: {
+    answer?: boolean;
+    bound?: boolean;
+    saveFails?: boolean;
+    /** 删除命令的能力位：支持回收站（桌面端为真）。 */
+    trash?: boolean;
+    /** 问的时候替用户把回收站勾上（模拟勾选回调进来了）。 */
+    checkTrash?: boolean;
+  } = {},
+) {
   const open = new Map<string, DocumentRecord>([
     ['A', doc('A')],
     ['B', doc('B')],
@@ -52,6 +62,7 @@ function setup(options: {answer?: boolean; bound?: boolean; saveFails?: boolean}
     openedDocuments: () => [...open.values()],
     markSaved: vi.fn(),
   };
+  let removed: {toTrash?: boolean} | undefined;
   const dispatched: {type: string}[] = [];
   const workbench = {
     getState: () => ({library}),
@@ -75,9 +86,12 @@ function setup(options: {answer?: boolean; bound?: boolean; saveFails?: boolean}
   };
   let askGate: ReturnType<typeof deferred<void>> | undefined;
   const asked: string[] = [];
+  const askedRequests: FlowDialogRequest[] = [];
   const runner = createFlowRunner<FlowDialogRequest, boolean>({
     ask: async (request) => {
       asked.push(request.title);
+      askedRequests.push(request);
+      if (options.checkTrash) request.checkbox?.onChange?.(true);
       if (askGate) await askGate.promise;
       return options.answer ?? true;
     },
@@ -106,10 +120,12 @@ function setup(options: {answer?: boolean; bound?: boolean; saveFails?: boolean}
         order.push('save:' + d.id);
       },
       create: (title) => doc(title),
-      remove: async (id) => {
+      remove: async (id, removedOptions) => {
         order.push('remove:' + id);
+        removed = removedOptions;
       },
     },
+    supportsTrash: () => options.trash ?? false,
     releaseNativeFile: async () => {},
     removeNativeBinding: async (id) => {
       order.push('remove-binding:' + id);
@@ -133,6 +149,8 @@ function setup(options: {answer?: boolean; bound?: boolean; saveFails?: boolean}
     failures,
     errors,
     asked,
+    askedRequests,
+    removedOptions: () => removed,
     drafts,
     selected,
     holdAsk: () => (askGate = deferred<void>()),
@@ -228,5 +246,37 @@ describe('删除文档', () => {
     await t.commands.deleteDocument('X');
     expect(t.asked).toEqual([]);
     expect(t.order).toEqual([]);
+  });
+
+  // **回收站是勾出来的选择** ✓：勾不了的也给选项 ✓（灰掉加原因 ✓ UI 语义不缺失 ✓）；
+  // **桌面端恒可勾** ✓：绑定的事实归原生侧账本管 ✓ 前端上下文的有无不再是灰掉的依据 ✓
+  // （关掉标签页放掉的只是上下文 ⇒⇒ 那样的文档同样能回收 ✓）。
+  it('勾选的原因按能力给：web 灰掉、桌面可勾', async () => {
+    const web = setup({bound: true});
+    await web.commands.deleteDocument('A');
+    expect(web.askedRequests[0]?.checkbox?.label).toBe('同时移入系统回收站');
+    expect(web.askedRequests[0]?.checkbox?.disabledReason).toBe('仅桌面端支持移入回收站');
+
+    const desktop = setup({trash: true});
+    await desktop.commands.deleteDocument('A');
+    expect(desktop.askedRequests[0]?.checkbox?.disabledReason).toBeUndefined();
+  });
+
+  it('勾了回收站 ⇒⇒ 删除带着回收站语义走', async () => {
+    const t = setup({trash: true, checkTrash: true});
+    await t.commands.deleteDocument('A');
+    expect(t.removedOptions()).toEqual({toTrash: true});
+  });
+
+  it('没勾回收站 ⇒⇒ 删除不带附加语义', async () => {
+    const t = setup({trash: true, bound: true});
+    await t.commands.deleteDocument('A');
+    expect(t.removedOptions()).toBeUndefined();
+  });
+
+  it('web 端勾不了 ⇒⇒ 即便替身勾了也不带回收站语义（灰掉的选项不该有答案）', async () => {
+    const t = setup({bound: true, checkTrash: true});
+    await t.commands.deleteDocument('A');
+    expect(t.removedOptions()).toBeUndefined();
   });
 });

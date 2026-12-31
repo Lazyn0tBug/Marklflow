@@ -6,7 +6,7 @@
  * 仓库（`webDocumentRepository`）与启动预读槽（`takeStartupRead`）装配成 `DocumentStorePort` ✓。
  */
 import {createInitialDocument} from '@marklflow/engine';
-import type {DocumentRecord} from '@marklflow/engine/model';
+import type {DocumentDeleteOptions, DocumentRecord} from '@marklflow/engine/model';
 import {
   createDocumentStore,
   type DocumentStorePort,
@@ -30,8 +30,8 @@ export async function getAllDocuments(): Promise<DocumentRecord[]> {
 export async function saveDocument(doc: DocumentRecord): Promise<void> {
   return webDocumentStore.saveDocument(doc);
 }
-export async function deleteDocument(id: string): Promise<void> {
-  return webDocumentStore.deleteDocument(id);
+export async function deleteDocument(id: string, options?: DocumentDeleteOptions): Promise<void> {
+  return webDocumentStore.deleteDocument(id, options);
 }
 export function getStorageRecoveries() {
   return webDocumentStore.getStorageRecoveries();

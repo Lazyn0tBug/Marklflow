@@ -1,4 +1,5 @@
 import {useCallback, useRef, useState} from 'react';
+import type {ConfirmCheckboxChoice} from '../../application/flows/flowEntry';
 
 /**
  * **一次确认那一次提问** ✓ ⇒⇒ 与冲突那一次同一套规矩 ✓（问的那一方持有它 ✓）。
@@ -13,6 +14,8 @@ export interface ConfirmRequest {
   subject: string | undefined;
   confirmLabel: string;
   cancelLabel: string;
+  /** 一道可选的勾选 ✓：问的一方给文案、收答案 ✓ ⇒⇒ 没有就是这道题没有选择 ✓。 */
+  checkbox?: ConfirmCheckboxChoice | undefined;
 }
 
 export interface ConfirmPrompt {

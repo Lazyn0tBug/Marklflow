@@ -35,6 +35,25 @@ export interface FlowDialogRequest {
    * **两种告警** ⇒⇒ 盒子满了 ⇒⇒ 纯告知 ✓；等太久 ⇒⇒ 让用户决定要不要再等 ✓ ⇒⇒⇒④
    */
   readonly cancelLabel: string | undefined;
+  /**
+   * **一道可选的勾选** ✓：删除时的"移入回收站" ✓ ⇒⇒ **没有就是这道题没有选择** ✓。
+   *
+   * **勾不了的也要给** ✓：灰掉并把原因说在旁边 ✓ ⇒⇒ UI 语义不缺失 ✓
+   * （藏起来会让两端长两个样 ⇒⇒ 用户不知道自己在别处能做什么 ✓）。
+   */
+  readonly checkbox?: ConfirmCheckboxChoice | undefined;
+}
+
+/**
+ * **一次提问里的一个选择** ✓：问的一方给文案、收答案 ✓ ⇒⇒ 对话框只渲染、不解释 ✓。
+ */
+export interface ConfirmCheckboxChoice {
+  /** **选项说什么** ✓。 */
+  readonly label: string;
+  /** **为什么勾不了** ✓：给了 ⇒⇒ 灰掉并把原因说在选项旁边 ✓。 */
+  readonly disabledReason?: string | undefined;
+  /** **勾了还是没勾** ✓：问的那一方收着 ✓ ⇒⇒ 对话框不持有决定 ✓（勾不了就不会被调 ✓）。 */
+  readonly onChange?: ((checked: boolean) => void) | undefined;
 }
 
 /** **告警那个端口** ✓ ⇒⇒ 界面层把它接上 ⇒⇒⇒④ */

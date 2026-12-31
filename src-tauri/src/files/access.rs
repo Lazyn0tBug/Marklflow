@@ -180,6 +180,50 @@ impl FileAccess {
         }
     }
 
+    /// **只往账本里种一条关联** ✓（测试专用 ✓）：不经授权表 ✓
+    /// ⇒⇒ 精确模拟"关掉标签页之后"的状态 ✓（上下文与授权已放 ✓ 账本条目还在 ✓）。
+    #[cfg(test)]
+    pub(crate) fn seed_ledger_binding(&self, document_id: &str, path: PathBuf) {
+        let ledger_guard = self.ledger_path.lock().map_err(internal_error).unwrap();
+        let Some(ledger) = ledger_guard.as_ref() else {
+            return;
+        };
+        let mut entries = bindings::load_bindings(ledger);
+        entries.push(PersistedBinding {
+            document_id: document_id.to_owned(),
+            path,
+            source_format: "markdown".to_owned(),
+            digest: None,
+            last_synced_revision: None,
+        });
+        bindings::save_bindings(ledger, &entries).unwrap();
+    }
+
+    /// 删除文档移入回收站时按文档 ID 解析关联源文件的路径 ✓：
+    /// **先授权表、后账本** ✓ ⇒⇒ 活着的绑定与关掉标签页后的绑定给出**同一路径事实** ✓
+    /// ⇒⇒ 前端不必持有上下文也能回收 ✓（绑定的事实归账本管 ✓ 不归前端上下文的有无管 ✓）。
+    /// **路径不出原生侧** ✓（INV-SYNC-8 ✓）；**没有关联就是 None** ✓
+    /// ⇒⇒ 回收站那步无事可做 ✓ 不是失败 ✓（从未关联文件的文档没有回收站预期 ✓）。
+    pub(crate) fn bound_document_path(&self, document_id: &str) -> Result<Option<PathBuf>, String> {
+        {
+            let grants = self.grants.lock().map_err(internal_error)?;
+            if let Some(grant) = grants
+                .values()
+                .find(|grant| grant.document_id.as_deref() == Some(document_id))
+            {
+                return Ok(Some(grant.path.clone()));
+            }
+        }
+        let ledger_guard = self.ledger_path.lock().map_err(internal_error)?;
+        let Some(ledger) = ledger_guard.as_ref() else {
+            return Ok(None);
+        };
+        Ok(bindings::load_bindings(ledger)
+            .into_iter()
+            .find(|entry| entry.document_id == document_id)
+            .map(|entry| entry.path))
+    }
+
     /// 签发授权。生产入口只经由受保护命令；探针在受控初始化里直接调用它铸造受控授权。
     pub(crate) fn grant(&self, path: PathBuf, writable: bool) -> Result<SelectedFile, String> {
         // A name that is not valid UTF-8 is still a usable path: show it lossily
@@ -336,7 +380,7 @@ impl FileAccess {
     }
 
     /// 持久化一条文档-本地文件关联（路径与摘要从原生授权取，前端不传路径与摘要）。
-    pub(super) fn persist_binding(
+    pub(crate) fn persist_binding(
         &self,
         key: &str,
         document_id: &str,
