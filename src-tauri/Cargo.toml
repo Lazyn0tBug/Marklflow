@@ -1,6 +1,6 @@
 [package]
 name = "markflow"
-version = "1.0.0"
+version = "1.0.1"
 description = "MarkFlow Markdown editing and HTML publishing workbench"
 authors = ["MarkFlow Team"]
 edition = "2021"
