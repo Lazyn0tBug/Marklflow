@@ -324,6 +324,37 @@ fn delete_document_from_disk(root: &Path, document_id: &str) -> Result<(), Strin
     }
 }
 
+/// 删除一份原生文档的全部落点 ✓：可选把**关联的本地源文件**移入系统回收站 ✓，
+/// 再删工作区记录、移除绑定账本条目（顺序：先源文件后记录 ✓ ⇒⇒ 中途失败时记录还在 ✓
+/// ⇒⇒ 文档在工作区仍可重试 ✓，已进回收站的源文件可从系统回收站找回 ✓）。
+///
+/// **源文件的路径由原生侧按文档 ID 自己解析** ✓（`bound_document_path` ✓）：
+/// 前端不递句柄 ✓ ⇒⇒ 关掉标签页放掉的只是上下文 ✓ ⇒⇒ 账本条目还在 ✓
+/// ⇒⇒ 那样的文档同样能移入回收站 ✓（绑定的事实归账本管 ✓ 不归前端上下文的有无管 ✓）。
+/// **没有关联就无事可做** ✓：记录照删 ✓（从未关联文件的文档没有回收站预期 ✓）。
+///
+/// **移入回收站的动作作为参数注入** ✓：命令里给真实现（`trash` crate ✓），
+/// 单测给确定性替身 ✓ ⇒⇒ 我们的逻辑（路径解析、顺序、幂等）有自己能跑的证据 ✓，
+/// 第三方 crate 的平台行为不进单测 ✓（各平台回收站基础设施在无桌面环境的 CI 里不可靠 ✓）。
+pub(crate) fn delete_document_artifacts(
+    root: &Path,
+    access: &FileAccess,
+    document_id: &str,
+    to_trash: bool,
+    move_to_trash: impl Fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    if to_trash {
+        if let Some(path) = access.bound_document_path(document_id)? {
+            // 源文件已经不在（外部移走/删过一次）⇒⇒ 回收站这步无事可做 ✓，记录照删 ✓。
+            if path.exists() {
+                move_to_trash(&path)?;
+            }
+        }
+    }
+    delete_document_from_disk(root, document_id)?;
+    access.remove_binding(document_id)
+}
+
 fn write_kv_to_disk(root: &Path, key: &str, value_json: &str) -> Result<(), String> {
     let Some(file_name) = kv_file_name(key) else {
         return Err("app-internal-failed".to_owned());
@@ -483,11 +514,13 @@ pub(crate) async fn save_native_document(
 }
 
 /// 永久删除原生文档并联动移除对应的本地文件绑定账本条目，避免双存储裂脑。
+/// `to_trash` 勾选时把关联源文件移入系统回收站：路径由原生侧按文档 ID 自己解析（账本管绑定的事实）。
 #[tauri::command]
 pub(crate) async fn delete_native_document(
     app: tauri::AppHandle,
     webview: tauri::Webview,
     document_id: String,
+    to_trash: Option<bool>,
     call_id: Option<String>,
 ) -> Result<(), NativeFailure> {
     in_blocking_command_span(
@@ -497,9 +530,11 @@ pub(crate) async fn delete_native_document(
         move |started, command| {
             let store = app.state::<WorkspaceStore>();
             let access = app.state::<FileAccess>();
+            let trash = to_trash.unwrap_or(false);
             let result = store.with_root(|root| {
-                delete_document_from_disk(root, &document_id)?;
-                access.remove_binding(&document_id)
+                delete_document_artifacts(root, &access, &document_id, trash, |path| {
+                    trash::delete(path).map_err(|_| "storage-write-failed".to_owned())
+                })
             });
             log_command_result(command, started, &result);
             result
@@ -661,6 +696,138 @@ mod tests {
             .unwrap()
             .documents
             .is_empty());
+    }
+
+    /// 回收站删除的确定性替身：把文件移出原位（记录去向），不碰系统回收站。
+    fn fake_trash_mover(destination: &Path) -> impl Fn(&Path) -> Result<(), String> {
+        let destination = destination.to_path_buf();
+        move |path: &Path| {
+            std::fs::rename(path, &destination).map_err(|_| "storage-write-failed".to_owned())
+        }
+    }
+
+    #[test]
+    fn trash_delete_resolves_the_source_file_from_the_live_grant() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+        let ledger = dir.path().join("bindings.json");
+        let access = FileAccess::with_binding_store(ledger);
+
+        let v1 = sample_doc("doc_trash", 1, "# Trash me");
+        save_document_to_disk(&root, &v1).unwrap();
+
+        let source = dir.path().join("report.md");
+        std::fs::write(&source, b"# report").unwrap();
+
+        // 活着的绑定（授权表挂着这份文档）：路径从授权表解析出来。
+        let key = access.grant(source.clone(), true).unwrap().key;
+        access
+            .persist_binding(&key, "doc_trash", "markdown", None)
+            .unwrap();
+        let destination = dir.path().join("trashed-from-grant.md");
+        assert_eq!(
+            delete_document_artifacts(
+                &root,
+                &access,
+                "doc_trash",
+                true,
+                fake_trash_mover(&destination),
+            ),
+            Ok(())
+        );
+        assert!(!source.exists());
+        assert!(destination.exists());
+        assert!(!document_path(&root, "doc_trash").exists());
+    }
+
+    #[test]
+    fn trash_delete_still_finds_the_file_after_the_tab_was_closed() {
+        // 关掉标签页的状态：授权已放（这里根本不签发）、账本条目还在。
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+        let ledger = dir.path().join("bindings.json");
+        let access = FileAccess::with_binding_store(ledger);
+
+        let v1 = sample_doc("doc_closed", 1, "# Closed tab");
+        save_document_to_disk(&root, &v1).unwrap();
+
+        let source = dir.path().join("closed.md");
+        std::fs::write(&source, b"# closed").unwrap();
+        access.seed_ledger_binding("doc_closed", source.clone());
+
+        let destination = dir.path().join("trashed-from-ledger.md");
+        assert_eq!(
+            delete_document_artifacts(
+                &root,
+                &access,
+                "doc_closed",
+                true,
+                fake_trash_mover(&destination),
+            ),
+            Ok(())
+        );
+        assert!(!source.exists());
+        assert!(destination.exists());
+        assert!(!document_path(&root, "doc_closed").exists());
+    }
+
+    #[test]
+    fn trash_delete_without_a_bound_file_only_clears_the_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+        let ledger = dir.path().join("bindings.json");
+        let access = FileAccess::with_binding_store(ledger);
+
+        let v1 = sample_doc("doc_unbound", 1, "# No file");
+        save_document_to_disk(&root, &v1).unwrap();
+
+        // 从未关联文件的文档：没有回收站预期 ⇒⇒ 无事可做，记录照删（不是失败）。
+        let destination = dir.path().join("never.md");
+        assert_eq!(
+            delete_document_artifacts(
+                &root,
+                &access,
+                "doc_unbound",
+                true,
+                fake_trash_mover(&destination),
+            ),
+            Ok(())
+        );
+        assert!(!destination.exists());
+        assert!(!document_path(&root, "doc_unbound").exists());
+    }
+
+    #[test]
+    fn delete_without_trash_keeps_source_file_and_clears_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+        let ledger = dir.path().join("bindings.json");
+        let access = FileAccess::with_binding_store(ledger);
+
+        let v1 = sample_doc("doc_plain", 1, "# Plain");
+        save_document_to_disk(&root, &v1).unwrap();
+
+        let source = dir.path().join("keep.md");
+        std::fs::write(&source, b"# keep").unwrap();
+        let key = access.grant(source.clone(), true).unwrap().key;
+        access
+            .persist_binding(&key, "doc_plain", "markdown", None)
+            .unwrap();
+
+        // 不勾回收站：源文件原样保留，记录与绑定照删（与 1.0.0 的行为一致）。
+        assert_eq!(
+            delete_document_artifacts(
+                &root,
+                &access,
+                "doc_plain",
+                false,
+                fake_trash_mover(&dir.path().join("never.md")),
+            ),
+            Ok(())
+        );
+        assert!(source.exists());
+        assert!(!document_path(&root, "doc_plain").exists());
+        assert!(!dir.path().join("never.md").exists());
     }
 
     #[test]

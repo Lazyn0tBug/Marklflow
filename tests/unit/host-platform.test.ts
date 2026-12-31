@@ -21,6 +21,7 @@ describe('S4 宿主能力抽象与模块边界', () => {
       supportsDirectoryGrants: false,
       supportsDirectoryDrop: false,
       canPickDirectoryGrant: false,
+      supportsTrash: true,
     });
   });
 
@@ -37,6 +38,7 @@ describe('S4 宿主能力抽象与模块边界', () => {
       supportsDirectoryGrants: true,
       supportsDirectoryDrop: true,
       canPickDirectoryGrant: true,
+      supportsTrash: false,
     });
 
     expect(
@@ -51,6 +53,7 @@ describe('S4 宿主能力抽象与模块边界', () => {
       supportsDirectoryGrants: true,
       supportsDirectoryDrop: true,
       canPickDirectoryGrant: false,
+      supportsTrash: false,
     });
   });
 

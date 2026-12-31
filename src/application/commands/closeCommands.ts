@@ -40,6 +40,11 @@ export interface CloseCommandDeps {
   readonly removeNativeBinding?: (documentId: string) => Promise<void>;
   /** 永久删除文档时同步移除对应的 Web 目录授权（关闭标签页不调它）。 */
   readonly removeDirectoryGrant?: (documentId: string) => Promise<void>;
+  /**
+   * 是否支持把文件移入系统回收站（调用时读，同 `INV-WB-20`）。
+   * 删除确认框据此决定"移入回收站"那个勾选是可勾还是灰掉（灰掉必须带原因，UI 语义不缺失）。
+   */
+  readonly supportsTrash: () => boolean;
   /** 写回这一份：写回族的步骤，在 `createCommands` 里接上。 */
   readonly writeBackDocument: WriteBackCommands['writeBackDocument'];
   /** 切到某文档：打开族的步骤，删掉当前那一份之后切到下一个。 */
@@ -142,18 +147,30 @@ export function createCloseCommands(deps: CloseCommandDeps): CloseCommands {
         // 前提重判：还在库里才继续（§13.5）
         const doc = list.find((value) => value.id === id);
         if (!doc) return;
-        // 删之前问一句：应用内的对话框。
+        // 回收站是勾出来的选择：能力在问之前判好，勾选状态由回调收着。
+        // 关联源文件的路径归原生侧按文档 ID 解析（账本管绑定的事实），前端只说"要不要回收站"。
+        // 勾不了的也给选项（灰掉加原因）：两端语义一致，用户知道这个选项存在。
+        // 灰掉的选项不该有答案：即便回调被误触发，能力判定也在这里守住。
+        const trashAvailable = deps.supportsTrash();
+        let toTrash = false;
         const confirmed = await ports.ask({
           title: CONFIRM_TEXTS.delete.title,
           description: CONFIRM_TEXTS.delete.description,
           subject: doc.meta.title,
           confirmLabel: CONFIRM_TEXTS.delete.confirm,
           cancelLabel: CONFIRM_TEXTS.cancel,
+          checkbox: {
+            label: CONFIRM_TEXTS.delete.trashLabel,
+            disabledReason: trashAvailable ? undefined : CONFIRM_TEXTS.delete.trashUnavailable,
+            onChange: (checked) => {
+              toTrash = trashAvailable && checked;
+            },
+          },
         });
         if (!confirmed) return;
         results.actionError('');
         drafts.drop(id);
-        await library.remove(id);
+        await library.remove(id, toTrash ? {toTrash: true} : undefined);
         removeSession(id);
         void deps.removeNativeBinding?.(id).catch(() => {});
         void deps.removeDirectoryGrant?.(id).catch(() => {});

@@ -1,4 +1,4 @@
-import type {DocumentRecord} from '@marklflow/engine/model';
+import type {DocumentDeleteOptions, DocumentRecord} from '@marklflow/engine/model';
 
 import type {MessageCategory} from '../messages';
 import type {NoticeTone} from '../notices';
@@ -52,6 +52,6 @@ export interface CommandLibrary {
   save(doc: DocumentRecord): Promise<void>;
   /** 建一份空文档（原 `createNewDocument`） */
   create(title: string): DocumentRecord;
-  /** 删掉（原 `deleteDocument`，U14c） */
-  remove(id: string): Promise<void>;
+  /** 删掉（原 `deleteDocument`，U14c）；附加语义（回收站）由原生实现消费，Web 实现忽略 */
+  remove(id: string, options?: DocumentDeleteOptions): Promise<void>;
 }

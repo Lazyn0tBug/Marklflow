@@ -21,6 +21,7 @@ import {WorkbenchLayout} from './components/workbench/WorkbenchLayout';
 import {TopBar} from './components/header/TopBar';
 import {Sidebar} from './components/workspace/Sidebar';
 import {Editor, type EditorHandle} from './components/editor/Editor';
+import {FindBar} from './components/find/FindBar';
 import {ReadingPreview} from './components/preview/ReadingPreview';
 import {PagedPreview} from './components/preview/PagedPreview';
 import {HtmlToolbar} from './components/preview/HtmlToolbar';
@@ -96,6 +97,9 @@ import {ResizablePanes} from './components/workspace/ResizablePanes';
 
 import {observePaneLayout} from '@/src/platform/layout';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
+import {WorkbenchNotices} from './components/notice/WorkbenchNotices';
+import {TabStripDock} from './components/workspace/TabStripDock';
+import {PanesColumn} from './components/workbench/PanesColumn';
 import {DocumentSessions} from './application/sessions/documentSessions';
 import {createDraftPersister} from './application/drafts/draftPersister';
 import {createWriteBackServices} from './application/workspace/writeBackServices';
@@ -129,7 +133,8 @@ import {
 } from './application/workspace/documentFileContext';
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
-import {isQuitShortcut, isSaveShortcut} from './application/workspace/saveShortcut';
+import {useGlobalShortcuts} from './presentation/workbench/useGlobalShortcuts';
+import {getFindQuery, setFindQuery} from './application/find/findQueryStore';
 import {windowChromeActions} from '@/src/platform/windowChrome';
 import {
   importResultsAutoHide,
@@ -229,6 +234,7 @@ export default function App() {
         subject: question.subject,
         confirmLabel: question.confirmLabel,
         cancelLabel: question.cancelLabel ?? CONFIRM_TEXTS.cancel,
+        checkbox: question.checkbox,
       }),
     [confirmPrompt.ask],
   );
@@ -570,6 +576,7 @@ export default function App() {
       workbench,
       supportsDiskWriteBack: () =>
         host.capabilities(workbench.getState().startup.desktop).supportsDiskWriteBack,
+      supportsTrash: () => host.capabilities(workbench.getState().startup.desktop).supportsTrash,
       drafts,
       contexts,
       sourceBytes,
@@ -838,53 +845,23 @@ export default function App() {
     }
   };
   // 通知面：多条并存，后一条不盖掉前一条，各自可关。
-  // 三个状态各走各的，不再是"谁先来谁显示"，后来的不盖掉前面的，一个状态顶掉另一个这件事没了（那正是那条 `||` 短路的病）。
-  /** 等待中的那些：队列里排着的，显示成"等待中：另存为"（§13.2） 它不是错误：单独的 status，不进那个 alert。 */
-  const waitingNotice = flowState.waiting ? (
-    <p role="status" className="px-4 py-2 text-sm text-ink-muted">
-      等待中：{flowState.waiting}
-    </p>
-  ) : null;
-  const recoveryNotice =
-    loadError || actionError || storageWarnings.length > 0 || recoveryCount > 0 ? (
-      <aside
-        role="alert"
-        className="text-sm bg-warning-surface text-warning-ink border-b border-warning-edge"
-      >
-        {actionError && <p className="px-4 py-2">{actionError}</p>}
-        {loadError && <p className="px-4 py-2">{loadError}</p>}
-        {storageWarnings.length > 0 && <p className="px-4 py-2">{storageWarnings.join('；')}</p>}
-        {recoveryCount > 0 && (
-          <p className="px-4 py-2">
-            发现 {recoveryCount} 项损坏或不支持的存储记录，原始数据已保留。
-          </p>
-        )}
-        {(recoveryCount > 0 || loadError) && (
-          <p className="px-4 pb-2 flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              className="mf-button underline"
-              onClick={() => {
-                reportAsync('storage-unreadable', downloadRecovery());
-              }}
-            >
-              下载恢复备份
-            </button>
-            {recoveryCount > 0 && (
-              <button
-                type="button"
-                className="mf-button underline"
-                onClick={() => {
-                  reportAsync('storage-write-failed', clearRecoveries());
-                }}
-              >
-                已备份并清除提示
-              </button>
-            )}
-          </p>
-        )}
-      </aside>
-    ) : null;
+  // 三个状态各走各的，不再是"谁先来谁显示"（那正是那条 `||` 短路的病）。
+  // 渲染与样式归 `WorkbenchNotices` ✓ App 传事实与命令 ✓（失败上报的分类是接线，留在 App）。
+  const notices = (
+    <WorkbenchNotices
+      waiting={flowState.waiting}
+      loadError={loadError}
+      actionError={actionError}
+      storageWarnings={storageWarnings}
+      recoveryCount={recoveryCount}
+      onDownloadRecovery={() => {
+        reportAsync('storage-unreadable', downloadRecovery());
+      }}
+      onClearRecoveries={() => {
+        reportAsync('storage-write-failed', clearRecoveries());
+      }}
+    />
+  );
 
   const currentSession = sessions.documentIds.includes(currentDocId)
     ? sessions.read(currentDocId)
@@ -1228,36 +1205,29 @@ export default function App() {
     [currentDoc, handleMarkdownChange],
   );
 
-  /** `Ctrl/Cmd+S`（设计 §6.3）：桌面端与按钮完全相同的动作：写回文件，Web 端没有同步目标，立即落盘（§8.2）。 */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSaveShortcut(event)) return;
-      event.preventDefault();
-      if (exportModalOpen) return;
-      reportAsync('save-failed', commands.shortcutSave());
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [commands, exportModalOpen]);
-
   /**
-   * **`Ctrl/Cmd+Q`** ✓（2026-12-24 ✓）：桌面端退出 ✓ ⇒⇒ **与窗口 X 同一扇门** ✓
-   * （`windowChromeActions().close()` ✓ ⇒⇒ 脏检查与守卫不因快捷键变松 ✓）。
-   * **Web 不拦** ✓：退出的语义不属于页面 ✓；平台判定调用时读 ✓（`INV-WB-20` ✓）。
+   * **全局快捷键** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：S/Q/F 由注册表分发 ✓
+   * App 只提供"命中后做什么"（INV-SHORT-4 ✓）；键的匹配、模态谓词与相位都归注册表 ✓。
+   * 平台与模态是调用时的事实 ✓（INV-WB-20 ✓）：分发器每帧拿当轮上下文 ✓。
    */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isQuitShortcut(event)) return;
-      event.preventDefault();
-      if (!workbench.getState().startup.desktop) return;
-      reportAsync(
-        'app-internal-failed',
-        windowChromeActions().then((actions) => actions.close()),
-      );
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useGlobalShortcuts(
+    {
+      find: () => {
+        // **只翻开关** ✓：读当下的会话 ✓ 已输入的查询与大小写开关原样保留 ✓。
+        setFindQuery({...getFindQuery(), open: true});
+      },
+      save: () => {
+        reportAsync('save-failed', commands.shortcutSave());
+      },
+      quit: () => {
+        reportAsync(
+          'app-internal-failed',
+          windowChromeActions().then((actions) => actions.close()),
+        );
+      },
+    },
+    {desktop: startup.desktop, exportModalOpen, hasDocument: currentDoc !== undefined},
+  );
 
   /**
    * 打开（本机）的对话框：选文件是平台的事，留在 App，选完交给命令层（工作台模型 §15.5），与原生拖放汇到同一个入口 `commands.openNative`，命令层不知道文件是选来的还是拖进来的。
@@ -1562,12 +1532,7 @@ export default function App() {
   if (!currentDoc)
     return (
       <WorkbenchEmpty
-        notices={
-          <>
-            {waitingNotice}
-            {recoveryNotice}
-          </>
-        }
+        notices={notices}
         messageRegion={messageRegion}
         sidebar={sidebar}
         loading={startup.status === 'loading'}
@@ -1577,17 +1542,23 @@ export default function App() {
       />
     );
 
+  /** tab 条与查找条一体 ✓：`TabStripDock` 给锚 ✓ 查找条自停靠 ✓（App 不写定位样式 ✓）。 */
   const tabBar = (
-    <DocumentTabs
-      tabs={tabs.map((id) => {
-        const value = sessions.read(id);
-        return {id, title: value.document.meta.title, dirty: value.dirty};
-      })}
-      activeId={currentDocId}
-      onActivate={commands.selectDocument}
-      onClose={(id) => {
-        reportAsync('app-internal-failed', commands.closeTab(id));
-      }}
+    <TabStripDock
+      tabBar={
+        <DocumentTabs
+          tabs={tabs.map((id) => {
+            const value = sessions.read(id);
+            return {id, title: value.document.meta.title, dirty: value.dirty};
+          })}
+          activeId={currentDocId}
+          onActivate={commands.selectDocument}
+          onClose={(id) => {
+            reportAsync('app-internal-failed', commands.closeTab(id));
+          }}
+        />
+      }
+      dock={<FindBar value={currentDoc.markdown} handle={editorHandleRef} />}
     />
   );
 
@@ -1668,26 +1639,16 @@ export default function App() {
     />
   );
 
-  /** 编辑器与预览那一列：留在 App，要吃二十多个 prop，拆出去就是新的 App（工作台模型 §15.8） */
+  /** 编辑器与预览那一列：留在 App，要吃二十多个 prop，拆出去就是新的 App（工作台模型 §15.8）
+   * 落位策略与样式归 `PanesColumn` ✓ App 只声明状态 ✓。 */
   const panes = (
-    <div
-      className="flex-1 flex flex-col overflow-hidden min-h-0"
-      /* **拖放授权的落点** ✓：委托到这一层 ⇒⇒ 预览列内不垫包装层 ⇒⇒ `[data-view=html] > .mf-view` 的 e2e 定位契约不破 ✓。 */
+    <PanesColumn
+      editorShown={layout.editorShown}
+      previewShown={layout.previewShown}
+      sidebarTakesAll={layout.sidebarTakesAll}
+      geometry={paneReading.geometry}
       onDragOver={dragOverPreview}
       onDrop={dropDirectory}
-      style={{
-        display:
-          layout.sidebarTakesAll || (!layout.editorShown && !layout.previewShown)
-            ? 'none'
-            : undefined,
-        /** 下限取自量出来的数：两栏并排用那个阈值，一栏用面板自己的下限。 为什么不再自己乘加：`calc()` 的意思由浏览器算，应用只挑用哪个数。 */
-        minWidth:
-          layout.editorShown && layout.previewShown
-            ? paneReading.geometry.narrowThreshold
-            : layout.editorShown || layout.previewShown
-              ? paneReading.geometry.minimumPaneWidth
-              : 0,
-      }}
     >
       <ResizablePanes
         labelledBy={'tab-' + encodeURIComponent(currentDocId)}
@@ -1781,7 +1742,7 @@ export default function App() {
         }
       />
       {!layout.editorShown && tabBar}
-    </div>
+    </PanesColumn>
   );
 
   const statusItems: StatusItem[] = [
@@ -1842,6 +1803,7 @@ export default function App() {
           subject={confirmPrompt.request.subject}
           confirmLabel={confirmPrompt.request.confirmLabel}
           cancelLabel={confirmPrompt.request.cancelLabel}
+          checkbox={confirmPrompt.request.checkbox}
           onConfirm={() => confirmPrompt.answer(true)}
           onCancel={() => confirmPrompt.answer(false)}
         />
@@ -1909,12 +1871,7 @@ export default function App() {
         dark={isDark}
         inert={exportModalOpen}
         frame={windowChrome.border}
-        notices={
-          <>
-            {waitingNotice}
-            {recoveryNotice}
-          </>
-        }
+        notices={notices}
         top={topBar}
         workbenchRef={attachWorkbench}
         sidebar={sidebar}

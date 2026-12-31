@@ -18,6 +18,8 @@ export interface HostCapabilities {
   readonly supportsDirectoryDrop: boolean;
   /** 是否可向用户展示交互式目录授权选择器入口（需同时支持目录授权与选择器 API）。 */
   readonly canPickDirectoryGrant: boolean;
+  /** 是否支持把文件移入系统回收站（删除文档的可选项；仅原生实现承接，Web 端灰掉并说明）。 */
+  readonly supportsTrash: boolean;
 }
 
 export interface HostCapabilityInputs {
@@ -39,5 +41,6 @@ export function resolveHostCapabilities(input: HostCapabilityInputs): HostCapabi
     supportsDirectoryGrants,
     supportsDirectoryDrop: supportsDirectoryGrants,
     canPickDirectoryGrant: supportsDirectoryGrants && directoryGrantPickerAvailable,
+    supportsTrash: desktop,
   };
 }

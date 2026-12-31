@@ -4,6 +4,7 @@ import {
   assertDocumentWrite,
   documentSchema,
   recoverySchema,
+  type DocumentDeleteOptions,
   type DocumentLoadResult,
   type DocumentRecord,
   type DocumentRepository,
@@ -85,7 +86,7 @@ export interface ImportNativeWorkspacePayload {
 export interface NativeWorkspaceBridge {
   loadWorkspace(): Promise<NativeWorkspaceLoadPayload>;
   saveDocument(document: DocumentRecord): Promise<void>;
-  deleteDocument(documentId: string): Promise<void>;
+  deleteDocument(documentId: string, options?: DocumentDeleteOptions): Promise<void>;
   listRecoveries(): Promise<unknown[]>;
   clearRecoveries(): Promise<void>;
   importWorkspace(payload: ImportNativeWorkspacePayload): Promise<boolean>;
@@ -124,8 +125,12 @@ const tauriWorkspaceBridge: NativeWorkspaceBridge = {
   saveDocument: async (document) => {
     await callNativeWorkspace('save_native_document', {document}, () => undefined);
   },
-  deleteDocument: async (documentId) => {
-    await callNativeWorkspace('delete_native_document', {documentId}, () => undefined);
+  deleteDocument: async (documentId, options) => {
+    await callNativeWorkspace(
+      'delete_native_document',
+      {documentId, toTrash: options?.toTrash},
+      () => undefined,
+    );
   },
   listRecoveries: () =>
     callNativeWorkspace('list_native_recoveries', undefined, (value) =>
@@ -264,8 +269,8 @@ export function createNativeDocumentRepository(
       known.set(parsed.id, parsed);
     },
 
-    async delete(id: string): Promise<void> {
-      await bridge.deleteDocument(id);
+    async delete(id: string, options?: DocumentDeleteOptions): Promise<void> {
+      await bridge.deleteDocument(id, options);
       known.delete(id);
     },
 

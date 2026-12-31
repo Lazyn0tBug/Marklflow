@@ -14,6 +14,7 @@
 | 追查 CI 防线的出处与历史事故归因       | [CI 事故档案](ci-incidents.md)                               |
 | 查阅受门禁校验的全部 `INV-*` 规格      | [核心不变量规格](specs/invariants.md)                        |
 | 查阅版面读数端口与测量实现清单         | [版面读数规格](specs/layout-readings.md)                     |
+| 查阅全局快捷键注册表与分发语义         | [全局快捷键规格](specs/global-shortcuts.md)                  |
 | 查阅运行期配置、间距、文件名与同步规则 | [运行期与 UI 规格](specs/runtime-and-ui.md)                  |
 | 查阅原生执行器端口与双端边界契约       | [原生执行器端口契约](specs/native-executor-ports.md)         |
 | 查阅数据、存储与配置规格               | [数据、存储与配置规格](specs/data-and-storage.md)            |
@@ -32,6 +33,7 @@ docs/
   specs/
     invariants.md                  check:contracts 校验的全部 132 条核心不变量（INV-*）
     layout-readings.md             layout-readings.test.ts 对账的版面读数清单
+    global-shortcuts.md            全局快捷键注册表、分发语义与不变量（INV-SHORT-*）
     runtime-and-ui.md              conf/markflow.toml 配置、工作台间距、导出文件名、文件同步与草稿模式、HTML 边界与 E2E 判据
     native-executor-ports.md       三档线程模型、原生窗口同步、流式 ZIP、AVIF 编码、本机图形与系统字体端口契约
     data-and-storage.md            桌面两根 / Web 三槽存储拓扑、偏好/会话/原生工作区原子落盘与两层配置契约

@@ -74,3 +74,62 @@ it('打开就落在取消上，回车不会顺手删掉东西', () => {
   render();
   expect(document.activeElement).toBe(button(CONFIRM_TEXTS.cancel));
 });
+
+/**
+ * **回收站勾选** ✓：默认不勾 ✓ ⇒⇒ 勾上即收答案 ✓；
+ * **勾不了的灰掉并把原因说在旁边** ✓ ⇒⇒ UI 语义不缺失 ✓。
+ */
+const renderWithCheckbox = (checkbox: {
+  label: string;
+  disabledReason?: string;
+  onChange?: (checked: boolean) => void;
+}) => {
+  const onChange = vi.fn();
+  act(() => {
+    root.render(
+      createElement(ConfirmDialog, {
+        title: CONFIRM_TEXTS.delete.title,
+        description: CONFIRM_TEXTS.delete.description,
+        subject: '报告.md',
+        confirmLabel: CONFIRM_TEXTS.delete.confirm,
+        cancelLabel: CONFIRM_TEXTS.cancel,
+        checkbox: {
+          label: checkbox.label,
+          disabledReason: checkbox.disabledReason,
+          onChange: checkbox.onChange ?? onChange,
+        },
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+      }),
+    );
+  });
+  return {onChange};
+};
+
+it('勾选默认不勾，勾上即收答案', () => {
+  const {onChange} = renderWithCheckbox({label: CONFIRM_TEXTS.delete.trashLabel});
+  const box = document.querySelector('input[type=checkbox]') as HTMLInputElement;
+  expect(box).toBeTruthy();
+  expect(box.checked).toBe(false);
+  act(() => box.click());
+  expect(onChange).toHaveBeenCalledWith(true);
+  expect(box.checked).toBe(true);
+});
+
+it('勾不了的灰掉并把原因说在选项旁边', () => {
+  renderWithCheckbox({
+    label: CONFIRM_TEXTS.delete.trashLabel,
+    disabledReason: CONFIRM_TEXTS.delete.trashUnavailable,
+  });
+  const box = document.querySelector('input[type=checkbox]') as HTMLInputElement;
+  expect(box.disabled).toBe(true);
+  expect(document.body.textContent).toContain(CONFIRM_TEXTS.delete.trashUnavailable);
+  // 灰掉的输入不触发变更（HTML 语义）⇒⇒ 状态也不翻过去。
+  act(() => box.click());
+  expect(box.checked).toBe(false);
+});
+
+it('没有勾选这道题 ⇒⇒ 不渲染勾选', () => {
+  render();
+  expect(document.querySelector('input[type=checkbox]')).toBeNull();
+});

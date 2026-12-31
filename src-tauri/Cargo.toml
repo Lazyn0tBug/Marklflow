@@ -1,6 +1,6 @@
 [package]
 name = "markflow"
-version = "1.0.0"
+version = "1.0.1"
 description = "MarkFlow Markdown editing and HTML publishing workbench"
 authors = ["MarkFlow Team"]
 edition = "2021"
@@ -61,6 +61,9 @@ image = { version = "0.25", default-features = false, features = ["png", "avif"]
 # 资源读取的同遍事实产出（本地资源支持 §8.1 ✓）：base64 编码。
 # 版本与锁文件里已有的 0.22.1 对齐，不新增下载源。
 base64 = "0.22"
+# 删除文档时把关联的本地源文件移入系统回收站（macOS Trash / Windows 回收站 / freedesktop Trash）：
+# 纯 Rust 封装各平台原生 API ✓，不用手写 `rm`（那是永久删除，与"回收站"语义相悖）。
+trash = "5"
 
 # Clippy 的 lint 配置放在包里，而不是散在命令行参数里（Cargo 1.74 起支持 [lints] 表）。
 #
