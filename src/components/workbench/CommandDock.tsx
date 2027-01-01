@@ -55,10 +55,11 @@ const R = 58;
 const EDGE_INSET = 12;
 const STATUS_BAR = 32;
 const TOP_SAFE = 8;
-/** **环带几何** ✓：中线半径 37.25、宽 34.5 ⇒⇒ 内缘 20（**正好接住盘缘** ✓ 盘与带同色连续 ✓
- * 接缝不可见 ✓）外缘 54.5 ✓。 */
-const ORBIT = 37.25;
-const BAND_WIDTH = 34.5;
+/** **环带几何** ✓：中线半径 36.75、宽 35.5 ⇒⇒ 内缘 **19 = 缩进盘缘之下 1px** ✓
+ * （两条抗锯齿缝叠在同一半径 = 背景色透进混色 ✗ ⇒⇒ 带的内缝藏进不透明盘面底下 ✓）
+ * 外缘 54.5 ✓。 */
+const ORBIT = 36.75;
+const BAND_WIDTH = 35.5;
 const SEAT = 28;
 /** **悬停展开阈值** ✓：静息只露比例指示 ✓ 悬停满 1s 展开工具环 ✓（触屏长按同路 ✓）。 */
 const HOVER_REVEAL_MS = 1000;
@@ -406,8 +407,9 @@ export function CommandDock(props: CommandDockProps) {
       {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
           画在进度弧之前 ⇒⇒ 弧盖在盘缘上方 ✓。
           **无边框** ✓：1px 灰边框紧贴青弧 = 一条多余环线 ✗。
-          **投影分态** ✓：主题色光晕两档——静息 /30（孤悬的高度感 ✓）、展开 /20（**弱于进度弧** ✓
-          光晕把盘缘的抗锯齿过渡抹成渐变 ✓ 边界读不出线 ✓ 用户裁决 ✓）。
+          **投影分态** ✓：主题色光晕两档——静息 /30 + `shadow-lg`（孤悬的高度感 ✓）、
+          展开 /20 + `shadow-xl`（**更宽的渐变、弱于进度弧** ✓ 25px 模糊把盘缘抗锯齿抹进
+          更长的过渡 ✓ 用户裁决：再宽一点 ✓）。
           hover 底色只在静息 ✓（展开时盘面亮一档会让盘比带浅一圈 ⇒⇒ 边界感 ✗）。 */}
       <button
         type="button"
@@ -429,7 +431,7 @@ export function CommandDock(props: CommandDockProps) {
         }}
         className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink ${
           revealed
-            ? 'shadow-lg shadow-primary-ink/20'
+            ? 'shadow-xl shadow-primary-ink/20'
             : 'shadow-lg shadow-primary-ink/30 hover:bg-surface-hover'
         }`}
       >
