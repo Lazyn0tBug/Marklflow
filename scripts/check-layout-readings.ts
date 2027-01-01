@@ -138,6 +138,8 @@ export const appStateNames: readonly string[] = [
   // 导出对话框"开过即驻留"的锁存位（格式选择跟对话框走，关闭只管可见 ⇒⇒ 2026-12-23 e2e 复检）
   'exportModalLatched',
   'exportModalOpen',
+  // 全屏事实（会话级、不持久化）：由 App 声明，顶栏与坞消费同一份（command-dock 规格 §3 ✓）
+  'fullscreen',
   'importResultBatch',
   'messageGalleryOpen',
   'previewUnavailable',
