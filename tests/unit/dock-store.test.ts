@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {
   getDockPlacement,
   getDockRatio,
@@ -11,15 +11,11 @@ import {
 /**
  * **工具坞的事实源** ✓：比例值去重即节流 ✓（滚动事件按帧到达 ✓ 无需第二层节流 ✓）；
  * 停靠位置同址存放 ✓（组件与会话写入方共享一份 ✓）。
+ * 停靠位置是模块级单例且无"回到未记"的通道 ⇒⇒ 用例按文件隔离（vitest 每文件独立模块注册表 ✓），
+ * 不做用例间复位。
  */
 
 describe('dockStore', () => {
-  afterEach(() => {
-    // 停靠位置是模块级单例 ✓：每条用例自清，避免用例间串味 ✓。
-    const current = getDockPlacement();
-    if (current) setDockPlacement(current);
-  });
-
   it('写后读一致；同值不通知；钳制在 0..1（毛边与 NaN 都进不来）', () => {
     const seen: number[] = [];
     const unsubscribe = subscribeDockRatio(() => seen.push(getDockRatio().ratio));

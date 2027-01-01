@@ -90,11 +90,13 @@ export function CommandDock(props: CommandDockProps) {
   }, []);
 
   // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：缘上的偏移量钳回新的视口边界 ✓ 记过就写回 store ✓。
+  // 监听只挂一次 ✓：位置在事件时刻读（`getDockPlacement` ✓ 快捷键派发器同款惯例 ✓）⇒⇒
+  // 不随渲染重挂（滚动时比例更新会让坞重渲染 ✓ 监听抖动零 ✓）。
   useEffect(() => {
     const reclamp = () => {
       const vh = window.innerHeight;
       const vw = window.innerWidth;
-      const current = stored ?? defaultPlacement;
+      const current = getDockPlacement() ?? {edge: 'right' as const, offset: vh * 0.35};
       setDockPlacement(
         current.edge === 'right'
           ? {edge: 'right', offset: clamp(current.offset, TOP_SAFE + R, vh - STATUS_BAR - R)}
@@ -103,7 +105,7 @@ export function CommandDock(props: CommandDockProps) {
     };
     window.addEventListener('resize', reclamp);
     return () => window.removeEventListener('resize', reclamp);
-  }, [stored, defaultPlacement]);
+  }, []);
 
   // **渲染坐标** ✓：停靠态按缘换算 ✓ 拖动态用自由坐标 ✓。
   const vw = window.innerWidth;
