@@ -408,9 +408,11 @@ export function CommandDock(props: CommandDockProps) {
       {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
           画在进度弧之前 ⇒⇒ 弧盖在盘缘上方 ✓。
           **无边框** ✓：1px 灰边框紧贴青弧 = 一条多余环线 ✗。
-          **投影分态** ✓：主题色光晕两档（命名令牌 ✓）——静息 `shadow-glow-rest`（孤悬的高度感 ✓）、
-          展开 `shadow-glow-revealed`（**更宽的渐变、弱于进度弧** ✓ 25px 模糊把盘缘抗锯齿抹进
-          更长的过渡 ✓）。
+          **投影分态** ✓：**只有静息有光晕**（`shadow-glow-rest` ✓ 孤悬的高度感 ✓）；
+          展开态无盘影（盒影从盘缘起笔就是全透明度 ⇒⇒ 垫圈上读作一圈完整青环、内径恰在
+          弧外 1px ✗ 用户裁决 ✗）⇒⇒ 深度唯一出处 = 垫圈外缘 `drop-shadow-band` ✓。
+          `transition-[box-shadow]` ✓：光晕与垫圈的淡入淡出**同段进行** ✓
+          （无过渡则状态翻转瞬间影先跳出来、收起时青环残留 ✗ 四条症状同源 ✓）。
           hover 底色只在静息 ✓（展开时盘面亮一档会让盘比带浅一圈 ⇒⇒ 边界感 ✗）。 */}
       <button
         type="button"
@@ -430,8 +432,8 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink ${
-          revealed ? 'shadow-glow-revealed' : 'shadow-glow-rest hover:bg-surface-hover'
+        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink transition-[box-shadow] ${
+          revealed ? '' : 'shadow-glow-rest hover:bg-surface-hover'
         }`}
       >
         {Math.round(ratio * 100)}%

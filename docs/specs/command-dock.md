@@ -1,6 +1,6 @@
 # 常驻工具坞规格（Command Dock）
 
-常驻工具盘（比例指示 + 工具环，两层显隐）由 `src/components/workbench/CommandDock.tsx` 承载，滚动比与停靠位置的事实源在 `src/application/workspace/dockStore.ts`，全屏原语在 `src/platform/web/fullscreen.ts`（Web）与 Tauri 窗口 SDK 的 `setFullscreen`（桌面），快捷键经 `docs/specs/global-shortcuts.md` 的注册表（F11 一行）。**投影语言走命名令牌**（`shadow-glow-rest`/`shadow-glow-revealed`/`drop-shadow-band`/`drop-shadow-icon`，定义于 `src/styles/tokens.css`，颜色唯一出处 `--color-primary-ink` ✓ 层级与规范见 AGENTS.md「界面投影」✓）。本文件是现行实现所遵循的约束；实施步骤见文末。
+常驻工具盘（比例指示 + 工具环，两层显隐）由 `src/components/workbench/CommandDock.tsx` 承载，滚动比与停靠位置的事实源在 `src/application/workspace/dockStore.ts`，全屏原语在 `src/platform/web/fullscreen.ts`（Web）与 Tauri 窗口 SDK 的 `setFullscreen`（桌面），快捷键经 `docs/specs/global-shortcuts.md` 的注册表（F11 一行）。**投影语言走命名令牌**（`shadow-glow-rest`/`drop-shadow-band`/`drop-shadow-icon`，定义于 `src/styles/tokens.css`，颜色唯一出处 `--color-primary-ink` ✓ 层级与规范见 AGENTS.md「界面投影」✓）。本文件是现行实现所遵循的约束；实施步骤见文末。
 
 ## 核心原则
 
@@ -12,7 +12,7 @@
 
 ## 组件形状
 
-- **静息层（比例指示）**：SVG 进度弧（`stroke-dasharray` 表现滚动比；**只有一条青弧、无轨道环线** ✓ 3px、中线压在盘缘接缝上 18.5–21.5 ✓）+ 中心盘（40px，可点 = 回到顶部；**无边框**——1px 灰边框紧贴青弧是一条多余环线 ✗）+ 一圈透明命中圆（56px，罩住可见指示）；无文档时不渲染盘。**中心盘光晕分态**：静息 = `primary-ink/30` + `shadow-lg` + hover 底色反馈（`surface-hover`）；展开 = `primary-ink/20` + **`shadow-xl`**（更宽的 25px 渐变、**弱于进度弧** ✓ 把盘缘的抗锯齿抹进更长的过渡，边界读不出线 ✓）且无 hover 底色（展开时盘面亮一档 ⇒⇒ 盘比带浅一圈、边界感 ✗）。
+- **静息层（比例指示）**：SVG 进度弧（`stroke-dasharray` 表现滚动比；**只有一条青弧、无轨道环线** ✓ 3px、中线压在盘缘接缝上 18.5–21.5 ✓）+ 中心盘（40px，可点 = 回到顶部；**无边框**——1px 灰边框紧贴青弧是一条多余环线 ✗）+ 一圈透明命中圆（56px，罩住可见指示）；无文档时不渲染盘。**中心盘光晕只在静息**（`shadow-glow-rest` + hover 底色反馈 `surface-hover` ✓ 孤悬的高度感）；**展开态无盘影**（盒影从盘缘起笔全透明度 ⇒⇒ 垫圈上读作完整青环、内径恰在弧外 1px ✗）⇒⇒ 深度唯一出处 = 垫圈外缘 `drop-shadow-band`；`transition-[box-shadow]` ⇒⇒ 光晕与垫圈淡入淡出**同段进行**（无过渡则状态翻转瞬间影先跳出、收起时青环残留 ✗）。
 - **工具环（展开层）**：**一块连续表面**，不是多层描边——垫圈环带（中线 36.75、宽 35.5 ⇒⇒ **内缘 19 缩进盘缘之下 1px** ✓ 两条抗锯齿缝叠在同一半径会让背景色透进混色 ✗ ⇒⇒ 带的内缝藏进不透明盘面底下 ✓ 外缘 54.5 ✓）+ `drop-shadow` 着 `primary-ink/40`（贴外缘 ✓ 深度唯一出处 ✓）+ 配置表驱动的座位坐在带上（座位**无边框无盒影**——1px 灰边框是连续表面上的环线 ✗、盒影 = 每颗按钮外圈一圈晕 ✗；深度给**图标**：`drop-shadow primary-ink/20`，比垫圈外缘的 /40 弱一档 ✓）+ 座位是纯按钮（`aria-label` + tooltip），与 TopBar 的三开关接收**同源回调**（盘只做"另一个够得着的表面"，不复制开关逻辑）。
 - **比例的送达**：滚动事件本就按帧到达 ⇒⇒ `dockStore` 只做**值去重与通知** ✓（同一比例不重播 ✓，`findQueryStore` 同款外部 store ✓）——不加第二层节流 ✓。比例 = 当前阅读面的事实：双栏与仅预览时取预览滚动比，仅编辑时取行比（`viewSync` 事实 ÷ 总行数）。
 - **位置不持久化**（用户裁决 ✓）：停靠位置（缘 + 缘上偏移）住在 `dockStore`，是**会话级**事实——跨组件树共享（坞重挂载不丢 ✓），但不进会话快照 ⇒⇒ 刷新/重启回到默认右下。旧构建写入的 `dock` 键被宽容解析丢弃，不拖累其余现场。

@@ -161,14 +161,11 @@
   /*
    * **浮层投影语言** ✓（命名令牌 ⇒⇒ 组件禁手拼 `shadow-<色>/透明度` 组合 ✓）：
    * 颜色唯一出处 = `--color-primary-ink` ✓（color-mix 调透明度 ✓）；
-   * 层级：垫圈外缘 /40 > 图标 /20 ≈ 中心盘展开 /20 ≥ 中心盘静息 /30（仅孤悬时用）✓。
+   * 层级：垫圈外缘 /40 > 图标 /20 > 中心盘静息 /30（仅孤悬时用，展开态无盘影 ✓）。
    */
   --shadow-glow-rest:
     0 10px 15px -3px color-mix(in oklab, var(--color-primary-ink) 30%, transparent),
     0 4px 6px -4px color-mix(in oklab, var(--color-primary-ink) 30%, transparent);
-  --shadow-glow-revealed:
-    0 20px 25px -5px color-mix(in oklab, var(--color-primary-ink) 20%, transparent),
-    0 8px 10px -6px color-mix(in oklab, var(--color-primary-ink) 20%, transparent);
   --drop-shadow-band: 0 4px 4px color-mix(in oklab, var(--color-primary-ink) 40%, transparent);
   --drop-shadow-icon: 0 1px 1px color-mix(in oklab, var(--color-primary-ink) 20%, transparent);
   --color-primary-bright: oklch(0.704 0.14 182.503);
