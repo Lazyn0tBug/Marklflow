@@ -376,13 +376,15 @@ export function CommandDock(props: CommandDockProps) {
             className="stroke-surface"
           />
         </svg>
-        {/* **座位** ✓：配置表驱动 ✓ 角度等分 ✓ 指针按下不外泄 ⇒⇒ 拖动与点击不冲突 ✓。 */}
+        {/* **座位** ✓：配置表驱动 ✓ 角度等分 ✓ 指针按下不外泄 ⇒⇒ 拖动与点击不冲突 ✓；
+            tabIndex 随显隐 ✓（隐藏时不可聚焦，INV-DOCK-7 ✓ aria-hidden 不影响 Tab 序 ✓）。 */}
         {seats.map((tool, index) => (
           <button
             key={tool.key}
             type="button"
             aria-label={tool.label}
             title={tool.title}
+            tabIndex={revealed ? 0 : -1}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={tool.onActivate}
             style={seatAt(seatAngle(index))}
