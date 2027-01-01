@@ -103,18 +103,24 @@ test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
   const dock = page.getByRole('toolbar', {name: '工具坞'});
   await revealTools(page);
   const seat = dock.getByRole('button', {name: '进入全屏'});
-  // **先等落盘** ✓：状态栏那一行作为"保留"的观察点 ✓。
+  // **先等落盘** ✓：状态栏那一行作为"隐藏/恢复"的观察点 ✓。
   await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
   await seat.click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-  // **字义互换** ✓（INV-DOCK-4 ✓）：同一个座位换成"退出全屏" ✓ 坞仍在 ✓ 状态栏保留 ✓。
+  // **字义互换** ✓（INV-DOCK-4 ✓）：同一个座位换成"退出全屏" ✓；
+  // **全屏只留盘** ✓（2027-01-01 定案 ✓）：顶栏与状态栏隐藏 ✓ 唯一保留的工具栏是坞 ✓。
   const exitSeat = dock.getByRole('button', {name: '退出全屏'});
   await expect(exitSeat).toBeVisible();
   await expect(dock).toBeVisible();
-  await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
+  await expect(page.getByText('草稿已保存', {exact: true})).toBeHidden();
+  // **exact** ✓：顶栏那颗"设置"与预览工具栏的"文档呈现样式设置"（样式 ✓ 仍在 ✓）靠它分开 ✓。
+  await expect(page.getByRole('button', {name: '设置', exact: true})).toBeHidden();
   await exitSeat.click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
   await expect(dock.getByRole('button', {name: '进入全屏'})).toBeVisible();
+  // **退出即恢复** ✓：顶栏与状态栏回来 ✓。
+  await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: '设置', exact: true})).toBeVisible();
 });
 
 test('坞：静息按住指示盘即拖，近下缘松手吸附下缘', async ({page}) => {

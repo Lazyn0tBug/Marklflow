@@ -9,8 +9,7 @@ import {
   subscribeDockRatio,
   type DockPlacement,
 } from '../../application/workspace/dockStore';
-import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen';
-import {reportCapture, rejectionSource} from '../../platform/capture';
+import {toggleFullscreen} from '../../platform/fullscreen';
 import {
   ARC_BOX_PADDING,
   ARC_RADIUS,
@@ -69,6 +68,11 @@ export interface CommandDockProps {
   readonly onToggleOutline: () => void;
   readonly onToggleEditor: () => void;
   readonly onTogglePreview: () => void;
+  /**
+   * **全屏事实** ✓：App 声明并下发的那一份 ✓（规格"由 App 声明 ✓" ✓）⇒⇒
+   * 本组件不持账 ✓——一份事实一个持有者 ✓（2027-01-01 收拢 ✓）。
+   */
+  readonly fullscreen: boolean;
 }
 
 /** **几何与落位契约** ✓：全部数值与纯函数在 `./dockGeometry.ts`（规格 §1/§2 唯一出处 ✓
@@ -92,38 +96,11 @@ export function CommandDock(props: CommandDockProps) {
   const {ratio} = useSyncExternalStore(subscribeDockRatio, getDockRatio);
   // **位置归 store** ✓：会话级（不持久化 ✓）跨挂载共享 ✓（没记过按默认右下 ✓）。
   const stored = useSyncExternalStore(subscribeDockPlacement, getDockPlacement);
-  const [fullscreen, setFullscreen] = useState(false);
   const [drag, setDrag] = useState<{x: number; y: number} | null>(null);
   // **两层显隐** ✓：静息只露比例指示 ✓ 悬停满 1s 展开工具环 ✓。
   const [revealed, setRevealed] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const revealTimer = useRef<number | null>(null);
-
-  // **全屏事实** ✓：订阅端口 ✓（Web 端浏览器原生退出也跟得上 ✓ INV-DOCK-4 ✓）。
-  // **SDK 拒绝不逃** ✓（Windows 能力缺失现场 ✓）：走失败出口上报（去重/限流 ✓）
-  // 降级为"未全屏" ✓；拒绝文本经 `rejectionSource` 带进落盘日志 ✓。
-  useEffect(() => {
-    let alive = true;
-    void defaultFullscreenPort
-      .isFullscreen()
-      .then((value) => {
-        if (alive) setFullscreen(value);
-      })
-      .catch((error) => {
-        if (alive) void reportCapture('rejection', error, rejectionSource(error));
-      });
-    const unsubscribe = defaultFullscreenPort.subscribe((value) => {
-      if (alive) setFullscreen(value);
-    });
-    return () => {
-      alive = false;
-      void unsubscribe
-        .then((off) => off())
-        .catch((error) => {
-          if (alive) void reportCapture('rejection', error, rejectionSource(error));
-        });
-    };
-  }, []);
 
   // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：只钳**记过的位置** ✓（`clampToViewport` 纯函数 ✓）。
   // 没记过就不写（修复：曾把钳制后的默认值写进 store ⇒⇒ 缩放一次窗口就把旧默认钉进会话 ✓）；
@@ -282,10 +259,10 @@ export function CommandDock(props: CommandDockProps) {
     },
     {
       key: 'fullscreen',
-      label: fullscreen ? '退出全屏' : '进入全屏',
-      title: fullscreen ? '退出全屏' : '全屏',
+      label: props.fullscreen ? '退出全屏' : '进入全屏',
+      title: props.fullscreen ? '退出全屏' : '全屏',
       // **四箭头款** ✓（用户选定 ✓ 2027-01-01 ✓）：外扩 = 进入 ✓ 内收 = 退出 ✓ 顶栏同款 ✓。
-      icon: fullscreen ? <Shrink className={iconClass} /> : <Expand className={iconClass} />,
+      icon: props.fullscreen ? <Shrink className={iconClass} /> : <Expand className={iconClass} />,
       onActivate: () => void toggleFullscreen(),
     },
   ];

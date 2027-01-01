@@ -1863,6 +1863,7 @@ export default function App() {
           开关回调与 TopBar 同源 ✓ 回顶走唯一落位入口 ✓（App 零定位 CSS ✓）。 */}
       {currentDoc ? (
         <CommandDock
+          fullscreen={fullscreen}
           onBackToTop={() => placeEditor(1)}
           onToggleOutline={handleToggleSidebar}
           onToggleEditor={handleToggleEditor}
@@ -1964,7 +1965,9 @@ export default function App() {
         inert={exportModalOpen}
         frame={windowChrome.border}
         notices={notices}
-        top={topBar}
+        // **全屏只留盘** ✓（2027-01-01 定案 ✓）：全屏时顶栏与状态栏都不给壳 ✓
+        // 唯一保留的工具栏是坞 ✓（它是退出门 ✓）。
+        top={fullscreen ? undefined : topBar}
         workbenchRef={attachWorkbench}
         sidebar={sidebar}
         sidebarColumn={{
@@ -1974,7 +1977,7 @@ export default function App() {
           onExpand: handleToggleSidebar,
         }}
         main={panes}
-        status={statusBar}
+        status={fullscreen ? undefined : statusBar}
         overlays={overlays}
       />
     </StatusBoardProvider>
