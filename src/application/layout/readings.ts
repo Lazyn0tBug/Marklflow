@@ -206,6 +206,14 @@ const LAYOUT_READINGS_CONTRACT = [
     standard: null,
     implementation: ['engine/src/export/imageCapture.ts'],
   },
+  {
+    id: 'preview-scroll-ratio',
+    item: '7',
+    reading: '预览的滚动比（工具坞的阅读进度）',
+    source: 'browser-box',
+    standard: 'CSSOM View',
+    implementation: ['src/platform/web/layout/previewScroll.ts'],
+  },
 ] as const satisfies readonly ReadingEntry[];
 
 function entriesOf(entries: typeof LAYOUT_READINGS_CONTRACT): readonly ReadingEntry[] {

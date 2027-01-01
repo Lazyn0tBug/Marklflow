@@ -95,7 +95,7 @@ import {startupClock} from '@/src/platform/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 
-import {observePaneLayout} from '@/src/platform/layout';
+import {observePaneLayout, previewScrollRatio} from '@/src/platform/layout';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {WorkbenchNotices} from './components/notice/WorkbenchNotices';
 import {TabStripDock} from './components/workspace/TabStripDock';
@@ -134,7 +134,9 @@ import {
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
 import {useGlobalShortcuts} from './presentation/workbench/useGlobalShortcuts';
-import {defaultFullscreenPort} from '@/src/platform/fullscreen';
+import {toggleFullscreen} from '@/src/platform/fullscreen';
+import {setDockRatio} from './application/workspace/dockStore';
+import {CommandDock} from './components/workbench/CommandDock';
 import {getFindQuery, setFindQuery} from './application/find/findQueryStore';
 import {windowChromeActions} from '@/src/platform/windowChrome';
 import {
@@ -1228,11 +1230,7 @@ export default function App() {
       },
       fullscreen: () => {
         // **按当下事实翻** ✓：读事实而非本地期望 ✓（Web 端浏览器可原生退出 ✓）。
-        void defaultFullscreenPort
-          .isFullscreen()
-          .then((fullscreen) =>
-            fullscreen ? defaultFullscreenPort.exit() : defaultFullscreenPort.enter(),
-          );
+        void toggleFullscreen();
       },
     },
     {desktop: startup.desktop, exportModalOpen, hasDocument: currentDoc !== undefined},
@@ -1419,11 +1417,27 @@ export default function App() {
     positionEvents.navigated(target);
   };
   const handleEditorGeometryChange = positionEvents.onEditorGeometryChange;
-  const handleEditorScroll = positionEvents.onEditorScroll;
+  const handleEditorScroll = () => {
+    positionEvents.onEditorScroll();
+    // **仅编辑时的坞比例** ✓（INV-DOCK-2 ✓）：预览隐藏 ⇒⇒ 行比 = 事实行 ÷ 总行数 ✓
+    // 双栏时不写 ✓——编辑滚动是同步的回声 ✓ 比例归预览面管 ✓ 两面互不覆盖 ✓。
+    if (currentDoc && !layout.previewShown) {
+      const {line} = viewSync.truth(currentDoc.id);
+      setDockRatio(totalLines > 0 ? line / totalLines : 0);
+    }
+  };
+  // **换文档比例归零** ✓（INV-DOCK-2 ✓）：新文档从顶部开始 ✓ 不带着上一份的百分比 ✓。
+  useEffect(() => {
+    setDockRatio(0);
+  }, [currentDocId]);
+
   /** 预览滚了：先记下自己的位置，再交给位置同步。 为什么是这个顺序：位置变化的时刻就是滚动，准入与否都算数，与原来一致。 */
   const handlePreviewScroll = () => {
     rememberPreviewScroll();
     positionEvents.onPreviewScroll();
+    // **工具坞的比例** ✓（INV-DOCK-2 ✓、INV-WB-10 ✓）：量法在测量层 ✓ 上层只拿比值 ✓。
+    const preview = previewContainerRef.current;
+    if (preview) setDockRatio(previewScrollRatio(preview));
   };
   /**
    * 事实给预览的那一行：排版变了预览自己按它放回。
@@ -1497,6 +1511,12 @@ export default function App() {
   const handleToggle = (pane: 'sidebar' | 'editor' | 'preview') => {
     capturePosition();
     workbench.dispatch({type: 'layout.toggled', pane, narrow: paneReading.narrow});
+    // **切到仅编辑时比例立即跟上** ✓（INV-DOCK-2 ✓）：读派发后的同步事实 ✓ 不等第一次滚动 ✓。
+    const after = layoutView(workbench.getState().layout, paneReading.narrow);
+    if (currentDoc && !after.previewShown) {
+      const {line} = viewSync.truth(currentDoc.id);
+      setDockRatio(totalLines > 0 ? line / totalLines : 0);
+    }
   };
   const handleToggleSidebar = () => handleToggle('sidebar');
   const handleToggleEditor = () => handleToggle('editor');
@@ -1786,6 +1806,16 @@ export default function App() {
   /** 浮层：对话框、弹窗、消息区，按原来的先后；开关与请求是 App 的界面局部状态。 */
   const overlays = (
     <>
+      {/* **常驻工具坞** ✓（INV-DOCK-1 ✓）：视口级覆盖层 ✓ 与对话框同层 ✓
+          开关回调与 TopBar 同源 ✓ 回顶走唯一落位入口 ✓（App 零定位 CSS ✓）。 */}
+      {currentDoc ? (
+        <CommandDock
+          onBackToTop={() => placeEditor(1)}
+          onToggleOutline={handleToggleSidebar}
+          onToggleEditor={handleToggleEditor}
+          onTogglePreview={handleTogglePreview}
+        />
+      ) : null}
       {/* 冲突那一次提问：走对话框不走通知，决定留在原地（§8.6）。 */}
       {conflict.request ? (
         <ConflictDialog

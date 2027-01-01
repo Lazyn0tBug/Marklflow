@@ -1,0 +1,121 @@
+import {test, expect, type Page} from './fixtures';
+import {sourceEditor} from './editor';
+
+/**
+ * **常驻工具坞** ✓（规格：`docs/specs/command-dock.md` ✓）：
+ * 常驻可见 ✓ 比例随滚动 ✓ 回顶两侧同动 ✓ 座位开关有效 ✓ 全屏字义互换 ✓ 拖动吸附 ✓。
+ */
+
+async function ready(page: Page): Promise<void> {
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready', {
+    timeout: 30000,
+  });
+}
+
+test('坞：比例随滚动，点击中心盘两侧回顶', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill(
+    '# 长文\n\n' +
+      Array.from({length: 120}, (_, i) => `第 ${i} 段。这一段有一些内容。`).join('\n\n'),
+  );
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  const dial = dock.getByRole('button', {name: '回到顶部'});
+  await expect(dock).toBeVisible();
+  await expect(dial).toHaveText('0%');
+
+  // **滚到半途** ✓：比例随之变化 ✓（预览滚动面的事实 ✓）。
+  const preview = page.locator('[data-view=html] > .mf-view');
+  await preview.evaluate((element) => {
+    element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
+  });
+  await expect
+    .poll(async () => {
+      const text = await dial.textContent();
+      return Number.parseInt(text ?? '0', 10);
+    })
+    .toBeGreaterThan(30);
+
+  // **点击中心盘** ✓：编辑器回到顶部 ✓ 经同步链预览跟着到顶 ✓（INV-DOCK-3 ✓）。
+  await dial.click();
+  await expect(preview).toHaveJSProperty('scrollTop', 0);
+  await expect(dial).toHaveText('0%');
+});
+
+test('坞：座位开关各有效，可及名与顶栏错开', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 坐位\n\n正文。');
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  // **切换预览区** ✓：预览列消失 ✓ 再点回来 ✓（TopBar 的按下态同步翻转 ✓）。
+  await dock.getByRole('button', {name: '切换预览区'}).click();
+  await expect(page.locator('[data-view=html]')).toHaveCount(0);
+  await expect(page.getByRole('button', {name: '预览', exact: true})).not.toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await dock.getByRole('button', {name: '切换预览区'}).click();
+  await expect(page.locator('[data-view=html] > .mf-view')).toBeVisible();
+
+  // **切换大纲栏** ✓：侧栏开 ⇄ 收 ✓。信号用两处可靠事实：
+  // 展开轨（WorkbenchLayout 层 ✓）与顶栏"大纲"的按下态 ✓
+  //（侧栏自己的收起把手钉在零宽列边上 ⇒⇒ 收起后仍在 DOM 且探出一截 ✓ 不作信号 ✓）。
+  const outlineTopBar = page.getByRole('banner').getByRole('button', {name: '大纲', exact: true});
+  const expandRail = page.getByRole('button', {name: '大纲与文档'});
+  await dock.getByRole('button', {name: '切换大纲栏'}).click();
+  await expect(expandRail).toBeVisible();
+  await expect(outlineTopBar).not.toHaveAttribute('aria-pressed', 'true');
+  await dock.getByRole('button', {name: '切换大纲栏'}).click();
+  await expect(expandRail).toHaveCount(0);
+  await expect(outlineTopBar).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 全屏\n\n正文。');
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  const seat = dock.getByRole('button', {name: '进入全屏'});
+  await seat.click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  // **字义互换** ✓（INV-DOCK-4 ✓）：同一个座位换成"退出全屏" ✓ 坞仍在 ✓。
+  const exitSeat = dock.getByRole('button', {name: '退出全屏'});
+  await expect(exitSeat).toBeVisible();
+  await exitSeat.click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+  await expect(dock.getByRole('button', {name: '进入全屏'})).toBeVisible();
+});
+
+test('坞：拖动把手，松手吸附下缘并钳制视口', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 拖动\n\n正文。');
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  const grip = page.locator('[title="拖动工具坞"]');
+  const gripBox = (await grip.boundingBox())!;
+  const viewport = page.viewportSize()!;
+
+  // **拖到左半边松手** ✓：吸附**下缘** ✓（到下缘更近 ✓）x 落在左半 ✓。
+  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});
+  await page.mouse.up();
+
+  const box = (await dock.boundingBox())!;
+  expect(box.x + box.width / 2).toBeLessThan(viewport.width / 2);
+  // 坞的底缘贴着"状态栏让位线"附近 ✓（钳制 ✓ 不出界 ✓）。
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 24);
+  expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 60);
+});
