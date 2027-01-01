@@ -403,7 +403,9 @@ export function CommandDock(props: CommandDockProps) {
         }`}
       />
       {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
-          画在进度环之前 ⇒⇒ 环盖在盘缘上方（贴合一体 ✓）。 */}
+          画在进度环之前 ⇒⇒ 环盖在盘缘上方（贴合一体 ✓）。
+          **投影分态** ✓：静息 = 主题色微光（孤悬时的高度感 ✓）；展开 = 中性暗影落在环带上
+          （青色盒影会晕在垫圈上 ⇒⇒ 进度环外缘一条青环、读作残缺 ✗ 用户裁决：那该是 shadow ✓）。 */}
       <button
         type="button"
         aria-label="回到顶部"
@@ -422,7 +424,9 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-lg shadow-primary-ink/30 hover:border-primary-surface-edge"
+        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink hover:border-primary-surface-edge ${
+          revealed ? 'shadow-md shadow-black/40' : 'shadow-lg shadow-primary-ink/30'
+        }`}
       >
         {Math.round(ratio * 100)}%
       </button>
