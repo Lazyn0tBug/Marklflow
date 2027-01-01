@@ -94,4 +94,18 @@ describe('createTauriFullscreenPort', () => {
     await port.enter();
     expect(seen).toEqual([true]);
   });
+
+  it('对账被拒也不逃成未处理 rejection：事实读不到就落不到账', async () => {
+    // **e-1 同族** ✓：SDK 拒绝必须在调用点接住 ✓（每次 resize 都走对账 ✓ 不接住就刷屏 ✗）。
+    const window = stubWindow();
+    window.isFullscreen.mockRejectedValue(new Error('window.is_fullscreen not allowed'));
+    const port = createTauriFullscreenPort(window);
+    const seen: boolean[] = [];
+    await port.subscribe((value) => seen.push(value));
+    window.exitNatively(); // 发 resize ⇒⇒ 对账读事实 ⇒⇒ 被拒 ⇒⇒ 接住 ✓
+    // 对账确实跑过（读了一次 SDK ✓）且被拒后落不到账 ✓ 订阅者不受惊 ✓
+    // （未接住的拒绝会让 vitest 判本用例失败 ✓）。
+    await vi.waitFor(() => expect(window.isFullscreen).toHaveBeenCalledTimes(1));
+    expect(seen).toEqual([]);
+  });
 });

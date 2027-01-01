@@ -1,4 +1,5 @@
 import type {FullscreenPort} from '../../application/workbench/fullscreen';
+import {reportCapture, rejectionSource} from '../capture';
 
 /**
  * **桌面端全屏适配** ✓（Tauri 窗口 SDK ✓；规格：`docs/specs/command-dock.md` ✓）。
@@ -39,15 +40,20 @@ export function createTauriFullscreenPort(window: TauriWindowFullscreen): Fullsc
   // ⇒⇒ 这一份是旧事实 ✗ 不落账 ✓（翻转本身的那串 resize 会带着新纪元再来 ✓）。
   // **首账静默** ✓：账本还没记过时把事实悄悄落账 ✓——订阅者只在"翻转"时收到通知 ✓
   // （与 Web 端同语义 ✓ 首账不是翻转 ✓）。
+  const report = (error: unknown) => {
+    // **SDK 拒绝在调用点接住** ✓（e-1 同族 ✗）：对账随每次 resize 走 ✓
+    // ⇒⇒ 走捕获出口（同一来源由去重窗口限流 ✓）⇒⇒ 不逃成未处理 rejection ✓。
+    void reportCapture('rejection', error, rejectionSource(error));
+  };
   const reconcile = () => {
     const seenWrites = writes;
-    void window.isFullscreen().then((fact) => {
+    return window.isFullscreen().then((fact) => {
       if (writes !== seenWrites) return;
       if (accounted === undefined) accounted = fact;
       else notify(fact);
     });
   };
-  void window.onResized(() => reconcile());
+  void window.onResized(() => reconcile().catch(report)).catch(report);
   return {
     enter: async () => {
       await window.setFullscreen(true);
