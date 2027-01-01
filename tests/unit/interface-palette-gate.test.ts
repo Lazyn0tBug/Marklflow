@@ -71,14 +71,17 @@ describe('默认深色独立色系表与 src/styles/tokens.css 首帧兜底对�
   });
 
   it('篡改首帧兜底颜色值时门禁变红并指明变量名', () => {
-    const drifted = TOKENS_CSS.replace('--mf-editor-bg: #0a0a0a;', '--mf-editor-bg: #123456;');
+    const drifted = TOKENS_CSS.replace(
+      '--mf-editor-bg: oklch(0.145 0 0);',
+      '--mf-editor-bg: #123456;',
+    );
     const failures = checkDefaultDarkPaletteSync(drifted);
     expect(failures.length).toBeGreaterThan(0);
     expect(failures.join('\n')).toContain('--mf-editor-bg');
   });
 
   it('遗漏某个首帧兜底声明时门禁变红', () => {
-    const missing = TOKENS_CSS.replace('    --mf-preview-backdrop: #171717;\n', '');
+    const missing = TOKENS_CSS.replace('    --mf-preview-backdrop: oklch(0.205 0 0);\n', '');
     const failures = checkDefaultDarkPaletteSync(missing);
     expect(failures.length).toBeGreaterThan(0);
     expect(failures.join('\n')).toContain('--mf-preview-backdrop');

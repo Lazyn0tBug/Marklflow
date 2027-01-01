@@ -3,34 +3,39 @@ import {DEFAULT_THEME_ID, type UiThemeDefinition, type UiThemeTokens} from '../t
 /**
  * 默认工作界面独立色系表（深/浅双态）。
  *
- * - 深色表保持当前工作台既有视觉基线：`appBg` 钉住 `#0a0a0a`（与首帧/桌面窗底色一致），
- *   主色族 `primary*` 逐值对齐 Tailwind v4 `teal-*` oklch 色值。
+ * - **灰阶全部 oklch** ✓（逐值经 hex↔OKLab 回转验证，8bit 逐位相等 ✓）；
+ *   其中 11 个值与 Tailwind v4 `neutral-*` 阶原文重合 ✓（`#a3a3a3` 例外：v4 阶 0.708
+ *   回转是 `#a1a1a1` ✗ ⇒⇒ 用算得的 `oklch(0.715 0 0)` ✓）。
+ * - **`appBg` 保持 hex** ✓：它要喂**原生窗口** `backgroundColor` 与 `<meta theme-color>`
+ *   （hex 契约 ✓），且深色值与 `index.html` 首帧、`tauri.conf.json` 三处被
+ *   `startup-background` 钉住相等 ✓。
+ * - 主色族 `primary*` 逐值对齐 Tailwind v4 `teal-*` oklch 色值 ✓。
  * - 浅色表提供清晰高对比度工作台界面，预览衬底采用柔和浅灰以衬托独立浅色文档纸面。
  */
 
 export const DEFAULT_DARK_TOKENS: UiThemeTokens = {
   appBg: '#0a0a0a',
-  canvas: '#0a0a0a',
-  surface: '#171717',
-  surfaceSubtle: '#121212',
-  surfaceElevated: '#262626',
-  surfaceHover: '#262626',
-  surfaceActive: '#404040',
-  previewBackdrop: '#171717',
-  editorBg: '#0a0a0a',
-  editorGutter: '#171717',
-  editorInk: '#f5f5f5',
-  editorMuted: '#737373',
+  canvas: 'oklch(0.145 0 0)',
+  surface: 'oklch(0.205 0 0)',
+  surfaceSubtle: 'oklch(0.182 0 0)',
+  surfaceElevated: 'oklch(0.268 0 0)',
+  surfaceHover: 'oklch(0.268 0 0)',
+  surfaceActive: 'oklch(0.371 0 0)',
+  previewBackdrop: 'oklch(0.205 0 0)',
+  editorBg: 'oklch(0.145 0 0)',
+  editorGutter: 'oklch(0.205 0 0)',
+  editorInk: 'oklch(0.97 0 0)',
+  editorMuted: 'oklch(0.556 0 0)',
   editorSelection: 'oklch(0.386 0.063 188.416 / 0.6)',
-  ink: '#f5f5f5',
-  inkSecondary: '#d4d4d4',
-  inkMuted: '#a3a3a3',
-  inkSubtle: '#737373',
-  edge: '#262626',
-  edgeStrong: '#404040',
+  ink: 'oklch(0.97 0 0)',
+  inkSecondary: 'oklch(0.87 0 0)',
+  inkMuted: 'oklch(0.715 0 0)',
+  inkSubtle: 'oklch(0.556 0 0)',
+  edge: 'oklch(0.268 0 0)',
+  edgeStrong: 'oklch(0.371 0 0)',
   // **窗体外框那一圈** ✓：旧视觉的实测混合值 ✓（neutral-300 @50% 叠在 #0a0a0a 上 ≈ #6e6e6e ✓）
-  // ⇒⇒ 压在 canvas 与顶栏两种底色上都读得出 ✓ ⇒⇒④。
-  frameEdge: '#6e6e6e',
+  // ⇒⇒ 压在 canvas 与顶栏两种底色上都读得出 ✓ ⇒⇒④（hex→oklch：`oklch(0.538 0 0)` 回转相等 ✓）。
+  frameEdge: 'oklch(0.538 0 0)',
   primary: 'oklch(0.6 0.118 184.704)',
   primaryBright: 'oklch(0.704 0.14 182.503)',
   primaryDeep: 'oklch(0.511 0.096 186.391)',
@@ -54,26 +59,27 @@ export const DEFAULT_DARK_TOKENS: UiThemeTokens = {
 
 export const DEFAULT_LIGHT_TOKENS: UiThemeTokens = {
   appBg: '#f5f5f5',
-  canvas: '#f5f5f5',
-  surface: '#ffffff',
-  surfaceSubtle: '#fafafa',
-  surfaceElevated: '#ffffff',
-  surfaceHover: '#efefef',
-  surfaceActive: '#e5e5e5',
-  previewBackdrop: '#e5e5e5',
-  editorBg: '#ffffff',
-  editorGutter: '#fafafa',
-  editorInk: '#171717',
-  editorMuted: '#737373',
+  canvas: 'oklch(0.97 0 0)',
+  surface: 'oklch(1 0 0)',
+  surfaceSubtle: 'oklch(0.985 0 0)',
+  surfaceElevated: 'oklch(1 0 0)',
+  surfaceHover: 'oklch(0.952 0 0)',
+  surfaceActive: 'oklch(0.922 0 0)',
+  previewBackdrop: 'oklch(0.922 0 0)',
+  editorBg: 'oklch(1 0 0)',
+  editorGutter: 'oklch(0.985 0 0)',
+  editorInk: 'oklch(0.205 0 0)',
+  editorMuted: 'oklch(0.556 0 0)',
   editorSelection: 'oklch(0.91 0.096 180.426 / 0.55)',
-  ink: '#171717',
-  inkSecondary: '#404040',
-  inkMuted: '#525252',
-  inkSubtle: '#737373',
-  edge: '#e5e5e5',
-  edgeStrong: '#d4d4d4',
-  // **窗体外框那一圈** ✓：旧视觉的实测混合值 ✓（neutral-400 @70% 叠在 #f5f5f5 上 ≈ #bbbbbb ✓）。
-  frameEdge: '#bbbbbb',
+  ink: 'oklch(0.205 0 0)',
+  inkSecondary: 'oklch(0.371 0 0)',
+  inkMuted: 'oklch(0.439 0 0)',
+  inkSubtle: 'oklch(0.556 0 0)',
+  edge: 'oklch(0.922 0 0)',
+  edgeStrong: 'oklch(0.87 0 0)',
+  // **窗体外框那一圈** ✓：旧视觉的实测混合值 ✓（neutral-400 @70% 叠在 #f5f5f5 上 ≈ #bbbbbb ✓
+  // hex→oklch：`oklch(0.792 0 0)` 回转相等 ✓）。
+  frameEdge: 'oklch(0.792 0 0)',
   primary: 'oklch(0.511 0.096 186.391)',
   primaryBright: 'oklch(0.6 0.118 184.704)',
   primaryDeep: 'oklch(0.437 0.078 188.216)',

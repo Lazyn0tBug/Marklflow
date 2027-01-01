@@ -116,7 +116,7 @@ describe('theme preference persistence and platform theme host adapter (T1)', ()
     expect(root.classList.contains('dark')).toBe(false);
     expect(root.style.colorScheme).toBe('light');
     expect(root.style.getPropertyValue('--mf-app-bg')).toBe('#f5f5f5');
-    expect(root.style.getPropertyValue('--mf-editor-bg')).toBe('#ffffff');
+    expect(root.style.getPropertyValue('--mf-editor-bg')).toBe('oklch(1 0 0)');
     expect(root.style.getPropertyValue('--color-primary')).toBe(lightResolved.tokens.primary);
     expect(appliedSchemes).toEqual(['light']);
 

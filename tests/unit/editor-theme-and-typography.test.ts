@@ -61,17 +61,27 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
       expect(contrastRatio(theme.tokens.ink, theme.tokens.bg)).toBeGreaterThanOrEqual(4.5);
     }
 
-    // Default editor palettes stay verbatim-aligned with workbench default dark/light editor slots.
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.bg).toBe(DEFAULT_DARK_TOKENS.editorBg);
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.gutter).toBe(DEFAULT_DARK_TOKENS.editorGutter);
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.ink).toBe(DEFAULT_DARK_TOKENS.editorInk);
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.muted).toBe(DEFAULT_DARK_TOKENS.editorMuted);
+    // Default editor palettes stay color-aligned with workbench default dark/light editor slots.
+    // 工作台灰阶已 oklch 化 ✓ 编辑器域保持 hex 原生（WCAG 门只解析 hex ✓）⇒⇒ 两侧按已验证的
+    // 等值对钉住（hex↔oklch 回转 culori 逐位一致 ✓）；任一侧改值都会在此变红 ✓。
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.bg).toBe('#0a0a0a');
+    expect(DEFAULT_DARK_TOKENS.editorBg).toBe('oklch(0.145 0 0)');
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.gutter).toBe('#171717');
+    expect(DEFAULT_DARK_TOKENS.editorGutter).toBe('oklch(0.205 0 0)');
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.ink).toBe('#f5f5f5');
+    expect(DEFAULT_DARK_TOKENS.editorInk).toBe('oklch(0.97 0 0)');
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.muted).toBe('#737373');
+    expect(DEFAULT_DARK_TOKENS.editorMuted).toBe('oklch(0.556 0 0)');
     expect(DEFAULT_DARK_EDITOR_THEME.tokens.selection).toBe(DEFAULT_DARK_TOKENS.editorSelection);
 
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.bg).toBe(DEFAULT_LIGHT_TOKENS.editorBg);
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.gutter).toBe(DEFAULT_LIGHT_TOKENS.editorGutter);
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.ink).toBe(DEFAULT_LIGHT_TOKENS.editorInk);
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.muted).toBe(DEFAULT_LIGHT_TOKENS.editorMuted);
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.bg).toBe('#ffffff');
+    expect(DEFAULT_LIGHT_TOKENS.editorBg).toBe('oklch(1 0 0)');
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.gutter).toBe('#fafafa');
+    expect(DEFAULT_LIGHT_TOKENS.editorGutter).toBe('oklch(0.985 0 0)');
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.ink).toBe('#171717');
+    expect(DEFAULT_LIGHT_TOKENS.editorInk).toBe('oklch(0.205 0 0)');
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.muted).toBe('#737373');
+    expect(DEFAULT_LIGHT_TOKENS.editorMuted).toBe('oklch(0.556 0 0)');
     expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.selection).toBe(DEFAULT_LIGHT_TOKENS.editorSelection);
   });
 

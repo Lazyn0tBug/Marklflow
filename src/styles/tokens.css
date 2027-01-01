@@ -20,6 +20,10 @@
      * **例外两处** ⇒⇒ 样式表到之前用不上它 ⇒⇒ `index.html` 的首帧底色与桌面主窗口的 `backgroundColor`
      * 各抄一份深色 ⇒⇒ `tests/unit/startup-background.test.ts` 钉住三处相等（《启动与加载》§6 ✓）。
      */
+    /*
+     * **appBg 保持 hex** ✓：与 index.html 首帧、tauri.conf.json 桌面窗底色三处被
+     * startup-background 钉住相等 ✓（hex 契约 ✓）；其余灰阶已 oklch 化 ✓。
+     */
     --mf-app-bg: #0a0a0a;
 
     /* 窗口圆角与自绘外框内缩：外框挂载时由 FrameEdge 置为 2px，弹窗遮罩按同心圆角内缩以不压暗边框 */
@@ -31,22 +35,22 @@
      * 运行时由 `src/platform/theme.ts` 按解析后的独立色系表覆盖到根元素；
      * 仅作用于工作台界面，不触碰文档纸面（`src/styles/document.css`）。
      */
-    --mf-canvas: #0a0a0a;
-    --mf-surface: #171717;
-    --mf-surface-subtle: #121212;
-    --mf-surface-elevated: #262626;
-    --mf-surface-hover: #262626;
-    --mf-surface-active: #404040;
-    --mf-preview-backdrop: #171717;
-    --mf-editor-bg: #0a0a0a;
-    --mf-editor-gutter: #171717;
-    --mf-editor-gutter-active: #d4d4d4;
-    --mf-editor-ink: #f5f5f5;
-    --mf-editor-muted: #737373;
+    --mf-canvas: oklch(0.145 0 0);
+    --mf-surface: oklch(0.205 0 0);
+    --mf-surface-subtle: oklch(0.182 0 0);
+    --mf-surface-elevated: oklch(0.268 0 0);
+    --mf-surface-hover: oklch(0.268 0 0);
+    --mf-surface-active: oklch(0.371 0 0);
+    --mf-preview-backdrop: oklch(0.205 0 0);
+    --mf-editor-bg: oklch(0.145 0 0);
+    --mf-editor-gutter: oklch(0.205 0 0);
+    --mf-editor-gutter-active: oklch(0.87 0 0);
+    --mf-editor-ink: oklch(0.97 0 0);
+    --mf-editor-muted: oklch(0.556 0 0);
     --mf-editor-selection: oklch(0.386 0.063 188.416 / 0.6);
     --mf-editor-caret: #2dd4bf;
-    --mf-editor-active-line: #161616;
-    --mf-editor-border: #262626;
+    --mf-editor-active-line: oklch(0.2 0 0);
+    --mf-editor-border: oklch(0.268 0 0);
     /* 编辑区语法高亮层首帧兜底（对齐 default-dark，运行时由 applyEditorThemeToDocument 覆盖） */
     --mf-syntax-heading: #5eead4;
     --mf-syntax-strong: #fde68a;
@@ -67,13 +71,13 @@
     --mf-syntax-function: #93c5fd;
     --mf-syntax-operator: #5eead4;
     --mf-syntax-punctuation: #a3a3a3;
-    --mf-ink: #f5f5f5;
-    --mf-ink-secondary: #d4d4d4;
-    --mf-ink-muted: #a3a3a3;
-    --mf-ink-subtle: #737373;
-    --mf-edge: #262626;
-    --mf-edge-strong: #404040;
-    --mf-frame-edge: #6e6e6e;
+    --mf-ink: oklch(0.97 0 0);
+    --mf-ink-secondary: oklch(0.87 0 0);
+    --mf-ink-muted: oklch(0.715 0 0);
+    --mf-ink-subtle: oklch(0.556 0 0);
+    --mf-edge: oklch(0.268 0 0);
+    --mf-edge-strong: oklch(0.371 0 0);
+    --mf-frame-edge: oklch(0.538 0 0);
     --mf-warning-ink: oklch(0.879 0.169 91.605);
     --mf-warning-surface: oklch(0.279 0.077 45.635);
     --mf-warning-edge: oklch(0.473 0.137 46.201);

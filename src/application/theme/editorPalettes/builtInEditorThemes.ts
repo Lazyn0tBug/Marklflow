@@ -26,11 +26,13 @@ export const DEFAULT_DARK_EDITOR_THEME: EditorThemeDefinition = {
   description: '高对比中性暗黑底板与青绿语法点缀',
   colorScheme: 'dark',
   tokens: {
-    bg: DEFAULT_DARK_TOKENS.editorBg,
-    gutter: DEFAULT_DARK_TOKENS.editorGutter,
+    // **编辑器域保持 hex 原生** ✓：WCAG 对比度门只解析 hex ✓；这两个槽位的值与工作台
+    // 默认深色表的 editorBg/editorInk 等一致（工作台表已 oklch 化 ✓ 但编辑器域不引用它 ✓）。
+    bg: '#0a0a0a',
+    gutter: '#171717',
     gutterActive: '#d4d4d4',
-    ink: DEFAULT_DARK_TOKENS.editorInk,
-    muted: DEFAULT_DARK_TOKENS.editorMuted,
+    ink: '#f5f5f5',
+    muted: '#737373',
     selection: DEFAULT_DARK_TOKENS.editorSelection,
     caret: '#2dd4bf',
     activeLine: '#161616',
@@ -63,11 +65,12 @@ export const DEFAULT_LIGHT_EDITOR_THEME: EditorThemeDefinition = {
   description: '清爽纯白写作底板与克制青墨语法层次',
   colorScheme: 'light',
   tokens: {
-    bg: DEFAULT_LIGHT_TOKENS.editorBg,
-    gutter: DEFAULT_LIGHT_TOKENS.editorGutter,
+    // **编辑器域保持 hex 原生** ✓：与工作台默认浅色表的 editorBg/editorInk 等一致（同上 ✓）。
+    bg: '#ffffff',
+    gutter: '#fafafa',
     gutterActive: '#262626',
-    ink: DEFAULT_LIGHT_TOKENS.editorInk,
-    muted: DEFAULT_LIGHT_TOKENS.editorMuted,
+    ink: '#171717',
+    muted: '#737373',
     selection: DEFAULT_LIGHT_TOKENS.editorSelection,
     caret: '#0d9488',
     activeLine: '#f5f5f5',
