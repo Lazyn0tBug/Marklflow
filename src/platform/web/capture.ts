@@ -89,9 +89,13 @@ export function reactSource(componentStack?: string | null): string {
  * **拒绝的来源标识** ✓：**一个定位串** ✓ ⇒⇒ **异常的类型 + 抛出位置** ✓ ⇒⇒
  * **同一个抛出点每次都一样** ✓ ⇒⇒ 循环收敛成一条 ✓。
  *
- * **不带原始异常 message** ✓ ⇒⇒ **日志里不落用户数据** ✓（基座 §5.2 ✓）⇒⇒
- * **但日志能指出是哪儿** ✓ ⇒⇒ **下一次同样的事，看日志就够** ✓ ⇒⇒
- * **不必再开控制台找那一行** ✓ ⇒⇒ **原文仍在控制台** ✓（浏览器自己打 ✓）。
+ * **不带原始异常 message** ✓（Error 侧只给 `名字@帧` ✓）⇒⇒ 帧已定位 ✓
+ * ⇒⇒ **原文仍在控制台** ✓（浏览器自己打 ✓）。
+ *
+ * **字符串拒绝带内容前缀** ✓（Windows 现场教训 ✓：Tauri 命令的拒绝都是裸字符串 ✓
+ * 只记"string"定位不到任何调用 ✗）——原生命令/应用代码写的拒绝串是**机器诊断文本** ✓
+ * 属日志规范的"有界机器标识" ✓：压平空白、去控制符、截断 160 ✓（payload 层再截 200 ✓）。
+ * **含用户数据的拒绝属调用点违规** ✓（调用点不得拿用户内容当拒绝原因 ✓）。
  */
 export function rejectionSource(reason: unknown): string {
   if (reason instanceof Error) {
@@ -101,9 +105,17 @@ export function rejectionSource(reason: unknown): string {
     // 一次就能分清是"栈不可用"还是"根本没有栈" ✓。
     return frame ? `${reason.name}@${frame}` : `${reason.name}@no-frame`;
   }
-  // **不是 Error ⇒ 说明它是哪一种值** ✓ ⇒⇒ 原生命令失败拒绝的是**字符串** ✓
-  // ⇒⇒ 与"栈不可用"分得开 ✓ ⇒⇒ 看日志就知道问题在哪一侧 ✓ ⇒⇒
-  // **只说种类，不说内容** ✓ ⇒⇒ 不带用户数据 ✓。
+  if (typeof reason === 'string') {
+    const text = reason
+      .split('')
+      .filter((ch) => ch >= ' ')
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+    return text.length > 0 ? `rejection:string:${text}` : 'rejection:string';
+  }
+  // **不是 Error 也不是字符串 ⇒ 说明它是哪一种值** ✓（对象/数字等自定义拒绝 ✓）。
   return `rejection:${kindOf(reason)}`;
 }
 

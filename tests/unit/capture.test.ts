@@ -135,15 +135,23 @@ it('the rejection source says only the kind when no frame of ours is there', () 
   expect(rejectionSource(error)).toBe('TypeError@no-frame');
 });
 
-it('the rejection source says what kind of value was rejected', () => {
-  // **原生命令失败拒绝的是字符串** ✓ ⇒⇒ 与"栈不可用"分得开 ✓ ⇒⇒
-  // 看日志就知道问题在哪一侧 ✓ ⇒⇒ 不用再猜 ✓。
-  expect(rejectionSource('command not allowed')).toBe('rejection:string');
+it('the rejection source carries a bounded prefix of a string reason', () => {
+  // **字符串拒绝 = 原生命令/应用代码写的机器诊断** ✓ ⇒⇒ **内容就是定位** ✓
+  // （Windows 现场教训：只记"string"定位不到任何调用 ✗ 2027-01-01 ✓）。
+  expect(rejectionSource('command not allowed')).toBe('rejection:string:command not allowed');
+  // **控制符压平、多余空白收敛** ✓ ⇒⇒ 落盘日志始终一行 ✓。
+  expect(rejectionSource('window.is_fullscreen\n  not  allowed')).toBe(
+    'rejection:string:window.is_fullscreen not allowed',
+  );
+  // **有界** ✓：内容截断 160（前缀另计），日志行不失控 ✓。
+  const long = 'x'.repeat(400);
+  expect(rejectionSource(long).length).toBe('rejection:string:'.length + 160);
+  // **空串退回只说种类** ✓。
+  expect(rejectionSource('   ')).toBe('rejection:string');
+  // **其余值仍只说种类** ✓（对象/数字拒绝无机器文本可言 ✓）。
   expect(rejectionSource(undefined)).toBe('rejection:undefined');
   expect(rejectionSource(null)).toBe('rejection:null');
   expect(rejectionSource({code: 7})).toBe('rejection:object');
-  // **内容一个字都不带** ✓ ⇒⇒ 不落用户数据 ✓。
-  expect(rejectionSource('/Users/someone/notes.md')).not.toContain('notes.md');
 });
 
 it('hereSource points at the caller, not at the capture itself', () => {

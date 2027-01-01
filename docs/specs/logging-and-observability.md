@@ -11,6 +11,7 @@
    - 物理日志目录路由、UTC 按日轮转、按 PID 分文件写入、保留期清理与健康快照汇总完全封闭在原生 `src-tauri/src/logging/`（以及开发态 `scripts/devLog.ts`）内部；桌面用户按 [运行期与 UI 规格](runtime-and-ui.md) §1 约定路径定位日志目录。
 2. **隐私边界不可破**：
    - 落盘日志严禁写入用户文档正文、完整文件系统路径（含 OS 用户名）、原始异常堆栈、认证凭证或自由格式用户文本；`source` 仅承载受控代码位置或有界机器标识。
+   - **字符串拒绝的内容前缀属于有界机器标识**（`rejection:string:<前 160 字>`，压平空白、去控制符）：原生命令与应用代码写的拒绝串是机器诊断文本，是字符串拒绝**唯一的定位依据**（Error 拒绝已有 `名字@帧` ✓）；含用户数据的拒绝属调用点违规，不是日志层能挡的。
    - 原生侧 `WebEventPayload` 维持封闭枚举与 `#[serde(deny_unknown_fields)]`，跨端词表由 `scripts/check-message-vocabulary.ts` 直接对账。
 3. **排障锚点单向闭环，内存诊断通道按需保留**：
    - 保留 `src/platform/web/diagnostics.ts` 的 40 行纯内存 `diagnostic()` 环缓冲（零文件系统接触），用于导出等复杂流程在 DevTools 与用户报错上下文中的现场留痕。
