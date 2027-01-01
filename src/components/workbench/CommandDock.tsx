@@ -308,7 +308,7 @@ export function CommandDock(props: CommandDockProps) {
     top: R + ORBIT * Math.sin((angleDeg * Math.PI) / 180) - SEAT / 2,
   });
   const seat =
-    'mf-button absolute flex items-center justify-center rounded-full border border-edge bg-surface text-ink-secondary shadow-md hover:text-primary-ink transition-colors';
+    'mf-button absolute flex items-center justify-center rounded-full border border-edge bg-surface text-ink-secondary shadow-md shadow-primary-surface-deep/30 hover:text-primary-ink transition-colors';
 
   return (
     <div
@@ -325,18 +325,19 @@ export function CommandDock(props: CommandDockProps) {
         aria-hidden={!revealed}
         onPointerLeave={leaveLayer}
         onPointerDown={beginPress}
-        className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-lg transition-opacity duration-200 ${
+        className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-lg shadow-primary-surface-deep/40 transition-opacity duration-200 ${
           revealed
             ? 'pointer-events-auto cursor-grab touch-none select-none opacity-100 active:cursor-grabbing'
             : 'pointer-events-none opacity-0'
         }`}
       >
-        {/* **环带** ✓：宽描边圆 ⇒⇒ 座位坐在带上，读起来是一张完整的工具盘 ✓（色系走语义 token ✓）。 */}
+        {/* **环带** ✓：宽描边圆 ⇒⇒ 座位坐在带上，读起来是一张完整的工具盘 ✓（色系走语义 token ✓）；
+            投影走主题色 drop-shadow（黑影在深色主题不可见 ✓ Button/FrameBar 同款配方 ✓）。 */}
         <svg
           width={2 * R}
           height={2 * R}
           viewBox={`0 0 ${2 * R} ${2 * R}`}
-          className="absolute inset-0"
+          className="absolute inset-0 drop-shadow-md drop-shadow-primary-surface-deep/40"
         >
           <circle
             cx={R}
@@ -396,7 +397,7 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-lg hover:border-primary-surface-edge"
+        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-lg shadow-primary-surface-deep/40 hover:border-primary-surface-edge"
       >
         {Math.round(ratio * 100)}%
       </button>
