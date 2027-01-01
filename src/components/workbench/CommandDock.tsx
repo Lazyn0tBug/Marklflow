@@ -55,9 +55,10 @@ const R = 58;
 const EDGE_INSET = 12;
 const STATUS_BAR = 32;
 const TOP_SAFE = 8;
-/** **环带几何** ✓：中线半径 38.5、宽 31 ⇒⇒ 内缘 23（恰好接进度环外缘 ✓）外缘 54 ✓。 */
-const ORBIT = 38.5;
-const BAND_WIDTH = 31;
+/** **环带几何** ✓：中线半径 37.25、宽 34.5 ⇒⇒ 内缘 20（**正好接住盘缘** ✓ 盘与带同色连续 ✓
+ * 接缝不可见 ✓）外缘 54.5 ✓。 */
+const ORBIT = 37.25;
+const BAND_WIDTH = 34.5;
 const SEAT = 28;
 /** **悬停展开阈值** ✓：静息只露比例指示 ✓ 悬停满 1s 展开工具环 ✓（触屏长按同路 ✓）。 */
 const HOVER_REVEAL_MS = 1000;
@@ -280,10 +281,10 @@ export function CommandDock(props: CommandDockProps) {
     element.addEventListener('pointercancel', cancel);
   };
 
-  /** **进度环** ✓：**骑在盘缘外侧**（盘 40px ⇒⇒ 盘缘 20，环 r=21.5、3px ⇒⇒ 从盘缘向外铺到
-   * 23px ✓ **最外延的实体就是青色** ✓；曾中线压盘缘 ⇒⇒ 外圈微光盖过细环、最外延读作暗色 ✗）。
-   * SVG 画在中心盘按钮**之后** ⇒⇒ 环盖在盘缘上方 ✓。`stroke-dasharray` 画比例 ✓ -90° 顶部起笔 ✓。 */
-  const ringR = 21.5;
+  /** **进度弧** ✓：**只有一条青弧、无轨道环线**（用户裁决：环线伤观感 ✓）——中线压在盘缘
+   * 接缝上（r=20、3px ⇒⇒ 18.5–21.5 ✓ 弧盖住接缝 ✓ 弧不在处盘与带同色对同色 ✓）；
+   * SVG 画在中心盘按钮**之后** ⇒⇒ 弧盖在盘缘上方 ✓。`stroke-dasharray` 画比例 ✓ -90° 顶部起笔 ✓。 */
+  const ringR = 20;
   const ringC = 2 * Math.PI * ringR;
 
   // **座位配置表** ✓（不写死 ✓）：全屏座位只换字义 ✓。
@@ -403,9 +404,10 @@ export function CommandDock(props: CommandDockProps) {
         }`}
       />
       {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
-          画在进度环之前 ⇒⇒ 环盖在盘缘上方（贴合一体 ✓）。
-          **投影分态** ✓：静息 = 主题色微光（孤悬时的高度感 ✓）；展开 = 中性暗影落在环带上
-          （青色盒影会晕在垫圈上 ⇒⇒ 进度环外缘一条青环、读作残缺 ✗ 用户裁决：那该是 shadow ✓）。 */}
+          画在进度弧之前 ⇒⇒ 弧盖在盘缘上方 ✓。
+          **无边框** ✓：1px 灰边框紧贴青弧 = 一条多余环线 ✗；hover 反馈走 surface-hover 底色 ✓。
+          **投影分态** ✓：静息 = 主题色微光（孤悬的高度感 ✓）；展开 = 无投影
+          （盘与带同色连续 ✓ 盘影只会晕成新接缝 ✗ 深度交给垫圈外缘 drop-shadow ✓）。 */}
       <button
         type="button"
         aria-label="回到顶部"
@@ -424,28 +426,19 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink hover:border-primary-surface-edge ${
-          revealed ? 'shadow-md shadow-black/40' : 'shadow-lg shadow-primary-ink/30'
+        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink hover:bg-surface-hover ${
+          revealed ? '' : 'shadow-lg shadow-primary-ink/30'
         }`}
       >
         {Math.round(ratio * 100)}%
       </button>
-      {/* **进度环** ✓：3px、中线压盘缘 ✓ 画在盘之后 ⇒⇒ 盖在盘缘上方（无间隙 ✓ 无悬浮底带 ✓）；
-          轨道色 = 边缘 token（读作加粗的盘沿 ✓）进度色 = primary-ink ✓。 */}
+      {/* **进度弧** ✓：一条青弧、无轨道 ✓ 盖在盘缘接缝上方 ✓（弧不在处接缝同色不可见 ✓）。 */}
       <svg
         width={2 * ringR + 8}
         height={2 * ringR + 8}
         viewBox={`0 0 ${2 * ringR + 8} ${2 * ringR + 8}`}
         className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90"
       >
-        <circle
-          cx={ringR + 4}
-          cy={ringR + 4}
-          r={ringR}
-          fill="none"
-          strokeWidth={3}
-          className="stroke-edge"
-        />
         <circle
           cx={ringR + 4}
           cy={ringR + 4}
