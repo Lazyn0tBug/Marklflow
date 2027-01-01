@@ -7,7 +7,7 @@ import {
   setDockPlacement,
   subscribeDockPlacement,
   subscribeDockRatio,
-  type SessionDockPlacement,
+  type DockPlacement,
 } from '../../application/workspace/dockStore';
 import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen';
 
@@ -61,8 +61,10 @@ const SEAT = 28;
 const HOVER_REVEAL_MS = 1000;
 /** **拖动判别阈值** ✓：按下后位移超过它才算拖动 ✓ 原地松开算点击 ✓（按住即拖 ✓）。 */
 const DRAG_THRESHOLD = 4;
+/** **右下角区阈值** ✓：距两缘都在此内 = 用户在瞄准右下角 ✓ 直落角点 ✓（消除"往右下拖总被右缘抢走"的不对称 ✓）。 */
+const CORNER_ZONE = 120;
 
-type Placement = SessionDockPlacement;
+type Placement = DockPlacement;
 
 /** **座位配置行** ✓：将来加工具 = 加一行 ⇒⇒ 组件结构不动 ✓。 */
 interface SeatTool {
@@ -93,7 +95,7 @@ const defaultDockPlacement = (): Placement => ({
 
 export function CommandDock(props: CommandDockProps) {
   const {ratio} = useSyncExternalStore(subscribeDockRatio, getDockRatio);
-  // **位置归 store** ✓：盘与会话写入方共享一份 ✓（会话给过就按会话 ✓ 没给按默认 ✓）。
+  // **位置归 store** ✓：会话级（不持久化 ✓）跨挂载共享 ✓（没记过按默认右下 ✓）。
   const stored = useSyncExternalStore(subscribeDockPlacement, getDockPlacement);
   const [fullscreen, setFullscreen] = useState(false);
   const [drag, setDrag] = useState<{x: number; y: number} | null>(null);
@@ -173,13 +175,18 @@ export function CommandDock(props: CommandDockProps) {
   const left = clamp(center.x - R, 0, vw - 2 * R);
   const top = clamp(center.y - R, 0, vh - STATUS_BAR - 2 * R);
 
-  /** **松手吸附** ✓：比较中心到右缘与下缘的距离 ✓ 取更近的那条 ✓ 另一轴钳制 ✓ 记入 store ✓。 */
+  /** **松手吸附** ✓：右下角区直落角点 ✓；其余比较中心到右缘与下缘的距离 ✓ 取更近的那条 ✓
+   * 另一轴钳制 ✓ 记入 store ✓。 */
   const settle = (x: number, y: number) => {
     const toRight = Math.abs(x - (vw - EDGE_INSET - R));
     const toBottom = Math.abs(y - (vh - STATUS_BAR - EDGE_INSET - R));
-    setDockPlacement(
-      toRight <= toBottom ? {edge: 'right', offset: y} : {edge: 'bottom', offset: x},
-    );
+    if (toRight < CORNER_ZONE && toBottom < CORNER_ZONE) {
+      setDockPlacement({edge: 'bottom', offset: vw - EDGE_INSET - R});
+    } else {
+      setDockPlacement(
+        toRight <= toBottom ? {edge: 'right', offset: y} : {edge: 'bottom', offset: x},
+      );
+    }
     setDrag(null);
   };
 
@@ -251,8 +258,9 @@ export function CommandDock(props: CommandDockProps) {
     element.addEventListener('pointercancel', cancel);
   };
 
-  /** **进度环** ✓：贴盘沿内侧的粗环（`stroke-dasharray` 画比例 ✓ 旋转 -90° 从顶部起笔 ✓）。 */
-  const ringR = 16;
+  /** **进度环** ✓：画在盘外一圈（此前画在盘内被不透明盘面盖住 ⇒⇒ "看不清"的根因 ✓）；
+   * `stroke-dasharray` 画比例 ✓ 旋转 -90° 从顶部起笔 ✓。 */
+  const ringR = 24;
   const ringC = 2 * Math.PI * ringR;
 
   // **座位配置表** ✓（不写死 ✓）：全屏座位只换字义 ✓。
@@ -354,7 +362,7 @@ export function CommandDock(props: CommandDockProps) {
           </button>
         ))}
       </div>
-      {/* **悬停感应层** ✓：透明命中圆 48px（h-12）罩住可见指示（盘 36 + 沿环 40）✓
+      {/* **悬停感应层** ✓：透明命中圆 56px（h-14）罩住可见指示（盘 40 + 外环 54）✓
           再大就吃内容了 ✓ 隐藏时让位给盘身 ✓ 触屏长按同路 ✓ 按住即拖的静息拖动面 ✓。 */}
       <div
         onPointerEnter={scheduleReveal}
@@ -363,7 +371,7 @@ export function CommandDock(props: CommandDockProps) {
           scheduleReveal();
           beginPress(event);
         }}
-        className={`absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+        className={`absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full ${
           revealed ? 'pointer-events-none' : 'pointer-events-auto touch-none'
         }`}
       />
@@ -379,7 +387,7 @@ export function CommandDock(props: CommandDockProps) {
           cy={ringR + 4}
           r={ringR}
           fill="none"
-          strokeWidth={4}
+          strokeWidth={6}
           className="stroke-edge"
         />
         <circle
@@ -387,7 +395,7 @@ export function CommandDock(props: CommandDockProps) {
           cy={ringR + 4}
           r={ringR}
           fill="none"
-          strokeWidth={4}
+          strokeWidth={6}
           strokeLinecap="round"
           strokeDasharray={`${ratio * ringC} ${ringC}`}
           className="stroke-primary-ink transition-[stroke-dasharray] duration-150"
@@ -411,7 +419,7 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-md hover:border-primary-surface-edge"
+        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-md hover:border-primary-surface-edge"
       >
         {Math.round(ratio * 100)}%
       </button>

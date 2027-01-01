@@ -135,12 +135,7 @@ import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
 import {useGlobalShortcuts} from './presentation/workbench/useGlobalShortcuts';
 import {toggleFullscreen} from '@/src/platform/fullscreen';
-import {
-  setDockRatio,
-  setDockPlacement,
-  getDockPlacement,
-  subscribeDockPlacement,
-} from './application/workspace/dockStore';
+import {setDockRatio} from './application/workspace/dockStore';
 import {CommandDock} from './components/workbench/CommandDock';
 import {getFindQuery, setFindQuery} from './application/find/findQueryStore';
 import {windowChromeActions} from '@/src/platform/windowChrome';
@@ -265,8 +260,6 @@ export default function App() {
   const flowState = useSyncExternalStore(flowRunner.subscribe, flowRunner.state);
   /** 导入忙不忙：有导入在跑或在排队（§13.6） 为什么是派生的：那是通道的状态，不是 App 自己的。 */
   const importBusy = isImportBusy(flowState);
-  /** **坞的停靠位置** ✓：从 store 订阅 ✓（会话写入方与坞共享同一份 ✓ 拖完落一次 ⇒⇒ 低频 ✓）。 */
-  const dockPlacement = useSyncExternalStore(subscribeDockPlacement, getDockPlacement);
   /** 工作台容器：文档库、档位表、布局、偏好的主人。 初值从外面给：存着的偏好与会话是存储的事，容器不碰存储。 */
   const workbench = useRef(
     (() => {
@@ -767,9 +760,6 @@ export default function App() {
       setPreviewUnavailable('预览引擎未就绪，请保存文档后重新加载。');
       void reportFailure({category: 'preview-unavailable', detail: String(error), cause: error});
     }
-    // **坞位置从会话起步** ✓：会话记过就先落进 store ✓ 没记过留给组件默认 ✓（INV-DOCK-5 ✓）。
-    const restoredSession = defaultWorkspaceSessionPort.read();
-    if (restoredSession.dock) setDockPlacement(restoredSession.dock);
     // 只接端口；结算一次、取消后不再写（`INV-WB-21`）。
     const run = startWorkbench({
       load: defaultDocumentStore.loadDocuments,
@@ -794,7 +784,7 @@ export default function App() {
       drafts.dispose();
     };
   }, []);
-  /** 启动就绪后持续保存轻量工作区会话快照（多标签、激活文档、各篇预览档位、侧栏展开状态与坞位置）。 */
+  /** 启动就绪后持续保存轻量工作区会话快照（多标签、激活文档、各篇预览档位、侧栏展开状态）。 */
   useEffect(() => {
     if (startup.status !== 'ready') return;
     const previewModes: Record<string, 'flow' | 'a4'> = {};
@@ -808,7 +798,6 @@ export default function App() {
       activeDocumentId: currentDocId || null,
       previewModes,
       sidebarOpen: workbenchState.layout.sidebarOpen,
-      ...(dockPlacement ? {dock: dockPlacement} : {}),
     });
   }, [
     startup.status,
@@ -816,7 +805,6 @@ export default function App() {
     currentDocId,
     workbenchState.previewModes,
     workbenchState.layout.sidebarOpen,
-    dockPlacement,
   ]);
   const downloadRecovery = async () => {
     try {

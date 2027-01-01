@@ -5,7 +5,7 @@ import {sourceEditor} from './editor';
  * **常驻工具盘** ✓（规格：`docs/specs/command-dock.md` ✓）：
  * 两层显隐（静息只露比例指示 ✓ 悬停 1s 展开工具环 ✓）✓ 比例随滚动 ✓ 回顶两侧同动 ✓
  * 座位开关有效 ✓ 全屏字义互换 ✓ 按住即拖（静息抓指示 ✓）✓ 默认右下 ✓
- * 缩放不钉默认 ✓ 位置随会话回来 ✓。
+ * 角区直落右下 ✓ 缩放不钉默认 ✓ 位置不记忆（刷新回默认 ✓）。
  */
 
 async function ready(page: Page): Promise<void> {
@@ -166,11 +166,11 @@ test('坞：仅缩放窗口不把默认位置写进会话（重载仍在默认�
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 24);
 });
 
-test('坞：拖过一次后重载页面，位置记忆随会话快照回来', async ({page}) => {
+test('坞：拖走后重载页面，位置不记忆、回到默认右下', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
   await editor.expectVisible();
-  await editor.fill('# 位置记忆\n\n正文。');
+  await editor.fill('# 位置不记忆\n\n正文。');
   await ready(page);
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
@@ -178,22 +178,22 @@ test('坞：拖过一次后重载页面，位置记忆随会话快照回来', as
   const dialBox = (await dial.boundingBox())!;
   const viewport = page.viewportSize()!;
 
-  // **先拖到下缘左半** ✓：吸附并写入会话快照 ✓。
+  // **先拖到下缘左半** ✓：会话内位置生效 ✓。
   await page.mouse.move(dialBox.x + dialBox.width / 2, dialBox.y + dialBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});
   await page.mouse.up();
 
-  const before = (await dock.boundingBox())!;
-  expect(before.x + before.width / 2).toBeLessThan(viewport.width / 2);
+  const moved = (await dock.boundingBox())!;
+  expect(moved.x + moved.width / 2).toBeLessThan(viewport.width / 2);
 
-  // **重载** ✓：会话快照里的 dock 字段回来 ✓ 盘落回下缘左半 ✓ 而非默认右下 ✓。
+  // **重载** ✓：位置不持久化 ✓ 回到默认右下 ✓（用户裁决：刷新即回右下 ✓）。
   await page.reload();
   const editorAgain = sourceEditor(page);
   await editorAgain.expectVisible();
   await ready(page);
   const after = (await page.getByRole('toolbar', {name: '工具坞'}).boundingBox())!;
-  expect(after.x + after.width / 2).toBeLessThan(viewport.width / 2);
-  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2);
-  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(2);
+  expect(after.x + after.width).toBeGreaterThanOrEqual(viewport.width - 24);
+  expect(after.y + after.height).toBeGreaterThan(viewport.height - 64);
+  expect(after.y + after.height).toBeLessThanOrEqual(viewport.height - 24);
 });

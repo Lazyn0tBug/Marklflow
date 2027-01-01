@@ -108,56 +108,32 @@ describe('workspace session pure port & web adapter', () => {
     });
   });
 
-  it('round-trips dock placement, drops malformed dock alone, and stays absent when unset', () => {
-    // **往返** ✓：合法的坞位置经序列化与解析原样回来 ✓。
-    const withDock: WorkspaceSessionSnapshot = {
+  it('keeps dock placement out of the session snapshot entirely', () => {
+    // **位置不持久化** ✓（用户裁决：刷新即回默认 ✓）：快照没有 dock 字段 ✓；
+    // 旧构建写进来的 dock 键被宽容解析丢弃 ✓ 其余现场照常恢复 ✓。
+    const legacy = parseWorkspaceSession(
+      JSON.stringify({
+        version: 1,
+        openDocumentIds: ['doc-a'],
+        activeDocumentId: 'doc-a',
+        previewModes: {},
+        sidebarOpen: true,
+        dock: {edge: 'right', offset: 200},
+      }),
+    );
+    expect('dock' in legacy).toBe(false);
+    expect(legacy.openDocumentIds).toEqual(['doc-a']);
+
+    const snapshot: WorkspaceSessionSnapshot = {
       version: 1,
       openDocumentIds: ['doc-a'],
       activeDocumentId: 'doc-a',
       previewModes: {},
       sidebarOpen: true,
-      dock: {edge: 'bottom', offset: 321.5},
     };
-    expect(parseWorkspaceSession(serializeWorkspaceSession(withDock))).toEqual(withDock);
-
-    // **缺席保持缺席** ✓：没记过位置就不出现 dock 键 ⇒⇒ 坠回组件默认 ✓。
-    const withoutDock = parseWorkspaceSession(
-      serializeWorkspaceSession({
-        version: 1,
-        openDocumentIds: ['doc-a'],
-        activeDocumentId: 'doc-a',
-        previewModes: {},
-        sidebarOpen: true,
-      }),
-    );
-    expect('dock' in withoutDock).toBe(false);
-
-    // **单字段损坏不拖累其余现场** ✓：dock 坏了整个丢掉（回落默认）✓ 兄弟字段原样 ✓。
-    const corrupted = parseWorkspaceSession(
-      JSON.stringify({
-        version: 1,
-        openDocumentIds: ['doc-a'],
-        activeDocumentId: 'doc-a',
-        previewModes: {},
-        sidebarOpen: true,
-        dock: {edge: 'left', offset: 'over-there'},
-      }),
-    );
-    expect('dock' in corrupted).toBe(false);
-    expect(corrupted.openDocumentIds).toEqual(['doc-a']);
-
-    // **偏移非有限数同样丢弃** ✓（NaN 不能序列化但 Infinity 可以 ✓）。
-    const infinite = parseWorkspaceSession(
-      JSON.stringify({
-        version: 1,
-        openDocumentIds: ['doc-a'],
-        activeDocumentId: 'doc-a',
-        previewModes: {},
-        sidebarOpen: true,
-        dock: {edge: 'right', offset: Number.POSITIVE_INFINITY},
-      }),
-    );
-    expect('dock' in infinite).toBe(false);
+    const encoded = serializeWorkspaceSession(snapshot);
+    expect(encoded).not.toContain('dock');
+    expect(parseWorkspaceSession(encoded)).toEqual(snapshot);
   });
 
   it('plans startup restore with live-library filtering, active tab selection, and documents[0] fallback', () => {
