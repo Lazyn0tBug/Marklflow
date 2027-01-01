@@ -405,9 +405,10 @@ export function CommandDock(props: CommandDockProps) {
       />
       {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
           画在进度弧之前 ⇒⇒ 弧盖在盘缘上方 ✓。
-          **无边框** ✓：1px 灰边框紧贴青弧 = 一条多余环线 ✗；hover 反馈走 surface-hover 底色 ✓。
-          **投影分态** ✓：静息 = 主题色微光（孤悬的高度感 ✓）；展开 = 无投影
-          （盘与带同色连续 ✓ 盘影只会晕成新接缝 ✗ 深度交给垫圈外缘 drop-shadow ✓）。 */}
+          **无边框** ✓：1px 灰边框紧贴青弧 = 一条多余环线 ✗。
+          **投影分态** ✓：主题色光晕两档——静息 /30（孤悬的高度感 ✓）、展开 /20（**弱于进度弧** ✓
+          光晕把盘缘的抗锯齿过渡抹成渐变 ✓ 边界读不出线 ✓ 用户裁决 ✓）。
+          hover 底色只在静息 ✓（展开时盘面亮一档会让盘比带浅一圈 ⇒⇒ 边界感 ✗）。 */}
       <button
         type="button"
         aria-label="回到顶部"
@@ -426,8 +427,10 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink hover:bg-surface-hover ${
-          revealed ? '' : 'shadow-lg shadow-primary-ink/30'
+        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink ${
+          revealed
+            ? 'shadow-lg shadow-primary-ink/20'
+            : 'shadow-lg shadow-primary-ink/30 hover:bg-surface-hover'
         }`}
       >
         {Math.round(ratio * 100)}%
