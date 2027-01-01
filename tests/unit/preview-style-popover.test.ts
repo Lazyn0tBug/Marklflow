@@ -176,6 +176,59 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
     expect(findUpdated('森林绿')?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('全屏显示：点击文字即可切换勾选（label 包住控件，点击转发 ✓）', () => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open');
+    };
+
+    const onFullscreenChromeChange = vi.fn();
+    const container = mountElement(
+      React.createElement(SettingsDialog, {
+        ...makeSettingsProps(),
+        onFullscreenChromeChange,
+      }),
+    );
+    // **点的是文字不是框** ✓：label 包住控件 ⇒⇒ 文字上的点击转发给控件 ✓（一般认知 ✓）。
+    const labels = Array.from(container.querySelectorAll('dialog label'));
+    const target = labels.find((label) => label.textContent?.includes('显示状态栏'));
+    expect(target).toBeDefined();
+    const input = target!.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(input.checked).toBe(false);
+    act(() => {
+      target!.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+    });
+    expect(onFullscreenChromeChange).toHaveBeenCalledWith({topBar: false, statusBar: true});
+  });
+
+  it('点遮罩守卫：按下在面板内、click 落到对话框本体不再误关（按下+抬起配对 ✓）', () => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open');
+    };
+
+    const onClose = vi.fn();
+    const container = mountElement(
+      React.createElement(SettingsDialog, {...makeSettingsProps(), onClose}),
+    );
+    const dialog = container.querySelector('dialog') as HTMLDialogElement;
+    const label = Array.from(dialog.querySelectorAll('label')).find((item) =>
+      item.textContent?.includes('显示状态栏'),
+    )!;
+    // **抖动链** ✓：按下在文字（面板内 ✓）→ 因抖动 click 落到对话框本体 ✗ 旧守卫误关 ✓ 新守卫不关 ✓。
+    label.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    dialog.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    expect(onClose).not.toHaveBeenCalled();
+    // **点遮罩** ✓：按下与抬起都在对话框本体 = 真正点了遮罩 ✓ → 关 ✓。
+    dialog.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    dialog.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('历史 dark-slate 文档纸面在设置面板中自动归一化高亮为纯白', () => {
     HTMLDialogElement.prototype.showModal = function showModal() {
       this.setAttribute('open', '');

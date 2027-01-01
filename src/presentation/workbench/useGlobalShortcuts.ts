@@ -27,6 +27,7 @@ export interface GlobalShortcutHandlers {
   quit: () => void;
   find: () => void;
   fullscreen: () => void;
+  'exit-fullscreen': () => void;
 }
 
 export interface GlobalShortcutContextInput {
@@ -34,6 +35,8 @@ export interface GlobalShortcutContextInput {
   readonly host: ShortcutHost;
   readonly exportModalOpen: boolean;
   readonly hasDocument: boolean;
+  /** **全屏中** ✓：Esc 的退出门按它开 ✓（App 声明的那一份 ✓）。 */
+  readonly fullscreen: boolean;
 }
 
 export function useGlobalShortcuts(
@@ -49,11 +52,15 @@ export function useGlobalShortcuts(
   useEffect(() => {
     const dispatch = (phase: boolean) => (event: KeyboardEvent) => {
       const current = latest.current;
+      // **IME 组合中不派发** ✓：中文候选词上的 Esc/S 不该触发任何全局键 ✓（2027-01-02 ✓）。
+      // **别人处理过的不接** ✓：局部焦点域已 `preventDefault` 的键事件到此为止 ✓。
+      if (event.isComposing || event.defaultPrevented) return;
       // **当轮快照只拼一份** ✓：`matches`（键位集按宿主取 ✓）与 `enabled`（模态门 ✓）吃同一份 ✓。
       const snapshot: ShortcutContext = {
         host: current.context.host,
         exportModalOpen: current.context.exportModalOpen,
         hasDocument: current.context.hasDocument,
+        fullscreen: current.context.fullscreen,
       };
       for (const shortcut of GLOBAL_SHORTCUTS) {
         if (shortcut.capture !== phase) continue;

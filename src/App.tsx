@@ -1277,6 +1277,10 @@ export default function App() {
         // **按当下事实翻** ✓：读事实而非本地期望 ✓（Web 端浏览器可原生退出 ✓）。
         void toggleFullscreen();
       },
+      'exit-fullscreen': () => {
+        // **Esc 退出门** ✓（2027-01-02 ✓）：toggleFullscreen 幂等 ✓（已退出时 exit 落空 ✓）。
+        void toggleFullscreen();
+      },
     },
     {
       // **宿主是调用时的事实** ✓（INV-WB-20 ✓）：键位集按它各归各 ✓
@@ -1284,6 +1288,7 @@ export default function App() {
       host: startup.desktop ? (isMacRuntime() ? 'desktop-mac' : 'desktop-other') : 'web',
       exportModalOpen,
       hasDocument: currentDoc !== undefined,
+      fullscreen,
     },
   );
 

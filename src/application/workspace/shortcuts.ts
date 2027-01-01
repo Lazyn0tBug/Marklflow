@@ -31,6 +31,8 @@ export interface ShortcutContext {
   readonly exportModalOpen: boolean;
   /** 有打开的文档 ✓（没有可查找的对象时不开查找条 ✓）。 */
   readonly hasDocument: boolean;
+  /** **全屏中** ✓：Esc 的退出门按它开 ✓（不在全屏时 Esc 完全穿透 ✓ 2027-01-02 ✓）。 */
+  readonly fullscreen: boolean;
 }
 
 /**
@@ -38,7 +40,7 @@ export interface ShortcutContext {
  * `capture` 管相位 ✓ `description` 是文档与测试共用的事实源 ✓。
  */
 export interface GlobalShortcut {
-  readonly id: 'save' | 'quit' | 'find' | 'fullscreen';
+  readonly id: 'save' | 'quit' | 'find' | 'fullscreen' | 'exit-fullscreen';
   readonly matches: (event: ShortcutEvent, context: ShortcutContext) => boolean;
   readonly enabled: (context: ShortcutContext) => boolean;
   /** **必须截在宿主（浏览器查找等）之前的键** 才置真 ✓（INV-SHORT-3 ✓）。 */
@@ -92,6 +94,15 @@ export function isMacFullscreenShortcut(event: ShortcutEvent): boolean {
 }
 
 /**
+ * **`Esc`** ✓：全屏中的退出门 ✓（Windows 边框全屏没有原生 Esc 退出 ✓ 2027-01-02 ✓）。
+ * **只在全屏中认领** ✓（`matches` 带 `context.fullscreen` ✓）⇒⇒ 不在全屏时 Esc 完全穿透 ✓
+ * ——局部焦点域（对话框/查找条/编辑器 ✓）的 Esc 语义不受影响 ✓。
+ */
+export function isExitFullscreenShortcut(event: ShortcutEvent): boolean {
+  return event.key === 'Escape';
+}
+
+/**
  * **全屏键位集** ✓：**OS、Web 各自维护一份** ✓（功能语义一致 ✓ 键位各随各的宿主 ✓）。
  * Web 认浏览器惯例（F11 ✓ 两个 OS 同键 ✓）；桌面认系统惯例 ✓
  * （macOS = Ctrl+Cmd+F ✓ Windows/Linux = F11 ✓）。
@@ -134,5 +145,14 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
     capture: true,
     description:
       '全屏切换：Web 与 Windows/Linux = F11、macOS 桌面 = Ctrl+Cmd+F，截在宿主默认键之前（规格见 command-dock.md）',
+  },
+  {
+    id: 'exit-fullscreen',
+    // **认领带全屏事实** ✓：不在全屏时 Esc 完全穿透 ✓（局部焦点域优先 ✓ 规格既有原则 ✓）；
+    // **冒泡相位** ✓：对话框在 capture 相位先吃 Esc ✓ 注册表只接没人接的那一记 ✓。
+    matches: (event, context) => context.fullscreen && isExitFullscreenShortcut(event),
+    enabled: () => true,
+    capture: false,
+    description: '退出全屏：全屏中按 Esc；对话框与焦点域开着时先归它们（规格见 command-dock.md）',
   },
 ];

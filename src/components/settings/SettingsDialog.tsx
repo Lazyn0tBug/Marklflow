@@ -317,6 +317,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onImageQualityChange,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // **按下是否落在壳上** ✓：配对"按下+抬起都在遮罩"的那一记 ✓（误关守卫 ✓ 2027-01-02 ✓）。
+  const shellMouseDownRef = useRef(false);
   const scrollPaneRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
   const [overridePanelOpen, setOverridePanelOpen] = useState(() =>
@@ -446,8 +448,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     <dialog
       ref={dialogRef}
       aria-labelledby="settings-title"
+      // **点遮罩才关，且要按下与抬起都在** ✓（2027-01-02 ✓）：
+      // 面板里按下的文字因抖动/拖选在别处抬起时，click 落到按下/抬起的公共祖先
+      // = 对话框本体 ⇒⇒ 旧守卫把它当"点了遮罩"误关 ✗（这就是"点文字会关窗"的根因）。
+      onMouseDown={(event) => {
+        shellMouseDownRef.current = event.target === dialogRef.current;
+      }}
       onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
+        const onShell = event.target === dialogRef.current && shellMouseDownRef.current;
+        shellMouseDownRef.current = false;
+        if (onShell) onClose();
       }}
       onClose={() => {
         onClose();
@@ -615,7 +625,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <div className="pt-3 border-t border-edge/70 space-y-2.5">
                 <span className="block text-xs font-medium text-ink-secondary">全屏显示</span>
                 <div className="space-y-1" role="group" aria-label="全屏显示的界面保留">
-                  <label className="flex items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
+                  <label className="flex select-none items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
                     <input
                       type="checkbox"
                       checked={fullscreenChrome.topBar}
@@ -629,7 +639,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     />
                     显示主工具栏
                   </label>
-                  <label className="flex items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
+                  <label className="flex select-none items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
                     <input
                       type="checkbox"
                       checked={fullscreenChrome.statusBar}

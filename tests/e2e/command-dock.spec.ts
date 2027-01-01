@@ -153,6 +153,47 @@ test('坞：设置里勾选全屏保留状态栏后，全屏中状态栏在（�
   await expect(page.getByRole('button', {name: '设置', exact: true})).toBeVisible();
 });
 
+test('设置：面板内按下、面板外抬起不再误关（按下+抬起都落在遮罩才关 ✓）', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await ready(page);
+
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  const row = page.getByText('显示状态栏', {exact: true});
+  await expect(row).toBeVisible();
+
+  // **抖动链重演** ✓：按下在文字上、拖出面板外抬起 ✓ 旧守卫把它当"点遮罩"误关 ✗ 新守卫不关 ✓。
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(8, 8, {steps: 4}); // 拖到遮罩区（视口左上角 ✓）
+  await page.mouse.up();
+  await expect(row).toBeVisible(); // **设置框还在** ✓。
+
+  // **真点遮罩** ✓：按下与抬起都在遮罩 = 关 ✓。
+  await page.mouse.move(8, 8);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(row).toBeHidden();
+});
+
+test('坞：全屏中按 Esc 退出（退出门与坐位同一扇 ✓）', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# Esc\n\n正文。');
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  await revealTools(page);
+  await dock.getByRole('button', {name: '进入全屏'}).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+  await expect(dock.getByRole('button', {name: '进入全屏'})).toBeVisible();
+});
+
 test('坞：静息按住指示盘即拖，近下缘松手吸附下缘', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
