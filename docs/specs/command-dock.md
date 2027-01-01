@@ -1,6 +1,6 @@
 # 常驻工具坞规格（Command Dock）
 
-常驻工具盘（比例指示 + 工具环，两层显隐）由 `src/components/workbench/CommandDock.tsx` 承载，滚动比与停靠位置的事实源在 `src/application/workspace/dockStore.ts`，全屏原语在 `src/platform/web/fullscreen.ts`（Web）与 Tauri 窗口 SDK 的 `setFullscreen`（桌面），快捷键经 `docs/specs/global-shortcuts.md` 的注册表（F11 一行）。本文件是现行实现所遵循的约束；实施步骤见文末。
+常驻工具盘（比例指示 + 工具环，两层显隐）由 `src/components/workbench/CommandDock.tsx` 承载，滚动比与停靠位置的事实源在 `src/application/workspace/dockStore.ts`，全屏原语在 `src/platform/web/fullscreen.ts`（Web）与 Tauri 窗口 SDK 的 `setFullscreen`（桌面），快捷键经 `docs/specs/global-shortcuts.md` 的注册表（F11 一行）。**投影语言走命名令牌**（`shadow-glow-rest`/`shadow-glow-revealed`/`drop-shadow-band`/`drop-shadow-icon`，定义于 `src/styles/tokens.css`，颜色唯一出处 `--color-primary-ink` ✓ 层级与规范见 AGENTS.md「界面投影」✓）。本文件是现行实现所遵循的约束；实施步骤见文末。
 
 ## 核心原则
 

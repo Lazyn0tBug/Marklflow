@@ -81,8 +81,8 @@ interface SeatTool {
   readonly onActivate: () => void;
 }
 
-/** **图标投影** ✓：primary-ink/20（比垫圈外缘的 /40 弱一档 ✓ 与光晕同一色相 ✓）。 */
-const iconClass = 'h-3.5 w-3.5 drop-shadow-sm drop-shadow-primary-ink/20';
+/** **图标投影** ✓：`drop-shadow-icon` 令牌（命名投影 ✓ 唯一出处 tokens.css ✓）。 */
+const iconClass = 'h-3.5 w-3.5 drop-shadow-icon';
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -365,7 +365,7 @@ export function CommandDock(props: CommandDockProps) {
           width={2 * R}
           height={2 * R}
           viewBox={`0 0 ${2 * R} ${2 * R}`}
-          className="absolute inset-0 drop-shadow-lg drop-shadow-primary-ink/40"
+          className="absolute inset-0 drop-shadow-band"
         >
           <circle
             cx={R}
@@ -408,9 +408,9 @@ export function CommandDock(props: CommandDockProps) {
       {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
           画在进度弧之前 ⇒⇒ 弧盖在盘缘上方 ✓。
           **无边框** ✓：1px 灰边框紧贴青弧 = 一条多余环线 ✗。
-          **投影分态** ✓：主题色光晕两档——静息 /30 + `shadow-lg`（孤悬的高度感 ✓）、
-          展开 /20 + `shadow-xl`（**更宽的渐变、弱于进度弧** ✓ 25px 模糊把盘缘抗锯齿抹进
-          更长的过渡 ✓ 用户裁决：再宽一点 ✓）。
+          **投影分态** ✓：主题色光晕两档（命名令牌 ✓）——静息 `shadow-glow-rest`（孤悬的高度感 ✓）、
+          展开 `shadow-glow-revealed`（**更宽的渐变、弱于进度弧** ✓ 25px 模糊把盘缘抗锯齿抹进
+          更长的过渡 ✓）。
           hover 底色只在静息 ✓（展开时盘面亮一档会让盘比带浅一圈 ⇒⇒ 边界感 ✗）。 */}
       <button
         type="button"
@@ -431,9 +431,7 @@ export function CommandDock(props: CommandDockProps) {
           props.onBackToTop();
         }}
         className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink ${
-          revealed
-            ? 'shadow-xl shadow-primary-ink/20'
-            : 'shadow-lg shadow-primary-ink/30 hover:bg-surface-hover'
+          revealed ? 'shadow-glow-revealed' : 'shadow-glow-rest hover:bg-surface-hover'
         }`}
       >
         {Math.round(ratio * 100)}%
