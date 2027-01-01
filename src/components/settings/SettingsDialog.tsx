@@ -35,7 +35,12 @@ import {
   defaultEditorThemeRegistry,
   resolveEditorTheme,
 } from '@/src/application/theme/editorPalettes/builtInEditorThemes';
-import type {ThemeMode, ThemePreference, UiThemeDefinition} from '@/src/application/theme/types';
+import type {
+  ResolvedColorScheme,
+  ThemeMode,
+  ThemePreference,
+  UiThemeDefinition,
+} from '@/src/application/theme/types';
 import {
   CUSTOM_FONT_PRESET_ID,
   DEFAULT_TYPOGRAPHY_PREFERENCES,
@@ -88,6 +93,12 @@ export interface SettingsDialogProps {
   themePreference: ThemePreference;
   availableThemes: readonly UiThemeDefinition[];
   onThemeChange: (next: ThemePreference) => void;
+  /**
+   * **应用的明暗事实** ✓：App 从平台主题门面（`platform/theme.ts` 唯一出处 ✓）订阅的那一份 ✓
+   * ⇒⇒ 编辑器主题预览的兜底用它 ✓ 不再直读 `matchMedia` ✓
+   * ——同一事实两条读取路径是折扣不是冗余 ✗（2027-01-02 收拢 ✓）。
+   */
+  resolvedColorScheme: ResolvedColorScheme;
   editorThemePreference?: EditorThemePreference;
   availableEditorThemes?: readonly EditorThemeDefinition[];
   resolvedEditorTheme?: ResolvedEditorTheme;
@@ -276,6 +287,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   maxWidth,
   onMaxWidthChange,
   themePreference,
+  resolvedColorScheme,
   availableThemes,
   onThemeChange,
   editorThemePreference = DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -369,16 +381,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const activePaperPalette =
     DOCUMENT_PAPER_LIST.find((item) => item.id === activePaper) ?? DOCUMENT_PAPER_LIST[0]!;
 
+  // **明暗兜底走应用事实** ✓：'system' 那一支用 App 订阅好的解析结果 ✓（不再直读 matchMedia ✓）。
   const fallbackScheme =
     themePreference.mode === 'light'
       ? 'light'
       : themePreference.mode === 'dark'
         ? 'dark'
-        : typeof window !== 'undefined' &&
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-color-scheme: light)').matches
-          ? 'light'
-          : 'dark';
+        : resolvedColorScheme;
   const previewEditorTheme =
     resolvedEditorTheme ?? resolveEditorTheme(editorThemePreference, fallbackScheme);
   const editorContrastReport = evaluateEditorContrast(previewEditorTheme.tokens);

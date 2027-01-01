@@ -358,6 +358,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           themePreference={themePreference}
           availableThemes={availableThemes}
           onThemeChange={onThemeChange}
+          resolvedColorScheme={resolvedColorScheme}
           {...(editorThemePreference ? {editorThemePreference} : {})}
           {...(availableEditorThemes ? {availableEditorThemes} : {})}
           {...(resolvedEditorTheme ? {resolvedEditorTheme} : {})}

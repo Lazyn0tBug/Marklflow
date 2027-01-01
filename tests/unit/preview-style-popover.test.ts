@@ -58,6 +58,7 @@ function makeSettingsProps(overrides: Partial<SettingsDialogProps> = {}): Settin
     themePreference: {mode: 'dark', themeId: 'default'},
     availableThemes: [DEFAULT_UI_THEME],
     onThemeChange: vi.fn(),
+    resolvedColorScheme: 'dark',
     paperTheme: 'clean-white',
     codeTheme: 'light-clean',
     formulaTheme: 'document-ink',

@@ -338,6 +338,7 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
             onMaxWidthChange: vi.fn(),
             themePreference: {mode: 'dark', themeId: 'default'},
             availableThemes: defaultThemeRegistry.list(),
+            resolvedColorScheme: 'dark',
             onThemeChange: vi.fn(),
             editorThemePreference: DEFAULT_EDITOR_THEME_PREFERENCE,
             onEditorThemeChange,

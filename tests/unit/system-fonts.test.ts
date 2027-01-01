@@ -90,6 +90,7 @@ describe('native system font enumeration adapter & SettingsDialog Phase 3 UI', (
             maxWidth: 1024,
             onMaxWidthChange: () => {},
             themePreference: {mode: 'dark', themeId: 'default'},
+            resolvedColorScheme: 'dark',
             availableThemes: defaultThemeRegistry.list(),
             onThemeChange: () => {},
             editorThemePreference: editorTheme,
