@@ -325,7 +325,7 @@ export function CommandDock(props: CommandDockProps) {
         aria-hidden={!revealed}
         onPointerLeave={leaveLayer}
         onPointerDown={beginPress}
-        className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-md transition-opacity duration-200 ${
+        className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-lg transition-opacity duration-200 ${
           revealed
             ? 'pointer-events-auto cursor-grab touch-none select-none opacity-100 active:cursor-grabbing'
             : 'pointer-events-none opacity-0'
@@ -396,7 +396,7 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-md hover:border-primary-surface-edge"
+        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-lg hover:border-primary-surface-edge"
       >
         {Math.round(ratio * 100)}%
       </button>
