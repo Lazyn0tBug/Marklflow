@@ -258,9 +258,10 @@ export function CommandDock(props: CommandDockProps) {
     element.addEventListener('pointercancel', cancel);
   };
 
-  /** **进度环** ✓：画在盘外一圈（此前画在盘内被不透明盘面盖住 ⇒⇒ "看不清"的根因 ✓）；
-   * `stroke-dasharray` 画比例 ✓ 旋转 -90° 从顶部起笔 ✓。 */
-  const ringR = 24;
+  /** **进度环** ✓：**中线压在盘缘上**（盘 40px ⇒⇒ r=20，盘面内外各 1.5px，与盘一体无间隙 ✓；
+   * 曾画在盘内被不透明盘面盖住 ⇒⇒"看不清"的根因 ✓；也曾外移留隙 ⇒⇒ 盘环之间露白线 ✓）。
+   * SVG 画在中心盘按钮**之后** ⇒⇒ 环盖在盘缘上方 ✓。`stroke-dasharray` 画比例 ✓ -90° 顶部起笔 ✓。 */
+  const ringR = 20;
   const ringC = 2 * Math.PI * ringR;
 
   // **座位配置表** ✓（不写死 ✓）：全屏座位只换字义 ✓。
@@ -375,32 +376,8 @@ export function CommandDock(props: CommandDockProps) {
           revealed ? 'pointer-events-none' : 'pointer-events-auto touch-none'
         }`}
       />
-      {/* **进度环 + 中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓。 */}
-      <svg
-        width={2 * ringR + 8}
-        height={2 * ringR + 8}
-        viewBox={`0 0 ${2 * ringR + 8} ${2 * ringR + 8}`}
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90"
-      >
-        <circle
-          cx={ringR + 4}
-          cy={ringR + 4}
-          r={ringR}
-          fill="none"
-          strokeWidth={6}
-          className="stroke-edge"
-        />
-        <circle
-          cx={ringR + 4}
-          cy={ringR + 4}
-          r={ringR}
-          fill="none"
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeDasharray={`${ratio * ringC} ${ringC}`}
-          className="stroke-primary-ink transition-[stroke-dasharray] duration-150"
-        />
-      </svg>
+      {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
+          画在进度环之前 ⇒⇒ 环盖在盘缘上方（贴合一体 ✓）。 */}
       <button
         type="button"
         aria-label="回到顶部"
@@ -423,6 +400,33 @@ export function CommandDock(props: CommandDockProps) {
       >
         {Math.round(ratio * 100)}%
       </button>
+      {/* **进度环** ✓：3px、中线压盘缘 ✓ 画在盘之后 ⇒⇒ 盖在盘缘上方（无间隙 ✓ 无悬浮底带 ✓）；
+          轨道色 = 边缘 token（读作加粗的盘沿 ✓）进度色 = primary-ink ✓。 */}
+      <svg
+        width={2 * ringR + 8}
+        height={2 * ringR + 8}
+        viewBox={`0 0 ${2 * ringR + 8} ${2 * ringR + 8}`}
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90"
+      >
+        <circle
+          cx={ringR + 4}
+          cy={ringR + 4}
+          r={ringR}
+          fill="none"
+          strokeWidth={3}
+          className="stroke-edge"
+        />
+        <circle
+          cx={ringR + 4}
+          cy={ringR + 4}
+          r={ringR}
+          fill="none"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeDasharray={`${ratio * ringC} ${ringC}`}
+          className="stroke-primary-ink transition-[stroke-dasharray] duration-150"
+        />
+      </svg>
     </div>
   );
 }
