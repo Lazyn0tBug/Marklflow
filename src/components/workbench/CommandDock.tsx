@@ -328,7 +328,7 @@ export function CommandDock(props: CommandDockProps) {
     top: R + ORBIT * Math.sin((angleDeg * Math.PI) / 180) - SEAT / 2,
   });
   const seat =
-    'mf-button absolute flex items-center justify-center rounded-full border border-edge bg-surface text-ink-secondary shadow-md shadow-primary-ink/30 hover:text-primary-ink transition-colors';
+    'mf-button absolute flex items-center justify-center rounded-full border border-edge bg-surface text-ink-secondary hover:text-primary-ink transition-colors';
 
   return (
     <div
@@ -339,25 +339,27 @@ export function CommandDock(props: CommandDockProps) {
       className="pointer-events-none fixed z-40 rounded-full"
       style={{left, top, width: 2 * R, height: 2 * R}}
     >
-      {/* **盘身（工具环层）** ✓：展开才可见可命中 ✓ 隐藏时零命中面 ✓（INV-DOCK-7 ✓）。 */}
+      {/* **盘身（工具环层）** ✓：展开才可见可命中 ✓ 隐藏时零命中面 ✓（INV-DOCK-7 ✓）。
+          **无底色无描边无盒影** ✓：填充盘面读作"指示环外缘一圈不透明的环" ✗、
+          盒影围着整个盘面填背景 ✗ ⇒⇒ 深度只交给环带的 drop-shadow ✓（贴描边走 ✓）。 */}
       <div
         title="拖动工具坞"
         aria-hidden={!revealed}
         onPointerLeave={leaveLayer}
         onPointerDown={beginPress}
-        className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-lg shadow-primary-ink/30 transition-opacity duration-200 ${
+        className={`absolute inset-0 rounded-full transition-opacity duration-200 ${
           revealed
             ? 'pointer-events-auto cursor-grab touch-none select-none opacity-100 active:cursor-grabbing'
             : 'pointer-events-none opacity-0'
         }`}
       >
         {/* **环带** ✓：宽描边圆 ⇒⇒ 座位坐在带上，读起来是一张完整的工具盘 ✓（色系走语义 token ✓）；
-            投影走主题色 drop-shadow（黑影在深色主题不可见 ✓ Button/FrameBar 同款配方 ✓）。 */}
+            投影走主题色 drop-shadow（贴环缘 ✓ 黑影在深色主题不可见 ✓）。 */}
         <svg
           width={2 * R}
           height={2 * R}
           viewBox={`0 0 ${2 * R} ${2 * R}`}
-          className="absolute inset-0 drop-shadow-md drop-shadow-primary-ink/30"
+          className="absolute inset-0 drop-shadow-lg drop-shadow-primary-ink/30"
         >
           <circle
             cx={R}
