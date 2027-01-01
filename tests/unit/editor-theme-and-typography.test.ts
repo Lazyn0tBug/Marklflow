@@ -339,6 +339,8 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
             themePreference: {mode: 'dark', themeId: 'default'},
             availableThemes: defaultThemeRegistry.list(),
             resolvedColorScheme: 'dark',
+            fullscreenChrome: {topBar: false, statusBar: false},
+            onFullscreenChromeChange: vi.fn(),
             onThemeChange: vi.fn(),
             editorThemePreference: DEFAULT_EDITOR_THEME_PREFERENCE,
             onEditorThemeChange,

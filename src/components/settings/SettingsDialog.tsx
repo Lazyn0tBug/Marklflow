@@ -66,6 +66,7 @@ import {
   type UiFontScale,
 } from '@/src/application/theme/typography';
 import {Button} from '../controls/Button';
+import type {FullscreenChrome} from '@/src/application/workbench/preferencesPort';
 
 /**
  * MarkFlow (墨流) 统一设置对话框
@@ -93,6 +94,9 @@ export interface SettingsDialogProps {
   themePreference: ThemePreference;
   availableThemes: readonly UiThemeDefinition[];
   onThemeChange: (next: ThemePreference) => void;
+  /** **全屏界面保留度** ✓：容器声明的那一份 ✓（默认 = 只留盘 ✓）。 */
+  fullscreenChrome: FullscreenChrome;
+  onFullscreenChromeChange: (next: FullscreenChrome) => void;
   /**
    * **应用的明暗事实** ✓：App 从平台主题门面（`platform/theme.ts` 唯一出处 ✓）订阅的那一份 ✓
    * ⇒⇒ 编辑器主题预览的兜底用它 ✓ 不再直读 `matchMedia` ✓
@@ -288,6 +292,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onMaxWidthChange,
   themePreference,
   resolvedColorScheme,
+  fullscreenChrome,
+  onFullscreenChromeChange,
   availableThemes,
   onThemeChange,
   editorThemePreference = DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -601,6 +607,39 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </label>
                 <p id="soft-wrap-description" className="text-xs text-ink-muted">
                   仅调整编辑器显示，不改变正文换行。关闭后可水平滚动。
+                </p>
+              </div>
+
+              {/* **全屏显示** ✓（2027-01-02 ✓）：默认两块都不保留 = 只留盘 ✓ 坞是退出门 ✓。 */}
+              <div className="pt-1 space-y-1.5">
+                <span className="block text-xs font-medium text-ink">全屏显示</span>
+                <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fullscreenChrome.topBar}
+                    onChange={(event) =>
+                      onFullscreenChromeChange({...fullscreenChrome, topBar: event.target.checked})
+                    }
+                    className="accent-primary-bright"
+                  />
+                  显示主工具栏
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fullscreenChrome.statusBar}
+                    onChange={(event) =>
+                      onFullscreenChromeChange({
+                        ...fullscreenChrome,
+                        statusBar: event.target.checked,
+                      })
+                    }
+                    className="accent-primary-bright"
+                  />
+                  显示状态栏
+                </label>
+                <p className="text-xs text-ink-muted">
+                  进入全屏时保留这些界面；默认只留常驻工具盘（它是退出口）。
                 </p>
               </div>
 

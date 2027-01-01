@@ -139,6 +139,7 @@ describe('document store & preferences pure ports (S3)', () => {
       softWrap: false,
       contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
       syncScroll: DEFAULT_SYNC_SCROLL,
+      fullscreenChrome: {topBar: false, statusBar: false},
       splitRatio: 0.66,
       theme: {mode: 'light', themeId: 'default'},
       editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -149,6 +150,7 @@ describe('document store & preferences pure ports (S3)', () => {
       softWrap: false,
       contentMaxWidth: 1440,
       syncScroll: false,
+      fullscreenChrome: {topBar: true, statusBar: true},
       splitRatio: 0.42,
       theme: {mode: 'system', themeId: 'default'},
       editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -159,12 +161,14 @@ describe('document store & preferences pure ports (S3)', () => {
       softWrap: false,
       contentMaxWidth: 1440,
       syncScroll: false,
+      fullscreenChrome: {topBar: true, statusBar: true},
       splitRatio: 0.42,
       theme: {mode: 'system', themeId: 'default'},
       editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
       typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     });
     // Single corrupted field falls back independently without discarding valid siblings.
+    // **缺键与损坏各回落各的** ✓：`fullscreenChrome` 缺键/缺字段都回落默认（只留盘 ✓）。
     expect(
       parseWorkbenchPreferences(
         JSON.stringify({
@@ -172,6 +176,7 @@ describe('document store & preferences pure ports (S3)', () => {
           softWrap: false,
           contentMaxWidth: 'invalid',
           syncScroll: false,
+          fullscreenChrome: {topBar: true},
           splitRatio: 0.42,
           theme: {mode: 'light', themeId: 'default'},
         }),
@@ -181,6 +186,7 @@ describe('document store & preferences pure ports (S3)', () => {
       softWrap: false,
       contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
       syncScroll: false,
+      fullscreenChrome: {topBar: false, statusBar: false},
       splitRatio: 0.42,
       theme: {mode: 'light', themeId: 'default'},
       editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -191,21 +197,25 @@ describe('document store & preferences pure ports (S3)', () => {
       softWrap: false,
       contentMaxWidth: 1280,
       syncScroll: false,
+      fullscreenChrome: {topBar: false, statusBar: true},
       splitRatio: 0.4,
     });
     expect(prefs.readSoftWrap()).toBe(false);
     expect(prefs.readContentMaxWidth()).toBe(1280);
     expect(prefs.readSyncScroll()).toBe(false);
+    expect(prefs.readFullscreenChrome()).toEqual({topBar: false, statusBar: true});
     expect(prefs.readSplitRatio()).toBe(0.4);
     prefs.writeSoftWrap(true);
     prefs.writeContentMaxWidth('full');
     prefs.writeSyncScroll(true);
+    prefs.writeFullscreenChrome({topBar: true, statusBar: true});
     prefs.writeSplitRatio(0.62);
     expect(prefs.readAll()).toEqual({
       version: 1,
       softWrap: true,
       contentMaxWidth: 'full',
       syncScroll: true,
+      fullscreenChrome: {topBar: true, statusBar: true},
       splitRatio: 0.62,
       theme: {mode: 'dark', themeId: 'default'},
       editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,

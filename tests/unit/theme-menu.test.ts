@@ -175,6 +175,8 @@ describe('CSS semantic token bridge & TopBar theme popover (T2)', () => {
             onThemeChange: (next) => changes.push(next),
             fullscreen: false,
             onToggleFullscreen: () => {},
+            fullscreenChrome: {topBar: false, statusBar: false},
+            onFullscreenChromeChange: () => {},
             isDirty: false,
             saveView: {
               bindingState: 'none',

@@ -48,6 +48,7 @@ import {ThemeMenuButton} from './ThemeMenuButton';
 import {FrameBar, FrameBrand} from './FrameBar';
 import {SettingsDialog, type SettingsSection} from '../settings/SettingsDialog';
 import type {ChromeLayout} from '../../application/workbench/windowChrome';
+import type {FullscreenChrome} from '../../application/workbench/preferencesPort';
 
 export type ViewMode = 'split' | 'edit' | 'reading' | 'a4';
 
@@ -99,6 +100,9 @@ export interface TopBarProps {
   resolvedColorScheme: ResolvedColorScheme;
   availableThemes: readonly UiThemeDefinition[];
   onThemeChange: (next: ThemePreference) => void;
+  /** **全屏界面保留度** ✓：容器声明的那一份 ✓ 设置里改它 ✓（默认 = 只留盘 ✓）。 */
+  fullscreenChrome: FullscreenChrome;
+  onFullscreenChromeChange: (next: FullscreenChrome) => void;
   editorThemePreference?: EditorThemePreference;
   availableEditorThemes?: readonly EditorThemeDefinition[];
   resolvedEditorTheme?: ResolvedEditorTheme;
@@ -177,6 +181,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   settingsRequest,
   themePreference,
   resolvedColorScheme,
+  fullscreenChrome,
+  onFullscreenChromeChange,
   availableThemes,
   onThemeChange,
   editorThemePreference,
@@ -359,6 +365,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           availableThemes={availableThemes}
           onThemeChange={onThemeChange}
           resolvedColorScheme={resolvedColorScheme}
+          fullscreenChrome={fullscreenChrome}
+          onFullscreenChromeChange={onFullscreenChromeChange}
           {...(editorThemePreference ? {editorThemePreference} : {})}
           {...(availableEditorThemes ? {availableEditorThemes} : {})}
           {...(resolvedEditorTheme ? {resolvedEditorTheme} : {})}

@@ -123,6 +123,36 @@ test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
   await expect(page.getByRole('button', {name: '设置', exact: true})).toBeVisible();
 });
 
+test('坞：设置里勾选全屏保留状态栏后，全屏中状态栏在（默认只留盘不受影响）', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 全屏保留\n\n正文。');
+  await ready(page);
+
+  // **设置里勾「显示状态栏」** ✓：设置 → 工作台 → 全屏显示 ✓（偏好落盘 ✓）。
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  const statusBarToggle = page.getByRole('checkbox', {name: '显示状态栏'});
+  await expect(statusBarToggle).toBeVisible();
+  await expect(statusBarToggle).not.toBeChecked(); // **默认不保留** ✓（只留盘 ✓）。
+  await statusBarToggle.check();
+  await page.keyboard.press('Escape'); // 关掉对话框 ✓。
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  await revealTools(page);
+  await dock.getByRole('button', {name: '进入全屏'}).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  // **勾了就保留** ✓：状态栏在全屏中仍在 ✓；顶栏没勾照样隐藏 ✓。
+  await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: '设置', exact: true})).toBeHidden();
+  await expect(dock).toBeVisible();
+
+  // **退出恢复无关偏好** ✓：两块都回来 ✓。
+  await dock.getByRole('button', {name: '退出全屏'}).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+  await expect(page.getByRole('button', {name: '设置', exact: true})).toBeVisible();
+});
+
 test('坞：静息按住指示盘即拖，近下缘松手吸附下缘', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);

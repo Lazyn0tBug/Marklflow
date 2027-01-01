@@ -59,6 +59,8 @@ function makeSettingsProps(overrides: Partial<SettingsDialogProps> = {}): Settin
     availableThemes: [DEFAULT_UI_THEME],
     onThemeChange: vi.fn(),
     resolvedColorScheme: 'dark',
+    fullscreenChrome: {topBar: false, statusBar: false},
+    onFullscreenChromeChange: vi.fn(),
     paperTheme: 'clean-white',
     codeTheme: 'light-clean',
     formulaTheme: 'document-ink',

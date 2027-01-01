@@ -1711,6 +1711,11 @@ export default function App() {
       exportButtonRef={exportButtonRef}
       fullscreen={fullscreen}
       onToggleFullscreen={() => void toggleFullscreen()}
+      fullscreenChrome={workbenchState.preferences.fullscreenChrome}
+      onFullscreenChromeChange={(nextFullscreenChrome) => {
+        workbench.dispatch({type: 'preference.fullscreenChrome', value: nextFullscreenChrome});
+        defaultPreferencesPort.writeFullscreenChrome(nextFullscreenChrome);
+      }}
       onOpenAbout={() => setAboutDialogOpen(true)}
       onOpenMessages={import.meta.env.DEV ? () => setMessageGalleryOpen(true) : undefined}
       documentTitle={currentDoc.meta.title}
@@ -1965,9 +1970,9 @@ export default function App() {
         inert={exportModalOpen}
         frame={windowChrome.border}
         notices={notices}
-        // **全屏只留盘** ✓（2027-01-01 定案 ✓）：全屏时顶栏与状态栏都不给壳 ✓
-        // 唯一保留的工具栏是坞 ✓（它是退出门 ✓）。
-        top={fullscreen ? undefined : topBar}
+        // **全屏显示可配置** ✓（2027-01-02 ✓）：默认只留盘 ✓（坞是退出门 ✓）；
+        // 设置「工作台 → 全屏显示」可让顶栏/状态栏在全屏时保留 ✓。
+        top={fullscreen && !workbenchState.preferences.fullscreenChrome.topBar ? undefined : topBar}
         workbenchRef={attachWorkbench}
         sidebar={sidebar}
         sidebarColumn={{
@@ -1977,7 +1982,11 @@ export default function App() {
           onExpand: handleToggleSidebar,
         }}
         main={panes}
-        status={fullscreen ? undefined : statusBar}
+        status={
+          fullscreen && !workbenchState.preferences.fullscreenChrome.statusBar
+            ? undefined
+            : statusBar
+        }
         overlays={overlays}
       />
     </StatusBoardProvider>

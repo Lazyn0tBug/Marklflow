@@ -91,6 +91,8 @@ describe('native system font enumeration adapter & SettingsDialog Phase 3 UI', (
             onMaxWidthChange: () => {},
             themePreference: {mode: 'dark', themeId: 'default'},
             resolvedColorScheme: 'dark',
+            fullscreenChrome: {topBar: false, statusBar: false},
+            onFullscreenChromeChange: () => {},
             availableThemes: defaultThemeRegistry.list(),
             onThemeChange: () => {},
             editorThemePreference: editorTheme,
