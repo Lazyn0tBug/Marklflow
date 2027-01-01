@@ -2,8 +2,9 @@ import {test, expect, type Page} from './fixtures';
 import {sourceEditor} from './editor';
 
 /**
- * **常驻工具坞** ✓（规格：`docs/specs/command-dock.md` ✓）：
- * 常驻可见 ✓ 比例随滚动 ✓ 回顶两侧同动 ✓ 座位开关有效 ✓ 全屏字义互换 ✓ 拖动吸附 ✓。
+ * **常驻工具盘** ✓（规格：`docs/specs/command-dock.md` ✓）：
+ * 两层显隐（静息只露比例指示 ✓ 悬停 2s 展开工具环 ✓）✓ 比例随滚动 ✓ 回顶两侧同动 ✓
+ * 座位开关有效 ✓ 全屏字义互换 ✓ 拖盘身吸附 ✓ 默认右下 ✓ 位置随会话回来 ✓。
  */
 
 async function ready(page: Page): Promise<void> {
@@ -12,7 +13,14 @@ async function ready(page: Page): Promise<void> {
   });
 }
 
-test('坞：比例随滚动，点击中心盘两侧回顶', async ({page}) => {
+/** **悬停展开** ✓：指针停在比例指示上满 2s ⇒⇒ `data-revealed` 翻真 ✓（INV-DOCK-7 ✓）。 */
+async function revealTools(page: Page): Promise<void> {
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  await dock.getByRole('button', {name: '回到顶部'}).hover();
+  await expect(dock).toHaveAttribute('data-revealed', 'true', {timeout: 3000});
+}
+
+test('坞：静息只露指示（默认右下），比例随滚动，点击中心盘两侧回顶', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
   await editor.expectVisible();
@@ -25,7 +33,15 @@ test('坞：比例随滚动，点击中心盘两侧回顶', async ({page}) => {
   const dock = page.getByRole('toolbar', {name: '工具坞'});
   const dial = dock.getByRole('button', {name: '回到顶部'});
   await expect(dock).toBeVisible();
+  await expect(dock).toHaveAttribute('data-revealed', 'false');
   await expect(dial).toHaveText('0%');
+
+  // **默认落右下** ✓（规格"默认停在右下角" ✓）：贴状态栏让位线 ✓ 靠右缘 ✓。
+  const viewport = page.viewportSize()!;
+  const rest = (await dock.boundingBox())!;
+  expect(rest.x + rest.width).toBeGreaterThanOrEqual(viewport.width - 24);
+  expect(rest.y + rest.height).toBeGreaterThan(viewport.height - 64);
+  expect(rest.y + rest.height).toBeLessThanOrEqual(viewport.height - 24);
 
   // **滚到半途** ✓：比例随之变化 ✓（预览滚动面的事实 ✓）。
   const preview = page.locator('[data-view=html] > .mf-view');
@@ -45,7 +61,7 @@ test('坞：比例随滚动，点击中心盘两侧回顶', async ({page}) => {
   await expect(dial).toHaveText('0%');
 });
 
-test('坞：座位开关各有效，可及名与顶栏错开', async ({page}) => {
+test('坞：悬停展开工具环，座位开关各有效，可及名与顶栏错开', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
   await editor.expectVisible();
@@ -53,13 +69,13 @@ test('坞：座位开关各有效，可及名与顶栏错开', async ({page}) =>
   await ready(page);
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
+  await revealTools(page);
   // **切换预览区** ✓：预览列消失 ✓ 再点回来 ✓（TopBar 的按下态同步翻转 ✓）。
   await dock.getByRole('button', {name: '切换预览区'}).click();
   await expect(page.locator('[data-view=html]')).toHaveCount(0);
-  await expect(page.getByRole('button', {name: '预览', exact: true})).not.toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('banner').getByRole('button', {name: '预览', exact: true}),
+  ).not.toHaveAttribute('aria-pressed', 'true');
   await dock.getByRole('button', {name: '切换预览区'}).click();
   await expect(page.locator('[data-view=html] > .mf-view')).toBeVisible();
 
@@ -84,6 +100,7 @@ test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
   await ready(page);
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
+  await revealTools(page);
   const seat = dock.getByRole('button', {name: '进入全屏'});
   // **先等落盘** ✓：状态栏那一行作为"保留"的观察点 ✓。
   await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
@@ -99,7 +116,7 @@ test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
   await expect(dock.getByRole('button', {name: '进入全屏'})).toBeVisible();
 });
 
-test('坞：拖动把手，松手吸附下缘并钳制视口', async ({page}) => {
+test('坞：悬停展开后拖盘身，松手吸附下缘并钳制视口', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
   await editor.expectVisible();
@@ -107,19 +124,23 @@ test('坞：拖动把手，松手吸附下缘并钳制视口', async ({page}) =>
   await ready(page);
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
-  const grip = page.locator('[title="拖动工具坞"]');
-  const gripBox = (await grip.boundingBox())!;
+  await revealTools(page);
+  // **抓盘身顶部带面** ✓（无座位的空档 ✓ 中心盘之上 ✓）：整个盘身即拖动面 ✓。
+  const body = page.locator('[title="拖动工具坞"]');
+  const bodyBox = (await body.boundingBox())!;
   const viewport = page.viewportSize()!;
+  const grabX = bodyBox.x + bodyBox.width / 2;
+  const grabY = bodyBox.y + 12;
 
   // **拖到左半边松手** ✓：吸附**下缘** ✓（到下缘更近 ✓）x 落在左半 ✓。
-  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.move(grabX, grabY);
   await page.mouse.down();
   await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});
   await page.mouse.up();
 
   const box = (await dock.boundingBox())!;
   expect(box.x + box.width / 2).toBeLessThan(viewport.width / 2);
-  // 坞的底缘贴着"状态栏让位线"附近 ✓（钳制 ✓ 不出界 ✓）。
+  // 盘的底缘贴着"状态栏让位线"附近 ✓（钳制 ✓ 不出界 ✓）。
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 24);
   expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 60);
 });
@@ -132,12 +153,13 @@ test('坞：拖过一次后重载页面，位置记忆随会话快照回来', as
   await ready(page);
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
-  const grip = page.locator('[title="拖动工具坞"]');
-  const gripBox = (await grip.boundingBox())!;
+  await revealTools(page);
+  const body = page.locator('[title="拖动工具坞"]');
+  const bodyBox = (await body.boundingBox())!;
   const viewport = page.viewportSize()!;
 
   // **先拖到下缘左半** ✓：吸附并写入会话快照 ✓。
-  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.move(bodyBox.x + bodyBox.width / 2, bodyBox.y + 12);
   await page.mouse.down();
   await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});
   await page.mouse.up();
@@ -145,7 +167,7 @@ test('坞：拖过一次后重载页面，位置记忆随会话快照回来', as
   const before = (await dock.boundingBox())!;
   expect(before.x + before.width / 2).toBeLessThan(viewport.width / 2);
 
-  // **重载** ✓：会话快照里的 dock 字段回来 ✓ 坞落回下缘左半 ✓ 而非默认右缘 ✓。
+  // **重载** ✓：会话快照里的 dock 字段回来 ✓ 盘落回下缘左半 ✓ 而非默认右下 ✓。
   await page.reload();
   const editorAgain = sourceEditor(page);
   await editorAgain.expectVisible();
