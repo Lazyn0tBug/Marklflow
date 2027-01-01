@@ -220,7 +220,6 @@ export function CommandDock(props: CommandDockProps) {
   // **按住即拖的判别状态** ✓：一次按压一条记录 ✓ 越阈值才算拖 ✓；拖后首击吞一次 ✓。
   const pressRef = useRef<{
     readonly element: HTMLElement;
-    readonly pointerId: number;
     readonly grabX: number;
     readonly grabY: number;
     readonly startX: number;
@@ -230,11 +229,12 @@ export function CommandDock(props: CommandDockProps) {
   const justDragged = useRef(false);
 
   const beginPress = (event: React.PointerEvent) => {
+    // **重入保护** ✓：一次只允许一路按压 ✓（双指/笔+触屏的第二指不做拖动 ✓ 两套监听不打架 ✓）。
+    if (pressRef.current) return;
     const element = event.currentTarget as HTMLElement;
     const current = drag ?? snapped;
     const press = {
       element,
-      pointerId: event.pointerId,
       grabX: current.x - event.clientX,
       grabY: current.y - event.clientY,
       startX: event.clientX,

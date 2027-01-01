@@ -17,12 +17,9 @@
      *
      * **由外壳按明暗给** ✓ ⇒⇒ 样式由层叠给出 ✓ ⇒⇒ JS 不抄颜色值 ✓ ⇒⇒
      * （值只在这一处 ✓ ⇒⇒ 角与面同色 ⇒⇒⇒④）
-     * **例外两处** ⇒⇒ 样式表到之前用不上它 ⇒⇒ `index.html` 的首帧底色与桌面主窗口的 `backgroundColor`
-     * 各抄一份深色 ⇒⇒ `tests/unit/startup-background.test.ts` 钉住三处相等（《启动与加载》§6 ✓）。
-     */
-    /*
-     * **appBg 保持 hex** ✓：与 index.html 首帧、tauri.conf.json 桌面窗底色三处被
-     * startup-background 钉住相等 ✓（hex 契约 ✓）；其余灰阶已 oklch 化 ✓。
+     * **appBg 保持 hex 且是例外** ✓：它还要喂原生窗口 `backgroundColor` 与 `<meta theme-color>`；
+     * `index.html` 首帧底色、桌面窗 `backgroundColor` 与它三处被
+     * `startup-background.test.ts` 钉住相等（《启动与加载》§6 ✓）；其余工作台灰阶已 oklch 化 ✓。
      */
     --mf-app-bg: #0a0a0a;
 
