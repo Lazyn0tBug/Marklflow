@@ -86,6 +86,37 @@ export function reactSource(componentStack?: string | null): string {
 }
 
 /**
+ * **字符串拒绝的定位前缀** ✓：实现与单测同源引用 ✓（不散落两处 ✓）。
+ */
+export const STRING_REJECTION_PREFIX = 'rejection:string:';
+/**
+ * **机器文本预算** ✓：`前缀(17) + 160 < payload 层 source 的 200 截断`
+ * ⇒⇒ 内容不会被二段截断 ✓（两处边界各自有注释 ✓）。
+ */
+export const STRING_REJECTION_TEXT_LIMIT = 160;
+/** **控制符边界** ✓：0x00–0x1f 不可见（换行/制表/回车属此族 ✓）；谓词名即语义 ✓ 不用正则 ✓。 */
+const CONTROL_CHAR_LIMIT = 0x20;
+
+const isControlChar = (ch: string): boolean => ch.charCodeAt(0) < CONTROL_CHAR_LIMIT;
+
+/**
+ * **把机器诊断文本压平成单行** ✓：控制符与空白并成单个空格（换行/制表读作分词 ✓）
+ * 其余字符原样 ✓ 再截到预算 ✓。**字符级处理、零正则** ✓
+ * （正则的语义源码不可见 ✓ 控制字节曾被格式化器悄悄改写 ✗ 2027-01-01 ✓）。
+ */
+const flattenRejectionText = (raw: string): string => {
+  const chars: string[] = [];
+  for (const ch of raw) {
+    if (isControlChar(ch) || ch === ' ') {
+      if (chars.length > 0 && chars[chars.length - 1] !== ' ') chars.push(' ');
+      continue;
+    }
+    chars.push(ch);
+  }
+  return chars.join('').trim();
+};
+
+/**
  * **拒绝的来源标识** ✓：**一个定位串** ✓ ⇒⇒ **异常的类型 + 抛出位置** ✓ ⇒⇒
  * **同一个抛出点每次都一样** ✓ ⇒⇒ 循环收敛成一条 ✓。
  *
@@ -94,7 +125,7 @@ export function reactSource(componentStack?: string | null): string {
  *
  * **字符串拒绝带内容前缀** ✓（Windows 现场教训 ✓：Tauri 命令的拒绝都是裸字符串 ✓
  * 只记"string"定位不到任何调用 ✗）——原生命令/应用代码写的拒绝串是**机器诊断文本** ✓
- * 属日志规范的"有界机器标识" ✓：压平空白、去控制符、截断 160 ✓（payload 层再截 200 ✓）。
+ * 属日志规范的"有界机器标识" ✓：压平 + 截断见上 ✓。
  * **含用户数据的拒绝属调用点违规** ✓（调用点不得拿用户内容当拒绝原因 ✓）。
  */
 export function rejectionSource(reason: unknown): string {
@@ -106,14 +137,9 @@ export function rejectionSource(reason: unknown): string {
     return frame ? `${reason.name}@${frame}` : `${reason.name}@no-frame`;
   }
   if (typeof reason === 'string') {
-    const text = reason
-      .split('')
-      .filter((ch) => ch >= ' ')
-      .join('')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 160);
-    return text.length > 0 ? `rejection:string:${text}` : 'rejection:string';
+    return (
+      STRING_REJECTION_PREFIX + flattenRejectionText(reason).slice(0, STRING_REJECTION_TEXT_LIMIT)
+    );
   }
   // **不是 Error 也不是字符串 ⇒ 说明它是哪一种值** ✓（对象/数字等自定义拒绝 ✓）。
   return `rejection:${kindOf(reason)}`;

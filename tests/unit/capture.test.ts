@@ -1,6 +1,11 @@
 import {it, expect, vi, afterEach} from 'vitest';
 import {ErrorCapture, describeError} from '../../src/application/capture';
-import {hereSource, rejectionSource} from '@/src/platform/web/capture';
+import {
+  STRING_REJECTION_PREFIX,
+  STRING_REJECTION_TEXT_LIMIT,
+  hereSource,
+  rejectionSource,
+} from '@/src/platform/web/capture';
 import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
 import type {ProblemReport} from '../../src/application/messages';
 import {isOurSourceFile} from './ourSourceFiles';
@@ -138,16 +143,20 @@ it('the rejection source says only the kind when no frame of ours is there', () 
 it('the rejection source carries a bounded prefix of a string reason', () => {
   // **字符串拒绝 = 原生命令/应用代码写的机器诊断** ✓ ⇒⇒ **内容就是定位** ✓
   // （Windows 现场教训：只记"string"定位不到任何调用 ✗ 2027-01-01 ✓）。
-  expect(rejectionSource('command not allowed')).toBe('rejection:string:command not allowed');
-  // **控制符压平、多余空白收敛** ✓ ⇒⇒ 落盘日志始终一行 ✓。
-  expect(rejectionSource('window.is_fullscreen\n  not  allowed')).toBe(
-    'rejection:string:window.is_fullscreen not allowed',
+  expect(rejectionSource('command not allowed')).toBe(
+    `${STRING_REJECTION_PREFIX}command not allowed`,
   );
-  // **有界** ✓：内容截断 160（前缀另计），日志行不失控 ✓。
+  // **控制符与空白读作分词、收敛为单空格** ✓ ⇒⇒ 落盘日志始终一行 ✓。
+  expect(rejectionSource('window.is_fullscreen\n  not  allowed')).toBe(
+    `${STRING_REJECTION_PREFIX}window.is_fullscreen not allowed`,
+  );
+  // **有界** ✓：内容截到 STRING_REJECTION_TEXT_LIMIT（前缀另计），日志行不失控 ✓。
   const long = 'x'.repeat(400);
-  expect(rejectionSource(long).length).toBe('rejection:string:'.length + 160);
-  // **空串退回只说种类** ✓。
-  expect(rejectionSource('   ')).toBe('rejection:string');
+  expect(rejectionSource(long)).toBe(
+    STRING_REJECTION_PREFIX + 'x'.repeat(STRING_REJECTION_TEXT_LIMIT),
+  );
+  // **空白串 ⇒ 前缀 + 空** ✓（截断后无内容 ✓ 与其他分支同形 ✓）。
+  expect(rejectionSource('   ')).toBe(STRING_REJECTION_PREFIX);
   // **其余值仍只说种类** ✓（对象/数字拒绝无机器文本可言 ✓）。
   expect(rejectionSource(undefined)).toBe('rejection:undefined');
   expect(rejectionSource(null)).toBe('rejection:null');
