@@ -11,18 +11,21 @@ import {
 } from '../../application/workspace/dockStore';
 import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen';
 import {
+  ARC_BOX_PADDING,
   ARC_RADIUS,
   ARC_WIDTH,
   BAND_WIDTH,
   centerOf,
   clamp,
   clampToViewport,
+  DIAL_RADIUS,
   DRAG_THRESHOLD,
   defaultDockPlacement,
   HOVER_REVEAL_MS,
   magnetize,
   ORBIT,
   R,
+  REST_HIT_RADIUS,
   SEAT,
   STATUS_BAR,
   type Viewport,
@@ -354,9 +357,10 @@ export function CommandDock(props: CommandDockProps) {
           scheduleReveal();
           beginPress(event);
         }}
-        className={`absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+        className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
           revealed ? 'pointer-events-none' : 'pointer-events-auto touch-none'
         }`}
+        style={{width: 2 * REST_HIT_RADIUS, height: 2 * REST_HIT_RADIUS}}
       />
       {/* **中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓；
           画在进度弧之前 ⇒⇒ 弧盖在盘缘上方 ✓。
@@ -385,22 +389,23 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink transition-[box-shadow] ${
+        className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink transition-[box-shadow] ${
           revealed ? '' : 'shadow-glow-rest hover:bg-surface-hover'
         }`}
+        style={{width: 2 * DIAL_RADIUS, height: 2 * DIAL_RADIUS}}
       >
         {Math.round(ratio * 100)}%
       </button>
       {/* **进度弧** ✓：一条青弧、无轨道 ✓ 盖在盘缘接缝上方 ✓（弧不在处接缝同色不可见 ✓）。 */}
       <svg
-        width={2 * ARC_RADIUS + 8}
-        height={2 * ARC_RADIUS + 8}
-        viewBox={`0 0 ${2 * ARC_RADIUS + 8} ${2 * ARC_RADIUS + 8}`}
+        width={2 * (ARC_RADIUS + ARC_BOX_PADDING)}
+        height={2 * (ARC_RADIUS + ARC_BOX_PADDING)}
+        viewBox={`0 0 ${2 * (ARC_RADIUS + ARC_BOX_PADDING)} ${2 * (ARC_RADIUS + ARC_BOX_PADDING)}`}
         className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90"
       >
         <circle
-          cx={ARC_RADIUS + 4}
-          cy={ARC_RADIUS + 4}
+          cx={ARC_RADIUS + ARC_BOX_PADDING}
+          cy={ARC_RADIUS + ARC_BOX_PADDING}
           r={ARC_RADIUS}
           fill="none"
           strokeWidth={ARC_WIDTH}

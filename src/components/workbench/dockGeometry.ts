@@ -26,6 +26,8 @@ export const DIAL_RADIUS = 20;
 export const ARC_RADIUS = DIAL_RADIUS;
 /** **进度弧宽** ✓：3px（用户上限 ✓）。 */
 export const ARC_WIDTH = 3;
+/** **进度弧 SVG 盒的四周留白** ✓：盒子 = 2×(弧半径 + 留白) ✓ 弧心 = 盒心 ✓。 */
+export const ARC_BOX_PADDING = 4;
 /** **垫圈中线半径** ✓：座位轨道同值 ✓。 */
 export const ORBIT = 36.75;
 /** **垫圈宽** ✓：内缘 = ORBIT − 宽/2 = 19（缩进盘缘之下 1px ✓）外缘 = 54.5 ✓。 */
