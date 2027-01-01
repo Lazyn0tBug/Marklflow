@@ -5,7 +5,7 @@ import {sourceEditor} from './editor';
  * **常驻工具盘** ✓（规格：`docs/specs/command-dock.md` ✓）：
  * 两层显隐（静息只露比例指示 ✓ 悬停 1s 展开工具环 ✓）✓ 比例随滚动 ✓ 回顶两侧同动 ✓
  * 座位开关有效 ✓ 全屏字义互换 ✓ 按住即拖（静息抓指示 ✓）✓ 默认右下 ✓
- * 角区直落右下 ✓ 缩放不钉默认 ✓ 位置不记忆（刷新回默认 ✓）。
+ * 近缘磁吸（16px 内才吸 ✓）自由停放 ✓ 缩放不钉默认 ✓ 位置不记忆（刷新回默认 ✓）。
  */
 
 async function ready(page: Page): Promise<void> {
@@ -117,7 +117,7 @@ test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
   await expect(dock.getByRole('button', {name: '进入全屏'})).toBeVisible();
 });
 
-test('坞：静息按住指示盘即拖，松手吸附下缘并钳制视口', async ({page}) => {
+test('坞：静息按住指示盘即拖，近下缘松手吸附下缘', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
   await editor.expectVisible();
@@ -132,10 +132,10 @@ test('坞：静息按住指示盘即拖，松手吸附下缘并钳制视口', as
   const grabX = dialBox.x + dialBox.width / 2;
   const grabY = dialBox.y + dialBox.height / 2;
 
-  // **拖到左半边松手** ✓：吸附**下缘** ✓（到下缘更近 ✓）x 落在左半 ✓。
+  // **拖到左半边、贴着下缘松手** ✓：落点进磁吸区 ⇒⇒ 吸附**下缘** ✓ x 落在左半 ✓。
   await page.mouse.move(grabX, grabY);
   await page.mouse.down();
-  await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});
+  await page.mouse.move(viewport.width * 0.2, viewport.height - 6, {steps: 8});
   await page.mouse.up();
 
   const box = (await dock.boundingBox())!;
@@ -143,6 +143,33 @@ test('坞：静息按住指示盘即拖，松手吸附下缘并钳制视口', as
   // 盘的底缘贴着"状态栏让位线"附近 ✓（钳制 ✓ 不出界 ✓）。
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 24);
   expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 60);
+});
+
+test('坞：离开磁吸区松手则自由停放', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 自由停放\n\n正文。');
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  const dial = dock.getByRole('button', {name: '回到顶部'});
+  const dialBox = (await dial.boundingBox())!;
+  const viewport = page.viewportSize()!;
+
+  // **拖到视口中带松手** ✓：距四缘都远 ⇒⇒ 不吸附 ✓ 原地停 ✓。
+  const dropX = Math.round(viewport.width * 0.35);
+  const dropY = Math.round(viewport.height * 0.45);
+  await page.mouse.move(dialBox.x + dialBox.width / 2, dialBox.y + dialBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dropX, dropY, {steps: 8});
+  await page.mouse.up();
+
+  const box = (await dock.boundingBox())!;
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  expect(Math.abs(centerX - dropX)).toBeLessThanOrEqual(2);
+  expect(Math.abs(centerY - dropY)).toBeLessThanOrEqual(2);
 });
 
 test('坞：仅缩放窗口不把默认位置写进会话（重载仍在默认右下）', async ({page}) => {
@@ -178,7 +205,7 @@ test('坞：拖走后重载页面，位置不记忆、回到默认右下', async
   const dialBox = (await dial.boundingBox())!;
   const viewport = page.viewportSize()!;
 
-  // **先拖到下缘左半** ✓：会话内位置生效 ✓。
+  // **先拖到左半边的自由点** ✓：距缘都远 ⇒⇒ 自由停放 ✓（会话内位置生效 ✓）。
   await page.mouse.move(dialBox.x + dialBox.width / 2, dialBox.y + dialBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});

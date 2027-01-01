@@ -61,8 +61,10 @@ const SEAT = 28;
 const HOVER_REVEAL_MS = 1000;
 /** **拖动判别阈值** ✓：按下后位移超过它才算拖动 ✓ 原地松开算点击 ✓（按住即拖 ✓）。 */
 const DRAG_THRESHOLD = 4;
-/** **右下角区阈值** ✓：距两缘都在此内 = 用户在瞄准右下角 ✓ 直落角点 ✓（消除"往右下拖总被右缘抢走"的不对称 ✓）。 */
-const CORNER_ZONE = 120;
+/** **近缘磁吸区** ✓（业界实践 ✓）：落点距缘在此内才吸附那条缘 ✓ 否则自由停放 ✓。
+ * 常驻悬浮件一派（辅助触控/聊天头像）永远吸附 ⇒⇒ 用户嫌太强 ✗；
+ * 设计工具 4–8px、窗管平铺 10–30px ⇒⇒ 取中段 16px ✓（一行可调 ✓）。 */
+const SNAP_ZONE = 16;
 
 type Placement = DockPlacement;
 
@@ -81,6 +83,12 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 const centerOf = (placement: Placement): {x: number; y: number} => {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  if (placement.kind === 'free') {
+    return {
+      x: clamp(placement.x, R, vw - R),
+      y: clamp(placement.y, TOP_SAFE + R, vh - STATUS_BAR - R),
+    };
+  }
   if (placement.edge === 'right') {
     return {x: vw - EDGE_INSET - R, y: clamp(placement.offset, TOP_SAFE + R, vh - STATUS_BAR - R)};
   }
@@ -89,6 +97,7 @@ const centerOf = (placement: Placement): {x: number; y: number} => {
 
 /** **组件默认落点** ✓：下缘贴右（规格"默认停在右下角" ✓）⇒⇒ 渲染兜底与缩放钳制兜底同源 ✓。 */
 const defaultDockPlacement = (): Placement => ({
+  kind: 'edge',
   edge: 'bottom',
   offset: typeof window === 'undefined' ? 0 : window.innerWidth - EDGE_INSET - R,
 });
@@ -119,7 +128,7 @@ export function CommandDock(props: CommandDockProps) {
     };
   }, []);
 
-  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：只钳**记过的位置** ✓。
+  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：只钳**记过的位置** ✓（缘停靠钳缘上偏移 ✓ 自由点钳回视口 ✓）。
   // 没记过就不写（修复：曾把钳制后的默认值写进 store ⇒⇒ 缩放一次窗口就把旧默认钉进会话 ✓）；
   // 默认落点渲染时 `centerOf` 本来就按视口算 ✓ 无可钳 ✓。
   // 监听只挂一次 ✓：位置在事件时刻读（`getDockPlacement` ✓ 快捷键派发器同款惯例 ✓）⇒⇒ 不随渲染重挂 ✓。
@@ -129,13 +138,22 @@ export function CommandDock(props: CommandDockProps) {
       if (!storedPlacement) return;
       const vh = window.innerHeight;
       const vw = window.innerWidth;
+      if (storedPlacement.kind === 'free') {
+        setDockPlacement({
+          kind: 'free',
+          x: clamp(storedPlacement.x, R, vw - R),
+          y: clamp(storedPlacement.y, TOP_SAFE + R, vh - STATUS_BAR - R),
+        });
+        return;
+      }
       setDockPlacement(
         storedPlacement.edge === 'right'
           ? {
+              kind: 'edge',
               edge: 'right',
               offset: clamp(storedPlacement.offset, TOP_SAFE + R, vh - STATUS_BAR - R),
             }
-          : {edge: 'bottom', offset: clamp(storedPlacement.offset, R, vw - R)},
+          : {kind: 'edge', edge: 'bottom', offset: clamp(storedPlacement.offset, R, vw - R)},
       );
     };
     window.addEventListener('resize', reclamp);
@@ -175,17 +193,19 @@ export function CommandDock(props: CommandDockProps) {
   const left = clamp(center.x - R, 0, vw - 2 * R);
   const top = clamp(center.y - R, 0, vh - STATUS_BAR - 2 * R);
 
-  /** **松手吸附** ✓：右下角区直落角点 ✓；其余比较中心到右缘与下缘的距离 ✓ 取更近的那条 ✓
-   * 另一轴钳制 ✓ 记入 store ✓。 */
+  /** **松手落位** ✓（近缘磁吸 ✓）：落点距右/下缘在磁吸区内才吸那条缘 ✓（两条都进区取更近的 ✓）；
+   * 否则**自由停放** ✓（钳制在渲染时做 ✓）。左缘有侧栏轨、顶缘有顶栏 ⇒⇒ 不设磁点 ✓。 */
   const settle = (x: number, y: number) => {
-    const toRight = Math.abs(x - (vw - EDGE_INSET - R));
-    const toBottom = Math.abs(y - (vh - STATUS_BAR - EDGE_INSET - R));
-    if (toRight < CORNER_ZONE && toBottom < CORNER_ZONE) {
-      setDockPlacement({edge: 'bottom', offset: vw - EDGE_INSET - R});
+    const toRight = vw - x;
+    const toBottom = vh - y;
+    const snapRight = toRight < SNAP_ZONE;
+    const snapBottom = toBottom < SNAP_ZONE;
+    if (snapRight && (!snapBottom || toRight <= toBottom)) {
+      setDockPlacement({kind: 'edge', edge: 'right', offset: y});
+    } else if (snapBottom) {
+      setDockPlacement({kind: 'edge', edge: 'bottom', offset: x});
     } else {
-      setDockPlacement(
-        toRight <= toBottom ? {edge: 'right', offset: y} : {edge: 'bottom', offset: x},
-      );
+      setDockPlacement({kind: 'free', x, y});
     }
     setDrag(null);
   };
@@ -308,7 +328,7 @@ export function CommandDock(props: CommandDockProps) {
     top: R + ORBIT * Math.sin((angleDeg * Math.PI) / 180) - SEAT / 2,
   });
   const seat =
-    'mf-button absolute flex items-center justify-center rounded-full border border-edge bg-surface text-ink-secondary shadow-md shadow-primary-surface-deep/30 hover:text-primary-ink transition-colors';
+    'mf-button absolute flex items-center justify-center rounded-full border border-edge bg-surface text-ink-secondary shadow-md shadow-primary-ink/30 hover:text-primary-ink transition-colors';
 
   return (
     <div
@@ -325,7 +345,7 @@ export function CommandDock(props: CommandDockProps) {
         aria-hidden={!revealed}
         onPointerLeave={leaveLayer}
         onPointerDown={beginPress}
-        className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-lg shadow-primary-surface-deep/40 transition-opacity duration-200 ${
+        className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-lg shadow-primary-ink/30 transition-opacity duration-200 ${
           revealed
             ? 'pointer-events-auto cursor-grab touch-none select-none opacity-100 active:cursor-grabbing'
             : 'pointer-events-none opacity-0'
@@ -337,7 +357,7 @@ export function CommandDock(props: CommandDockProps) {
           width={2 * R}
           height={2 * R}
           viewBox={`0 0 ${2 * R} ${2 * R}`}
-          className="absolute inset-0 drop-shadow-md drop-shadow-primary-surface-deep/40"
+          className="absolute inset-0 drop-shadow-md drop-shadow-primary-ink/30"
         >
           <circle
             cx={R}
@@ -397,7 +417,7 @@ export function CommandDock(props: CommandDockProps) {
           }
           props.onBackToTop();
         }}
-        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-lg shadow-primary-surface-deep/40 hover:border-primary-surface-edge"
+        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-lg shadow-primary-ink/30 hover:border-primary-surface-edge"
       >
         {Math.round(ratio * 100)}%
       </button>

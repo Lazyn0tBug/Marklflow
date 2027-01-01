@@ -39,20 +39,25 @@ describe('dockStore', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('停靠位置：写后读一致，缘+偏移同值去重，异值各通知一次', () => {
+  it('停靠位置：写后读一致，同位去重，异位各通知一次（缘停靠与自由点两类）', () => {
     const seen = {count: 0};
     const unsubscribe = subscribeDockPlacement(() => {
       seen.count += 1;
     });
     expect(getDockPlacement()).toBeUndefined();
-    setDockPlacement({edge: 'right', offset: 200});
-    expect(getDockPlacement()).toEqual({edge: 'right', offset: 200});
-    setDockPlacement({edge: 'right', offset: 200});
+    setDockPlacement({kind: 'edge', edge: 'right', offset: 200});
+    expect(getDockPlacement()).toEqual({kind: 'edge', edge: 'right', offset: 200});
+    setDockPlacement({kind: 'edge', edge: 'right', offset: 200});
     expect(seen.count).toBe(1);
-    setDockPlacement({edge: 'bottom', offset: 200});
-    setDockPlacement({edge: 'bottom', offset: 240});
+    setDockPlacement({kind: 'edge', edge: 'bottom', offset: 200});
+    setDockPlacement({kind: 'edge', edge: 'bottom', offset: 240});
     // 同缘同偏移不通知 ✓ 换缘 ✓ 换偏移 ✓ 各通知一次 ✓。
     expect(seen.count).toBe(3);
+    setDockPlacement({kind: 'free', x: 400, y: 300});
+    setDockPlacement({kind: 'free', x: 400, y: 300});
+    // 自由点同位不通知 ✓ 换点通知 ✓。
+    expect(getDockPlacement()).toEqual({kind: 'free', x: 400, y: 300});
+    expect(seen.count).toBe(4);
     unsubscribe();
   });
 });
