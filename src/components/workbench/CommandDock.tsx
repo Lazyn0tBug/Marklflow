@@ -81,6 +81,9 @@ interface SeatTool {
   readonly onActivate: () => void;
 }
 
+/** **图标投影** ✓：primary-ink/20（比垫圈外缘的 /40 弱一档 ✓ 与光晕同一色相 ✓）。 */
+const iconClass = 'h-3.5 w-3.5 drop-shadow-sm drop-shadow-primary-ink/20';
+
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** 停靠位置换算成盘中心（拖动中的自由坐标例外 ✓）。 */
@@ -294,32 +297,28 @@ export function CommandDock(props: CommandDockProps) {
       key: 'outline',
       label: '切换大纲栏',
       title: '大纲',
-      icon: <ListTree className="h-3.5 w-3.5" />,
+      icon: <ListTree className={iconClass} />,
       onActivate: props.onToggleOutline,
     },
     {
       key: 'editor',
       label: '切换编辑区',
       title: '编辑器',
-      icon: <PenLine className="h-3.5 w-3.5" />,
+      icon: <PenLine className={iconClass} />,
       onActivate: props.onToggleEditor,
     },
     {
       key: 'preview',
       label: '切换预览区',
       title: '预览',
-      icon: <BookOpen className="h-3.5 w-3.5" />,
+      icon: <BookOpen className={iconClass} />,
       onActivate: props.onTogglePreview,
     },
     {
       key: 'fullscreen',
       label: fullscreen ? '退出全屏' : '进入全屏',
       title: fullscreen ? '退出全屏' : '全屏',
-      icon: fullscreen ? (
-        <Minimize2 className="h-3.5 w-3.5" />
-      ) : (
-        <Maximize2 className="h-3.5 w-3.5" />
-      ),
+      icon: fullscreen ? <Minimize2 className={iconClass} /> : <Maximize2 className={iconClass} />,
       onActivate: () => void toggleFullscreen(),
     },
   ];
@@ -331,8 +330,10 @@ export function CommandDock(props: CommandDockProps) {
     left: R + ORBIT * Math.cos((angleDeg * Math.PI) / 180) - SEAT / 2,
     top: R + ORBIT * Math.sin((angleDeg * Math.PI) / 180) - SEAT / 2,
   });
+  // **座位无边界** ✓：1px 灰边框是钉在连续表面上的环线 ✗；深度给图标（drop-shadow ✓）
+  // 不给按钮轮廓（盒影 = 每颗按钮外圈一圈晕 ✗ 用户裁决 ✓）。
   const seat =
-    'mf-button absolute flex items-center justify-center rounded-full border border-edge bg-surface text-ink-secondary hover:text-primary-ink transition-colors';
+    'mf-button absolute flex items-center justify-center rounded-full bg-surface text-ink-secondary hover:text-primary-ink transition-colors';
 
   return (
     <div
