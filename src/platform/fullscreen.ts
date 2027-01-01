@@ -1,4 +1,5 @@
 import type {FullscreenPort} from '../application/workbench/fullscreen';
+import {reportFailure} from './failures';
 import {isDesktopRuntime} from './tauri/runtime';
 import {tauriFullscreenPort} from './tauri/fullscreen';
 import {webFullscreenPort} from './web/fullscreen';
@@ -33,9 +34,21 @@ export const defaultFullscreenPort = {
 /**
  * **全屏切换只此一处** ✓：按**当下事实**翻 ✓（读事实而非本地期望 ✓——
  * Web 端浏览器可原生退出 ✓）；F11 处理器与坞的全屏座位都调它 ✓（INV-DOCK-4 ✓）。
+ *
+ * **SDK 拒绝在此接住** ✓（Windows 能力缺失现场 ✓）：调用方都是 `void` ✓
+ * ⇒⇒ 不接住就会逃成未处理 rejection ✓；走失败出口 ⇒⇒ 用户有通知、日志有定位 ✓。
  */
 export async function toggleFullscreen(): Promise<void> {
-  const port = await resolveFullscreenPort();
-  if (await port.isFullscreen()) return port.exit();
-  return port.enter();
+  try {
+    const port = await resolveFullscreenPort();
+    if (await port.isFullscreen()) return port.exit();
+    return port.enter();
+  } catch (error) {
+    await reportFailure({
+      category: 'invoke-rejected',
+      source: 'fullscreen:toggle',
+      detail: String(error),
+      cause: error,
+    });
+  }
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-shell",
-  "description": "Local desktop shell: the event listener, plus the window controls the self-drawn title bar needs (drag, minimize, maximize, close). Still no filesystem, dialog, or remote permissions.",
+  "description": "Local desktop shell: the event listener, plus the window controls the self-drawn title bar needs (drag, minimize, maximize, close) and the fullscreen switch the command dock needs (query and set). Still no filesystem, dialog, or remote permissions.",
   "local": true,
   "windows": ["main"],
   "permissions": [
@@ -11,6 +11,8 @@
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
-    "core:window:allow-is-maximized"
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen"
   ]
 }

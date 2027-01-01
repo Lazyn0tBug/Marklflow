@@ -10,6 +10,7 @@ import {
   type DockPlacement,
 } from '../../application/workspace/dockStore';
 import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen';
+import {reportCapture, rejectionSource} from '../../platform/capture';
 import {
   ARC_BOX_PADDING,
   ARC_RADIUS,
@@ -99,17 +100,28 @@ export function CommandDock(props: CommandDockProps) {
   const revealTimer = useRef<number | null>(null);
 
   // **全屏事实** ✓：订阅端口 ✓（Web 端浏览器原生退出也跟得上 ✓ INV-DOCK-4 ✓）。
+  // **SDK 拒绝不逃** ✓（Windows 能力缺失现场 ✓）：走失败出口上报（去重/限流 ✓）
+  // 降级为"未全屏" ✓；拒绝文本经 `rejectionSource` 带进落盘日志 ✓。
   useEffect(() => {
     let alive = true;
-    void defaultFullscreenPort.isFullscreen().then((value) => {
-      if (alive) setFullscreen(value);
-    });
+    void defaultFullscreenPort
+      .isFullscreen()
+      .then((value) => {
+        if (alive) setFullscreen(value);
+      })
+      .catch((error) => {
+        if (alive) void reportCapture('rejection', error, rejectionSource(error));
+      });
     const unsubscribe = defaultFullscreenPort.subscribe((value) => {
       if (alive) setFullscreen(value);
     });
     return () => {
       alive = false;
-      void unsubscribe.then((off) => off());
+      void unsubscribe
+        .then((off) => off())
+        .catch((error) => {
+          if (alive) void reportCapture('rejection', error, rejectionSource(error));
+        });
     };
   }, []);
 

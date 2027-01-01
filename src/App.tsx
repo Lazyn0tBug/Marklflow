@@ -493,11 +493,21 @@ export default function App() {
    */
   const windowChrome = useWindowChromeLayout();
   useEffect(() => {
-    void host.windowAppearance.syncAppearance({
-      scheme: resolvedTheme.colorScheme,
-      backgroundHex: resolvedTheme.tokens.appBg,
-      roundedCorners: windowChrome.border,
-    });
+    void host.windowAppearance
+      .syncAppearance({
+        scheme: resolvedTheme.colorScheme,
+        backgroundHex: resolvedTheme.tokens.appBg,
+        roundedCorners: windowChrome.border,
+      })
+      .catch(
+        (error) =>
+          void reportFailure({
+            category: 'invoke-rejected',
+            source: 'window-appearance:sync',
+            detail: String(error),
+            cause: error,
+          }),
+      );
   }, [host, resolvedTheme.colorScheme, resolvedTheme.tokens.appBg, windowChrome.border]);
   const demoMessages = useDemoMessages();
 
