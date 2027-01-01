@@ -513,6 +513,12 @@ fn record_web_event_for(
         // **两种形态是同一份文本** ✓ ⇒ ⇒ 不靠"续写上一个字段"还原 ✓（基座 §5.2 ✓）。
         let normalized = sanitize_log_value(&source, 200);
         fields.insert("source".to_owned(), normalized);
+    } else if event.event == WebEventKind::PageError {
+        // **页面缺定位串 ⇒ 明说** ✓（"每条失败记录必须可定位" ✓ 2027-01-01 ✓）：
+        // 页面侧的捕获链断了（无栈错误、跨 realm ⇒⇒ `ourFrame` 落空）⇒⇒
+        // 记录不带 source 就只剩"出了个错" ⇒⇒ 每次都得开控制台找那一行 ✗
+        // ⇒⇒ 这一句本身就是诊断 ✓：定位链断了、且是页面侧断的 ✓。
+        fields.insert("source".to_owned(), "locator-absent".to_owned());
     }
     let level = if event.event == WebEventKind::PageError {
         "WARN"
@@ -1038,6 +1044,43 @@ mod tests {
         );
         // **原文 message 仍然不进日志** ✓ ⇒ ⇒ 用户数据不落日志 ✓。
         assert!(!text.contains("message"), "日志里落了原始异常文本：{text}");
+    }
+
+    #[test]
+    fn inv_log_6_a_page_error_without_a_source_says_the_locator_is_absent() {
+        // **INV-LOG-6 每条失败记录必须可定位** ✓ ⇒ ⇒ 页面缺定位串时本侧明说 ✗ ⇒⇒
+        // 记录不会静默缩成"出了个错" ✓（2027-01-01 ✓ 这一句本身就是诊断 ✓）。
+        let (emitter, receiver, _health) = test_emitter(8);
+        assert_eq!(
+            record_web_event_for(
+                &web_identity("main", "main"),
+                r#"{"event":"page_error","error_category":"rejection"}"#.to_owned(),
+                &emitter
+            ),
+            WEB_ACCEPTED
+        );
+        let record = receiver.try_recv().expect("记录已入队");
+        let text = String::from_utf8(record.bytes).expect("记录是 UTF-8");
+        assert!(
+            text.contains("\"source\":\"locator-absent\""),
+            "页面缺定位串时没有明说：{text}"
+        );
+
+        // **明说只给失败类** ✓ ⇒⇒ 里程碑（`page_ready` ✓）靠事件名定位 ✓ 不掺这一句 ✓。
+        assert_eq!(
+            record_web_event_for(
+                &web_identity("main", "main"),
+                r#"{"event":"page_ready"}"#.to_owned(),
+                &emitter
+            ),
+            WEB_ACCEPTED
+        );
+        let record = receiver.try_recv().expect("记录已入队");
+        let text = String::from_utf8(record.bytes).expect("记录是 UTF-8");
+        assert!(
+            !text.contains("locator-absent"),
+            "非失败事件不该带 locator-absent：{text}"
+        );
     }
 
     #[test]

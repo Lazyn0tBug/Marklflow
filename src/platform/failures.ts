@@ -1,6 +1,6 @@
 import {messageText, type MessageCategory} from '../application/messages';
 import {noticeStore, notifiesUser, type NoticeTone} from '../application/notices';
-import {ourFrame} from './callsite';
+import {LOCATOR_ABSENT, ourFrame} from './callsite';
 import {resolveMessagePort} from './messages';
 
 /**
@@ -59,7 +59,9 @@ export async function reportFailure(input: FailureInput): Promise<string> {
   // **调用点没给定位串 ⇒⇒ 这一层替它补上** ✓ ⇒⇒ 位置由发射点自己带 ✓ ⇒⇒
   // 不用给每个调用点手写 ✓ ⇒⇒ 也就不会"漏填一个就没有定位" ✓ ⇒⇒
   // 日志因此能指出**在我们代码的哪一处** ✓（基座 §5.2 ✓）。
-  const source = input.source ?? ourFrame(new Error().stack, 1);
+  // **算不出来也明说** ✓：无栈错误、跨 realm ⇒⇒ `ourFrame` 落空 ⇒⇒
+  // 记录不会静默缩成"只有类别" ✗ ⇒⇒ "定位链断了"本身就是诊断 ✓（2027-01-01 ✓）。
+  const source = input.source ?? ourFrame(new Error().stack, 1) ?? LOCATOR_ABSENT;
   // 通知面立即同步落入，用户反馈不被日志通道延迟；随后真实 await 有界上报完成。
   if (notifiesUser(input.category)) {
     noticeStore.push({
@@ -69,7 +71,7 @@ export async function reportFailure(input: FailureInput): Promise<string> {
       diagnosticId,
     });
   }
-  await reportToPort(source === undefined ? input : {...input, source}, diagnosticId);
+  await reportToPort({...input, source}, diagnosticId);
   return diagnosticId;
 }
 

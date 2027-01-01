@@ -1,6 +1,6 @@
 import {ErrorCapture} from '../../application/capture';
 import type {MessageCategory, WebEvent} from '../../application/messages';
-import {ourFrame} from '../callsite';
+import {LOCATOR_ABSENT, ourFrame} from '../callsite';
 import {reportFailure} from '../failures';
 import {resolveMessagePort} from '../messages';
 
@@ -77,12 +77,18 @@ export function reportCapture(
  * 同一个抛出点每次都一样 ✓ ⇒⇒ 渲染循环收敛成一条 ✓（P-3 ✓）⇒⇒ 而不同的组件
  * 仍然是不同的问题 ✓ ⇒⇒ 一次崩两处不会只看见一处 ✓。
  */
-export function reactSource(componentStack?: string | null): string {
+export function reactSource(componentStack?: string | null, error?: unknown): string {
   const frame = (componentStack ?? '')
     .split('\n')
     .map((part) => part.trim())
     .find((part) => part.length > 0);
-  return frame ?? 'react';
+  if (frame) return frame;
+  // **组件栈缺席**（水合/跨 realm 等路径 ✓）⇒⇒ 退到异常栈里**我们产物**的那一帧 ✓
+  // ⇒⇒ 仍拿不到就明说 ✓ ⇒⇒ 只说种类的 'react' 不再是出口 ✓
+  // （"每条落盘记录必须可定位" ✓ 规范不变量 ✓ 2027-01-01 ✓）。
+  const stack = error instanceof Error ? error.stack : undefined;
+  const ours = ourFrame(stack);
+  return ours ? `react@${ours}` : 'react@no-stack';
 }
 
 /**
@@ -94,6 +100,15 @@ export const STRING_REJECTION_PREFIX = 'rejection:string:';
  * ⇒⇒ 内容不会被二段截断 ✓（两处边界各自有注释 ✓）。
  */
 export const STRING_REJECTION_TEXT_LIMIT = 160;
+/**
+ * **对象拒绝的定位前缀** ✓：与字符串分支同形 ✓ ⇒⇒ 日志里一眼分清是哪一种值 ✓。
+ */
+export const OBJECT_REJECTION_PREFIX = 'rejection:object:';
+/**
+ * **对象 JSON 的预算** ✓：前缀同为 17 ✓ ⇒⇒ `17 + 160 < 200` 同一条算术 ✓
+ * ⇒⇒ 对象与字符串共用 payload 层的同一段截断边界 ✓。
+ */
+export const OBJECT_REJECTION_JSON_LIMIT = 160;
 /** **控制符边界** ✓：0x00–0x1f 不可见（换行/制表/回车属此族 ✓）；谓词名即语义 ✓ 不用正则 ✓。 */
 const CONTROL_CHAR_LIMIT = 0x20;
 
@@ -126,7 +141,14 @@ const flattenRejectionText = (raw: string): string => {
  * **字符串拒绝带内容前缀** ✓（Windows 现场教训 ✓：Tauri 命令的拒绝都是裸字符串 ✓
  * 只记"string"定位不到任何调用 ✗）——原生命令/应用代码写的拒绝串是**机器诊断文本** ✓
  * 属日志规范的"有界机器标识" ✓：压平 + 截断见上 ✓。
- * **含用户数据的拒绝属调用点违规** ✓（调用点不得拿用户内容当拒绝原因 ✓）。
+ *
+ * **对象拒绝带有界 JSON** ✓（同一条教训 ✓：只记"object"同样定位不到任何调用 ✗）：
+ * 机器代码写的对象拒绝说的是状态码/字段名这类诊断 ✓ ⇒⇒ 属同一条"有界机器标识" ✓；
+ * **含用户数据的对象拒绝属调用点违规** ✓（与字符串分支同一条规则 ✓）。
+ * 序列化不了的（环形引用）就明说 ✗ ✓ ⇒⇒ 比只有种类多一句话 ✓。
+ *
+ * **每种值都有一个带内容的形态或一句明说** ✓ ⇒⇒ 没有哪个分支只剩"种类" ✓
+ * （"如果日志不能定位，那就不是日志" ✓ 2027-01-01 ✓）。
  */
 export function rejectionSource(reason: unknown): string {
   if (reason instanceof Error) {
@@ -141,16 +163,26 @@ export function rejectionSource(reason: unknown): string {
       STRING_REJECTION_PREFIX + flattenRejectionText(reason).slice(0, STRING_REJECTION_TEXT_LIMIT)
     );
   }
-  // **不是 Error 也不是字符串 ⇒ 说明它是哪一种值** ✓（对象/数字等自定义拒绝 ✓）。
-  return `rejection:${kindOf(reason)}`;
+  if (reason !== null && typeof reason === 'object') return objectRejectionSource(reason);
+  if (typeof reason === 'function') return 'rejection:function';
+  // **null/undefined 本身无内容** ✓ ⇒⇒ 种类即全部 ✓；其余标量（数字/布尔/大整数/符号 ✓）
+  // 的 `String()` 是机器写的字面量 ✓ ⇒⇒ 有界带上 ✓（长的大整数也截到预算 ✓）。
+  if (reason === null || reason === undefined) return `rejection:${String(reason)}`;
+  return `rejection:${typeof reason}:${String(reason).slice(0, STRING_REJECTION_TEXT_LIMIT)}`;
 }
 
-/** 那个值是哪一种 ✓（只说种类 ✓ ⇒⇒ 内容一个字都不带 ✓）。 */
-function kindOf(reason: unknown): string {
-  if (reason === null) return 'null';
-  if (reason === undefined) return 'undefined';
-  return typeof reason;
-}
+/**
+ * **对象拒绝的定位串** ✓：有界 JSON ✓（`JSON.stringify` 输出天然单行 ✓
+ * —— 控制符被它转义 ✓ 不必再压平 ✓）。
+ */
+const objectRejectionSource = (reason: object): string => {
+  try {
+    return OBJECT_REJECTION_PREFIX + JSON.stringify(reason).slice(0, OBJECT_REJECTION_JSON_LIMIT);
+  } catch {
+    // 环形引用序列化不了 ⇒ 明说 ✗ ✓（仍带着前缀 ⇒⇒ 分得清是哪一种拿不到 ✓）。
+    return OBJECT_REJECTION_PREFIX + 'unserializable';
+  }
+};
 
 /**
  * **我们现在在哪儿** ✓：**调用点那一帧** ✓ ⇒⇒ 自己接住的那个失败也能定位 ✓ ⇒⇒
@@ -160,7 +192,8 @@ function kindOf(reason: unknown): string {
  * 定位不会指着这个捕获器自己 ✓ ⇒⇒ 哪儿出问题与哪儿捕获是两回事 ✓。
  */
 export function hereSource(): string {
-  return ourFrame(new Error().stack, 1) ?? 'unknown';
+  // **算不出来就明说** ✓：只说种类的 'unknown' 不再是出口 ✓（同一条不变量 ✓）。
+  return ourFrame(new Error().stack, 1) ?? LOCATOR_ABSENT;
 }
 
 /**

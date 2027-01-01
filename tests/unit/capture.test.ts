@@ -1,9 +1,12 @@
 import {it, expect, vi, afterEach} from 'vitest';
 import {ErrorCapture, describeError} from '../../src/application/capture';
 import {
+  OBJECT_REJECTION_JSON_LIMIT,
+  OBJECT_REJECTION_PREFIX,
   STRING_REJECTION_PREFIX,
   STRING_REJECTION_TEXT_LIMIT,
   hereSource,
+  reactSource,
   rejectionSource,
 } from '@/src/platform/web/capture';
 import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
@@ -157,10 +160,46 @@ it('the rejection source carries a bounded prefix of a string reason', () => {
   );
   // **空白串 ⇒ 前缀 + 空** ✓（截断后无内容 ✓ 与其他分支同形 ✓）。
   expect(rejectionSource('   ')).toBe(STRING_REJECTION_PREFIX);
-  // **其余值仍只说种类** ✓（对象/数字拒绝无机器文本可言 ✓）。
+  // **null/undefined 本身无内容** ✓ ⇒⇒ 种类即全部 ✓。
   expect(rejectionSource(undefined)).toBe('rejection:undefined');
   expect(rejectionSource(null)).toBe('rejection:null');
-  expect(rejectionSource({code: 7})).toBe('rejection:object');
+});
+
+it('INV-LOG-6: the rejection source carries bounded JSON for an object reason', () => {
+  // **对象拒绝带上机器写的字段** ✓（同一条教训 ✓：只记"object"同样定位不到
+  // 任何调用 ✗ 2027-01-01 ✓）⇒⇒ 属"有界机器标识" ✓。
+  expect(rejectionSource({code: 7})).toBe(`${OBJECT_REJECTION_PREFIX}{"code":7}`);
+  // **有界** ✓：JSON 截到 OBJECT_REJECTION_JSON_LIMIT（前缀另计）✓ 日志行不失控 ✓。
+  const text = rejectionSource({blob: 'y'.repeat(400)});
+  expect(text.startsWith(OBJECT_REJECTION_PREFIX)).toBe(true);
+  expect(text).toHaveLength(OBJECT_REJECTION_PREFIX.length + OBJECT_REJECTION_JSON_LIMIT);
+  // **环形引用序列化不了 ⇒ 明说** ✓（仍带前缀 ⇒⇒ 分得清是哪一种拿不到 ✓）。
+  const circular: Record<string, unknown> = {code: 7};
+  circular.self = circular;
+  expect(rejectionSource(circular)).toBe(`${OBJECT_REJECTION_PREFIX}unserializable`);
+});
+
+it('the rejection source carries the literal of a scalar reason', () => {
+  // **数字/布尔/大整数 = 机器写的字面量** ✓ ⇒⇒ 有界带上 ✓（不再只剩种类 ✗）。
+  expect(rejectionSource(42)).toBe('rejection:number:42');
+  expect(rejectionSource(true)).toBe('rejection:boolean:true');
+  expect(rejectionSource(10n ** 100n).length).toBeLessThanOrEqual(
+    'rejection:bigint:'.length + STRING_REJECTION_TEXT_LIMIT,
+  );
+});
+
+it('INV-LOG-6: the react source falls back to our frame in the error stack, then says so plainly', () => {
+  // **组件栈在 ⇒ 用它** ✓（它点名组件 ✓）。
+  expect(reactSource('\n    at App\n    at div')).toBe('at App');
+  // **组件栈缺席 ⇒ 异常栈里我们产物的那一帧** ✓（只说种类的 'react' 不再是出口 ✓）。
+  const error = new Error('x');
+  error.stack = 'Error: x\n    at render (http://tauri.localhost/assets/index.js:77:3)';
+  expect(reactSource(null, error)).toBe('react@http://tauri.localhost/assets/index.js:77');
+  // **都没有 ⇒ 明说** ✓："没有"本身就是诊断 ✓（一次分清"栈不可用"与"没有栈" ✓）。
+  const foreign = new Error('y');
+  foreign.stack = 'Error: y\n    at read (file:///C:/Users/someone/notes.md:12:5)';
+  expect(reactSource(undefined, foreign)).toBe('react@no-stack');
+  expect(reactSource(null)).toBe('react@no-stack');
 });
 
 it('hereSource points at the caller, not at the capture itself', () => {

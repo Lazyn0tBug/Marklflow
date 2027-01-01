@@ -1,6 +1,6 @@
 import {it, expect, vi, beforeEach} from 'vitest';
 import {reportFailure} from '@/src/platform/failures';
-import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
+import {LOCATOR_ABSENT, isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
 import {tauriMessagePort} from '@/src/platform/tauri/messages';
 import {noticeStore} from '../../src/application/notices';
 import {isOurSourceFile} from './ourSourceFiles';
@@ -93,6 +93,25 @@ it('carries the locator to the log, so the log says where it happened', async ()
   expect(payload).toContain('index.js:1234');
   // **原文仍然不进载荷** ✓ ⇒⇒ 用户数据不落日志 ✓（基座 §5.2 ✓）。
   expect(payload).not.toContain('detail');
+});
+
+it('INV-LOG-6: says so plainly when the locator cannot be computed', async () => {
+  // **没有任何我们的帧 ⇒ 明说** ✓ ⇒⇒ 落盘记录不会静默缩成"只有类别" ✗
+  // ⇒⇒ "定位链断了、且是页面侧断的"本身就是诊断 ✓（"每条失败记录必须可定位" ✓）。
+  setOurMatcher(() => false);
+  native.isTauri.mockReturnValue(true);
+  try {
+    await reportFailure({category: 'rejection'});
+    await vi.waitFor(() =>
+      expect(native.invoke.mock.calls.some(([command]) => command === 'log_event')).toBe(true),
+    );
+    const payload = String(
+      native.invoke.mock.calls.find(([command]) => command === 'log_event')?.[1]?.payload,
+    );
+    expect(payload).toContain(LOCATOR_ABSENT);
+  } finally {
+    setOurMatcher(isOurBuildUrl);
+  }
 });
 
 it('carries the call correlation but never the command name', async () => {

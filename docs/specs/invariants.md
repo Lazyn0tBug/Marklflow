@@ -222,13 +222,14 @@
 
 ## 日志与可观测性边界（LOG）
 
-| 编号        | 规则                                                                                                         | 强制点                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `INV-LOG-1` | **Web 端只发射日志、不接触文件系统**；不存在 `open_log_directory` 原生命令与前端日志目录路径端口             | `scripts/check-command-admission.ts`, `tests/unit/host-platform.test.ts` |
-| `INV-LOG-2` | **诊断锚点贯通**；受控 `diagnostic_id`（`e-\d+`）进入 `reportPayload` 并被原生 `web_event` 保留，非法值忽略  | `tests/unit/log-payload.test.ts`, `src-tauri/src/logging/web.rs`         |
-| `INV-LOG-3` | **级别单一真相**；`[log] level` 同时约束原生 `tracing` 与 `web_event`（`off` 全停，`warn` 过滤 `INFO` 事件） | `src-tauri/src/logging/web.rs`                                           |
-| `INV-LOG-4` | **无重复原生命令埋点**；`files.ts` / `workspaceStore.ts` 经 `invokeNative` 透传 `callId`，不发重复埋点       | `tests/unit/tauri-invoke-native.test.ts`                                 |
-| `INV-LOG-5` | **去重有界且可恢复**；`ErrorCapture` 抑制窗口带 TTL 与上限并使用单调时钟，不永久静默整次会话                 | `tests/unit/capture.test.ts`                                             |
+| 编号        | 规则                                                                                                                                                                                                                                                                            | 强制点                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `INV-LOG-1` | **Web 端只发射日志、不接触文件系统**；不存在 `open_log_directory` 原生命令与前端日志目录路径端口                                                                                                                                                                                | `scripts/check-command-admission.ts`, `tests/unit/host-platform.test.ts`                    |
+| `INV-LOG-2` | **诊断锚点贯通**；受控 `diagnostic_id`（`e-\d+`）进入 `reportPayload` 并被原生 `web_event` 保留，非法值忽略                                                                                                                                                                     | `tests/unit/log-payload.test.ts`, `src-tauri/src/logging/web.rs`                            |
+| `INV-LOG-3` | **级别单一真相**；`[log] level` 同时约束原生 `tracing` 与 `web_event`（`off` 全停，`warn` 过滤 `INFO` 事件）                                                                                                                                                                    | `src-tauri/src/logging/web.rs`                                                              |
+| `INV-LOG-4` | **无重复原生命令埋点**；`files.ts` / `workspaceStore.ts` 经 `invokeNative` 透传 `callId`，不发重复埋点                                                                                                                                                                          | `tests/unit/tauri-invoke-native.test.ts`                                                    |
+| `INV-LOG-5` | **去重有界且可恢复**；`ErrorCapture` 抑制窗口带 TTL 与上限并使用单调时钟，不永久静默整次会话                                                                                                                                                                                    | `tests/unit/capture.test.ts`                                                                |
+| `INV-LOG-6` | **每条落盘失败记录必须可定位**；`category` + `source` 同时在场，`source` 只剩种类或缺失 = 管道缺陷：捕获链算不出定位就明写 `locator-absent`（原生侧对缺 `source` 的 `page_error` 补写同一句），拒绝值每种形态都带内容或明说（`名字@帧`、有界字符串前缀、有界 JSON、标量字面量） | `tests/unit/capture.test.ts`, `tests/unit/failures.test.ts`, `src-tauri/src/logging/web.rs` |
 
 ## 外来 HTML 净化边界（HTML）
 

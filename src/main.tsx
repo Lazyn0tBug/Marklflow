@@ -21,7 +21,7 @@ createRoot(document.getElementById('root')!, {
   onCaughtError: () => {},
   // 没有边界接住的 ⇒ 整个工作台起不来 ⇒ 这里报 ✓。
   onUncaughtError: (error, info) => {
-    void reportCapture('startup', error, reactSource(info.componentStack));
+    void reportCapture('startup', error, reactSource(info.componentStack, error));
   },
 }).render(
   <ErrorBoundary root fallback={<p role="alert">工作台没能完整显示，请重新加载窗口。</p>}>

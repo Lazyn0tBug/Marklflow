@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   componentDidCatch(error: unknown, info: ErrorInfo): void {
     // 最外层那块 ⇒ 整个工作台 ⇒ 工作台还没起来就崩了 ⇒ "起不来" ✓。
     const category: MessageCategory = this.props.root && !isAppReady() ? 'startup' : 'render';
-    void reportCapture(category, error, reactSource(info.componentStack));
+    void reportCapture(category, error, reactSource(info.componentStack, error));
   }
 
   render(): ReactNode {
