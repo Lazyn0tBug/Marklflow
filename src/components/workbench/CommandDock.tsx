@@ -55,7 +55,9 @@ const R = 58;
 const EDGE_INSET = 12;
 const STATUS_BAR = 32;
 const TOP_SAFE = 8;
-const ORBIT = 38;
+/** **环带几何** ✓：中线半径 38.5、宽 31 ⇒⇒ 内缘 23（恰好接进度环外缘 ✓）外缘 54 ✓。 */
+const ORBIT = 38.5;
+const BAND_WIDTH = 31;
 const SEAT = 28;
 /** **悬停展开阈值** ✓：静息只露比例指示 ✓ 悬停满 1s 展开工具环 ✓（触屏长按同路 ✓）。 */
 const HOVER_REVEAL_MS = 1000;
@@ -278,10 +280,10 @@ export function CommandDock(props: CommandDockProps) {
     element.addEventListener('pointercancel', cancel);
   };
 
-  /** **进度环** ✓：**中线压在盘缘上**（盘 40px ⇒⇒ r=20，盘面内外各 1.5px，与盘一体无间隙 ✓；
-   * 曾画在盘内被不透明盘面盖住 ⇒⇒"看不清"的根因 ✓；也曾外移留隙 ⇒⇒ 盘环之间露白线 ✓）。
+  /** **进度环** ✓：**骑在盘缘外侧**（盘 40px ⇒⇒ 盘缘 20，环 r=21.5、3px ⇒⇒ 从盘缘向外铺到
+   * 23px ✓ **最外延的实体就是青色** ✓；曾中线压盘缘 ⇒⇒ 外圈微光盖过细环、最外延读作暗色 ✗）。
    * SVG 画在中心盘按钮**之后** ⇒⇒ 环盖在盘缘上方 ✓。`stroke-dasharray` 画比例 ✓ -90° 顶部起笔 ✓。 */
-  const ringR = 20;
+  const ringR = 21.5;
   const ringC = 2 * Math.PI * ringR;
 
   // **座位配置表** ✓（不写死 ✓）：全屏座位只换字义 ✓。
@@ -353,21 +355,22 @@ export function CommandDock(props: CommandDockProps) {
             : 'pointer-events-none opacity-0'
         }`}
       >
-        {/* **环带** ✓：宽描边圆 ⇒⇒ 座位坐在带上，读起来是一张完整的工具盘 ✓（色系走语义 token ✓）；
-            投影走主题色 drop-shadow（贴环缘 ✓ 黑影在深色主题不可见 ✓）。 */}
+        {/* **环带** ✓：不透明 surface 色**垫圈**（内缘接进度环外缘 ✓ 外缘 54 ✓）⇒⇒ 投影有实体可投
+            （半透明描边的投影 = 形状透明度 × 投影透明度 ≈ 12% ⇒⇒ 不可见 ✗）；
+            座位坐在带上 ✓ 投影着主题色贴环缘走 ✓。 */}
         <svg
           width={2 * R}
           height={2 * R}
           viewBox={`0 0 ${2 * R} ${2 * R}`}
-          className="absolute inset-0 drop-shadow-lg drop-shadow-primary-ink/30"
+          className="absolute inset-0 drop-shadow-lg drop-shadow-primary-ink/40"
         >
           <circle
             cx={R}
             cy={R}
             r={ORBIT}
             fill="none"
-            strokeWidth={SEAT + 4}
-            className="stroke-edge/40"
+            strokeWidth={BAND_WIDTH}
+            className="stroke-surface"
           />
         </svg>
         {/* **座位** ✓：配置表驱动 ✓ 角度等分 ✓ 指针按下不外泄 ⇒⇒ 拖动与点击不冲突 ✓。 */}
