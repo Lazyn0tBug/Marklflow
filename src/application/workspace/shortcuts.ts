@@ -17,10 +17,16 @@ export interface ShortcutEvent {
   readonly metaKey: boolean;
 }
 
-/** **分发时的模态快照** ✓：`enabled` 谓词只看这些 ✓（按当下读 ✓ 不捕渲染期闭包 ✓）。 */
+/**
+ * **宿主** ✓：键位集按它各归各 ✓（调用时的事实 ✓ `INV-WB-20` ✓）。
+ * Web 认浏览器惯例那份 ✓；桌面（OS）认系统惯例那份 ✓、macOS 与 Windows/Linux 各认各的键 ✓。
+ */
+export type ShortcutHost = 'web' | 'desktop-mac' | 'desktop-other';
+
+/** **分发时的模态快照** ✓：`matches` 与 `enabled` 只看这些 ✓（按当下读 ✓ 不捕渲染期闭包 ✓）。 */
 export interface ShortcutContext {
-  /** 桌面端运行形态 ✓（调用时读 ✓ `INV-WB-20` ✓）。 */
-  readonly desktop: boolean;
+  /** **宿主是谁** ✓：键位集按它取 ✓（退出这类门也按它 ✓ 单一事实 ✓）。 */
+  readonly host: ShortcutHost;
   /** 导出模态开着 ✓（保存不在这时候偷偷落盘 ✓）。 */
   readonly exportModalOpen: boolean;
   /** 有打开的文档 ✓（没有可查找的对象时不开查找条 ✓）。 */
@@ -28,12 +34,12 @@ export interface ShortcutContext {
 }
 
 /**
- * **一条全局组合键** ✓：`matches` 认键 ✓ `enabled` 管模态 ✓ `capture` 管相位 ✓
- * `description` 是文档与测试共用的事实源 ✓。
+ * **一条全局组合键** ✓：`matches` 认键（键位各随各的宿主 ✓）✓ `enabled` 管模态 ✓
+ * `capture` 管相位 ✓ `description` 是文档与测试共用的事实源 ✓。
  */
 export interface GlobalShortcut {
   readonly id: 'save' | 'quit' | 'find' | 'fullscreen';
-  readonly matches: (event: ShortcutEvent) => boolean;
+  readonly matches: (event: ShortcutEvent, context: ShortcutContext) => boolean;
   readonly enabled: (context: ShortcutContext) => boolean;
   /** **必须截在宿主（浏览器查找等）之前的键** 才置真 ✓（INV-SHORT-3 ✓）。 */
   readonly capture: boolean;
@@ -58,20 +64,44 @@ export function isQuitShortcut(event: ShortcutEvent): boolean {
 
 /**
  * **`Ctrl/Cmd+F`** ✓：打开应用自己的查找 ✓。
+ * **双修饰键不认** ✓（`Ctrl+Cmd+F` ✓）：那是 macOS 桌面的全屏键 ✓
+ * ——查找排在注册表前面 ✓ 不排除就会先认领 ✓ 全屏键就到不了全屏 ✓。
  */
 export function isFindShortcut(event: ShortcutEvent): boolean {
+  if (event.metaKey && event.ctrlKey) return false;
   if (!event.metaKey && !event.ctrlKey) return false;
   return event.key === 'f' || event.key === 'F';
 }
 
 /**
- * **`F11`** ✓：全屏切换 ✓（两端同一个键 ✓）。
+ * **`F11`** ✓：全屏键位集里的 Windows/Linux 与 Web 那一份 ✓。
  * **不带修饰键** ✓——它与保存/退出/查找不同族 ✓：这是宿主与终端世界让给全屏的那个键 ✓。
  */
 export function isFullscreenShortcut(event: ShortcutEvent): boolean {
   if (event.metaKey || event.ctrlKey) return false;
   return event.key === 'F11';
 }
+
+/**
+ * **`Ctrl+Cmd+F`** ✓：全屏键位集里的 macOS 桌面那一份 ✓（系统惯例 ✓）。
+ * F11 在 macOS 默认给"显示桌面"（Mission Control ✓）⇒⇒ 不进键位集 ✓。
+ */
+export function isMacFullscreenShortcut(event: ShortcutEvent): boolean {
+  if (!event.metaKey || !event.ctrlKey) return false;
+  return event.key === 'f' || event.key === 'F';
+}
+
+/**
+ * **全屏键位集** ✓：**OS、Web 各自维护一份** ✓（功能语义一致 ✓ 键位各随各的宿主 ✓）。
+ * Web 认浏览器惯例（F11 ✓ 两个 OS 同键 ✓）；桌面认系统惯例 ✓
+ * （macOS = Ctrl+Cmd+F ✓ Windows/Linux = F11 ✓）。
+ * **语义不在这里** ✓：动作与模态门共用一份注册表 ✓ ⇒⇒ 键位分开长、语义不分家 ✓。
+ */
+const FULLSCREEN_KEY_SETS: Readonly<Record<ShortcutHost, (event: ShortcutEvent) => boolean>> = {
+  web: isFullscreenShortcut,
+  'desktop-mac': isMacFullscreenShortcut,
+  'desktop-other': isFullscreenShortcut,
+};
 
 /** **全局组合键注册表** ✓：数组顺序 = 优先级 ✓（首个 `matches && enabled` 命中即派发 ✓）。 */
 export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
@@ -92,15 +122,17 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
   {
     id: 'quit',
     matches: isQuitShortcut,
-    enabled: (context) => context.desktop,
+    enabled: (context) => context.host !== 'web',
     capture: false,
     description: '退出（桌面端）：与窗口 X 同一扇门；Web 端不拦（退出的语义不属于页面）',
   },
   {
     id: 'fullscreen',
-    matches: isFullscreenShortcut,
+    // **键位各随各的宿主** ✓（键位集 ✓）：Web 与 Windows/Linux = F11 ✓ macOS 桌面 = Ctrl+Cmd+F ✓。
+    matches: (event, context) => FULLSCREEN_KEY_SETS[context.host](event),
     enabled: () => true,
     capture: true,
-    description: '全屏切换：两端同一个键，截在宿主浏览器默认 F11 之前（规格见 command-dock.md）',
+    description:
+      '全屏切换：Web 与 Windows/Linux = F11、macOS 桌面 = Ctrl+Cmd+F，截在宿主默认键之前（规格见 command-dock.md）',
   },
 ];

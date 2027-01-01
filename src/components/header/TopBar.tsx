@@ -12,7 +12,9 @@ import {
   FilePen,
   BookOpen,
   Edit3,
+  Expand,
   Info,
+  Shrink,
   SlidersHorizontal,
   MessageSquare,
   ListTree,
@@ -62,6 +64,13 @@ export interface TopBarProps {
   // 编辑器与 HTML 视窗开关控制
   onToggleEditor: () => void;
   onTogglePreview: () => void;
+
+  /**
+   * **全屏** ✓：与坞坐位、快捷键**同一扇门** ✓（`toggleFullscreen` ✓）⇒⇒
+   * 顶栏是同一份事实的第三个门 ✓（账本多订阅者本就支持 ✓ 2027-01-01 ✓）。
+   */
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
 
   // 最大宽度配置 (默认 1024)
   softWrap: boolean;
@@ -147,6 +156,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleSidebar,
   onToggleEditor,
   onTogglePreview,
+  fullscreen,
+  onToggleFullscreen,
   softWrap,
   onSoftWrapChange,
   maxWidth,
@@ -310,6 +321,18 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
+        {/* 全屏 ✓：图标随态换（四箭头外扩 ⇄ 内收 ✓）✓ 与坞坐位、快捷键同一扇门 ✓。 */}
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-pressed={fullscreen}
+          className="mf-button flex items-center justify-center shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle hover:bg-surface-hover text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
+          title={fullscreen ? '退出全屏' : '进入全屏'}
+          aria-label={fullscreen ? '退出全屏' : '进入全屏'}
+        >
+          {fullscreen ? <Shrink className="w-3.5 h-3.5" /> : <Expand className="w-3.5 h-3.5" />}
+        </button>
+
         <button
           ref={settingsButtonRef}
           type="button"
@@ -368,14 +391,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         ) : null}
 
-        {/* 关于 ⇒⇒ 低频入口 ⇒⇒ 只给图标，不占顶栏的字 ⇒⇒⇒④ */}
+        {/* 关于 ⇒⇒ 低频入口 ✓ 但与设置同族同形 ✓（带字加底 ✓ 2027-01-01 ✓）。 */}
         <button
           onClick={onOpenAbout}
-          className="mf-button flex items-center justify-center p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors"
-          title="关于 MarkFlow"
+          className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
+          title="关于 MarkFlow：版本、构建与许可"
           aria-label="关于 MarkFlow"
         >
-          <Info className="w-4 h-4" />
+          <Info className="w-3.5 h-3.5" />
+          <span>关于</span>
         </button>
       </div>
 

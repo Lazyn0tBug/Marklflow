@@ -10,11 +10,24 @@ import {createTauriFullscreenPort} from '../../src/platform/tauri/fullscreen';
 
 const stubWindow = () => {
   let fullscreen = false;
+  const resized: Array<() => void> = [];
   return {
     isFullscreen: vi.fn(async () => fullscreen),
     setFullscreen: vi.fn(async (value: boolean) => {
       fullscreen = value;
     }),
+    onResized: vi.fn(async (handler: () => void) => {
+      resized.push(handler);
+      return () => {
+        resized.splice(resized.indexOf(handler), 1);
+      };
+    }),
+    /** **模拟原生翻转** ✓：不经 `setFullscreen`（Esc/绿灯 ✓）直接改事实再发 resize ✓。 */
+    exitNatively: () => {
+      fullscreen = false;
+      for (const handler of [...resized]) handler();
+    },
+    resized,
   };
 };
 
@@ -53,5 +66,32 @@ describe('createTauriFullscreenPort', () => {
     await port.enter();
     await port.exit();
     expect(seen).toEqual([true, false]);
+  });
+
+  it('原生退出也翻账：resize 触发对账，订阅者照样知道（macOS Esc/绿灯同款）', async () => {
+    const window = stubWindow();
+    const port = createTauriFullscreenPort(window);
+    const seen: boolean[] = [];
+    await port.subscribe((value) => seen.push(value));
+    await port.enter();
+    expect(seen).toEqual([true]);
+    // **不经我们的门的原生退出** ✓：事实直改、随后一次 resize ✓ ⇒⇒ 对账翻账 ✓
+    // （对账经 IPC 异步回来 ✓ 用 waitFor 等它 ✓）。
+    window.exitNatively();
+    await vi.waitFor(() => expect(seen).toEqual([true, false]));
+    expect(await port.isFullscreen()).toBe(false);
+  });
+
+  it('resize 对账同值不重复通知', async () => {
+    const window = stubWindow();
+    const port = createTauriFullscreenPort(window);
+    const seen: boolean[] = [];
+    await port.subscribe((value) => seen.push(value));
+    // **静息时来的 resize**（普通拖窗 ✓）：读到的是同一事实 ⇒⇒ 不通知 ✓
+    // （全屏动画期间那串 resize 同理 ✓ 账本不抖 ✓）。
+    for (const handler of window.resized) handler();
+    expect(seen).toEqual([]);
+    await port.enter();
+    expect(seen).toEqual([true]);
   });
 });

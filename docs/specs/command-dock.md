@@ -1,6 +1,6 @@
 # 常驻工具盘规格（Command Dock）
 
-工作区右下角的常驻浮层：静息时是一枚阅读比例指示盘（点击回顶），悬停展开为环状工具栏（三视图开关 + 全屏）。组件在 `src/components/workbench/CommandDock.tsx`，比例与停靠位置的事实源在 `src/application/workspace/dockStore.ts`，全屏原语在 `src/platform/web/fullscreen.ts`（Web）与 Tauri 窗口 SDK 的 `setFullscreen`（桌面），F11 快捷键经 `docs/specs/global-shortcuts.md` 的注册表。**投影语言走命名令牌**（`shadow-glow-rest`/`drop-shadow-band`/`drop-shadow-icon`，定义于 `src/styles/tokens.css`，颜色唯一出处 `--color-primary-ink`，层级与规范见 AGENTS.md「界面投影」）。
+工作区右下角的常驻浮层：静息时是一枚阅读比例指示盘（点击回顶），悬停展开为环状工具栏（三视图开关 + 全屏）。组件在 `src/components/workbench/CommandDock.tsx`，比例与停靠位置的事实源在 `src/application/workspace/dockStore.ts`，全屏原语在 `src/platform/web/fullscreen.ts`（Web）与 Tauri 窗口 SDK 的 `setFullscreen`（桌面，账本经原生 resize 对账跟事实 ✓），全屏快捷键经 `docs/specs/global-shortcuts.md` 的注册表（键位集各归各：Web 与 Windows/Linux = F11、macOS 桌面 = Ctrl+Cmd+F ✓）。**投影语言走命名令牌**（`shadow-glow-rest`/`drop-shadow-band`/`drop-shadow-icon`，定义于 `src/styles/tokens.css`，颜色唯一出处 `--color-primary-ink`，层级与规范见 AGENTS.md「界面投影」）。
 
 ## 1. 结构与几何
 
@@ -37,7 +37,7 @@
 
 **位置不持久化**：停靠位置是会话级运行时事实（`dockStore` 跨组件树共享，坞重挂载不丢），不进工作区会话快照——刷新/重启回到默认落点（下缘贴右）。会话快照无 `dock` 字段；旧构建写入的 `dock` 键被宽容解析丢弃，不拖累其余现场（有单测钉住）。
 
-全屏态是会话级的（不持久化），由 App 声明、坞与状态栏消费；全屏时盘与状态栏保留、只有全屏座位的字义互换（进入 ⇄ 退出），F11 与座位走同一扇门。
+全屏态是会话级的（不持久化），由 App 声明、坞与状态栏消费；全屏时盘与状态栏保留、只有全屏座位的字义互换（进入 ⇄ 退出），F11、顶栏全屏钮与座位走同一扇门（三处入口一份事实 ✓ 2027-01-01 ✓）；图标统一四箭头款（`Expand` ⇄ `Shrink` ✓）。
 
 ## 4. 视觉系统
 

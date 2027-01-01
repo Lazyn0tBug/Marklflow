@@ -90,7 +90,13 @@ import {
 } from '@/src/application/theme/editorPalettes/builtInEditorThemes';
 import {defaultThemeRegistry, resolveUiTheme} from '@/src/application/theme/registry';
 import {toDocumentFontOverrides} from '@/src/application/theme/typography';
-import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
+import {
+  hereSource,
+  markAppReady,
+  reportCapture,
+  reportEvent,
+  rejectionSource,
+} from '@/src/platform/capture';
 import {startupClock} from '@/src/platform/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
@@ -134,7 +140,8 @@ import {
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
 import {useGlobalShortcuts} from './presentation/workbench/useGlobalShortcuts';
-import {toggleFullscreen} from '@/src/platform/fullscreen';
+import {resolveFullscreenPort, toggleFullscreen} from '@/src/platform/fullscreen';
+import {isMacRuntime} from '@/src/platform/os';
 import {setDockRatio} from './application/workspace/dockStore';
 import {CommandDock} from './components/workbench/CommandDock';
 import {getFindQuery, setFindQuery} from './application/find/findQueryStore';
@@ -477,6 +484,11 @@ export default function App() {
    */
   const [exportModalLatched, setExportModalLatched] = useState<boolean>(false);
   const [aboutDialogOpen, setAboutDialogOpen] = useState<boolean>(false);
+  /**
+   * **全屏事实** ✓：顶栏的钮按它换图标 ✓——与坞坐位共享**同一份账本** ✓
+   * （`resolveFullscreenPort` 记忆化单例 ✓ 多订阅者本就支持 ✓）。
+   */
+  const [fullscreen, setFullscreen] = useState<boolean>(false);
   const [settingsRequest, setSettingsRequest] = useState<{
     section: SettingsSection;
     seq: number;
@@ -509,6 +521,29 @@ export default function App() {
           }),
       );
   }, [host, resolvedTheme.colorScheme, resolvedTheme.tokens.appBg, windowChrome.border]);
+  // **顶栏的全屏订阅** ✓：首读取事实、再订翻转 ✓——与坞的订阅共享同一份账本 ✓
+  // （多订阅者本就支持 ✓）；拒绝走捕获出口 ✓（INV-LOG-6：每条记录可定位 ✓）。
+  useEffect(() => {
+    let alive = true;
+    let unsubscribe: () => void = () => {};
+    void (async () => {
+      try {
+        const port = await resolveFullscreenPort();
+        setFullscreen(await port.isFullscreen());
+        const off = await port.subscribe((value) => {
+          if (alive) setFullscreen(value);
+        });
+        if (alive) unsubscribe = off;
+        else off();
+      } catch (error) {
+        if (alive) void reportCapture('rejection', error, rejectionSource(error));
+      }
+    })();
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, []);
   const demoMessages = useDemoMessages();
 
   /** 通知面的一条：不带类别的那种，那是成功或提示，失败走 `reportFailure`（那里带类别与诊断 id），不混。 */
@@ -1243,7 +1278,13 @@ export default function App() {
         void toggleFullscreen();
       },
     },
-    {desktop: startup.desktop, exportModalOpen, hasDocument: currentDoc !== undefined},
+    {
+      // **宿主是调用时的事实** ✓（INV-WB-20 ✓）：键位集按它各归各 ✓
+      // （Web = F11 ✓ macOS 桌面 = Ctrl+Cmd+F ✓ Windows/Linux 桌面 = F11 ✓）。
+      host: startup.desktop ? (isMacRuntime() ? 'desktop-mac' : 'desktop-other') : 'web',
+      exportModalOpen,
+      hasDocument: currentDoc !== undefined,
+    },
   );
 
   /**
@@ -1668,6 +1709,8 @@ export default function App() {
         setExportModalOpen(true);
       }}
       exportButtonRef={exportButtonRef}
+      fullscreen={fullscreen}
+      onToggleFullscreen={() => void toggleFullscreen()}
       onOpenAbout={() => setAboutDialogOpen(true)}
       onOpenMessages={import.meta.env.DEV ? () => setMessageGalleryOpen(true) : undefined}
       documentTitle={currentDoc.meta.title}

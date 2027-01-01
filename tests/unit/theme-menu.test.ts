@@ -173,6 +173,8 @@ describe('CSS semantic token bridge & TopBar theme popover (T2)', () => {
             resolvedColorScheme: 'dark',
             availableThemes: [DEFAULT_UI_THEME],
             onThemeChange: (next) => changes.push(next),
+            fullscreen: false,
+            onToggleFullscreen: () => {},
             isDirty: false,
             saveView: {
               bindingState: 'none',

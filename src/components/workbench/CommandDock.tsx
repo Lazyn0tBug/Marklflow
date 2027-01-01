@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {ReactNode} from 'react';
-import {BookOpen, ListTree, Maximize2, Minimize2, PenLine} from 'lucide-react';
+import {BookOpen, Expand, ListTree, PenLine, Shrink} from 'lucide-react';
 import {
   getDockPlacement,
   getDockRatio,
@@ -284,7 +284,8 @@ export function CommandDock(props: CommandDockProps) {
       key: 'fullscreen',
       label: fullscreen ? '退出全屏' : '进入全屏',
       title: fullscreen ? '退出全屏' : '全屏',
-      icon: fullscreen ? <Minimize2 className={iconClass} /> : <Maximize2 className={iconClass} />,
+      // **四箭头款** ✓（用户选定 ✓ 2027-01-01 ✓）：外扩 = 进入 ✓ 内收 = 退出 ✓ 顶栏同款 ✓。
+      icon: fullscreen ? <Shrink className={iconClass} /> : <Expand className={iconClass} />,
       onActivate: () => void toggleFullscreen(),
     },
   ];

@@ -1,5 +1,9 @@
 import {useEffect, useRef} from 'react';
-import {GLOBAL_SHORTCUTS} from '../../application/workspace/shortcuts';
+import {
+  GLOBAL_SHORTCUTS,
+  type ShortcutContext,
+  type ShortcutHost,
+} from '../../application/workspace/shortcuts';
 
 /**
  * **全局快捷键的分发器** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：
@@ -26,7 +30,8 @@ export interface GlobalShortcutHandlers {
 }
 
 export interface GlobalShortcutContextInput {
-  readonly desktop: boolean;
+  /** **宿主是谁** ✓：键位集与退出这类门按它取 ✓（调用时的事实 ✓）。 */
+  readonly host: ShortcutHost;
   readonly exportModalOpen: boolean;
   readonly hasDocument: boolean;
 }
@@ -44,20 +49,19 @@ export function useGlobalShortcuts(
   useEffect(() => {
     const dispatch = (phase: boolean) => (event: KeyboardEvent) => {
       const current = latest.current;
+      // **当轮快照只拼一份** ✓：`matches`（键位集按宿主取 ✓）与 `enabled`（模态门 ✓）吃同一份 ✓。
+      const snapshot: ShortcutContext = {
+        host: current.context.host,
+        exportModalOpen: current.context.exportModalOpen,
+        hasDocument: current.context.hasDocument,
+      };
       for (const shortcut of GLOBAL_SHORTCUTS) {
         if (shortcut.capture !== phase) continue;
-        if (!shortcut.matches(event)) continue;
+        if (!shortcut.matches(event, snapshot)) continue;
         // **认领** ✓：注册的键即刻拦下浏览器默认行为 ✓（此后无论是否派发 ✓ 都与浏览器无关 ✓）。
         event.preventDefault();
         // **行动** ✓：模态谓词过了才派发处理器 ✓ 不过则已认领、到此为止 ✓。
-        if (
-          !shortcut.enabled({
-            desktop: current.context.desktop,
-            exportModalOpen: current.context.exportModalOpen,
-            hasDocument: current.context.hasDocument,
-          })
-        )
-          return;
+        if (!shortcut.enabled(snapshot)) return;
         current.handlers[shortcut.id]();
         return;
       }
