@@ -85,11 +85,15 @@ test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
   const seat = dock.getByRole('button', {name: '进入全屏'});
+  // **先等落盘** ✓：状态栏那一行作为"保留"的观察点 ✓。
+  await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
   await seat.click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-  // **字义互换** ✓（INV-DOCK-4 ✓）：同一个座位换成"退出全屏" ✓ 坞仍在 ✓。
+  // **字义互换** ✓（INV-DOCK-4 ✓）：同一个座位换成"退出全屏" ✓ 坞仍在 ✓ 状态栏保留 ✓。
   const exitSeat = dock.getByRole('button', {name: '退出全屏'});
   await expect(exitSeat).toBeVisible();
+  await expect(dock).toBeVisible();
+  await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
   await exitSeat.click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
   await expect(dock.getByRole('button', {name: '进入全屏'})).toBeVisible();
@@ -118,4 +122,36 @@ test('坞：拖动把手，松手吸附下缘并钳制视口', async ({page}) =>
   // 坞的底缘贴着"状态栏让位线"附近 ✓（钳制 ✓ 不出界 ✓）。
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 24);
   expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 60);
+});
+
+test('坞：拖过一次后重载页面，位置记忆随会话快照回来', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 位置记忆\n\n正文。');
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  const grip = page.locator('[title="拖动工具坞"]');
+  const gripBox = (await grip.boundingBox())!;
+  const viewport = page.viewportSize()!;
+
+  // **先拖到下缘左半** ✓：吸附并写入会话快照 ✓。
+  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});
+  await page.mouse.up();
+
+  const before = (await dock.boundingBox())!;
+  expect(before.x + before.width / 2).toBeLessThan(viewport.width / 2);
+
+  // **重载** ✓：会话快照里的 dock 字段回来 ✓ 坞落回下缘左半 ✓ 而非默认右缘 ✓。
+  await page.reload();
+  const editorAgain = sourceEditor(page);
+  await editorAgain.expectVisible();
+  await ready(page);
+  const after = (await page.getByRole('toolbar', {name: '工具坞'}).boundingBox())!;
+  expect(after.x + after.width / 2).toBeLessThan(viewport.width / 2);
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(2);
 });

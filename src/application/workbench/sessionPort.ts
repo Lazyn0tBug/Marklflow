@@ -22,6 +22,15 @@ export interface WorkspaceSessionSnapshot {
   readonly activeDocumentId: string | null;
   readonly previewModes: Readonly<Record<string, SessionPreviewMode>>;
   readonly sidebarOpen: boolean;
+  /** **工具坞的位置** ✓（缘 + 缘上偏移 ✓）：缺省 = 坞自己的默认（右缘、视口 0.35 高 ✓）。 */
+  readonly dock?: SessionDockPlacement | undefined;
+}
+
+/** **坞的停靠位置** ✓：吸附后的那条缘 ✓ 偏移沿缘计 ✓（钳制在消费方做 ✓）。
+ * 与 `src/application/workspace/dockStore.ts` 的同名接口是**结构孪生** ✓（纯层互不引用 ✓）。 */
+export interface SessionDockPlacement {
+  readonly edge: 'right' | 'bottom';
+  readonly offset: number;
 }
 
 export const DEFAULT_WORKSPACE_SESSION: WorkspaceSessionSnapshot = {
@@ -34,6 +43,11 @@ export const DEFAULT_WORKSPACE_SESSION: WorkspaceSessionSnapshot = {
 
 const sessionIdSchema = z.string().min(1).max(SESSION_ID_MAX_LEN);
 const sessionPreviewModeSchema = z.enum(['flow', 'a4']);
+const sessionDockSchema = z.object({
+  edge: z.enum(['right', 'bottom']),
+  // **有限数** ✓：与 normalize 的 `Number.isFinite` 同一把尺 ⇒⇒ 解析与规范化不分裂 ✓。
+  offset: z.number().finite(),
+});
 
 export const workspaceSessionSchema = z
   .object({
@@ -42,6 +56,7 @@ export const workspaceSessionSchema = z
     activeDocumentId: sessionIdSchema.nullable(),
     previewModes: z.record(sessionIdSchema, sessionPreviewModeSchema),
     sidebarOpen: z.boolean(),
+    dock: sessionDockSchema.optional(),
   })
   .strict();
 
@@ -72,12 +87,19 @@ export function normalizeWorkspaceSession(
   for (const [id, mode] of Object.entries(input.previewModes)) {
     if (openSet.has(id) && (mode === 'flow' || mode === 'a4')) previewModes[id] = mode;
   }
+  const dock =
+    input.dock &&
+    (input.dock.edge === 'right' || input.dock.edge === 'bottom') &&
+    Number.isFinite(input.dock.offset)
+      ? {edge: input.dock.edge, offset: input.dock.offset}
+      : undefined;
   return {
     version: 1,
     openDocumentIds,
     activeDocumentId,
     previewModes,
     sidebarOpen: Boolean(input.sidebarOpen),
+    ...(dock ? {dock} : {}),
   };
 }
 
@@ -125,12 +147,18 @@ export function parseWorkspaceSession(raw: string | null): WorkspaceSessionSnaps
   }
 
   const sidebar = z.boolean().safeParse(record.sidebarOpen);
+  const dockRecord =
+    record.dock !== null && typeof record.dock === 'object' && !Array.isArray(record.dock)
+      ? sessionDockSchema.safeParse(record.dock)
+      : null;
   return {
     version: 1,
     openDocumentIds,
     activeDocumentId,
     previewModes,
     sidebarOpen: sidebar.success ? sidebar.data : DEFAULT_WORKSPACE_SESSION.sidebarOpen,
+    // **单字段损坏不拖累其余现场** ✓：坞位置坏了就回落组件默认 ✓。
+    ...(dockRecord?.success ? {dock: dockRecord.data} : {}),
   };
 }
 

@@ -1,6 +1,13 @@
 import {useEffect, useSyncExternalStore, useState} from 'react';
 import {BookOpen, ListTree, Maximize2, Minimize2, PenLine} from 'lucide-react';
-import {getDockRatio, subscribeDockRatio} from '../../application/workspace/dockStore';
+import {
+  getDockPlacement,
+  getDockRatio,
+  setDockPlacement,
+  subscribeDockPlacement,
+  subscribeDockRatio,
+  type SessionDockPlacement,
+} from '../../application/workspace/dockStore';
 import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen';
 
 /**
@@ -39,12 +46,7 @@ const ORBIT = 38;
 const SEAT = 28;
 const TOP_SAFE = 8;
 
-type Placement =
-  | {readonly edge: 'right'; readonly offset: number}
-  | {
-      readonly edge: 'bottom';
-      readonly offset: number;
-    };
+type Placement = SessionDockPlacement;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -60,13 +62,17 @@ const centerOf = (placement: Placement): {x: number; y: number} => {
 
 export function CommandDock(props: CommandDockProps) {
   const {ratio} = useSyncExternalStore(subscribeDockRatio, getDockRatio);
+  // **位置归 store** ✓：坞与会话写入方共享一份 ✓（会话给过就按会话 ✓ 没给按默认 ✓）。
+  const stored = useSyncExternalStore(subscribeDockPlacement, getDockPlacement);
   const [fullscreen, setFullscreen] = useState(false);
-  const [placement, setPlacement] = useState<Placement>(() => ({
+  const [drag, setDrag] = useState<{x: number; y: number} | null>(null);
+
+  /** **组件默认** ✓：会话没记过位置时的落点 ✓（右缘、视口 0.35 高 ✓）。 */
+  const defaultPlacement: Placement = {
     edge: 'right',
     offset: typeof window === 'undefined' ? 300 : window.innerHeight * 0.35,
-  }));
-  /** **拖动中的自由坐标** ✓：非空时盖过停靠位置 ✓（拖完吸附回缘上 ✓）。 */
-  const [drag, setDrag] = useState<{x: number; y: number} | null>(null);
+  };
+  const placement: Placement = stored ?? defaultPlacement;
 
   // **全屏事实** ✓：订阅端口 ✓（Web 端浏览器原生退出也跟得上 ✓ INV-DOCK-4 ✓）。
   useEffect(() => {
@@ -83,19 +89,21 @@ export function CommandDock(props: CommandDockProps) {
     };
   }, []);
 
-  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：缘上的偏移量钳回新的视口边界 ✓。
+  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：缘上的偏移量钳回新的视口边界 ✓ 记过就写回 store ✓。
   useEffect(() => {
-    const reclamp = () =>
-      setPlacement((current) => {
-        const vh = window.innerHeight;
-        const vw = window.innerWidth;
-        return current.edge === 'right'
+    const reclamp = () => {
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const current = stored ?? defaultPlacement;
+      setDockPlacement(
+        current.edge === 'right'
           ? {edge: 'right', offset: clamp(current.offset, TOP_SAFE + R, vh - STATUS_BAR - R)}
-          : {edge: 'bottom', offset: clamp(current.offset, R, vw - R)};
-      });
+          : {edge: 'bottom', offset: clamp(current.offset, R, vw - R)},
+      );
+    };
     window.addEventListener('resize', reclamp);
     return () => window.removeEventListener('resize', reclamp);
-  }, []);
+  }, [stored, defaultPlacement]);
 
   // **渲染坐标** ✓：停靠态按缘换算 ✓ 拖动态用自由坐标 ✓。
   const vw = window.innerWidth;
@@ -105,11 +113,13 @@ export function CommandDock(props: CommandDockProps) {
   const left = clamp(center.x - R, 0, vw - 2 * R);
   const top = clamp(center.y - R, 0, vh - STATUS_BAR - 2 * R);
 
-  /** **松手吸附** ✓：比较中心到右缘与下缘的距离 ✓ 取更近的那条 ✓ 另一轴钳制 ✓。 */
+  /** **松手吸附** ✓：比较中心到右缘与下缘的距离 ✓ 取更近的那条 ✓ 另一轴钳制 ✓ 记入 store ✓。 */
   const settle = (x: number, y: number) => {
     const toRight = Math.abs(x - (vw - EDGE_INSET - R));
     const toBottom = Math.abs(y - (vh - STATUS_BAR - EDGE_INSET - R));
-    setPlacement(toRight <= toBottom ? {edge: 'right', offset: y} : {edge: 'bottom', offset: x});
+    setDockPlacement(
+      toRight <= toBottom ? {edge: 'right', offset: y} : {edge: 'bottom', offset: x},
+    );
     setDrag(null);
   };
 
