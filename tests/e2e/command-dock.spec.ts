@@ -3,8 +3,9 @@ import {sourceEditor} from './editor';
 
 /**
  * **常驻工具盘** ✓（规格：`docs/specs/command-dock.md` ✓）：
- * 两层显隐（静息只露比例指示 ✓ 悬停 2s 展开工具环 ✓）✓ 比例随滚动 ✓ 回顶两侧同动 ✓
- * 座位开关有效 ✓ 全屏字义互换 ✓ 拖盘身吸附 ✓ 默认右下 ✓ 位置随会话回来 ✓。
+ * 两层显隐（静息只露比例指示 ✓ 悬停 1s 展开工具环 ✓）✓ 比例随滚动 ✓ 回顶两侧同动 ✓
+ * 座位开关有效 ✓ 全屏字义互换 ✓ 按住即拖（静息抓指示 ✓）✓ 默认右下 ✓
+ * 缩放不钉默认 ✓ 位置随会话回来 ✓。
  */
 
 async function ready(page: Page): Promise<void> {
@@ -116,7 +117,7 @@ test('坞：全屏座位字义互换，进/出全屏', async ({page}) => {
   await expect(dock.getByRole('button', {name: '进入全屏'})).toBeVisible();
 });
 
-test('坞：悬停展开后拖盘身，松手吸附下缘并钳制视口', async ({page}) => {
+test('坞：静息按住指示盘即拖，松手吸附下缘并钳制视口', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
   await editor.expectVisible();
@@ -124,13 +125,12 @@ test('坞：悬停展开后拖盘身，松手吸附下缘并钳制视口', async
   await ready(page);
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
-  await revealTools(page);
-  // **抓盘身顶部带面** ✓（无座位的空档 ✓ 中心盘之上 ✓）：整个盘身即拖动面 ✓。
-  const body = page.locator('[title="拖动工具坞"]');
-  const bodyBox = (await body.boundingBox())!;
+  // **静息直接抓中心盘** ✓（按住即拖 ✓ 不必先展开 ✓）：位移超阈值 = 拖动 ✓。
+  const dial = dock.getByRole('button', {name: '回到顶部'});
+  const dialBox = (await dial.boundingBox())!;
   const viewport = page.viewportSize()!;
-  const grabX = bodyBox.x + bodyBox.width / 2;
-  const grabY = bodyBox.y + 12;
+  const grabX = dialBox.x + dialBox.width / 2;
+  const grabY = dialBox.y + dialBox.height / 2;
 
   // **拖到左半边松手** ✓：吸附**下缘** ✓（到下缘更近 ✓）x 落在左半 ✓。
   await page.mouse.move(grabX, grabY);
@@ -145,6 +145,27 @@ test('坞：悬停展开后拖盘身，松手吸附下缘并钳制视口', async
   expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 60);
 });
 
+test('坞：仅缩放窗口不把默认位置写进会话（重载仍在默认右下）', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await editor.fill('# 缩放\n\n正文。');
+  await ready(page);
+
+  // **缩放触发 reclamp** ✓：没记过位置 ⇒⇒ 不写（曾把旧默认钉进会话 ⇒⇒ 修复 ✓）。
+  await page.setViewportSize({width: 900, height: 600});
+  await page.reload();
+  const editorAgain = sourceEditor(page);
+  await editorAgain.expectVisible();
+  await ready(page);
+
+  const viewport = page.viewportSize()!;
+  const box = (await page.getByRole('toolbar', {name: '工具坞'}).boundingBox())!;
+  expect(box.x + box.width).toBeGreaterThanOrEqual(viewport.width - 24);
+  expect(box.y + box.height).toBeGreaterThan(viewport.height - 64);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 24);
+});
+
 test('坞：拖过一次后重载页面，位置记忆随会话快照回来', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
@@ -153,13 +174,12 @@ test('坞：拖过一次后重载页面，位置记忆随会话快照回来', as
   await ready(page);
 
   const dock = page.getByRole('toolbar', {name: '工具坞'});
-  await revealTools(page);
-  const body = page.locator('[title="拖动工具坞"]');
-  const bodyBox = (await body.boundingBox())!;
+  const dial = dock.getByRole('button', {name: '回到顶部'});
+  const dialBox = (await dial.boundingBox())!;
   const viewport = page.viewportSize()!;
 
   // **先拖到下缘左半** ✓：吸附并写入会话快照 ✓。
-  await page.mouse.move(bodyBox.x + bodyBox.width / 2, bodyBox.y + 12);
+  await page.mouse.move(dialBox.x + dialBox.width / 2, dialBox.y + dialBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(viewport.width * 0.2, viewport.height * 0.6, {steps: 8});
   await page.mouse.up();

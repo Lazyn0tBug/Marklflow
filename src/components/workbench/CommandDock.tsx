@@ -15,7 +15,7 @@ import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen
  * **常驻工具盘** ✓（两层：比例指示 ⇄ 工具环 ✓；规格：`docs/specs/command-dock.md` ✓）。
  *
  * **两层可见** ✓（INV-DOCK-7 ✓）：静息只露比例指示（进度环 + 中心盘 ✓）；指针在指示上
- * 悬停满 `HOVER_REVEAL_MS` 展开工具环 ✓ 离盘即收 ✓；触屏无 hover ⇒⇒ 长按同路 ✓。
+ * 悬停满 `HOVER_REVEAL_MS`（1s）展开工具环 ✓ 离盘即收 ✓；触屏无 hover ⇒⇒ 长按同路 ✓。
  * **隐藏的环不可命中** ✓：`pointer-events-none` + `aria-hidden` + `Tab` 跳过 ⇒⇒
  * 不产生不可见命中面 ✓ 盘外内容的点击与滚轮照常直达 ✓；盘内换层（指示→盘身→座位）
  * 用 `relatedTarget` 判定不算离盘 ✓ 中途不闪收 ✓。
@@ -23,8 +23,10 @@ import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen
  * **覆盖层零重排** ✓（INV-DOCK-1 ✓）：`position: fixed` ✓ 挂在对话框那层 ✓ 不进 panes 树 ✓
  * ⇒⇒ 编辑器与预览的盒子不因坞产生任何几何事件 ✓。
  *
- * **拖动面 = 盘身** ✓：展开后的整张盘身即拖动面（`touch-action: none` 防触屏手势抢占 ✓），
- * 没有独立小把 ⇒⇒ 抓得住 ✓；座位按钮拦下指针按下 ⇒⇒ 拖动与点击不冲突 ✓
+ * **按住即拖** ✓（iOS 辅助触控同款判别 ✓）：按下后位移超 `DRAG_THRESHOLD` = 拖动 ✓，
+ * 原地松开 = 点击 ✓ ⇒⇒ **静息抓指示就能拖** ✓ 不必先展开 ✓（此前"不能拖动"的根因：
+ * 可拖面藏在展开层后 ✓）；展开后整张盘身同路 ✓（`touch-action: none` 防触屏手势抢占 ✓）；
+ * 中心盘"拖后首击"被吞一次 ⇒⇒ 拖完不误触回顶 ✓；座位按钮拦下指针按下 ⇒⇒ 拖动与点击不冲突 ✓
  * （圆角同时裁剪命中区 ✓ 盘外照旧穿透 ✓）。
  *
  * **座位配置驱动** ✓（INV-DOCK-4 ✓）：座位由配置表声明（可及名、字义、图标、回调 ✓），
@@ -55,8 +57,10 @@ const STATUS_BAR = 32;
 const TOP_SAFE = 8;
 const ORBIT = 38;
 const SEAT = 28;
-/** **悬停展开阈值** ✓：静息只露比例指示 ✓ 悬停满 2s 展开工具环 ✓（触屏长按同路 ✓）。 */
-const HOVER_REVEAL_MS = 2000;
+/** **悬停展开阈值** ✓：静息只露比例指示 ✓ 悬停满 1s 展开工具环 ✓（触屏长按同路 ✓）。 */
+const HOVER_REVEAL_MS = 1000;
+/** **拖动判别阈值** ✓：按下后位移超过它才算拖动 ✓ 原地松开算点击 ✓（按住即拖 ✓）。 */
+const DRAG_THRESHOLD = 4;
 
 type Placement = SessionDockPlacement;
 
@@ -93,7 +97,7 @@ export function CommandDock(props: CommandDockProps) {
   const stored = useSyncExternalStore(subscribeDockPlacement, getDockPlacement);
   const [fullscreen, setFullscreen] = useState(false);
   const [drag, setDrag] = useState<{x: number; y: number} | null>(null);
-  // **两层显隐** ✓：静息只露比例指示 ✓ 悬停满 2s 展开工具环 ✓。
+  // **两层显隐** ✓：静息只露比例指示 ✓ 悬停满 1s 展开工具环 ✓。
   const [revealed, setRevealed] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const revealTimer = useRef<number | null>(null);
@@ -113,17 +117,23 @@ export function CommandDock(props: CommandDockProps) {
     };
   }, []);
 
-  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：缘上的偏移量钳回新的视口边界 ✓ 记过就写回 store ✓。
+  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：只钳**记过的位置** ✓。
+  // 没记过就不写（修复：曾把钳制后的默认值写进 store ⇒⇒ 缩放一次窗口就把旧默认钉进会话 ✓）；
+  // 默认落点渲染时 `centerOf` 本来就按视口算 ✓ 无可钳 ✓。
   // 监听只挂一次 ✓：位置在事件时刻读（`getDockPlacement` ✓ 快捷键派发器同款惯例 ✓）⇒⇒ 不随渲染重挂 ✓。
   useEffect(() => {
     const reclamp = () => {
+      const storedPlacement = getDockPlacement();
+      if (!storedPlacement) return;
       const vh = window.innerHeight;
       const vw = window.innerWidth;
-      const current = getDockPlacement() ?? defaultDockPlacement();
       setDockPlacement(
-        current.edge === 'right'
-          ? {edge: 'right', offset: clamp(current.offset, TOP_SAFE + R, vh - STATUS_BAR - R)}
-          : {edge: 'bottom', offset: clamp(current.offset, R, vw - R)},
+        storedPlacement.edge === 'right'
+          ? {
+              edge: 'right',
+              offset: clamp(storedPlacement.offset, TOP_SAFE + R, vh - STATUS_BAR - R),
+            }
+          : {edge: 'bottom', offset: clamp(storedPlacement.offset, R, vw - R)},
       );
     };
     window.addEventListener('resize', reclamp);
@@ -173,37 +183,76 @@ export function CommandDock(props: CommandDockProps) {
     setDrag(null);
   };
 
-  const beginDrag = (event: React.PointerEvent) => {
+  // **按住即拖的判别状态** ✓：一次按压一条记录 ✓ 越阈值才算拖 ✓；拖后首击吞一次 ✓。
+  const pressRef = useRef<{
+    readonly element: HTMLElement;
+    readonly pointerId: number;
+    readonly grabX: number;
+    readonly grabY: number;
+    readonly startX: number;
+    readonly startY: number;
+    moved: boolean;
+  } | null>(null);
+  const justDragged = useRef(false);
+
+  const beginPress = (event: React.PointerEvent) => {
+    const element = event.currentTarget as HTMLElement;
     const current = drag ?? snapped;
-    const grabX = current.x - event.clientX;
-    const grabY = current.y - event.clientY;
-    const body = event.currentTarget as HTMLElement;
-    body.setPointerCapture(event.pointerId);
+    const press = {
+      element,
+      pointerId: event.pointerId,
+      grabX: current.x - event.clientX,
+      grabY: current.y - event.clientY,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    };
+    pressRef.current = press;
+    justDragged.current = false;
+    element.setPointerCapture(event.pointerId);
     const cleanup = () => {
-      body.removeEventListener('pointermove', move);
-      body.removeEventListener('pointerup', up);
-      body.removeEventListener('pointercancel', cancel);
+      element.removeEventListener('pointermove', move);
+      element.removeEventListener('pointerup', up);
+      element.removeEventListener('pointercancel', cancel);
     };
     const move = (moveEvent: PointerEvent) => {
-      setDrag({x: moveEvent.clientX + grabX, y: moveEvent.clientY + grabY});
+      if (!press.moved) {
+        if (
+          Math.hypot(moveEvent.clientX - press.startX, moveEvent.clientY - press.startY) <
+          DRAG_THRESHOLD
+        ) {
+          return;
+        }
+        press.moved = true;
+        justDragged.current = true;
+      }
+      setDrag({x: moveEvent.clientX + press.grabX, y: moveEvent.clientY + press.grabY});
     };
     const up = (upEvent: PointerEvent) => {
       cleanup();
-      body.releasePointerCapture(upEvent.pointerId);
-      settle(upEvent.clientX + grabX, upEvent.clientY + grabY);
+      element.releasePointerCapture(upEvent.pointerId);
+      if (pressRef.current === press) pressRef.current = null;
+      if (press.moved) {
+        settle(upEvent.clientX + press.grabX, upEvent.clientY + press.grabY);
+      } else {
+        // **原地松开** ✓：不算拖 ✓ 让位给 click（中心盘 = 回顶 ✓）。
+        justDragged.current = false;
+      }
     };
     // **手势打断** ✓（触屏/系统接管 ✓）：`pointercancel` 不结算 ✓ 回原停靠位 ✓ 监听照收 ✓。
     const cancel = () => {
       cleanup();
+      if (pressRef.current === press) pressRef.current = null;
       setDrag(null);
+      justDragged.current = false;
     };
-    body.addEventListener('pointermove', move);
-    body.addEventListener('pointerup', up);
-    body.addEventListener('pointercancel', cancel);
+    element.addEventListener('pointermove', move);
+    element.addEventListener('pointerup', up);
+    element.addEventListener('pointercancel', cancel);
   };
 
-  /** **进度环** ✓：`stroke-dasharray` 画比例 ✓ 旋转 -90° 从顶部起笔 ✓。 */
-  const ringR = 22;
+  /** **进度环** ✓：贴盘沿内侧的粗环（`stroke-dasharray` 画比例 ✓ 旋转 -90° 从顶部起笔 ✓）。 */
+  const ringR = 16;
   const ringC = 2 * Math.PI * ringR;
 
   // **座位配置表** ✓（不写死 ✓）：全屏座位只换字义 ✓。
@@ -266,7 +315,7 @@ export function CommandDock(props: CommandDockProps) {
         title="拖动工具坞"
         aria-hidden={!revealed}
         onPointerLeave={leaveLayer}
-        onPointerDown={beginDrag}
+        onPointerDown={beginPress}
         className={`absolute inset-0 rounded-full border border-edge bg-surface shadow-md transition-opacity duration-200 ${
           revealed
             ? 'pointer-events-auto cursor-grab touch-none select-none opacity-100 active:cursor-grabbing'
@@ -305,14 +354,17 @@ export function CommandDock(props: CommandDockProps) {
           </button>
         ))}
       </div>
-      {/* **悬停感应层** ✓：透明命中圆 64px（h-16）罩住可见指示（环 26 + 盘 22）✓
-          再大就吃内容了 ✓ 隐藏时让位给盘身 ✓ 触屏长按同路 ✓。 */}
+      {/* **悬停感应层** ✓：透明命中圆 48px（h-12）罩住可见指示（盘 36 + 沿环 40）✓
+          再大就吃内容了 ✓ 隐藏时让位给盘身 ✓ 触屏长按同路 ✓ 按住即拖的静息拖动面 ✓。 */}
       <div
         onPointerEnter={scheduleReveal}
         onPointerLeave={leaveLayer}
-        onPointerDown={scheduleReveal}
-        className={`absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-          revealed ? 'pointer-events-none' : 'pointer-events-auto'
+        onPointerDown={(event) => {
+          scheduleReveal();
+          beginPress(event);
+        }}
+        className={`absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+          revealed ? 'pointer-events-none' : 'pointer-events-auto touch-none'
         }`}
       />
       {/* **进度环 + 中心盘** ✓：静息层的主角 ✓ 恒在场 ✓ 悬停计时入口 ✓ 盘内换层不收环 ✓。 */}
@@ -327,7 +379,7 @@ export function CommandDock(props: CommandDockProps) {
           cy={ringR + 4}
           r={ringR}
           fill="none"
-          strokeWidth={3}
+          strokeWidth={4}
           className="stroke-edge"
         />
         <circle
@@ -335,7 +387,7 @@ export function CommandDock(props: CommandDockProps) {
           cy={ringR + 4}
           r={ringR}
           fill="none"
-          strokeWidth={3}
+          strokeWidth={4}
           strokeLinecap="round"
           strokeDasharray={`${ratio * ringC} ${ringC}`}
           className="stroke-primary-ink transition-[stroke-dasharray] duration-150"
@@ -347,8 +399,19 @@ export function CommandDock(props: CommandDockProps) {
         title="回到顶部"
         onPointerEnter={scheduleReveal}
         onPointerLeave={leaveLayer}
-        onClick={props.onBackToTop}
-        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-md hover:border-primary-surface-edge"
+        onPointerDown={(event) => {
+          scheduleReveal();
+          beginPress(event);
+        }}
+        onClick={() => {
+          // **拖后首击吞一次** ✓：从中心盘按住拖动的收尾 click 不回顶 ✓ 键盘激活不受影响 ✓。
+          if (justDragged.current) {
+            justDragged.current = false;
+            return;
+          }
+          props.onBackToTop();
+        }}
+        className="mf-button pointer-events-auto absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full border border-edge bg-surface text-xs font-medium tabular-nums text-ink shadow-md hover:border-primary-surface-edge"
       >
         {Math.round(ratio * 100)}%
       </button>
