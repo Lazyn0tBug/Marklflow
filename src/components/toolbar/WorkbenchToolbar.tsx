@@ -31,6 +31,7 @@ import {
   RotateCcw,
   RotateCw,
 } from 'lucide-react';
+import {useDismissOnOutsidePress} from '../../presentation/interaction/useDismissOnOutsidePress';
 import {generateMarkdownTable} from '@marklflow/engine/parse';
 
 interface TooltipInfo {
@@ -196,40 +197,30 @@ export const WorkbenchToolbar: React.FC<WorkbenchToolbarProps> = ({
     }
   };
 
+  // **点外面收起** ✓（配对原语 ✓ 抖动免疫 ✓ 2027-01-02 ✓）：两份菜单各管各的 ✓
+  // ——边界各自带上自己的触发钮 ✓（点触发钮是它自己的开合语义 ✓）。
+  useDismissOnOutsidePress(isTablePickerOpen, () => setIsTablePickerOpen(false), [
+    tablePickerRef,
+    tableButtonRef,
+  ]);
+  useDismissOnOutsidePress(isMoreHeadingsOpen, () => setIsMoreHeadingsOpen(false), [
+    moreHeadingsRef,
+    moreHeadingsBtnRef,
+  ]);
+
+  // **Esc 也收** ✓：就近焦点域的局部 Escape ✓（规格"核心原则" ✓）。
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        tablePickerRef.current &&
-        !tablePickerRef.current.contains(target) &&
-        tableButtonRef.current &&
-        !tableButtonRef.current.contains(target)
-      ) {
-        setIsTablePickerOpen(false);
-      }
-      if (
-        moreHeadingsRef.current &&
-        !moreHeadingsRef.current.contains(target) &&
-        moreHeadingsBtnRef.current &&
-        !moreHeadingsBtnRef.current.contains(target)
-      ) {
-        setIsMoreHeadingsOpen(false);
-      }
-    };
+    if (!isMoreHeadingsOpen && !isTablePickerOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsMoreHeadingsOpen(false);
         setIsTablePickerOpen(false);
       }
     };
-    if (isMoreHeadingsOpen || isTablePickerOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('keydown', handleKeyDown);
-      return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
-        document.removeEventListener('keydown', handleKeyDown);
-      };
-    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isMoreHeadingsOpen, isTablePickerOpen]);
 
   const showTooltip = useCallback((info: TooltipInfo) => {

@@ -66,6 +66,7 @@ import {
   type UiFontScale,
 } from '@/src/application/theme/typography';
 import {Button} from '../controls/Button';
+import {DialogShell} from '../controls/Dialog';
 import type {FullscreenChrome} from '@/src/application/workbench/preferencesPort';
 
 /**
@@ -316,9 +317,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   imageQuality,
   onImageQualityChange,
 }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  // **按下是否落在壳上** ✓：配对"按下+抬起都在遮罩"的那一记 ✓（误关守卫 ✓ 2027-01-02 ✓）。
-  const shellMouseDownRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const scrollPaneRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
   const [overridePanelOpen, setOverridePanelOpen] = useState(() =>
@@ -338,22 +337,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   useEffect(() => setQualityDraft(imageQuality), [imageQuality]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (open && dialog && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog?.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
     if (!open) return;
     setActiveSection(initialSection);
     if (initialSection === 'workbench') {
       scrollPaneRef.current?.scrollTo?.({top: 0});
       return;
     }
-    const target = dialogRef.current?.querySelector<HTMLElement>(
+    const target = panelRef.current?.querySelector<HTMLElement>(
       `#settings-section-${initialSection}`,
     );
     target?.scrollIntoView?.({block: 'start'});
@@ -378,7 +368,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   const jumpToSection = (section: SettingsSection) => {
     setActiveSection(section);
-    const target = dialogRef.current?.querySelector<HTMLElement>(`#settings-section-${section}`);
+    const target = panelRef.current?.querySelector<HTMLElement>(`#settings-section-${section}`);
     target?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
   };
 
@@ -444,28 +434,18 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   const followActive = editorThemePreference.themeId === FOLLOW_WORKBENCH_EDITOR_THEME_ID;
 
+  // **壳唯一实现纪律** ✓（Dialog.tsx ✓）：遮罩/焦点陷阱/Esc 都归 DialogShell ✓ 本组件不再自写 ✓；
+  // **点遮罩关闭 = 配对语义** ✓（壳内置 ✓ 面板内按下、抖出抬起不再误关 ✓）。
+  if (!open) return null;
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="settings-title"
-      // **点遮罩才关，且要按下与抬起都在** ✓（2027-01-02 ✓）：
-      // 面板里按下的文字因抖动/拖选在别处抬起时，click 落到按下/抬起的公共祖先
-      // = 对话框本体 ⇒⇒ 旧守卫把它当"点了遮罩"误关 ✗（这就是"点文字会关窗"的根因）。
-      onMouseDown={(event) => {
-        shellMouseDownRef.current = event.target === dialogRef.current;
-      }}
-      onClick={(event) => {
-        const onShell = event.target === dialogRef.current && shellMouseDownRef.current;
-        shellMouseDownRef.current = false;
-        if (onShell) onClose();
-      }}
-      onClose={() => {
-        onClose();
-        returnFocusRef?.current?.focus();
-      }}
-      className="mf-native-dialog m-auto w-[44rem] max-w-[calc(100vw-2rem)] max-h-[min(86dvh,48rem)] rounded-xl border border-edge-strong bg-surface p-0 text-ink overflow-hidden"
+    <DialogShell
+      titleId="settings-title"
+      onClose={onClose}
+      returnFocusRef={returnFocusRef}
+      closeOnBackdropPress
+      className="w-[44rem] max-w-[calc(100vw-2rem)] max-h-[min(86dvh,48rem)] overflow-hidden"
     >
-      <div className="flex flex-col max-h-[min(86dvh,48rem)]">
+      <div ref={panelRef} className="flex flex-col max-h-[min(86dvh,48rem)]">
         {/* 顶栏 */}
         <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-edge bg-surface-subtle/50 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -1442,6 +1422,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           </Button>
         </div>
       </div>
-    </dialog>
+    </DialogShell>
   );
 };

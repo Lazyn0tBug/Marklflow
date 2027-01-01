@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Save, ChevronDown} from 'lucide-react';
+import {useDismissOnOutsidePress} from '../../presentation/interaction/useDismissOnOutsidePress';
 import {SAVE_CONTROL_TEXTS} from '../../application/messages';
 import type {SaveControlView} from '../../application/workspace/saveControl';
 
@@ -40,19 +41,17 @@ export const SaveSplitButton: React.FC<SaveSplitButtonProps> = ({view, onWriteBa
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // **点外面收起** ✓ ⇒⇒ 菜单不是黏在屏幕上 ✓。
+  // **点外面收起** ✓ ⇒⇒ 菜单不是黏在屏幕上 ✓（配对原语 ✓ 抖动免疫 ✓ 2027-01-02 ✓）。
+  useDismissOnOutsidePress(open, () => setOpen(false), [menuRef]);
+
+  // **Esc 也收** ✓：就近焦点域的局部 Escape ✓（规格"核心原则" ✓）。
   useEffect(() => {
     if (!open) return;
-    const dismiss = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
-    };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', dismiss);
     document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', dismiss);
       document.removeEventListener('keydown', escape);
     };
   }, [open]);

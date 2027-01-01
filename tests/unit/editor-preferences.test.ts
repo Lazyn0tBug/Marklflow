@@ -52,6 +52,7 @@ it('persists softWrap, contentMaxWidth, and syncScroll in unified markflow_prefe
     softWrap: false,
     contentMaxWidth: 1024,
     syncScroll: false,
+    fullscreenChrome: {topBar: false, statusBar: false},
     splitRatio: 0.62,
     theme: {mode: 'light', themeId: 'default'},
     editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,

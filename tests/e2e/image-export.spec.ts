@@ -210,11 +210,14 @@ test('INV-QUALITY-2/INV-QUALITY-3/INV-QUALITY-4 commits the quality once per dra
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, {steps: 8});
   await page.mouse.up();
   await expect(slider).not.toHaveValue('80');
-  // **设置是模态窗** ✓ ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ✓ ⇒⇒
+  // **设置是模态窗** ✓ ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ✓
+  // ⇒⇒ **壳迁 DialogShell 后面板条件挂载** ✓（2027-01-02 ✓）关掉即卸载 ✓ ⇒⇒
+  // 撤销后的值要**重开设置**读 ✓（旧断言吃的是关窗后残留 DOM 的隐藏元素 ✗）。
   await page.keyboard.press('Escape');
   // **一次撤销就回到原处** ✓ ⇒⇒ 若每格都写进文档 ⇒⇒ 撤销只退一格 ⇒⇒
   await page.getByRole('button', {name: '撤销', exact: true}).click();
-  await expect(slider).toHaveValue('80');
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  await expect(page.getByLabel('图片导出质量')).toHaveValue('80');
 });
 
 test('INV-QUALITY-3 the keyboard path commits once per press, so one undo takes back one press', async ({
@@ -234,12 +237,16 @@ test('INV-QUALITY-3 the keyboard path commits once per press, so one undo takes 
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveValue('82');
   // **设置是模态窗** ⇒⇒ 先关掉它 ⇒⇒ 才点得到下面的撤销 ⇒⇒⇒④
+  // （**壳迁 DialogShell 后关掉即卸载** ✓ 撤销后的值重开设置读 ✓ 2027-01-02 ✓）。
   await page.keyboard.press('Escape');
   // **按了几次就退几次** ⇒⇒ 一次撤销退一步 ⇒⇒⇒④
   await page.getByRole('button', {name: '撤销', exact: true}).click();
-  await expect(slider).toHaveValue('81');
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  await expect(page.getByLabel('图片导出质量')).toHaveValue('81');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', {name: '撤销', exact: true}).click();
-  await expect(slider).toHaveValue('80');
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  await expect(page.getByLabel('图片导出质量')).toHaveValue('80');
 });
 
 test('disables the whole-image scope option and names the limit when the document is too long', async ({

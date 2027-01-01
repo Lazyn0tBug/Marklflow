@@ -59,12 +59,6 @@ describe('native system font enumeration adapter & SettingsDialog Phase 3 UI', (
 
   it('loads system fonts into datalist, updates custom editor color overrides, shows WCAG AA warnings, and resets overrides', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute('open');
-    };
     const loadSystemFonts = vi.fn(async () => ['JetBrains Mono', 'LXGW WenKai Mono']);
     let editorTheme: EditorThemePreference = DEFAULT_EDITOR_THEME_PREFERENCE;
     let typography: TypographyPreferences = {
@@ -124,7 +118,7 @@ describe('native system font enumeration adapter & SettingsDialog Phase 3 UI', (
       expect(loadSystemFonts).toHaveBeenCalledTimes(1);
 
       // System font datalist is attached to custom font inputs.
-      const datalist = host.querySelector('#editor-font-preset-system-fonts');
+      const datalist = document.querySelector('[role="dialog"] #editor-font-preset-system-fonts');
       expect(datalist).not.toBeNull();
       const optionValues = [...(datalist?.querySelectorAll('option') ?? [])].map((opt) =>
         opt.getAttribute('value'),
@@ -132,18 +126,20 @@ describe('native system font enumeration adapter & SettingsDialog Phase 3 UI', (
       expect(optionValues).toEqual(['JetBrains Mono', 'LXGW WenKai Mono']);
 
       // Initially passes WCAG AA with no alert banner.
-      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(document.querySelector('[role="dialog"] [role="alert"]')).toBeNull();
 
       // Expand custom color override panel and pick a low-contrast ink color against dark bg.
-      const toggleBtn = [...host.querySelectorAll('button')].find((btn) =>
-        btn.textContent?.includes('自定义配色微调'),
-      );
+      const toggleBtn = [
+        ...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ].find((btn) => btn.textContent?.includes('自定义配色微调'));
       expect(toggleBtn).toBeDefined();
       await act(async () => {
         toggleBtn!.click();
       });
 
-      const inkInput = host.querySelector<HTMLInputElement>('#editor-color-override-ink');
+      const inkInput = document.querySelector<HTMLInputElement>(
+        '[role="dialog"] #editor-color-override-ink',
+      );
       expect(inkInput).not.toBeNull();
       await act(async () => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -156,13 +152,13 @@ describe('native system font enumeration adapter & SettingsDialog Phase 3 UI', (
       await renderDialog();
 
       // WCAG AA warning banner appears and reset button restores defaults.
-      const alert = host.querySelector('[role="alert"]');
+      const alert = document.querySelector('[role="dialog"] [role="alert"]');
       expect(alert).not.toBeNull();
       expect(alert?.textContent).toContain('正文墨色与画布底色对比度偏低');
 
-      const resetBtn = [...host.querySelectorAll('button')].find((btn) =>
-        btn.textContent?.includes('恢复预设默认'),
-      );
+      const resetBtn = [
+        ...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ].find((btn) => btn.textContent?.includes('恢复预设默认'));
       expect(resetBtn).toBeDefined();
       await act(async () => {
         resetBtn!.click();

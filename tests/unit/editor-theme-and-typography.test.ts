@@ -314,12 +314,6 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
 
   it('renders editor theme picker, live syntax preview, and three-domain font controls in SettingsDialog', () => {
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute('open');
-    };
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -360,18 +354,18 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
         );
       });
 
-      const nordBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes(NORD_SLATE_EDITOR_THEME.label),
-      );
+      const nordBtn = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ).find((b) => b.textContent?.includes(NORD_SLATE_EDITOR_THEME.label));
       expect(nordBtn).toBeTruthy();
       act(() => {
         nordBtn?.click();
       });
       expect(onEditorThemeChange).toHaveBeenCalledWith({themeId: 'nord-slate'});
 
-      const comfortableBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes('宽松'),
-      );
+      const comfortableBtn = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ).find((b) => b.textContent?.includes('宽松'));
       expect(comfortableBtn).toBeTruthy();
       act(() => {
         comfortableBtn?.click();
@@ -382,7 +376,7 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
         }),
       );
 
-      expect(container.querySelector('[data-editor-theme-preview]')).not.toBeNull();
+      expect(document.querySelector('[role="dialog"] [data-editor-theme-preview]')).not.toBeNull();
     } finally {
       act(() => {
         root.unmount();

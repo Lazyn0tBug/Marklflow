@@ -166,6 +166,7 @@ it('偏好：四样各有一个写入点', () => {
     editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
     typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     syncScroll: false,
+    fullscreenChrome: {topBar: false, statusBar: false},
   });
   // 同值主题派发保持快照引用恒等
   expect(apply(state, {type: 'preference.theme', value: {mode: 'light', themeId: 'default'}})).toBe(
