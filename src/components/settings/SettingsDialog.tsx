@@ -610,36 +610,42 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </p>
               </div>
 
-              {/* **全屏显示** ✓（2027-01-02 ✓）：默认两块都不保留 = 只留盘 ✓ 坞是退出门 ✓。 */}
-              <div className="pt-1 space-y-1.5">
-                <span className="block text-xs font-medium text-ink">全屏显示</span>
-                <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={fullscreenChrome.topBar}
-                    onChange={(event) =>
-                      onFullscreenChromeChange({...fullscreenChrome, topBar: event.target.checked})
-                    }
-                    className="accent-primary-bright"
-                  />
-                  显示主工具栏
-                </label>
-                <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={fullscreenChrome.statusBar}
-                    onChange={(event) =>
-                      onFullscreenChromeChange({
-                        ...fullscreenChrome,
-                        statusBar: event.target.checked,
-                      })
-                    }
-                    className="accent-primary-bright"
-                  />
-                  显示状态栏
-                </label>
+              {/* **全屏显示** ✓（2027-01-02 ✓）：默认两块都不保留 = 只留盘 ✓ 坞是退出门 ✓。
+               * 分区节奏与「编辑区主题」同款（border-t 分隔 ✓ 区标题次级 ✓ 行主色 ✓）。 */}
+              <div className="pt-3 border-t border-edge/70 space-y-2.5">
+                <span className="block text-xs font-medium text-ink-secondary">全屏显示</span>
+                <div className="space-y-1" role="group" aria-label="全屏显示的界面保留">
+                  <label className="flex items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={fullscreenChrome.topBar}
+                      onChange={(event) =>
+                        onFullscreenChromeChange({
+                          ...fullscreenChrome,
+                          topBar: event.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 accent-primary-bright shrink-0"
+                    />
+                    显示主工具栏
+                  </label>
+                  <label className="flex items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={fullscreenChrome.statusBar}
+                      onChange={(event) =>
+                        onFullscreenChromeChange({
+                          ...fullscreenChrome,
+                          statusBar: event.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 accent-primary-bright shrink-0"
+                    />
+                    显示状态栏
+                  </label>
+                </div>
                 <p className="text-xs text-ink-muted">
-                  进入全屏时保留这些界面；默认只留常驻工具盘（它是退出口）。
+                  进入全屏时保留勾选的界面；默认只留常驻工具盘（它是退出口）。
                 </p>
               </div>
 
