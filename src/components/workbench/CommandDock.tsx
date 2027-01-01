@@ -10,6 +10,23 @@ import {
   type DockPlacement,
 } from '../../application/workspace/dockStore';
 import {defaultFullscreenPort, toggleFullscreen} from '../../platform/fullscreen';
+import {
+  ARC_RADIUS,
+  ARC_WIDTH,
+  BAND_WIDTH,
+  centerOf,
+  clamp,
+  clampToViewport,
+  DRAG_THRESHOLD,
+  defaultDockPlacement,
+  HOVER_REVEAL_MS,
+  magnetize,
+  ORBIT,
+  R,
+  SEAT,
+  STATUS_BAR,
+  type Viewport,
+} from './dockGeometry';
 
 /**
  * **常驻工具盘** ✓（两层：比例指示 ⇄ 工具环 ✓；规格：`docs/specs/command-dock.md` ✓）。
@@ -50,25 +67,8 @@ export interface CommandDockProps {
   readonly onTogglePreview: () => void;
 }
 
-/** **盘的几何常量** ✓：包络半径 / 距边距 / 状态栏让位 / 顶部安全距 / 座位轨道半径 / 座位直径。 */
-const R = 58;
-const EDGE_INSET = 12;
-const STATUS_BAR = 32;
-const TOP_SAFE = 8;
-/** **环带几何** ✓：中线半径 36.75、宽 35.5 ⇒⇒ 内缘 **19 = 缩进盘缘之下 1px** ✓
- * （两条抗锯齿缝叠在同一半径 = 背景色透进混色 ✗ ⇒⇒ 带的内缝藏进不透明盘面底下 ✓）
- * 外缘 54.5 ✓。 */
-const ORBIT = 36.75;
-const BAND_WIDTH = 35.5;
-const SEAT = 28;
-/** **悬停展开阈值** ✓：静息只露比例指示 ✓ 悬停满 1s 展开工具环 ✓（触屏长按同路 ✓）。 */
-const HOVER_REVEAL_MS = 1000;
-/** **拖动判别阈值** ✓：按下后位移超过它才算拖动 ✓ 原地松开算点击 ✓（按住即拖 ✓）。 */
-const DRAG_THRESHOLD = 4;
-/** **近缘磁吸区** ✓（业界实践 ✓）：落点距缘在此内才吸附那条缘 ✓ 否则自由停放 ✓。
- * 常驻悬浮件一派（辅助触控/聊天头像）永远吸附 ⇒⇒ 用户嫌太强 ✗；
- * 设计工具 4–8px、窗管平铺 10–30px ⇒⇒ 取中段 16px ✓（一行可调 ✓）。 */
-const SNAP_ZONE = 16;
+/** **几何与落位契约** ✓：全部数值与纯函数在 `./dockGeometry.ts`（规格 §1/§2 唯一出处 ✓
+ * 单测 `dock-geometry.test.ts` 逐条钉住 ✓）；本组件只做组合与渲染 ✓。 */
 
 type Placement = DockPlacement;
 
@@ -83,31 +83,6 @@ interface SeatTool {
 
 /** **图标投影** ✓：`drop-shadow-icon` 令牌（命名投影 ✓ 唯一出处 tokens.css ✓）。 */
 const iconClass = 'h-3.5 w-3.5 drop-shadow-icon';
-
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-
-/** 停靠位置换算成盘中心（拖动中的自由坐标例外 ✓）。 */
-const centerOf = (placement: Placement): {x: number; y: number} => {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  if (placement.kind === 'free') {
-    return {
-      x: clamp(placement.x, R, vw - R),
-      y: clamp(placement.y, TOP_SAFE + R, vh - STATUS_BAR - R),
-    };
-  }
-  if (placement.edge === 'right') {
-    return {x: vw - EDGE_INSET - R, y: clamp(placement.offset, TOP_SAFE + R, vh - STATUS_BAR - R)};
-  }
-  return {y: vh - STATUS_BAR - EDGE_INSET - R, x: clamp(placement.offset, R, vw - R)};
-};
-
-/** **组件默认落点** ✓：下缘贴右（规格"默认停在右下角" ✓）⇒⇒ 渲染兜底与缩放钳制兜底同源 ✓。 */
-const defaultDockPlacement = (): Placement => ({
-  kind: 'edge',
-  edge: 'bottom',
-  offset: typeof window === 'undefined' ? 0 : window.innerWidth - EDGE_INSET - R,
-});
 
 export function CommandDock(props: CommandDockProps) {
   const {ratio} = useSyncExternalStore(subscribeDockRatio, getDockRatio);
@@ -135,7 +110,7 @@ export function CommandDock(props: CommandDockProps) {
     };
   }, []);
 
-  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：只钳**记过的位置** ✓（缘停靠钳缘上偏移 ✓ 自由点钳回视口 ✓）。
+  // **窗口缩放后重新钳制** ✓（INV-DOCK-5 ✓）：只钳**记过的位置** ✓（`clampToViewport` 纯函数 ✓）。
   // 没记过就不写（修复：曾把钳制后的默认值写进 store ⇒⇒ 缩放一次窗口就把旧默认钉进会话 ✓）；
   // 默认落点渲染时 `centerOf` 本来就按视口算 ✓ 无可钳 ✓。
   // 监听只挂一次 ✓：位置在事件时刻读（`getDockPlacement` ✓ 快捷键派发器同款惯例 ✓）⇒⇒ 不随渲染重挂 ✓。
@@ -143,24 +118,11 @@ export function CommandDock(props: CommandDockProps) {
     const reclamp = () => {
       const storedPlacement = getDockPlacement();
       if (!storedPlacement) return;
-      const vh = window.innerHeight;
-      const vw = window.innerWidth;
-      if (storedPlacement.kind === 'free') {
-        setDockPlacement({
-          kind: 'free',
-          x: clamp(storedPlacement.x, R, vw - R),
-          y: clamp(storedPlacement.y, TOP_SAFE + R, vh - STATUS_BAR - R),
-        });
-        return;
-      }
       setDockPlacement(
-        storedPlacement.edge === 'right'
-          ? {
-              kind: 'edge',
-              edge: 'right',
-              offset: clamp(storedPlacement.offset, TOP_SAFE + R, vh - STATUS_BAR - R),
-            }
-          : {kind: 'edge', edge: 'bottom', offset: clamp(storedPlacement.offset, R, vw - R)},
+        clampToViewport(storedPlacement, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        }),
       );
     };
     window.addEventListener('resize', reclamp);
@@ -194,26 +156,16 @@ export function CommandDock(props: CommandDockProps) {
   // **渲染坐标** ✓：停靠态按缘换算 ✓ 拖动态用自由坐标 ✓。
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const placement: Placement = stored ?? defaultDockPlacement();
-  const snapped = centerOf(placement);
+  const viewport: Viewport = {width: vw, height: vh};
+  const placement: Placement = stored ?? defaultDockPlacement(viewport);
+  const snapped = centerOf(placement, viewport);
   const center = drag ?? snapped;
   const left = clamp(center.x - R, 0, vw - 2 * R);
   const top = clamp(center.y - R, 0, vh - STATUS_BAR - 2 * R);
 
-  /** **松手落位** ✓（近缘磁吸 ✓）：落点距右/下缘在磁吸区内才吸那条缘 ✓（两条都进区取更近的 ✓）；
-   * 否则**自由停放** ✓（钳制在渲染时做 ✓）。左缘有侧栏轨、顶缘有顶栏 ⇒⇒ 不设磁点 ✓。 */
+  /** **松手落位** ✓：磁吸判定在 `magnetize` 纯函数（单测钉住 ✓）⇒⇒ 这里只写 store 与清拖动态 ✓。 */
   const settle = (x: number, y: number) => {
-    const toRight = vw - x;
-    const toBottom = vh - y;
-    const snapRight = toRight < SNAP_ZONE;
-    const snapBottom = toBottom < SNAP_ZONE;
-    if (snapRight && (!snapBottom || toRight <= toBottom)) {
-      setDockPlacement({kind: 'edge', edge: 'right', offset: y});
-    } else if (snapBottom) {
-      setDockPlacement({kind: 'edge', edge: 'bottom', offset: x});
-    } else {
-      setDockPlacement({kind: 'free', x, y});
-    }
+    setDockPlacement(magnetize(x, y, viewport));
     setDrag(null);
   };
 
@@ -286,10 +238,9 @@ export function CommandDock(props: CommandDockProps) {
   };
 
   /** **进度弧** ✓：**只有一条青弧、无轨道环线**（用户裁决：环线伤观感 ✓）——中线压在盘缘
-   * 接缝上（r=20、3px ⇒⇒ 18.5–21.5 ✓ 弧盖住接缝 ✓ 弧不在处盘与带同色对同色 ✓）；
+   * 接缝上（`ARC_RADIUS`/`ARC_WIDTH` ⇒⇒ 18.5–21.5 ✓ 弧盖住接缝 ✓ 弧不在处盘与带同色对同色 ✓）；
    * SVG 画在中心盘按钮**之后** ⇒⇒ 弧盖在盘缘上方 ✓。`stroke-dasharray` 画比例 ✓ -90° 顶部起笔 ✓。 */
-  const ringR = 20;
-  const ringC = 2 * Math.PI * ringR;
+  const ringC = 2 * Math.PI * ARC_RADIUS;
 
   // **座位配置表** ✓（不写死 ✓）：全屏座位只换字义 ✓。
   const seats: SeatTool[] = [
@@ -442,17 +393,17 @@ export function CommandDock(props: CommandDockProps) {
       </button>
       {/* **进度弧** ✓：一条青弧、无轨道 ✓ 盖在盘缘接缝上方 ✓（弧不在处接缝同色不可见 ✓）。 */}
       <svg
-        width={2 * ringR + 8}
-        height={2 * ringR + 8}
-        viewBox={`0 0 ${2 * ringR + 8} ${2 * ringR + 8}`}
+        width={2 * ARC_RADIUS + 8}
+        height={2 * ARC_RADIUS + 8}
+        viewBox={`0 0 ${2 * ARC_RADIUS + 8} ${2 * ARC_RADIUS + 8}`}
         className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90"
       >
         <circle
-          cx={ringR + 4}
-          cy={ringR + 4}
-          r={ringR}
+          cx={ARC_RADIUS + 4}
+          cy={ARC_RADIUS + 4}
+          r={ARC_RADIUS}
           fill="none"
-          strokeWidth={3}
+          strokeWidth={ARC_WIDTH}
           strokeLinecap="round"
           strokeDasharray={`${ratio * ringC} ${ringC}`}
           className="stroke-primary-ink transition-[stroke-dasharray] duration-150"

@@ -4,7 +4,7 @@
 
 ## 1. 结构与几何
 
-单位：px，坐标以盘心为原点。全部几何常量集中在组件头部（`R`/`ORBIT`/`BAND_WIDTH`/`SEAT` 等），改动只动一处。
+单位：px，坐标以盘心为原点。全部几何常量与落位纯函数（`centerOf`/`magnetize`/`clampToViewport`）集中在 `src/components/workbench/dockGeometry.ts`，由 `tests/unit/dock-geometry.test.ts` 逐条钉住本节半径表与 §2 磁吸规则——改动先红单测，不等 e2e。
 
 | 元素       | 半径区间            | 说明                                                                       |
 | ---------- | ------------------- | -------------------------------------------------------------------------- |
