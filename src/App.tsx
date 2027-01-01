@@ -134,6 +134,7 @@ import {
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
 import {useGlobalShortcuts} from './presentation/workbench/useGlobalShortcuts';
+import {defaultFullscreenPort} from '@/src/platform/fullscreen';
 import {getFindQuery, setFindQuery} from './application/find/findQueryStore';
 import {windowChromeActions} from '@/src/platform/windowChrome';
 import {
@@ -1206,7 +1207,7 @@ export default function App() {
   );
 
   /**
-   * **全局快捷键** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：S/Q/F 由注册表分发 ✓
+   * **全局快捷键** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：S/Q/F/F11 由注册表分发 ✓
    * App 只提供"命中后做什么"（INV-SHORT-4 ✓）；键的匹配、模态谓词与相位都归注册表 ✓。
    * 平台与模态是调用时的事实 ✓（INV-WB-20 ✓）：分发器每帧拿当轮上下文 ✓。
    */
@@ -1224,6 +1225,14 @@ export default function App() {
           'app-internal-failed',
           windowChromeActions().then((actions) => actions.close()),
         );
+      },
+      fullscreen: () => {
+        // **按当下事实翻** ✓：读事实而非本地期望 ✓（Web 端浏览器可原生退出 ✓）。
+        void defaultFullscreenPort
+          .isFullscreen()
+          .then((fullscreen) =>
+            fullscreen ? defaultFullscreenPort.exit() : defaultFullscreenPort.enter(),
+          );
       },
     },
     {desktop: startup.desktop, exportModalOpen, hasDocument: currentDoc !== undefined},

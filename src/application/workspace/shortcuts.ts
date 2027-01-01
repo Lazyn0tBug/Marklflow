@@ -32,7 +32,7 @@ export interface ShortcutContext {
  * `description` 是文档与测试共用的事实源 ✓。
  */
 export interface GlobalShortcut {
-  readonly id: 'save' | 'quit' | 'find';
+  readonly id: 'save' | 'quit' | 'find' | 'fullscreen';
   readonly matches: (event: ShortcutEvent) => boolean;
   readonly enabled: (context: ShortcutContext) => boolean;
   /** **必须截在宿主（浏览器查找等）之前的键** 才置真 ✓（INV-SHORT-3 ✓）。 */
@@ -64,6 +64,15 @@ export function isFindShortcut(event: ShortcutEvent): boolean {
   return event.key === 'f' || event.key === 'F';
 }
 
+/**
+ * **`F11`** ✓：全屏切换 ✓（两端同一个键 ✓）。
+ * **不带修饰键** ✓——它与保存/退出/查找不同族 ✓：这是宿主与终端世界让给全屏的那个键 ✓。
+ */
+export function isFullscreenShortcut(event: ShortcutEvent): boolean {
+  if (event.metaKey || event.ctrlKey) return false;
+  return event.key === 'F11';
+}
+
 /** **全局组合键注册表** ✓：数组顺序 = 优先级 ✓（首个 `matches && enabled` 命中即派发 ✓）。 */
 export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
   {
@@ -86,5 +95,12 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
     enabled: (context) => context.desktop,
     capture: false,
     description: '退出（桌面端）：与窗口 X 同一扇门；Web 端不拦（退出的语义不属于页面）',
+  },
+  {
+    id: 'fullscreen',
+    matches: isFullscreenShortcut,
+    enabled: () => true,
+    capture: true,
+    description: '全屏切换：两端同一个键，截在宿主浏览器默认 F11 之前（规格见 command-dock.md）',
   },
 ];

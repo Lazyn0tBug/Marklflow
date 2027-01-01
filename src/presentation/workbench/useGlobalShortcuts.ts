@@ -22,6 +22,7 @@ export interface GlobalShortcutHandlers {
   save: () => void;
   quit: () => void;
   find: () => void;
+  fullscreen: () => void;
 }
 
 export interface GlobalShortcutContextInput {

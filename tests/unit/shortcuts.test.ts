@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {
   GLOBAL_SHORTCUTS,
   isFindShortcut,
+  isFullscreenShortcut,
   isQuitShortcut,
   isSaveShortcut,
 } from '../../src/application/workspace/shortcuts';
@@ -45,6 +46,13 @@ describe('谓词行为表', () => {
     expect(isFindShortcut(key('f'))).toBe(false);
     expect(isFindShortcut(key('s', {ctrl: true}))).toBe(false);
   });
+
+  it('F11 是全屏：裸键即认，修饰键反而不认（与保存/查找不同族）', () => {
+    expect(isFullscreenShortcut(key('F11'))).toBe(true);
+    expect(isFullscreenShortcut(key('F11', {ctrl: true}))).toBe(false);
+    expect(isFullscreenShortcut(key('f', {ctrl: true}))).toBe(false);
+    expect(isFullscreenShortcut(key('F12'))).toBe(false);
+  });
 });
 
 describe('enabled 行为表', () => {
@@ -76,18 +84,27 @@ describe('enabled 行为表', () => {
       false,
     );
   });
+
+  it('fullscreen：恒启用', () => {
+    expect(
+      entry('fullscreen').enabled({desktop: false, exportModalOpen: true, hasDocument: false}),
+    ).toBe(true);
+  });
 });
 
 describe('注册表不变量', () => {
   it('INV-SHORT-1 同一"组合键 + 相位"只注册一次', () => {
     const seen = new Set<string>();
     for (const shortcut of GLOBAL_SHORTCUTS) {
-      // 每条认领的组合键 = 谓词对样本键位的应答 ✓；指纹 = 相位 + 键名 ✓ 重复即失败 ✓。
-      const claimed = ['s', 'q', 'f'].filter(
-        (k) => shortcut.matches(key(k, {ctrl: true})) || shortcut.matches(key(k, {meta: true})),
+      // 每条认领的组合键 = 谓词对样本键位的应答 ✓；指纹 = 相位 + 键名 + 修饰族 ✓ 重复即失败 ✓。
+      const claimed = ['s', 'q', 'f', 'F11'].filter(
+        (k) =>
+          shortcut.matches(key(k)) ||
+          shortcut.matches(key(k, {ctrl: true})) ||
+          shortcut.matches(key(k, {meta: true})),
       );
       expect(claimed).toHaveLength(1);
-      const fingerprint = `${shortcut.capture ? 'capture' : 'bubble'}:mod+${claimed[0]}`;
+      const fingerprint = `${shortcut.capture ? 'capture' : 'bubble'}:${claimed[0]}`;
       expect(seen.has(fingerprint)).toBe(false);
       seen.add(fingerprint);
     }
@@ -99,16 +116,17 @@ describe('注册表不变量', () => {
     }
   });
 
-  it('INV-SHORT-3 capture 只给必须截宿主的键（现仅 find）', () => {
+  it('INV-SHORT-3 capture 只给必须截宿主的键（现仅 find 与 fullscreen）', () => {
     for (const shortcut of GLOBAL_SHORTCUTS) {
-      if (shortcut.capture) expect(shortcut.id).toBe('find');
+      if (shortcut.capture) expect(['find', 'fullscreen']).toContain(shortcut.id);
     }
     expect(GLOBAL_SHORTCUTS.some((shortcut) => shortcut.capture)).toBe(true);
   });
 
-  it('注册表覆盖三条：save、quit、find', () => {
+  it('注册表覆盖四条：save、quit、find、fullscreen', () => {
     expect(GLOBAL_SHORTCUTS.map((shortcut) => shortcut.id).sort()).toEqual([
       'find',
+      'fullscreen',
       'quit',
       'save',
     ]);
