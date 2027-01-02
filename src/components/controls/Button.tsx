@@ -15,20 +15,16 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // **主操作** ✓ ⇒⇒ 一屏里只有一个 ✓ 垫底投影走命名令牌 ✓（tokens.css 投影语言 ✓）
-        // 悬停保留垫底 ✓（`--mf-hover-shadow` 声名 ✓ 否则被 mf-button 的悬停浮起顶掉 ✗）⇒⇒⇒④
-        primary:
-          '[--mf-hover-shadow:var(--shadow-raised-accent)] bg-primary text-white shadow-raised-accent hover:bg-primary-bright',
+        // **主操作** ✓ ⇒⇒ 一屏里只有一个 ✓ 垫底投影走命名令牌 ✓ 悬停提亮不反转 ✓（`mf-primary` ✓）⇒⇒⇒④
+        primary: 'mf-primary bg-primary text-white shadow-raised-accent',
         // **次要** ✓ ⇒⇒ 中性底 ✓ ⇒⇒⇒④
-        secondary: 'bg-surface-elevated text-ink-secondary hover:bg-surface-active hover:text-ink',
+        secondary: 'bg-surface-elevated text-ink-secondary',
         // **描边** ✓ ⇒⇒ 同一组里挨着的那个 ✓ ⇒⇒⇒④
-        outline:
-          'border border-edge-strong text-ink-secondary hover:bg-surface-hover hover:text-ink',
+        outline: 'border border-edge-strong text-ink-secondary',
         // **破坏性** ✓ ⇒⇒ 删掉与覆盖 ✓ ⇒⇒⇒④
-        danger:
-          'border border-danger-edge/70 bg-danger-surface/60 text-danger-ink hover:bg-danger-surface',
+        danger: 'mf-danger border border-danger-edge/70 bg-danger-surface/60 text-danger-ink',
         // **无底** ✓ ⇒⇒ 图标按钮 ✓ ⇒⇒⇒④
-        ghost: 'text-ink-muted hover:bg-surface-hover hover:text-ink',
+        ghost: 'text-ink-muted',
       },
       size: {
         sm: 'px-3 py-2',

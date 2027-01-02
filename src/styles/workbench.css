@@ -28,16 +28,13 @@
     outline-offset: 2px;
   }
 
-  /*
-   * **悬停供效是契约的一部分** ✓（2027-01-02 ✓）：指针悬停 ⇒⇒ 青色光晕一档 ✓
-   * 投影走命名令牌 `shadow-hover-glow` ✓（tokens.css 投影语言 ✓ 光晕族 ✓）；
-   * **自带悬停投影的面用 `--mf-hover-shadow` 声名保留** ✓（坞中心盘的静息光晕 ✓
-   * 主操作钮的垫底投影 ✓）⇒⇒ 否则本规则会把它顶掉 ✗（未分层规则压过工具类 ✓）。
-   */
-  .mf-button:hover {
-    box-shadow: var(--mf-hover-shadow, var(--shadow-hover-glow));
-  }
+  /* **悬停供效 = 反色** ✓：契约本体在文末 `utilities` 段的 `.mf-button:hover` ✓（一层一处 ✓）。 */
 
+  /* **禁用** ✓ ⇒⇒ 拿不到焦点 ✓ ⇒⇒ 也不响应指针 ✓ ⇒⇒⇒④ */
+  .mf-button:disabled {
+    pointer-events: none;
+    opacity: 0.5;
+  }
 
   /* 对话框与原生 <dialog> 遮罩：按自绘外框厚度同心内缩并保持圆角，绝不压暗或模糊 2px 窗口边框 */
   .mf-dialog-backdrop {
@@ -122,10 +119,24 @@
  */
 @layer utilities {
   .mf-invert,
-  .mf-hover-invert:hover {
+  .mf-hover-invert:hover,
+  .mf-button:hover {
     background-color: var(--color-primary-surface-deep);
     border-color: color-mix(in oklab, var(--color-primary-deep) 70%, transparent);
     color: var(--color-primary-ink-highlight);
+  }
+  /*
+   * **两面特例** ✓（同一契约块 ✓）：主操作钮常驻强调底 ⇒⇒ 悬停**提亮**不反转 ✓；
+   * 破坏钮保持危险身份 ✓ 悬停把底色补满 ✓。
+   */
+  .mf-button.mf-primary:hover {
+    background-color: var(--color-primary-bright);
+    color: var(--color-white);
+  }
+  .mf-button.mf-danger:hover {
+    background-color: var(--color-danger-surface);
+    border-color: var(--color-danger-edge);
+    color: var(--color-danger-ink);
   }
 }
 

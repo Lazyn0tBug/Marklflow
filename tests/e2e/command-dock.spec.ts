@@ -210,12 +210,16 @@ test('设置：点「显示主工具栏」文字即选中（整行即控件 ✓ 
     .poll(async () => select.evaluate((el) => getComputedStyle(el).backgroundColor))
     .toContain('0.277');
 
-  // **按钮面是另一族** ✓：mf-button 悬停 = 青色光晕（框内「完成」✓ 顶栏按钮在模态遮罩后悬停不到 ✓）。
+  // **按钮面同族反色** ✓（`mf-button:hover` 契约 ✓ utilities 段 ✓ 框内「完成」为证 ✓
+  // 顶栏按钮在模态遮罩后悬停不到 ✓）——悬停供效一族 ✓ 不再有第二语法 ✓。
   const done = page.getByRole('button', {name: '完成'});
   await done.hover();
   await expect
-    .poll(async () => done.evaluate((el) => getComputedStyle(el).boxShadow))
-    .not.toBe('none');
+    .poll(async () => done.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .toContain('0.277');
+  await expect
+    .poll(async () => done.evaluate((el) => getComputedStyle(el).color))
+    .toContain('0.855');
 
   await page.keyboard.press('Escape'); // 关掉对话框 ✓。
 });

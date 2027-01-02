@@ -269,9 +269,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={sidebarVisible}
             onClick={onToggleSidebar}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
-              sidebarVisible
-                ? 'mf-invert shadow-xs'
-                : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
+              sidebarVisible ? 'mf-invert shadow-xs' : 'text-ink-subtle'
             }`}
             title={sidebarVisible ? '点击隐藏大纲' : '点击开启大纲'}
           >
@@ -290,9 +288,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={editorOn}
             onClick={onToggleEditor}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
-              editorChosen
-                ? 'mf-invert shadow-xs'
-                : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
+              editorChosen ? 'mf-invert shadow-xs' : 'text-ink-subtle'
             }`}
             title={editorChosen ? '点击隐藏编辑器' : '点击开启编辑器'}
           >
@@ -311,9 +307,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={previewOn}
             onClick={onTogglePreview}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
-              previewChosen
-                ? 'mf-invert shadow-xs'
-                : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
+              previewChosen ? 'mf-invert shadow-xs' : 'text-ink-subtle'
             }`}
             title={previewChosen ? '点击隐藏 HTML 预览' : '点击开启 HTML 预览'}
           >
@@ -335,7 +329,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className={`mf-button flex items-center justify-center shrink-0 px-2.5 py-1 rounded-lg border transition-colors whitespace-nowrap ${
             fullscreen
               ? 'mf-invert font-medium'
-              : 'border-edge bg-surface-subtle hover:bg-surface-hover text-ink-secondary hover:text-ink'
+              : 'border-edge bg-surface-subtle text-ink-secondary'
           }`}
           title={fullscreen ? '退出全屏' : '进入全屏'}
           aria-label={fullscreen ? '退出全屏' : '进入全屏'}
@@ -407,7 +401,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* 关于 ⇒⇒ 低频入口 ✓ 但与设置同族同形 ✓（带字加底 ✓ 2027-01-01 ✓）。 */}
         <button
           onClick={onOpenAbout}
-          className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
+          className="mf-button flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle text-xs text-ink-secondary transition-colors whitespace-nowrap"
           title="关于 MarkFlow：版本、构建与许可"
           aria-label="关于 MarkFlow"
         >
@@ -437,9 +431,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToggleDraftMode}
             aria-pressed={draftModeActive}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-              draftModeActive
-                ? 'mf-invert font-medium'
-                : 'border-edge bg-surface text-ink-muted hover:bg-surface-hover hover:text-ink'
+              draftModeActive ? 'mf-invert font-medium' : 'border-edge bg-surface text-ink-muted'
             }`}
             title={
               draftModeActive
@@ -455,7 +447,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           onClick={onOpenExport}
           ref={exportButtonRef}
-          className="mf-button flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-bright text-white text-xs font-medium shadow-raised-accent transition-colors whitespace-nowrap cursor-pointer"
+          className="mf-button mf-primary flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-white text-xs font-medium shadow-raised-accent transition-colors whitespace-nowrap cursor-pointer"
           title="导出单文件 HTML、DOCX 或打印 PDF"
         >
           <FileDown className="w-4 h-4" />

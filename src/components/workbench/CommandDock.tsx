@@ -287,7 +287,7 @@ export function CommandDock(props: CommandDockProps) {
   // **座位无边界** ✓：1px 灰边框是钉在连续表面上的环线 ✗；深度给图标（drop-shadow ✓）
   // 不给按钮轮廓（盒影 = 每颗按钮外圈一圈晕 ✗ 用户裁决 ✓）。
   const seat =
-    'mf-button absolute flex items-center justify-center rounded-full bg-surface text-ink-secondary hover:text-primary-ink transition-colors';
+    'mf-button absolute flex items-center justify-center rounded-full bg-surface text-ink-secondary transition-colors';
 
   return (
     <div
@@ -390,7 +390,7 @@ export function CommandDock(props: CommandDockProps) {
           props.onBackToTop();
         }}
         className={`mf-button pointer-events-auto absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 touch-none select-none items-center justify-center rounded-full bg-surface text-xs font-medium tabular-nums text-ink transition-[box-shadow] ${
-          revealed ? '' : 'shadow-glow-rest hover:bg-surface-hover'
+          revealed ? '' : 'shadow-glow-rest'
         }`}
         style={{width: 2 * DIAL_RADIUS, height: 2 * DIAL_RADIUS}}
       >

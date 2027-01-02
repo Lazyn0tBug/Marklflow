@@ -166,17 +166,14 @@
    * 层级：垫圈外缘 /40 > 图标 /20 > 中心盘静息 /30（仅孤悬时用，展开态无盘影 ✓）；
    * 静息光晕走**短距档** ✓（贴盘缘、footprint 收在指示器自身大小 ✓
    * 长距档会把青色铺远 ⇒⇒ 收起后读作残留的环 ✗ 用户裁决收敛 ✓）。
-   * **四个角色令牌收编散装** ✓（2027-01-02 语义化收编 ✓ 值都取自被收编处的主流配方 ✓）：
+   * **三个角色令牌收编散装** ✓（2027-01-02 语义化收编 ✓ 值都取自被收编处的主流配方 ✓）：
    * `shadow-raised-accent` 强调钮/徽章的垫底投影（shadow-md 几何 ✓ 垫底族 ✓）⇒⇒
    * `shadow-on-indicator` 视图切换「当前」小条的贴光（shadow-xs 几何 ✓ 光晕族 ✓）⇒⇒
-   * `shadow-pulse-live` 活着的小点的光晕（曾硬编码 rgba ✗ 主题失明 ✓ 归 ink ✓）⇒⇒
-   * `shadow-hover-glow` **按钮面的悬停供效** ✓（双层：贴边 2px/85 + 外扩 8px/65 ✓
-   * 色源 = `--color-primary-ink-current` ✓（L 0.91 ✓ 用户裁决：接近青色文字的亮度 ✓）——
-   * 迭代史：垫底族 ✗ 4px/40% ✗ 6px/60% ✗ 双层 ink ✗ highlight ✗ final = current 双层 ✓）——
-   * **表单行的悬停不走光晕** ✓（勾选框行与下拉框 = **反色** ✓ 深青面 + 亮青字 ✓
-   * 参照编辑区主题卡选中态的角色对调 ✓ 2027-01-02 用户裁决 ✓）——
-   * `.mf-button:hover` 的默认悬停投影 ✓（workbench.css 契约 ✓）下拉框同款 ✓；
-   * 自带悬停面孔的面用 `--mf-hover-shadow` 声名保留（坞中心盘的静息光晕 ✓ 主操作钮的垫底 ✓）。
+   * `shadow-pulse-live` 活着的小点的光晕（曾硬编码 rgba ✗ 主题失明 ✓ 归 ink ✓）。
+   * **悬停供效 = 反色一族** ✓（2027-01-02 终态 ✓）：按钮面（`.mf-button:hover` ✓
+   * workbench.css utilities 段 ✓ 两面特例 `mf-primary` 提亮 / `mf-danger` 深化 ✓）
+   * 与表单行（勾选框行、下拉框 ✓）统一走 `mf-invert` 那套角色对调 ✓
+   * ——悬停光晕令牌（曾五版迭代 ✗）随反色一族 **退役即删** ✓ 不再使用的令牌不养 ✓。
    * （勾选框选中态的观感 = 旧原生 accent 亮色填充 ✓ 用户裁决不另造光晕 ✓。）
    */
   --shadow-raised-accent:
@@ -184,9 +181,6 @@
     0 2px 4px -2px color-mix(in oklab, var(--color-primary-surface-deep) 30%, transparent);
   --shadow-on-indicator: 0 1px 2px 0 color-mix(in oklab, var(--color-primary-ink) 50%, transparent);
   --shadow-pulse-live: 0 0 0.375rem color-mix(in oklab, var(--color-primary-ink) 80%, transparent);
-  --shadow-hover-glow:
-    0 0 2px color-mix(in oklab, var(--color-primary-ink-current) 85%, transparent),
-    0 0 8px color-mix(in oklab, var(--color-primary-ink-current) 65%, transparent);
   --shadow-glow-rest:
     0 4px 6px -1px color-mix(in oklab, var(--color-primary-ink) 30%, transparent),
     0 2px 4px -2px color-mix(in oklab, var(--color-primary-ink) 30%, transparent);

@@ -98,7 +98,7 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
         onClick={onToggleAll}
         title={view.allExpanded ? '折叠全部大纲' : '展开全部大纲'}
         aria-label={view.allExpanded ? '折叠全部大纲' : '展开全部大纲'}
-        className="mf-button shrink-0 p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors"
+        className="mf-button shrink-0 p-1 rounded text-ink-muted transition-colors"
       >
         <ChevronsUpDown className="w-3.5 h-3.5" />
       </button>
@@ -303,7 +303,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             disabled={importBusy}
             aria-busy={importBusy}
             onClick={onOpenNative}
-            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
             title="打开本地文件（系统选择器）"
           >
             <FolderOpen className="w-3.5 h-3.5 shrink-0" />
@@ -315,7 +315,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             disabled={importBusy}
             aria-busy={importBusy}
             onClick={() => fileInputRef.current?.click()}
-            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-active text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
+            className="mf-button flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-surface-elevated text-ink-secondary text-xs font-medium whitespace-nowrap transition-colors"
             title="打开本地文件（浏览器选择器）：载入工作区副本"
           >
             <Upload className="w-3.5 h-3.5 shrink-0" />
