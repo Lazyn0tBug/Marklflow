@@ -6,7 +6,8 @@ name: CI
 on:
   push:
     branches: [main, html, typescript-strict, architecture-refactor, command-dock]
-    tags: ['*']
+    # **tag 不触发 CI** ✓（2027-01-02 ✓）：发布提交的验证在 merge 进 main 时已完成 ✓
+    # ⇒⇒ 推 tag 只出安装包（tauri-build ✓）不重跑 CI ✗ 同一提交验证两遍 ✗。
   pull_request:
   workflow_dispatch:
   workflow_call:
