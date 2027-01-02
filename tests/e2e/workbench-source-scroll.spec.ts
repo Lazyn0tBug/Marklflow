@@ -283,12 +283,12 @@ test('the keyboard moves the paged preview viewport and the editor follows', asy
   await expect.poll(async () => Math.abs((await editorLine(page)) - Number(top))).toBeLessThan(1.1);
 });
 
-test('the outline follows the editor viewport centre, not its top', async ({page}) => {
+test('the outline follows the editor viewport top, not its centre', async ({page}) => {
   await boot(page);
   /*
    * **视口顶在第四章，中心在第五章** ✓ ⇒⇒ 两者的章节不同 ⇒⇒⇒④
-   * ⇒⇒ 大纲的当前章节由**中心**判定 ⇒⇒ 它该是第五章 ⇒⇒⇒④
-   * ⇒⇒ 若按顶判定 ⇒⇒ 会答成第四章 ⇒⇒⇒④
+   * ⇒⇒ 大纲的当前章节由**顶行**判定 ✓（2027-01-02 改锚 ✓ 导航居顶 ⇒⇒ 点谁亮谁 ✓）
+   * ⇒⇒ 它该是第四章 ✓ ⇒⇒ 若按中心判定 ⇒⇒ 会答成第五章 ✗（旧契约已废 ✓）
    */
   await editorAt(page, lineOf('Paragraph 4_12'));
   const section4 = lineOf('## Section 4'),
@@ -299,16 +299,16 @@ test('the outline follows the editor viewport centre, not its top', async ({page
   expect(top).toBeGreaterThan(section4);
   expect(top).toBeLessThan(section5);
   expect(centre).toBeGreaterThanOrEqual(section5);
-  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 5 /);
+  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 4 /);
   /*
    * **另一条路：读者动的是预览** ⇒⇒ 编辑器被链带过去 ⇒⇒⇒④
-   * ⇒⇒ 大纲跟的仍是**编辑器中心** ⇒⇒ 仍是第五章 ⇒⇒⇒④
+   * ⇒⇒ 大纲跟的仍是**编辑器顶行** ⇒⇒ 仍是第四章 ⇒⇒⇒④
    * ⇒⇒ 先把编辑器挪开 ⇒⇒ 预览那一下才是真的移动 ⇒⇒⇒④
    */
   await editorAt(page, lineOf('Paragraph 1_0'));
   await previewAt(page, lineOf('Paragraph 4_12'));
   await expect.poll(async () => await editorLine(page)).toBeGreaterThan(section4);
-  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 5 /);
+  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^Section 4 /);
 });
 
 test("INV-PREVIEW-1 keeps the app's placement when the editor geometry changes in the same frame", async ({
@@ -1065,22 +1065,6 @@ async function previewTopBlockEnd(page: Page) {
   });
 }
 
-/** **编辑器视口中心落在第几行** ✓ ⇒⇒ 与大纲判章节的参照点同一个 ⇒⇒⇒④ */
-async function editorCentreLine(page: Page) {
-  return Math.floor(await sourceEditor(page).lineAt(0.5));
-}
-
-/** **把某一行放到编辑器视口的中心** ✓ ⇒⇒ 经 CM6 视图直接定位（支持虚拟化长文档）⇒⇒⇒④ */
-async function centreAt(page: Page, line: number) {
-  const editor = sourceEditor(page);
-  await twoFrames(page);
-  await editor.input.dispatchEvent('pointerdown');
-  await editor.scrollToLine(line, 'center');
-  await expect
-    .poll(async () => Math.abs((await editorCentreLine(page)) - line))
-    .toBeLessThanOrEqual(1);
-}
-
 /** **大纲里各章的标题与行号（应用自己的行号）** ✓ ⇒⇒ 章节边界以它为准 ⇒⇒⇒④ */
 async function outlineChapters(page: Page) {
   const titles = await page
@@ -1165,7 +1149,7 @@ test('U4(d) clicking the outline while an IME composition is active interrupts t
   await editor.input.dispatchEvent('compositionend');
 });
 
-test('U4(e) the outline chapter follows the editor centre when the viewport height changes', async ({
+test('U4(e) the outline chapter follows the viewport top and stays stable across height changes', async ({
   page,
 }) => {
   await boot(page);
@@ -1173,31 +1157,19 @@ test('U4(e) the outline chapter follows the editor centre when the viewport heig
   const boundary = chapters.find((entry) => entry.text === 'Section 5')?.line;
   expect(boundary).toBeDefined();
   /*
-   * **视口一矮 ⇒⇒ 中心上移 ⇒⇒ 落点会跨过章节边界** ⇒⇒⇒④
-   * ⇒⇒ 上移多少行取决于行高与视口 ⇒⇒ 先量出来 ⇒⇒ 后面照它挑位置 ⇒⇒⇒④
+   * **顶行锚** ✓（2027-01-02 改锚 ✓）：把顶行放进第五章开头 ⇒⇒ 缩放视口不改变 scrollTop
+   * ⇒⇒ 顶行不动 ⇒⇒ 章节保持第五章 ✓——中心锚时代高度一变中心就跨边界 ⇒⇒ 章节跟着翻转 ✗
+   * ⇒⇒ 顶锚在缩放下天然稳定 ✓ 这一条反过来钉住"缩放不得引发章节抖动" ✓。
    */
-  await centreAt(page, boundary! + 2);
-  await page.setViewportSize({width: 1440, height: 500});
-  await page.waitForTimeout(300);
-  const delta = boundary! + 2 - (await editorCentreLine(page));
-  expect(delta).toBeGreaterThan(0);
-  await page.setViewportSize({width: 1440, height: 960});
-  await page.waitForTimeout(300);
-  /*
-   * **中心放在边界下移一半的地方** ⇒⇒ 一矮就退回上一章 ⇒⇒ 两边都留出余量 ⇒⇒⇒④
-   */
-  await centreAt(page, boundary! + Math.floor(delta / 2));
-  // **等应用把这一次滚动算完** ⇒⇒ 否则缩放抢在结算前面 ⇒⇒⇒④
+  await editorAt(page, boundary! + 2);
   await expect.poll(async () => await outlineChapter(page)).toContain('Section 5');
-  await page.waitForTimeout(500);
-  const centreBefore = await editorCentreLine(page);
-  expect(chapterAt(centreBefore, chapters)).toBe('Section 5');
   await page.setViewportSize({width: 1440, height: 500});
   await page.waitForTimeout(500);
-  const centreAfter = await editorCentreLine(page);
-  // **中心跨过了章节边界** ⇒⇒ 这一条才分得开"重算"与"停在旧值" ⇒⇒⇒④
-  expect(chapterAt(centreAfter, chapters)).toBe('Section 4');
-  await expect.poll(async () => await outlineChapter(page)).toContain('Section 4');
+  await page.setViewportSize({width: 1440, height: 960});
+  await page.waitForTimeout(500);
+  const top = await editorLine(page);
+  expect(chapterAt(top, chapters)).toBe('Section 5');
+  await expect.poll(async () => await outlineChapter(page)).toContain('Section 5');
 });
 
 test('U4(f) with the sync off each pane keeps its own place, and turning it on aligns the preview', async ({

@@ -365,15 +365,15 @@ test('shows the selected target description and options, and only those', async 
   await page.getByRole('button', {name: '导出', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: '导出与发布文档'});
   // HTML 目标 ⇒⇒ 它的开关在 ⇒⇒ 别的开关不在 ⇒⇒
-  await expect(dialog.getByLabel('带源载荷', {exact: false})).toBeVisible();
-  await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox', {name: /带源载荷/})).toBeVisible();
+  await expect(dialog.getByRole('checkbox', {name: /连图片与资源一起打包/})).toHaveCount(0);
   // 换到 Markdown 目标 ⇒⇒ 换成**它**的开关 ⇒⇒
   await dialog.getByRole('radio', {name: /^Markdown 源/}).check();
-  await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toBeVisible();
-  await expect(dialog.getByLabel('带源载荷', {exact: false})).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox', {name: /连图片与资源一起打包/})).toBeVisible();
+  await expect(dialog.getByRole('checkbox', {name: /带源载荷/})).toHaveCount(0);
   // 换到导出图目标 ⇒⇒ 换成**它**的范围与格式单选（两个二级选项 ✓，2026-12-17 合并 ✓）⇒⇒
   await dialog.getByRole('radio', {name: '导出图', exact: true}).check();
   await expect(dialog.getByRole('radiogroup', {name: '导出图 的范围'})).toBeVisible();
   await expect(dialog.getByRole('radiogroup', {name: '导出图 的图片格式'})).toBeVisible();
-  await expect(dialog.getByLabel('连图片与资源一起打包', {exact: false})).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox', {name: /连图片与资源一起打包/})).toHaveCount(0);
 });
