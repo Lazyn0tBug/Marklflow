@@ -42,3 +42,35 @@
 样式改动（类名 / CSS / 令牌）的证据必须出自样式本身：浏览器 computed style 断言或构建产物 CSS 的选择器核对；
 状态与事件断言（`aria-checked`、`toBeChecked` 等）不证明样式。
 细则见 [AGENTS.md §2](../../AGENTS.md)（代理侧原则 ✓）。
+
+## §5 构建一份新主题
+
+1. **建调色板**：`src/application/theme/palettes/<id>.ts` 新增一个 `UiThemeDefinition` ——
+   `id` + **双 scheme**（`dark` / `light` 各一份完整 `UiThemeTokens`，字段清单见
+   [types.ts](../../src/application/theme/types.ts) 的 `UiThemeTokens` ✓ 中性面 + 强调族一组全给 ✓）。
+2. **强调族按 §3 的配对规则成组定值**：面 ↔ 字 ↔ 边协调 ✓ 两 scheme 互为镜像 ✓；
+   `appBg` 保持 hex（它还要喂原生窗口底色与 `<meta theme-color>` ✓ 首帧兜底不受新主题影响 ✓
+   运行时经 `sync_window_theme` 同步 ✓）。
+3. **登记**：`palettes/builtInThemes.ts` 的 `BUILT_IN_UI_THEMES` 追加一条 ✓
+   ——注册表（`registry.ts`）自动发现 ✓ 重复 ID / 丢失兜底会被拒 ✓
+   设置面板的主题下拉自动出现 ✓ 无需另接线 ✓。
+4. **验证**：`bun run check:ui-theme-contract`（`INV-UI-1` 配对门 ✓）→ `bun run check` →
+   dev 里切换实测（§4 的样式证据规则 ✓）。
+5. **发布语义**：用户偏好持久化的是 `themeId` ✓——下架主题时持久化值会静默回落到兜底主题 ✓
+   （注册表解析器语义 ✓），不抛错 ✓。
+
+## §6 配置化预留契约（未来主题从配置来）
+
+主题的**定义已经是纯数据**（`UiThemeDefinition` ✓ 调色板文件只是数据模块 ✓）⇒⇒
+配置化 = 换**数据的来源**，不是换架构 ✓。未来实现必须沿用以下五条接缝，缺一即破坏现有消费者 ✗：
+
+1. **装配缝隙只有一处** ✓：`palettes/builtInThemes.ts` 的清单是唯一的装配点 ✓——
+   配置化时在此合并「内置清单 + 配置载入清单」✓ 注册表与所有消费者只认清单、不认文件 ✓。
+2. **校验与来源无关** ✓：`INV-UI-1` 门（`uiThemeContract.ts` ✓）消费的是 `UiThemeDefinition` ✓
+   ——配置载入的主题走**同一道门** ✓ 不另立标准 ✓。
+3. **解析语义不变** ✓：注册表三条规则（ID 唯一 ✓ 至少一个主题且兜底在册 ✓
+   持久化的 `themeId` 不在册时静默回落 ✓）对配置主题同样生效 ✓。
+4. **持久化只存 `themeId`** ✓：用户自带主题的命名空间、导入导出与冲突策略留给未来设计 ✓
+   但"偏好里只有 id"这条不许破 ✓（破了 ⇒⇒ 偏好迁移成本爆炸 ✗）。
+5. **原生侧只收解析结果** ✓：主题数据不直接进原生 ✓ 窗口底色经 `sync_window_theme`
+   按解析后的 scheme 下发 ✓（配置化主题照走同一命令 ✓）。
