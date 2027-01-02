@@ -75,23 +75,18 @@ export function correctSnappedLine(
   return lineInfo;
 }
 
-/** **视口中心行** ✓：独立量（落位意图只盖行与像素，中心照实答 ✓）。 */
-function measureCenterLine(view: EditorView): number {
-  const scroller = view.scrollDOM;
-  const scrollTop = scroller.scrollTop;
-  const centerDocY = scrollTop - snapToPixel(view.documentPadding.top) + scroller.clientHeight / 2;
-  const centerBlock = centerDocY <= 0 ? view.lineBlockAt(0) : view.lineBlockAtHeight(centerDocY);
-  return view.state.doc.lineAt(centerBlock.from).number;
-}
-
 /**
- * 读取编辑器视口顶的源行、行内像素偏移及视口中心行。
+ * 读取编辑器视口顶的源行与行内像素偏移。
+ *
+ * **中心行读数已移除** ✓（2027-01-02 ✓）：唯一消费者是大纲章节派生 ⇒⇒
+ * 锚点定为**视口顶行**（导航居顶 ⇒⇒ 高亮同锚 ⇒⇒ 点谁亮谁 ✓）⇒⇒ 中心读数无人用即删 ✓
+ * 量测层不养无用读数 ✓。
  */
 export function measureEditorView(view: EditorView): EditorReading | null {
   if (!isMeasurable(view)) return null;
 
   const intent = placementIntents.get(view);
-  if (intent) return {...intent, center: measureCenterLine(view)};
+  if (intent) return {...intent};
 
   const scroller = view.scrollDOM;
   const paddingTop = snapToPixel(view.documentPadding.top);
@@ -127,7 +122,6 @@ export function measureEditorView(view: EditorView): EditorReading | null {
             };
             return {
               line: probe(scrollerTop + 1),
-              center: probe(scrollerTop + scroller.clientHeight / 2),
             };
           } catch {
             return null;
@@ -146,13 +140,7 @@ export function measureEditorView(view: EditorView): EditorReading | null {
           lastPixel,
         );
 
-  const centerDocY = scrollTop + scroller.clientHeight / 2 - paddingTop;
-  const centerBlock = centerDocY <= 0 ? view.lineBlockAt(0) : view.lineBlockAtHeight(centerDocY);
-  const center = live
-    ? (live.center ?? view.state.doc.lineAt(centerBlock.from).number)
-    : view.state.doc.lineAt(centerBlock.from).number;
-
-  return {line, pixel, center};
+  return {line, pixel};
 }
 
 /**

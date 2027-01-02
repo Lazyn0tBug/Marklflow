@@ -20,14 +20,15 @@
 import type {PaneGeometry} from '@marklflow/engine/model';
 
 /**
- * **编辑器的一次读数**（第 1 条）⇒⇒ 视口顶所落的源行、在该行行盒内的偏移、视口中心所落的源行 ⇒⇒⇒④
+ * **编辑器的一次读数**（第 1 条）⇒⇒ 视口顶所落的源行、在该行行盒内的偏移 ⇒⇒⇒④
  *
- * **中心行不是章节** ⇒⇒ 章节由大纲派生（`viewSync` 的事，总体设计 §4.3.8）⇒⇒ 这里只给版面上的行 ⇒⇒⇒④
+ * **章节不在这里** ⇒⇒ 大纲章节按视口顶行派生（`viewSync` 的事，设计 §4.3.8 的锚点
+ * 2027-01-02 由中心定为顶行：导航居顶 ⇒⇒ 高亮同锚 ✓）⇒⇒ 这里只给版面上的行 ⇒⇒⇒④
+ * **中心行读数已删** ✓：锚点改顶后无人消费 ⇒⇒ 量测层不养无用读数 ✓。
  */
 export interface EditorReading {
   readonly line: number;
   readonly pixel: number;
-  readonly center: number;
 }
 
 /**

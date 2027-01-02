@@ -1092,7 +1092,11 @@ export default function App() {
     const saved = sessions.read(currentDoc.id).position;
     sessions.setPosition(currentDoc.id, {...saved, previewScrollTop: top});
   };
-  /** 大纲当前章节：由编辑器视口中心派生（设计 §4.3.8） 章节取中心源位置之前最近的那个标题：文首无标题区域不假指向第一章。 */
+  /**
+   * 大纲当前章节：由**编辑器视口顶行**派生（设计 §4.3.8 的锚点 2027-01-02 由视口中心改为顶行）⇒⇒
+   * 导航本来就居顶 ⇒⇒ 高亮与落位同锚 ⇒⇒ 点谁亮谁 ✓ 短章节不再在中心锚下抖动 ✓；
+   * 章节取顶行源位置之前最近的那个标题：文首无标题区域不假指向第一章。
+   */
   const chapterIdOf = (line: number): string | null => {
     if (!currentDoc) return null;
     const outline = derived.outline;
@@ -1113,7 +1117,7 @@ export default function App() {
       /** 编辑器没挂载：没有视口可量，事实不因此被改写。 为什么不能给文首：那一栏不在场，它的位置不是事实。 */
       const editor = editorHandleRef.current?.measure();
       if (!editor) return null;
-      return {line: editor.line, pixel: editor.pixel, chapter: chapterIdOf(editor.center)};
+      return {line: editor.line, pixel: editor.pixel, chapter: chapterIdOf(editor.line)};
     },
     /** 视口顶在哪一块由预览自己量：经预览读数拿，App 不再自己重算块（测量层 L3，`INV-WB-10`） */
     measurePreview: () => (currentDoc ? (previewHandleRef.current?.blockAtTop() ?? null) : null),
