@@ -270,7 +270,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToggleSidebar}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               sidebarVisible
-                ? 'bg-surface-elevated text-primary-ink-highlight shadow-xs'
+                ? 'mf-invert shadow-xs'
                 : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
             }`}
             title={sidebarVisible ? '点击隐藏大纲' : '点击开启大纲'}
@@ -279,7 +279,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>大纲</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                sidebarVisible ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-edge-strong'
+                sidebarVisible ? 'bg-primary-ink shadow-on-indicator' : 'bg-edge-strong'
               }`}
             />
           </button>
@@ -291,7 +291,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToggleEditor}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               editorChosen
-                ? 'bg-surface-elevated text-primary-ink-highlight shadow-xs'
+                ? 'mf-invert shadow-xs'
                 : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
             }`}
             title={editorChosen ? '点击隐藏编辑器' : '点击开启编辑器'}
@@ -300,7 +300,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>编辑器</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                editorChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-edge-strong'
+                editorChosen ? 'bg-primary-ink shadow-on-indicator' : 'bg-edge-strong'
               }`}
             />
           </button>
@@ -312,7 +312,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onTogglePreview}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
               previewChosen
-                ? 'bg-surface-elevated text-primary-ink-highlight shadow-xs'
+                ? 'mf-invert shadow-xs'
                 : 'text-ink-subtle hover:text-ink-secondary hover:bg-surface-hover/50'
             }`}
             title={previewChosen ? '点击隐藏 HTML 预览' : '点击开启 HTML 预览'}
@@ -321,7 +321,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>预览</span>
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                previewChosen ? 'bg-primary-ink shadow-xs shadow-primary-ink/50' : 'bg-edge-strong'
+                previewChosen ? 'bg-primary-ink shadow-on-indicator' : 'bg-edge-strong'
               }`}
             />
           </button>
@@ -332,7 +332,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onToggleFullscreen}
           aria-pressed={fullscreen}
-          className="mf-button flex items-center justify-center shrink-0 px-2.5 py-1 rounded-lg border border-edge bg-surface-subtle hover:bg-surface-hover text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
+          className={`mf-button flex items-center justify-center shrink-0 px-2.5 py-1 rounded-lg border transition-colors whitespace-nowrap ${
+            fullscreen
+              ? 'mf-invert font-medium'
+              : 'border-edge bg-surface-subtle hover:bg-surface-hover text-ink-secondary hover:text-ink'
+          }`}
           title={fullscreen ? '退出全屏' : '进入全屏'}
           aria-label={fullscreen ? '退出全屏' : '进入全屏'}
         >
@@ -434,7 +438,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={draftModeActive}
             className={`mf-button flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               draftModeActive
-                ? 'border-primary-ink bg-primary-surface text-primary-ink'
+                ? 'mf-invert font-medium'
                 : 'border-edge bg-surface text-ink-muted hover:bg-surface-hover hover:text-ink'
             }`}
             title={
@@ -451,7 +455,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           onClick={onOpenExport}
           ref={exportButtonRef}
-          className="mf-button flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-bright text-white text-xs font-medium shadow-md shadow-primary-surface-deep/40 transition-colors whitespace-nowrap cursor-pointer"
+          className="mf-button flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-bright text-white text-xs font-medium shadow-raised-accent transition-colors whitespace-nowrap cursor-pointer"
           title="导出单文件 HTML、DOCX 或打印 PDF"
         >
           <FileDown className="w-4 h-4" />

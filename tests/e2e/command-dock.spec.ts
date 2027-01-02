@@ -181,6 +181,42 @@ test('设置：点「显示主工具栏」文字即选中（整行即控件 ✓ 
   await row.focus();
   await page.keyboard.press(' ');
   await expect(row).toBeChecked();
+
+  // **样式证据** ✓（AGENTS.md「样式改动要有样式证据」✓ computed style 是唯一证人 ✓）：
+  // 选中填充 = `primary-bright` 旧 accent 观感 ✓——**轮询至 transition-colors 落定** ✓
+  // （勾上瞬间 aria 先翻、颜色过渡 150ms 后到 ✗ 立即取值会拿到过渡起点的表面灰 ✓）；
+  // Chromium 把颜色归一成 **oklab** 输出 ✓ primary-bright 的 oklab 亮度 = 0.704 ✓（表面灰是 0.205 ✓）。
+  const boxSpan = row.locator('[data-slot="checkbox-box"]');
+  await expect
+    .poll(async () => boxSpan.evaluate((el) => getComputedStyle(el).backgroundColor), {
+      timeout: 2000,
+    })
+    .toContain('0.704');
+
+  // **悬停 = 反色** ✓（用户裁决 2027-01-02 ✓ 参照编辑区主题卡选中态的角色对调 ✓）：
+  // 行底翻成深青面（surface-deep，oklab 亮度 0.277 ✓）+ 行字翻成亮青（ink-highlight，0.855 ✓）。
+  await row.hover();
+  await expect
+    .poll(async () => row.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .toContain('0.277');
+  await expect
+    .poll(async () => row.evaluate((el) => getComputedStyle(el).color))
+    .toContain('0.855');
+
+  // **下拉框同款反色** ✓（五个 select 共用配方常量 ✓）。
+  const select = page.locator('#workbench-theme-mode');
+  await select.hover();
+  await expect
+    .poll(async () => select.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .toContain('0.277');
+
+  // **按钮面是另一族** ✓：mf-button 悬停 = 青色光晕（框内「完成」✓ 顶栏按钮在模态遮罩后悬停不到 ✓）。
+  const done = page.getByRole('button', {name: '完成'});
+  await done.hover();
+  await expect
+    .poll(async () => done.evaluate((el) => getComputedStyle(el).boxShadow))
+    .not.toBe('none');
+
   await page.keyboard.press('Escape'); // 关掉对话框 ✓。
 });
 
@@ -221,6 +257,17 @@ test('坞：窗口缩放后默认落点重摆（视口是受测状态 ✓ 不靠
   // 旧实现首帧量一次就钉死 ⇒⇒ resize 不构成再渲染 ⇒⇒ 坞停在旧坐标（出界 ✗）直到滚动 ✗；
   // 受测状态 ⇒⇒ resize 即重摆 ⇒⇒ 坞回到新视口的右下 ✓。
   await page.setViewportSize({width: 800, height: 600});
+  // **等重摆落定再量** ✓：resize ⇒⇒ setViewport ⇒⇒ 重渲染是异步链 ✓ 立即取 boundingBox
+  // 会量到旧坐标（竞态 ✗ 早前那次绿是运气 ✓）⇒⇒ 轮询至右/下缘都收进新视口 ✓。
+  await expect
+    .poll(
+      async () => {
+        const after = (await dock.boundingBox())!;
+        return after.x + after.width <= 800 && after.y + after.height <= 600;
+      },
+      {timeout: 3000},
+    )
+    .toBe(true);
   const box = (await dock.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(800);
   expect(box.y + box.height).toBeLessThanOrEqual(600);

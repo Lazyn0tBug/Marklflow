@@ -169,7 +169,8 @@ const OutlinePanel: React.FC<OutlinePanelProps> = ({
                   {item.text}
                 </span>
                 {isActive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary-ink shrink-0 ml-auto mr-1 shadow-[0_0_0.375rem_rgba(45,212,191,0.8)] animate-pulse" />
+                  // **活着的小点** ✓：光晕走命名令牌 ✓（曾硬编码 rgba ✗ 主题换色时它失明 ✓）。
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-ink shrink-0 ml-auto mr-1 shadow-pulse-live animate-pulse" />
                 )}
               </button>
             </div>

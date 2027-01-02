@@ -21,6 +21,7 @@
 - **先划区间、再选最省钱的探针**：出现报错或门禁变红时，先读报错原文、改动文件与对应源码/门禁规则，不要看到症状就盲改猜答案。
 - **有界执行**：探索与排障保持明确范围与上界；超出当前范围的问题记录下来，不默默扩大改动面。
 - **给主张配会红的验证**：新增或修改门禁与不变量时，必须确保错误输入真的能让门禁或测试变红。
+- **样式改动要有样式证据**（2027-01-02 补 ✓）：改的是样式（类名、CSS、令牌），证据就必须出自样式本身——浏览器 computed style 断言或构建产物 CSS 的选择器 grep；状态与事件断言（`aria-checked`、`toBeChecked` 等）不证明样式，Tailwind 对编译不出效果的类静默放过，lint 与 tsc 也看不见。
 
 ## 3. 代码与架构红线
 
@@ -31,7 +32,7 @@
 - **宿主隔离**：所有 `@tauri-apps/*` 调用只允许出现在 `src/platform/tauri/`（`bun run check:native` 强制）。
 - **版面读数端口**：上层组件与同步逻辑只经 `src/application/layout/readings.ts` 读写版面几何（`bun run check:layout-readings` 强制）。
 - **界面色板**：界面层使用语义 CSS Token，禁止硬编码颜色（`bun run check:palette` 强制）；应用界面主题与文档纸张主题保持解耦。
-- **界面投影**：浮层投影/光晕用 `src/styles/tokens.css` 的命名令牌（`shadow-glow-rest`/`drop-shadow-band`/`drop-shadow-icon`），颜色唯一出处 `--color-primary-ink`（color-mix 调透明度）；组件禁止手拼 `shadow-<色>/<透明度>` 组合，新投影先在 tokens.css 定义令牌再使用，不再使用的令牌即删；层级约定见 tokens.css 投影段注释。
+- **界面投影**：浮层投影/光晕用 `src/styles/tokens.css` 的命名令牌（光晕族 `shadow-glow-rest`/`shadow-hover-glow`/`shadow-pulse-live`/`shadow-on-indicator`/`drop-shadow-band`/`drop-shadow-icon`，垫底族 `shadow-raised-accent`），颜色唯一出处三族 = `--color-primary-ink`（光晕默认）、`--color-primary-ink-current`（悬停光晕，贴近青色文字亮度）与 `--color-primary-surface-deep`（垫底），均 color-mix 调透明度；组件禁止手拼 `shadow-<色>/<透明度>` 组合，新投影先在 tokens.css 定义令牌再使用，不再使用的令牌即删；悬停供效分两族：按钮面用 `.mf-button:hover` 的 `shadow-hover-glow`（自带悬停投影的面用 `--mf-hover-shadow` 声名保留），表单行（勾选框行、下拉框）用**反色配方** `mf-invert` / `mf-hover-invert`（workbench.css utilities 段唯一出处 ✓ 编辑区主题卡选中态与表单行悬停共用 ✓ 勾选行的行内边距尺寸也是基类契约）；层级与角色约定见 tokens.css 投影段注释。
 - **Rust（`src-tauri/`）**：满足 `cargo fmt --check`、`cargo test --locked`（含 `--all-features`）及 `cargo clippy --all-targets -- -D warnings`；优先使用 `#[expect(..., reason = "...")]` 而非宽泛 `#[allow]`。
 
 ## 4. 不变量与文档维护

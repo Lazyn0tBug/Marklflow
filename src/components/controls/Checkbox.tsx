@@ -30,21 +30,30 @@ function Checkbox({
       data-slot="checkbox"
       className={cn(
         // **整行可点** ✓：flex 行 ✓ 文字是可及名 ✓ 焦点环与禁用态按应用令牌 ✓。
-        'group/checkbox flex select-none items-center gap-2 rounded-lg text-xs text-ink outline-none',
-        'cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-ink/40',
+        // **尺寸是契约** ✓（2027-01-02 ✓）：`px-2 py-1.5 gap-2.5` 在基类 ⇒⇒ 全仓勾选行同一大小 ✓
+        // （自动换行与全屏两行曾一紧一松 ✗）；要外扩的调用方只补 `-mx-2` ✓。
+        'group/checkbox flex select-none items-center gap-2.5 px-2 py-1.5 rounded-lg text-xs text-ink outline-none',
+        // **悬停 = 反色配方** ✓（`mf-hover-invert` ✓ 唯一出处 workbench.css ✓
+        // 与主题卡选中态 `mf-invert` 同一套角色对调 ✓）。
+        'mf-hover-invert border border-transparent transition-colors cursor-pointer',
+        'focus-visible:ring-2 focus-visible:ring-primary-ink/40',
         'disabled:pointer-events-none disabled:opacity-50',
         className,
       )}
       {...props}
     >
-      {/* **勾选方块** ✓：选中填强调色 ✓ 白勾 ✓（品牌徽章同款配色 ✓）；`data-slot` 留给
-          调用方做多行对齐微调 ✓（确认框 `[&_[data-slot='checkbox-box']]:mt-0.5` ✓）。 */}
+      {/* **勾选方块** ✓：选中 = 旧原生 `accent-primary-bright` 的忠实复刻 ✓——亮青填满 ✓
+          白勾 ✓ 无边框 ✓（用户裁决 2027-01-02：旧 accent 选中样式即可 ✓ 不另造光晕 ✓）；
+          `data-slot` 留给调用方做多行对齐微调 ✓（确认框 `[&_[data-slot='checkbox-box']]:mt-0.5` ✓）。 */}
       <span
         data-slot="checkbox-box"
         aria-hidden="true"
         className={cn(
           'flex h-4 w-4 shrink-0 items-center justify-center rounded border border-edge-strong bg-surface transition-colors',
-          'group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=checked]:text-white',
+          // **具名组的变体要带组名** ✓（`/checkbox` ✓）：无名 `group-data-[...]` 找的是
+          // `class="group"` 的祖先 ⇒⇒ 具名组不匹配 ⇒⇒ Tailwind 静默不编译 ⇒⇒ 选中态整个缺席 ✗
+          // （2027-01-02 截图实锤：深方块配白勾 = 只有 Indicator 在、填充没切 ✓）。
+          'group-data-[state=checked]/checkbox:border-transparent group-data-[state=checked]/checkbox:bg-primary-bright group-data-[state=checked]/checkbox:text-white',
         )}
       >
         <CheckboxPrimitive.Indicator>

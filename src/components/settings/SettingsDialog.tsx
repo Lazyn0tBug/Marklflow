@@ -177,6 +177,14 @@ const EDITOR_OVERRIDE_FIELDS: readonly {
 
 const NOOP = () => {};
 
+/**
+ * **下拉框的共用配方** ✓（2027-01-02 语义化收编 ✓）：此前同一段类名内联了五处 ✗ 细碎不可定位 ✓
+ * ⇒⇒ 一处常量 ✓；悬停 = **反色** ✓（深青面 + 亮青字 ✓ 与勾选框行同语言 ✓
+ * 参照编辑区主题卡选中态的角色对调 ✓）。
+ */
+const selectClass =
+  'w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink transition-colors cursor-pointer hover:bg-primary-surface-deep hover:border-primary-deep/70 hover:text-primary-ink-highlight';
+
 interface FontPickerRowProps {
   id: string;
   label: string;
@@ -230,7 +238,7 @@ const FontPickerRow: React.FC<FontPickerRowProps> = ({
           setCustomOpen(false);
           onChange({presetId: nextPreset});
         }}
-        className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+        className={selectClass}
       >
         {presets.map((preset) => (
           <option key={preset.id} value={preset.id}>
@@ -521,7 +529,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         themeId: themePreference.themeId,
                       })
                     }
-                    className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                    className={selectClass}
                   >
                     <option value="dark">深色（默认）</option>
                     <option value="light">浅色</option>
@@ -544,7 +552,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         event.target.value === 'full' ? 'full' : Number(event.target.value),
                       )
                     }
-                    className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                    className={selectClass}
                   >
                     {WIDTH_OPTIONS.map((opt) => (
                       <option key={opt.label} value={opt.value}>
@@ -572,7 +580,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         themeId: event.target.value,
                       })
                     }
-                    className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                    className={selectClass}
                   >
                     {availableThemes.map((theme) => (
                       <option key={theme.id} value={theme.id}>
@@ -592,7 +600,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   checked={softWrap}
                   onCheckedChange={(value) => onSoftWrapChange(value === true)}
                   aria-describedby="soft-wrap-description"
-                  className="font-medium"
+                  className="-mx-2 font-medium"
                 >
                   自动换行
                 </Checkbox>
@@ -614,7 +622,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         topBar: value === true,
                       })
                     }
-                    className="-mx-2 px-2 py-1.5 gap-2.5 hover:bg-surface-hover/60 transition-colors"
+                    className="-mx-2 px-2 py-1.5 gap-2.5"
                   >
                     显示主工具栏
                   </Checkbox>
@@ -626,7 +634,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         statusBar: value === true,
                       })
                     }
-                    className="-mx-2 px-2 py-1.5 gap-2.5 hover:bg-surface-hover/60 transition-colors"
+                    className="-mx-2 px-2 py-1.5 gap-2.5"
                   >
                     显示状态栏
                   </Checkbox>
@@ -1367,7 +1375,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   id="paper-size"
                   value={paperSize}
                   onChange={(event) => onPaperSizeChange(event.target.value as PaperSize)}
-                  className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                  className={selectClass}
                 >
                   {PAPER_SIZE_NAMES.map((name) => (
                     <option key={name} value={name}>

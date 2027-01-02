@@ -15,9 +15,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // **主操作** ✓ ⇒⇒ 一屏里只有一个 ✓ ⇒⇒⇒④
+        // **主操作** ✓ ⇒⇒ 一屏里只有一个 ✓ 垫底投影走命名令牌 ✓（tokens.css 投影语言 ✓）
+        // 悬停保留垫底 ✓（`--mf-hover-shadow` 声名 ✓ 否则被 mf-button 的悬停浮起顶掉 ✗）⇒⇒⇒④
         primary:
-          'bg-primary text-white shadow-md shadow-primary-surface-deep/30 hover:bg-primary-bright',
+          '[--mf-hover-shadow:var(--shadow-raised-accent)] bg-primary text-white shadow-raised-accent hover:bg-primary-bright',
         // **次要** ✓ ⇒⇒ 中性底 ✓ ⇒⇒⇒④
         secondary: 'bg-surface-elevated text-ink-secondary hover:bg-surface-active hover:text-ink',
         // **描边** ✓ ⇒⇒ 同一组里挨着的那个 ✓ ⇒⇒⇒④
