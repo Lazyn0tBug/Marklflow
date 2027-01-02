@@ -36,6 +36,7 @@ export const LINT = [
   'check:export-artifacts',
   'check:palette',
   'check:buttons',
+  'check:ui-theme-contract',
   'check:version',
   'check:css-knowledge',
   'check:layout-readings',

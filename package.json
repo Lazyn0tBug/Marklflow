@@ -68,6 +68,7 @@
     "check:export-artifacts": "bun scripts/check-export-artifacts.ts",
     "check:palette": "bun scripts/check-interface-palette.ts",
     "check:buttons": "bun scripts/check-interface-buttons.ts",
+    "check:ui-theme-contract": "bun scripts/check-ui-theme-contract.ts",
     "check:type-coverage": "bun scripts/check-type-coverage.ts",
     "check:architecture-baseline": "bun scripts/check-architecture-baseline.ts",
     "check:build-fresh": "bun scripts/check-fresh-build.ts",

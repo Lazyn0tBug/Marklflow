@@ -1,6 +1,6 @@
 # 核心不变量规格（Gated Invariants）
 
-本文件汇总全仓由 `scripts/check-contracts.ts`（`bun run check:contracts`）自动校验的全部 **132 条**不变量。每条不变量均须在对应代码或测试的命名位置（测试标题、断言消息或 Rust 函数名）显式引用编号。
+本文件汇总全仓由 `scripts/check-contracts.ts`（`bun run check:contracts`）自动校验的全部 **133 条**不变量。每条不变量均须在对应代码或测试的命名位置（测试标题、断言消息或 Rust 函数名）显式引用编号。
 
 > 说明：导出产物规格（`INV-ART-*`）与原生失败码（`INV-NATIVE-1`）分别由 `scripts/check-export-artifacts.ts` 与 `scripts/check-native-failures.ts` 直接在代码中做 TS ↔ Rust 对账，不在此重复。
 
@@ -240,3 +240,9 @@
 | `INV-HTML-3` | **颜色只认 HEX/RGB**；具名色、`oklch()`、`rgb(var(--x))` 一律抛错；抛错而不是改写成别的                                                                                                                             | `tests/unit/html-boundary.test.ts` |
 | `INV-HTML-4` | **片段引用按新 id 改写**；`href`、`style`/`fill`/`stroke` 里的 `url(#id)`、`aria-labelledby` 都要改；认不出的 id 原样留下；别的属性不动                                                                             | `tests/unit/html-boundary.test.ts` |
 | `INV-HTML-5` | **净化之后剩下什么**；脚本、内嵌框架、样式表、事件属性、`javascript:` 链接 一律没有；语义（figcaption）与公式（MathML）与图形（SVG）还在；作者的类名只留注册过的那几个                                              | `tests/unit/html-boundary.test.ts` |
+
+## 界面契约（UI）
+
+| 编号       | 规则                                                                                                                                                    | 强制点                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `INV-UI-1` | **内置主题的反色配对过 3.0:1**（面 `primarySurfaceDeep` × 字 `primaryInkHighlight` ✓ UI 件口径 ✓）；配方消费令牌 ⇒⇒ 配对失调 = 那套主题下反色整体失明 ✗ | `scripts/check-ui-theme-contract.ts`, `tests/unit/ui-theme-contract.test.ts` |

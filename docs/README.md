@@ -4,24 +4,25 @@
 
 ## 按任务查找
 
-| 你要做什么                             | 文档入口                                                     |
-| -------------------------------------- | ------------------------------------------------------------ |
-| 了解功能、快捷键与写作语法             | [README.md](../README.md) / [TUTORIAL.md](../TUTORIAL.md)    |
-| 参与贡献与本地开发上手                 | [CONTRIBUTING.md](../CONTRIBUTING.md)                        |
-| 查看代理与仓库协作红线                 | [AGENTS.md](../AGENTS.md)                                    |
-| 理解整体分层、引擎包与原生架构         | [架构说明](architecture.md)                                  |
-| 运行本地验证档位、静态门禁与 CI        | [CI 与验证说明](ci.md)                                       |
-| 追查 CI 防线的出处与历史事故归因       | [CI 事故档案](ci-incidents.md)                               |
-| 查阅受门禁校验的全部 `INV-*` 规格      | [核心不变量规格](specs/invariants.md)                        |
-| 查阅版面读数端口与测量实现清单         | [版面读数规格](specs/layout-readings.md)                     |
-| 查阅全局快捷键注册表与分发语义         | [全局快捷键规格](specs/global-shortcuts.md)                  |
-| 查阅常驻工具坞（指示盘与工具环）规格   | [常驻工具坞规格](specs/command-dock.md)                      |
-| 查阅运行期配置、间距、文件名与同步规则 | [运行期与 UI 规格](specs/runtime-and-ui.md)                  |
-| 查阅原生执行器端口与双端边界契约       | [原生执行器端口契约](specs/native-executor-ports.md)         |
-| 查阅数据、存储与配置规格               | [数据、存储与配置规格](specs/data-and-storage.md)            |
-| 查阅编辑区主题、语法高亮与字体管理规格 | [编辑区主题与字体规格](specs/editor-theme-and-typography.md) |
-| 查阅端到端日志与可观测性架构规格       | [日志与可观测性规格](specs/logging-and-observability.md)     |
-| 查看版本发布记录                       | [CHANGELOG.md](../CHANGELOG.md)                              |
+| 你要做什么                               | 文档入口                                                     |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| 了解功能、快捷键与写作语法               | [README.md](../README.md) / [TUTORIAL.md](../TUTORIAL.md)    |
+| 参与贡献与本地开发上手                   | [CONTRIBUTING.md](../CONTRIBUTING.md)                        |
+| 查看代理与仓库协作红线                   | [AGENTS.md](../AGENTS.md)                                    |
+| 理解整体分层、引擎包与原生架构           | [架构说明](architecture.md)                                  |
+| 运行本地验证档位、静态门禁与 CI          | [CI 与验证说明](ci.md)                                       |
+| 追查 CI 防线的出处与历史事故归因         | [CI 事故档案](ci-incidents.md)                               |
+| 查阅受门禁校验的全部 `INV-*` 规格        | [核心不变量规格](specs/invariants.md)                        |
+| 查阅版面读数端口与测量实现清单           | [版面读数规格](specs/layout-readings.md)                     |
+| 查阅全局快捷键注册表与分发语义           | [全局快捷键规格](specs/global-shortcuts.md)                  |
+| 查阅常驻工具坞（指示盘与工具环）规格     | [常驻工具坞规格](specs/command-dock.md)                      |
+| 查阅运行期配置、间距、文件名与同步规则   | [运行期与 UI 规格](specs/runtime-and-ui.md)                  |
+| 查阅原生执行器端口与双端边界契约         | [原生执行器端口契约](specs/native-executor-ports.md)         |
+| 查阅数据、存储与配置规格                 | [数据、存储与配置规格](specs/data-and-storage.md)            |
+| 查阅编辑区主题、语法高亮与字体管理规格   | [编辑区主题与字体规格](specs/editor-theme-and-typography.md) |
+| 查阅界面状态契约、投影令牌与主题治理规格 | [UI 交互与视觉契约](specs/ui-contract.md)                    |
+| 查阅端到端日志与可观测性架构规格         | [日志与可观测性规格](specs/logging-and-observability.md)     |
+| 查看版本发布记录                         | [CHANGELOG.md](../CHANGELOG.md)                              |
 
 ## 目录结构
 

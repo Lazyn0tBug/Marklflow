@@ -32,7 +32,7 @@
 - **宿主隔离**：所有 `@tauri-apps/*` 调用只允许出现在 `src/platform/tauri/`（`bun run check:native` 强制）。
 - **版面读数端口**：上层组件与同步逻辑只经 `src/application/layout/readings.ts` 读写版面几何（`bun run check:layout-readings` 强制）。
 - **界面色板**：界面层使用语义 CSS Token，禁止硬编码颜色（`bun run check:palette` 强制）；应用界面主题与文档纸张主题保持解耦。
-- **界面投影**：浮层投影/光晕用 `src/styles/tokens.css` 的命名令牌（光晕族 `shadow-glow-rest`/`shadow-pulse-live`/`shadow-on-indicator`/`drop-shadow-band`/`drop-shadow-icon`，垫底族 `shadow-raised-accent`），颜色唯一出处两族 = `--color-primary-ink`（光晕）与 `--color-primary-surface-deep`（垫底），均 color-mix 调透明度；组件禁止手拼 `shadow-<色>/<透明度>` 组合，新投影先在 tokens.css 定义令牌再使用，不再使用的令牌即删。**悬停/选中供效 = 反色一族**：`mf-invert`（选中态）、`mf-hover-invert:hover`（表单行）、`.mf-button:hover`（按钮面，workbench.css utilities 段唯一出处 ✓）共用同一套角色对调；两面特例同块：`.mf-primary:hover` 提亮不反转、`.mf-danger:hover` 保持危险身份；勾选行的行内边距尺寸也是基类契约；层级与角色约定见 tokens.css 投影段注释。
+- **界面语义**：界面层的状态供效（悬停/选中/焦点/禁用）、投影令牌与主题配对一律遵循 [docs/specs/ui-contract.md](docs/specs/ui-contract.md)（`INV-UI-1` 门禁强制反色配对对比度 ✓）；原则只有三条——配方消费令牌不消费值 ✓、唯一出处（令牌在 tokens.css、配方在 workbench.css ✓）、样式改动要有样式证据 ✓（见 §2）。
 - **Rust（`src-tauri/`）**：满足 `cargo fmt --check`、`cargo test --locked`（含 `--all-features`）及 `cargo clippy --all-targets -- -D warnings`；优先使用 `#[expect(..., reason = "...")]` 而非宽泛 `#[allow]`。
 
 ## 4. 不变量与文档维护
