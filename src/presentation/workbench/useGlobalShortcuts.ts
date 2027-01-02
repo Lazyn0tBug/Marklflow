@@ -1,5 +1,9 @@
 import {useEffect, useRef} from 'react';
-import {GLOBAL_SHORTCUTS} from '../../application/workspace/shortcuts';
+import {
+  GLOBAL_SHORTCUTS,
+  type ShortcutContext,
+  type ShortcutHost,
+} from '../../application/workspace/shortcuts';
 
 /**
  * **全局快捷键的分发器** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：
@@ -22,12 +26,17 @@ export interface GlobalShortcutHandlers {
   save: () => void;
   quit: () => void;
   find: () => void;
+  fullscreen: () => void;
+  'exit-fullscreen': () => void;
 }
 
 export interface GlobalShortcutContextInput {
-  readonly desktop: boolean;
+  /** **宿主是谁** ✓：键位集与退出这类门按它取 ✓（调用时的事实 ✓）。 */
+  readonly host: ShortcutHost;
   readonly exportModalOpen: boolean;
   readonly hasDocument: boolean;
+  /** **全屏中** ✓：Esc 的退出门按它开 ✓（App 声明的那一份 ✓）。 */
+  readonly fullscreen: boolean;
 }
 
 export function useGlobalShortcuts(
@@ -43,20 +52,23 @@ export function useGlobalShortcuts(
   useEffect(() => {
     const dispatch = (phase: boolean) => (event: KeyboardEvent) => {
       const current = latest.current;
+      // **IME 组合中不派发** ✓：中文候选词上的 Esc/S 不该触发任何全局键 ✓（2027-01-02 ✓）。
+      // **别人处理过的不接** ✓：局部焦点域已 `preventDefault` 的键事件到此为止 ✓。
+      if (event.isComposing || event.defaultPrevented) return;
+      // **当轮快照只拼一份** ✓：`matches`（键位集按宿主取 ✓）与 `enabled`（模态门 ✓）吃同一份 ✓。
+      const snapshot: ShortcutContext = {
+        host: current.context.host,
+        exportModalOpen: current.context.exportModalOpen,
+        hasDocument: current.context.hasDocument,
+        fullscreen: current.context.fullscreen,
+      };
       for (const shortcut of GLOBAL_SHORTCUTS) {
         if (shortcut.capture !== phase) continue;
-        if (!shortcut.matches(event)) continue;
+        if (!shortcut.matches(event, snapshot)) continue;
         // **认领** ✓：注册的键即刻拦下浏览器默认行为 ✓（此后无论是否派发 ✓ 都与浏览器无关 ✓）。
         event.preventDefault();
         // **行动** ✓：模态谓词过了才派发处理器 ✓ 不过则已认领、到此为止 ✓。
-        if (
-          !shortcut.enabled({
-            desktop: current.context.desktop,
-            exportModalOpen: current.context.exportModalOpen,
-            hasDocument: current.context.hasDocument,
-          })
-        )
-          return;
+        if (!shortcut.enabled(snapshot)) return;
         current.handlers[shortcut.id]();
         return;
       }

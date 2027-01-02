@@ -4,6 +4,7 @@ import {
   serializeWorkbenchPreferences,
   type ContentMaxWidth,
   type EditorThemePreference,
+  type FullscreenChrome,
   type PreferencesPort,
   type ThemePreference,
   type TypographyPreferences,
@@ -45,6 +46,7 @@ function writeWorkbenchPatch(patch: Partial<Omit<WorkbenchPreferencesSnapshot, '
     softWrap: patch.softWrap ?? current.softWrap,
     contentMaxWidth: patch.contentMaxWidth ?? current.contentMaxWidth,
     syncScroll: patch.syncScroll ?? current.syncScroll,
+    fullscreenChrome: patch.fullscreenChrome ?? current.fullscreenChrome,
     splitRatio: patch.splitRatio ?? current.splitRatio,
     theme: patch.theme ?? current.theme,
     editorTheme: patch.editorTheme ?? current.editorTheme,
@@ -80,6 +82,14 @@ export function readSyncScrollPreference(): boolean {
 
 export function writeSyncScrollPreference(syncScroll: boolean): void {
   writeWorkbenchPatch({syncScroll});
+}
+
+export function readFullscreenChromePreference(): FullscreenChrome {
+  return readWorkbenchPreferences().fullscreenChrome;
+}
+
+export function writeFullscreenChromePreference(fullscreenChrome: FullscreenChrome): void {
+  writeWorkbenchPatch({fullscreenChrome});
 }
 
 export function readSplitPreference(): number {
@@ -122,6 +132,8 @@ export const webWorkbenchPreferencesPort: PreferencesPort = {
   writeContentMaxWidth: writeContentMaxWidthPreference,
   readSyncScroll: readSyncScrollPreference,
   writeSyncScroll: writeSyncScrollPreference,
+  readFullscreenChrome: readFullscreenChromePreference,
+  writeFullscreenChrome: writeFullscreenChromePreference,
   readSplitRatio: readSplitPreference,
   writeSplitRatio: writeSplitPreference,
   readTheme: readThemePreference,

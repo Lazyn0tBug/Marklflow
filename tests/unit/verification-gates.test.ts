@@ -60,8 +60,9 @@ it('ends the lint group with oxlint at zero warnings', () => {
 });
 
 it('keeps the closing tier in the order the dependencies require', () => {
-  // 端到端跑的是生产构建，必须排在构建之后，否则测的是上一版代码（CI-2）。
-  expect(AGGREGATES['check:full']).toEqual(['static', 'unit', 'build', 'e2e', 'native', 'windows']);
+  // 端到端跑的是生产构建，必须排在构建之后，否则测的是上一版代码（CI-2）；
+  // 同时把最贵易碎的 e2e 垫后，让便宜且确定的 native/windows 先跑。
+  expect(AGGREGATES['check:full']).toEqual(['static', 'unit', 'build', 'native', 'windows', 'e2e']);
   expect(AGGREGATES['check:rust']).toEqual(['native', 'windows']);
 });
 

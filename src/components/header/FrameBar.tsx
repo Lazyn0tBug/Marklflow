@@ -60,7 +60,7 @@ export function FrameBar({chrome, children}: {chrome: ChromeLayout; children: Re
 export function FrameBrand() {
   return (
     <a href="/" className="flex items-center gap-2 group">
-      <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-sm shadow-md shadow-primary-surface/40">
+      <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-sm shadow-raised-accent">
         墨
       </div>
       <span className="text-sm font-bold tracking-tight text-ink whitespace-nowrap hidden sm:inline">

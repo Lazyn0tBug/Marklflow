@@ -1,6 +1,6 @@
 {
   "name": "react-example",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "license": "MIT",
   "workspaces": [
@@ -15,6 +15,8 @@
     "preview": "vite preview",
     "start": "bun run build && vite preview --port=4180 --host=0.0.0.0 --strictPort",
     "clean": "bun scripts/clean.ts",
+    "clean:rust": "cargo clean --manifest-path src-tauri/Cargo.toml",
+    "clean:full": "bun run clean && bun run clean:rust",
     "lint": "bun scripts/run-lane.ts lint",
     "lint:oxlint": "oxlint --deny-warnings .",
     "sync:lock": "cargo fetch --manifest-path src-tauri/Cargo.toml",
@@ -44,7 +46,7 @@
     "test:e2e:scroll": "bun run build && playwright test tests/e2e/workbench-source-scroll.spec.ts",
     "test:e2e:tabs": "playwright test tests/e2e/workbench-tabs.spec.ts --repeat-each=10",
     "test:e2e:export": "bun run build && playwright test tests/e2e/export-dialog.spec.ts tests/e2e/export-service.spec.ts tests/e2e/export-confirmation.spec.ts tests/e2e/markdown-bundle.spec.ts tests/e2e/html-export.spec.ts tests/e2e/engine-corpus-export.spec.ts",
-    "test:e2e:workspace": "bun run build && playwright test tests/e2e/delete-dialog.spec.ts tests/e2e/find-bar.spec.ts tests/e2e/global-shortcuts.spec.ts tests/e2e/workbench-tabs.spec.ts",
+    "test:e2e:workspace": "bun run build && playwright test tests/e2e/command-dock.spec.ts tests/e2e/delete-dialog.spec.ts tests/e2e/find-bar.spec.ts tests/e2e/global-shortcuts.spec.ts tests/e2e/workbench-tabs.spec.ts",
     "check:sync": "bun scripts/run-lane.ts check:sync",
     "check:engine-package": "tsc --noEmit -p engine/tsconfig.json && bun scripts/check-engine-package.ts",
     "check:rust": "bun scripts/run-lane.ts check:rust",
@@ -66,6 +68,7 @@
     "check:export-artifacts": "bun scripts/check-export-artifacts.ts",
     "check:palette": "bun scripts/check-interface-palette.ts",
     "check:buttons": "bun scripts/check-interface-buttons.ts",
+    "check:ui-theme-contract": "bun scripts/check-ui-theme-contract.ts",
     "check:type-coverage": "bun scripts/check-type-coverage.ts",
     "check:architecture-baseline": "bun scripts/check-architecture-baseline.ts",
     "check:build-fresh": "bun scripts/check-fresh-build.ts",

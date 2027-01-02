@@ -9,6 +9,11 @@ import {cn} from '../../lib/utils';
  * **不变量**：**焦点出不去** ✓ ⇒⇒ ESC 关闭 ✓ ⇒⇒ 关闭后**焦点回到触发它的那处** ✓ ⇒⇒⇒④
  * **边界**：**不决定里面长什么样** ✓ ⇒⇒ 内容由调用方给 ✓ ⇒⇒⇒④
  * **跨区域**：导出框的 Tab 循环要跨到消息区 ✓ ⇒⇒ 因此**不引 Radix 的 focus scope**（它会把焦点圈死 ✓）⇒⇒ 协调由调用方挂 ✓ ⇒⇒⇒④
+ *
+ * **唯一实现纪律** ✓（2027-01-02 ✓）：**对话框壳全仓只有这一个** ✓——
+ * 遮罩点击、Esc、焦点陷阱都是时序敏感的交互 ✓ ⇒⇒ 各组件自写就会各踩各的物理行为 ✗
+ * （曾有一家自写 `target === 对话框本体` 的关底守卫 ⇒⇒ 面板内按下、抖出抬起被误关 ✗）
+ * ⇒⇒ 新对话框一律用这个壳 ✓ 不再自写 ✓。
  */
 export interface DialogShellProps {
   /** 无障碍名由哪个标题给出 ✓ ⇒⇒⇒④ */
@@ -27,6 +32,12 @@ export interface DialogShellProps {
   className?: string | undefined;
   /** 遮罩那一层的 id ✓ ⇒⇒ 调用方要挂标记就挂在这儿 ✓ ⇒⇒⇒④ */
   overlayId?: string | undefined;
+  /**
+   * **点遮罩关闭** ✓：opt-in ✓（确认框这类不该有 ✓ 设置这类可以有 ✓）。
+   * **按下与抬起都落在遮罩层才关** ✓（配对语义 ✓ 误关守卫同款 ✓ 2027-01-02 ✓）：
+   * 遮罩是**真实元素** ✓ ⇒⇒ "点了遮罩"是结构事实 ✓ 不再靠身份比对与物理行为赛跑 ✗。
+   */
+  closeOnBackdropPress?: boolean | undefined;
   children: React.ReactNode;
 }
 
@@ -36,6 +47,8 @@ const CONTROL_SELECTOR =
 
 export function DialogShell(props: DialogShellProps): React.ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
+  // **按下是否落在遮罩层** ✓：配对"按下+抬起都在遮罩"的那一记 ✓（误关守卫同款 ✓）。
+  const backdropPressRef = useRef(false);
 
   const closeRef = useRef(props.onClose);
   closeRef.current = props.onClose;
@@ -106,6 +119,19 @@ export function DialogShell(props: DialogShellProps): React.ReactElement {
     <div
       id={props.overlayId}
       className="fixed z-50 overflow-hidden mf-dialog-backdrop flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print animate-in fade-in duration-200"
+      onPointerDown={(event) => {
+        // **按下是否落在遮罩层** ✓：面板自己的子元素目标不是遮罩 ✓。
+        backdropPressRef.current =
+          props.closeOnBackdropPress === true &&
+          event.button === 0 &&
+          event.target === event.currentTarget;
+      }}
+      onPointerUp={(event) => {
+        const onBackdrop =
+          backdropPressRef.current && event.button === 0 && event.target === event.currentTarget;
+        backdropPressRef.current = false;
+        if (onBackdrop) closeRef.current();
+      }}
     >
       <div
         ref={panelRef}

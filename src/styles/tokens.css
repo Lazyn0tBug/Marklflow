@@ -17,8 +17,9 @@
      *
      * **由外壳按明暗给** ✓ ⇒⇒ 样式由层叠给出 ✓ ⇒⇒ JS 不抄颜色值 ✓ ⇒⇒
      * （值只在这一处 ✓ ⇒⇒ 角与面同色 ⇒⇒⇒④）
-     * **例外两处** ⇒⇒ 样式表到之前用不上它 ⇒⇒ `index.html` 的首帧底色与桌面主窗口的 `backgroundColor`
-     * 各抄一份深色 ⇒⇒ `tests/unit/startup-background.test.ts` 钉住三处相等（《启动与加载》§6 ✓）。
+     * **appBg 保持 hex 且是例外** ✓：它还要喂原生窗口 `backgroundColor` 与 `<meta theme-color>`；
+     * `index.html` 首帧底色、桌面窗 `backgroundColor` 与它三处被
+     * `startup-background.test.ts` 钉住相等（《启动与加载》§6 ✓）；其余工作台灰阶已 oklch 化 ✓。
      */
     --mf-app-bg: #0a0a0a;
 
@@ -31,22 +32,22 @@
      * 运行时由 `src/platform/theme.ts` 按解析后的独立色系表覆盖到根元素；
      * 仅作用于工作台界面，不触碰文档纸面（`src/styles/document.css`）。
      */
-    --mf-canvas: #0a0a0a;
-    --mf-surface: #171717;
-    --mf-surface-subtle: #121212;
-    --mf-surface-elevated: #262626;
-    --mf-surface-hover: #262626;
-    --mf-surface-active: #404040;
-    --mf-preview-backdrop: #171717;
-    --mf-editor-bg: #0a0a0a;
-    --mf-editor-gutter: #171717;
-    --mf-editor-gutter-active: #d4d4d4;
-    --mf-editor-ink: #f5f5f5;
-    --mf-editor-muted: #737373;
+    --mf-canvas: oklch(0.145 0 0);
+    --mf-surface: oklch(0.205 0 0);
+    --mf-surface-subtle: oklch(0.182 0 0);
+    --mf-surface-elevated: oklch(0.268 0 0);
+    --mf-surface-hover: oklch(0.268 0 0);
+    --mf-surface-active: oklch(0.371 0 0);
+    --mf-preview-backdrop: oklch(0.205 0 0);
+    --mf-editor-bg: oklch(0.145 0 0);
+    --mf-editor-gutter: oklch(0.205 0 0);
+    --mf-editor-gutter-active: oklch(0.87 0 0);
+    --mf-editor-ink: oklch(0.97 0 0);
+    --mf-editor-muted: oklch(0.556 0 0);
     --mf-editor-selection: oklch(0.386 0.063 188.416 / 0.6);
     --mf-editor-caret: #2dd4bf;
-    --mf-editor-active-line: #161616;
-    --mf-editor-border: #262626;
+    --mf-editor-active-line: oklch(0.2 0 0);
+    --mf-editor-border: oklch(0.268 0 0);
     /* 编辑区语法高亮层首帧兜底（对齐 default-dark，运行时由 applyEditorThemeToDocument 覆盖） */
     --mf-syntax-heading: #5eead4;
     --mf-syntax-strong: #fde68a;
@@ -67,13 +68,13 @@
     --mf-syntax-function: #93c5fd;
     --mf-syntax-operator: #5eead4;
     --mf-syntax-punctuation: #a3a3a3;
-    --mf-ink: #f5f5f5;
-    --mf-ink-secondary: #d4d4d4;
-    --mf-ink-muted: #a3a3a3;
-    --mf-ink-subtle: #737373;
-    --mf-edge: #262626;
-    --mf-edge-strong: #404040;
-    --mf-frame-edge: #6e6e6e;
+    --mf-ink: oklch(0.97 0 0);
+    --mf-ink-secondary: oklch(0.87 0 0);
+    --mf-ink-muted: oklch(0.715 0 0);
+    --mf-ink-subtle: oklch(0.556 0 0);
+    --mf-edge: oklch(0.268 0 0);
+    --mf-edge-strong: oklch(0.371 0 0);
+    --mf-frame-edge: oklch(0.538 0 0);
     --mf-warning-ink: oklch(0.879 0.169 91.605);
     --mf-warning-surface: oklch(0.279 0.077 45.635);
     --mf-warning-edge: oklch(0.473 0.137 46.201);
@@ -157,6 +158,34 @@
 @theme {
   /* **动作**：底色 ✓ 亮一档（悬停 ✓ 焦点 ✓ 选中边 ✓）✓ 深一档（按下 ✓ 强边 ✓）✓ ⇒⇒⇒④ */
   --color-primary: oklch(0.6 0.118 184.704);
+  /*
+   * **浮层投影语言** ✓（命名令牌 ⇒⇒ 组件禁手拼 `shadow-<色>/透明度` 组合 ✓）：
+   * 颜色唯一出处两族 ✓——**光晕族 = `--color-primary-ink`**（发光 read ✓）
+   * **垫底族 = `--color-primary-surface-deep`**（强调面上的重量 read ✓）
+   * （均 color-mix 调透明度 ✓ 组件里不出现第二处投影颜色 ✓）；
+   * 层级：垫圈外缘 /40 > 图标 /20 > 中心盘静息 /30（仅孤悬时用，展开态无盘影 ✓）；
+   * 静息光晕走**短距档** ✓（贴盘缘、footprint 收在指示器自身大小 ✓
+   * 长距档会把青色铺远 ⇒⇒ 收起后读作残留的环 ✗ 用户裁决收敛 ✓）。
+   * **三个角色令牌收编散装** ✓（2027-01-02 语义化收编 ✓ 值都取自被收编处的主流配方 ✓）：
+   * `shadow-raised-accent` 强调钮/徽章的垫底投影（shadow-md 几何 ✓ 垫底族 ✓）⇒⇒
+   * `shadow-on-indicator` 视图切换「当前」小条的贴光（shadow-xs 几何 ✓ 光晕族 ✓）⇒⇒
+   * `shadow-pulse-live` 活着的小点的光晕（曾硬编码 rgba ✗ 主题失明 ✓ 归 ink ✓）。
+   * **悬停供效 = 反色一族** ✓（2027-01-02 终态 ✓）：按钮面（`.mf-button:hover` ✓
+   * workbench.css utilities 段 ✓ 两面特例 `mf-primary` 提亮 / `mf-danger` 深化 ✓）
+   * 与表单行（勾选框行、下拉框 ✓）统一走 `mf-invert` 那套角色对调 ✓
+   * ——悬停光晕令牌（曾五版迭代 ✗）随反色一族 **退役即删** ✓ 不再使用的令牌不养 ✓。
+   * （勾选框选中态的观感 = 旧原生 accent 亮色填充 ✓ 用户裁决不另造光晕 ✓。）
+   */
+  --shadow-raised-accent:
+    0 4px 6px -1px color-mix(in oklab, var(--color-primary-surface-deep) 30%, transparent),
+    0 2px 4px -2px color-mix(in oklab, var(--color-primary-surface-deep) 30%, transparent);
+  --shadow-on-indicator: 0 1px 2px 0 color-mix(in oklab, var(--color-primary-ink) 50%, transparent);
+  --shadow-pulse-live: 0 0 0.375rem color-mix(in oklab, var(--color-primary-ink) 80%, transparent);
+  --shadow-glow-rest:
+    0 4px 6px -1px color-mix(in oklab, var(--color-primary-ink) 30%, transparent),
+    0 2px 4px -2px color-mix(in oklab, var(--color-primary-ink) 30%, transparent);
+  --drop-shadow-band: 0 4px 4px color-mix(in oklab, var(--color-primary-ink) 40%, transparent);
+  --drop-shadow-icon: 0 1px 1px color-mix(in oklab, var(--color-primary-ink) 20%, transparent);
   --color-primary-bright: oklch(0.704 0.14 182.503);
   --color-primary-deep: oklch(0.511 0.096 186.391);
   /* **墨**：深色面上的文字与图标 ✓ ⇒⇒ 常规 ✓ 突出 ✓ 当前项 ✓ 当前标题 ✓ ⇒⇒⇒④ */

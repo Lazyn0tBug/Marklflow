@@ -90,12 +90,18 @@ import {
 } from '@/src/application/theme/editorPalettes/builtInEditorThemes';
 import {defaultThemeRegistry, resolveUiTheme} from '@/src/application/theme/registry';
 import {toDocumentFontOverrides} from '@/src/application/theme/typography';
-import {hereSource, markAppReady, reportEvent} from '@/src/platform/capture';
+import {
+  hereSource,
+  markAppReady,
+  reportCapture,
+  reportEvent,
+  rejectionSource,
+} from '@/src/platform/capture';
 import {startupClock} from '@/src/platform/startupTiming';
 import {useWindowChromeLayout} from './components/header/useWindowChrome';
 import {ResizablePanes} from './components/workspace/ResizablePanes';
 
-import {observePaneLayout} from '@/src/platform/layout';
+import {observePaneLayout, previewScrollRatio} from '@/src/platform/layout';
 import {DocumentTabs} from './components/workspace/DocumentTabs';
 import {WorkbenchNotices} from './components/notice/WorkbenchNotices';
 import {TabStripDock} from './components/workspace/TabStripDock';
@@ -134,6 +140,10 @@ import {
 import {SourceBytes} from './application/workspace/sourceBytes';
 import {bindingState, saveControlView} from './application/workspace/saveControl';
 import {useGlobalShortcuts} from './presentation/workbench/useGlobalShortcuts';
+import {resolveFullscreenPort, toggleFullscreen} from '@/src/platform/fullscreen';
+import {isMacRuntime} from '@/src/platform/os';
+import {setDockRatio} from './application/workspace/dockStore';
+import {CommandDock} from './components/workbench/CommandDock';
 import {getFindQuery, setFindQuery} from './application/find/findQueryStore';
 import {windowChromeActions} from '@/src/platform/windowChrome';
 import {
@@ -474,6 +484,11 @@ export default function App() {
    */
   const [exportModalLatched, setExportModalLatched] = useState<boolean>(false);
   const [aboutDialogOpen, setAboutDialogOpen] = useState<boolean>(false);
+  /**
+   * **全屏事实** ✓：顶栏的钮按它换图标 ✓——与坞坐位共享**同一份账本** ✓
+   * （`resolveFullscreenPort` 记忆化单例 ✓ 多订阅者本就支持 ✓）。
+   */
+  const [fullscreen, setFullscreen] = useState<boolean>(false);
   const [settingsRequest, setSettingsRequest] = useState<{
     section: SettingsSection;
     seq: number;
@@ -490,12 +505,45 @@ export default function App() {
    */
   const windowChrome = useWindowChromeLayout();
   useEffect(() => {
-    void host.windowAppearance.syncAppearance({
-      scheme: resolvedTheme.colorScheme,
-      backgroundHex: resolvedTheme.tokens.appBg,
-      roundedCorners: windowChrome.border,
-    });
+    void host.windowAppearance
+      .syncAppearance({
+        scheme: resolvedTheme.colorScheme,
+        backgroundHex: resolvedTheme.tokens.appBg,
+        roundedCorners: windowChrome.border,
+      })
+      .catch(
+        (error) =>
+          void reportFailure({
+            category: 'invoke-rejected',
+            source: 'window-appearance:sync',
+            detail: String(error),
+            cause: error,
+          }),
+      );
   }, [host, resolvedTheme.colorScheme, resolvedTheme.tokens.appBg, windowChrome.border]);
+  // **顶栏的全屏订阅** ✓：首读取事实、再订翻转 ✓——与坞的订阅共享同一份账本 ✓
+  // （多订阅者本就支持 ✓）；拒绝走捕获出口 ✓（INV-LOG-6：每条记录可定位 ✓）。
+  useEffect(() => {
+    let alive = true;
+    let unsubscribe: () => void = () => {};
+    void (async () => {
+      try {
+        const port = await resolveFullscreenPort();
+        setFullscreen(await port.isFullscreen());
+        const off = await port.subscribe((value) => {
+          if (alive) setFullscreen(value);
+        });
+        if (alive) unsubscribe = off;
+        else off();
+      } catch (error) {
+        if (alive) void reportCapture('rejection', error, rejectionSource(error));
+      }
+    })();
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, []);
   const demoMessages = useDemoMessages();
 
   /** 通知面的一条：不带类别的那种，那是成功或提示，失败走 `reportFailure`（那里带类别与诊断 id），不混。 */
@@ -781,7 +829,7 @@ export default function App() {
       drafts.dispose();
     };
   }, []);
-  /** 启动就绪后持续保存轻量工作区会话快照（多标签、激活文档、各篇预览档位与侧栏展开状态）。 */
+  /** 启动就绪后持续保存轻量工作区会话快照（多标签、激活文档、各篇预览档位、侧栏展开状态）。 */
   useEffect(() => {
     if (startup.status !== 'ready') return;
     const previewModes: Record<string, 'flow' | 'a4'> = {};
@@ -1044,7 +1092,11 @@ export default function App() {
     const saved = sessions.read(currentDoc.id).position;
     sessions.setPosition(currentDoc.id, {...saved, previewScrollTop: top});
   };
-  /** 大纲当前章节：由编辑器视口中心派生（设计 §4.3.8） 章节取中心源位置之前最近的那个标题：文首无标题区域不假指向第一章。 */
+  /**
+   * 大纲当前章节：由**编辑器视口顶行**派生（设计 §4.3.8 的锚点 2027-01-02 由视口中心改为顶行）⇒⇒
+   * 导航本来就居顶 ⇒⇒ 高亮与落位同锚 ⇒⇒ 点谁亮谁 ✓ 短章节不再在中心锚下抖动 ✓；
+   * 章节取顶行源位置之前最近的那个标题：文首无标题区域不假指向第一章。
+   */
   const chapterIdOf = (line: number): string | null => {
     if (!currentDoc) return null;
     const outline = derived.outline;
@@ -1065,7 +1117,7 @@ export default function App() {
       /** 编辑器没挂载：没有视口可量，事实不因此被改写。 为什么不能给文首：那一栏不在场，它的位置不是事实。 */
       const editor = editorHandleRef.current?.measure();
       if (!editor) return null;
-      return {line: editor.line, pixel: editor.pixel, chapter: chapterIdOf(editor.center)};
+      return {line: editor.line, pixel: editor.pixel, chapter: chapterIdOf(editor.line)};
     },
     /** 视口顶在哪一块由预览自己量：经预览读数拿，App 不再自己重算块（测量层 L3，`INV-WB-10`） */
     measurePreview: () => (currentDoc ? (previewHandleRef.current?.blockAtTop() ?? null) : null),
@@ -1206,7 +1258,7 @@ export default function App() {
   );
 
   /**
-   * **全局快捷键** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：S/Q/F 由注册表分发 ✓
+   * **全局快捷键** ✓（规格：`docs/specs/global-shortcuts.md` ✓）：S/Q/F/F11 由注册表分发 ✓
    * App 只提供"命中后做什么"（INV-SHORT-4 ✓）；键的匹配、模态谓词与相位都归注册表 ✓。
    * 平台与模态是调用时的事实 ✓（INV-WB-20 ✓）：分发器每帧拿当轮上下文 ✓。
    */
@@ -1225,8 +1277,23 @@ export default function App() {
           windowChromeActions().then((actions) => actions.close()),
         );
       },
+      fullscreen: () => {
+        // **按当下事实翻** ✓：读事实而非本地期望 ✓（Web 端浏览器可原生退出 ✓）。
+        void toggleFullscreen();
+      },
+      'exit-fullscreen': () => {
+        // **Esc 退出门** ✓（2027-01-02 ✓）：toggleFullscreen 幂等 ✓（已退出时 exit 落空 ✓）。
+        void toggleFullscreen();
+      },
     },
-    {desktop: startup.desktop, exportModalOpen, hasDocument: currentDoc !== undefined},
+    {
+      // **宿主是调用时的事实** ✓（INV-WB-20 ✓）：键位集按它各归各 ✓
+      // （Web = F11 ✓ macOS 桌面 = Ctrl+Cmd+F ✓ Windows/Linux 桌面 = F11 ✓）。
+      host: startup.desktop ? (isMacRuntime() ? 'desktop-mac' : 'desktop-other') : 'web',
+      exportModalOpen,
+      hasDocument: currentDoc !== undefined,
+      fullscreen,
+    },
   );
 
   /**
@@ -1410,11 +1477,27 @@ export default function App() {
     positionEvents.navigated(target);
   };
   const handleEditorGeometryChange = positionEvents.onEditorGeometryChange;
-  const handleEditorScroll = positionEvents.onEditorScroll;
+  const handleEditorScroll = () => {
+    positionEvents.onEditorScroll();
+    // **仅编辑时的坞比例** ✓（INV-DOCK-2 ✓）：预览隐藏 ⇒⇒ 行比 = 事实行 ÷ 总行数 ✓
+    // 双栏时不写 ✓——编辑滚动是同步的回声 ✓ 比例归预览面管 ✓ 两面互不覆盖 ✓。
+    if (currentDoc && !layout.previewShown) {
+      const {line} = viewSync.truth(currentDoc.id);
+      setDockRatio(totalLines > 0 ? line / totalLines : 0);
+    }
+  };
+  // **换文档比例归零** ✓（INV-DOCK-2 ✓）：新文档从顶部开始 ✓ 不带着上一份的百分比 ✓。
+  useEffect(() => {
+    setDockRatio(0);
+  }, [currentDocId]);
+
   /** 预览滚了：先记下自己的位置，再交给位置同步。 为什么是这个顺序：位置变化的时刻就是滚动，准入与否都算数，与原来一致。 */
   const handlePreviewScroll = () => {
     rememberPreviewScroll();
     positionEvents.onPreviewScroll();
+    // **工具坞的比例** ✓（INV-DOCK-2 ✓、INV-WB-10 ✓）：量法在测量层 ✓ 上层只拿比值 ✓。
+    const preview = previewContainerRef.current;
+    if (preview) setDockRatio(previewScrollRatio(preview));
   };
   /**
    * 事实给预览的那一行：排版变了预览自己按它放回。
@@ -1488,6 +1571,12 @@ export default function App() {
   const handleToggle = (pane: 'sidebar' | 'editor' | 'preview') => {
     capturePosition();
     workbench.dispatch({type: 'layout.toggled', pane, narrow: paneReading.narrow});
+    // **切到仅编辑时比例立即跟上** ✓（INV-DOCK-2 ✓）：读派发后的同步事实 ✓ 不等第一次滚动 ✓。
+    const after = layoutView(workbench.getState().layout, paneReading.narrow);
+    if (currentDoc && !after.previewShown) {
+      const {line} = viewSync.truth(currentDoc.id);
+      setDockRatio(totalLines > 0 ? line / totalLines : 0);
+    }
   };
   const handleToggleSidebar = () => handleToggle('sidebar');
   const handleToggleEditor = () => handleToggle('editor');
@@ -1629,6 +1718,13 @@ export default function App() {
         setExportModalOpen(true);
       }}
       exportButtonRef={exportButtonRef}
+      fullscreen={fullscreen}
+      onToggleFullscreen={() => void toggleFullscreen()}
+      fullscreenChrome={workbenchState.preferences.fullscreenChrome}
+      onFullscreenChromeChange={(nextFullscreenChrome) => {
+        workbench.dispatch({type: 'preference.fullscreenChrome', value: nextFullscreenChrome});
+        defaultPreferencesPort.writeFullscreenChrome(nextFullscreenChrome);
+      }}
       onOpenAbout={() => setAboutDialogOpen(true)}
       onOpenMessages={import.meta.env.DEV ? () => setMessageGalleryOpen(true) : undefined}
       documentTitle={currentDoc.meta.title}
@@ -1777,6 +1873,17 @@ export default function App() {
   /** 浮层：对话框、弹窗、消息区，按原来的先后；开关与请求是 App 的界面局部状态。 */
   const overlays = (
     <>
+      {/* **常驻工具坞** ✓（INV-DOCK-1 ✓）：视口级覆盖层 ✓ 与对话框同层 ✓
+          开关回调与 TopBar 同源 ✓ 回顶走唯一落位入口 ✓（App 零定位 CSS ✓）。 */}
+      {currentDoc ? (
+        <CommandDock
+          fullscreen={fullscreen}
+          onBackToTop={() => placeEditor(1)}
+          onToggleOutline={handleToggleSidebar}
+          onToggleEditor={handleToggleEditor}
+          onTogglePreview={handleTogglePreview}
+        />
+      ) : null}
       {/* 冲突那一次提问：走对话框不走通知，决定留在原地（§8.6）。 */}
       {conflict.request ? (
         <ConflictDialog
@@ -1872,7 +1979,9 @@ export default function App() {
         inert={exportModalOpen}
         frame={windowChrome.border}
         notices={notices}
-        top={topBar}
+        // **全屏显示可配置** ✓（2027-01-02 ✓）：默认只留盘 ✓（坞是退出门 ✓）；
+        // 设置「工作台 → 全屏显示」可让顶栏/状态栏在全屏时保留 ✓。
+        top={fullscreen && !workbenchState.preferences.fullscreenChrome.topBar ? undefined : topBar}
         workbenchRef={attachWorkbench}
         sidebar={sidebar}
         sidebarColumn={{
@@ -1882,7 +1991,11 @@ export default function App() {
           onExpand: handleToggleSidebar,
         }}
         main={panes}
-        status={statusBar}
+        status={
+          fullscreen && !workbenchState.preferences.fullscreenChrome.statusBar
+            ? undefined
+            : statusBar
+        }
         overlays={overlays}
       />
     </StatusBoardProvider>

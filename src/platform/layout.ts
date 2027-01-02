@@ -16,4 +16,5 @@ export {
   previewSourceBlocks,
   type SourceBlock,
 } from './web/layout/previewBlocks';
+export {previewScrollRatio} from './web/layout/previewScroll';
 export {inkCenterOffset, measureOpticalShift} from './web/textMetrics';

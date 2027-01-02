@@ -28,6 +28,8 @@
     outline-offset: 2px;
   }
 
+  /* **悬停供效 = 反色** ✓：契约本体在文末 `utilities` 段的 `.mf-button:hover` ✓（一层一处 ✓）。 */
+
   /* **禁用** ✓ ⇒⇒ 拿不到焦点 ✓ ⇒⇒ 也不响应指针 ✓ ⇒⇒⇒④ */
   .mf-button:disabled {
     pointer-events: none;
@@ -106,6 +108,35 @@
     .mf-view {
       --mf-view-padding: 1.5rem;
     }
+  }
+}
+
+/*
+ * **反色供效** ✓（2027-01-02 收口为配方 ✓）：**深青面 + 深青边 + 亮青字** 的角色对调 ✓
+ * ——编辑区主题卡的**选中态**（`mf-invert` ✓）与**表单行的悬停**（勾选框行、下拉框 ✓
+ * `mf-hover-invert` ✓）共用同一套 ✓ 唯一出处在这里 ✓ 组件不再手拼三件套 ✗。
+ * 放 utilities 层 ✓：`:hover` 的 (0,2,0) 特异性稳压底上的 (0,1,0) 通用工具类 ✓。
+ */
+@layer utilities {
+  .mf-invert,
+  .mf-hover-invert:hover,
+  .mf-button:hover {
+    background-color: var(--color-primary-surface-deep);
+    border-color: color-mix(in oklab, var(--color-primary-deep) 70%, transparent);
+    color: var(--color-primary-ink-highlight);
+  }
+  /*
+   * **两面特例** ✓（同一契约块 ✓）：主操作钮常驻强调底 ⇒⇒ 悬停**提亮**不反转 ✓；
+   * 破坏钮保持危险身份 ✓ 悬停把底色补满 ✓。
+   */
+  .mf-button.mf-primary:hover {
+    background-color: var(--color-primary-bright);
+    color: var(--color-white);
+  }
+  .mf-button.mf-danger:hover {
+    background-color: var(--color-danger-surface);
+    border-color: var(--color-danger-edge);
+    color: var(--color-danger-ink);
   }
 }
 

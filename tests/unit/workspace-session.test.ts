@@ -108,6 +108,34 @@ describe('workspace session pure port & web adapter', () => {
     });
   });
 
+  it('keeps dock placement out of the session snapshot entirely', () => {
+    // **位置不持久化** ✓（用户裁决：刷新即回默认 ✓）：快照没有 dock 字段 ✓；
+    // 旧构建写进来的 dock 键被宽容解析丢弃 ✓ 其余现场照常恢复 ✓。
+    const legacy = parseWorkspaceSession(
+      JSON.stringify({
+        version: 1,
+        openDocumentIds: ['doc-a'],
+        activeDocumentId: 'doc-a',
+        previewModes: {},
+        sidebarOpen: true,
+        dock: {edge: 'right', offset: 200},
+      }),
+    );
+    expect('dock' in legacy).toBe(false);
+    expect(legacy.openDocumentIds).toEqual(['doc-a']);
+
+    const snapshot: WorkspaceSessionSnapshot = {
+      version: 1,
+      openDocumentIds: ['doc-a'],
+      activeDocumentId: 'doc-a',
+      previewModes: {},
+      sidebarOpen: true,
+    };
+    const encoded = serializeWorkspaceSession(snapshot);
+    expect(encoded).not.toContain('dock');
+    expect(parseWorkspaceSession(encoded)).toEqual(snapshot);
+  });
+
   it('plans startup restore with live-library filtering, active tab selection, and documents[0] fallback', () => {
     expect(planStartupSessionRestore([])).toEqual({
       documentsToOpen: [],

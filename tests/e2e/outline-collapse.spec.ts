@@ -87,6 +87,14 @@ test('INV-OUTLINE-6 jumps to a heading and keeps the active row marked', async (
   await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^五级 \(第/);
 });
 
+test('点谁亮谁（锚点=视口顶行 ✓ 短章节不再被视口中心抢走高亮 ✓）', async ({page}) => {
+  await openOutline(page);
+  // **点短章节** ✓：「二级」只有 6 段（不足半屏）⇒⇒ 落顶后视口**中心**已落进「三级」的正文 ✓
+  // 旧中心锚会把高亮当场抢给三级 ✗（点了 A 亮了 B）⇒⇒ 顶锚与导航同锚 ⇒⇒ 点谁亮谁 ✓。
+  await row(page, '二级').click();
+  await expect(page.locator('[aria-current=location]')).toHaveAttribute('title', /^二级 \(第/);
+});
+
 test('INV-OUTLINE-3 finds a hidden heading by search without folding the result', async ({
   page,
 }) => {

@@ -173,6 +173,10 @@ describe('CSS semantic token bridge & TopBar theme popover (T2)', () => {
             resolvedColorScheme: 'dark',
             availableThemes: [DEFAULT_UI_THEME],
             onThemeChange: (next) => changes.push(next),
+            fullscreen: false,
+            onToggleFullscreen: () => {},
+            fullscreenChrome: {topBar: false, statusBar: false},
+            onFullscreenChromeChange: () => {},
             isDirty: false,
             saveView: {
               bindingState: 'none',
@@ -195,7 +199,16 @@ describe('CSS semantic token bridge & TopBar theme popover (T2)', () => {
         );
       });
 
-      const select = host.querySelector<HTMLSelectElement>('#workbench-theme-mode')!;
+      // **壳迁 DialogShell** ✓（2027-01-02 ✓）：面板条件挂载 ✓ 先点开设置 ✓；
+      // portal 挂在 body ✓ 查询走 document ✓（不再经 host ✓）。
+      await act(async () => {
+        const settingsButton = host.querySelector<HTMLButtonElement>(
+          'button[aria-haspopup="dialog"]',
+        )!;
+        settingsButton.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+      });
+
+      const select = document.querySelector<HTMLSelectElement>('#workbench-theme-mode')!;
       expect(select).not.toBeNull();
       expect(select.value).toBe('dark');
 

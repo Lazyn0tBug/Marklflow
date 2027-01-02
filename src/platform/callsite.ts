@@ -29,6 +29,14 @@ export function isOurBuildUrl(file: string): boolean {
  */
 let ourMatcher: (file: string) => boolean = isOurBuildUrl;
 
+/**
+ * **定位串缺席的明说** ✓：捕获链算不出我们产物里的帧时（无栈错误、跨 realm ✓）
+ * 落盘记录不能静默缩成"只有类别" ✗ ⇒⇒ 落这一句 ✓ ⇒⇒
+ * "定位链断了、且是页面侧断的"本身就是诊断 ✓
+ * （"每条失败记录必须可定位" ✓ 2027-01-01 ✓）。
+ */
+export const LOCATOR_ABSENT = 'locator-absent';
+
 /** 换掉判法 ✓ ⇒⇒ 只给测试用 ✓ ⇒⇒ 用完换回去 ✓。 */
 export function setOurMatcher(next: (file: string) => boolean): void {
   ourMatcher = next;

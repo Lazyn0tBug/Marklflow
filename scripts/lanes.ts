@@ -36,6 +36,7 @@ export const LINT = [
   'check:export-artifacts',
   'check:palette',
   'check:buttons',
+  'check:ui-theme-contract',
   'check:version',
   'check:css-knowledge',
   'check:layout-readings',
@@ -86,7 +87,9 @@ export const AGGREGATES = {
   check: ['static', 'unit', 'build'],
   'check:sync': ['static', 'unit', 'build'],
   'check:rust': ['native', 'windows'],
-  'check:full': ['static', 'unit', 'build', 'e2e', 'native', 'windows'],
+  // **最贵易碎的垫后** ✓（2027-01-02 ✓）：native/windows 便宜且确定 ✓
+  // e2e（450s+ ✓）收尾 ✓——便宜的先见分晓 ✓；e2e 测生产构建仍在 build 之后（CI-2 ✓）。
+  'check:full': ['static', 'unit', 'build', 'native', 'windows', 'e2e'],
 } as const satisfies Record<string, readonly LaneName[]>;
 
 /** 不进任何 lane、按需手动跑的 `check:*` 脚本。 */

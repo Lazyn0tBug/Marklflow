@@ -42,6 +42,9 @@ export const defaultPreferencesPort: PreferencesPort = {
   writeContentMaxWidth: (width) => activePreferencesPort().writeContentMaxWidth(width),
   readSyncScroll: () => activePreferencesPort().readSyncScroll(),
   writeSyncScroll: (syncScroll) => activePreferencesPort().writeSyncScroll(syncScroll),
+  readFullscreenChrome: () => activePreferencesPort().readFullscreenChrome(),
+  writeFullscreenChrome: (fullscreenChrome) =>
+    activePreferencesPort().writeFullscreenChrome(fullscreenChrome),
   readSplitRatio: () => activePreferencesPort().readSplitRatio(),
   writeSplitRatio: (ratio) => activePreferencesPort().writeSplitRatio(ratio),
   readTheme: () => activePreferencesPort().readTheme(),

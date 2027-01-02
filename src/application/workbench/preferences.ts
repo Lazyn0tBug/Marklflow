@@ -1,12 +1,14 @@
 import {
   DEFAULT_CONTENT_MAX_WIDTH,
   DEFAULT_EDITOR_THEME_PREFERENCE,
+  DEFAULT_FULLSCREEN_CHROME,
   DEFAULT_SOFT_WRAP,
   DEFAULT_SYNC_SCROLL,
   DEFAULT_THEME_PREFERENCE,
   DEFAULT_TYPOGRAPHY_PREFERENCES,
   type ContentMaxWidth,
   type EditorThemePreference,
+  type FullscreenChrome,
   type ThemePreference,
   type TypographyPreferences,
 } from './preferencesPort';
@@ -37,6 +39,8 @@ export interface PreferenceState {
   readonly typography: TypographyPreferences;
   /** 同步滚动 ✓ ⇒⇒ 关着时预览待在自己的地方 ⇒⇒⇒④ */
   readonly syncScroll: boolean;
+  /** **全屏界面保留度** ✓：全屏时主工具栏与状态栏是否保留 ✓（默认 = 只留盘 ✓）。 */
+  readonly fullscreenChrome: FullscreenChrome;
 }
 
 /** **偏好的缺省** ✓ ⇒⇒⇒④ */
@@ -48,5 +52,6 @@ export function initialPreferences(): PreferenceState {
     editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
     typography: DEFAULT_TYPOGRAPHY_PREFERENCES,
     syncScroll: DEFAULT_SYNC_SCROLL,
+    fullscreenChrome: {...DEFAULT_FULLSCREEN_CHROME},
   };
 }

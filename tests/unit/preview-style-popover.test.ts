@@ -58,6 +58,9 @@ function makeSettingsProps(overrides: Partial<SettingsDialogProps> = {}): Settin
     themePreference: {mode: 'dark', themeId: 'default'},
     availableThemes: [DEFAULT_UI_THEME],
     onThemeChange: vi.fn(),
+    resolvedColorScheme: 'dark',
+    fullscreenChrome: {topBar: false, statusBar: false},
+    onFullscreenChromeChange: vi.fn(),
     paperTheme: 'clean-white',
     codeTheme: 'light-clean',
     formulaTheme: 'document-ink',
@@ -93,15 +96,10 @@ afterEach(() => {
 });
 
 describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张与导出）', () => {
-  it('统一展示工作台、文档呈现（纸面 / 代码块 / 图形 / 公式）与纸张导出，并支持实时切换', () => {
-    // jsdom 原生 dialog.showModal / close polyfill
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute('open');
-    };
+  // **壳迁到 DialogShell** ✓（2027-01-02 ✓）：面板经 portal 挂在 body ✓ 查询走 document ✓。
+  const panel = (): HTMLElement => document.querySelector('[role="dialog"]') as HTMLElement;
 
+  it('统一展示工作台、文档呈现（纸面 / 代码块 / 图形 / 公式）与纸张导出，并支持实时切换', () => {
     const onPaperThemeChange = vi.fn();
     const onCodeThemeChange = vi.fn();
     const onFormulaThemeChange = vi.fn();
@@ -113,13 +111,11 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
       onDiagramThemeChange,
     });
 
-    const container = mountElement(React.createElement(SettingsDialog, baseProps));
-    const dialog = container.querySelector('dialog');
-    expect(dialog).not.toBeNull();
-    expect(dialog?.hasAttribute('open')).toBe(true);
+    mountElement(React.createElement(SettingsDialog, baseProps));
+    expect(panel()).not.toBeNull();
 
     // 新术语核对：「纸面」「代码块」「公式」「图形」，不再使用「浅色纸面」「Mermaid 图表」「图示主题」
-    const text = dialog?.textContent ?? '';
+    const text = panel().textContent ?? '';
     expect(text).toContain('工作台设置');
     expect(text).toContain('文档呈现');
     expect(text).toContain('纸面');
@@ -133,7 +129,7 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
     expect(text).not.toContain('图示主题');
 
     const findOption = (label: string) =>
-      Array.from(dialog?.querySelectorAll('button') ?? []).find((btn) =>
+      Array.from(panel().querySelectorAll('button')).find((btn) =>
         btn.textContent?.trim().endsWith(label),
       );
 
@@ -163,7 +159,7 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
       }),
     );
     const findUpdated = (label: string) =>
-      Array.from(container.querySelectorAll('dialog button')).find((btn) =>
+      Array.from(panel().querySelectorAll('button')).find((btn) =>
         btn.textContent?.trim().endsWith(label),
       );
     expect(findUpdated('暖纸')?.getAttribute('aria-pressed')).toBe('true');
@@ -173,18 +169,48 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
     expect(findUpdated('森林绿')?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('历史 dark-slate 文档纸面在设置面板中自动归一化高亮为纯白', () => {
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute('open');
-    };
+  it('全屏显示：点行即切换勾选（整行即控件，不再依赖 label 转发 ✓）', () => {
+    const onFullscreenChromeChange = vi.fn();
+    mountElement(
+      React.createElement(SettingsDialog, {
+        ...makeSettingsProps(),
+        onFullscreenChromeChange,
+      }),
+    );
+    // **整行即控件** ✓（2027-01-02 换 `controls/Checkbox` ✓）：行本体是 `role=checkbox` 的
+    // button ✓ 文字在控件里 ✓——不再有 label 转发这一环 ✓（WebView2 真机选不中的根治 ✓）。
+    const rows = Array.from(panel().querySelectorAll('button[role="checkbox"]'));
+    const target = rows.find((row) => row.textContent?.includes('显示状态栏'));
+    expect(target).toBeDefined();
+    expect(target!.getAttribute('aria-checked')).toBe('false');
+    act(() => {
+      target!.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+    });
+    expect(onFullscreenChromeChange).toHaveBeenCalledWith({topBar: false, statusBar: true});
+  });
 
-    const container = mountElement(
+  it('点遮罩守卫：面板内按下、遮罩层抬起不再误关（按下+抬起配对 ✓）', () => {
+    const onClose = vi.fn();
+    mountElement(React.createElement(SettingsDialog, {...makeSettingsProps(), onClose}));
+    const overlay = panel().parentElement as HTMLElement;
+    const row = Array.from(panel().querySelectorAll('button[role="checkbox"]')).find((item) =>
+      item.textContent?.includes('显示状态栏'),
+    )!;
+    // **抖动链** ✓：按下在行内（面板内 ✓）→ 抬起落到遮罩层 ✗ 旧守卫误关 ✓ 配对语义不关 ✓。
+    row.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true}));
+    overlay.dispatchEvent(new MouseEvent('pointerup', {bubbles: true}));
+    expect(onClose).not.toHaveBeenCalled();
+    // **点遮罩** ✓：按下与抬起都在遮罩层 = 真正点了遮罩 ✓ → 关 ✓。
+    overlay.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true}));
+    overlay.dispatchEvent(new MouseEvent('pointerup', {bubbles: true}));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('历史 dark-slate 文档纸面在设置面板中自动归一化高亮为纯白', () => {
+    mountElement(
       React.createElement(SettingsDialog, makeSettingsProps({paperTheme: 'dark-slate'})),
     );
-    const buttons = Array.from(container.querySelectorAll('dialog button'));
+    const buttons = Array.from(panel().querySelectorAll('button'));
     const cleanWhite = buttons.find((btn) => btn.textContent?.trim() === '纯白');
     expect(cleanWhite?.getAttribute('aria-pressed')).toBe('true');
     expect(buttons.some((btn) => btn.textContent?.includes('dark-slate'))).toBe(false);

@@ -1,6 +1,14 @@
 import {it, expect, vi, afterEach} from 'vitest';
 import {ErrorCapture, describeError} from '../../src/application/capture';
-import {hereSource, rejectionSource} from '@/src/platform/web/capture';
+import {
+  OBJECT_REJECTION_JSON_LIMIT,
+  OBJECT_REJECTION_PREFIX,
+  STRING_REJECTION_PREFIX,
+  STRING_REJECTION_TEXT_LIMIT,
+  hereSource,
+  reactSource,
+  rejectionSource,
+} from '@/src/platform/web/capture';
 import {isOurBuildUrl, setOurMatcher} from '@/src/platform/callsite';
 import type {ProblemReport} from '../../src/application/messages';
 import {isOurSourceFile} from './ourSourceFiles';
@@ -135,15 +143,63 @@ it('the rejection source says only the kind when no frame of ours is there', () 
   expect(rejectionSource(error)).toBe('TypeError@no-frame');
 });
 
-it('the rejection source says what kind of value was rejected', () => {
-  // **原生命令失败拒绝的是字符串** ✓ ⇒⇒ 与"栈不可用"分得开 ✓ ⇒⇒
-  // 看日志就知道问题在哪一侧 ✓ ⇒⇒ 不用再猜 ✓。
-  expect(rejectionSource('command not allowed')).toBe('rejection:string');
+it('the rejection source carries a bounded prefix of a string reason', () => {
+  // **字符串拒绝 = 原生命令/应用代码写的机器诊断** ✓ ⇒⇒ **内容就是定位** ✓
+  // （Windows 现场教训：只记"string"定位不到任何调用 ✗ 2027-01-01 ✓）。
+  expect(rejectionSource('command not allowed')).toBe(
+    `${STRING_REJECTION_PREFIX}command not allowed`,
+  );
+  // **控制符与空白读作分词、收敛为单空格** ✓ ⇒⇒ 落盘日志始终一行 ✓。
+  expect(rejectionSource('window.is_fullscreen\n  not  allowed')).toBe(
+    `${STRING_REJECTION_PREFIX}window.is_fullscreen not allowed`,
+  );
+  // **有界** ✓：内容截到 STRING_REJECTION_TEXT_LIMIT（前缀另计），日志行不失控 ✓。
+  const long = 'x'.repeat(400);
+  expect(rejectionSource(long)).toBe(
+    STRING_REJECTION_PREFIX + 'x'.repeat(STRING_REJECTION_TEXT_LIMIT),
+  );
+  // **空白串 ⇒ 前缀 + 空** ✓（截断后无内容 ✓ 与其他分支同形 ✓）。
+  expect(rejectionSource('   ')).toBe(STRING_REJECTION_PREFIX);
+  // **null/undefined 本身无内容** ✓ ⇒⇒ 种类即全部 ✓。
   expect(rejectionSource(undefined)).toBe('rejection:undefined');
   expect(rejectionSource(null)).toBe('rejection:null');
-  expect(rejectionSource({code: 7})).toBe('rejection:object');
-  // **内容一个字都不带** ✓ ⇒⇒ 不落用户数据 ✓。
-  expect(rejectionSource('/Users/someone/notes.md')).not.toContain('notes.md');
+});
+
+it('INV-LOG-6: the rejection source carries bounded JSON for an object reason', () => {
+  // **对象拒绝带上机器写的字段** ✓（同一条教训 ✓：只记"object"同样定位不到
+  // 任何调用 ✗ 2027-01-01 ✓）⇒⇒ 属"有界机器标识" ✓。
+  expect(rejectionSource({code: 7})).toBe(`${OBJECT_REJECTION_PREFIX}{"code":7}`);
+  // **有界** ✓：JSON 截到 OBJECT_REJECTION_JSON_LIMIT（前缀另计）✓ 日志行不失控 ✓。
+  const text = rejectionSource({blob: 'y'.repeat(400)});
+  expect(text.startsWith(OBJECT_REJECTION_PREFIX)).toBe(true);
+  expect(text).toHaveLength(OBJECT_REJECTION_PREFIX.length + OBJECT_REJECTION_JSON_LIMIT);
+  // **环形引用序列化不了 ⇒ 明说** ✓（仍带前缀 ⇒⇒ 分得清是哪一种拿不到 ✓）。
+  const circular: Record<string, unknown> = {code: 7};
+  circular.self = circular;
+  expect(rejectionSource(circular)).toBe(`${OBJECT_REJECTION_PREFIX}unserializable`);
+});
+
+it('the rejection source carries the literal of a scalar reason', () => {
+  // **数字/布尔/大整数 = 机器写的字面量** ✓ ⇒⇒ 有界带上 ✓（不再只剩种类 ✗）。
+  expect(rejectionSource(42)).toBe('rejection:number:42');
+  expect(rejectionSource(true)).toBe('rejection:boolean:true');
+  expect(rejectionSource(10n ** 100n).length).toBeLessThanOrEqual(
+    'rejection:bigint:'.length + STRING_REJECTION_TEXT_LIMIT,
+  );
+});
+
+it('INV-LOG-6: the react source falls back to our frame in the error stack, then says so plainly', () => {
+  // **组件栈在 ⇒ 用它** ✓（它点名组件 ✓）。
+  expect(reactSource('\n    at App\n    at div')).toBe('at App');
+  // **组件栈缺席 ⇒ 异常栈里我们产物的那一帧** ✓（只说种类的 'react' 不再是出口 ✓）。
+  const error = new Error('x');
+  error.stack = 'Error: x\n    at render (http://tauri.localhost/assets/index.js:77:3)';
+  expect(reactSource(null, error)).toBe('react@http://tauri.localhost/assets/index.js:77');
+  // **都没有 ⇒ 明说** ✓："没有"本身就是诊断 ✓（一次分清"栈不可用"与"没有栈" ✓）。
+  const foreign = new Error('y');
+  foreign.stack = 'Error: y\n    at read (file:///C:/Users/someone/notes.md:12:5)';
+  expect(reactSource(undefined, foreign)).toBe('react@no-stack');
+  expect(reactSource(null)).toBe('react@no-stack');
 });
 
 it('hereSource points at the caller, not at the capture itself', () => {

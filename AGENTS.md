@@ -21,6 +21,7 @@
 - **先划区间、再选最省钱的探针**：出现报错或门禁变红时，先读报错原文、改动文件与对应源码/门禁规则，不要看到症状就盲改猜答案。
 - **有界执行**：探索与排障保持明确范围与上界；超出当前范围的问题记录下来，不默默扩大改动面。
 - **给主张配会红的验证**：新增或修改门禁与不变量时，必须确保错误输入真的能让门禁或测试变红。
+- **样式改动要有样式证据**（2027-01-02 补 ✓）：改的是样式（类名、CSS、令牌），证据就必须出自样式本身——浏览器 computed style 断言或构建产物 CSS 的选择器 grep；状态与事件断言（`aria-checked`、`toBeChecked` 等）不证明样式，Tailwind 对编译不出效果的类静默放过，lint 与 tsc 也看不见。
 
 ## 3. 代码与架构红线
 
@@ -31,6 +32,7 @@
 - **宿主隔离**：所有 `@tauri-apps/*` 调用只允许出现在 `src/platform/tauri/`（`bun run check:native` 强制）。
 - **版面读数端口**：上层组件与同步逻辑只经 `src/application/layout/readings.ts` 读写版面几何（`bun run check:layout-readings` 强制）。
 - **界面色板**：界面层使用语义 CSS Token，禁止硬编码颜色（`bun run check:palette` 强制）；应用界面主题与文档纸张主题保持解耦。
+- **界面语义**：界面层的状态供效（悬停/选中/焦点/禁用）、投影令牌与主题配对一律遵循 [docs/specs/ui-contract.md](docs/specs/ui-contract.md)（`INV-UI-1` 门禁强制反色配对对比度 ✓）；原则只有三条——配方消费令牌不消费值 ✓、唯一出处（令牌在 tokens.css、配方在 workbench.css ✓）、样式改动要有样式证据 ✓（见 §2）。
 - **Rust（`src-tauri/`）**：满足 `cargo fmt --check`、`cargo test --locked`（含 `--all-features`）及 `cargo clippy --all-targets -- -D warnings`；优先使用 `#[expect(..., reason = "...")]` 而非宽泛 `#[allow]`。
 
 ## 4. 不变量与文档维护

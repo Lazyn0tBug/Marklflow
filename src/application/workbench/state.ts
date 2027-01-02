@@ -9,6 +9,7 @@ import {
 
 import {initialLayoutState, togglePane, type LayoutState, type Pane} from './layout';
 import {initialPreferences, type PreferenceState} from './preferences';
+import type {FullscreenChrome} from './preferencesPort';
 
 /**
  * **工作台容器：A 阶段（文档库、档位表）＋ B 阶段前半（布局、偏好）的状态与操作** ✓ ⇒⇒ 纯模块 ⇒⇒ 可单测 ⇒⇒⇒④
@@ -110,6 +111,8 @@ export type WorkbenchOperation =
   | {readonly type: 'preference.typography'; readonly value: TypographyPreferences}
   /** **同步滚动** ⇒⇒⇒④ */
   | {readonly type: 'preference.syncScroll'; readonly value: boolean}
+  /** **全屏界面保留度** ✓：全屏时主工具栏与状态栏是否保留 ✓（默认 = 只留盘 ✓）。 */
+  | {readonly type: 'preference.fullscreenChrome'; readonly value: FullscreenChrome}
   /**
    * **启动有结果了** ⇒⇒⇒④
    *
@@ -234,6 +237,16 @@ export function reduceWorkbench(
     case 'preference.syncScroll':
       if (state.preferences.syncScroll === operation.value) return state;
       return {...state, preferences: {...state.preferences, syncScroll: operation.value}};
+    case 'preference.fullscreenChrome':
+      if (
+        state.preferences.fullscreenChrome.topBar === operation.value.topBar &&
+        state.preferences.fullscreenChrome.statusBar === operation.value.statusBar
+      )
+        return state;
+      return {
+        ...state,
+        preferences: {...state.preferences, fullscreenChrome: {...operation.value}},
+      };
     case 'startup.settled':
       return {
         ...state,

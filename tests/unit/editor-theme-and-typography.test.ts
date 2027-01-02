@@ -61,17 +61,27 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
       expect(contrastRatio(theme.tokens.ink, theme.tokens.bg)).toBeGreaterThanOrEqual(4.5);
     }
 
-    // Default editor palettes stay verbatim-aligned with workbench default dark/light editor slots.
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.bg).toBe(DEFAULT_DARK_TOKENS.editorBg);
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.gutter).toBe(DEFAULT_DARK_TOKENS.editorGutter);
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.ink).toBe(DEFAULT_DARK_TOKENS.editorInk);
-    expect(DEFAULT_DARK_EDITOR_THEME.tokens.muted).toBe(DEFAULT_DARK_TOKENS.editorMuted);
+    // Default editor palettes stay color-aligned with workbench default dark/light editor slots.
+    // 工作台灰阶已 oklch 化 ✓ 编辑器域保持 hex 原生（WCAG 门只解析 hex ✓）⇒⇒ 两侧按已验证的
+    // 等值对钉住（hex↔oklch 回转 culori 逐位一致 ✓）；任一侧改值都会在此变红 ✓。
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.bg).toBe('#0a0a0a');
+    expect(DEFAULT_DARK_TOKENS.editorBg).toBe('oklch(0.145 0 0)');
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.gutter).toBe('#171717');
+    expect(DEFAULT_DARK_TOKENS.editorGutter).toBe('oklch(0.205 0 0)');
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.ink).toBe('#f5f5f5');
+    expect(DEFAULT_DARK_TOKENS.editorInk).toBe('oklch(0.97 0 0)');
+    expect(DEFAULT_DARK_EDITOR_THEME.tokens.muted).toBe('#737373');
+    expect(DEFAULT_DARK_TOKENS.editorMuted).toBe('oklch(0.556 0 0)');
     expect(DEFAULT_DARK_EDITOR_THEME.tokens.selection).toBe(DEFAULT_DARK_TOKENS.editorSelection);
 
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.bg).toBe(DEFAULT_LIGHT_TOKENS.editorBg);
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.gutter).toBe(DEFAULT_LIGHT_TOKENS.editorGutter);
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.ink).toBe(DEFAULT_LIGHT_TOKENS.editorInk);
-    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.muted).toBe(DEFAULT_LIGHT_TOKENS.editorMuted);
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.bg).toBe('#ffffff');
+    expect(DEFAULT_LIGHT_TOKENS.editorBg).toBe('oklch(1 0 0)');
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.gutter).toBe('#fafafa');
+    expect(DEFAULT_LIGHT_TOKENS.editorGutter).toBe('oklch(0.985 0 0)');
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.ink).toBe('#171717');
+    expect(DEFAULT_LIGHT_TOKENS.editorInk).toBe('oklch(0.205 0 0)');
+    expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.muted).toBe('#737373');
+    expect(DEFAULT_LIGHT_TOKENS.editorMuted).toBe('oklch(0.556 0 0)');
     expect(DEFAULT_LIGHT_EDITOR_THEME.tokens.selection).toBe(DEFAULT_LIGHT_TOKENS.editorSelection);
   });
 
@@ -304,12 +314,6 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
 
   it('renders editor theme picker, live syntax preview, and three-domain font controls in SettingsDialog', () => {
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute('open');
-    };
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -328,6 +332,9 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
             onMaxWidthChange: vi.fn(),
             themePreference: {mode: 'dark', themeId: 'default'},
             availableThemes: defaultThemeRegistry.list(),
+            resolvedColorScheme: 'dark',
+            fullscreenChrome: {topBar: false, statusBar: false},
+            onFullscreenChromeChange: vi.fn(),
             onThemeChange: vi.fn(),
             editorThemePreference: DEFAULT_EDITOR_THEME_PREFERENCE,
             onEditorThemeChange,
@@ -347,18 +354,18 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
         );
       });
 
-      const nordBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes(NORD_SLATE_EDITOR_THEME.label),
-      );
+      const nordBtn = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ).find((b) => b.textContent?.includes(NORD_SLATE_EDITOR_THEME.label));
       expect(nordBtn).toBeTruthy();
       act(() => {
         nordBtn?.click();
       });
       expect(onEditorThemeChange).toHaveBeenCalledWith({themeId: 'nord-slate'});
 
-      const comfortableBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes('宽松'),
-      );
+      const comfortableBtn = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ).find((b) => b.textContent?.includes('宽松'));
       expect(comfortableBtn).toBeTruthy();
       act(() => {
         comfortableBtn?.click();
@@ -369,7 +376,7 @@ describe('editor themes, dual-layer syntax tokens, and three-domain typography (
         }),
       );
 
-      expect(container.querySelector('[data-editor-theme-preview]')).not.toBeNull();
+      expect(document.querySelector('[role="dialog"] [data-editor-theme-preview]')).not.toBeNull();
     } finally {
       act(() => {
         root.unmount();

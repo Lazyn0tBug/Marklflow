@@ -52,7 +52,7 @@ test('production parsing, math, diagrams, pagination and HTML export use only pa
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^HTML 网页/}).check();
   // **纯净静态阅读** ⇒⇒ 不带源载荷 ⇒⇒ 取消组内的那个开关 ⇒⇒
-  await page.getByLabel('带源载荷', {exact: false}).uncheck();
+  await page.getByRole('checkbox', {name: /带源载荷/}).uncheck();
   const event = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const path = info.outputPath('packaged-reading.html');

@@ -6,6 +6,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 ///
 /// **取不到就写 unknown** ✓ ⇒ ⇒ 没有 git 也能构建 ✓ ⇒ ⇒ 不因为标识而失败 ✓。
 fn main() {
+    // **commit 变了 ⇒ ⇒ build.rs 要重跑** ✓（2027-01-02 ✓）：没有 rerun 指令时 cargo 只看
+    // "包内文件变没变" ✓ ⇒ ⇒ 而 commit 不落在任何包内文件上 ⇒ ⇒ Rust 源没动就复用旧二进制
+    // ⇒ ⇒ `build_commit` 烤着旧哈希 ✗ 日志说谎（Windows 真机 7eefd5f 事件 ✓ 页面已新而标签仍旧 ✓）。
+    // 把 git 的三处引用声明为依赖 ⇒ ⇒ commit/分支一动 build.rs 重跑 ⇒ ⇒ rustc-env 换新值
+    // ⇒ ⇒ 依赖 crate 重编译 ✓；同一次 commit 下输出不变 ⇒ ⇒ cargo 指纹判定照旧不重编译 ✓ 平常零开销 ✓。
+    println!("cargo:rerun-if-changed=../.git/HEAD");
+    println!("cargo:rerun-if-changed=../.git/refs");
+    println!("cargo:rerun-if-changed=../.git/packed-refs");
     println!("cargo:rustc-env=MARKFLOW_BUILD_COMMIT={}", commit());
     println!("cargo:rustc-env=MARKFLOW_BUILD_TIME={}", build_time());
     tauri_build::build();

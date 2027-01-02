@@ -50,11 +50,20 @@ export const THEME_ID_MAX_LEN = 64;
 export {DEFAULT_EDITOR_THEME_PREFERENCE, DEFAULT_THEME_PREFERENCE, DEFAULT_TYPOGRAPHY_PREFERENCES};
 export type {EditorThemePreference, ThemePreference, TypographyPreferences};
 
+/** **全屏界面保留度** ✓：全屏时主工具栏与状态栏是否保留 ✓（默认都不保留 = 只留盘 ✓ 2027-01-02 ✓）。 */
+export interface FullscreenChrome {
+  readonly topBar: boolean;
+  readonly statusBar: boolean;
+}
+
+export const DEFAULT_FULLSCREEN_CHROME: FullscreenChrome = {topBar: false, statusBar: false};
+
 export interface WorkbenchPreferencesSnapshot {
   readonly version: 1;
   readonly softWrap: boolean;
   readonly contentMaxWidth: ContentMaxWidth;
   readonly syncScroll: boolean;
+  readonly fullscreenChrome: FullscreenChrome;
   readonly splitRatio: number;
   readonly theme: ThemePreference;
   readonly editorTheme: EditorThemePreference;
@@ -73,6 +82,7 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferencesSnapshot = {
   softWrap: DEFAULT_SOFT_WRAP,
   contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
   syncScroll: DEFAULT_SYNC_SCROLL,
+  fullscreenChrome: DEFAULT_FULLSCREEN_CHROME,
   splitRatio: DEFAULT_SPLIT_RATIO,
   theme: DEFAULT_THEME_PREFERENCE,
   editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -156,12 +166,20 @@ export const themePreferenceSchema = z
   })
   .strict();
 
+export const fullscreenChromeValueSchema = z
+  .object({
+    topBar: z.boolean(),
+    statusBar: z.boolean(),
+  })
+  .strict();
+
 export const workbenchPreferencesSchema = z
   .object({
     version: z.literal(1),
     softWrap: z.boolean(),
     contentMaxWidth: contentMaxWidthSchema,
     syncScroll: z.boolean(),
+    fullscreenChrome: fullscreenChromeValueSchema,
     splitRatio: splitRatioSchema,
     theme: themeValueSchema,
     editorTheme: editorThemeValueSchema,
@@ -276,6 +294,7 @@ export function parseWorkbenchPreferences(
       softWrap: parseSoftWrapPreference(legacy?.softWrap ?? null),
       contentMaxWidth: DEFAULT_CONTENT_MAX_WIDTH,
       syncScroll: DEFAULT_SYNC_SCROLL,
+      fullscreenChrome: {...DEFAULT_FULLSCREEN_CHROME},
       splitRatio: parseSplitPreference(legacy?.split ?? null, legacy?.legacySplit ?? null),
       theme: parseThemePreference(legacy?.theme ?? null),
       editorTheme: DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -298,6 +317,7 @@ export function parseWorkbenchPreferences(
   const softWrap = z.boolean().safeParse(record.softWrap);
   const contentMaxWidth = contentMaxWidthSchema.safeParse(record.contentMaxWidth);
   const syncScroll = z.boolean().safeParse(record.syncScroll);
+  const fullscreenChrome = fullscreenChromeValueSchema.safeParse(record.fullscreenChrome);
   const splitRatio = splitRatioSchema.safeParse(record.splitRatio);
   const theme = themeValueSchema.safeParse(record.theme);
   const editorTheme = normalizeEditorThemePreference(record.editorTheme);
@@ -308,6 +328,9 @@ export function parseWorkbenchPreferences(
     softWrap: softWrap.success ? softWrap.data : DEFAULT_SOFT_WRAP,
     contentMaxWidth: contentMaxWidth.success ? contentMaxWidth.data : DEFAULT_CONTENT_MAX_WIDTH,
     syncScroll: syncScroll.success ? syncScroll.data : DEFAULT_SYNC_SCROLL,
+    fullscreenChrome: fullscreenChrome.success
+      ? fullscreenChrome.data
+      : {...DEFAULT_FULLSCREEN_CHROME},
     splitRatio: splitRatio.success ? splitRatio.data : DEFAULT_SPLIT_RATIO,
     theme: theme.success
       ? {mode: theme.data.mode, themeId: theme.data.themeId}
@@ -323,6 +346,7 @@ export function serializeWorkbenchPreferences(snapshot: WorkbenchPreferencesSnap
     softWrap: snapshot.softWrap,
     contentMaxWidth: snapshot.contentMaxWidth,
     syncScroll: snapshot.syncScroll,
+    fullscreenChrome: {...snapshot.fullscreenChrome},
     splitRatio: snapshot.splitRatio,
     theme: {
       mode: snapshot.theme.mode,
@@ -372,6 +396,8 @@ export interface PreferencesPort
   writeContentMaxWidth(width: ContentMaxWidth): void;
   readSyncScroll(): boolean;
   writeSyncScroll(syncScroll: boolean): void;
+  readFullscreenChrome(): FullscreenChrome;
+  writeFullscreenChrome(fullscreenChrome: FullscreenChrome): void;
 }
 
 /** 纯内存用户偏好桩：用于单测或无持久化环境，写入时遵守同样边界校验。 */
@@ -383,6 +409,9 @@ export function createMemoryPreferencesPort(
     softWrap: initial?.softWrap ?? DEFAULT_SOFT_WRAP,
     contentMaxWidth: initial?.contentMaxWidth ?? DEFAULT_CONTENT_MAX_WIDTH,
     syncScroll: initial?.syncScroll ?? DEFAULT_SYNC_SCROLL,
+    fullscreenChrome: initial?.fullscreenChrome
+      ? {...initial.fullscreenChrome}
+      : {...DEFAULT_FULLSCREEN_CHROME},
     splitRatio: initial?.splitRatio ?? DEFAULT_SPLIT_RATIO,
     theme: initial?.theme
       ? {mode: initial.theme.mode, themeId: initial.theme.themeId}
@@ -401,6 +430,9 @@ export function createMemoryPreferencesPort(
       ...patch,
       version: 1,
       theme: patch.theme ? {mode: patch.theme.mode, themeId: patch.theme.themeId} : snapshot.theme,
+      fullscreenChrome: patch.fullscreenChrome
+        ? {...patch.fullscreenChrome}
+        : {...snapshot.fullscreenChrome},
       editorTheme: patch.editorTheme
         ? cloneEditorThemePreference(patch.editorTheme)
         : cloneEditorThemePreference(snapshot.editorTheme),
@@ -414,6 +446,7 @@ export function createMemoryPreferencesPort(
     readAll: () => ({
       ...snapshot,
       theme: {...snapshot.theme},
+      fullscreenChrome: {...snapshot.fullscreenChrome},
       editorTheme: cloneEditorThemePreference(snapshot.editorTheme),
       typography: cloneTypographyPreferences(snapshot.typography),
     }),
@@ -423,6 +456,8 @@ export function createMemoryPreferencesPort(
     writeContentMaxWidth: (contentMaxWidth) => update({contentMaxWidth}),
     readSyncScroll: () => snapshot.syncScroll,
     writeSyncScroll: (syncScroll) => update({syncScroll}),
+    readFullscreenChrome: () => ({...snapshot.fullscreenChrome}),
+    writeFullscreenChrome: (fullscreenChrome) => update({fullscreenChrome}),
     readSplitRatio: () => snapshot.splitRatio,
     writeSplitRatio: (splitRatio) => update({splitRatio}),
     readTheme: () => ({...snapshot.theme}),

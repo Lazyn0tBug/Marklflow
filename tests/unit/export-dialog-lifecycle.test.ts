@@ -191,10 +191,13 @@ it('does not revive a dismissed confirmation when the dialog is reopened during 
      * ⇒⇒ 同意框可以在 ⇒⇒ 那是选 Word 时的**预告**（设计 §4.5.4）⇒⇒ 但必须是没勾的 ⇒⇒⇒④
      */
     expect(button('确认并导出'), 'export trace:\n' + diagnosticTrace()).toBeUndefined();
-    const consent = document.body.querySelector<HTMLInputElement>(
+    const consent = document.body.querySelector<HTMLButtonElement>(
       '#export-overlay #export-docx-consent',
     );
-    expect(consent?.checked ?? false, 'export trace:\n' + diagnosticTrace()).toBe(false);
+    expect(
+      consent?.getAttribute('aria-checked') === 'true',
+      'export trace:\n' + diagnosticTrace(),
+    ).toBe(false);
   } finally {
     await act(async () => {
       root.unmount();
@@ -244,7 +247,7 @@ async function openOn(
       (node) => node.getAttribute('aria-label')?.includes(text),
     )!;
   const consent = () =>
-    document.body.querySelector<HTMLInputElement>('#export-overlay #export-docx-consent');
+    document.body.querySelector<HTMLButtonElement>('#export-overlay #export-docx-consent');
   await act(async () => {
     root.render(
       createElement(ExportModal, {
@@ -328,7 +331,7 @@ it('asks again when the issues found at export are not the ones agreed to', asyn
     });
     expect(diagnosticTrace()).toContain('review-opened');
     expect(diagnosticTrace()).not.toContain('review-preconsented');
-    expect(view.consent()!.checked).toBe(false);
+    expect(view.consent()!.getAttribute('aria-checked')).toBe('false');
   } finally {
     await view.close();
     await settle(() => !webExportService.busy);

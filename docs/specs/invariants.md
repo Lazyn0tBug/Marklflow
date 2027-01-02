@@ -1,6 +1,6 @@
 # 核心不变量规格（Gated Invariants）
 
-本文件汇总全仓由 `scripts/check-contracts.ts`（`bun run check:contracts`）自动校验的全部 **132 条**不变量。每条不变量均须在对应代码或测试的命名位置（测试标题、断言消息或 Rust 函数名）显式引用编号。
+本文件汇总全仓由 `scripts/check-contracts.ts`（`bun run check:contracts`）自动校验的全部 **133 条**不变量。每条不变量均须在对应代码或测试的命名位置（测试标题、断言消息或 Rust 函数名）显式引用编号。
 
 > 说明：导出产物规格（`INV-ART-*`）与原生失败码（`INV-NATIVE-1`）分别由 `scripts/check-export-artifacts.ts` 与 `scripts/check-native-failures.ts` 直接在代码中做 TS ↔ Rust 对账，不在此重复。
 
@@ -222,13 +222,14 @@
 
 ## 日志与可观测性边界（LOG）
 
-| 编号        | 规则                                                                                                         | 强制点                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `INV-LOG-1` | **Web 端只发射日志、不接触文件系统**；不存在 `open_log_directory` 原生命令与前端日志目录路径端口             | `scripts/check-command-admission.ts`, `tests/unit/host-platform.test.ts` |
-| `INV-LOG-2` | **诊断锚点贯通**；受控 `diagnostic_id`（`e-\d+`）进入 `reportPayload` 并被原生 `web_event` 保留，非法值忽略  | `tests/unit/log-payload.test.ts`, `src-tauri/src/logging/web.rs`         |
-| `INV-LOG-3` | **级别单一真相**；`[log] level` 同时约束原生 `tracing` 与 `web_event`（`off` 全停，`warn` 过滤 `INFO` 事件） | `src-tauri/src/logging/web.rs`                                           |
-| `INV-LOG-4` | **无重复原生命令埋点**；`files.ts` / `workspaceStore.ts` 经 `invokeNative` 透传 `callId`，不发重复埋点       | `tests/unit/tauri-invoke-native.test.ts`                                 |
-| `INV-LOG-5` | **去重有界且可恢复**；`ErrorCapture` 抑制窗口带 TTL 与上限并使用单调时钟，不永久静默整次会话                 | `tests/unit/capture.test.ts`                                             |
+| 编号        | 规则                                                                                                                                                                                                                                                                            | 强制点                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `INV-LOG-1` | **Web 端只发射日志、不接触文件系统**；不存在 `open_log_directory` 原生命令与前端日志目录路径端口                                                                                                                                                                                | `scripts/check-command-admission.ts`, `tests/unit/host-platform.test.ts`                    |
+| `INV-LOG-2` | **诊断锚点贯通**；受控 `diagnostic_id`（`e-\d+`）进入 `reportPayload` 并被原生 `web_event` 保留，非法值忽略                                                                                                                                                                     | `tests/unit/log-payload.test.ts`, `src-tauri/src/logging/web.rs`                            |
+| `INV-LOG-3` | **级别单一真相**；`[log] level` 同时约束原生 `tracing` 与 `web_event`（`off` 全停，`warn` 过滤 `INFO` 事件）                                                                                                                                                                    | `src-tauri/src/logging/web.rs`                                                              |
+| `INV-LOG-4` | **无重复原生命令埋点**；`files.ts` / `workspaceStore.ts` 经 `invokeNative` 透传 `callId`，不发重复埋点                                                                                                                                                                          | `tests/unit/tauri-invoke-native.test.ts`                                                    |
+| `INV-LOG-5` | **去重有界且可恢复**；`ErrorCapture` 抑制窗口带 TTL 与上限并使用单调时钟，不永久静默整次会话                                                                                                                                                                                    | `tests/unit/capture.test.ts`                                                                |
+| `INV-LOG-6` | **每条落盘失败记录必须可定位**；`category` + `source` 同时在场，`source` 只剩种类或缺失 = 管道缺陷：捕获链算不出定位就明写 `locator-absent`（原生侧对缺 `source` 的 `page_error` 补写同一句），拒绝值每种形态都带内容或明说（`名字@帧`、有界字符串前缀、有界 JSON、标量字面量） | `tests/unit/capture.test.ts`, `tests/unit/failures.test.ts`, `src-tauri/src/logging/web.rs` |
 
 ## 外来 HTML 净化边界（HTML）
 
@@ -239,3 +240,9 @@
 | `INV-HTML-3` | **颜色只认 HEX/RGB**；具名色、`oklch()`、`rgb(var(--x))` 一律抛错；抛错而不是改写成别的                                                                                                                             | `tests/unit/html-boundary.test.ts` |
 | `INV-HTML-4` | **片段引用按新 id 改写**；`href`、`style`/`fill`/`stroke` 里的 `url(#id)`、`aria-labelledby` 都要改；认不出的 id 原样留下；别的属性不动                                                                             | `tests/unit/html-boundary.test.ts` |
 | `INV-HTML-5` | **净化之后剩下什么**；脚本、内嵌框架、样式表、事件属性、`javascript:` 链接 一律没有；语义（figcaption）与公式（MathML）与图形（SVG）还在；作者的类名只留注册过的那几个                                              | `tests/unit/html-boundary.test.ts` |
+
+## 界面契约（UI）
+
+| 编号       | 规则                                                                                                                                                    | 强制点                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `INV-UI-1` | **内置主题的反色配对过 3.0:1**（面 `primarySurfaceDeep` × 字 `primaryInkHighlight` ✓ UI 件口径 ✓）；配方消费令牌 ⇒⇒ 配对失调 = 那套主题下反色整体失明 ✗ | `scripts/check-ui-theme-contract.ts`, `tests/unit/ui-theme-contract.test.ts` |

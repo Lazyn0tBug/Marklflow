@@ -69,7 +69,7 @@ export function DocumentTabs({tabs, activeId, onActivate, onClose}: Props) {
               aria-label={'关闭 ' + tab.title}
               title="关闭标签页（不删除文档）"
               onClick={() => onClose(tab.id)}
-              className="mf-button mr-1 p-1.5 hover:bg-surface-active rounded focus-visible:outline-2 focus-visible:outline-primary-ink"
+              className="mf-button mr-1 p-1.5 rounded focus-visible:outline-2 focus-visible:outline-primary-ink"
             >
               <X aria-hidden="true" className="size-3.5" />
             </button>

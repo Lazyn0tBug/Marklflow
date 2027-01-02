@@ -33,3 +33,19 @@ test('INV-SHORT save：Ctrl+S 落盘，草稿回到已保存（注册表冒泡�
   await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByText('草稿已保存', {exact: true})).toBeVisible();
 });
+
+test('INV-SHORT fullscreen：F11 进入与退出（注册表 capture 相位，两端同一扇门）', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await expect(page.locator('[data-render-state]')).toHaveAttribute('data-render-state', 'ready');
+
+  // **进入** ✓：文档根拿到全屏事实 ✓。
+  await page.keyboard.press('F11');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  // **退出** ✓：同一个键翻回来 ✓。
+  await page.keyboard.press('F11');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+});

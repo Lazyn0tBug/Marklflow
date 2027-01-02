@@ -35,7 +35,12 @@ import {
   defaultEditorThemeRegistry,
   resolveEditorTheme,
 } from '@/src/application/theme/editorPalettes/builtInEditorThemes';
-import type {ThemeMode, ThemePreference, UiThemeDefinition} from '@/src/application/theme/types';
+import type {
+  ResolvedColorScheme,
+  ThemeMode,
+  ThemePreference,
+  UiThemeDefinition,
+} from '@/src/application/theme/types';
 import {
   CUSTOM_FONT_PRESET_ID,
   DEFAULT_TYPOGRAPHY_PREFERENCES,
@@ -61,6 +66,9 @@ import {
   type UiFontScale,
 } from '@/src/application/theme/typography';
 import {Button} from '../controls/Button';
+import {Checkbox} from '../controls/Checkbox';
+import {DialogShell} from '../controls/Dialog';
+import type {FullscreenChrome} from '@/src/application/workbench/preferencesPort';
 
 /**
  * MarkFlow (墨流) 统一设置对话框
@@ -88,6 +96,15 @@ export interface SettingsDialogProps {
   themePreference: ThemePreference;
   availableThemes: readonly UiThemeDefinition[];
   onThemeChange: (next: ThemePreference) => void;
+  /** **全屏界面保留度** ✓：容器声明的那一份 ✓（默认 = 只留盘 ✓）。 */
+  fullscreenChrome: FullscreenChrome;
+  onFullscreenChromeChange: (next: FullscreenChrome) => void;
+  /**
+   * **应用的明暗事实** ✓：App 从平台主题门面（`platform/theme.ts` 唯一出处 ✓）订阅的那一份 ✓
+   * ⇒⇒ 编辑器主题预览的兜底用它 ✓ 不再直读 `matchMedia` ✓
+   * ——同一事实两条读取路径是折扣不是冗余 ✗（2027-01-02 收拢 ✓）。
+   */
+  resolvedColorScheme: ResolvedColorScheme;
   editorThemePreference?: EditorThemePreference;
   availableEditorThemes?: readonly EditorThemeDefinition[];
   resolvedEditorTheme?: ResolvedEditorTheme;
@@ -160,6 +177,14 @@ const EDITOR_OVERRIDE_FIELDS: readonly {
 
 const NOOP = () => {};
 
+/**
+ * **下拉框的共用配方** ✓（2027-01-02 语义化收编 ✓）：此前同一段类名内联了五处 ✗ 细碎不可定位 ✓
+ * ⇒⇒ 一处常量 ✓；悬停 = **反色** ✓（深青面 + 亮青字 ✓ 与勾选框行同语言 ✓
+ * 参照编辑区主题卡选中态的角色对调 ✓）。
+ */
+const selectClass =
+  'w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink transition-colors cursor-pointer hover:bg-primary-surface-deep hover:border-primary-deep/70 hover:text-primary-ink-highlight';
+
 interface FontPickerRowProps {
   id: string;
   label: string;
@@ -213,7 +238,7 @@ const FontPickerRow: React.FC<FontPickerRowProps> = ({
           setCustomOpen(false);
           onChange({presetId: nextPreset});
         }}
-        className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+        className={selectClass}
       >
         {presets.map((preset) => (
           <option key={preset.id} value={preset.id}>
@@ -276,6 +301,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   maxWidth,
   onMaxWidthChange,
   themePreference,
+  resolvedColorScheme,
+  fullscreenChrome,
+  onFullscreenChromeChange,
   availableThemes,
   onThemeChange,
   editorThemePreference = DEFAULT_EDITOR_THEME_PREFERENCE,
@@ -298,7 +326,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   imageQuality,
   onImageQualityChange,
 }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const scrollPaneRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
   const [overridePanelOpen, setOverridePanelOpen] = useState(() =>
@@ -318,22 +346,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   useEffect(() => setQualityDraft(imageQuality), [imageQuality]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (open && dialog && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog?.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
     if (!open) return;
     setActiveSection(initialSection);
     if (initialSection === 'workbench') {
       scrollPaneRef.current?.scrollTo?.({top: 0});
       return;
     }
-    const target = dialogRef.current?.querySelector<HTMLElement>(
+    const target = panelRef.current?.querySelector<HTMLElement>(
       `#settings-section-${initialSection}`,
     );
     target?.scrollIntoView?.({block: 'start'});
@@ -358,7 +377,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   const jumpToSection = (section: SettingsSection) => {
     setActiveSection(section);
-    const target = dialogRef.current?.querySelector<HTMLElement>(`#settings-section-${section}`);
+    const target = panelRef.current?.querySelector<HTMLElement>(`#settings-section-${section}`);
     target?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
   };
 
@@ -369,16 +388,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const activePaperPalette =
     DOCUMENT_PAPER_LIST.find((item) => item.id === activePaper) ?? DOCUMENT_PAPER_LIST[0]!;
 
+  // **明暗兜底走应用事实** ✓：'system' 那一支用 App 订阅好的解析结果 ✓（不再直读 matchMedia ✓）。
   const fallbackScheme =
     themePreference.mode === 'light'
       ? 'light'
       : themePreference.mode === 'dark'
         ? 'dark'
-        : typeof window !== 'undefined' &&
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-color-scheme: light)').matches
-          ? 'light'
-          : 'dark';
+        : resolvedColorScheme;
   const previewEditorTheme =
     resolvedEditorTheme ?? resolveEditorTheme(editorThemePreference, fallbackScheme);
   const editorContrastReport = evaluateEditorContrast(previewEditorTheme.tokens);
@@ -427,20 +443,18 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   const followActive = editorThemePreference.themeId === FOLLOW_WORKBENCH_EDITOR_THEME_ID;
 
+  // **壳唯一实现纪律** ✓（Dialog.tsx ✓）：遮罩/焦点陷阱/Esc 都归 DialogShell ✓ 本组件不再自写 ✓；
+  // **点遮罩关闭 = 配对语义** ✓（壳内置 ✓ 面板内按下、抖出抬起不再误关 ✓）。
+  if (!open) return null;
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="settings-title"
-      onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
-      }}
-      onClose={() => {
-        onClose();
-        returnFocusRef?.current?.focus();
-      }}
-      className="mf-native-dialog m-auto w-[44rem] max-w-[calc(100vw-2rem)] max-h-[min(86dvh,48rem)] rounded-xl border border-edge-strong bg-surface p-0 text-ink overflow-hidden"
+    <DialogShell
+      titleId="settings-title"
+      onClose={onClose}
+      returnFocusRef={returnFocusRef}
+      closeOnBackdropPress
+      className="w-[44rem] max-w-[calc(100vw-2rem)] max-h-[min(86dvh,48rem)] overflow-hidden"
     >
-      <div className="flex flex-col max-h-[min(86dvh,48rem)]">
+      <div ref={panelRef} className="flex flex-col max-h-[min(86dvh,48rem)]">
         {/* 顶栏 */}
         <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-edge bg-surface-subtle/50 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -515,7 +529,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         themeId: themePreference.themeId,
                       })
                     }
-                    className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                    className={selectClass}
                   >
                     <option value="dark">深色（默认）</option>
                     <option value="light">浅色</option>
@@ -538,7 +552,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         event.target.value === 'full' ? 'full' : Number(event.target.value),
                       )
                     }
-                    className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                    className={selectClass}
                   >
                     {WIDTH_OPTIONS.map((opt) => (
                       <option key={opt.label} value={opt.value}>
@@ -566,7 +580,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         themeId: event.target.value,
                       })
                     }
-                    className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                    className={selectClass}
                   >
                     {availableThemes.map((theme) => (
                       <option key={theme.id} value={theme.id}>
@@ -580,18 +594,53 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <p className="text-xs text-ink-subtle">默认 1024px。仅影响工作台，不改变导出纸张。</p>
 
               <div className="pt-1 space-y-1.5">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={softWrap}
-                    onChange={(event) => onSoftWrapChange(event.target.checked)}
-                    aria-describedby="soft-wrap-description"
-                    className="accent-primary-bright"
-                  />
+                {/* **整行即控件** ✓（`controls/Checkbox.tsx` 唯一实现 ✓）：不再 `<label>` 包 `<input>` ✓
+                    ——WebView2 真机上 label 隐式转发不可靠的那一环已不存在 ✓。 */}
+                <Checkbox
+                  checked={softWrap}
+                  onCheckedChange={(value) => onSoftWrapChange(value === true)}
+                  aria-describedby="soft-wrap-description"
+                  className="-mx-2 font-medium"
+                >
                   自动换行
-                </label>
+                </Checkbox>
                 <p id="soft-wrap-description" className="text-xs text-ink-muted">
                   仅调整编辑器显示，不改变正文换行。关闭后可水平滚动。
+                </p>
+              </div>
+
+              {/* **全屏显示** ✓（2027-01-02 ✓）：默认两块都不保留 = 只留盘 ✓ 坞是退出门 ✓。
+               * 分区节奏与「编辑区主题」同款（border-t 分隔 ✓ 区标题次级 ✓ 行主色 ✓）。 */}
+              <div className="pt-3 border-t border-edge/70 space-y-2.5">
+                <span className="block text-xs font-medium text-ink-secondary">全屏显示</span>
+                <div className="space-y-1" role="group" aria-label="全屏显示的界面保留">
+                  <Checkbox
+                    checked={fullscreenChrome.topBar}
+                    onCheckedChange={(value) =>
+                      onFullscreenChromeChange({
+                        ...fullscreenChrome,
+                        topBar: value === true,
+                      })
+                    }
+                    className="-mx-2 px-2 py-1.5 gap-2.5"
+                  >
+                    显示主工具栏
+                  </Checkbox>
+                  <Checkbox
+                    checked={fullscreenChrome.statusBar}
+                    onCheckedChange={(value) =>
+                      onFullscreenChromeChange({
+                        ...fullscreenChrome,
+                        statusBar: value === true,
+                      })
+                    }
+                    className="-mx-2 px-2 py-1.5 gap-2.5"
+                  >
+                    显示状态栏
+                  </Checkbox>
+                </div>
+                <p className="text-xs text-ink-muted">
+                  进入全屏时保留勾选的界面；默认只留常驻工具盘（它是退出口）。
                 </p>
               </div>
 
@@ -1326,7 +1375,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   id="paper-size"
                   value={paperSize}
                   onChange={(event) => onPaperSizeChange(event.target.value as PaperSize)}
-                  className="w-full rounded-lg border border-edge-strong bg-canvas px-2.5 py-2 text-xs text-ink"
+                  className={selectClass}
                 >
                   {PAPER_SIZE_NAMES.map((name) => (
                     <option key={name} value={name}>
@@ -1378,6 +1427,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           </Button>
         </div>
       </div>
-    </dialog>
+    </DialogShell>
   );
 };

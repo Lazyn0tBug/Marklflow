@@ -241,6 +241,8 @@ describe('Frame-0 workspace bootstrap and desktop KV ports', () => {
       writeContentMaxWidth: vi.fn(),
       readSyncScroll: () => DEFAULT_WORKBENCH_PREFERENCES.syncScroll,
       writeSyncScroll: vi.fn(),
+      readFullscreenChrome: () => DEFAULT_WORKBENCH_PREFERENCES.fullscreenChrome,
+      writeFullscreenChrome: vi.fn(),
       readSplitRatio: () => DEFAULT_WORKBENCH_PREFERENCES.splitRatio,
       writeSplitRatio: vi.fn(),
       readTheme: () => DEFAULT_WORKBENCH_PREFERENCES.theme,

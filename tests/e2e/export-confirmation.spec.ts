@@ -67,7 +67,7 @@ test('source bundles remain available when formula and diagram rendering cannot 
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^Markdown 源/}).check();
   // **打包资源** ⇒⇒ 勾上组内的那个开关 ⇒⇒
-  await page.getByLabel('连图片与资源一起打包', {exact: false}).check();
+  await page.getByRole('checkbox', {name: /连图片与资源一起打包/}).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const path = info.outputPath('source.zip');

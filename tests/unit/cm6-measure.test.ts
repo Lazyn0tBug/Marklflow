@@ -100,23 +100,23 @@ describe('cm6Measure: EditorView 行块几何读数与落位', () => {
     });
 
     const reading = measureEditorView(view);
-    expect(reading).toEqual({line: 1, pixel: -12, center: 2});
+    expect(reading).toEqual({line: 1, pixel: -12});
 
     scroller.scrollTop = 99;
     expect(placeEditorView(view, reading!.line, reading!.pixel)).toBe(true);
     expect(scroller.scrollTop).toBe(0);
   });
 
-  it('在软换行多高行内精确量出源行、行内像素偏移与中心行', () => {
+  it('在软换行多高行内精确量出源行与行内像素偏移（中心行读数已随章节锚点改顶一并移除 ✓）', () => {
     const {view, scroller} = makeFakeView({
       lines: ['line 1', 'wrapped line 2', 'line 3', 'line 4'],
       heights: [24, 48, 24, 24],
       paddingTop: 12,
       scrollTop: 50, // paddingTop(12) + line1(24) = 36 => 落在第 2 行内偏移 14px
-      clientHeight: 80, // centerDocY = 50 + 40 - 12 = 78 => line2 bottom=72, line3 [72..96) => 第 3 行
+      clientHeight: 80,
     });
 
-    expect(measureEditorView(view)).toEqual({line: 2, pixel: 14, center: 3});
+    expect(measureEditorView(view)).toEqual({line: 2, pixel: 14});
 
     scroller.scrollTop = 0;
     expect(placeEditorView(view, 2, 14)).toBe(true);
