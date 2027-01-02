@@ -37,6 +37,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      skip: ${{ steps.areas.outputs.skip }}
       rust: ${{ steps.areas.outputs.rust }}
       e2e: ${{ steps.areas.outputs.e2e }}
       full: ${{ steps.areas.outputs.full }}
@@ -66,6 +67,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           FULL: ${{ inputs.full }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
           REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
         run: bun scripts/ci-changes.ts
@@ -73,6 +75,7 @@ jobs:
   check:
     name: Typecheck and build
     needs: changes
+    if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -159,6 +162,7 @@ jobs:
   windows-check:
     name: Windows check
     needs: changes
+    if: needs.changes.outputs.skip != 'true'
     runs-on: windows-2025
     timeout-minutes: 35
     env:
@@ -214,7 +218,7 @@ jobs:
   rust:
     name: Rust build
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.skip != 'true' && needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -254,7 +258,7 @@ jobs:
   rust-macos:
     name: Rust build macOS
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.skip != 'true' && needs.changes.outputs.rust == 'true'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -287,7 +291,7 @@ jobs:
   windows-print-chain:
     name: Windows build
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.skip != 'true' && needs.changes.outputs.rust == 'true'
     runs-on: windows-2025
     timeout-minutes: 45
     env:

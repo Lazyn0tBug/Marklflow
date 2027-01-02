@@ -107,6 +107,7 @@ CI 的正确性来自成文约束，**不来自跑测试碰撞**。改动工作�
 - **每次红必须归因到三分类之一**（见 [事故档案](ci-incidents.md) 头部）并回写：提交纪律类补防线、环境未钉类钉条件、新组合首见类进档案等下一轮钉住。关闭红的唯一方式是防线落地或条件钉死，不是重跑。
 - **红不等于代码坏了，先看爆炸半径**：失败的 lane 与提交的爆炸半径不相交 ⇒ 按间歇族处理（归档、等二现），不当回归排查（实证：纯 docs 提交红 web e2e、Rust 提交红 web e2e，均与提交无关）。
 - **每次推送只跑改动涉及的那几块**：`Detect changes` 以这条分支上次全绿的提交为基准算改动（`scripts/ci-changes.ts`，路径规则与推送前钩子共用 `scripts/lib/changes.ts`）：Rust 三个 job 只在原生侧有改动时跑，Linux 的 e2e 只在网页侧有改动时跑，静态与单元两档总是跑。认不出的路径、打 tag、手动触发一律全跑。
+- **同树已验放行（避免同内容反复跑 CI）**：`push` 与 `pull_request` 在算出本次所需档位后，`scripts/ci-changes.ts` 核对近期 `CI` 绿 run 中是否存在与当前 `HEAD^{tree}`（仓库代码树与工作流内容）完全一致、**未跳过重 job** 且已覆盖本次所需档位的真实绿 run。命中则输出 `skip=true`，下游 5 个重 job 通过 `if` 跳过（GitHub Ruleset 将 `if` 跳过视为通过，必需检查约 15 秒变绿），消除 `push 分支 -> PR -> 合并进 main` 对同一代码树连跑多遍的重复消耗。以下情形**永不跳过**：`main` 推进导致合并树变化、前次绿 run 仅覆盖更窄档位、API 异常或查无历史、`schedule`/`workflow_dispatch`/`inputs.full`，以及 `refs/tags/`（`tauri-build.yml` 的 `quality` 发版门继续跑完整校验，含平时不跑的 Windows e2e）。
 - **Windows 上的 e2e 只在全跑时跑**：每日一次（`nightly.yml`，覆盖 `main` 与 `architecture-refactor`）、打 tag 与手动触发。它测的是 Windows 上的无头 Chromium，不是产品在 Windows 上用的 WebView2，而 Windows 列的间歇红最多（CI-30、CI-32、CI-33）。定时触发只在默认分支上生效，`nightly.yml` 到了 `main` 才开始跑。
 
 ### 5.7 Barrier 契约（时间族总纲，CI-30/31/33 族纪律）
