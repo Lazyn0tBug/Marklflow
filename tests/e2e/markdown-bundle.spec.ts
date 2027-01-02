@@ -15,7 +15,7 @@ test('INV-ART-MDB-1/INV-ART-MDB-2 exports a resource ZIP through the common moda
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^Markdown 源/}).check();
   // **打包资源** ⇒⇒ 勾上组内的那个开关 ⇒⇒
-  await page.getByLabel('连图片与资源一起打包', {exact: false}).check();
+  await page.getByRole('checkbox', {name: /连图片与资源一起打包/}).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const file = info.outputPath('source.zip');
@@ -81,7 +81,7 @@ test('keeps raw HTML wrapper boundaries and source formatting in the resource ZI
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: /^Markdown 源/}).check();
   // **打包资源** ⇒⇒ 勾上组内的那个开关 ⇒⇒
-  await page.getByLabel('连图片与资源一起打包', {exact: false}).check();
+  await page.getByRole('checkbox', {name: /连图片与资源一起打包/}).check();
   const wait = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   const path = info.outputPath('wrapper.zip');

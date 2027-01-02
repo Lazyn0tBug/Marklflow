@@ -153,6 +153,37 @@ test('坞：设置里勾选全屏保留状态栏后，全屏中状态栏在（�
   await expect(page.getByRole('button', {name: '设置', exact: true})).toBeVisible();
 });
 
+test('设置：点「显示主工具栏」文字即选中（整行即控件 ✓ 不靠 label 转发 ✓）', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await ready(page);
+
+  await page.getByRole('button', {name: '设置', exact: true}).click();
+  const row = page.getByRole('checkbox', {name: '显示主工具栏'});
+  await expect(row).toBeVisible();
+  await expect(row).not.toBeChecked();
+
+  // **真坐标点文字区** ✓（不是框 ✓）：Windows WebView2 上 label 隐式转发失灵的那条路
+  // 已不存在 ✓——行本体就是控件 ✓ 文字在控件里 ✓ 点哪都是切换 ✓。
+  const box = (await row.boundingBox())!;
+  const textX = box.x + box.width - 12;
+  const textY = box.y + box.height / 2;
+  await page.mouse.click(textX, textY);
+  await expect(row).toBeChecked();
+
+  // **往返恰好一次** ✓：再点一次回到未选 ✓——若发生双触发（旧路径转发 + 显式各一次 ✗）
+  // 两下会互相抵消 ⇒⇒ 这一步把它当场抓住 ✓。
+  await page.mouse.click(textX, textY);
+  await expect(row).not.toBeChecked();
+
+  // **键盘同路** ✓：聚焦后空格切换 ✓（button 的空格激活由 UA 完成 ✓ 真管线 ✓）。
+  await row.focus();
+  await page.keyboard.press(' ');
+  await expect(row).toBeChecked();
+  await page.keyboard.press('Escape'); // 关掉对话框 ✓。
+});
+
 test('设置：面板内按下、面板外抬起不再误关（按下+抬起都落在遮罩才关 ✓）', async ({page}) => {
   await page.goto('/');
   const editor = sourceEditor(page);
@@ -176,6 +207,24 @@ test('设置：面板内按下、面板外抬起不再误关（按下+抬起都�
   await page.mouse.down();
   await page.mouse.up();
   await expect(row).toBeHidden();
+});
+
+test('坞：窗口缩放后默认落点重摆（视口是受测状态 ✓ 不靠滚动唤醒 ✓）', async ({page}) => {
+  await page.goto('/');
+  const editor = sourceEditor(page);
+  await editor.expectVisible();
+  await ready(page);
+
+  const dock = page.getByRole('toolbar', {name: '工具坞'});
+  await expect(dock).toBeVisible();
+  // **缩到更小的视口、且全程不滚动** ✓：Windows 真机的场景是"几何恢复晚于首渲染" ✓
+  // 旧实现首帧量一次就钉死 ⇒⇒ resize 不构成再渲染 ⇒⇒ 坞停在旧坐标（出界 ✗）直到滚动 ✗；
+  // 受测状态 ⇒⇒ resize 即重摆 ⇒⇒ 坞回到新视口的右下 ✓。
+  await page.setViewportSize({width: 800, height: 600});
+  const box = (await dock.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(800);
+  expect(box.y + box.height).toBeLessThanOrEqual(600);
+  await expect(dock).toBeVisible();
 });
 
 test('坞：全屏中按 Esc 退出（退出门与坐位同一扇 ✓）', async ({page}) => {

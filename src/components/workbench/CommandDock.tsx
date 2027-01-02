@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {ReactNode} from 'react';
 import {BookOpen, Expand, ListTree, PenLine, Shrink} from 'lucide-react';
 import {
@@ -145,15 +145,25 @@ export function CommandDock(props: CommandDockProps) {
   };
   useEffect(() => () => cancelReveal(), []);
 
-  // **渲染坐标** ✓：停靠态按缘换算 ✓ 拖动态用自由坐标 ✓。
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const viewport: Viewport = {width: vw, height: vh};
+  // **视口是受测状态** ✓（2027-01-02 ✓）：Windows 的窗口几何恢复晚于页面首渲染 ⇒⇒
+  // 首帧量到的是恢复前的视口 ⇒⇒ 坞被摆错/摆出屏幕 ✗；而渲染期间读 `window.*` 不构成订阅
+  // ⇒⇒ 没有再渲染就一直错着 ⇒⇒ 直到滚动改比例才"苏醒" ✗。受测状态 ⇒⇒ 挂载先量一次 ✓
+  // resize 即重摆 ✓ 不靠滚动唤醒 ✓（`useLayoutEffect` 在首帧绘制前补量 ⇒⇒ 不闪旧位 ✓）。
+  const [viewport, setViewport] = useState<Viewport>(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }));
+  useLayoutEffect(() => {
+    const measure = () => setViewport({width: window.innerWidth, height: window.innerHeight});
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
   const placement: Placement = stored ?? defaultDockPlacement(viewport);
   const snapped = centerOf(placement, viewport);
   const center = drag ?? snapped;
-  const left = clamp(center.x - R, 0, vw - 2 * R);
-  const top = clamp(center.y - R, 0, vh - STATUS_BAR - 2 * R);
+  const left = clamp(center.x - R, 0, viewport.width - 2 * R);
+  const top = clamp(center.y - R, 0, viewport.height - STATUS_BAR - 2 * R);
 
   /** **松手落位** ✓：磁吸判定在 `magnetize` 纯函数（单测钉住 ✓）⇒⇒ 这里只写 store 与清拖动态 ✓。 */
   const settle = (x: number, y: number) => {

@@ -50,6 +50,7 @@ import {openPageCall} from '@/src/platform/callSpan';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {X, Download} from 'lucide-react';
 import {Button} from '../controls/Button';
+import {Checkbox} from '../controls/Checkbox';
 import {Input} from '../controls/Input';
 import {DialogShell} from '../controls/Dialog';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '../controls/card';
@@ -507,18 +508,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
       {/* Footer Actions —— 勾选框按习惯在下面 ✓ */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-t border-edge bg-surface-subtle/40">
-        <label className="flex items-center gap-2 text-xs text-ink-muted">
-          <input
-            type="checkbox"
-            disabled={isExporting}
-            checked={selection.allowRemoteAssets}
-            onChange={(e) => {
-              const allowRemoteAssets = e.target.checked;
-              setSelection((prev) => ({...prev, allowRemoteAssets}));
-            }}
-          />
+        <Checkbox
+          className="text-xs text-ink-muted"
+          disabled={isExporting}
+          checked={selection.allowRemoteAssets}
+          onCheckedChange={(value) => {
+            const allowRemoteAssets = value === true;
+            setSelection((prev) => ({...prev, allowRemoteAssets}));
+          }}
+        >
           允许联网收集文档外部图片（受 CORS 限制）
-        </label>
+        </Checkbox>
         <div className="flex items-center justify-end gap-2.5">
           <Button
             variant="secondary"

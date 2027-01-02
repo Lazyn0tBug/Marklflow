@@ -24,7 +24,7 @@ test.beforeEach(async ({page}) => {
 async function exportHtml(page: import('./fixtures').Page, withPayload: boolean) {
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: 'HTML 网页'}).check();
-  const payload = page.getByLabel('带源载荷', {exact: false});
+  const payload = page.getByRole('checkbox', {name: /带源载荷/});
   if ((await payload.isChecked()) !== withPayload) await payload.setChecked(withPayload);
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();

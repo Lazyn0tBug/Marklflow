@@ -66,6 +66,7 @@ import {
   type UiFontScale,
 } from '@/src/application/theme/typography';
 import {Button} from '../controls/Button';
+import {Checkbox} from '../controls/Checkbox';
 import {DialogShell} from '../controls/Dialog';
 import type {FullscreenChrome} from '@/src/application/workbench/preferencesPort';
 
@@ -585,16 +586,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <p className="text-xs text-ink-subtle">默认 1024px。仅影响工作台，不改变导出纸张。</p>
 
               <div className="pt-1 space-y-1.5">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={softWrap}
-                    onChange={(event) => onSoftWrapChange(event.target.checked)}
-                    aria-describedby="soft-wrap-description"
-                    className="accent-primary-bright"
-                  />
+                {/* **整行即控件** ✓（`controls/Checkbox.tsx` 唯一实现 ✓）：不再 `<label>` 包 `<input>` ✓
+                    ——WebView2 真机上 label 隐式转发不可靠的那一环已不存在 ✓。 */}
+                <Checkbox
+                  checked={softWrap}
+                  onCheckedChange={(value) => onSoftWrapChange(value === true)}
+                  aria-describedby="soft-wrap-description"
+                  className="font-medium"
+                >
                   自动换行
-                </label>
+                </Checkbox>
                 <p id="soft-wrap-description" className="text-xs text-ink-muted">
                   仅调整编辑器显示，不改变正文换行。关闭后可水平滚动。
                 </p>
@@ -605,34 +606,30 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <div className="pt-3 border-t border-edge/70 space-y-2.5">
                 <span className="block text-xs font-medium text-ink-secondary">全屏显示</span>
                 <div className="space-y-1" role="group" aria-label="全屏显示的界面保留">
-                  <label className="flex select-none items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={fullscreenChrome.topBar}
-                      onChange={(event) =>
-                        onFullscreenChromeChange({
-                          ...fullscreenChrome,
-                          topBar: event.target.checked,
-                        })
-                      }
-                      className="h-4 w-4 accent-primary-bright shrink-0"
-                    />
+                  <Checkbox
+                    checked={fullscreenChrome.topBar}
+                    onCheckedChange={(value) =>
+                      onFullscreenChromeChange({
+                        ...fullscreenChrome,
+                        topBar: value === true,
+                      })
+                    }
+                    className="-mx-2 px-2 py-1.5 gap-2.5 hover:bg-surface-hover/60 transition-colors"
+                  >
                     显示主工具栏
-                  </label>
-                  <label className="flex select-none items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover/60 cursor-pointer transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={fullscreenChrome.statusBar}
-                      onChange={(event) =>
-                        onFullscreenChromeChange({
-                          ...fullscreenChrome,
-                          statusBar: event.target.checked,
-                        })
-                      }
-                      className="h-4 w-4 accent-primary-bright shrink-0"
-                    />
+                  </Checkbox>
+                  <Checkbox
+                    checked={fullscreenChrome.statusBar}
+                    onCheckedChange={(value) =>
+                      onFullscreenChromeChange({
+                        ...fullscreenChrome,
+                        statusBar: value === true,
+                      })
+                    }
+                    className="-mx-2 px-2 py-1.5 gap-2.5 hover:bg-surface-hover/60 transition-colors"
+                  >
                     显示状态栏
-                  </label>
+                  </Checkbox>
                 </div>
                 <p className="text-xs text-ink-muted">
                   进入全屏时保留勾选的界面；默认只留常驻工具盘（它是退出口）。

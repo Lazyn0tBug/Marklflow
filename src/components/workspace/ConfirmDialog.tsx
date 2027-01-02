@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import type {ConfirmCheckboxChoice} from '../../application/flows/flowEntry';
 import {Button} from '../controls/Button';
+import {Checkbox} from '../controls/Checkbox';
 import {DialogShell} from '../controls/Dialog';
 
 /**
@@ -57,24 +58,22 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       </p>
       {subject ? <p className="text-xs text-ink-secondary mb-4 wrap-anywhere">{subject}</p> : null}
       {checkbox ? (
-        <label className="mb-4 flex items-start gap-2 text-sm text-ink-secondary select-none">
-          <input
-            type="checkbox"
-            checked={checked}
-            disabled={checkbox.disabledReason !== undefined}
-            onChange={(event) => {
-              setChecked(event.target.checked);
-              checkbox.onChange?.(event.target.checked);
-            }}
-            className="mt-0.5 accent-[var(--mf-primary-ink)]"
-          />
+        <Checkbox
+          className="mb-4 items-start text-sm text-ink-secondary [&_[data-slot='checkbox-box']]:mt-0.5"
+          checked={checked}
+          disabled={checkbox.disabledReason !== undefined}
+          onCheckedChange={(value) => {
+            setChecked(value === true);
+            checkbox.onChange?.(value === true);
+          }}
+        >
           <span>
             {checkbox.label}
             {checkbox.disabledReason ? (
               <span className="block text-xs text-ink-muted">{checkbox.disabledReason}</span>
             ) : null}
           </span>
-        </label>
+        </Checkbox>
       ) : null}
       <div className="flex justify-end gap-2">
         <Button id="confirm-dialog-cancel" variant="outline" size="sm" onClick={onCancel}>

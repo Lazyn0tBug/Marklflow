@@ -169,7 +169,7 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
     expect(findUpdated('森林绿')?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('全屏显示：点击文字即可切换勾选（label 包住控件，点击转发 ✓）', () => {
+  it('全屏显示：点行即切换勾选（整行即控件，不再依赖 label 转发 ✓）', () => {
     const onFullscreenChromeChange = vi.fn();
     mountElement(
       React.createElement(SettingsDialog, {
@@ -177,12 +177,12 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
         onFullscreenChromeChange,
       }),
     );
-    // **点的是文字不是框** ✓：label 包住控件 ⇒⇒ 文字上的点击转发给控件 ✓（一般认知 ✓）。
-    const labels = Array.from(panel().querySelectorAll('label'));
-    const target = labels.find((label) => label.textContent?.includes('显示状态栏'));
+    // **整行即控件** ✓（2027-01-02 换 `controls/Checkbox` ✓）：行本体是 `role=checkbox` 的
+    // button ✓ 文字在控件里 ✓——不再有 label 转发这一环 ✓（WebView2 真机选不中的根治 ✓）。
+    const rows = Array.from(panel().querySelectorAll('button[role="checkbox"]'));
+    const target = rows.find((row) => row.textContent?.includes('显示状态栏'));
     expect(target).toBeDefined();
-    const input = target!.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    expect(input.checked).toBe(false);
+    expect(target!.getAttribute('aria-checked')).toBe('false');
     act(() => {
       target!.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
     });
@@ -193,11 +193,11 @@ describe('SettingsDialog 统一设置面板（工作台 / 文档呈现 / 纸张�
     const onClose = vi.fn();
     mountElement(React.createElement(SettingsDialog, {...makeSettingsProps(), onClose}));
     const overlay = panel().parentElement as HTMLElement;
-    const label = Array.from(panel().querySelectorAll('label')).find((item) =>
+    const row = Array.from(panel().querySelectorAll('button[role="checkbox"]')).find((item) =>
       item.textContent?.includes('显示状态栏'),
     )!;
-    // **抖动链** ✓：按下在文字（面板内 ✓）→ 抬起落到遮罩层 ✗ 旧守卫误关 ✓ 配对语义不关 ✓。
-    label.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true}));
+    // **抖动链** ✓：按下在行内（面板内 ✓）→ 抬起落到遮罩层 ✗ 旧守卫误关 ✓ 配对语义不关 ✓。
+    row.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true}));
     overlay.dispatchEvent(new MouseEvent('pointerup', {bubbles: true}));
     expect(onClose).not.toHaveBeenCalled();
     // **点遮罩** ✓：按下与抬起都在遮罩层 = 真正点了遮罩 ✓ → 关 ✓。

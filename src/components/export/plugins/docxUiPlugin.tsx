@@ -2,6 +2,7 @@ import React, {useMemo} from 'react';
 import {FileType} from 'lucide-react';
 import {groupDocxIssues} from '@marklflow/engine';
 
+import {Checkbox} from '../../controls/Checkbox';
 import type {ExportUiPlugin, ExportUiReviewProps} from './plugin';
 
 const DOCX_CONSENT_INPUT_ID = 'export-docx-consent';
@@ -47,17 +48,15 @@ const DocxReviewPanel: React.FC<ExportUiReviewProps> = ({
         </ul>
       </details>
       {!blocked && (
-        <label className="flex items-start gap-2">
-          <input
-            id={DOCX_CONSENT_INPUT_ID}
-            type="checkbox"
-            className="mt-0.5 shrink-0"
-            checked={allowSourceFallback}
-            disabled={isExporting && !reviewing}
-            onChange={(event) => onAllowSourceFallbackChange(event.target.checked)}
-          />
+        <Checkbox
+          id={DOCX_CONSENT_INPUT_ID}
+          className="items-start text-warning-ink [&_[data-slot='checkbox-box']]:mt-0.5"
+          checked={allowSourceFallback}
+          disabled={isExporting && !reviewing}
+          onCheckedChange={(value) => onAllowSourceFallbackChange(value === true)}
+        >
           接受图片静态化及语义重排
-        </label>
+        </Checkbox>
       )}
     </section>
   );

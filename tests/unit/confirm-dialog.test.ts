@@ -106,14 +106,19 @@ const renderWithCheckbox = (checkbox: {
   return {onChange};
 };
 
+/** **勾选行的定位** ✓（2027-01-02 换 `controls/Checkbox` ✓）：控件本体是 `role=checkbox` 的
+ * button ✓ 状态读 `aria-checked` ✓——原生 `<input>` 已不在树里 ✓（WebView2 label 转发失灵的根治 ✓）。 */
+const row = () => document.querySelector('button[role=checkbox]') as HTMLButtonElement;
+const checkedOf = (element: HTMLButtonElement) => element.getAttribute('aria-checked') === 'true';
+
 it('勾选默认不勾，勾上即收答案', () => {
   const {onChange} = renderWithCheckbox({label: CONFIRM_TEXTS.delete.trashLabel});
-  const box = document.querySelector('input[type=checkbox]') as HTMLInputElement;
+  const box = row();
   expect(box).toBeTruthy();
-  expect(box.checked).toBe(false);
+  expect(checkedOf(box)).toBe(false);
   act(() => box.click());
   expect(onChange).toHaveBeenCalledWith(true);
-  expect(box.checked).toBe(true);
+  expect(checkedOf(box)).toBe(true);
 });
 
 it('勾不了的灰掉并把原因说在选项旁边', () => {
@@ -121,15 +126,15 @@ it('勾不了的灰掉并把原因说在选项旁边', () => {
     label: CONFIRM_TEXTS.delete.trashLabel,
     disabledReason: CONFIRM_TEXTS.delete.trashUnavailable,
   });
-  const box = document.querySelector('input[type=checkbox]') as HTMLInputElement;
+  const box = row();
   expect(box.disabled).toBe(true);
   expect(document.body.textContent).toContain(CONFIRM_TEXTS.delete.trashUnavailable);
-  // 灰掉的输入不触发变更（HTML 语义）⇒⇒ 状态也不翻过去。
+  // 灰掉的控件不触发变更（button disabled 语义）⇒⇒ 状态也不翻过去。
   act(() => box.click());
-  expect(box.checked).toBe(false);
+  expect(checkedOf(box)).toBe(false);
 });
 
 it('没有勾选这道题 ⇒⇒ 不渲染勾选', () => {
   render();
-  expect(document.querySelector('input[type=checkbox]')).toBeNull();
+  expect(row()).toBeNull();
 });

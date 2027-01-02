@@ -47,10 +47,10 @@ async function exportTarget(
   if (options.imageScope)
     await page.locator(`input[name="export-image-scope"][value="${options.imageScope}"]`).check();
   if (options.payload === false) {
-    const payload = page.getByLabel('带源载荷', {exact: false});
+    const payload = page.getByRole('checkbox', {name: /带源载荷/});
     if (await payload.isChecked()) await payload.setChecked(false);
   }
-  if (options.bundle) await page.getByLabel('连图片与资源一起打包', {exact: false}).check();
+  if (options.bundle) await page.getByRole('checkbox', {name: /连图片与资源一起打包/}).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: '立即导出并保存', exact: true}).click();
   return await download;

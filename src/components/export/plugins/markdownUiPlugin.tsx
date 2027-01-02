@@ -1,6 +1,7 @@
 import React from 'react';
 import {FileCode} from 'lucide-react';
 
+import {Checkbox} from '../../controls/Checkbox';
 import type {ExportUiOptionsProps, ExportUiPlugin} from './plugin';
 
 const MarkdownOptionsPanel: React.FC<ExportUiOptionsProps> = ({
@@ -8,18 +9,17 @@ const MarkdownOptionsPanel: React.FC<ExportUiOptionsProps> = ({
   isExporting,
   onUpdateSelection,
 }) => (
-  <label className="flex items-center gap-2 text-xs text-ink-muted">
-    <input
-      type="checkbox"
-      disabled={isExporting}
-      checked={selection.includeAssets}
-      onChange={(event) => {
-        const includeAssets = event.target.checked;
-        onUpdateSelection((prev) => ({...prev, includeAssets}));
-      }}
-    />
-    <span>连图片与资源一起打包（.zip）</span>
-  </label>
+  <Checkbox
+    className="text-xs text-ink-muted"
+    disabled={isExporting}
+    checked={selection.includeAssets}
+    onCheckedChange={(value) => {
+      const includeAssets = value === true;
+      onUpdateSelection((prev) => ({...prev, includeAssets}));
+    }}
+  >
+    连图片与资源一起打包（.zip）
+  </Checkbox>
 );
 
 export const markdownUiPlugin: ExportUiPlugin = {

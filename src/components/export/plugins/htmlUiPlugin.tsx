@@ -1,6 +1,7 @@
 import React from 'react';
 import {Globe} from 'lucide-react';
 
+import {Checkbox} from '../../controls/Checkbox';
 import type {ExportUiOptionsProps, ExportUiPlugin} from './plugin';
 
 const HtmlOptionsPanel: React.FC<ExportUiOptionsProps> = ({
@@ -8,18 +9,17 @@ const HtmlOptionsPanel: React.FC<ExportUiOptionsProps> = ({
   isExporting,
   onUpdateSelection,
 }) => (
-  <label className="flex items-center gap-2 text-xs text-ink-muted">
-    <input
-      type="checkbox"
-      disabled={isExporting}
-      checked={selection.includeSourcePayload}
-      onChange={(event) => {
-        const includeSourcePayload = event.target.checked;
-        onUpdateSelection((prev) => ({...prev, includeSourcePayload}));
-      }}
-    />
-    <span>带源载荷（可再编辑、可恢复 Markdown）</span>
-  </label>
+  <Checkbox
+    className="text-xs text-ink-muted"
+    disabled={isExporting}
+    checked={selection.includeSourcePayload}
+    onCheckedChange={(value) => {
+      const includeSourcePayload = value === true;
+      onUpdateSelection((prev) => ({...prev, includeSourcePayload}));
+    }}
+  >
+    带源载荷（可再编辑、可恢复 Markdown）
+  </Checkbox>
 );
 
 export const htmlUiPlugin: ExportUiPlugin = {

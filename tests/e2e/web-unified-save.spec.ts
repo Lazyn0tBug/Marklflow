@@ -117,7 +117,7 @@ async function open(
   await page.getByRole('button', {name: '导出', exact: true}).click();
   await page.getByRole('radio', {name: format, exact: false}).check();
   if (option) {
-    const box = page.getByLabel(option.label, {exact: false});
+    const box = page.getByRole('checkbox', {name: option.label});
     if (option.checked) await box.check();
     else await box.uncheck();
   }
