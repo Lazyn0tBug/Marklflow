@@ -394,7 +394,9 @@ export function CommandDock(props: CommandDockProps) {
         }`}
         style={{width: 2 * DIAL_RADIUS, height: 2 * DIAL_RADIUS}}
       >
-        {Math.round(ratio * 100)}%
+        {/* **去 % 号** ✓（用户裁决 2027-01-02 ✓）：比例数字本身够懂 ✓ 可及名固定「回到顶部」
+            ⇒⇒ 数字纯视觉 ✓ 符号是冗余 ✗。 */}
+        {Math.round(ratio * 100)}
       </button>
       {/* **进度弧** ✓：一条青弧、无轨道 ✓ 盖在盘缘接缝上方 ✓（弧不在处接缝同色不可见 ✓）。 */}
       <svg

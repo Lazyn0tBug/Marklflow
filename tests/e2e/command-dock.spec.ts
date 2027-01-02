@@ -35,7 +35,7 @@ test('坞：静息只露指示（默认右下），比例随滚动，点击中�
   const dial = dock.getByRole('button', {name: '回到顶部'});
   await expect(dock).toBeVisible();
   await expect(dock).toHaveAttribute('data-revealed', 'false');
-  await expect(dial).toHaveText('0%');
+  await expect(dial).toHaveText('0');
 
   // **默认落右下** ✓（规格"默认停在右下角" ✓）：贴状态栏让位线 ✓ 靠右缘 ✓。
   const viewport = page.viewportSize()!;
@@ -59,7 +59,7 @@ test('坞：静息只露指示（默认右下），比例随滚动，点击中�
   // **点击中心盘** ✓：编辑器回到顶部 ✓ 经同步链预览跟着到顶 ✓（INV-DOCK-3 ✓）。
   await dial.click();
   await expect(preview).toHaveJSProperty('scrollTop', 0);
-  await expect(dial).toHaveText('0%');
+  await expect(dial).toHaveText('0');
 });
 
 test('坞：悬停展开工具环，座位开关各有效，可及名与顶栏错开', async ({page}) => {
