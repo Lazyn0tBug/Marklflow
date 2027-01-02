@@ -43,7 +43,7 @@ jobs:
       full: ${{ steps.areas.outputs.full }}
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -82,7 +82,7 @@ jobs:
       CI: 'true'
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
@@ -96,7 +96,7 @@ jobs:
       - name: Set up test server runtime
         # zizmor: ignore[cache-poisoning]
         # 没有传 cache 入参，这个 action 就不缓存，这条告警不成立。
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.21.0'
 
@@ -140,7 +140,7 @@ jobs:
       # 失败的现场（error-context 与 trace）是诊断的唯一证据（CI-30）。
       - name: Upload browser evidence
         if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.e2e == 'true' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: html-evidence-${{ github.sha }}
           path: |
@@ -151,7 +151,7 @@ jobs:
 
       - name: Upload production build
         if: ${{ success() && steps.verify.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: marklflow-dist-${{ github.sha }}
           path: dist/
@@ -169,7 +169,7 @@ jobs:
       CI: 'true'
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
@@ -205,7 +205,7 @@ jobs:
       # 名字带平台：upload-artifact v4 同名会冲突。
       - name: Upload browser evidence
         if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.full == 'true' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: html-evidence-windows-${{ github.sha }}
           path: |
@@ -223,7 +223,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
@@ -233,7 +233,7 @@ jobs:
         # zizmor: ignore[stale-action-refs]
         # 预装的 Rust 不是钉住的版本（CI-7）；这个 action 没有 tag，只能钉 master 线上的 SHA（CI-16），
         # 那一版要求显式给 toolchain，漏写就红，不会悄悄装成 stable。
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 线；工具链显式指定
         with:
           toolchain: '1.94.0'
           components: clippy, rustfmt
@@ -263,7 +263,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
@@ -272,7 +272,7 @@ jobs:
         # zizmor: ignore[superfluous-actions]
         # zizmor: ignore[stale-action-refs]
         # 与 Linux 那条同一个 action、同一个版本（CI-7、CI-16）。
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 线；工具链显式指定
         with:
           toolchain: '1.94.0'
           components: clippy, rustfmt
@@ -298,7 +298,7 @@ jobs:
       CI: 'true'
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
@@ -313,7 +313,7 @@ jobs:
         # zizmor: ignore[superfluous-actions]
         # zizmor: ignore[stale-action-refs]
         # 同上（CI-7、CI-16）；clippy 与 rustfmt 都要显式装。
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 线；工具链显式指定
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 线；工具链显式指定
         with:
           toolchain: '1.94.0'
           components: clippy, rustfmt
